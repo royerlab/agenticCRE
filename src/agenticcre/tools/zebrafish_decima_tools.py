@@ -1,0 +1,470 @@
+"""
+Zebrafish-specific Decima tool wrappers for agent use.
+
+This module provides an alternative approach to sequence design using:
+1. Full genomic context (524kb windows)
+2. Zebrafish-specific Decima checkpoints
+3. Custom ISM implementation with early stopping
+4. Cell type name + timepoint-based task filtering
+
+Key differences from GReLUTools:
+- Uses genomic background sequence (more biologically realistic)
+- Supports cargo sequences (EBFP, GFP, etc.) for experimental validation
+- Custom ISM that processes one sequence at a time
+- Filters tasks by cell type name instead of task indices
+
+Based on: /hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/
+"""
+
+from typing import Any, Callable, Dict, List, Optional, Tuple
+import numpy as np
+import pandas as pd
+import torch
+import sys
+import os
+import csv
+from pathlib import Path
+from tqdm import tqdm
+import time
+from collections import deque
+
+
+class ZebrafishDecimaTools:
+    """
+    Wrapper around zebrafish-specific Decima for genomic context design.
+
+    This approach uses full genomic sequences as biological context for
+    more realistic regulatory element design.
+
+    Usage:
+        tools = ZebrafishDecimaTools(
+            checkpoint_dir='/path/to/experiment',
+            genome='GRCz11',
+            tss_location=('4', 29480218)
+        )
+        predictions = tools.predict_activity(
+            element_sequence='ATCG...',
+            cargo_seq='ATGGC...'
+        )
+    """
+
+    def __init__(
+        self,
+        checkpoint_dir: str,
+        genome: str = 'GRCz11',
+        tss_location: Tuple[str, int] = ('4', 29480218),
+        window_size: int = 524288,
+        tss_offset: int = 163840,
+        device: str = 'cuda'
+    ):
+        """
+        Initialize zebrafish Decima tools.
+
+        Args:
+            checkpoint_dir: Path to Decima experiment directory
+            genome: Genome assembly (default: GRCz11 for zebrafish)
+            tss_location: Tuple of (chromosome, TSS position)
+            window_size: Genomic window size in bp (default: 524288)
+            tss_offset: Offset from window start to TSS (default: 163840)
+            device: Device to use ('cuda' or 'cpu')
+        """
+        self.checkpoint_dir = checkpoint_dir
+        self.genome = genome
+        self.chrom, self.tss_start = tss_location
+        self.window_size = window_size
+        self.tss_offset = tss_offset
+        self.device = torch.device(device if torch.cuda.is_available() else 'cpu')
+
+        # Lazy loading
+        self.model = None
+        self.data_params = None
+        self.task_df = None
+        self.full_sequence = None
+
+    def _load_model(self):
+        """Lazy load the zebrafish Decima model from checkpoint."""
+        if self.model is None:
+            print("Loading zebrafish-specific Decima model...")
+
+            # Find checkpoint file
+            checkpoint_path = self._find_checkpoint_file()
+
+            # Load checkpoint
+            ckpt = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
+            state_dict = ckpt['state_dict']
+            model_params = ckpt['hyper_parameters']['model_params']
+            train_params = ckpt['hyper_parameters']['train_params']
+            self.data_params = ckpt['hyper_parameters'].get('data_params', {})
+
+            # Add decima source to path
+            decima_src = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
+            if decima_src not in sys.path:
+                sys.path.insert(0, decima_src)
+
+            # Import after adding to path
+            from lightning import LightningModel
+
+            # Initialize and load model
+            self.model = LightningModel(model_params, train_params, self.data_params)
+            self.model.load_state_dict(state_dict)
+            self.model = self.model.to(self.device)
+            self.model.eval()
+
+            # Freeze parameters
+            for param in self.model.parameters():
+                param.requires_grad = False
+
+            # Create task dataframe
+            self.task_df = pd.DataFrame(self.data_params['tasks'])
+
+            print(f"✓ Loaded zebrafish Decima model")
+            print(f"  Checkpoint: {checkpoint_path}")
+            print(f"  Device: {self.device}")
+            print(f"  Tasks: {len(self.task_df)}")
+
+    def _find_checkpoint_file(self) -> str:
+        """Find the epoch checkpoint file in the experiment directory."""
+        import glob
+
+        checkpoint_files = glob.glob(
+            os.path.join(self.checkpoint_dir, "**", "*epoch*.ckpt"),
+            recursive=True
+        )
+
+        if not checkpoint_files:
+            raise FileNotFoundError(
+                f"No epoch checkpoint files found in {self.checkpoint_dir}"
+            )
+
+        # Return first checkpoint (sorted)
+        return sorted(checkpoint_files)[0]
+
+    def _get_full_sequence(self) -> str:
+        """Get the full genomic sequence for the TSS region."""
+        if self.full_sequence is None:
+            from grelu.sequence.format import intervals_to_strings
+
+            sequence_start = self.tss_start - self.tss_offset
+            sequence_end = sequence_start + self.window_size
+
+            seq_df = pd.DataFrame(
+                [[self.chrom, sequence_start, sequence_end]],
+                columns=['chrom', 'start', 'end']
+            )
+
+            self.full_sequence = intervals_to_strings(seq_df, genome=self.genome)[0]
+
+            print(f"✓ Loaded genomic sequence")
+            print(f"  Region: chr{self.chrom}:{sequence_start}-{sequence_end}")
+            print(f"  Length: {len(self.full_sequence)} bp")
+
+        return self.full_sequence
+
+    def _place_sequence(self, placed_seq: str, loc: int) -> str:
+        """Place a sequence at a specific location in the genomic background."""
+        full_seq = self._get_full_sequence()
+        return full_seq[:loc] + placed_seq + full_seq[loc + len(placed_seq):]
+
+    def predict_activity(
+        self,
+        element_sequence: str,
+        cargo_seq: str = '',
+        return_numpy: bool = True
+    ) -> np.ndarray:
+        """
+        Predict regulatory activity with genomic context.
+
+        Args:
+            element_sequence: Regulatory element sequence (e.g., 200 bp)
+            cargo_seq: Cargo sequence to add after element (e.g., EBFP)
+            return_numpy: If True, return numpy array
+
+        Returns:
+            Activity predictions, shape: (n_tasks,)
+        """
+        self._load_model()
+
+        from grelu.sequence.format import strings_to_one_hot
+
+        # Combine element + cargo
+        full_element = element_sequence + cargo_seq
+
+        # Place in genomic context
+        full_inserted = self._place_sequence(full_element, self.tss_offset)
+
+        # Create mask indicating element location
+        mask = np.zeros(self.window_size)
+        mask[self.tss_offset:self.tss_offset + len(full_element)] = 1
+
+        # One-hot encode sequence
+        seq_one_hot = strings_to_one_hot(full_inserted, add_batch_axis=False)
+
+        # Create mask tensor
+        mask_tensor = torch.tensor(mask.reshape(1, -1))
+
+        # Concatenate sequence + mask
+        input_tensor = torch.cat((seq_one_hot, mask_tensor), dim=0).float()
+        input_tensor = input_tensor.to(self.device)
+
+        # Predict
+        with torch.no_grad():
+            predictions = self.model.forward(input_tensor).detach()
+
+        if return_numpy:
+            predictions = predictions.cpu().numpy()
+
+        return predictions.squeeze()
+
+    def filter_celltypes(
+        self,
+        target_celltype: str,
+        timepoint: str = '16hpf'
+    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        Filter tasks by cell type and timepoint.
+
+        Args:
+            target_celltype: Target cell type name (e.g., 'myotome')
+            timepoint: Developmental timepoint (e.g., '16hpf')
+
+        Returns:
+            Tuple of (target_tasks, background_tasks) DataFrames
+        """
+        self._load_model()
+
+        # Filter for target
+        target_mask = (
+            (self.task_df['zebrafish_anatomy_ontology_class_fine'] == target_celltype) &
+            (self.task_df['timepoint'] == timepoint)
+        )
+
+        # Filter for background (all other celltypes at same timepoint)
+        background_mask = (
+            (self.task_df['zebrafish_anatomy_ontology_class_fine'] != target_celltype) &
+            (self.task_df['timepoint'] == timepoint)
+        )
+
+        target_tasks = self.task_df[target_mask]
+        background_tasks = self.task_df[background_mask]
+
+        print(f"✓ Filtered tasks for {target_celltype} at {timepoint}")
+        print(f"  Target tasks: {len(target_tasks)}")
+        print(f"  Background tasks: {len(background_tasks)}")
+
+        return target_tasks, background_tasks
+
+    def optimize_sequence(
+        self,
+        start_sequence: str,
+        target_celltype: str,
+        timepoint: str = '16hpf',
+        cargo_seq: str = '',
+        max_iterations: int = 50,
+        early_stopping_patience: int = 10,
+        min_improvement: float = 0.001,
+        verbose: bool = True,
+        output_csv: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Optimize sequence using ISM with genomic context.
+
+        Args:
+            start_sequence: Starting element sequence
+            target_celltype: Target cell type name (e.g., 'myotome')
+            timepoint: Developmental timepoint (e.g., '16hpf')
+            cargo_seq: Cargo sequence (e.g., EBFP)
+            max_iterations: Maximum optimization rounds
+            early_stopping_patience: Early stopping patience
+            min_improvement: Minimum improvement threshold
+            verbose: Print progress
+            output_csv: Path to save CSV results
+
+        Returns:
+            Dict with:
+                - best_sequence: Optimized sequence
+                - best_score: Best specificity score
+                - history: DataFrame with iteration history
+                - num_iterations: Number of iterations run
+        """
+        self._load_model()
+        from grelu.sequence.mutate import mutate
+
+        # Get task filters
+        target_tasks, background_tasks = self.filter_celltypes(
+            target_celltype, timepoint
+        )
+
+        if len(target_tasks) == 0:
+            raise ValueError(
+                f"No tasks found for {target_celltype} at {timepoint}"
+            )
+
+        # Get indices
+        target_indices = target_tasks.index.values
+        background_indices = background_tasks.index.values
+
+        # Place initial sequence
+        full_inserted = self._place_sequence(
+            start_sequence + cargo_seq,
+            self.tss_offset
+        )
+
+        current_sequence = full_inserted
+        element_length = len(start_sequence)
+
+        # Track progress
+        specificity_history = deque(maxlen=early_stopping_patience * 2)
+        results = []
+        start_time = time.time()
+
+        if verbose:
+            print(f"Starting optimization:")
+            print(f"  Element length: {element_length} bp")
+            print(f"  Target: {target_celltype} at {timepoint}")
+            print(f"  Max iterations: {max_iterations}")
+
+        # Optimization loop
+        for round_num in tqdm(range(max_iterations), desc="Optimization", disable=not verbose):
+            round_start = time.time()
+
+            best_mutation = {
+                'position': -1,
+                'base': '',
+                'specificity': float('-inf'),
+                'target_mean': 0,
+                'background_mean': 0
+            }
+
+            # Test all mutations
+            for position in range(self.tss_offset, self.tss_offset + element_length):
+                current_base = current_sequence[position]
+
+                for base in ['A', 'T', 'G', 'C']:
+                    if base == current_base:
+                        continue
+
+                    # Create mutated sequence
+                    mutated_seq = mutate(current_sequence, allele=base, pos=position)
+                    current_element = mutated_seq[self.tss_offset:self.tss_offset + element_length]
+
+                    # Predict with genomic context
+                    predictions = self.predict_activity(
+                        element_sequence=current_element,
+                        cargo_seq=cargo_seq
+                    )
+
+                    # Calculate specificity
+                    target_mean = predictions[target_indices].mean()
+                    background_mean = predictions[background_indices].mean()
+                    specificity = target_mean - background_mean
+
+                    # Track best
+                    if specificity > best_mutation['specificity']:
+                        best_mutation.update({
+                            'position': position,
+                            'base': base,
+                            'specificity': specificity,
+                            'target_mean': target_mean,
+                            'background_mean': background_mean
+                        })
+
+            # Apply best mutation
+            current_sequence = mutate(
+                current_sequence,
+                allele=best_mutation['base'],
+                pos=best_mutation['position']
+            )
+            current_element = current_sequence[self.tss_offset:self.tss_offset + element_length]
+
+            # Track specificity
+            specificity_history.append(best_mutation['specificity'])
+
+            # Check convergence
+            converged = False
+            if len(specificity_history) >= early_stopping_patience:
+                recent_avg = np.mean(list(specificity_history)[-early_stopping_patience//2:])
+                older_avg = np.mean(list(specificity_history)[-early_stopping_patience:-early_stopping_patience//2])
+                improvement = recent_avg - older_avg
+                converged = improvement < min_improvement
+
+            # Record results
+            round_time = time.time() - round_start
+            results.append({
+                'round': round_num + 1,
+                'position': best_mutation['position'] - self.tss_offset,
+                'base': best_mutation['base'],
+                'specificity': best_mutation['specificity'],
+                'target_mean': best_mutation['target_mean'],
+                'background_mean': best_mutation['background_mean'],
+                'sequence': current_element,
+                'time_elapsed': time.time() - start_time,
+                'converged': converged
+            })
+
+            # Progress reporting
+            if verbose and (round_num % 10 == 0 or round_num < 5):
+                print(f"Round {round_num + 1}: "
+                      f"Specificity = {best_mutation['specificity']:.4f}, "
+                      f"Position = {best_mutation['position'] - self.tss_offset}, "
+                      f"Base = {best_mutation['base']}")
+
+            # Early stopping
+            if converged and round_num >= early_stopping_patience:
+                if verbose:
+                    print(f"Early stopping at round {round_num + 1}")
+                break
+
+        # Create history DataFrame
+        history_df = pd.DataFrame(results)
+
+        # Save to CSV if requested
+        if output_csv:
+            history_df.to_csv(output_csv, index=False)
+            print(f"✓ Results saved to {output_csv}")
+
+        final_time = time.time() - start_time
+        if verbose:
+            print(f"✓ Optimization complete in {final_time:.1f}s")
+            print(f"  Final specificity: {best_mutation['specificity']:.4f}")
+            print(f"  Iterations: {len(results)}")
+
+        return {
+            'best_sequence': current_element,
+            'best_score': best_mutation['specificity'],
+            'history': history_df,
+            'num_iterations': len(results),
+            'target_mean': best_mutation['target_mean'],
+            'background_mean': best_mutation['background_mean']
+        }
+
+
+# Example usage
+if __name__ == "__main__":
+    # EBFP cargo sequence for experimental validation
+    EBFP_seq = (
+        'ATGGCTAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGCGACGTAAACGGCCACAAGTTCAGCGTGTCCGGCGAGGGCGAGGGCGATGCCACCTACGGCAAGCTGACCCTGAAGTTCATCTGCACCACCGGCAAGCTGCCCGTGCCCTGGCCCACACTAGTGACCACCCTGTCCCACGGCGTGCAGTGCTTCAGCCGCTACCCCGACCACATGAAGCAGCACGACTTCTTCAAGTCCGCCATGCCCGAAGGCTACGTCCAGGAGCGCACCATCTTCTTCAAGGACGACGGCAACTACAAGACCCGCGCCGAGGTGAAGTTCGAGGGCGACACCCTGGTGAACCGCATCGAGCTGAAGGGCATCGACTTCAAGGAGGACGGCAACATCCTGGGGCACAAGCTCGAGTACAACTTCAACAGCCACAACGTCTATATCATGGCCGACAAGCAGAAGAACGGCATCAAGGCCAACTTCAAGATCCGCCACAATATTGAGGACGGCAGCGTGCAGCTCGCCGACCACTACCAGCAGAACACCCCCATCGGCGACGGCCCCGTGCTGCTGCCCGACAACCACTACCTGAGCACCCAGTCCGCCCTGAGCAAAGACCCCAACGAGAAGCGCGATCACATGGTCCTGCTGGAGTTCGTGACCGCCGCCGGCATCACTCACGGCATGGACGAGCTGTACAAG'
+    )
+
+    print("Zebrafish Decima Tools Example")
+    print("=" * 70)
+    print()
+    print("Usage:")
+    print("""
+    tools = ZebrafishDecimaTools(
+        checkpoint_dir='/path/to/experiment',
+        genome='GRCz11',
+        tss_location=('4', 29480218)
+    )
+
+    # Design muscle enhancer
+    result = tools.optimize_sequence(
+        start_sequence='ATCG' * 50,
+        target_celltype='myotome',
+        timepoint='16hpf',
+        cargo_seq=EBFP_seq,
+        max_iterations=50
+    )
+
+    print(f"Designed: {result['best_sequence']}")
+    print(f"Specificity: {result['best_score']:.4f}")
+    """)
