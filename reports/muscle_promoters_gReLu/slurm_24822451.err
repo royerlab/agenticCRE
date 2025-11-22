@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_muscle_enhancer.py", line 170, in <module>
+    baseline_predictions = agent.grelu_tools.predict_activity(start_sequence)
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/tools/grelu_tools.py", line 137, in predict_activity
+    predictions = self.model.predict_on_dataset(
+  File "/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/lightning.py", line 610, in predict_on_dataset
+    trainer = pl.Trainer(accelerator="gpu", devices=make_list(devices), logger=None)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/utilities/argparse.py", line 70, in insert_env_defaults
+    return fn(self, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/trainer.py", line 396, in __init__
+    self._accelerator_connector = _AcceleratorConnector(
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/connectors/accelerator_connector.py", line 147, in __init__
+    self._set_parallel_devices_and_init_accelerator()
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/connectors/accelerator_connector.py", line 377, in _set_parallel_devices_and_init_accelerator
+    self._devices_flag = accelerator_cls.parse_devices(self._devices_flag)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/accelerators/cuda.py", line 88, in parse_devices
+    return _parse_gpu_ids(devices, include_cuda=True)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/lightning_fabric/utilities/device_parser.py", line 103, in _parse_gpu_ids
+    return _sanitize_gpu_ids(gpus, include_cuda=include_cuda, include_mps=include_mps)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/lightning_fabric/utilities/device_parser.py", line 136, in _sanitize_gpu_ids
+    raise MisconfigurationException(
+lightning_fabric.utilities.exceptions.MisconfigurationException: You requested gpu: [1]
+ But your machine only has: [0]

@@ -1,0 +1,4 @@
+bash: conda: command not found
+/usr/bin/which: no python in (/home/yang-joon.kim/texlive/bin/x86_64-linux:/hpc/projects/data.science/yangjoon.kim/github_repos/mfinder/mfinder1.21:/hpc/apps/claudecode/2.0.11/bin:/home/yang-joon.kim/texlive/bin/x86_64-linux:/hpc/projects/data.science/yangjoon.kim/github_repos/mfinder/mfinder1.21:/home/yang-joon.kim/.cursor-server/cli/servers/Stable-3ccce8f55d8cca49f6d28b491a844c699b8719a0/server/bin/remote-cli:/home/yang-joon.kim/.local/bin:/home/yang-joon.kim/bin:/hpc/slurm/installed/current/../utils:/hpc/slurm/installed/current/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/opt/mellanox/doca/tools:/home/yang-joon.kim/.dotnet/tools:/hpc/mydata/yang-joon.kim/homer/bin:/home/yang-joon.kim/.cursor-server/extensions/ms-python.debugpy-2025.14.1-linux-x64/bundled/scripts/noConfigScripts:/opt/mellanox/doca/tools/:/hpc/mydata/yang-joon.kim/homer/bin)
+bash: python: command not found
+bash: python: command not found

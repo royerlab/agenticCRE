@@ -3,6 +3,12 @@ ignore/
 output/
 cache/
 
+# Data directories (may contain sensitive info)
+data/raw/
+data/processed/
+data/profiles/
+data/similarities/
+
 tests/output/
 client/.npm/
 client/node_modules/
@@ -104,10 +110,29 @@ celerybeat-schedule
 
 # Environments
 .env
+.env.*
 .venv
 env/
 venv/
 ENV/
+
+# API Keys and Secrets - NEVER COMMIT THESE
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+.anthropic
+.openai
+secrets/
+secrets.*
+credentials/
+credentials.*
+*_secrets.yaml
+*_secrets.yml
+*_secrets.json
+api_keys.txt
+.api_keys
 
 # Spyder project settings
 .spyderproject

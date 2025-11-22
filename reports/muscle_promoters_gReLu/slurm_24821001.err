@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_muscle_enhancer.py", line 17, in <module>
+    from agenticcre.agents import DesignAgent
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/agents/__init__.py", line 30, in <module>
+    from agenticcre.agents.base_agent import BiologicalAgent
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/agents/base_agent.py", line 13, in <module>
+    from virtual_lab.agent import Agent
+ModuleNotFoundError: No module named 'virtual_lab'

@@ -1,0 +1,75 @@
+/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/lightning_fabric/plugins/environments/slurm.py:204: The `srun` command is available on your system but is not used. HINT: If your intention is to run Lightning on SLURM, prepend your python command with `srun` like so: srun python scripts/design_muscle_enhancer.py ...
+GPU available: True (cuda), used: True
+TPU available: False, using: 0 TPU cores
+HPU available: False, using: 0 HPUs
+/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/connectors/logger_connector/logger_connector.py:76: Starting from v1.9.0, `tensorboardX` has been removed as a dependency of the `pytorch_lightning` package, due to potential conflicts with other packages in the ML ecosystem. For this reason, `logger=True` will use `CSVLogger` as the default logger, unless the `tensorboard` or `tensorboardX` packages are found. Please `pip install lightning[extra]` or one of them to enable TensorBoard support by default
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:425: The 'predict_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=3` in the `DataLoader` to improve performance.
+Traceback (most recent call last):
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_muscle_enhancer.py", line 170, in <module>
+    baseline_predictions = agent.grelu_tools.predict_activity(start_sequence)
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/tools/grelu_tools.py", line 137, in predict_activity
+    predictions = self.model.predict_on_dataset(
+  File "/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/lightning.py", line 613, in predict_on_dataset
+    preds = torch.concat(trainer.predict(self, dataloader)).squeeze(-1)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/trainer.py", line 859, in predict
+    return call._call_and_handle_interrupt(
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/call.py", line 47, in _call_and_handle_interrupt
+    return trainer_fn(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/trainer.py", line 898, in _predict_impl
+    results = self._run(model, ckpt_path=ckpt_path)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/trainer.py", line 982, in _run
+    results = self._run_stage()
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/trainer.py", line 1021, in _run_stage
+    return self.predict_loop.run()
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/loops/utilities.py", line 179, in _decorator
+    return loop_run(self, *args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/loops/prediction_loop.py", line 125, in run
+    self._predict_step(batch, batch_idx, dataloader_idx, dataloader_iter)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/loops/prediction_loop.py", line 255, in _predict_step
+    predictions = call._call_strategy_hook(trainer, "predict_step", *step_args)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/trainer/call.py", line 323, in _call_strategy_hook
+    output = fn(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/strategies/strategy.py", line 438, in predict_step
+    return self.lightning_module.predict_step(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/pytorch_lightning/core/module.py", line 928, in predict_step
+    return self(batch)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/lightning.py", line 266, in forward
+    x = self.model(x)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/model/models.py", line 44, in forward
+    x = self.embedding(x)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/model/trunks/borzoi.py", line 160, in forward
+    x, y0, y1 = self.conv_tower(x)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/model/trunks/borzoi.py", line 81, in forward
+    x = block(x)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/model/blocks.py", line 308, in forward
+    x = self.conv(x)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/conv.py", line 375, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+  File "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/torch/nn/modules/conv.py", line 370, in _conv_forward
+    return F.conv1d(
+RuntimeError: Given groups=1, weight of size [512, 5, 15], expected input[1, 4, 200] to have 5 channels, but got 4 channels instead
