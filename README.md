@@ -1,111 +1,307 @@
-# Biohub Python project template
-This repo contains a template for starting new Python projects at the Biohub. It adheres to various best practices for organizing and configuring Python packages and also includes the developer tooling and test infrastructure that have become de facto standards within the open-source Python community. See the [Features](#Features) section below for details.
+# AgenticCRE
 
-## Organization
-The structure of this repo is illustrated below.
+**Agentic Framework for Data-Driven Regulatory Element Design**
+
+AgenticCRE is a multi-agent system that designs synthetic regulatory elements (enhancers, promoters) with precise spatiotemporal control. It learns cell-type regulatory relationships from single-cell atlases and uses autonomous agents to orchestrate design, optimization, and validation.
+
+## Key Features
+
+- 🧬 Data-driven cell-type similarity from scRNA-seq/scATAC-seq
+- 🤖 Multi-agent coordination with autonomous tool selection
+- ⏱️ Spatiotemporal specificity (tissue + developmental stage)
+- 🔧 Built on gReLU and Virtual Lab frameworks
+- 🐟 Validated in zebrafish (extensible to other organisms)
+
+## Project Vision
+
+Build an **autonomous multi-agent system** that designs synthetic regulatory DNA sequences with precise tissue and temporal specificity. Agents use **reasoning** to select and orchestrate appropriate tools, discovering optimal design strategies rather than following rigid workflows.
+
+### Core Concept
+
+Design a regulatory DNA sequence that is:
+- **Active** in a specific tissue/cell type (e.g., muscle)
+- **At a specific developmental stage** (e.g., 10-12 hours post fertilization)
+- **Inactive** in off-target tissues (e.g., neurons)
+
+### Key Innovation
+
+**Agents reason about biology to design biology:**
+- Learn cell-type relationships from single-cell data (not just literature)
+- Autonomously select tools based on biological context and task complexity
+- Use data-driven biological priors to guide sequence optimization
+
+## Architecture
+
 ```
-├── some_package                  # top-level python package directory
-│   ├── __init__.py
-│   ├── conftest.py               # pytest configuration and test fixtures
-│   ├── cli
-│   │   ├── __init__.py
-│   │   └── some_cli.py           # example CLI module (defined as an entrypoint in pyproject.toml)
-│   ├── some_subpackage           # an example subpackage
-│   │   ├── __init__.py
-│   │   └── some_module.py        # an example submodule
-│   └── tests                     # tests as a subpackage of the main package
-│       ├── __init__.py
-│       └── test_placeholder.py
-├── LICENSE
-├── MANIFEST.in
-├── Makefile
-├── README.md
-├── pyproject.toml   # all project metadata and configs for dev and build tools
-├── setup.cfg        # flake8 config (flake8 does not support pyproject.toml)
-└── setup.py         # shim to enable editable pip installs
+User Goal: "Design muscle enhancer active at 10-12 hpf"
+    ↓
+[Multi-Agent System with Reasoning]
+    │
+    ├─ REASONING: Agents discuss and plan approach
+    ├─ TOOL ORCHESTRATION: Agents autonomously select tools
+    ├─ BIOLOGICAL LEARNING: Learn from single-cell atlases
+    └─ ADAPTATION: Improve strategies over time
+    ↓
+Designed Enhancer Sequences + Reasoning Traces
 ```
 
-## Usage
-To use this template as the basis of a new Python project, follow the steps below.
+### Five Specialized Agents
 
-1. Choose a name for your project and create a repo for it on GitHub under the `czbiohub` organization. By convention, project names and repo names should be the same, and they should be dash-separated (for example, `my-new-project`).
+1. **Atlas Agent** - Queries single-cell atlases, computes cell-type similarities
+2. **Similarity Learning Agent** - Meta-learns optimal similarity metrics
+3. **Design Agent** - Selects and applies optimization strategies (ISM, MCTS, evolution)
+4. **Validation Agent** - Predicts activity, checks biological coherence
+5. **Meta-Agent** - Coordinates specialists, makes strategic decisions
 
-2. Clone this repo into a directory named after your new project:
-```sh
-git clone git@github.com/czbiohub-sf:python-package-template.git my-new-project
-```
+## Installation
 
-3. Update the URL of the remote repo to point to your new repository:
-```sh
-git remote set-url origin git@github.com:czbiohub-sf/my-new-project
-```
+### Prerequisites
 
-4. Change the package name by changing the name of the `some_package` directory *and* the project name in `pyproject.toml`. By convention, package names are identical to project/repo names but with dashes replaced by underscores; for example, `my-new-project` would contain a Python package called `my_new_project`. (Of course, for complex projects with multiple packages, this guideline breaks down).
+- Python 3.10+
+- Conda (for environment management)
+- Access to single-cell atlases (e.g., Zebrahub for zebrafish)
 
-5. Update all project-specific metadata in `pyproject.toml` (including the package description, authors, classifiers, dependencies, URLs, CLI entrypoints, etc).
+### Setup
 
-6. Install pre-commit hooks (see [below](#pre-commit-hooks) for details):
-```sh
+```bash
+# Clone repository
+git clone <repository-url>
+cd agenticCRE
+
+# Create conda environment (environment.yml to be created)
+conda env create -f environment.yml
+conda activate agenticcre
+
+# Install package in editable mode
+pip install -e .
+
+# Set Anthropic API key (for Claude-based agent reasoning)
+export ANTHROPIC_API_KEY=<your_key>
+
+# Optional: Set OpenAI API key (only if using Virtual Lab's meeting functions)
+export OPENAI_API_KEY=<your_key>
+
+# ⚠️ SECURITY: These should be in ~/.bashrc, NEVER commit API keys to git!
+# See SECURITY.md for best practices
+
+# Install pre-commit hooks
 pre-commit install
 ```
 
-7. Install the package in editable mode:
-```sh
-pip install -e .'[dev]'
+### Dependencies
+
+Core frameworks:
+- **virtual-lab**: Multi-agent coordination patterns
+- **gReLU**: Sequence modeling and design tools
+- **anthropic**: Claude API for agent reasoning
+- **scanpy/anndata**: Single-cell data analysis
+- **PyTorch**: Neural networks and meta-learning
+- **jupytext**: Notebook version control
+
+## Quick Start
+
+See [`claude.md`](claude.md) for comprehensive development guide.
+
+### Priority 1: Data Foundation (Weeks 1-2)
+
+Load and analyze single-cell atlases:
+
+```python
+from agenticcre.data.atlas_loader import load_atlas
+from agenticcre.data.profile_computer import compute_profiles
+
+# Load atlas
+adata = load_atlas('path/to/zebrahub.h5ad')
+
+# Compute cell-type profiles
+profiles = compute_profiles(adata)
 ```
 
-8. Remove or rename the example CLI and example subpackage.
+### Priority 2: Similarity Computation (Weeks 3-4)
 
-9. Update the `AUTHORS` file as appropriate (this is especially important for projects that will become public, as this file is referred to in the `LICENSE`).
+Compute data-driven cell-type similarities:
 
-10. Once you are ready to build a release you can install build dependencies, make a build, and publish on PyPI with:
-```sh
-make setup-build
-make build
-make publish
+```python
+from agenticcre.similarity.similarity_computer import CellTypeSimilarityComputer
+
+computer = CellTypeSimilarityComputer(profiles)
+similarity = computer.compute_expression_similarity()
+
+# Validate: muscle-somite > muscle-neuron
+assert similarity['muscle', 'somite'] > similarity['muscle', 'neuron']
 ```
-Note that the final publishing step requires authentication with an account on [pypi.org](https://pypi.org/).
 
+### Priority 3: Agent System (Weeks 5-8)
 
-## Features and design decisions
-### Defining package and project metadata
-We follow [PEP 621](https://peps.python.org/pep-0621/) and use `pyproject.toml` (instead of `setup.py` or `setup.cfg`) to define the core metadata and dependencies of the Python package *and* to specify the configuration settings for most of the developer tooling included with this template. There are several important advantages of using `pyproject.toml`:
+Implement autonomous agents:
 
-- it is declarative and both human- and machine-readable
-- it is forward-looking and build-tool-agnostic (`setup.py` is deprecated and both it and `setup.cfg` are `setuptools`-specific)
-- it centralizes as much project configuration as possible in one place, limiting the proliferation of tool-specific config files
+```python
+from agenticcre.agents.design_agent import DesignAgent
 
-Note that `flake8` does not yet support `pyproject.toml`, so we are forced to retain the tool-specific `.flake8` config file.
+# Create agent with tools
+agent = DesignAgent()
 
-### Package structure and CLI
-This template documents the recommended Python package organization by including a minimal example Python package called `some_package` that includes a mock subpackage (in the directory `some_subpackage`) as well as an example CLI written using `argparse`. This CLI is made accessible at a command-line entrypoint defined in the `projects.scripts` section of `pyproject.toml`. This entrypoint is created whenever the package is installed.
+# Agent reasons and selects appropriate tool
+result = agent.reason_and_act(
+    task="Design muscle-specific enhancer at 10-12 hpf"
+)
+```
 
-### Code formatting and linting
-This template uses [`black`](https://black.readthedocs.io/en/stable/) for code formatting, [`isort`](https://pycqa.github.io/isort/) for organizing imports, and [`flake8`](https://flake8.pycqa.org/en/latest/) for linting. We consider `flake8` to be essential, as it is easy and fast to run and it captures many common typos, bugs, and mistakes, as well as enforces various consensus style guidelines.  `black` and `isort` are opinionated; not all projects use them, and other formatting conventions exist. However, all three tools have become increasingly widely adopted in the Python community and __we strongly recommend using `black`, `isort`, and `flake8` together to ensure that code formatting and style are consistent both across Biohub projects and with the broader open-source community.__
+## Project Structure
 
-These tools can be run manually via `Makefile` commands (`make lint`) and are also defined as pre-commit hooks that run automatically before each commit (see below). Recommended configuration settings for `black` and `isort` are defined in `pyproject.toml` and for `flake8` in `.flake8`.
+```
+AgenticCRE/
+├── claude.md                    # Comprehensive development guide
+├── README.md                     # This file
+├── pyproject.toml               # Dependencies and metadata
+│
+├── src/agenticcre/
+│   ├── agents/                  # Agent implementations
+│   ├── tools/                   # Tool integrations (gReLU, atlases)
+│   ├── learning/                # Similarity learning, tool selection
+│   ├── data/                    # Atlas loading, preprocessing
+│   ├── similarity/              # Similarity computation
+│   ├── design/                  # Design algorithms, loss functions
+│   └── utils/                   # Utilities
+│
+├── notebooks/                   # Jupytext format (.py)
+├── mcp_servers/                 # MCP server implementations
+├── tests/                       # Pytest tests
+├── configs/                     # Configuration files
+└── data/                        # Data directories (not in repo)
+```
 
-### Pre-commit hooks
-This template uses `pre-commit` to define and run 'commit hooks'; these are commands that are automatically triggered to run locally (on the developer's machine) whenever a commit is made. The purpose of these hooks is to serve as a first line of defense by ensuring that any code committed to *any* clone of the repo meets certain quality and formatting standards.
+## Development Workflow
 
-This template includes common hooks that both check for minor formatting errors (trailing whitespace, missing end-of-file line returns) and run the formatting and linting tools discussed above (`black`, `isort`, and `flake8`). All of the hooks are defined in `.pre-commit-config.yaml`.
+### Notebooks (Jupytext)
 
-If any of the hooks fail, the commit itself is rejected (but the changes remain staged). Most of the hooks automatically modify the code to correct whatever issues were encountered, but `flake8` violations must be manually fixed by the developer. In either case, the new changes must be staged, then the commit can be attempted a second time (and it should, this time, pass the pre-commit hooks and be accepted).
+All notebooks are version-controlled as `.py` files:
 
-Note that pre-commit hooks are only a first line of defense; more elaborate checks and testing should be run automatically when a PR is opened or modified (see the 'Testing and CI' section below) and it is a good practice to require that a PR must pass CI before it can be merged.
+```bash
+# Sync .py to .ipynb
+jupytext --sync notebooks/01_data_preprocessing.py
 
-### Testing and CI
-This template is configured to use `pytest` for running tests. Please refer to the [pytest docs](https://docs.pytest.org/en/7.2.x/) for details about how to define tests and test fixtures. A basic CI workflow that is run using GitHub actions is defined in `.github/workflows/CI.yaml` and includes both the pre-commit hooks discussed above, static type checking, and testing with pytest. Tests can also be run locally using `make test`.
+# Execute notebook
+jupytext --execute notebooks/01_data_preprocessing.py
+```
 
-### Makefile
-This template includes a makefile with a few basic development-related commands to install the package in editable mode, run the linters, and run tests. These commands may be useful as-is but can of course be modified to accomodate per-project constraints. They also serve to document how the developer tools (black, flake8, pylint, pre-commit) are intended to be used.
+### Testing
 
-### Software license
-Biohub software projects should be licensed under the standard 3-clause BSD license. A copy of this license is included in this repo. Please be sure to update the `AUTHORS` file as appropriate, as this file is referred to by the license.
+```bash
+# Run all tests
+pytest tests/
 
-## Features *not* included in this template
-This template omits, or is agnostic to, several common aspects of software development
-that are important for some Python packages, depending on their purpose and scope. Most
-prominently, it does not specify a virtual-environment manager (e.g., `conda`, `mamba`,
-`venv`, etc). It also does not use static type checking (e.g., `mypy`) and it does not
-include tooling to calculate/track test coverage (e.g., `pytest-cov`).
+# Run specific test
+pytest tests/test_agents.py
+
+# Run with coverage
+pytest --cov=agenticcre tests/
+```
+
+### Code Quality
+
+```bash
+# Format code
+make format
+
+# Lint code
+make lint
+
+# Pre-commit hooks (run automatically)
+pre-commit run --all-files
+```
+
+## Framework Integration
+
+### Virtual Lab
+
+Provides agent coordination patterns. We extend their simple Agent class with autonomous tool calling:
+
+```python
+from virtual_lab.agent import Agent
+
+class BiologicalAgent(Agent):
+    def __init__(self, title, expertise, goal, role, model, tools):
+        super().__init__(title, expertise, goal, role, model)
+        self.tools = tools  # Our extension
+```
+
+### gReLU
+
+Provides sequence design tools. Agents select among:
+
+- `design.in_silico_mutagenesis` - Fast local optimization
+- `design.evolve` - Directed evolution for large search spaces
+- `resources.load_model` - Enformer, Borzoi for prediction
+
+## Key Concepts
+
+- **Agent**: Metadata (title, expertise, goal, role) + tools + reasoning capability
+- **Tool**: Callable function with description that agents can select and use
+- **Similarity**: Data-driven metric for cell-type regulatory relationships
+- **Design**: Sequence optimization guided by learned biological priors
+
+## Implementation Phases
+
+### Phase 1: Foundation (Months 1-2) ← Current Focus
+- Load and analyze single-cell atlases
+- Compute cell-type profiles and similarities
+- Validate biological expectations
+
+### Phase 2: Data-Driven Learning (Months 3-4)
+- Multi-modal similarity metrics (expression + ATAC + TFBS)
+- Meta-learnable similarity combinations
+- Loss functions with learned priors
+
+### Phase 3: Autonomous Optimization (Months 5-6)
+- Agent-based tool selection
+- Hierarchical multi-task learning
+- Comparison with baselines
+
+### Phase 4: Validation (Months 7-18)
+- In silico validation
+- Zebrafish experimental validation
+- Closed-loop learning from experiments
+
+## Documentation
+
+- **[claude.md](claude.md)**: Comprehensive development guide for Claude Code
+- **Virtual Lab paper**: "The Virtual Lab of AI agents designs new SARS-CoV-2 nanobodies" (Nature 2025)
+- **gReLU preprint**: https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1
+
+## Security
+
+**⚠️ NEVER commit API keys or sensitive data to this repository.**
+
+See [SECURITY.md](SECURITY.md) for:
+- API key best practices
+- What to do if keys are accidentally committed
+- Data security guidelines
+- Reporting security issues
+
+## Contributing
+
+This project uses pre-commit hooks for code quality. Before contributing:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+See `CONTRIBUTING.md` for detailed guidelines.
+
+## Citation
+
+(To be added upon publication)
+
+## License
+
+See [LICENSE](LICENSE) for details.
+
+## Contact
+
+(Contact information to be added)
+
+---
+
+**Core Principle:** We're building agents that reason about biology to design biology. Focus on autonomous tool selection and data-driven learning, not rigid workflows.
