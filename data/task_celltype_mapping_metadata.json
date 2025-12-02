@@ -1,0 +1,56 @@
+{
+  "n_tasks": 304,
+  "n_unique_celltype_timepoint": 304,
+  "n_unique_celltypes": 154,
+  "timepoints": [
+    "10dpf",
+    "10hpf",
+    "12hpf",
+    "14hpf",
+    "16hpf",
+    "19hpf",
+    "24hpf",
+    "2dpf",
+    "3dpf",
+    "5dpf"
+  ],
+  "tasks_per_timepoint": {
+    "10dpf": 45,
+    "10hpf": 12,
+    "12hpf": 23,
+    "14hpf": 25,
+    "16hpf": 25,
+    "19hpf": 27,
+    "24hpf": 32,
+    "2dpf": 41,
+    "3dpf": 36,
+    "5dpf": 38
+  },
+  "top_celltypes": {
+    "notochord": 8,
+    "epidermal cell": 6,
+    "periderm": 6,
+    "neural crest": 6,
+    "myotome": 5,
+    "somite": 5,
+    "pharyngeal arch": 5,
+    "paraxial mesoderm": 5,
+    "tail bud": 5,
+    "otic vesicle": 5,
+    "diencephalon": 4,
+    "intestine": 4,
+    "telencephalon": 4,
+    "neuron": 4,
+    "head mesenchyme": 4,
+    "liver": 4,
+    "ectodermal cell": 4,
+    "pectoral fin": 4,
+    "radial glial cell": 4,
+    "lens": 3
+  },
+  "source_file": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/decima_all_tasks.csv",
+  "output_files": {
+    "task_to_celltype": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/task_to_celltype_mapping.json",
+    "celltype_to_task": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/celltype_to_task_mapping.json"
+  }
+}

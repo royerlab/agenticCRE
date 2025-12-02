@@ -1,0 +1,1530 @@
+{
+  "celltype_timepoint_to_task": {
+    "anterior axial hypoblast_10hpf": [
+      0
+    ],
+    "anterior neural plate_10hpf": [
+      1
+    ],
+    "ectodermal cell_10hpf": [
+      2
+    ],
+    "forebrain neural keel_10hpf": [
+      3
+    ],
+    "hindbrain neural keel_10hpf": [
+      4
+    ],
+    "hindbrain neural plate_10hpf": [
+      5
+    ],
+    "mesoderm_10hpf": [
+      6
+    ],
+    "midbrain neural keel_10hpf": [
+      7
+    ],
+    "notochord_10hpf": [
+      8
+    ],
+    "paraxial mesoderm_10hpf": [
+      9
+    ],
+    "segmental plate_10hpf": [
+      10
+    ],
+    "tail bud_10hpf": [
+      11
+    ],
+    "adaxial cell_12hpf": [
+      12
+    ],
+    "anterior neural keel_12hpf": [
+      13
+    ],
+    "ectodermal cell_12hpf": [
+      14
+    ],
+    "endoderm_12hpf": [
+      15
+    ],
+    "floor plate_12hpf": [
+      16
+    ],
+    "hindbrain neural keel_12hpf": [
+      17
+    ],
+    "hindbrain neural plate_12hpf": [
+      18
+    ],
+    "lateral mesoderm_12hpf": [
+      19
+    ],
+    "lateral plate mesoderm_12hpf": [
+      20
+    ],
+    "midbrain hindbrain boundary neural keel_12hpf": [
+      21
+    ],
+    "neural crest_12hpf": [
+      22
+    ],
+    "neurogenic placode_12hpf": [
+      23
+    ],
+    "notochord_12hpf": [
+      24
+    ],
+    "paraxial mesoderm_12hpf": [
+      25
+    ],
+    "periderm_12hpf": [
+      26
+    ],
+    "polster_12hpf": [
+      27
+    ],
+    "presumptive diencephalon_12hpf": [
+      28
+    ],
+    "presumptive telencephalon_12hpf": [
+      29
+    ],
+    "primordial germ cell_12hpf": [
+      30
+    ],
+    "segmental plate_12hpf": [
+      31
+    ],
+    "somite_12hpf": [
+      32
+    ],
+    "tail bud_12hpf": [
+      33
+    ],
+    "yolk syncytial layer_12hpf": [
+      34
+    ],
+    "central nervous system_14hpf": [
+      35
+    ],
+    "ectodermal cell_14hpf": [
+      36
+    ],
+    "endoderm_14hpf": [
+      37
+    ],
+    "epidermal cell_14hpf": [
+      38
+    ],
+    "floor plate_14hpf": [
+      39
+    ],
+    "ionocyte progenitor cell_14hpf": [
+      40
+    ],
+    "lateral plate mesoderm_14hpf": [
+      41
+    ],
+    "midbrain hindbrain boundary neural keel_14hpf": [
+      42
+    ],
+    "neural crest_14hpf": [
+      43
+    ],
+    "neural plate_14hpf": [
+      44
+    ],
+    "notochord_14hpf": [
+      45
+    ],
+    "optic vesicle_14hpf": [
+      46
+    ],
+    "otic placode_14hpf": [
+      47
+    ],
+    "paraxial mesoderm_14hpf": [
+      48
+    ],
+    "periderm_14hpf": [
+      49
+    ],
+    "polster_14hpf": [
+      50
+    ],
+    "posterior lateral mesoderm_14hpf": [
+      51
+    ],
+    "presumptive diencephalon_14hpf": [
+      52
+    ],
+    "presumptive telencephalon_14hpf": [
+      53
+    ],
+    "primary neuron_14hpf": [
+      54
+    ],
+    "primordial germ cell_14hpf": [
+      55
+    ],
+    "pronephric mesoderm_14hpf": [
+      56
+    ],
+    "segmental plate_14hpf": [
+      57
+    ],
+    "somite_14hpf": [
+      58
+    ],
+    "tail bud_14hpf": [
+      59
+    ],
+    "adaxial cell_16hpf": [
+      60
+    ],
+    "brain_16hpf": [
+      61
+    ],
+    "common myeloid progenitor_16hpf": [
+      62
+    ],
+    "ectodermal cell_16hpf": [
+      63
+    ],
+    "floor plate_16hpf": [
+      64
+    ],
+    "hatching gland cell_16hpf": [
+      65
+    ],
+    "head mesenchyme_16hpf": [
+      66
+    ],
+    "heart_16hpf": [
+      67
+    ],
+    "hematopoietic system_16hpf": [
+      68
+    ],
+    "lateral mesoderm_16hpf": [
+      69
+    ],
+    "lens placode_16hpf": [
+      70
+    ],
+    "midbrain hindbrain boundary_16hpf": [
+      71
+    ],
+    "myotome_16hpf": [
+      72
+    ],
+    "neural crest_16hpf": [
+      73
+    ],
+    "neural tube_16hpf": [
+      74
+    ],
+    "notochord_16hpf": [
+      75
+    ],
+    "optic vesicle_16hpf": [
+      76
+    ],
+    "otic placode_16hpf": [
+      77
+    ],
+    "paraxial mesoderm_16hpf": [
+      78
+    ],
+    "periderm_16hpf": [
+      79
+    ],
+    "pronephros_16hpf": [
+      80
+    ],
+    "somite_16hpf": [
+      81
+    ],
+    "spinal cord neural tube_16hpf": [
+      82
+    ],
+    "telencephalon_16hpf": [
+      83
+    ],
+    "trigeminal placode_16hpf": [
+      84
+    ],
+    "Kupffer's vesicle_19hpf": [
+      85
+    ],
+    "cranial ganglion_19hpf": [
+      86
+    ],
+    "diencephalon_19hpf": [
+      87
+    ],
+    "epidermal cell_19hpf": [
+      88
+    ],
+    "floor plate rhombomere region_19hpf": [
+      89
+    ],
+    "head mesenchyme_19hpf": [
+      90
+    ],
+    "heart_19hpf": [
+      91
+    ],
+    "hematopoietic system_19hpf": [
+      92
+    ],
+    "hindbrain neural tube_19hpf": [
+      93
+    ],
+    "immune system_19hpf": [
+      94
+    ],
+    "lateral mesoderm_19hpf": [
+      95
+    ],
+    "lateral plate mesoderm_19hpf": [
+      96
+    ],
+    "midbrain_19hpf": [
+      97
+    ],
+    "midbrain hindbrain boundary_19hpf": [
+      98
+    ],
+    "myotome_19hpf": [
+      99
+    ],
+    "neural crest_19hpf": [
+      100
+    ],
+    "notochord_19hpf": [
+      101
+    ],
+    "optic vesicle_19hpf": [
+      102
+    ],
+    "otic placode_19hpf": [
+      103
+    ],
+    "paraxial mesoderm_19hpf": [
+      104
+    ],
+    "periderm_19hpf": [
+      105
+    ],
+    "pharyngeal arch_19hpf": [
+      106
+    ],
+    "pronephros_19hpf": [
+      107
+    ],
+    "solid lens vesicle_19hpf": [
+      108
+    ],
+    "spinal cord_19hpf": [
+      109
+    ],
+    "tail bud_19hpf": [
+      110
+    ],
+    "telencephalon_19hpf": [
+      111
+    ],
+    "blood island_24hpf": [
+      112
+    ],
+    "blood vasculature_24hpf": [
+      113
+    ],
+    "cardiac muscle cell_24hpf": [
+      114
+    ],
+    "diencephalon_24hpf": [
+      115
+    ],
+    "endoderm_24hpf": [
+      116
+    ],
+    "epidermal cell_24hpf": [
+      117
+    ],
+    "fin_24hpf": [
+      118
+    ],
+    "floor plate neural tube_24hpf": [
+      119
+    ],
+    "gut_24hpf": [
+      120
+    ],
+    "hatching gland cell_24hpf": [
+      121
+    ],
+    "head mesenchyme_24hpf": [
+      122
+    ],
+    "hematopoietic system_24hpf": [
+      123
+    ],
+    "hindbrain_24hpf": [
+      124
+    ],
+    "lateral line ganglion_24hpf": [
+      125
+    ],
+    "midbrain hindbrain boundary_24hpf": [
+      126
+    ],
+    "muscle pioneer_24hpf": [
+      127
+    ],
+    "myotome_24hpf": [
+      128
+    ],
+    "neural crest_24hpf": [
+      129
+    ],
+    "neuron_24hpf": [
+      130
+    ],
+    "notochord_24hpf": [
+      131
+    ],
+    "optic cup_24hpf": [
+      132
+    ],
+    "otic vesicle_24hpf": [
+      133
+    ],
+    "periderm_24hpf": [
+      134
+    ],
+    "pharyngeal arch 3-7_24hpf": [
+      135
+    ],
+    "pigment cell_24hpf": [
+      136
+    ],
+    "primitive heart tube_24hpf": [
+      137
+    ],
+    "solid lens vesicle_24hpf": [
+      138
+    ],
+    "somite_24hpf": [
+      139
+    ],
+    "spinal cord_24hpf": [
+      140
+    ],
+    "tail bud_24hpf": [
+      141
+    ],
+    "telencephalon_24hpf": [
+      142
+    ],
+    "trigeminal ganglion_24hpf": [
+      143
+    ],
+    "aortic arch_2dpf": [
+      144
+    ],
+    "artery_2dpf": [
+      145
+    ],
+    "blood cell_2dpf": [
+      146
+    ],
+    "chondrocranium_2dpf": [
+      147
+    ],
+    "cranial ganglion_2dpf": [
+      148
+    ],
+    "diencephalon_2dpf": [
+      149
+    ],
+    "epithelial cell_2dpf": [
+      150
+    ],
+    "eye_2dpf": [
+      151
+    ],
+    "floor plate rhombomere region_2dpf": [
+      152
+    ],
+    "ganglion_2dpf": [
+      153
+    ],
+    "gut_2dpf": [
+      154
+    ],
+    "hypothalamus_2dpf": [
+      155
+    ],
+    "immature Schwann cell_2dpf": [
+      156
+    ],
+    "intestine_2dpf": [
+      157
+    ],
+    "lens_2dpf": [
+      158
+    ],
+    "liver_2dpf": [
+      159
+    ],
+    "macrophage_2dpf": [
+      160
+    ],
+    "median fin fold_2dpf": [
+      161
+    ],
+    "melanocyte_2dpf": [
+      162
+    ],
+    "mesenchymal cell_2dpf": [
+      163
+    ],
+    "mesenchyme pectoral fin_2dpf": [
+      164
+    ],
+    "musculature system_2dpf": [
+      165
+    ],
+    "neuron_2dpf": [
+      166
+    ],
+    "notochord_2dpf": [
+      167
+    ],
+    "optic tectum_2dpf": [
+      168
+    ],
+    "otic vesicle_2dpf": [
+      169
+    ],
+    "pectoral fin_2dpf": [
+      170
+    ],
+    "pectoral fin cartilage_2dpf": [
+      171
+    ],
+    "pectoral fin musculature_2dpf": [
+      172
+    ],
+    "pharyngeal arch_2dpf": [
+      173
+    ],
+    "pharyngeal epithelium_2dpf": [
+      174
+    ],
+    "pharynx_2dpf": [
+      175
+    ],
+    "pigment cell_2dpf": [
+      176
+    ],
+    "presumptive enteric nervous system_2dpf": [
+      177
+    ],
+    "radial glial cell_2dpf": [
+      178
+    ],
+    "renal system_2dpf": [
+      179
+    ],
+    "retina_2dpf": [
+      180
+    ],
+    "skeletal muscle cell_2dpf": [
+      181
+    ],
+    "somite_2dpf": [
+      182
+    ],
+    "xanthophore_2dpf": [
+      183
+    ],
+    "yolk syncytial layer_2dpf": [
+      184
+    ],
+    "blood cell_3dpf": [
+      185
+    ],
+    "cranial ganglion_3dpf": [
+      186
+    ],
+    "diencephalon_3dpf": [
+      187
+    ],
+    "epidermal cell_3dpf": [
+      188
+    ],
+    "eye_3dpf": [
+      189
+    ],
+    "eye photoreceptor cell_3dpf": [
+      190
+    ],
+    "forebrain_3dpf": [
+      191
+    ],
+    "glial cell_3dpf": [
+      192
+    ],
+    "head mesenchyme_3dpf": [
+      193
+    ],
+    "hematopoietic cell_3dpf": [
+      194
+    ],
+    "intestine_3dpf": [
+      195
+    ],
+    "liver_3dpf": [
+      196
+    ],
+    "median fin fold_3dpf": [
+      197
+    ],
+    "mesenchymal cell_3dpf": [
+      198
+    ],
+    "muscle_3dpf": [
+      199
+    ],
+    "musculature system_3dpf": [
+      200
+    ],
+    "neural crest_3dpf": [
+      201
+    ],
+    "neuroblast_3dpf": [
+      202
+    ],
+    "neuron_3dpf": [
+      203
+    ],
+    "neutrophil_3dpf": [
+      204
+    ],
+    "olfactory bulb_3dpf": [
+      205
+    ],
+    "olfactory pit_3dpf": [
+      206
+    ],
+    "optic tectum_3dpf": [
+      207
+    ],
+    "otic vesicle_3dpf": [
+      208
+    ],
+    "pectoral fin_3dpf": [
+      209
+    ],
+    "pectoral fin cartilage_3dpf": [
+      210
+    ],
+    "pharyngeal arch_3dpf": [
+      211
+    ],
+    "pharynx_3dpf": [
+      212
+    ],
+    "posterior lateral line ganglion_3dpf": [
+      213
+    ],
+    "radial glial cell_3dpf": [
+      214
+    ],
+    "retina_3dpf": [
+      215
+    ],
+    "retinal neural layer_3dpf": [
+      216
+    ],
+    "retinal rod cell_3dpf": [
+      217
+    ],
+    "telencephalon_3dpf": [
+      218
+    ],
+    "vasculature_3dpf": [
+      219
+    ],
+    "ventricular zone_3dpf": [
+      220
+    ],
+    "blood cell_5dpf": [
+      221
+    ],
+    "cardiac muscle_5dpf": [
+      222
+    ],
+    "cartilage element_5dpf": [
+      223
+    ],
+    "central nervous system_5dpf": [
+      224
+    ],
+    "choroid plexus_5dpf": [
+      225
+    ],
+    "cornea_5dpf": [
+      226
+    ],
+    "cranial cartilage_5dpf": [
+      227
+    ],
+    "dermal bone_5dpf": [
+      228
+    ],
+    "enteric musculature_5dpf": [
+      229
+    ],
+    "epidermal cell_5dpf": [
+      230
+    ],
+    "epithelial cell_5dpf": [
+      231
+    ],
+    "fin_5dpf": [
+      232
+    ],
+    "glial cell_5dpf": [
+      233
+    ],
+    "hematopoietic stem cell_5dpf": [
+      234
+    ],
+    "integument ionocyte_5dpf": [
+      235
+    ],
+    "intestine_5dpf": [
+      236
+    ],
+    "lens_5dpf": [
+      237
+    ],
+    "liver_5dpf": [
+      238
+    ],
+    "macrophage_5dpf": [
+      239
+    ],
+    "median fin fold_5dpf": [
+      240
+    ],
+    "mesoderm_5dpf": [
+      241
+    ],
+    "muscle_5dpf": [
+      242
+    ],
+    "myoblast_5dpf": [
+      243
+    ],
+    "myotome_5dpf": [
+      244
+    ],
+    "neuromast_5dpf": [
+      245
+    ],
+    "neuron_5dpf": [
+      246
+    ],
+    "neutrophil_5dpf": [
+      247
+    ],
+    "notochord_5dpf": [
+      248
+    ],
+    "otic vesicle_5dpf": [
+      249
+    ],
+    "pancreas_5dpf": [
+      250
+    ],
+    "pectoral fin_5dpf": [
+      251
+    ],
+    "periderm_5dpf": [
+      252
+    ],
+    "pharyngeal arch_5dpf": [
+      253
+    ],
+    "pronephric duct_5dpf": [
+      254
+    ],
+    "radial glial cell_5dpf": [
+      255
+    ],
+    "retina_5dpf": [
+      256
+    ],
+    "trunk_5dpf": [
+      257
+    ],
+    "vasculature_5dpf": [
+      258
+    ],
+    "Muller cell_10dpf": [
+      259
+    ],
+    "amacrine cell_10dpf": [
+      260
+    ],
+    "cartilage element_10dpf": [
+      261
+    ],
+    "central nervous system_10dpf": [
+      262
+    ],
+    "cone retinal bipolar cell_10dpf": [
+      263
+    ],
+    "cornea_10dpf": [
+      264
+    ],
+    "cranial cartilage_10dpf": [
+      265
+    ],
+    "dermis_10dpf": [
+      266
+    ],
+    "enteric musculature_10dpf": [
+      267
+    ],
+    "epidermal cell_10dpf": [
+      268
+    ],
+    "fin_10dpf": [
+      269
+    ],
+    "glial cell_10dpf": [
+      270
+    ],
+    "hematopoietic cell_10dpf": [
+      271
+    ],
+    "intestinal bulb_10dpf": [
+      272
+    ],
+    "intestine_10dpf": [
+      273
+    ],
+    "ionocyte_10dpf": [
+      274
+    ],
+    "kidney cell_10dpf": [
+      275
+    ],
+    "lens_10dpf": [
+      276
+    ],
+    "liver_10dpf": [
+      277
+    ],
+    "macrophage_10dpf": [
+      278
+    ],
+    "midbrain interneuron_10dpf": [
+      279
+    ],
+    "muscle_10dpf": [
+      280
+    ],
+    "myoblast_10dpf": [
+      281
+    ],
+    "myotome_10dpf": [
+      282
+    ],
+    "neuroblast_10dpf": [
+      283
+    ],
+    "neuronal stem cell_10dpf": [
+      284
+    ],
+    "neutrophil_10dpf": [
+      285
+    ],
+    "nucleate erythrocyte_10dpf": [
+      286
+    ],
+    "olfactory epithelium_10dpf": [
+      287
+    ],
+    "oligodendrocyte_10dpf": [
+      288
+    ],
+    "otic vesicle_10dpf": [
+      289
+    ],
+    "pancreas_10dpf": [
+      290
+    ],
+    "pectoral fin_10dpf": [
+      291
+    ],
+    "peripheral nervous system_10dpf": [
+      292
+    ],
+    "peripheral olfactory organ_10dpf": [
+      293
+    ],
+    "pharyngeal arch_10dpf": [
+      294
+    ],
+    "pigment cell_10dpf": [
+      295
+    ],
+    "radial glial cell_10dpf": [
+      296
+    ],
+    "renal glomerulus_10dpf": [
+      297
+    ],
+    "retinal cone cell_10dpf": [
+      298
+    ],
+    "retinal ganglion cell_10dpf": [
+      299
+    ],
+    "retinal photoreceptor layer_10dpf": [
+      300
+    ],
+    "retinal rod cell_10dpf": [
+      301
+    ],
+    "thrombocyte_10dpf": [
+      302
+    ],
+    "vasculature_10dpf": [
+      303
+    ]
+  },
+  "celltype_to_task_all_timepoints": {
+    "anterior axial hypoblast": [
+      0
+    ],
+    "anterior neural plate": [
+      1
+    ],
+    "ectodermal cell": [
+      2,
+      14,
+      36,
+      63
+    ],
+    "forebrain neural keel": [
+      3
+    ],
+    "hindbrain neural keel": [
+      4,
+      17
+    ],
+    "hindbrain neural plate": [
+      5,
+      18
+    ],
+    "mesoderm": [
+      6,
+      241
+    ],
+    "midbrain neural keel": [
+      7
+    ],
+    "notochord": [
+      8,
+      24,
+      45,
+      75,
+      101,
+      131,
+      167,
+      248
+    ],
+    "paraxial mesoderm": [
+      9,
+      25,
+      48,
+      78,
+      104
+    ],
+    "segmental plate": [
+      10,
+      31,
+      57
+    ],
+    "tail bud": [
+      11,
+      33,
+      59,
+      110,
+      141
+    ],
+    "adaxial cell": [
+      12,
+      60
+    ],
+    "anterior neural keel": [
+      13
+    ],
+    "endoderm": [
+      15,
+      37,
+      116
+    ],
+    "floor plate": [
+      16,
+      39,
+      64
+    ],
+    "lateral mesoderm": [
+      19,
+      69,
+      95
+    ],
+    "lateral plate mesoderm": [
+      20,
+      41,
+      96
+    ],
+    "midbrain hindbrain boundary neural keel": [
+      21,
+      42
+    ],
+    "neural crest": [
+      22,
+      43,
+      73,
+      100,
+      129,
+      201
+    ],
+    "neurogenic placode": [
+      23
+    ],
+    "periderm": [
+      26,
+      49,
+      79,
+      105,
+      134,
+      252
+    ],
+    "polster": [
+      27,
+      50
+    ],
+    "presumptive diencephalon": [
+      28,
+      52
+    ],
+    "presumptive telencephalon": [
+      29,
+      53
+    ],
+    "primordial germ cell": [
+      30,
+      55
+    ],
+    "somite": [
+      32,
+      58,
+      81,
+      139,
+      182
+    ],
+    "yolk syncytial layer": [
+      34,
+      184
+    ],
+    "central nervous system": [
+      35,
+      224,
+      262
+    ],
+    "epidermal cell": [
+      38,
+      88,
+      117,
+      188,
+      230,
+      268
+    ],
+    "ionocyte progenitor cell": [
+      40
+    ],
+    "neural plate": [
+      44
+    ],
+    "optic vesicle": [
+      46,
+      76,
+      102
+    ],
+    "otic placode": [
+      47,
+      77,
+      103
+    ],
+    "posterior lateral mesoderm": [
+      51
+    ],
+    "primary neuron": [
+      54
+    ],
+    "pronephric mesoderm": [
+      56
+    ],
+    "brain": [
+      61
+    ],
+    "common myeloid progenitor": [
+      62
+    ],
+    "hatching gland cell": [
+      65,
+      121
+    ],
+    "head mesenchyme": [
+      66,
+      90,
+      122,
+      193
+    ],
+    "heart": [
+      67,
+      91
+    ],
+    "hematopoietic system": [
+      68,
+      92,
+      123
+    ],
+    "lens placode": [
+      70
+    ],
+    "midbrain hindbrain boundary": [
+      71,
+      98,
+      126
+    ],
+    "myotome": [
+      72,
+      99,
+      128,
+      244,
+      282
+    ],
+    "neural tube": [
+      74
+    ],
+    "pronephros": [
+      80,
+      107
+    ],
+    "spinal cord neural tube": [
+      82
+    ],
+    "telencephalon": [
+      83,
+      111,
+      142,
+      218
+    ],
+    "trigeminal placode": [
+      84
+    ],
+    "Kupffer's vesicle": [
+      85
+    ],
+    "cranial ganglion": [
+      86,
+      148,
+      186
+    ],
+    "diencephalon": [
+      87,
+      115,
+      149,
+      187
+    ],
+    "floor plate rhombomere region": [
+      89,
+      152
+    ],
+    "hindbrain neural tube": [
+      93
+    ],
+    "immune system": [
+      94
+    ],
+    "midbrain": [
+      97
+    ],
+    "pharyngeal arch": [
+      106,
+      173,
+      211,
+      253,
+      294
+    ],
+    "solid lens vesicle": [
+      108,
+      138
+    ],
+    "spinal cord": [
+      109,
+      140
+    ],
+    "blood island": [
+      112
+    ],
+    "blood vasculature": [
+      113
+    ],
+    "cardiac muscle cell": [
+      114
+    ],
+    "fin": [
+      118,
+      232,
+      269
+    ],
+    "floor plate neural tube": [
+      119
+    ],
+    "gut": [
+      120,
+      154
+    ],
+    "hindbrain": [
+      124
+    ],
+    "lateral line ganglion": [
+      125
+    ],
+    "muscle pioneer": [
+      127
+    ],
+    "neuron": [
+      130,
+      166,
+      203,
+      246
+    ],
+    "optic cup": [
+      132
+    ],
+    "otic vesicle": [
+      133,
+      169,
+      208,
+      249,
+      289
+    ],
+    "pharyngeal arch 3-7": [
+      135
+    ],
+    "pigment cell": [
+      136,
+      176,
+      295
+    ],
+    "primitive heart tube": [
+      137
+    ],
+    "trigeminal ganglion": [
+      143
+    ],
+    "aortic arch": [
+      144
+    ],
+    "artery": [
+      145
+    ],
+    "blood cell": [
+      146,
+      185,
+      221
+    ],
+    "chondrocranium": [
+      147
+    ],
+    "epithelial cell": [
+      150,
+      231
+    ],
+    "eye": [
+      151,
+      189
+    ],
+    "ganglion": [
+      153
+    ],
+    "hypothalamus": [
+      155
+    ],
+    "immature Schwann cell": [
+      156
+    ],
+    "intestine": [
+      157,
+      195,
+      236,
+      273
+    ],
+    "lens": [
+      158,
+      237,
+      276
+    ],
+    "liver": [
+      159,
+      196,
+      238,
+      277
+    ],
+    "macrophage": [
+      160,
+      239,
+      278
+    ],
+    "median fin fold": [
+      161,
+      197,
+      240
+    ],
+    "melanocyte": [
+      162
+    ],
+    "mesenchymal cell": [
+      163,
+      198
+    ],
+    "mesenchyme pectoral fin": [
+      164
+    ],
+    "musculature system": [
+      165,
+      200
+    ],
+    "optic tectum": [
+      168,
+      207
+    ],
+    "pectoral fin": [
+      170,
+      209,
+      251,
+      291
+    ],
+    "pectoral fin cartilage": [
+      171,
+      210
+    ],
+    "pectoral fin musculature": [
+      172
+    ],
+    "pharyngeal epithelium": [
+      174
+    ],
+    "pharynx": [
+      175,
+      212
+    ],
+    "presumptive enteric nervous system": [
+      177
+    ],
+    "radial glial cell": [
+      178,
+      214,
+      255,
+      296
+    ],
+    "renal system": [
+      179
+    ],
+    "retina": [
+      180,
+      215,
+      256
+    ],
+    "skeletal muscle cell": [
+      181
+    ],
+    "xanthophore": [
+      183
+    ],
+    "eye photoreceptor cell": [
+      190
+    ],
+    "forebrain": [
+      191
+    ],
+    "glial cell": [
+      192,
+      233,
+      270
+    ],
+    "hematopoietic cell": [
+      194,
+      271
+    ],
+    "muscle": [
+      199,
+      242,
+      280
+    ],
+    "neuroblast": [
+      202,
+      283
+    ],
+    "neutrophil": [
+      204,
+      247,
+      285
+    ],
+    "olfactory bulb": [
+      205
+    ],
+    "olfactory pit": [
+      206
+    ],
+    "posterior lateral line ganglion": [
+      213
+    ],
+    "retinal neural layer": [
+      216
+    ],
+    "retinal rod cell": [
+      217,
+      301
+    ],
+    "vasculature": [
+      219,
+      258,
+      303
+    ],
+    "ventricular zone": [
+      220
+    ],
+    "cardiac muscle": [
+      222
+    ],
+    "cartilage element": [
+      223,
+      261
+    ],
+    "choroid plexus": [
+      225
+    ],
+    "cornea": [
+      226,
+      264
+    ],
+    "cranial cartilage": [
+      227,
+      265
+    ],
+    "dermal bone": [
+      228
+    ],
+    "enteric musculature": [
+      229,
+      267
+    ],
+    "hematopoietic stem cell": [
+      234
+    ],
+    "integument ionocyte": [
+      235
+    ],
+    "myoblast": [
+      243,
+      281
+    ],
+    "neuromast": [
+      245
+    ],
+    "pancreas": [
+      250,
+      290
+    ],
+    "pronephric duct": [
+      254
+    ],
+    "trunk": [
+      257
+    ],
+    "Muller cell": [
+      259
+    ],
+    "amacrine cell": [
+      260
+    ],
+    "cone retinal bipolar cell": [
+      263
+    ],
+    "dermis": [
+      266
+    ],
+    "intestinal bulb": [
+      272
+    ],
+    "ionocyte": [
+      274
+    ],
+    "kidney cell": [
+      275
+    ],
+    "midbrain interneuron": [
+      279
+    ],
+    "neuronal stem cell": [
+      284
+    ],
+    "nucleate erythrocyte": [
+      286
+    ],
+    "olfactory epithelium": [
+      287
+    ],
+    "oligodendrocyte": [
+      288
+    ],
+    "peripheral nervous system": [
+      292
+    ],
+    "peripheral olfactory organ": [
+      293
+    ],
+    "renal glomerulus": [
+      297
+    ],
+    "retinal cone cell": [
+      298
+    ],
+    "retinal ganglion cell": [
+      299
+    ],
+    "retinal photoreceptor layer": [
+      300
+    ],
+    "thrombocyte": [
+      302
+    ]
+  }
+}
