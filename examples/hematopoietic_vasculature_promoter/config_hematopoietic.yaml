@@ -1,0 +1,202 @@
+# Task-Specific Configuration: Hematopoietic Vasculature Promoter
+#
+# This config extends the base config for the specific challenge of
+# designing a promoter with delayed activation (OFF→ON temporal control)
+
+# Override base reasoning model if needed
+reasoning_model: "claude-sonnet-4"
+temperature: 0.7
+
+# Task-specific goal template
+goal:
+  target_celltype: "hematopoietic_vasculature"
+  timepoint: "24hpf"  # Primary activation time
+  offtarget_celltypes:
+    - "brain"
+    - "heart"
+    - "muscle"
+    - "endothelium"  # Related vascular type
+    - "arterial"     # Related vascular type
+  signal_to_noise: "high"
+  temporal_dynamics: "delayed_activation"  # Key: not "sustained"!
+  organism: "zebrafish"
+  element_type: "promoter"
+
+# Custom execution plan for this task
+execution_plan:
+  complexity: "complex"
+
+  subtasks:
+    - name: "atlas_query_hematopoietic"
+      tool: "AtlasAgent"
+      description: "Find hematopoietic vasculature markers at 24hpf"
+      inputs: ["celltype", "timepoint"]
+      outputs: ["marker_genes", "expression_profiles"]
+      rationale: "Specialized celltype requires atlas lookup for markers like runx1, gata1, spi1"
+
+    - name: "temporal_profiling"
+      tool: "AtlasAgent"
+      description: "Get expression dynamics across 16-36 hpf for target celltype"
+      inputs: ["marker_genes", "timepoint_range"]
+      outputs: ["temporal_profiles", "activation_timing"]
+      rationale: "Delayed activation requires understanding natural temporal dynamics"
+
+    - name: "similarity_computation"
+      tool: "SimilarityComputer"
+      description: "Compute similarities between hematopoietic vasculature and other cell types"
+      inputs: ["expression_profiles"]
+      outputs: ["similarity_matrix"]
+      rationale: "Weight off-targets by similarity (e.g., arterial vs brain)"
+
+    - name: "custom_temporal_loss"
+      tool: "DesignAgent"
+      description: "Design temporal trajectory loss: penalize activity <20hpf, reward ≥24hpf"
+      inputs: ["temporal_profiles", "activation_timing"]
+      outputs: ["loss_function"]
+      rationale: "Standard maximize/minimize won't work - need custom loss for OFF→ON transition"
+
+    - name: "sequence_initialization"
+      tool: "DesignAgent"
+      description: "Initialize from hematopoietic gene promoters (runx1, gata1)"
+      inputs: ["marker_genes"]
+      outputs: ["start_sequence"]
+      rationale: "Starting from natural promoters better than random for temporal control"
+
+    - name: "multi_timepoint_optimization"
+      tool: "ZebrafishDecimaTools"
+      description: "Optimize sequence across timepoints (16, 20, 24, 36 hpf)"
+      inputs: ["start_sequence", "loss_function", "similarity_matrix"]
+      outputs: ["optimized_sequence", "optimization_history"]
+      rationale: "Must model temporal trajectory, not single timepoint"
+
+    - name: "temporal_validation"
+      tool: "ValidationAgent"
+      description: "Validate activation timing: OFF at 16/20hpf, ON at 24/36hpf"
+      inputs: ["optimized_sequence"]
+      outputs: ["validation_results", "temporal_predictions"]
+      rationale: "Verify OFF→ON transition occurs at correct timepoint"
+
+# Design parameters specific to this task
+parameters:
+  # Sequence
+  sequence_length: 250  # Promoters typically longer than enhancers
+  element_context: "promoter"  # Use promoter-specific initialization
+
+  # Temporal control
+  timepoints:
+    off: ["16hpf", "20hpf"]  # Should have low/no activity
+    on: ["24hpf", "36hpf"]   # Should have strong activity
+  activation_threshold: 0.7  # What counts as "strongly ON"
+  suppression_threshold: 0.2  # What counts as "OFF"
+
+  # Optimization
+  max_iterations: 60  # Higher than simple tasks (typically 10-20)
+  early_stopping_patience: 15
+  optimization_method: "MCTS"  # May need larger search than ISM
+
+  # Loss weights
+  lambda_temporal: 1.5  # Temporal control is primary objective
+  lambda_spatial: 1.0   # Cell-type specificity
+  lambda_similarity: 0.5  # Similarity-weighted off-target penalty
+
+  # Temporal loss design
+  temporal_loss_type: "step_function"  # OFF→ON transition
+  temporal_penalty_pre: 2.0  # Strongly penalize activity before 20hpf
+  temporal_reward_post: 2.0  # Strongly reward activity after 24hpf
+
+# Tool preferences for this specific task
+tool_preferences:
+  atlas:
+    primary: "Zebrahub"  # Best zebrafish atlas
+    annotation_version: "celltype_annotation_v2"  # Which celltype labels
+
+  predictor:
+    primary: "ZebrafishDecimaTools"  # Has temporal predictions
+    require_temporal: true  # Must support multi-timepoint
+
+  optimizer:
+    primary: "MCTS"  # Complex temporal control may need larger search
+    fallback: "directed_evolution"
+
+# Expected markers for validation
+expected_markers:
+  hematopoietic_vasculature:
+    - "runx1"   # Key hematopoietic TF
+    - "gata1"   # Blood cell differentiation
+    - "spi1"    # Myeloid differentiation
+    - "tal1"    # Hematopoietic development
+    - "lmo2"    # Hematopoietic stem cells
+
+# Replanning strategy if initial approach fails
+replanning:
+  if_optimization_fails:
+    - "Increase max_iterations to 100"
+    - "Reduce temporal penalty weight (may be too aggressive)"
+    - "Try directed_evolution instead of MCTS"
+    - "Initialize from different marker gene promoter"
+
+  if_validation_fails:
+    - "Check if activation timing is close (±2 hpf acceptable)"
+    - "Adjust thresholds (may be too strict)"
+    - "Reoptimize with adjusted temporal weights"
+
+  if_markers_not_found:
+    - "Try alternative celltype names (hematopoietic, vascular, endothelial)"
+    - "Use broader annotation (vascular → hematopoietic subset)"
+    - "Fallback to manual marker list"
+
+# Output preferences
+output:
+  save_intermediate_sequences: true
+  save_temporal_trajectory: true  # Activity across all timepoints
+  generate_temporal_plots: true   # Visualize OFF→ON transition
+  include_marker_validation: true
+
+# Monitoring
+monitoring:
+  check_temporal_transition_every: 10  # iterations
+  alert_if_no_improvement_after: 20
+  track_metrics:
+    - "activity_16hpf"  # Should decrease
+    - "activity_20hpf"  # Should stay low
+    - "activity_24hpf"  # Should increase
+    - "activity_36hpf"  # Should maintain
+    - "temporal_gradient"  # slope of transition
+
+# Success criteria
+success_criteria:
+  # Temporal requirements
+  activity_at_16hpf: {"max": 0.2}  # OFF
+  activity_at_20hpf: {"max": 0.2}  # OFF
+  activity_at_24hpf: {"min": 0.7}  # ON
+  activity_at_36hpf: {"min": 0.7}  # ON
+
+  # Transition sharpness
+  temporal_gradient: {"min": 0.5}  # Sharp OFF→ON
+
+  # Specificity
+  specificity: {"min": 0.8}  # Target/off-target ratio
+
+# Notes for methods paper
+methods_notes: |
+  Temporal control design rationale:
+
+  To achieve delayed activation (OFF until 20hpf, strongly ON at 24hpf onwards),
+  we designed a custom temporal trajectory loss function that operates across
+  multiple developmental timepoints. The loss penalizes promoter activity at
+  early timepoints (16-20 hpf) while rewarding strong activity at later
+  timepoints (24+ hpf), creating a step-function activation pattern.
+
+  Standard optimization objectives that maximize activity at a single timepoint
+  are insufficient for this temporal control requirement, as they do not
+  constrain activity at other timepoints. Our multi-timepoint loss ensures
+  the designed promoter exhibits the desired OFF→ON temporal transition.
+
+  Marker selection: Hematopoietic vasculature markers were identified from
+  Zebrahub atlas (Wagner et al. 2018) at 24hpf, including runx1, gata1, and
+  spi1, which are known regulators of blood cell differentiation.
+
+  Optimization: Due to the complexity of temporal control, we used Monte Carlo
+  Tree Search (MCTS) with 60 iterations, approximately 3x longer than typical
+  single-timepoint designs. The temporal loss function weighted temporal
+  objectives 1.5x higher than spatial specificity objectives.

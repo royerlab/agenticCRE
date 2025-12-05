@@ -1,0 +1,88 @@
+Original Design Query
+====================
+
+"Can you design a synthetic promoter that will drive celltype-specific
+expression in hematopoietic vasculature, very little to no expression
+until 20 hpf, then express strongly in 24hpf (1dpf), and then express
+strong later?"
+
+
+Key Requirements Extracted:
+===========================
+
+1. ELEMENT TYPE: Promoter (not enhancer)
+
+2. TARGET CELL TYPE: Hematopoietic vasculature
+   - Specialized vascular cells with blood-forming function
+   - Need to query atlas for specific markers
+
+3. TEMPORAL DYNAMICS: Biphasic/Activation pattern
+   - Phase 1: OFF or very low until 20 hpf
+   - Phase 2: Strong activation at 24 hpf (1 dpf)
+   - Phase 3: Sustained strong expression afterwards
+
+   This is a "delayed activation" pattern:
+   Time -->  16hpf    20hpf    24hpf    36hpf
+   Activity:  ───      ───     ━━━━━    ━━━━━
+             (off)    (off)   (strong) (strong)
+
+4. SPECIFICITY: Cell-type specific
+   - Active in hematopoietic vasculature
+   - Inactive in other tissues
+
+5. ORGANISM: Zebrafish (implied by hpf timepoints)
+
+
+Challenges:
+===========
+
+This is a complex design task that tests multiple Meta-Agent capabilities:
+
+1. TEMPORAL CONTROL: Not just "high expression at timepoint X", but
+   specific activation dynamics (OFF → ON transition)
+
+2. SPECIALIZED CELL TYPE: Hematopoietic vasculature is not a common
+   celltype - requires atlas query and marker identification
+
+3. MULTI-TIMEPOINT MODELING: Need to model activity across developmental
+   stages (16, 20, 24, 36 hpf)
+
+4. CUSTOM LOSS FUNCTION: Standard "maximize target, minimize off-target"
+   won't work - need temporal trajectory loss
+
+
+Expected Meta-Agent Reasoning:
+================================
+
+The Meta-Agent should recognize:
+
+1. "This requires temporal control with delayed activation"
+   → Need custom loss with temporal gradient/step function
+
+2. "Hematopoietic vasculature is specialized"
+   → Need atlas query to find markers (e.g., runx1, gata1, spi1)
+
+3. "OFF until 20hpf, then ON at 24hpf"
+   → Need predictions at multiple timepoints to model trajectory
+
+4. "This is more complex than simple high/low specificity"
+   → May need to increase max_iterations or use MCTS instead of ISM
+
+
+Comparison to Simpler Tasks:
+=============================
+
+SIMPLE TASK (already demonstrated):
+  "Design muscle enhancer at 16hpf"
+  → Single timepoint, common celltype, standard loss
+
+THIS TASK (complex):
+  "Design promoter with delayed activation in specialized vasculature"
+  → Multiple timepoints, specialized celltype, custom temporal loss
+
+
+This example will showcase the Meta-Agent's ability to:
+- Parse complex temporal requirements
+- Recognize need for specialized tools/methods
+- Decompose into appropriate subtasks
+- Reason about biological complexity

@@ -32,7 +32,7 @@ class BiologicalAgent(Agent):
         expertise: str,
         goal: str,
         role: str,
-        model: str = "claude-sonnet-4",
+        model: str = "claude-sonnet-4-5-20250929",
         tools: Optional[Dict[str, Dict[str, Any]]] = None,
     ):
         """

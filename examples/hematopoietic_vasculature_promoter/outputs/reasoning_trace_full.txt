@@ -1,0 +1,30 @@
+================================================================================
+COMPLETE META-AGENT REASONING TRACE
+================================================================================
+
+Query: Can you design a synthetic promoter that will drive celltype-specific expression in hematopoietic vasculature, very little to no expression until 20 hpf, then express strongly in 24hpf (1dpf), and then express strong later?
+
+Reasoning Steps:
+--------------------------------------------------------------------------------
+
+1. Meta-Agent initialized for zebrafish
+2. Goal: Design promoter for hematopoietic vasculature at 20-24hpf
+3. Plan created: 8 subtasks
+4. Estimated complexity: complex
+5. Executing subtask 1/8: query_target_markers
+6.   Tool: AtlasAgent, Inputs: ['cell_type: hematopoietic vasculature/endothelial', 'developmental_stage: 20-24hpf', 'organism: zebrafish'], Outputs: ['target_marker_genes', 'target_expression_profiles', 'cell_type_annotations']
+7. Executing subtask 2/8: query_offtarget_markers
+8.   Tool: AtlasAgent, Inputs: ['cell_types: [brain, heart, muscle, notochord, neural]', 'developmental_stage: 20-24hpf', 'organism: zebrafish'], Outputs: ['offtarget_marker_genes', 'offtarget_expression_profiles']
+9. Executing subtask 3/8: compute_cell_type_similarities
+10.   Tool: SimilarityAgent, Inputs: ['target_cell_type: hematopoietic vasculature', 'offtarget_cell_types: [brain, heart, muscle, notochord, neural]', 'developmental_stage: 20-24hpf'], Outputs: ['similarity_scores', 'shared_regulatory_programs', 'discriminative_features']
+11. Executing subtask 4/8: initialize_sequence
+12.   Tool: ZebrafishDecimaTools, Inputs: ['reference_genes: [fli1a, kdrl, etv2, tie1]', 'element_type: promoter', 'length: 500-1000bp'], Outputs: ['initial_sequence', 'genomic_context']
+13. Executing subtask 5/8: design_loss_function
+14.   Tool: DesignAgent, Inputs: ['target_profiles', 'offtarget_profiles', 'temporal_constraint: increasing', 'optimization_goal: high_SNR'], Outputs: ['loss_function_specification', 'optimization_parameters']
+15. Executing subtask 6/8: optimize_sequence
+16.   Tool: ZebrafishDecimaTools, Inputs: ['initial_sequence', 'loss_function', 'target: hematopoietic vasculature', 'offtargets: [brain, heart, muscle, notochord, neural]', 'temporal_window: 20-24hpf', 'optimization_method: MCTS'], Outputs: ['optimized_sequence', 'predicted_activity_profile', 'optimization_trajectory']
+17. Executing subtask 7/8: validate_design
+18.   Tool: ValidationAgent, Inputs: ['optimized_sequence', 'target_tissue: hematopoietic vasculature', 'offtarget_tissues: [brain, heart, muscle, notochord, neural]', 'developmental_stage: 20-24hpf'], Outputs: ['validation_report', 'predicted_SNR', 'activity_predictions', 'plausibility_score']
+19. Executing subtask 8/8: interpret_regulatory_elements
+20.   Tool: InterpretationAgent, Inputs: ['optimized_sequence', 'cell_type: hematopoietic vasculature', 'organism: zebrafish'], Outputs: ['identified_motifs', 'predicted_TF_binding_sites', 'regulatory_logic', 'mechanistic_explanation']
+21. Design workflow completed successfully

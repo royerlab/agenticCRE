@@ -1,0 +1,217 @@
+# AgenticCRE Design Task Configuration
+#
+# This file defines common design task templates and tool preferences.
+# Used by MetaAgent for task planning and tool selection.
+
+# Model configuration
+reasoning_model: "claude-sonnet-4"  # Model for task decomposition and planning
+temperature: 0.7  # Temperature for creative planning (0.0-1.0)
+
+# Organism-specific settings
+organisms:
+  zebrafish:
+    genome: "GRCz11"
+    atlas: "Zebrahub"
+    default_tools:
+      - "ZebrafishDecimaTools"
+      - "AtlasAgent"
+      - "SimilarityComputer"
+
+  human:
+    genome: "GRCh38"
+    atlas: "Tabula Sapiens"
+    default_tools:
+      - "GReLUTools"
+      - "AtlasAgent"
+      - "ENCODE"
+
+  mouse:
+    genome: "GRCm39"
+    atlas: "Tabula Muris"
+    default_tools:
+      - "GReLUTools"
+      - "AtlasAgent"
+
+# Task templates
+#
+# Define common design goals as templates.
+# Users can reference these or Meta-Agent can match to user goals.
+task_templates:
+  muscle_enhancer_zebrafish:
+    description: "Design muscle-specific enhancer for zebrafish"
+    goal:
+      target_celltype: "myotome"
+      timepoint: "16hpf"
+      offtarget_celltypes: ["brain", "heart", "neural_crest"]
+      signal_to_noise: "high"
+      temporal_dynamics: "sustained"
+      organism: "zebrafish"
+      element_type: "enhancer"
+
+    recommended_subtasks:
+      - name: "atlas_query"
+        tool: "AtlasAgent"
+        description: "Find muscle markers at target timepoint"
+
+      - name: "similarity_computation"
+        tool: "SimilarityComputer"
+        description: "Compute cell-type regulatory similarities"
+
+      - name: "sequence_initialization"
+        tool: "DesignAgent"
+        description: "Initialize from muscle gene promoters"
+
+      - name: "optimization"
+        tool: "ZebrafishDecimaTools"
+        description: "Optimize with similarity-weighted loss"
+
+      - name: "validation"
+        tool: "ValidationAgent"
+        description: "Predict activity and check plausibility"
+
+    parameters:
+      sequence_length: 200
+      max_iterations: 50
+      lambda_offtarget: 1.0
+      similarity_power: 2.0
+
+  neuron_enhancer_increasing:
+    description: "Design neuron enhancer with increasing expression"
+    goal:
+      target_celltype: "neuron"
+      timepoint: "12-16hpf"
+      offtarget_celltypes: ["muscle", "heart"]
+      signal_to_noise: "high"
+      temporal_dynamics: "increasing"
+      organism: "zebrafish"
+      element_type: "enhancer"
+
+    parameters:
+      sequence_length: 200
+      max_iterations: 50
+
+  tissue_specific_promoter:
+    description: "General template for tissue-specific promoters"
+    goal:
+      target_celltype: "SPECIFY"
+      timepoint: "SPECIFY"
+      offtarget_celltypes: []
+      signal_to_noise: "high"
+      temporal_dynamics: "sustained"
+      organism: "zebrafish"
+      element_type: "promoter"
+
+    recommended_subtasks:
+      - name: "atlas_query"
+        tool: "AtlasAgent"
+      - name: "sequence_initialization"
+        tool: "DesignAgent"
+      - name: "optimization"
+        tool: "ZebrafishDecimaTools"
+      - name: "validation"
+        tool: "ValidationAgent"
+
+# Tool preferences
+#
+# When multiple tools can perform a task, use these preferences.
+tool_preferences:
+  prediction:
+    zebrafish:
+      primary: "ZebrafishDecimaTools"  # Has genomic context
+      fallback: "GReLUTools"  # More general
+
+    human:
+      primary: "GReLUTools"
+      fallback: "Enformer"
+
+  optimization:
+    simple:  # < 20 iterations
+      primary: "ISM"  # In silico mutagenesis (fast)
+
+    medium:  # 20-100 iterations
+      primary: "directed_evolution"
+
+    complex:  # > 100 iterations or large search space
+      primary: "MCTS"  # Monte Carlo tree search
+
+# Replanning strategies
+#
+# How to handle different types of failures
+replanning_strategies:
+  optimization_stuck:
+    strategy: "try_alternative_algorithm"
+    alternatives:
+      - "Use MCTS instead of ISM"
+      - "Try different initialization"
+      - "Adjust loss function weights"
+
+  low_specificity:
+    strategy: "enhance_off_target_penalty"
+    alternatives:
+      - "Increase lambda_offtarget"
+      - "Add more off-target celltypes"
+      - "Use similarity-weighted loss"
+
+  tool_unavailable:
+    strategy: "use_fallback_tool"
+    alternatives:
+      - "Check tool_preferences for fallback"
+      - "Use general-purpose alternative"
+
+# Workflow settings
+workflow:
+  max_replanning_attempts: 2
+  max_retries_per_subtask: 2
+  retry_delay: 1.0  # seconds
+
+  # Checkpointing
+  save_intermediate_results: true
+  checkpoint_dir: "results/checkpoints"
+
+  # Logging
+  log_reasoning_trace: true
+  log_level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+
+# External API settings
+external_apis:
+  encode:
+    enabled: true
+    base_url: "https://www.encodeproject.org/api/"
+    rate_limit: 10  # requests per second
+
+  ensembl:
+    enabled: true
+    base_url: "https://rest.ensembl.org/"
+    rate_limit: 15
+
+  ucsc:
+    enabled: true
+    base_url: "https://api.genome.ucsc.edu/"
+
+# Output preferences
+output:
+  formats:
+    - "fasta"
+    - "json"
+    - "txt"
+
+  include_reasoning_trace: true
+  include_intermediate_sequences: false
+  generate_plots: true
+
+# Agent-specific settings
+agents:
+  meta_agent:
+    verbose: true
+
+  design_agent:
+    verbose: true
+    record_history: true
+
+  atlas_agent:
+    cache_results: true
+    cache_dir: "data/atlas_cache"
+
+  validation_agent:
+    check_motifs: true
+    check_conservation: false  # Time-consuming

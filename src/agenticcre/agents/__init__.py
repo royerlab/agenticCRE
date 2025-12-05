@@ -29,8 +29,10 @@ Example:
 
 from agenticcre.agents.base_agent import BiologicalAgent
 from agenticcre.agents.design_agent import DesignAgent
+from agenticcre.agents.meta_agent import MetaAgent
 
 __all__ = [
     "BiologicalAgent",
     "DesignAgent",
+    "MetaAgent",
 ]
