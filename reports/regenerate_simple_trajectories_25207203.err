@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/regenerate_simple_trajectories.py", line 103, in <module>
+    task_df_16hpf = task_df[task_df['timepoint'] == TIMEPOINT].copy()
+TypeError: 'NoneType' object is not subscriptable

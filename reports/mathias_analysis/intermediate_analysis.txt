@@ -1,0 +1,246 @@
+================================================================================
+INTERMEDIATE ROUND ANALYSIS
+================================================================================
+
+Objective: Understand differences between approaches at key optimization milestones
+
+--------------------------------------------------------------------------------
+SECTION 1: ROUND-BY-ROUND METRICS COMPARISON
+--------------------------------------------------------------------------------
+
+================================================================================
+Round 1
+================================================================================
+
+Mathias (Uniform Penalty):
+  Target:      0.1868
+  Background:  0.2175
+  Specificity: -0.0307
+
+Your Simple (Uniform Penalty):
+  Target:      0.0765
+  Background:  0.0645
+  Specificity:  0.0120
+
+Your Weighted (Similarity Penalty):
+  Target:      0.0559
+  Background:  0.0481
+  Specificity:  0.0077
+
+Divergence Analysis:
+  Weighted vs Simple:
+    Target diff:     -0.0207
+    Background diff: -0.0164
+    Specificity diff: -0.0043
+
+  Simple vs Mathias (SAME LOSS FUNCTION):
+    Target diff:     -0.1103
+    Background diff: -0.1530
+
+
+================================================================================
+Round 10
+================================================================================
+
+Mathias (Uniform Penalty):
+  Target:      0.5365
+  Background:  0.3105
+  Specificity:  0.2260
+
+Your Simple (Uniform Penalty):
+  Target:      1.3950
+  Background:  0.8881
+  Specificity:  0.5069
+
+Your Weighted (Similarity Penalty):
+  Target:      1.1350
+  Background:  0.7706
+  Specificity:  0.3644
+
+Divergence Analysis:
+  Weighted vs Simple:
+    Target diff:     -0.2599
+    Background diff: -0.1174
+    Specificity diff: -0.1425
+
+  Simple vs Mathias (SAME LOSS FUNCTION):
+    Target diff:     +0.8584
+    Background diff: +0.5776
+
+
+================================================================================
+Round 20
+================================================================================
+
+Mathias (Uniform Penalty):
+  Target:      1.4956
+  Background:  0.2888
+  Specificity:  1.2068
+
+Your Simple (Uniform Penalty):
+  Target:      4.2044
+  Background:  1.8672
+  Specificity:  2.3371
+
+Your Weighted (Similarity Penalty):
+  Target:      3.9346
+  Background:  1.8830
+  Specificity:  2.0516
+
+Divergence Analysis:
+  Weighted vs Simple:
+    Target diff:     -0.2698
+    Background diff: +0.0158
+    Specificity diff: -0.2855
+
+  Simple vs Mathias (SAME LOSS FUNCTION):
+    Target diff:     +2.7088
+    Background diff: +1.5785
+
+
+================================================================================
+Round 30
+================================================================================
+
+Mathias (Uniform Penalty):
+  Target:      3.0892
+  Background:  0.6025
+  Specificity:  2.4867
+
+Your Simple (Uniform Penalty):
+  Target:      5.6242
+  Background:  2.2374
+  Specificity:  3.3868
+
+Your Weighted (Similarity Penalty):
+  Target:      5.4390
+  Background:  2.1595
+  Specificity:  3.2795
+
+Divergence Analysis:
+  Weighted vs Simple:
+    Target diff:     -0.1852
+    Background diff: -0.0779
+    Specificity diff: -0.1073
+
+  Simple vs Mathias (SAME LOSS FUNCTION):
+    Target diff:     +2.5350
+    Background diff: +1.6349
+
+
+================================================================================
+Round 40
+================================================================================
+
+Mathias (Uniform Penalty):
+  Target:      4.1858
+  Background:  0.7787
+  Specificity:  3.4071
+
+Your Simple (Uniform Penalty):
+  Target:      6.4626
+  Background:  2.0466
+  Specificity:  4.4160
+
+Your Weighted (Similarity Penalty):
+  Target:      6.3557
+  Background:  1.9993
+  Specificity:  4.3564
+
+Divergence Analysis:
+  Weighted vs Simple:
+    Target diff:     -0.1069
+    Background diff: -0.0473
+    Specificity diff: -0.0597
+
+  Simple vs Mathias (SAME LOSS FUNCTION):
+    Target diff:     +2.2768
+    Background diff: +1.2679
+
+
+================================================================================
+Round 50
+================================================================================
+
+Mathias (Uniform Penalty):
+  Target:      4.9199
+  Background:  0.8646
+  Specificity:  4.0554
+
+Your Simple (Uniform Penalty):
+  Target:      7.3407
+  Background:  2.0330
+  Specificity:  5.3077
+
+Your Weighted (Similarity Penalty):
+  Target:      7.3621
+  Background:  2.1287
+  Specificity:  5.2333
+
+Divergence Analysis:
+  Weighted vs Simple:
+    Target diff:     +0.0214
+    Background diff: +0.0958
+    Specificity diff: -0.0744
+
+  Simple vs Mathias (SAME LOSS FUNCTION):
+    Target diff:     +2.4207
+    Background diff: +1.1684
+
+
+--------------------------------------------------------------------------------
+SECTION 2: OFF-TARGET ACTIVITY BREAKDOWN (Round 1 vs Round 50)
+--------------------------------------------------------------------------------
+
+Round 1 (Initial):
+--------------------------------------------------------------------------------
+Celltype                        Simple     Weighted   Difference
+--------------------------------------------------------------------------------
+adaxial cell                    0.0709       0.0530      -0.0179
+paraxial mesoderm               0.0663       0.0481      -0.0183
+somite                          0.0560       0.0405      -0.0155
+head mesenchyme                 0.0695       0.0514      -0.0181
+lateral mesoderm                0.0625       0.0442      -0.0183
+pronephros                      0.0673       0.0558      -0.0115
+brain                           0.0609       0.0478      -0.0131
+heart                           0.0629       0.0444      -0.0184
+
+
+Round 50 (Final):
+--------------------------------------------------------------------------------
+Celltype                        Simple     Weighted   Difference
+--------------------------------------------------------------------------------
+adaxial cell                    6.8196       6.9320      +0.1124
+paraxial mesoderm               2.4232       2.5983      +0.1751
+somite                          2.3458       2.4965      +0.1507
+head mesenchyme                 0.7302       0.7733      +0.0431
+lateral mesoderm                0.7289       0.7862      +0.0573
+pronephros                      0.7452       0.8055      +0.0603
+brain                           0.8926       0.9590      +0.0664
+heart                           1.5783       1.6791      +0.1008
+
+
+--------------------------------------------------------------------------------
+SECTION 3: KEY FINDINGS
+--------------------------------------------------------------------------------
+
+1. SIMILARITY-WEIGHTED vs SIMPLE DIVERGENCE:
+   - Maximum target activity difference: 0.2698 at round 20
+   - Final convergence: Both reach ~7.34 target activity
+   - Interpretation: Minimal practical difference at convergence
+
+2. SIMPLE vs MATHIAS MYSTERY (Same Loss Function):
+   - Final target: Simple=7.34, Mathias=4.92
+   - Difference: 2.42 (49.2% higher)
+   - Potential causes to investigate:
+     a) Different initial sequences
+     b) Different model versions (Decima vs Borzoi)
+     c) Different optimization parameters
+     d) Different random seeds
+
+3. OPTIMIZATION TRAJECTORIES:
+   - Your approaches show steeper initial climb
+   - Mathias shows more gradual, linear progression
+   - All three approaches eventually plateau
+
+================================================================================

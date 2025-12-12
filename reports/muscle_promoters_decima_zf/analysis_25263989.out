@@ -1,0 +1,109 @@
+Cleaning up any existing genomepy caches...
+✓ Genomepy isolated cache created: /tmp/genomepy_cache_25263989
+
+==========================================================================
+Job ID:    25263989
+Node:      gpu-f-4
+Start:     Sun Dec  7 23:47:47 PST 2025
+==========================================================================
+
+================================================================================
+MUSCLE PROMOTER EXPRESSION PROFILE ANALYSIS
+================================================================================
+
+Loading task-to-celltype mapping...
+  ✓ Loaded 304 task mappings
+
+Initializing Decima model...
+  (This may take 60-90 seconds)
+
+  ✓ Model initialized
+
+Predicting activity across all 304 tasks...
+  Sequence: TGACCGATCTCCCTTAGGGCTATGGTTAGCTATAAATAACCCTTGGGCCT...ACGAAAACTTACACCATGAC
+  Length: 200 bp
+
+Loading zebrafish-specific Decima model...
+Initializing with pretrained weights from decima-human
+Loaded checkpoint from /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/decima_checkpoints_lal/rep0.ckpt
+Successfully processed 213 parameters from checkpoint
+Model has 215 parameters
+Missing keys: 2 (expected for head layers)
+Unexpected keys: 0
+Sample missing keys: ['head.channel_transform.conv.layer.weight', 'head.channel_transform.conv.layer.bias']
+Mask channel already present in pretrained weights
+✓ Loaded zebrafish Decima model
+  Checkpoint: /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+  Device: cuda
+  Tasks: 304
+✓ Loaded genomic sequence
+  Region: chr4:29316378-29840666
+  Length: 524288 bp
+  ✓ Predictions shape: (304,)
+  ✓ Predictions range: [0.0330, 7.3407]
+
+Creating results DataFrame...
+  ✓ Created DataFrame with 304 rows
+
+  ✓ Saved: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/reports/muscle_promoters_decima_zf/full_expression_profile.csv
+
+================================================================================
+SUMMARY STATISTICS
+================================================================================
+
+Total tasks: 304
+Mean activity: 0.8897
+Std activity: 1.1173
+Max activity: 7.3407
+
+Top 10 celltype×timepoint activities:
+  73. myotome                        @ 16hpf : 7.3407 🔥
+  61. adaxial cell                   @ 16hpf : 6.8195 🔥
+  128. muscle pioneer                 @ 24hpf : 6.4246
+  281. muscle                         @ 10dpf : 6.1117
+  115. cardiac muscle cell            @ 24hpf : 5.8912
+  129. myotome                        @ 24hpf : 5.6500 🔥
+  100. myotome                        @ 19hpf : 5.2081 🔥
+  13. adaxial cell                   @ 12hpf : 4.8953 🔥
+  243. muscle                         @ 5dpf  : 4.5837
+  58. segmental plate                @ 14hpf : 4.3441
+
+Activities at 16hpf (25 celltypes):
+  Mean: 1.6837
+  Std:  1.6997
+
+Muscle tissues at 16hpf:
+  myotome                  : 7.3407
+  adaxial cell             : 6.8195
+  somite                   : 2.3455
+  paraxial mesoderm        : 2.4230
+
+Off-target tissues at 16hpf:
+  brain                    : 0.8926
+  heart                    : 1.5783
+  neural tube              : 1.2205
+  neural crest             : 0.9120
+  notochord                : 2.2208
+
+================================================================================
+CREATING VISUALIZATIONS
+================================================================================
+
+Creating bar plot for 16hpf activities...
+  ✓ Saved: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/reports/muscle_promoters_decima_zf/expression_barplot_16hpf.png
+Creating timecourse plot...
+  ✓ Saved: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/reports/muscle_promoters_decima_zf/expression_timecourse.png
+Creating expression heatmap...
+  ✓ Saved: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/reports/muscle_promoters_decima_zf/expression_heatmap.png
+
+================================================================================
+ANALYSIS COMPLETE
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/reports/muscle_promoters_decima_zf
+
+
+==========================================================================
+End:       Sun Dec  7 23:48:05 PST 2025
+Exit code: 0
+==========================================================================
