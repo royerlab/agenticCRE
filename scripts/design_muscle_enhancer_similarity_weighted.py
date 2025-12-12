@@ -45,6 +45,7 @@ print("=" * 70)
 print("MUSCLE ENHANCER DESIGN - SIMILARITY-WEIGHTED APPROACH")
 print("=" * 70)
 print()
+sys.stdout.flush()
 
 # ============================================================================
 # Configuration
@@ -91,18 +92,21 @@ print(f"  Lambda (off-target weight): {LAMBDA_OFFTARGET}")
 print(f"  Similarity power: {SIMILARITY_POWER}")
 print(f"    (Higher power = amplify similarity differences)")
 print()
+sys.stdout.flush()
 
 # ============================================================================
 # Load Similarity Data
 # ============================================================================
 
 print("Loading celltype similarity data...")
+sys.stdout.flush()
 
 try:
     similarity_matrix, task_to_celltype = load_similarity_data(project_root=repo_root)
     print(f"✓ Loaded similarity matrix: {similarity_matrix.shape}")
     print(f"✓ Loaded task mappings: {len(task_to_celltype)} tasks")
     print()
+    sys.stdout.flush()
 except FileNotFoundError as e:
     print(f"✗ Error: {e}")
     print()
@@ -118,6 +122,7 @@ except FileNotFoundError as e:
 print("Initializing zebrafish-specific Decima tools...")
 print("(This may take 60-90 seconds for model loading + genomic sequence)")
 print()
+sys.stdout.flush()
 
 tools = ZebrafishDecimaTools(
     checkpoint_dir=CHECKPOINT_DIR,
@@ -130,6 +135,7 @@ tools = ZebrafishDecimaTools(
 
 print("✓ Tools initialized")
 print()
+sys.stdout.flush()
 
 # ============================================================================
 # Identify Target and Background Tasks
@@ -265,6 +271,7 @@ def optimize_with_similarity_weighting(
         if verbose:
             print(f"Iteration {iteration + 1}/{max_iterations}")
             print(f"  Current score: {best_score:.4f}")
+            sys.stdout.flush()
 
         # Generate all possible single mutations
         improved = False
@@ -308,10 +315,12 @@ def optimize_with_similarity_weighting(
                 if verbose:
                     print(f"  ✓ Improvement: {improvement:+.4f}")
                     print(f"    Mutation: {best_candidate['from']}{best_candidate['position']}{best_candidate['to']}")
+                    sys.stdout.flush()
             else:
                 no_improvement_count += 1
                 if verbose:
                     print(f"  No significant improvement ({no_improvement_count}/{early_stopping_patience})")
+                    sys.stdout.flush()
 
         # Save history
         history.append({
@@ -324,6 +333,7 @@ def optimize_with_similarity_weighting(
         if no_improvement_count >= early_stopping_patience:
             if verbose:
                 print(f"\n✓ Early stopping after {iteration + 1} iterations")
+                sys.stdout.flush()
             break
 
     # Save history to CSV if requested
@@ -332,6 +342,7 @@ def optimize_with_similarity_weighting(
         history_df.to_csv(output_csv, index=False)
         if verbose:
             print(f"\n✓ Saved optimization history to {output_csv}")
+            sys.stdout.flush()
 
     # Get final predictions
     final_predictions = tools.predict_activity(best_sequence, cargo_seq=cargo_seq)
@@ -364,6 +375,7 @@ output_csv = output_dir / f"similarity_weighted_opt_history.csv"
 print("This will take approximately 15-30 minutes...")
 print(f"(Testing ~600 mutations per iteration, {MAX_ITERATIONS} iterations max)")
 print()
+sys.stdout.flush()
 
 result = optimize_with_similarity_weighting(
     tools=tools,
@@ -426,6 +438,7 @@ print()
 
 print(f"Iterations: {num_iterations} / {MAX_ITERATIONS}")
 print()
+sys.stdout.flush()
 
 # ============================================================================
 # Comparison: Simple vs Similarity-Weighted
@@ -554,3 +567,4 @@ print("  - Clone full construct (element + EBFP) into expression vector")
 print("  - Inject into zebrafish embryos (1-cell stage)")
 print("  - Image EBFP fluorescence at 14-19 hpf")
 print("  - Check for myotome-specific expression")
+sys.stdout.flush()
