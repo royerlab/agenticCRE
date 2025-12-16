@@ -1,0 +1,20 @@
+================================================================================
+TOP 10 CELLTYPES BENEFITING FROM SIMILARITY-WEIGHTED APPROACH
+================================================================================
+
+Ranked by Fold-Change Selectivity (FCS) improvement
+
+Rank  Celltype                           FCS Improvement     Winner    
+--------------------------------------------------------------------------------
+1     adaxial cell                       +0.00%               tie       
+2     brain                              +0.00%               tie       
+3     telencephalon                      +0.00%               tie       
+4     spinal cord neural tube            +0.00%               tie       
+5     pronephros                         +0.00%               tie       
+6     periderm                           +0.00%               tie       
+7     paraxial mesoderm                  +0.00%               tie       
+8     otic placode                       +0.00%               tie       
+9     optic vesicle                      +0.00%               tie       
+10    notochord                          +0.00%               tie       
+
+================================================================================

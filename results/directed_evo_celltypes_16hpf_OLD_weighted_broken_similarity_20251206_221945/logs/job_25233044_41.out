@@ -1,0 +1,45 @@
+==========================================================================
+SLURM Array Job: Design All Celltypes
+==========================================================================
+
+Job ID:       25233053
+Array Task:   41
+Node:         gpu-f-4
+Start Time:   Thu Dec  4 17:49:56 PST 2025
+
+Configuration:
+  Celltype:   optic vesicle
+  Approach:   weighted
+  Celltype #: 16
+
+==========================================================================
+
+SLURM Job ID: 41
+
+================================================================================
+ENHANCER DESIGN: OPTIC VESICLE (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/optic_vesicle_weighted
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (14, 14)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for optic vesicle at 16hpf...
+Loading zebrafish-specific Decima model...
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    1
+End time:     Thu Dec  4 17:50:04 PST 2025
+
+✗ FAILED
+
+==========================================================================

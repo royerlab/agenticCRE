@@ -1,0 +1,80 @@
+==========================================================================
+SLURM Array Job: Design All Celltypes
+==========================================================================
+
+Job ID:       25227469
+Array Task:   33
+Node:         gpu-f-4
+Start Time:   Thu Dec  4 12:38:11 PST 2025
+
+Configuration:
+  Celltype:   hematopoietic system
+  Approach:   weighted
+  Celltype #: 8
+
+==========================================================================
+
+SLURM Job ID: 33
+
+================================================================================
+ENHANCER DESIGN: HEMATOPOIETIC SYSTEM (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/hematopoietic_system_weighted
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (14, 14)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for hematopoietic system at 16hpf...
+Loading zebrafish-specific Decima model...
+Initializing with pretrained weights from decima-human
+Loaded checkpoint from /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/decima_checkpoints_lal/rep0.ckpt
+Successfully processed 213 parameters from checkpoint
+Model has 215 parameters
+Missing keys: 2 (expected for head layers)
+Unexpected keys: 0
+Sample missing keys: ['head.channel_transform.conv.layer.weight', 'head.channel_transform.conv.layer.bias']
+Mask channel already present in pretrained weights
+✓ Loaded zebrafish Decima model
+  Checkpoint: /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+  Device: cuda
+  Tasks: 304
+✓ Filtered tasks for hematopoietic system at 16hpf
+  Target tasks: 1
+  Background tasks: 24
+  ✓ Target tasks: 1
+  ✓ Background tasks: 24
+
+Creating loss function (weighted)...
+  ✓ Similarity-weighted loss (dissimilarity-based penalties)
+  ✓ Similarity power: 2.0
+
+Creating start sequence...
+  ✓ Length: 200 bp
+  ✓ Preview: CGACCGAACTCCCCGAGGGCTATGGTTTGGTATAAAGAACCCTGGGGCTT...
+
+Running optimization (50 iterations max)...
+
+✓ Loaded genomic sequence
+  Region: chr4:29316378-29840666
+  Length: 524288 bp
+Starting custom ISM optimization:
+  Element length: 200 bp
+  Max iterations: 50
+  Loss function: SimilarityWeightedLoss
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    1
+End time:     Thu Dec  4 12:38:23 PST 2025
+
+✗ FAILED
+
+==========================================================================

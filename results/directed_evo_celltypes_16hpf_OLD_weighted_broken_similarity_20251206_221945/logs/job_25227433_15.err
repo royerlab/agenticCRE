@@ -1,0 +1,5 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) slurm/default
+Optimization:   0%|          | 0/50 [00:00<?, ?it/s]Optimization:   2%|▏         | 1/50 [01:08<55:33, 68.03s/it]Optimization:   4%|▍         | 2/50 [02:15<54:09, 67.69s/it]Optimization:   6%|▌         | 3/50 [03:22<52:44, 67.32s/it]Optimization:   8%|▊         | 4/50 [04:29<51:32, 67.23s/it]Optimization:  10%|█         | 5/50 [05:36<50:20, 67.13s/it]Optimization:  12%|█▏        | 6/50 [06:43<49:09, 67.03s/it]slurmstepd: error: *** JOB 25227449 ON gpu-h-3 CANCELLED AT 2025-12-04T15:05:51 ***

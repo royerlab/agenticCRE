@@ -1,0 +1,5 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) slurm/default
+/var/spool/slurm/job25262410/slurm_script: line 141: 977648 Bus error               (core dumped) python scripts/design_all_celltypes.py --celltype "${CELLTYPE}" --approach "${APPROACH}" --job-id ${SLURM_ARRAY_TASK_ID}

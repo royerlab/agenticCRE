@@ -223,11 +223,23 @@ class SimilarityWeightedLoss:
 
             avg_similarity = np.mean(similarities)
 
+            # NORMALIZE similarity from [-1, 1] to [0, 1]
+            # PCA-based cosine similarity can be negative (opposite transcriptional states)
+            # Without normalization, negative similarities produce weights > 1.0 which breaks optimization
+            # Example: similarity = -0.3 → dissim = 1.3 → weight = 1.69 (BROKEN!)
+            # After normalization: similarity = 0.35 → dissim = 0.65 → weight = 0.42 (FIXED!)
+            similarity_normalized = (avg_similarity + 1.0) / 2.0
+
             # Apply power transformation to DISSIMILARITY (1 - similarity)
             # This ensures dissimilar celltypes receive HIGHER penalty weights
             # Example: brain (dissimilar to myotome) should be penalized MORE than
             #          somite (similar to myotome)
-            dissimilarity = 1.0 - avg_similarity
+            #
+            # Similarity power controls strength of differentiation:
+            #   power=1.0: Linear (4× difference between sim=0.8 and sim=0.2)
+            #   power=2.0: Quadratic (16× difference, current default)
+            #   power=0.5: Square root (2× difference, less aggressive)
+            dissimilarity = 1.0 - similarity_normalized
             weight = dissimilarity ** self.similarity_power
             weights.append(weight)
 
@@ -266,6 +278,13 @@ class SimilarityWeightedLoss:
                 f"Predictions must be 1D (n_tasks,) or 2D (n_tasks, n_bins), "
                 f"got shape {predictions.shape}"
             )
+
+        # Convert tensors to numpy if needed
+        import torch
+        if isinstance(target_activities, torch.Tensor):
+            target_activities = target_activities.cpu().numpy()
+        if isinstance(offtarget_activities, torch.Tensor):
+            offtarget_activities = offtarget_activities.cpu().numpy()
 
         # Compute target activity (maximize)
         target_mean = target_activities.mean()
@@ -392,7 +411,7 @@ def load_similarity_data(
     Example:
         >>> similarity_matrix, task_to_celltype = load_similarity_data()
         >>> print(similarity_matrix.shape)
-        (14, 14)
+        (154, 154)
         >>> print(task_to_celltype[72])
         {'celltype': 'myotome', 'timepoint': '16hpf', ...}
     """
@@ -402,12 +421,12 @@ def load_similarity_data(
     else:
         project_root = Path(project_root)
 
-    # Load similarity matrix
-    similarity_path = project_root / "data" / "similarities" / "expression_pearson.csv"
+    # Load similarity matrix (PCA-based cosine similarity)
+    similarity_path = project_root / "data" / "similarities" / "celltype_similarity_cosine.csv"
     if not similarity_path.exists():
         raise FileNotFoundError(
             f"Similarity matrix not found at {similarity_path}. "
-            "Please run scripts/compute_zebrahub_similarity.py first."
+            "Please run notebooks/02_similarity_computation.py first."
         )
     similarity_matrix = pd.read_csv(similarity_path, index_col=0)
 

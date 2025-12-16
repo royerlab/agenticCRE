@@ -1,0 +1,116 @@
+Cleaning up any existing genomepy caches...
+✓ Genomepy isolated cache created: /tmp/genomepy_cache_25263950_17
+==========================================================================
+SLURM Array Job: Weighted Approach with Power=1 (Linear Weighting)
+==========================================================================
+
+Job ID:       25263950
+Array Task:   17
+Node:         gpu-f-2
+Start Time:   Sun Dec  7 22:19:13 PST 2025
+
+Configuration:
+  Celltype:        otic placode
+  Approach:        weighted
+  Similarity Power: 1.0 (linear weighting)
+  Output Suffix:   _power_1
+  Celltype #:      17
+
+==========================================================================
+
+SLURM Job ID: 17
+
+================================================================================
+ENHANCER DESIGN: OTIC PLACODE (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/otic_placode_weighted_power_1
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (154, 154)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for otic placode at 16hpf...
+Loading zebrafish-specific Decima model...
+Initializing with pretrained weights from decima-human
+Loaded checkpoint from /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/decima_checkpoints_lal/rep0.ckpt
+Successfully processed 213 parameters from checkpoint
+Model has 215 parameters
+Missing keys: 2 (expected for head layers)
+Unexpected keys: 0
+Sample missing keys: ['head.channel_transform.conv.layer.weight', 'head.channel_transform.conv.layer.bias']
+Mask channel already present in pretrained weights
+✓ Loaded zebrafish Decima model
+  Checkpoint: /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+  Device: cuda
+  Tasks: 304
+✓ Filtered tasks for otic placode at 16hpf
+  Target tasks: 1
+  Background tasks: 24
+  ✓ Target tasks: 1
+  ✓ Background tasks: 24
+
+Creating loss function (weighted)...
+  ✓ Similarity-weighted loss (dissimilarity-based penalties)
+  ✓ Similarity power: 1.0
+
+Creating start sequence...
+  ✓ Length: 200 bp
+  ✓ Preview: CGACCGAACTCCCCGAGGGCTATGGTTTGGTATAAAGAACCCTGGGGCTT...
+
+Running optimization (50 iterations max)...
+
+✓ Loaded genomic sequence
+  Region: chr4:29316378-29840666
+  Length: 524288 bp
+Starting custom ISM optimization:
+  Element length: 200 bp
+  Max iterations: 50
+  Loss function: SimilarityWeightedLoss
+Round 1: Loss = -0.0080, Position = 164, Base = A
+Round 2: Loss = -0.0115, Position = 25, Base = A
+Round 3: Loss = -0.0181, Position = 93, Base = C
+Round 4: Loss = -0.0325, Position = 92, Base = A
+Round 5: Loss = -0.0478, Position = 70, Base = A
+Round 11: Loss = -0.2364, Position = 38, Base = C
+Round 21: Loss = -0.6583, Position = 155, Base = G
+Round 31: Loss = -0.9506, Position = 66, Base = C
+Round 41: Loss = -1.1707, Position = 46, Base = A
+✓ Optimization complete in 3610.6s
+  Final loss: -1.4190
+  Final specificity: 1.4190
+  Iterations: 50
+
+Optimization complete!
+  Final score: 1.418960
+  Iterations: 50
+
+Saving outputs...
+  ✓ Saved sequence: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/otic_placode_weighted_power_1/optimized_sequence.txt
+  ✓ Saved history: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/otic_placode_weighted_power_1/optimization_history.csv
+  Computing trajectories for 50 rounds...
+    Round 0/50
+    Round 10/50
+    Round 20/50
+    Round 30/50
+    Round 40/50
+  ✓ Saved trajectories: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/otic_placode_weighted_power_1/celltype_trajectories_per_round.csv
+
+Total runtime: 60.5 minutes
+================================================================================
+
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    0
+End time:     Sun Dec  7 23:19:49 PST 2025
+
+✓ SUCCESS
+
+==========================================================================

@@ -1,0 +1,45 @@
+==========================================================================
+SLURM Array Job: Design All Celltypes
+==========================================================================
+
+Job ID:       25233050
+Array Task:   37
+Node:         gpu-h-3
+Start Time:   Thu Dec  4 17:49:53 PST 2025
+
+Configuration:
+  Celltype:   myotome
+  Approach:   weighted
+  Celltype #: 12
+
+==========================================================================
+
+SLURM Job ID: 37
+
+================================================================================
+ENHANCER DESIGN: MYOTOME (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_weighted
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (14, 14)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for myotome at 16hpf...
+Loading zebrafish-specific Decima model...
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    1
+End time:     Thu Dec  4 17:50:02 PST 2025
+
+✗ FAILED
+
+==========================================================================

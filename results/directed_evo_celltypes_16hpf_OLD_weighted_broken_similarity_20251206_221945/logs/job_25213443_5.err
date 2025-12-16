@@ -1,0 +1,6 @@
+mkdir: cannot create directory ‘/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/logs’: File exists
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) slurm/default
+Optimization:   0%|          | 0/50 [00:00<?, ?it/s]slurmstepd: error: *** JOB 25213449 ON gpu-a-1 CANCELLED AT 2025-12-03T15:29:26 ***

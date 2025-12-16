@@ -1,0 +1,419 @@
+{
+  "metadata": {
+    "version": "2.0_refined",
+    "date": "2025-12-08",
+    "description": "Refined celltype tissue groupings based on developmental biology validation",
+    "validation_source": "CELLTYPE_TISSUE_GROUPING_VALIDATION.md",
+    "changes_from_v1": {
+      "cardiac_muscle_moved": "from skeletal_muscle to cardiac",
+      "blood_vasculature_moved": "from blood_hematopoietic to vascular_endothelial",
+      "neural_crest_expanded": "added cranial skeleton and Schwann cells",
+      "mesenchyme_restructured": "removed neural crest elements, renamed",
+      "progenitor_distributed": "celltypes moved to lineage-appropriate groups",
+      "ysl_flagged": "marked as extraembryonic"
+    },
+    "n_groups": 14,
+    "n_celltypes": 154,
+    "grouping_principles": [
+      "developmental_lineage (primary)",
+      "functional_system (secondary)",
+      "molecular_markers (validation)"
+    ]
+  },
+  "tissue_groups": {
+    "neural": {
+      "group_id": 1,
+      "name": "Neural",
+      "confidence": "HIGH",
+      "validation_status": "approved_no_changes",
+      "germ_layer": "ectoderm",
+      "developmental_origin": "neural ectoderm (dorsal ectoderm)",
+      "key_markers": ["sox2", "sox3", "elavl3", "gfap"],
+      "n_celltypes": 44,
+      "celltypes": [
+        "anterior neural keel",
+        "anterior neural plate",
+        "brain",
+        "central nervous system",
+        "cone retinal bipolar cell",
+        "diencephalon",
+        "eye",
+        "eye photoreceptor cell",
+        "floor plate neural tube",
+        "forebrain",
+        "forebrain neural keel",
+        "glial cell",
+        "hindbrain",
+        "hindbrain neural keel",
+        "hindbrain neural plate",
+        "hindbrain neural tube",
+        "midbrain",
+        "midbrain hindbrain boundary",
+        "midbrain hindbrain boundary neural keel",
+        "midbrain interneuron",
+        "midbrain neural keel",
+        "neural crest",
+        "neural plate",
+        "neural tube",
+        "neuron",
+        "neuroblast",
+        "neuronal stem cell",
+        "oligodendrocyte",
+        "optic cup",
+        "optic tectum",
+        "optic vesicle",
+        "peripheral nervous system",
+        "presumptive diencephalon",
+        "presumptive enteric nervous system",
+        "presumptive telencephalon",
+        "primary neuron",
+        "radial glial cell",
+        "retina",
+        "retinal cone cell",
+        "retinal ganglion cell",
+        "retinal neural layer",
+        "retinal photoreceptor layer",
+        "retinal rod cell",
+        "spinal cord",
+        "spinal cord neural tube",
+        "telencephalon"
+      ],
+      "notes": "Includes CNS, PNS, and retina (neural tube-derived). Neuroblast moved here from progenitor group."
+    },
+    "neural_crest_derivatives": {
+      "group_id": 2,
+      "name": "Neural Crest Derivatives",
+      "confidence": "HIGH",
+      "validation_status": "expanded",
+      "germ_layer": "ectoderm",
+      "developmental_origin": "neural crest (dorsal neural tube)",
+      "key_markers": ["sox10", "foxd3", "snail1a", "mitfa", "sox9a"],
+      "n_celltypes": 8,
+      "celltypes": [
+        "melanocyte",
+        "pigment cell",
+        "xanthophore",
+        "cranial cartilage",
+        "chondrocranium",
+        "head mesenchyme",
+        "cranial ganglion",
+        "immature Schwann cell"
+      ],
+      "changes": {
+        "added_from_mesenchyme": ["cranial cartilage", "chondrocranium", "head mesenchyme", "cranial ganglion"],
+        "added_from_progenitor": ["immature Schwann cell"]
+      },
+      "notes": "Expanded to include all major NC derivatives: pigment, cranial skeleton, peripheral glia. Check if dermal bone should be added (depends on location)."
+    },
+    "epidermis": {
+      "group_id": 3,
+      "name": "Epidermis",
+      "confidence": "HIGH",
+      "validation_status": "approved_no_changes",
+      "germ_layer": "ectoderm",
+      "developmental_origin": "non-neural ectoderm (ventral ectoderm) + enveloping layer",
+      "key_markers": ["krt4", "krt5", "p63", "foxi3a", "grhl1"],
+      "n_celltypes": 5,
+      "celltypes": [
+        "epidermal cell",
+        "integument ionocyte",
+        "ionocyte",
+        "ionocyte progenitor cell",
+        "periderm"
+      ],
+      "notes": "Includes both basal keratinocytes and specialized ionocytes. Periderm is EVL-derived superficial layer."
+    },
+    "skeletal_muscle": {
+      "group_id": 4,
+      "name": "Skeletal Muscle",
+      "confidence": "HIGH",
+      "validation_status": "revised_renamed",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "paraxial mesoderm (somites)",
+      "key_markers": ["myod", "myf5", "myogenin", "prdm1a"],
+      "n_celltypes": 8,
+      "celltypes": [
+        "adaxial cell",
+        "muscle",
+        "muscle pioneer",
+        "myoblast",
+        "myotome",
+        "paraxial mesoderm",
+        "skeletal muscle cell",
+        "somite"
+      ],
+      "changes": {
+        "removed_to_cardiac": ["cardiac muscle", "cardiac muscle cell"],
+        "renamed_from": "Muscle"
+      },
+      "notes": "Renamed from 'Muscle' to 'Skeletal Muscle' for clarity. All celltypes derive from paraxial mesoderm, distinct from cardiac muscle (lateral plate origin)."
+    },
+    "cardiac": {
+      "group_id": 5,
+      "name": "Cardiac",
+      "confidence": "HIGH",
+      "validation_status": "expanded",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "anterior lateral plate mesoderm (ALPM)",
+      "key_markers": ["nkx2.5", "gata4", "hand2", "myl7", "tnnt2a"],
+      "n_celltypes": 4,
+      "celltypes": [
+        "heart",
+        "primitive heart tube",
+        "cardiac muscle",
+        "cardiac muscle cell"
+      ],
+      "changes": {
+        "added_from_skeletal_muscle": ["cardiac muscle", "cardiac muscle cell"]
+      },
+      "notes": "Cardiac muscle added from skeletal muscle group. Different mesodermal origin (ALPM vs paraxial) and regulatory network (GATA/NKX vs MyoD)."
+    },
+    "blood_hematopoietic": {
+      "group_id": 6,
+      "name": "Blood/Hematopoietic",
+      "confidence": "HIGH",
+      "validation_status": "revised",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "lateral plate mesoderm (blood islands, hemogenic endothelium)",
+      "key_markers": ["gata1", "pu.1", "runx1", "cmyb"],
+      "n_celltypes": 10,
+      "celltypes": [
+        "blood cell",
+        "blood island",
+        "common myeloid progenitor",
+        "hematopoietic cell",
+        "hematopoietic stem cell",
+        "hematopoietic system",
+        "immune system",
+        "macrophage",
+        "neutrophil",
+        "nucleate erythrocyte"
+      ],
+      "changes": {
+        "removed_to_vascular": ["blood vasculature"]
+      },
+      "notes": "Blood vasculature moved to vascular group. This group contains circulating blood cells, not vessel walls."
+    },
+    "vascular_endothelial": {
+      "group_id": 7,
+      "name": "Vascular/Endothelial",
+      "confidence": "HIGH",
+      "validation_status": "expanded_renamed",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "lateral plate mesoderm (angioblasts)",
+      "key_markers": ["fli1a", "fli1b", "kdrl", "cdh5"],
+      "n_celltypes": 3,
+      "celltypes": [
+        "artery",
+        "aortic arch",
+        "blood vasculature"
+      ],
+      "changes": {
+        "added_from_blood": ["blood vasculature"],
+        "added_from_original": ["aortic arch"],
+        "renamed_from": "Vascular"
+      },
+      "notes": "Renamed to 'Vascular/Endothelial' for clarity. Contains endothelial cells forming vessel walls, distinct from circulating blood cells. Added aortic arch which was not in original groupings."
+    },
+    "kidney_renal": {
+      "group_id": 8,
+      "name": "Kidney/Renal",
+      "confidence": "HIGH",
+      "validation_status": "approved_no_changes",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "intermediate mesoderm",
+      "key_markers": ["pax2a", "pax8", "lhx1a", "wt1a"],
+      "n_celltypes": 6,
+      "celltypes": [
+        "kidney cell",
+        "pronephric duct",
+        "pronephric mesoderm",
+        "pronephros",
+        "renal glomerulus",
+        "renal system"
+      ],
+      "notes": "Added pronephric mesoderm which was not in original groupings but is appropriate intermediate mesoderm derivative."
+    },
+    "appendicular_mesenchyme": {
+      "group_id": 9,
+      "name": "Appendicular/Fin Mesenchyme",
+      "confidence": "HIGH",
+      "validation_status": "major_restructure",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "lateral plate mesoderm (somatic LPM)",
+      "key_markers": ["twist1", "snai1", "hand2"],
+      "n_celltypes": 8,
+      "celltypes": [
+        "fin",
+        "median fin fold",
+        "mesenchymal cell",
+        "mesenchyme pectoral fin",
+        "pectoral fin",
+        "pectoral fin cartilage",
+        "pectoral fin musculature",
+        "cartilage element"
+      ],
+      "changes": {
+        "removed_to_neural_crest": ["cranial cartilage", "chondrocranium", "head mesenchyme", "cranial ganglion"],
+        "removed": ["lateral plate mesoderm", "dermal bone"],
+        "renamed_from": "Mesenchyme/Skeletal"
+      },
+      "notes": "Major restructure: removed neural crest-derived cranial skeleton, removed 'lateral plate mesoderm' (too broad). Renamed to emphasize fin/appendicular mesenchyme. Dermal bone removed pending origin determination."
+    },
+    "endoderm_gut": {
+      "group_id": 10,
+      "name": "Endoderm/Gut",
+      "confidence": "MEDIUM-HIGH",
+      "validation_status": "revised_ysl_flagged",
+      "germ_layer": "endoderm",
+      "developmental_origin": "definitive endoderm (hypoblast)",
+      "key_markers": ["sox17", "sox32", "foxa2", "gata5"],
+      "n_celltypes": 12,
+      "celltypes": [
+        "endoderm",
+        "gut",
+        "intestinal bulb",
+        "intestine",
+        "liver",
+        "pancreas",
+        "pharyngeal arch",
+        "pharyngeal arch 3-7",
+        "pharyngeal epithelium",
+        "pharynx",
+        "anterior axial hypoblast",
+        "yolk syncytial layer"
+      ],
+      "changes": {
+        "added_from_progenitor": ["anterior axial hypoblast"],
+        "flagged_extraembryonic": ["yolk syncytial layer"]
+      },
+      "extraembryonic_annotation": {
+        "yolk syncytial layer": {
+          "status": "extraembryonic",
+          "note": "YSL is extraembryonic signaling center, not true embryonic endoderm. Consider creating separate extraembryonic group."
+        }
+      },
+      "notes": "YSL flagged as extraembryonic. Added anterior axial hypoblast from progenitor group (mesendoderm progenitor). Added pharyngeal arch 3-7 which was missing."
+    },
+    "sensory": {
+      "group_id": 11,
+      "name": "Sensory",
+      "confidence": "HIGH",
+      "validation_status": "approved_no_changes",
+      "germ_layer": "ectoderm",
+      "developmental_origin": "cranial ectodermal placodes (preplacodal domain)",
+      "key_markers": ["six1", "eya1", "pax2a", "dlx3"],
+      "n_celltypes": 11,
+      "celltypes": [
+        "lateral line ganglion",
+        "neuromast",
+        "olfactory bulb",
+        "olfactory epithelium",
+        "olfactory pit",
+        "otic placode",
+        "otic vesicle",
+        "peripheral olfactory organ",
+        "posterior lateral line ganglion",
+        "lens",
+        "lens placode"
+      ],
+      "notes": "Added lens and lens placode which are placode-derived sensory structures missing from original grouping."
+    },
+    "germline": {
+      "group_id": 12,
+      "name": "Germline",
+      "confidence": "HIGH",
+      "validation_status": "approved_no_changes",
+      "germ_layer": "none (separate lineage)",
+      "developmental_origin": "maternally inherited germ plasm",
+      "key_markers": ["nanos", "vasa", "dnd", "dazl"],
+      "n_celltypes": 1,
+      "celltypes": [
+        "primordial germ cell"
+      ],
+      "notes": "Germline is fundamentally separate from three germ layers, specified by maternal germ plasm."
+    },
+    "notochord": {
+      "group_id": 13,
+      "name": "Notochord",
+      "confidence": "HIGH",
+      "validation_status": "approved_no_changes",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "chordamesoderm (axial dorsal mesoderm)",
+      "key_markers": ["flh", "ntl", "shh", "col2a1a"],
+      "n_celltypes": 1,
+      "celltypes": [
+        "notochord"
+      ],
+      "notes": "Defining chordate structure, developmentally distinct from paraxial mesoderm."
+    },
+    "lateral_mesoderm": {
+      "group_id": 14,
+      "name": "Lateral Mesoderm",
+      "confidence": "MEDIUM",
+      "validation_status": "new_group_for_broad_lpm",
+      "germ_layer": "mesoderm",
+      "developmental_origin": "lateral plate mesoderm (broad progenitor territory)",
+      "key_markers": ["hand2", "tbx5", "foxf1"],
+      "n_celltypes": 2,
+      "celltypes": [
+        "lateral plate mesoderm",
+        "lateral mesoderm"
+      ],
+      "notes": "Created to hold broad LPM progenitor categories removed from appendicular mesenchyme group. Consider this a 'supergroup' containing cardiac, blood, kidney, and fin derivatives."
+    }
+  },
+  "validation_summary": {
+    "total_celltypes": 154,
+    "groups_validated_unchanged": 6,
+    "groups_revised": 7,
+    "groups_created": 1,
+    "high_confidence_recommendations": 11,
+    "medium_confidence": 3,
+    "major_changes": [
+      "cardiac_muscle_separation",
+      "blood_vasculature_vascular_separation",
+      "neural_crest_expansion",
+      "mesenchyme_restructure",
+      "progenitor_group_distribution"
+    ]
+  },
+  "celltype_to_group_mapping": {
+    "note": "This section provides reverse mapping for quick lookup",
+    "example_format": "celltype_name: group_id",
+    "mappings": {
+      "myotome": 4,
+      "cardiac muscle": 5,
+      "blood vasculature": 7,
+      "cranial cartilage": 2,
+      "yolk syncytial layer": 10
+    }
+  },
+  "usage_notes": {
+    "for_reward_functions": "Use these refined groupings to define 'similar' vs 'dissimilar' tissue categories in threshold-based and contrastive reward functions",
+    "for_similarity_analysis": "Re-compute similarity matrices using these biologically-validated groupings",
+    "for_tiered_optimization": "Use group hierarchy (germ layers → tissues) for stage-specific reward functions",
+    "validation_status_key": {
+      "approved_no_changes": "Validated as-is, no modifications needed",
+      "expanded": "Celltypes added from other groups",
+      "revised": "Celltypes removed/added, structure maintained",
+      "major_restructure": "Significant reorganization",
+      "new_group_for_broad_lpm": "Created to hold removed broad categories"
+    }
+  },
+  "future_refinements": {
+    "pending_decisions": [
+      "Determine dermal bone origin (neural crest vs mesodermal) and assign appropriately",
+      "Consider creating separate 'Extraembryonic' group for YSL and potentially EVL",
+      "Evaluate whether 'Lateral Mesoderm' supergroup is useful or should be removed",
+      "Check for missing celltypes in sensory group (lens, trigeminal ganglion)",
+      "Verify all 154 celltypes assigned to exactly one group"
+    ],
+    "recommended_analyses": [
+      "Compute within-group vs between-group similarity scores to validate groupings",
+      "Hierarchical clustering of similarity matrix to see if it recapitulates refined groupings",
+      "Compare reward function performance using original vs refined groupings"
+    ]
+  },
+  "citation": "Based on comprehensive literature review documented in CELLTYPE_TISSUE_GROUPING_VALIDATION.md. Key sources: ZFIN zebrafish anatomy ontology, developmental biology reviews, primary research papers on zebrafish embryogenesis."
+}

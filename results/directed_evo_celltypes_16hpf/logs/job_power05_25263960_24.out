@@ -1,0 +1,49 @@
+Cleaning up any existing genomepy caches...
+✓ Genomepy isolated cache created: /tmp/genomepy_cache_25263960_24
+==========================================================================
+SLURM Array Job: Weighted Approach with Power=0.5 (Square Root Weighting)
+==========================================================================
+
+Job ID:       25263960
+Array Task:   24
+Node:         gpu-f-6
+Start Time:   Sun Dec  7 23:08:45 PST 2025
+
+Configuration:
+  Celltype:        trigeminal placode
+  Approach:        weighted
+  Similarity Power: 0.5 (square root weighting)
+  Output Suffix:   _power_0.5
+  Celltype #:      24
+
+==========================================================================
+
+SLURM Job ID: 24
+
+================================================================================
+ENHANCER DESIGN: TRIGEMINAL PLACODE (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/trigeminal_placode_weighted_power_0.5
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (154, 154)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for trigeminal placode at 16hpf...
+Loading zebrafish-specific Decima model...
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    1
+End time:     Sun Dec  7 23:08:58 PST 2025
+
+✗ FAILED
+
+==========================================================================

@@ -1,0 +1,119 @@
+==========================================================================
+TEST: Myotome with Normalized Similarity
+==========================================================================
+
+Job ID:       25263779
+Node:         gpu-a-2
+Start Time:   Sun Dec  7 17:16:43 PST 2025
+
+Testing normalization fix:
+  similarity_normalized = (similarity + 1) / 2  # [-1,1] → [0,1]
+  power = 2.0 (quadratic weighting)
+
+==========================================================================
+
+✓ Genomepy isolated cache created: /tmp/genomepy_cache_25263779
+Backing up old myotome_weighted design...
+✓ Backed up to: results/directed_evo_celltypes_16hpf/designs/myotome_weighted_OLD_unnormalized
+
+================================================================================
+ENHANCER DESIGN: MYOTOME (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_weighted
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (154, 154)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for myotome at 16hpf...
+Loading zebrafish-specific Decima model...
+Initializing with pretrained weights from decima-human
+Loaded checkpoint from /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/decima_checkpoints_lal/rep0.ckpt
+Successfully processed 213 parameters from checkpoint
+Model has 215 parameters
+Missing keys: 2 (expected for head layers)
+Unexpected keys: 0
+Sample missing keys: ['head.channel_transform.conv.layer.weight', 'head.channel_transform.conv.layer.bias']
+Mask channel already present in pretrained weights
+✓ Loaded zebrafish Decima model
+  Checkpoint: /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+  Device: cuda
+  Tasks: 304
+✓ Filtered tasks for myotome at 16hpf
+  Target tasks: 1
+  Background tasks: 24
+  ✓ Target tasks: 1
+  ✓ Background tasks: 24
+
+Creating loss function (weighted)...
+  ✓ Similarity-weighted loss (dissimilarity-based penalties)
+  ✓ Similarity power: 2.0
+
+Creating start sequence...
+  ✓ Length: 200 bp
+  ✓ Preview: CGACCGAACTCCCCGAGGGCTATGGTTTGGTATAAAGAACCCTGGGGCTT...
+
+Running optimization (50 iterations max)...
+
+✓ Loaded genomic sequence
+  Region: chr4:29316378-29840666
+  Length: 524288 bp
+Starting custom ISM optimization:
+  Element length: 200 bp
+  Max iterations: 50
+  Loss function: SimilarityWeightedLoss
+Round 1: Loss = 0.0026, Position = 23, Base = T
+Round 2: Loss = -0.0022, Position = 72, Base = C
+Round 3: Loss = -0.0079, Position = 93, Base = C
+Round 4: Loss = -0.0180, Position = 103, Base = C
+Round 5: Loss = -0.0315, Position = 104, Base = C
+Round 11: Loss = -0.2139, Position = 86, Base = G
+Round 21: Loss = -0.4519, Position = 144, Base = C
+Round 31: Loss = -0.7876, Position = 5, Base = C
+Round 41: Loss = -1.0190, Position = 50, Base = G
+✓ Optimization complete in 7490.8s
+  Final loss: -1.1613
+  Final specificity: 1.1613
+  Iterations: 50
+
+Optimization complete!
+  Final score: 1.161311
+  Iterations: 50
+
+Saving outputs...
+  ✓ Saved sequence: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_weighted/optimized_sequence.txt
+  ✓ Saved history: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_weighted/optimization_history.csv
+  Computing trajectories for 50 rounds...
+    Round 0/50
+    Round 10/50
+    Round 20/50
+    Round 30/50
+    Round 40/50
+  ✓ Saved trajectories: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_weighted/celltype_trajectories_per_round.csv
+
+Total runtime: 125.3 minutes
+================================================================================
+
+
+==========================================================================
+Test job completed
+==========================================================================
+
+Exit code:    0
+End time:     Sun Dec  7 19:22:04 PST 2025
+
+✓ SUCCESS
+
+Next steps:
+  1. Compare results:
+     - Simple: results/directed_evo_celltypes_16hpf/designs/myotome_simple/
+     - Weighted (OLD): results/directed_evo_celltypes_16hpf/designs/myotome_weighted_OLD_unnormalized/
+     - Weighted (NEW): results/directed_evo_celltypes_16hpf/designs/myotome_weighted/
+  2. If improved, re-run all 25 celltypes with normalized similarities
+
+==========================================================================

@@ -265,9 +265,44 @@ Provides sequence design tools. Agents select among:
 
 ## Documentation
 
-- **[claude.md](claude.md)**: Comprehensive development guide for Claude Code
+**📚 Complete documentation hub**: [docs/README.md](docs/README.md)
+
+### Quick Start
+- **[docs/guides/QUICK_START.md](docs/guides/QUICK_START.md)** - Get started with the Meta-Agent reasoning system in 5 minutes
+- **[claude.md](claude.md)** - Comprehensive development guide for Claude Code
+- **[docs/guides/HOW_TO_RUN_EXPERIMENTS.md](docs/guides/HOW_TO_RUN_EXPERIMENTS.md)** - Step-by-step guide to designing regulatory sequences
+
+### Key Documentation
+
+**Design & Planning:**
+- **[docs/design/REWARD_FUNCTION_DESIGN_DEEP_DIVE.md](docs/design/REWARD_FUNCTION_DESIGN_DEEP_DIVE.md)** - Comprehensive reward function strategies (threshold-based, hierarchical, similarity-weighted)
+- **[docs/design/LOSS_FUNCTIONS.md](docs/design/LOSS_FUNCTIONS.md)** - Overview of implemented loss functions
+- **[docs/design/TIERED_OPTIMIZATION_STRATEGY.md](docs/design/TIERED_OPTIMIZATION_STRATEGY.md)** - Two-stage hierarchical optimization
+
+**Reference:**
+- **[docs/reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md](docs/reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md)** - Validated zebrafish tissue groups (60+ pages, literature-supported)
+- **[data/celltype_tissue_groups_refined.json](data/celltype_tissue_groups_refined.json)** - Machine-readable tissue grouping structure
+- **[examples/tissue_grouping_reward_functions.py](examples/tissue_grouping_reward_functions.py)** - Code examples for tissue grouping rewards
+
+**Technical:**
+- **[docs/technical/ARCHITECTURE.md](docs/technical/ARCHITECTURE.md)** - Complete system architecture
+- **[docs/development/EXPERIMENT_LOG.md](docs/development/EXPERIMENT_LOG.md)** - Active experiment tracking
+
+**External:**
 - **Virtual Lab paper**: "The Virtual Lab of AI agents designs new SARS-CoV-2 nanobodies" (Nature 2025)
 - **gReLU preprint**: https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1
+
+### Documentation Structure
+
+All documentation is organized in the `docs/` directory:
+- `guides/` - User-facing guides and tutorials
+- `design/` - Design patterns and optimization strategies
+- `reference/` - Technical references and explanations
+- `technical/` - Architecture and implementation details
+- `development/` - Active experiments and development logs
+- `archive/` - Historical completion reports
+
+**See [docs/README.md](docs/README.md) for complete navigation and index.**
 
 ## Security
 

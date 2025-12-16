@@ -1,0 +1,103 @@
+========================================================================
+TEST SINGLE DESIGN (SLURM JOB)
+========================================================================
+
+Job ID:       25209276
+Node:         gpu-f-2
+Start Time:   Tue Dec  2 15:38:42 PST 2025
+
+GPU check:
+name, memory.total [MiB]
+NVIDIA H100 80GB HBM3, 81559 MiB
+
+SLURM Job ID: 25209276
+
+================================================================================
+ENHANCER DESIGN: MYOTOME (SIMPLE APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_simple
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (14, 14)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for myotome at 16hpf...
+Loading zebrafish-specific Decima model...
+Initializing with pretrained weights from decima-human
+Loaded checkpoint from /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/decima_checkpoints_lal/rep0.ckpt
+Successfully processed 213 parameters from checkpoint
+Model has 215 parameters
+Missing keys: 2 (expected for head layers)
+Unexpected keys: 0
+Sample missing keys: ['head.channel_transform.conv.layer.weight', 'head.channel_transform.conv.layer.bias']
+Mask channel already present in pretrained weights
+✓ Loaded zebrafish Decima model
+  Checkpoint: /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+  Device: cuda
+  Tasks: 304
+✓ Filtered tasks for myotome at 16hpf
+  Target tasks: 1
+  Background tasks: 24
+  ✓ Target tasks: 1
+  ✓ Background tasks: 24
+
+Creating loss function (simple)...
+  ✓ Simple loss (equal off-target penalties)
+
+Creating start sequence...
+  ✓ Length: 200 bp
+  ✓ Preview: CGACCGAACTCCCCGAGGGCTATGGTTTGGTATAAAGAACCCTGGGGCTT...
+
+Running optimization (50 iterations max)...
+
+✓ Filtered tasks for myotome at 16hpf
+  Target tasks: 1
+  Background tasks: 24
+✓ Loaded genomic sequence
+  Region: chr4:29316378-29840666
+  Length: 524288 bp
+Starting optimization:
+  Element length: 200 bp
+  Target: myotome at 16hpf
+  Max iterations: 50
+Round 1: Specificity = 0.0153, Position = 164, Base = A
+Round 2: Specificity = 0.0224, Position = 93, Base = C
+Round 3: Specificity = 0.0319, Position = 92, Base = A
+Round 4: Specificity = 0.0435, Position = 70, Base = A
+Round 5: Specificity = 0.0582, Position = 195, Base = A
+Round 11: Specificity = 1.0003, Position = 103, Base = C
+Round 21: Specificity = 2.9962, Position = 170, Base = A
+Round 31: Specificity = 4.0708, Position = 79, Base = A
+Round 41: Specificity = 5.0394, Position = 183, Base = A
+✓ Optimization complete in 3590.6s
+  Final specificity: 5.8927
+  Iterations: 50
+
+Optimization complete!
+  Final score: 5.892674
+  Iterations: 50
+
+Saving outputs...
+  ✓ Saved sequence: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_simple/optimized_sequence.txt
+  ✓ Saved history: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_simple/optimization_history.csv
+  Computing trajectories for 50 rounds...
+    Round 0/50
+    Round 10/50
+    Round 20/50
+    Round 30/50
+    Round 40/50
+  ✓ Saved trajectories: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_simple/celltype_trajectories_per_round.csv
+
+Total runtime: 60.2 minutes
+================================================================================
+
+
+========================================================================
+Job completed: Tue Dec  2 16:38:57 PST 2025
+Exit code: 0
+========================================================================

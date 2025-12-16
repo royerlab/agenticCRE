@@ -1,0 +1,112 @@
+==========================================================================
+SLURM Array Job: Design All Celltypes
+==========================================================================
+
+Job ID:       25240517
+Array Task:   36
+Node:         gpu-a-2
+Start Time:   Fri Dec  5 01:19:51 PST 2025
+
+Configuration:
+  Celltype:   midbrain hindbrain boundary
+  Approach:   weighted
+  Celltype #: 11
+
+==========================================================================
+
+SLURM Job ID: 36
+
+================================================================================
+ENHANCER DESIGN: MIDBRAIN HINDBRAIN BOUNDARY (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/midbrain_hindbrain_boundary_weighted
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (14, 14)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for midbrain hindbrain boundary at 16hpf...
+Loading zebrafish-specific Decima model...
+Initializing with pretrained weights from decima-human
+Loaded checkpoint from /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/decima_checkpoints_lal/rep0.ckpt
+Successfully processed 213 parameters from checkpoint
+Model has 215 parameters
+Missing keys: 2 (expected for head layers)
+Unexpected keys: 0
+Sample missing keys: ['head.channel_transform.conv.layer.weight', 'head.channel_transform.conv.layer.bias']
+Mask channel already present in pretrained weights
+✓ Loaded zebrafish Decima model
+  Checkpoint: /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+  Device: cuda
+  Tasks: 304
+✓ Filtered tasks for midbrain hindbrain boundary at 16hpf
+  Target tasks: 1
+  Background tasks: 24
+  ✓ Target tasks: 1
+  ✓ Background tasks: 24
+
+Creating loss function (weighted)...
+  ✓ Similarity-weighted loss (dissimilarity-based penalties)
+  ✓ Similarity power: 2.0
+
+Creating start sequence...
+  ✓ Length: 200 bp
+  ✓ Preview: CGACCGAACTCCCCGAGGGCTATGGTTTGGTATAAAGAACCCTGGGGCTT...
+
+Running optimization (50 iterations max)...
+
+✓ Loaded genomic sequence
+  Region: chr4:29316378-29840666
+  Length: 524288 bp
+Starting custom ISM optimization:
+  Element length: 200 bp
+  Max iterations: 50
+  Loss function: SimilarityWeightedLoss
+Round 1: Loss = -0.0066, Position = 26, Base = G
+Round 2: Loss = -0.0098, Position = 22, Base = G
+Round 3: Loss = -0.0149, Position = 164, Base = A
+Round 4: Loss = -0.0251, Position = 146, Base = G
+Round 5: Loss = -0.0394, Position = 174, Base = C
+Round 11: Loss = -0.3145, Position = 93, Base = C
+Round 21: Loss = -0.8318, Position = 67, Base = G
+Round 31: Loss = -1.0869, Position = 42, Base = A
+Round 41: Loss = -1.3078, Position = 128, Base = A
+✓ Optimization complete in 7470.8s
+  Final loss: -1.5218
+  Final specificity: 1.5218
+  Iterations: 50
+
+Optimization complete!
+  Final score: 1.521764
+  Iterations: 50
+
+Saving outputs...
+  ✓ Saved sequence: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/midbrain_hindbrain_boundary_weighted/optimized_sequence.txt
+  ✓ Saved history: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/midbrain_hindbrain_boundary_weighted/optimization_history.csv
+  Computing trajectories for 50 rounds...
+    Round 0/50
+    Round 10/50
+    Round 20/50
+    Round 30/50
+    Round 40/50
+  ✓ Saved trajectories: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/midbrain_hindbrain_boundary_weighted/celltype_trajectories_per_round.csv
+
+Total runtime: 124.9 minutes
+================================================================================
+
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    0
+End time:     Fri Dec  5 03:24:52 PST 2025
+
+✓ SUCCESS
+
+==========================================================================

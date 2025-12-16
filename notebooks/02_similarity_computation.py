@@ -13,9 +13,9 @@
 # ---
 
 # %% [markdown]
-# # Cell-Type Similarity Computation
+# # Cell-Type Similarity Computation from Dimensionality Reduction
 #
-# This notebook demonstrates how to compute cell-type similarities from expression profiles.
+# This notebook computes cell-type similarities from scRNA-seq atlas embeddings (PCA/UMAP).
 # These similarities drive the spatiotemporal loss function for sequence design.
 #
 # ## Key Concept
@@ -23,15 +23,16 @@
 # penalties than dissimilar cell types (e.g., muscle-neuron).
 #
 # ## What we compute:
-# 1. Expression-based similarity (Pearson correlation, Spearman, cosine, Euclidean)
-# 2. Accessibility-based similarity (scATAC-seq, if available)
-# 3. Multi-modal integration (weighted combination)
-# 4. Biological validation
-# 5. Visualization and analysis
+# 1. Load Zebrahub atlas with dimensionality reduction (PCA)
+# 2. Compute celltype centroid vectors (average of cell embeddings)
+# 3. Compute pairwise cosine similarity between centroids
+# 4. Group celltypes by biological keywords
+# 5. Validate biological relationships
+# 6. Save similarity matrices for downstream use
 #
 # ## Prerequisites
-# - Completed notebook 01_data_preprocessing.py
-# - Cell-type profiles saved in data/profiles/
+# - Zebrahub atlas with PCA computed (zebrahub_master.h5ad)
+# - Functions from scripts/compute_celltype_similarity.py
 
 # %%
 import sys
@@ -41,587 +42,671 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+import scanpy as sc
 
-# Add project root to path
-project_root = Path().resolve().parent
-sys.path.insert(0, str(project_root / "src"))
-
-print(f"Project root: {project_root}")
-print(f"Python version: {sys.version}")
+# Add scripts directory to path (use absolute path for reliability)
+PROJECT_ROOT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE")
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 # Set plotting style
 sns.set_style("whitegrid")
-plt.rcParams['figure.dpi'] = 100
+plt.rcParams['figure.dpi'] = 300
+
+print(f"Project root: {PROJECT_ROOT}")
+
+# %% [markdown]
+# ## Import Functions from compute_celltype_similarity.py
+
+# %%
+# Import functions from the script
+from compute_celltype_similarity import (
+    extract_dim_reduction,
+    compute_celltype_centroids,
+    compute_cosine_similarity_matrix,
+    group_celltypes_by_keywords,
+    validate_biological_relationships,
+    compute_similarity_statistics,
+    CELLTYPE_KEYWORD_GROUPS,
+)
+
+print("Imported functions:")
+print("  - extract_dim_reduction: Extract PCA/UMAP embeddings from AnnData")
+print("  - compute_celltype_centroids: Compute centroid vectors per celltype")
+print("  - compute_cosine_similarity_matrix: Compute pairwise cosine similarity")
+print("  - group_celltypes_by_keywords: Group celltypes by biological keywords")
+print("  - validate_biological_relationships: Validate expected biology")
+print("  - compute_similarity_statistics: Compute summary statistics")
+print("  - CELLTYPE_KEYWORD_GROUPS: Dictionary of biological keyword groups")
 
 # %% [markdown]
 # ## Configuration
 
 # %%
 # Paths
-DATA_DIR = project_root / "data"
-PROFILES_DIR = DATA_DIR / "profiles"
+DATA_DIR = PROJECT_ROOT / "data"
 SIMILARITIES_DIR = DATA_DIR / "similarities"
-FIGURES_DIR = project_root / "reports" / "figures"
+FIGURES_DIR = PROJECT_ROOT / "reports" / "figures"
 
 # Create directories
 SIMILARITIES_DIR.mkdir(parents=True, exist_ok=True)
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
-print(f"Profiles directory: {PROFILES_DIR}")
+# Zebrahub atlas path
+ZEBRAHUB_PATH = Path(
+    "/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/"
+    "data/zebrahub_master.h5ad"
+)
+
+# PCA path (integrated PCA using rPCA across timepoints)
+PCA_PATH = Path("/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/data/pca_FullAtlas_all_cells.csv")
+
+# Configuration
+CELLTYPE_COL = "celltype"
+TIMEPOINT_COL = "timepoint"
+EMBEDDING_METHOD = "pca"
+N_COMPONENTS = 50
+MIN_CELLS = 10
+
+print(f"Zebrahub path: {ZEBRAHUB_PATH}")
+print(f"PCA path: {PCA_PATH}")
 print(f"Similarities directory: {SIMILARITIES_DIR}")
 print(f"Figures directory: {FIGURES_DIR}")
+print()
+print("Configuration:")
+print(f"  Celltype column: {CELLTYPE_COL}")
+print(f"  Timepoint column: {TIMEPOINT_COL}")
+print(f"  Embedding method: {EMBEDDING_METHOD}")
+print(f"  N components: {N_COMPONENTS}")
+print(f"  Min cells per celltype: {MIN_CELLS}")
 
 # %% [markdown]
-# ## 1. Load Expression Profiles
+# ## 1. Load Zebrahub Atlas
 #
-# Load profiles computed in notebook 01 (Priority 1).
+# Load the scRNA-seq atlas with cell-type annotations and dimensionality reduction.
 
 # %%
-from agenticcre.data.profile_computer import load_profiles
 
-# Load cell-type expression profiles
-profiles_path = PROFILES_DIR / "celltype_profiles.csv"
+print("Loading Zebrahub atlas...")
+adata = sc.read_h5ad(ZEBRAHUB_PATH)
 
-if profiles_path.exists():
-    print(f"Loading profiles from {profiles_path}...")
-    celltype_profiles = load_profiles(str(profiles_path))
+print(f"\nAtlas dimensions: {adata.n_obs:,} cells × {adata.n_vars:,} genes")
+print(f"\nAvailable metadata columns (obs):")
+print(f"  {list(adata.obs.columns)}")
+print(f"\nAvailable embeddings (obsm):")
+print(f"  {list(adata.obsm.keys())}")
 
-    print(f"\nProfile dimensions: {celltype_profiles.shape}")
-    print(f"Cell types ({len(celltype_profiles)}): {list(celltype_profiles.index)}")
-    print(f"Genes: {celltype_profiles.shape[1]}")
+# %% Load PCA embeddings
+pca_raw = pd.read_csv(PCA_PATH, index_col=0)
+print(f"\nPCA dimensions (raw): {pca_raw.shape}")
 
-    # Display sample
-    print("\nSample profiles (first 3 cell types, first 5 genes):")
-    print(celltype_profiles.iloc[:3, :5])
+# Filter PCA to only include cells present in adata, and reorder to match adata.obs_names
+common_cells = adata.obs_names.intersection(pca_raw.index)
+pca = pca_raw.loc[common_cells]  # Reorder to match adata.obs_names order
 
-else:
-    print(f"⚠ Profiles not found at {profiles_path}")
-    print("Run notebook 01_data_preprocessing.py first to generate profiles.")
+print(f"PCA dimensions (filtered): {pca.shape}")
+print(f"  Cells in PCA: {pca_raw.shape[0]:,}")
+print(f"  Cells in adata: {adata.n_obs:,}")
+print(f"  Common cells: {len(common_cells):,}")
+print(f"  Dropped from PCA: {pca_raw.shape[0] - len(common_cells):,}")
 
-    # Create synthetic data for demonstration
-    print("\nCreating synthetic profiles for demonstration...")
-    n_celltypes = 6
-    n_genes = 1000
+# Verify alignment
+assert all(pca.index == common_cells), "PCA index order doesn't match adata.obs_names!"
+print(f"  Index alignment verified")
 
-    celltypes = ["muscle", "somite", "cardiac", "neuron", "glia", "blood"]
-    genes = [f"gene_{i}" for i in range(n_genes)]
+# # Subset adata to only common cells (in case adata has more cells than PCA)
+# adata = adata[common_cells].copy()
+# print(f"  adata subset to {adata.n_obs:,} common cells")
 
-    # Simulate profiles with biological structure
-    # Muscle, somite, cardiac should be similar (mesodermal)
-    # Neuron, glia should be similar (neural)
-    # Blood is more distinct
-
-    np.random.seed(42)
-    celltype_profiles = pd.DataFrame(
-        np.random.randn(n_celltypes, n_genes),
-        index=celltypes,
-        columns=genes
-    )
-
-    # Add structure: make muscle/somite/cardiac similar
-    base_muscle = np.random.randn(n_genes)
-    celltype_profiles.loc["muscle"] = base_muscle + np.random.randn(n_genes) * 0.3
-    celltype_profiles.loc["somite"] = base_muscle + np.random.randn(n_genes) * 0.4
-    celltype_profiles.loc["cardiac"] = base_muscle + np.random.randn(n_genes) * 0.5
-
-    # Make neuron/glia similar
-    base_neural = np.random.randn(n_genes)
-    celltype_profiles.loc["neuron"] = base_neural + np.random.randn(n_genes) * 0.3
-    celltype_profiles.loc["glia"] = base_neural + np.random.randn(n_genes) * 0.4
-
-    print(f"✓ Created synthetic profiles: {celltype_profiles.shape}")
+# Add PCA to adata.obsm as numpy array (without index/column names)
+adata.obsm["X_pca"] = pca.values
+print(f"  Added PCA to adata.obsm['X_pca']: {adata.obsm['X_pca'].shape}")
 
 # %% [markdown]
-# ## 2. Initialize Similarity Computer
-#
-# The CellTypeSimilarityComputer class manages all similarity computations.
+# ### Explore Celltype and Timepoint Annotations
 
 # %%
-from agenticcre.similarity.similarity_computer import CellTypeSimilarityComputer
+print(f"Celltype column: {CELLTYPE_COL}")
+print(f"  Unique celltypes: {adata.obs[CELLTYPE_COL].nunique()}")
+print(f"\nCelltype distribution (top 10):")
+print(adata.obs[CELLTYPE_COL].value_counts().head(10))
 
-# Initialize computer with expression profiles
-computer = CellTypeSimilarityComputer(
-    expression_profiles=celltype_profiles,
-    atac_profiles=None,  # We'll add ATAC later if available
-    tf_motifs=None
+# %%
+print(f"\nTimepoint column: {TIMEPOINT_COL}")
+print(f"  Unique timepoints: {adata.obs[TIMEPOINT_COL].nunique()}")
+print(f"\nTimepoint distribution:")
+print(adata.obs[TIMEPOINT_COL].value_counts().sort_index())
+
+# %% [markdown]
+# ## 2. Extract Dimensionality Reduction
+#
+# Extract PCA (or UMAP) embeddings from the atlas.
+
+# %%
+print(f"\nExtracting {EMBEDDING_METHOD.upper()} embeddings...")
+
+embedding, cell_ids = extract_dim_reduction(
+    adata,
+    method=EMBEDDING_METHOD,
+    n_components=N_COMPONENTS
 )
 
-# %% [markdown]
-# ## 3. Compute Expression-Based Similarity
-#
-# We'll try multiple methods to see which best captures biology.
+print(f"\nEmbedding shape: {embedding.shape}")
+print(f"  Cells: {embedding.shape[0]:,}")
+print(f"  Dimensions: {embedding.shape[1]}")
 
 # %% [markdown]
-# ### 3.1 Pearson Correlation (Default)
+# ## 3. Create Celltype Labels
 #
-# Measures linear relationship between gene expression vectors.
+# Optionally combine celltype with timepoint for more granular analysis.
 
 # %%
-# Pearson correlation
-similarity_pearson = computer.compute_expression_similarity(method="correlation")
-
-print("\nPearson correlation matrix:")
-print(similarity_pearson)
-
-# Display some key relationships
-print("\nKey relationships:")
-if "muscle" in similarity_pearson.index:
-    if "somite" in similarity_pearson.columns:
-        print(f"  muscle-somite: {similarity_pearson.loc['muscle', 'somite']:.3f}")
-    if "neuron" in similarity_pearson.columns:
-        print(f"  muscle-neuron: {similarity_pearson.loc['muscle', 'neuron']:.3f}")
-if "neuron" in similarity_pearson.index and "glia" in similarity_pearson.columns:
-    print(f"  neuron-glia: {similarity_pearson.loc['neuron', 'glia']:.3f}")
-
-# %% [markdown]
-# ### 3.2 Spearman Correlation
-#
-# Rank-based correlation, robust to outliers.
+# Option 1: Group by celltype only
+groupby_col = CELLTYPE_COL
+print(f"Grouping by: {groupby_col}")
+print(f"  Unique groups: {adata.obs[groupby_col].nunique()}")
 
 # %%
-similarity_spearman = computer.compute_expression_similarity(method="spearman")
-
-print("\nSpearman correlation matrix:")
-print(similarity_spearman)
+# Option 2: Group by celltype + timepoint (uncomment to use)
+# adata.obs['celltype_timepoint'] = (
+#     adata.obs[CELLTYPE_COL].astype(str) + "_" +
+#     adata.obs[TIMEPOINT_COL].astype(str)
+# )
+# groupby_col = 'celltype_timepoint'
+# print(f"Grouping by: {groupby_col}")
+# print(f"  Unique groups: {adata.obs[groupby_col].nunique()}")
 
 # %% [markdown]
-# ### 3.3 Cosine Similarity
+# ## 4. Compute Celltype Centroids
 #
-# Measures angle between vectors, ignores magnitude.
+# Average the cell embeddings per celltype to get centroid vectors.
 
 # %%
-similarity_cosine = computer.compute_expression_similarity(method="cosine")
+print("\nComputing celltype centroids...")
 
-print("\nCosine similarity matrix:")
-print(similarity_cosine)
+centroids = compute_celltype_centroids(
+    dim_reduction=embedding,
+    cell_ids=cell_ids,
+    celltype_labels=adata.obs[groupby_col],
+    min_cells=MIN_CELLS
+)
+
+print(f"\nCentroid matrix shape: {centroids.shape}")
+print(f"  Celltypes: {len(centroids)}")
+print(f"  Dimensions: {centroids.shape[1]}")
+
+# Show sample centroids
+print("\nSample centroids (first 5 celltypes, first 5 dimensions):")
+print(centroids.iloc[:5, :5])
 
 # %% [markdown]
-# ### 3.4 Euclidean Distance
+# ## 5. Compute Pairwise Cosine Similarity
 #
-# Distance-based similarity (converted: sim = 1/(1+dist)).
+# Compute cosine similarity between celltype centroid vectors.
 
 # %%
-similarity_euclidean = computer.compute_expression_similarity(method="euclidean")
+print("\nComputing pairwise cosine similarity...")
 
-print("\nEuclidean-based similarity matrix:")
-print(similarity_euclidean)
+similarity_df = compute_cosine_similarity_matrix(centroids)
+
+print(f"\nSimilarity matrix shape: {similarity_df.shape}")
+
+# Show sample similarities
+print("\nSample similarities (first 5 celltypes):")
+print(similarity_df.iloc[:5, :5].round(3))
 
 # %% [markdown]
-# ## 4. Visualize Similarity Matrices
+# ## 6. Group Celltypes by Biological Keywords
 #
-# Hierarchical clustering reveals cell-type relationships.
-
-# %% [markdown]
-# ### 4.1 Pearson Correlation
+# Automatically group celltypes based on biological keyword matching.
 
 # %%
-# Plot clustered heatmap
-fig_pearson = computer.plot_similarity_matrix(
-    similarity_matrix=similarity_pearson,
-    method="clustermap",
-    figsize=(10, 8),
+print("\nGrouping celltypes by biological keywords...")
+print("=" * 70)
+
+celltypes = list(similarity_df.index)
+grouped = group_celltypes_by_keywords(celltypes, verbose=True)
+
+# %% [markdown]
+# ### View Keyword Groups
+
+# %%
+print("\nKeyword groups defined in CELLTYPE_KEYWORD_GROUPS:")
+print("=" * 70)
+
+for group_name, group_info in CELLTYPE_KEYWORD_GROUPS.items():
+    print(f"\n{group_name} ({group_info['germ_layer']}):")
+    print(f"  Description: {group_info['description']}")
+    print(f"  Keywords: {group_info['keywords'][:10]}...")  # Show first 10
+
+# %% [markdown]
+# ## 7. Visualize Similarity Matrix
+#
+# Create a clustered heatmap of celltype similarities.
+
+# %%
+# Plot similarity matrix as heatmap
+fig, ax = plt.subplots(figsize=(12, 10))
+
+sns.heatmap(
+    similarity_df,
     cmap="RdBu_r",
-    save_path=str(FIGURES_DIR / "similarity_pearson_clustermap.png")
+    center=0.5,
+    square=True,
+    cbar_kws={"label": "Cosine Similarity"},
+    ax=ax,
+    vmin=0,
+    vmax=1,
+    xticklabels=True,
+    yticklabels=True,
 )
-plt.show()
 
-# %% [markdown]
-# ### 4.2 Compare Methods Side-by-Side
-
-# %%
-# Create 2x2 comparison plot
-fig, axes = plt.subplots(2, 2, figsize=(14, 12))
-
-methods = ["pearson", "spearman", "cosine", "euclidean"]
-matrices = [similarity_pearson, similarity_spearman, similarity_cosine, similarity_euclidean]
-titles = ["Pearson Correlation", "Spearman Correlation", "Cosine Similarity", "Euclidean Similarity"]
-
-for ax, matrix, title in zip(axes.flat, matrices, titles):
-    sns.heatmap(
-        matrix,
-        cmap="RdBu_r" if "correlation" in title.lower() else "viridis",
-        center=0 if "correlation" in title.lower() else None,
-        square=True,
-        cbar_kws={"label": "Similarity"},
-        ax=ax,
-        vmin=-1 if "correlation" in title.lower() else 0,
-        vmax=1
-    )
-    ax.set_title(title)
-    ax.set_xlabel("")
-    ax.set_ylabel("")
-
+ax.set_title(f"Celltype Similarity Matrix (Cosine, {EMBEDDING_METHOD.upper()} embeddings)")
+plt.xticks(rotation=90, fontsize=6)
+plt.yticks(fontsize=6)
 plt.tight_layout()
-plt.savefig(FIGURES_DIR / "similarity_method_comparison.png", dpi=300, bbox_inches="tight")
+
+# Save figure
+# heatmap_path = FIGURES_DIR / "celltype_similarity_heatmap.png"
+# plt.savefig(heatmap_path, dpi=300, bbox_inches="tight")
 plt.show()
 
-print(f"✓ Saved comparison figure to {FIGURES_DIR / 'similarity_method_comparison.png'}")
+# print(f"Saved heatmap to: {heatmap_path}")
+
+# %%
+# Bi-clustered heatmap (hierarchical clustering on both rows and columns)
+from scipy.cluster.hierarchy import linkage, dendrogram, fcluster
+from scipy.spatial.distance import squareform
+
+print("Creating bi-clustered heatmap...")
+
+# Convert similarity to distance for clustering (1 - similarity)
+distance_matrix = 1 - similarity_df.values
+
+# Ensure diagonal is exactly zero (fix floating point precision issues)
+np.fill_diagonal(distance_matrix, 0)
+
+# Perform hierarchical clustering
+# method options: 'ward', 'complete', 'average', 'single'
+linkage_matrix = linkage(squareform(distance_matrix), method='average')
+
+# Create clustermap
+g = sns.clustermap(
+    similarity_df,
+    cmap="viridis",  # Good for similarity (0 to 1)
+    figsize=(16, 14),
+    cbar_kws={"label": "Cosine Similarity", "shrink": 0.5},
+    vmin=0,
+    vmax=1,
+    xticklabels=True,
+    yticklabels=True,
+    dendrogram_ratio=(0.15, 0.15),
+    row_linkage=linkage_matrix,
+    col_linkage=linkage_matrix,
+    linewidths=0.0,
+)
+
+# Adjust font sizes
+g.ax_heatmap.set_xticklabels(g.ax_heatmap.get_xticklabels(), fontsize=6, rotation=90)
+g.ax_heatmap.set_yticklabels(g.ax_heatmap.get_yticklabels(), fontsize=6)
+g.fig.suptitle(f"Bi-Clustered Celltype Similarity ({EMBEDDING_METHOD.upper()} embeddings)", 
+               y=1.02, fontsize=14)
+
+# Save figure
+clustermap_path = FIGURES_DIR / "celltype_similarity_clustermap.png"
+g.savefig(clustermap_path, dpi=300, bbox_inches="tight")
+plt.show()
+
+print(f"Saved clustermap to: {clustermap_path}")
+
+# %%
+# Extract cluster order (which celltypes are grouped together)
+reordered_idx = g.dendrogram_row.reordered_ind
+reordered_celltypes = [similarity_df.index[i] for i in reordered_idx]
+
+print("\nCelltypes in cluster order (top to bottom in heatmap):")
+print("=" * 70)
+for i, ct in enumerate(reordered_celltypes):
+    print(f"  {i+1:3d}. {ct}")
+
+# %%
+# Cut dendrogram into N clusters and show groupings
+N_CLUSTERS = 10  # Adjust this number as needed
+
+cluster_labels = fcluster(linkage_matrix, N_CLUSTERS, criterion='maxclust')
+cluster_df = pd.DataFrame({
+    'celltype': similarity_df.index,
+    'cluster': cluster_labels
+}).sort_values('cluster')
+
+print(f"\nCelltypes grouped into {N_CLUSTERS} clusters:")
+print("=" * 70)
+for cluster_id in sorted(cluster_df['cluster'].unique()):
+    cluster_cts = cluster_df[cluster_df['cluster'] == cluster_id]['celltype'].tolist()
+    print(f"\nCluster {cluster_id} ({len(cluster_cts)} celltypes):")
+    for ct in cluster_cts:
+        print(f"    - {ct}")
 
 # %% [markdown]
-# ## 5. Validate Biological Expectations
+# ## 8. Validate Biological Relationships
 #
-# Check that similarities match known biological relationships.
+# Check that similarities match expected biological relationships.
 
 # %%
-# Define expected relationships for validation
-# These are biological priors based on developmental origin and function
+print("\nValidating biological relationships...")
+print("=" * 70)
 
-expected_relationships = {}
+validation = validate_biological_relationships(
+    similarity_df=similarity_df,
+    within_group_threshold=0.5,
+    between_group_threshold=0.5,
+    verbose=True
+)
 
-# Check which cell types are available
-if "muscle" in celltype_profiles.index:
-    if "somite" in celltype_profiles.index:
-        expected_relationships[("muscle", "somite")] = "high"  # Mesodermal tissues
-    if "cardiac" in celltype_profiles.index:
-        expected_relationships[("muscle", "cardiac")] = "medium"  # Both muscle types
-    if "neuron" in celltype_profiles.index:
-        expected_relationships[("muscle", "neuron")] = "low"  # Different germ layers
-
-if "neuron" in celltype_profiles.index and "glia" in celltype_profiles.index:
-    expected_relationships[("neuron", "glia")] = "high"  # Neural tissue
-
-if "blood" in celltype_profiles.index:
-    if "epithelial" in celltype_profiles.index:
-        expected_relationships[("blood", "epithelial")] = "low"  # Different lineages
-
-print("Expected relationships:")
-for (ct1, ct2), level in expected_relationships.items():
-    print(f"  {ct1}-{ct2}: {level}")
+# %% [markdown]
+# ### Validation Summary
 
 # %%
-# Validate Pearson correlation matrix
-if len(expected_relationships) > 0:
-    validation_pearson = computer.validate_similarity(
-        similarity_matrix=similarity_pearson,
-        expected_relationships=expected_relationships,
-        thresholds={"high": 0.7, "medium_min": 0.4, "medium_max": 0.7, "low": 0.4}
-    )
+print("\nValidation Summary:")
+print("=" * 70)
 
-    # Display results
-    print("\nValidation Results (Pearson):")
-    for (ct1, ct2), result in validation_pearson["results"].items():
-        status_symbol = "✓" if result["status"] == "PASS" else "✗"
-        print(
-            f"  {status_symbol} {ct1}-{ct2}: "
-            f"expected {result['expected']}, got {result['value']:.3f}"
-        )
+if validation["validated"]:
+    print(f"  Total checks: {validation['n_total']}")
+    print(f"  Passed: {validation['n_passed']}")
+    print(f"  Pass rate: {validation['pass_rate']:.1%}")
 else:
-    print("⚠ No validation relationships defined (not enough cell types in profiles)")
+    print("  No validation checks performed")
+
+# Show within-group statistics
+if validation["within_group_stats"]:
+    print("\nWithin-group similarity statistics:")
+    for stats in sorted(validation["within_group_stats"], 
+                       key=lambda x: -x["mean_similarity"]):
+        print(f"  {stats['group']}: mean={stats['mean_similarity']:.3f}, "
+              f"n={stats['n_celltypes']} celltypes")
 
 # %% [markdown]
-# ## 6. Analyze Method Performance
-#
-# Which similarity method best captures biological relationships?
+# ## 9. Compute Similarity Statistics
 
 # %%
-# Compare validation performance across methods
-if len(expected_relationships) > 0:
-    method_names = ["Pearson", "Spearman", "Cosine", "Euclidean"]
-    method_matrices = [similarity_pearson, similarity_spearman, similarity_cosine, similarity_euclidean]
+stats = compute_similarity_statistics(similarity_df)
 
-    validation_scores = []
-
-    for method_name, matrix in zip(method_names, method_matrices):
-        validation = computer.validate_similarity(
-            similarity_matrix=matrix,
-            expected_relationships=expected_relationships
-        )
-        score = validation["n_passed"] / validation["n_checks"] if validation["n_checks"] > 0 else 0
-        validation_scores.append(score)
-        print(f"{method_name}: {validation['n_passed']}/{validation['n_checks']} passed ({score:.1%})")
-
-    # Plot comparison
-    fig, ax = plt.subplots(figsize=(8, 5))
-    bars = ax.bar(method_names, validation_scores, color=["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"])
-    ax.set_ylabel("Validation Pass Rate")
-    ax.set_title("Similarity Method Performance on Biological Validation")
-    ax.set_ylim([0, 1.1])
-    ax.axhline(y=1.0, color='green', linestyle='--', alpha=0.5, label="Perfect")
-
-    # Add value labels on bars
-    for bar, score in zip(bars, validation_scores):
-        height = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width()/2., height + 0.02,
-                f'{score:.1%}', ha='center', va='bottom')
-
-    plt.tight_layout()
-    plt.savefig(FIGURES_DIR / "validation_method_comparison.png", dpi=300, bbox_inches="tight")
-    plt.show()
-
-    print(f"\n✓ Saved validation comparison to {FIGURES_DIR / 'validation_method_comparison.png'}")
+print("\nSimilarity Statistics:")
+print("=" * 70)
+print(f"  Celltypes: {stats['n_celltypes']}")
+print(f"  Pairwise comparisons: {stats['n_pairwise']}")
+print(f"  Mean similarity: {stats['mean']:.3f}")
+print(f"  Median similarity: {stats['median']:.3f}")
+print(f"  Std: {stats['std']:.3f}")
+print(f"  Range: [{stats['min']:.3f}, {stats['max']:.3f}]")
+print(f"  IQR: [{stats['q25']:.3f}, {stats['q75']:.3f}]")
 
 # %% [markdown]
-# ## 7. Identify Cell-Type Neighborhoods
-#
-# Find which cell types are most similar to each target.
+# ## 10. Analyze Similarity Distribution
 
 # %%
-# For each cell type, find top 3 most similar cell types
-print("\nCell-Type Neighborhoods:")
-print("=" * 60)
-
-for celltype in celltype_profiles.index:
-    similar_celltypes = computer.get_similar_celltypes(
-        target_celltype=celltype,
-        similarity_matrix=similarity_pearson,
-        n_top=3
-    )
-
-    print(f"\n{celltype}:")
-    for similar_ct, sim_value in similar_celltypes.items():
-        print(f"  → {similar_ct}: {sim_value:.3f}")
-
-# %% [markdown]
-# ## 8. Multi-Modal Similarity (Optional)
-#
-# If scATAC-seq data is available, we can combine expression and accessibility.
-
-# %%
-# Check if ATAC profiles are available
-atac_profiles_path = PROFILES_DIR / "atac_profiles.csv"
-
-if atac_profiles_path.exists():
-    print(f"Loading ATAC profiles from {atac_profiles_path}...")
-
-    # Load ATAC profiles
-    atac_profiles = load_profiles(str(atac_profiles_path))
-
-    # Initialize new computer with both modalities
-    computer_multimodal = CellTypeSimilarityComputer(
-        expression_profiles=celltype_profiles,
-        atac_profiles=atac_profiles
-    )
-
-    # Compute ATAC similarity
-    similarity_atac = computer_multimodal.compute_accessibility_similarity(method="jaccard")
-
-    # Compute multi-modal similarity
-    similarity_multimodal = computer_multimodal.compute_multimodal_similarity(
-        modalities=["expression_correlation", "atac_jaccard"],
-        weights=[0.6, 0.4],  # 60% expression, 40% accessibility
-        normalize=True
-    )
-
-    # Visualize
-    fig_multimodal = computer_multimodal.plot_similarity_matrix(
-        similarity_matrix=similarity_multimodal,
-        method="clustermap",
-        save_path=str(FIGURES_DIR / "similarity_multimodal_clustermap.png")
-    )
-    plt.show()
-
-    print("✓ Computed and visualized multi-modal similarity")
-
-else:
-    print(f"ℹ ATAC profiles not found at {atac_profiles_path}")
-    print("  Multi-modal similarity requires scATAC-seq data.")
-    print("  Continuing with expression-only similarity.")
-
-# %% [markdown]
-# ## 9. Analyze Similarity Distribution
-#
-# Understanding the distribution of similarities helps set loss function weights.
-
-# %%
-# Extract off-diagonal similarities (exclude self-similarity)
-mask = ~np.eye(similarity_pearson.shape[0], dtype=bool)
-off_diagonal_sims = similarity_pearson.values[mask]
+# Extract off-diagonal similarities
+mask = ~np.eye(len(similarity_df), dtype=bool)
+off_diagonal_sims = similarity_df.values[mask]
 
 # Plot distribution
 fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
 # Histogram
-axes[0].hist(off_diagonal_sims, bins=30, edgecolor='black', alpha=0.7)
+axes[0].hist(off_diagonal_sims, bins=50, edgecolor='black', alpha=0.7)
 axes[0].axvline(off_diagonal_sims.mean(), color='red', linestyle='--',
                 label=f'Mean: {off_diagonal_sims.mean():.3f}')
-axes[0].axvline(off_diagonal_sims.median(), color='green', linestyle='--',
-                label=f'Median: {off_diagonal_sims.median():.3f}')
-axes[0].set_xlabel("Similarity")
+axes[0].axvline(np.median(off_diagonal_sims), color='green', linestyle='--',
+                label=f'Median: {np.median(off_diagonal_sims):.3f}')
+axes[0].set_xlabel("Cosine Similarity")
 axes[0].set_ylabel("Count")
 axes[0].set_title("Distribution of Pairwise Similarities")
 axes[0].legend()
 
-# Box plot by cell type
-similarity_by_ct = []
-ct_labels = []
-for celltype in similarity_pearson.index:
-    # Get similarities to all other cell types
-    ct_sims = similarity_pearson.loc[celltype].drop(celltype).values
-    similarity_by_ct.append(ct_sims)
-    ct_labels.append(celltype)
+# Box plot by biological group
+group_similarities = []
+group_labels = []
 
-axes[1].boxplot(similarity_by_ct, labels=ct_labels)
-axes[1].set_ylabel("Similarity")
-axes[1].set_xlabel("Cell Type")
-axes[1].set_title("Similarity Distribution by Cell Type")
-axes[1].tick_params(axis='x', rotation=45)
+for group_name, group_cts in grouped.items():
+    if group_name.startswith("_") or len(group_cts) < 2:
+        continue
+    
+    # Get within-group similarities
+    for i, ct1 in enumerate(group_cts):
+        for ct2 in group_cts[i+1:]:
+            if ct1 in similarity_df.index and ct2 in similarity_df.columns:
+                group_similarities.append(similarity_df.loc[ct1, ct2])
+                group_labels.append(group_name)
+
+if group_similarities:
+    group_df = pd.DataFrame({"similarity": group_similarities, "group": group_labels})
+    
+    # Order by median similarity
+    group_order = group_df.groupby("group")["similarity"].median().sort_values(ascending=False).index
+    
+    sns.boxplot(data=group_df, x="group", y="similarity", order=group_order, ax=axes[1])
+    axes[1].set_ylabel("Within-Group Similarity")
+    axes[1].set_xlabel("Biological Group")
+    axes[1].set_title("Similarity by Biological Group")
+    axes[1].tick_params(axis='x', rotation=45)
 
 plt.tight_layout()
 plt.savefig(FIGURES_DIR / "similarity_distribution.png", dpi=300, bbox_inches="tight")
 plt.show()
 
-print("\nSimilarity Statistics:")
-print(f"  Mean: {off_diagonal_sims.mean():.3f}")
-print(f"  Median: {off_diagonal_sims.median():.3f}")
-print(f"  Std: {off_diagonal_sims.std():.3f}")
-print(f"  Min: {off_diagonal_sims.min():.3f}")
-print(f"  Max: {off_diagonal_sims.max():.3f}")
+print(f"Saved distribution plot to: {FIGURES_DIR / 'similarity_distribution.png'}")
 
 # %% [markdown]
-# ## 10. Save Similarity Matrices
+# ## 11. Find Most Similar Celltypes
 #
-# Save for use in downstream design and agent systems.
+# For each celltype, find the most similar neighbors.
 
 # %%
-from agenticcre.similarity.similarity_computer import save_similarity_matrix
+def get_top_similar(celltype: str, similarity_df: pd.DataFrame, n: int = 5) -> pd.Series:
+    """Get top N most similar celltypes."""
+    sims = similarity_df.loc[celltype].drop(celltype)
+    return sims.nlargest(n)
 
-# Save Pearson correlation (primary method)
-save_similarity_matrix(
-    similarity_pearson,
-    str(SIMILARITIES_DIR / "expression_pearson.csv"),
-    format="csv"
-)
+# Show neighborhoods for sample celltypes
+sample_celltypes = list(similarity_df.index[:5])
 
-# Save Spearman correlation
-save_similarity_matrix(
-    similarity_spearman,
-    str(SIMILARITIES_DIR / "expression_spearman.csv"),
-    format="csv"
-)
+print("\nCelltype Neighborhoods (Top 5 Similar):")
+print("=" * 70)
 
-# Save cosine similarity
-save_similarity_matrix(
-    similarity_cosine,
-    str(SIMILARITIES_DIR / "expression_cosine.csv"),
-    format="csv"
-)
+for ct in sample_celltypes:
+    top_similar = get_top_similar(ct, similarity_df, n=5)
+    print(f"\n{ct}:")
+    for neighbor, sim in top_similar.items():
+        print(f"  → {neighbor}: {sim:.3f}")
 
-# Save validation results
-if len(expected_relationships) > 0:
-    validation_report = {
-        "method": "pearson_correlation",
-        "passed": validation_pearson["passed"],
-        "n_checks": validation_pearson["n_checks"],
-        "n_passed": validation_pearson["n_passed"],
-        "n_failed": validation_pearson["n_failed"],
-        "issues": validation_pearson["issues"],
-        "expected_relationships": {
-            f"{ct1}-{ct2}": level
-            for (ct1, ct2), level in expected_relationships.items()
-        }
+# %%
+# Create a summary table: most similar celltype for each celltype
+most_similar_list = []
+
+for ct in similarity_df.index:
+    # Get similarities excluding self
+    sims = similarity_df.loc[ct].drop(ct)
+    most_similar_ct = sims.idxmax()
+    most_similar_score = sims.max()
+    
+    # Also get least similar for context
+    least_similar_ct = sims.idxmin()
+    least_similar_score = sims.min()
+    
+    most_similar_list.append({
+        'celltype': ct,
+        'most_similar': most_similar_ct,
+        'similarity': most_similar_score,
+        'least_similar': least_similar_ct,
+        'min_similarity': least_similar_score,
+    })
+
+# Create DataFrame
+most_similar_df = pd.DataFrame(most_similar_list)
+most_similar_df = most_similar_df.sort_values('similarity', ascending=False)
+
+print("\nMost Similar Celltype for Each Celltype:")
+print("=" * 90)
+print(most_similar_df.to_string(index=False))
+
+# %%
+# Display as a nice formatted table
+print("\nSummary Table (sorted by similarity):")
+display(most_similar_df.style.format({
+    'similarity': '{:.3f}',
+    'min_similarity': '{:.3f}'
+}).background_gradient(subset=['similarity'], cmap='Greens'))
+
+# %% [markdown]
+# ## 12. Save Similarity Matrices and Metadata
+
+# %%
+import json
+
+# Save similarity matrix
+similarity_path = SIMILARITIES_DIR / "celltype_similarity_cosine.csv"
+similarity_df.to_csv(similarity_path)
+print(f"Saved similarity matrix to: {similarity_path}")
+
+# Save centroids
+centroids_path = SIMILARITIES_DIR / f"celltype_embeddings_{EMBEDDING_METHOD}.csv"
+centroids.to_csv(centroids_path)
+print(f"Saved centroids to: {centroids_path}")
+
+# Save metadata
+metadata = {
+    "atlas_path": str(ZEBRAHUB_PATH),
+    "n_cells": int(adata.n_obs),
+    "n_genes": int(adata.n_vars),
+    "embedding_method": EMBEDDING_METHOD,
+    "n_components": N_COMPONENTS,
+    "celltype_column": CELLTYPE_COL,
+    "timepoint_column": TIMEPOINT_COL,
+    "groupby_column": groupby_col,
+    "min_cells": MIN_CELLS,
+    "n_celltypes": len(centroids),
+    "similarity_method": "cosine",
+    "statistics": stats,
+    "validation": {
+        "validated": validation["validated"],
+        "n_passed": validation.get("n_passed", 0),
+        "n_total": validation.get("n_total", 0),
+        "pass_rate": validation.get("pass_rate", 0),
+    },
+    "celltype_groups": {k: v for k, v in grouped.items() if not k.startswith("_")},
+    "output_files": {
+        "centroids": str(centroids_path),
+        "similarity_matrix": str(similarity_path),
     }
+}
 
-    import json
-    with open(SIMILARITIES_DIR / "validation_report.json", "w") as f:
-        json.dump(validation_report, f, indent=2)
+metadata_path = SIMILARITIES_DIR / "celltype_similarity_metadata.json"
+with open(metadata_path, 'w') as f:
+    json.dump(metadata, f, indent=2)
 
-    print(f"✓ Saved validation report to {SIMILARITIES_DIR / 'validation_report.json'}")
+print(f"Saved metadata to: {metadata_path}")
 
 # %% [markdown]
-# ## 11. Integration with Loss Function
+# ## 13. Preview Loss Function Weighting
 #
-# Preview how similarity will be used in spatiotemporal loss.
+# Demonstrate how similarity affects off-target penalties.
 
 # %%
-# Demonstrate how similarity weights off-target penalties
 def preview_loss_weighting(
     target_celltype: str,
-    similarity_matrix: pd.DataFrame,
-    predicted_activities: Optional[pd.Series] = None
+    similarity_df: pd.DataFrame,
+    n_show: int = 10
 ):
     """
     Preview how similarity affects off-target penalties.
-
-    In the actual loss function:
-    penalty = (1 - similarity) * predicted_activity
+    
+    In the loss function:
+    penalty_weight = (1 - similarity)
+    
+    High similarity → Low weight → Tolerate off-target activity
+    Low similarity → High weight → Penalize off-target activity
     """
-    print(f"\nLoss Function Weighting for '{target_celltype}':")
+    print(f"\nLoss Weighting for Target: '{target_celltype}'")
     print("=" * 70)
-
-    # Get similarities to target cell type
-    similarities = similarity_matrix.loc[target_celltype].copy()
-
-    # Remove self
-    similarities = similarities.drop(target_celltype)
-
-    # Compute weights (1 - similarity)
+    
+    # Get similarities to target
+    similarities = similarity_df.loc[target_celltype].drop(target_celltype)
+    
+    # Compute weights
     weights = 1.0 - similarities
-
+    
     # Sort by weight (highest penalty first)
     weights_sorted = weights.sort_values(ascending=False)
-
-    print(f"{'Cell Type':<20} {'Similarity':<12} {'Weight (1-sim)':<15} {'Penalty'}")
+    
+    print(f"{'Cell Type':<35} {'Similarity':<12} {'Penalty Weight'}")
     print("-" * 70)
-
-    for celltype, weight in weights_sorted.items():
+    
+    for i, (celltype, weight) in enumerate(weights_sorted.items()):
+        if i >= n_show:
+            print(f"  ... and {len(weights_sorted) - n_show} more")
+            break
         sim = similarities[celltype]
+        print(f"{celltype:<35} {sim:>8.3f}     {weight:>8.3f}")
+    
+    print()
+    print(f"Interpretation for '{target_celltype}':")
+    most_similar = weights_sorted.idxmin()
+    least_similar = weights_sorted.idxmax()
+    print(f"  • Most similar: {most_similar} (sim={similarities[most_similar]:.3f})")
+    print(f"    → Lowest penalty weight ({weights_sorted.min():.3f})")
+    print(f"  • Least similar: {least_similar} (sim={similarities[least_similar]:.3f})")
+    print(f"    → Highest penalty weight ({weights_sorted.max():.3f})")
 
-        # If we have predicted activities, compute actual penalty
-        if predicted_activities is not None and celltype in predicted_activities:
-            activity = predicted_activities[celltype]
-            penalty = weight * activity
-            penalty_str = f"{penalty:.3f}"
-        else:
-            penalty_str = "N/A"
-
-        print(f"{celltype:<20} {sim:>8.3f}     {weight:>8.3f}         {penalty_str}")
-
-    print("\nInterpretation:")
-    print(f"  • High similarity (e.g., {weights_sorted.idxmin()}, sim={similarities[weights_sorted.idxmin()]:.3f})")
-    print(f"    → Low weight ({weights_sorted.min():.3f}) → Low penalty (tolerate some activity)")
-    print(f"  • Low similarity (e.g., {weights_sorted.idxmax()}, sim={similarities[weights_sorted.idxmax()]:.3f})")
-    print(f"    → High weight ({weights_sorted.max():.3f}) → High penalty (strongly avoid)")
-
-# Example: muscle cell-type design
-if "muscle" in similarity_pearson.index:
-    preview_loss_weighting("muscle", similarity_pearson)
+# Example: show for a few celltypes
+sample_targets = list(similarity_df.index[:3])
+for target in sample_targets:
+    preview_loss_weighting(target, similarity_df)
 
 # %% [markdown]
 # ## Summary
 #
 # In this notebook, we:
-# 1. ✓ Loaded expression profiles from Priority 1
-# 2. ✓ Computed expression-based similarity (Pearson, Spearman, cosine, Euclidean)
-# 3. ✓ Visualized similarity matrices with hierarchical clustering
-# 4. ✓ Validated biological expectations
-# 5. ✓ Compared similarity methods
-# 6. ✓ Analyzed cell-type neighborhoods
-# 7. ✓ Examined similarity distributions
-# 8. ✓ Saved similarity matrices for downstream use
-# 9. ✓ Previewed integration with loss function
+# 1. ✓ Loaded Zebrahub atlas with PCA embeddings
+# 2. ✓ Extracted dimensionality reduction (PCA) using `extract_dim_reduction()`
+# 3. ✓ Computed celltype centroids using `compute_celltype_centroids()`
+# 4. ✓ Computed pairwise cosine similarity using `compute_cosine_similarity_matrix()`
+# 5. ✓ Grouped celltypes by biological keywords using `group_celltypes_by_keywords()`
+# 6. ✓ Validated biological relationships using `validate_biological_relationships()`
+# 7. ✓ Visualized similarity with heatmaps and clustermaps
+# 8. ✓ Analyzed similarity distributions
+# 9. ✓ Saved similarity matrices for downstream use
+# 10. ✓ Previewed integration with loss function
 #
 # ## Key Findings
 #
-# - **Best method**: Pearson correlation (default) typically works well for expression data
-# - **Biological validation**: Check that muscle-somite > muscle-neuron, etc.
-# - **Similarity range**: Most cell types have moderate similarity (0.3-0.7)
+# - **Embedding method**: PCA captures transcriptional similarity
+# - **Cosine similarity**: Good for comparing direction, not magnitude
+# - **Biological validation**: Celltypes within same germ layer should be more similar
 # - **Loss weighting**: Similarity directly controls off-target penalties
 #
 # ## Next Steps
 #
-# Now that we have similarity matrices, the next steps are:
-#
 # 1. **Implement spatiotemporal loss function** (Priority 3):
 #    - Use similarity to weight off-target penalties
-#    - Add temporal dynamics (increasing, decreasing, pulse)
-#    - Implement smooth loss with gradients
+#    - Add temporal dynamics
 #
-# 2. **Agent integration** (Priority 3):
-#    - Atlas Agent uses profiles to compute similarities
-#    - Design Agent uses similarities in loss function
-#    - Meta-Agent coordinates design workflow
+# 2. **Compare with expression-based similarity**:
+#    - Pearson correlation on gene expression
+#    - Multi-modal integration
 #
-# 3. **Meta-learning** (Priority 4):
-#    - Learn optimal similarity weights from design outcomes
-#    - Adapt weights based on organism, tissue, stage
+# 3. **Refine keyword groups**:
+#    - Add more zebrafish-specific terms
+#    - Use ZFA ontology for hierarchical relationships
 
 # %%
 print("\n" + "=" * 70)
-print("Priority 2: Similarity Computation - COMPLETE")
+print("Similarity Computation - COMPLETE")
 print("=" * 70)
 print(f"\nGenerated outputs:")
-print(f"  Similarity matrices: {SIMILARITIES_DIR}")
+print(f"  Similarity matrix: {similarity_path}")
+print(f"  Centroids: {centroids_path}")
+print(f"  Metadata: {metadata_path}")
 print(f"  Figures: {FIGURES_DIR}")
-print("\nReady for Priority 3: Spatiotemporal Loss Function Implementation")
+print("\nReady for downstream analysis!")
 
 # %%

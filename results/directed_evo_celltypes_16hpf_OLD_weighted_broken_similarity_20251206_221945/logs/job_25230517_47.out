@@ -1,0 +1,45 @@
+==========================================================================
+SLURM Array Job: Design All Celltypes
+==========================================================================
+
+Job ID:       25230556
+Array Task:   47
+Node:         gpu-f-2
+Start Time:   Thu Dec  4 17:24:24 PST 2025
+
+Configuration:
+  Celltype:   spinal cord neural tube
+  Approach:   weighted
+  Celltype #: 22
+
+==========================================================================
+
+SLURM Job ID: 47
+
+================================================================================
+ENHANCER DESIGN: SPINAL CORD NEURAL TUBE (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/spinal_cord_neural_tube_weighted
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (14, 14)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for spinal cord neural tube at 16hpf...
+Loading zebrafish-specific Decima model...
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    1
+End time:     Thu Dec  4 17:24:35 PST 2025
+
+✗ FAILED
+
+==========================================================================

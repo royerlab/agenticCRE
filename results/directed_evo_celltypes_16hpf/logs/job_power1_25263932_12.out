@@ -1,0 +1,49 @@
+Cleaning up any existing genomepy caches...
+✓ Genomepy isolated cache created: /tmp/genomepy_cache_25263945_12
+==========================================================================
+SLURM Array Job: Weighted Approach with Power=1 (Linear Weighting)
+==========================================================================
+
+Job ID:       25263945
+Array Task:   12
+Node:         gpu-d-2
+Start Time:   Sun Dec  7 22:19:12 PST 2025
+
+Configuration:
+  Celltype:        myotome
+  Approach:        weighted
+  Similarity Power: 1.0 (linear weighting)
+  Output Suffix:   _power_1
+  Celltype #:      12
+
+==========================================================================
+
+SLURM Job ID: 12
+
+================================================================================
+ENHANCER DESIGN: MYOTOME (WEIGHTED APPROACH)
+================================================================================
+
+Output directory: /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/designs/myotome_weighted_power_1
+
+Loading similarity data...
+  ✓ Loaded similarity matrix: (154, 154)
+  ✓ Loaded task mappings: 304 tasks
+
+Initializing Decima tools...
+  (This may take 60-90 seconds)
+  ✓ Tools initialized
+
+Identifying tasks for myotome at 16hpf...
+Loading zebrafish-specific Decima model...
+
+==========================================================================
+Job completed
+==========================================================================
+
+Exit code:    1
+End time:     Sun Dec  7 22:19:22 PST 2025
+
+✗ FAILED
+
+==========================================================================
