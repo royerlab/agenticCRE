@@ -1,0 +1,5 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) slurm/default
+Batch 44:   0%|          | 0/512 [00:00<?, ?it/s]/var/spool/slurm/job25381683/slurm_script: line 115: 3235799 Bus error               (core dumped) python scripts/predict_single_batch.py --checkpoint "$CHECKPOINT_DIR" --output "$OUTPUT_DIR" --batch-idx "$BATCH_IDX" --batch-size 512
