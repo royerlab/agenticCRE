@@ -1,7 +1,23 @@
-# Detailed Implementation Plan: Motif Scanning Pipeline
+---
+**⚠️ DEPRECATION NOTICE**
+
+**Status**: SUPERSEDED
+**Date Superseded**: December 15, 2025
+**Superseded by**:
+- `COMPOSITE_SCORING_IMPLEMENTATION_PLAN.md` - Full implementation plan
+- `WORKFLOW.md` - Phase 2 (Evaluation) documentation
+- `docs/guides/SEQUENCE_EVALUATION_GUIDE.md` - User guide
+
+This document represents the original planning phase for TF motif analysis. The project has evolved to include comprehensive composite scoring with oracle-based metrics, sequence embeddings, and flexible user-defined weighting.
+
+**For current implementation details, see the documents listed above.**
+
+---
+
+# [HISTORICAL DOCUMENT] Detailed Implementation Plan: Motif Scanning Pipeline
 
 **Date**: December 5, 2025
-**Status**: Awaiting approval to proceed
+**Original Status**: Awaiting approval to proceed
 
 ---
 
