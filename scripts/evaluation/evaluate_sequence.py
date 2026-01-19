@@ -41,6 +41,9 @@ os.environ['GENOMEPY_CONFIG_DIR'] = os.path.join(_temp_dir, f"{_cache_id}_config
 # Unset conflicting cache variables
 if 'XDG_CACHE_HOME' in os.environ:
     del os.environ['XDG_CACHE_HOME']
+print("GENOMEPY_CACHE_DIR: ", os.environ['GENOMEPY_CACHE_DIR'])
+print("GENOMEPY_CONFIG_DIR: ", os.environ['GENOMEPY_CONFIG_DIR'])
+print("XDG_CACHE_HOME: ", os.environ['XDG_CACHE_HOME'])
 
 # ==============================================================================
 # Now safe to import other modules

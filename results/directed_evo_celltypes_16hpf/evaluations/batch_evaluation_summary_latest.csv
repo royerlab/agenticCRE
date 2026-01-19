@@ -1,3 +1,0 @@
-status,celltype,approach,sequence_length,num_motifs,total_score,motif_diversity,mean_ism_weight,interpretation,output_dir
-success,myotome,simple,200,50,,8,0.0,Poor - weak TF binding or low diversity,/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/evaluations/myotome_simple
-success,myotome,weighted,200,41,,8,0.0,Poor - weak TF binding or low diversity,/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/directed_evo_celltypes_16hpf/evaluations/myotome_weighted

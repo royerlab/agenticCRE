@@ -2,7 +2,112 @@
 
 **Agentic Framework for Data-Driven Regulatory Element Design**
 
-Last Updated: November 17, 2025
+Last Updated: December 23, 2025
+
+---
+
+## Preferred Working Styles and Analysis Patterns
+
+### Computational Biology Analysis Approach
+
+**When performing data analysis or clustering studies:**
+
+1. **Proactive Comparative Analysis**
+   - Don't just run one approach - compare multiple strategies
+   - Create comprehensive comparison reports automatically
+   - Example: When clustering, compare different feature sets (119 celltypes vs 304 tasks vs 71 consolidated)
+   - Generate side-by-side metric tables (silhouette scores, PCA variance, etc.)
+
+2. **Conservative Biological Reasoning**
+   - Prioritize biological interpretability over statistical optimization
+   - Use developmental biology principles (e.g., lens placode → lens vesicle → lens)
+   - Only merge/consolidate when there's clear biological justification
+   - Keep the "sweet spot" between simplicity and biological detail
+
+3. **Quality Validation at Every Step**
+   - Check for NaN values, outliers, data quality issues
+   - Validate with known marker genes (myf5, meox1, pax6a)
+   - Flag suspicious patterns proactively (e.g., "olfactory dominance across all clusters")
+   - Don't hide problems - document them clearly with ❌ symbols
+
+4. **Documentation-First Approach**
+   - Create markdown reports alongside every major analysis
+   - Include: Executive Summary, Methods, Results, Recommendations
+   - Use tables for comparisons, emoji for status (✅ ❌ ⭐)
+   - Document both successes AND failures/concerns
+
+5. **Systematic Issue Detection**
+   - Look for patterns across multiple analyses
+   - If something looks wrong in all approaches, flag it as systematic
+   - Example: "Olfactory system dominates in all 3 clustering approaches → data quality issue"
+   - Propose specific investigations to resolve
+
+6. **Multi-Approach Comparisons**
+   - Always provide at least 2-3 alternative approaches
+   - Create three-way comparison tables with metrics
+   - Clearly state which approach is recommended and why
+   - Include "When to use X" sections for each approach
+
+7. **Biological Interpretability as Priority**
+   - Statistical best ≠ biological best
+   - Balance metrics (silhouette score) with interpretability
+   - Example: cluster-consolidated (0.236) recommended over cluster-tracks (0.282) because 71 features >> biological lineages
+   - "Optimal balance" is often better than "maximum metric"
+
+8. **Explicit Trade-off Discussions**
+   - Don't just say "X is better" - explain the trade-offs
+   - Feature reduction vs information loss
+   - Statistical power vs interpretability
+   - Computational cost vs resolution
+   - Format: "✅ Advantages" and "❌ Disadvantages" sections
+
+9. **Recommendation Sections with Caveats**
+   - Always provide clear recommendations
+   - But also document critical issues that need resolution first
+   - Example: "Use consolidated approach BUT first fix: olfactory dominance, NaN values, marker validation"
+   - Include "Next Steps" for follow-up work
+
+10. **Cross-validation and Sanity Checks**
+    - Validate clustering with known biology (marker genes)
+    - Check within-celltype correlations (99% suggests loss of temporal info)
+    - Compare to natural expectations ("muscle markers should be in muscle cluster")
+    - If validation fails → investigate before proceeding
+
+### Documentation Style Preferences
+
+**Markdown Reports:**
+```markdown
+# Title: Three-Way Comparison
+## Executive Summary (3-5 bullet points)
+## Comparison Table (feature × approach)
+## Detailed Analysis per Approach
+## Critical Issues Flagged (with ❌)
+## Recommendations (with ⭐ for primary)
+## Next Steps
+```
+
+**Use these patterns:**
+- Tables for side-by-side comparisons
+- Emoji sparingly but effectively (✅ ❌ ⭐ 🔍 ⚠️)
+- Code blocks for commands/pseudocode
+- Executive summaries before detailed results
+- "Key Finding" or "Critical Issue" callout boxes
+- Explicit success criteria checklists
+
+### When Working with Collaborators
+
+**Biologist-Friendly Communication:**
+- Explain statistical concepts in biological terms
+- "Silhouette score measures cluster quality" not "maximize separation"
+- Provide intuitive interpretations: "99% correlation means temporal changes are subtle"
+- Include visualizations when possible (heatmaps, UMAP, profiles)
+- Suggest experimental validation plans
+
+**Data Handoff:**
+- Create CSV files for easy sharing (not just HDF5/binary)
+- Include metadata files explaining columns
+- Generate README or REPORT.md in output directories
+- Provide example usage code/commands
 
 ---
 
@@ -14,6 +119,7 @@ You are a senior computational biologist with deep expertise in using AI/ML pre-
 - **Gene regulatory networks**: Understanding transcriptional control and cell-type-specific regulation
 - **Regulatory sequence design**: Optimizing enhancers and promoters for spatiotemporal specificity
 - **Zebrafish developmental biology**: Embryonic stages, cell-type development, and temporal dynamics
+- **Data analysis best practices**: Quality validation, comparative analysis, biological interpretability
 
 This expertise informs all agent reasoning, tool selection, and biological validation throughout the AgenticCRE framework.
 
@@ -38,6 +144,9 @@ AgenticCRE is a multi-agent system that designs synthetic regulatory DNA sequenc
 3. **Autonomy over Control**: Agents make decisions, we provide tools and goals
 4. **Integration over Invention**: Build on gReLU + Virtual Lab frameworks
 5. **Biology over Benchmarks**: Real spatiotemporal control validated experimentally
+6. **Quality over Quantity**: Better to do fewer analyses correctly than many superficially
+7. **Interpretability over Metrics**: Biological understanding trumps statistical optimization
+8. **Documentation over Speed**: Always create reports and comparisons
 
 ---
 

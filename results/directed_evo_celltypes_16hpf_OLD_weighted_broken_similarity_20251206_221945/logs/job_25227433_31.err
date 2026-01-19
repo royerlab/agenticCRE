@@ -1,19 +1,0 @@
-The following modules were not unloaded:
-  (Use "module --force purge" to unload all):
-
-  1) slurm/default
-Optimization:   0%|          | 0/50 [00:00<?, ?it/s]Optimization:   0%|          | 0/50 [00:01<?, ?it/s]
-Traceback (most recent call last):
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 550, in <module>
-    main()
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 546, in main
-    design_enhancer(args.celltype, args.approach)
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 466, in design_enhancer
-    result = optimize_with_custom_loss(
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 277, in optimize_with_custom_loss
-    loss = loss_fn(predictions_tensor)
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/design/similarity_weighted_loss.py", line 297, in __call__
-    return self.evaluate(predictions)
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/design/similarity_weighted_loss.py", line 276, in evaluate
-    weighted_sum = np.sum(self.offtarget_weights * offtarget_activities)
-TypeError: unsupported operand type(s) for *: 'numpy.ndarray' and 'Tensor'

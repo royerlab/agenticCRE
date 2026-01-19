@@ -2,6 +2,7 @@
 ignore/
 output/
 cache/
+results/
 
 # Data directories (may contain sensitive info)
 data/raw/

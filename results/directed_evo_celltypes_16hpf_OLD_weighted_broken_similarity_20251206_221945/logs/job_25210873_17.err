@@ -1,19 +1,0 @@
-The following modules were not unloaded:
-  (Use "module --force purge" to unload all):
-
-  1) slurm/default
-Optimization:   0%|          | 0/50 [00:00<?, ?it/s]Optimization:   0%|          | 0/50 [00:00<?, ?it/s]
-Traceback (most recent call last):
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 548, in <module>
-    main()
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 544, in main
-    design_enhancer(args.celltype, args.approach)
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 464, in design_enhancer
-    result = optimize_with_custom_loss(
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/scripts/design_all_celltypes.py", line 275, in optimize_with_custom_loss
-    loss = loss_fn(predictions_tensor.unsqueeze(0)).item()
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/design/simple_loss.py", line 167, in __call__
-    return self.evaluate(predictions)
-  File "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/src/agenticcre/design/simple_loss.py", line 131, in evaluate
-    target_activities = predictions[self.target_task_indices, :].mean(axis=1)
-IndexError: index 77 is out of bounds for dimension 0 with size 1
