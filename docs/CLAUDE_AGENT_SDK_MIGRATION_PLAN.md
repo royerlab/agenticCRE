@@ -71,6 +71,62 @@ Each tool has an Anthropic API-compatible schema with:
 
 **Next steps**: Step 4 (Hooks) or can proceed to Step 5 (SDK Client)
 
+### Step 4 Skipped (Hooks)
+
+**Decision**: Skip hooks for now - they're "nice to have" for production but not essential for the core functionality. Can be added later when needed for:
+- Input validation (DNA sequence format)
+- Audit logging
+- Error recovery/retry logic
+
+### Step 5 Completed (2025-01-20)
+
+**Files created**:
+| File | Description |
+|------|-------------|
+| `src/agenticcre/sdk/result.py` | DesignResult, ToolCallRecord, AgentSession classes |
+| `src/agenticcre/sdk/client.py` | AgenticCREClient - main entry point |
+| `src/agenticcre/sdk/compat.py` | MetaAgentCompat - backward compatibility |
+| `src/agenticcre/sdk/__init__.py` | Updated with all exports |
+
+**AgenticCREClient features**:
+- `design(goal)` - Main method: natural language → designed sequence
+- `predict(sequence)` - Direct prediction (bypasses agent)
+- `optimize(...)` - Direct optimization (bypasses agent)
+- `list_celltypes(timepoint)` - Discover available cell types
+- Conversation loop with tool calling
+- Token usage tracking
+- Verbose mode with progress output
+
+**DesignResult properties**:
+- `designed_sequence` - The optimized DNA sequence
+- `specificity_score` - Target - background activity
+- `scores` - Dict of all scores
+- `reasoning_trace` - List of agent reasoning steps
+- `tool_calls` - Record of all tool calls
+- `to_fasta()` - Export as FASTA format
+- `summary()` - Human-readable summary
+
+**MetaAgentCompat features**:
+- Same interface as original MetaAgent
+- `use_sdk=True/False` to switch implementations
+- `export_results()` for file output
+- Automatic DesignGoal → string conversion
+
+**Key implementation decisions**:
+1. **Conversation loop**: Max 20 turns by default, processes tool calls in sequence
+2. **Result extraction**: Automatically extracts key results from decima_optimize output
+3. **Session tracking**: Optional AgentSession for debugging (return_session=True)
+4. **Direct methods**: predict(), optimize() bypass agent for quick operations
+5. **Token tracking**: Counts input/output tokens per session
+
+**Differences from plan**:
+- Added `AgentSession` class for full debugging/replay capability
+- Added direct methods (predict, optimize, list_celltypes) for convenience
+- Added token tracking in session
+- More detailed result extraction from tool outputs
+
+**Next steps**: Step 6 (Additional Tool Wrappers) or Step 7 (Testing)
+
 ---
 
 ## Git Branch Strategy
