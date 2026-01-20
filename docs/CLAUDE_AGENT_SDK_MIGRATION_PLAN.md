@@ -31,6 +31,46 @@
 
 **Next steps**: Step 3 (Decima Tool Wrappers)
 
+### Step 3 Completed (2025-01-20)
+
+**Files created**:
+| File | Description |
+|------|-------------|
+| `src/agenticcre/sdk/tools/decima_tools.py` | 4 tool functions + schemas + dispatcher |
+| `src/agenticcre/sdk/tools/registry.py` | Central ToolRegistry class |
+| `src/agenticcre/sdk/tools/__init__.py` | Updated with exports |
+
+**Tool functions implemented**:
+| Function | Description |
+|----------|-------------|
+| `decima_predict(sequence, cargo_seq)` | Predict activity across 304 cell types |
+| `decima_filter_tasks(target_celltype, timepoint)` | Get target vs background task indices |
+| `decima_optimize(start_sequence, target_celltype, ...)` | Run directed evolution optimization |
+| `decima_list_celltypes(timepoint)` | List available cell types (bonus tool!) |
+
+**Key implementation decisions**:
+1. **Lazy loading**: Tools instance created only when first tool is called (avoids loading PyTorch at import)
+2. **Environment variable config**: `DECIMA_CHECKPOINT_DIR` env var for checkpoint path
+3. **Singleton pattern**: Single tools instance reused across calls via `get_tools_instance()`
+4. **Error handling**: All functions return error dict on failure instead of raising
+5. **Added bonus tool**: `decima_list_celltypes()` to help users discover available cell types
+6. **ToolRegistry class**: Central registry that can combine tools from multiple modules
+
+**Differences from plan**:
+- Added `decima_list_celltypes` tool (not in original plan, but useful for discoverability)
+- Added `reset_tools_instance()` for testing
+- Added `ToolRegistry` class for more sophisticated tool management
+- Added `get_tools_for_agent()` to get tools specific to an agent
+- More detailed error handling with context in error responses
+
+**Tool schemas format**:
+Each tool has an Anthropic API-compatible schema with:
+- `name`: Tool identifier
+- `description`: What the tool does
+- `input_schema`: JSON Schema for parameters
+
+**Next steps**: Step 4 (Hooks) or can proceed to Step 5 (SDK Client)
+
 ---
 
 ## Git Branch Strategy

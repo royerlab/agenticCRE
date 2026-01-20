@@ -9,7 +9,7 @@ AgenticCRE tools. These wrappers:
 3. Handle tool dispatching via handle_tool_call()
 
 Modules:
-- decima_tools: ZebrafishDecimaTools wrappers (Phase 1)
+- decima_tools: ZebrafishDecimaTools wrappers
 - grelu_tools: GReLUTools wrappers (Phase 1b - future)
 - atlas_tools: AtlasLoader wrappers (Phase 1b - future)
 - registry: Central tool registry and dispatcher
@@ -22,12 +22,47 @@ Usage:
 
     # Handle a tool call from the API
     result = handle_tool_call("decima_predict", {"sequence": "ATCG..."})
+
+    # Get available tools
+    tools = get_available_tools()
 """
 
-# Import from submodules as they become available
-# These will be added in subsequent implementation phases
+# Import from registry (main interface)
+from agenticcre.sdk.tools.registry import (
+    get_all_tool_schemas,
+    handle_tool_call,
+    get_available_tools,
+    get_tools_for_agent,
+    get_registry,
+    ToolRegistry,
+)
 
-__all__ = []
+# Import Decima tools directly for convenience
+from agenticcre.sdk.tools.decima_tools import (
+    decima_predict,
+    decima_filter_tasks,
+    decima_optimize,
+    decima_list_celltypes,
+    DECIMA_TOOL_SCHEMAS,
+    get_tools_instance as get_decima_tools_instance,
+)
+
+__all__ = [
+    # Registry functions
+    "get_all_tool_schemas",
+    "handle_tool_call",
+    "get_available_tools",
+    "get_tools_for_agent",
+    "get_registry",
+    "ToolRegistry",
+    # Decima tools
+    "decima_predict",
+    "decima_filter_tasks",
+    "decima_optimize",
+    "decima_list_celltypes",
+    "DECIMA_TOOL_SCHEMAS",
+    "get_decima_tools_instance",
+]
 
 # Version
 __version__ = "0.1.0"
