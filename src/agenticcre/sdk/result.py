@@ -32,9 +32,16 @@ class DesignResult:
         scores: Dict of scores (specificity, target_mean, background_mean, etc.)
         reasoning_trace: List of reasoning steps from the agent
         tool_calls: List of tool calls made during the workflow
-        success: Whether the design succeeded
+        status: Task status ("completed", "designed", "failed", "error")
+        success: Whether the task completed successfully (deprecated, use status)
         error_message: Error message if failed
         metadata: Additional metadata (timestamps, model, etc.)
+
+    Status values:
+        - "designed": A sequence was designed/optimized (decima_optimize was called)
+        - "completed": Analysis task completed successfully (no design expected)
+        - "failed": Task failed (errors occurred)
+        - "error": Critical error prevented completion
     """
     # Core results
     designed_sequence: Optional[str] = None
@@ -49,7 +56,8 @@ class DesignResult:
     tool_calls: List[Dict[str, Any]] = field(default_factory=list)
 
     # Status
-    success: bool = False
+    status: str = "pending"  # "designed", "completed", "failed", "error"
+    success: bool = False  # Deprecated: use status instead
     error_message: Optional[str] = None
 
     # Metadata
@@ -106,11 +114,20 @@ class DesignResult:
 
     def summary(self) -> str:
         """Generate a human-readable summary."""
+        # Determine display status
+        status_display = {
+            "designed": "DESIGNED (sequence optimized)",
+            "completed": "COMPLETED (analysis task)",
+            "failed": "FAILED",
+            "error": "ERROR",
+            "pending": "PENDING",
+        }.get(self.status, self.status.upper())
+
         lines = [
             "=" * 60,
-            "DESIGN RESULT SUMMARY",
+            "AGENTICCRE RESULT SUMMARY",
             "=" * 60,
-            f"Status: {'SUCCESS' if self.success else 'FAILED'}",
+            f"Status: {status_display}",
         ]
 
         if self.error_message:

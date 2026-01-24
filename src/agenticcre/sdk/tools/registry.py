@@ -108,6 +108,30 @@ class ToolRegistry:
 
         self._initialized_modules.add("decima")
 
+    def register_motif_tools(self):
+        """Register all motif analysis tools."""
+        if "motif" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.motif_tools import (
+            MOTIF_TOOL_FUNCTIONS,
+            MOTIF_TOOL_SCHEMAS
+        )
+
+        # Create name -> schema mapping
+        schema_by_name = {s["name"]: s for s in MOTIF_TOOL_SCHEMAS}
+
+        for name, func in MOTIF_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(
+                name=name,
+                function=func,
+                schema=schema,
+                module="motif"
+            )
+
+        self._initialized_modules.add("motif")
+
     def register_grelu_tools(self):
         """Register all GReLU tools (placeholder for Phase 1b)."""
         if "grelu" in self._initialized_modules:
@@ -133,6 +157,7 @@ class ToolRegistry:
     def register_all_tools(self):
         """Register all available tools from all modules."""
         self.register_decima_tools()
+        self.register_motif_tools()
         self.register_grelu_tools()
         self.register_atlas_tools()
 

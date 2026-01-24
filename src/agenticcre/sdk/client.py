@@ -202,9 +202,8 @@ class AgenticCREClient:
                     result.reasoning_trace.append(block.text)
 
                     if self.verbose:
-                        # Print truncated text
-                        text_preview = block.text[:200] + "..." if len(block.text) > 200 else block.text
-                        print(f"  Assistant: {text_preview}")
+                        # Print full reasoning text (not truncated)
+                        print(f"  Assistant:\n{block.text}\n")
 
                 elif block.type == "tool_use":
                     tool_use_blocks.append(block)
@@ -280,10 +279,45 @@ class AgenticCREClient:
                 messages.append({"role": "user", "content": tool_results})
                 session.add_turn("tool", tool_results)
 
-        # Finalize result
-        result.success = result.designed_sequence is not None
-        if not result.success and not result.error_message:
-            result.error_message = "No sequence was designed"
+        # Finalize result status
+        # Check if this was a design task (decima_optimize was called)
+        optimization_called = any(
+            tc.get('tool_name') == 'decima_optimize' for tc in result.tool_calls
+        )
+        has_errors = any(
+            not tc.get('success', True) for tc in result.tool_calls
+        )
+
+        if result.designed_sequence is not None:
+            # Sequence was designed successfully
+            result.status = "designed"
+            result.success = True
+        elif optimization_called and has_errors:
+            # Optimization was attempted but failed
+            result.status = "failed"
+            result.success = False
+            if not result.error_message:
+                result.error_message = "Optimization failed"
+        elif optimization_called:
+            # Optimization was called but no sequence returned (shouldn't happen)
+            result.status = "failed"
+            result.success = False
+            if not result.error_message:
+                result.error_message = "Optimization completed but no sequence returned"
+        elif len(result.tool_calls) > 0 and not has_errors:
+            # Analysis task completed successfully (no design expected)
+            result.status = "completed"
+            result.success = True
+        elif has_errors:
+            # Task had errors
+            result.status = "error"
+            result.success = False
+            if not result.error_message:
+                result.error_message = "Task encountered errors"
+        else:
+            # No tools were called
+            result.status = "completed"
+            result.success = True
 
         session.complete(result)
 

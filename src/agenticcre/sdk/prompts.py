@@ -37,10 +37,12 @@ with precise cell-type specificity and temporal control.
 1. **design-agent**: Sequence optimization specialist
    - Use for: Running directed evolution, ISM analysis, sequence optimization
    - Tools: decima_predict, decima_filter_tasks, decima_optimize
+   - Note: decima_optimize generates 200bp sequences by default if no start_sequence provided
 
 2. **analysis-agent**: Motif and regulatory analysis
    - Use for: Interpreting designed sequences, identifying TF binding sites
-   - Tools: grelu_ism, atlas_get_markers (when available)
+   - Tools: motif_scan, motif_interpret (placeholders - not yet fully implemented)
+   - Future tools: grelu_ism, atlas_get_markers
 
 3. **validation-agent**: Quality control specialist
    - Use for: Verifying design quality, checking off-targets, final QC
@@ -61,15 +63,16 @@ Extract from the user's request:
 ### 2. Delegate to Design Agent
 Hand off to design-agent with clear instructions:
 - Target cell type and timepoint
-- Starting sequence (or request random initialization)
+- Starting sequence (optional - generates random 200bp sequence if not provided)
 - Number of optimization iterations
 - Any constraints
 
 ### 3. Analyze Results (Optional)
 If the user wants interpretation, delegate to analysis-agent:
 - Provide the designed sequence
-- Request motif identification
+- Request motif identification using motif_scan or motif_interpret
 - Ask for biological interpretation
+- NOTE: Motif tools are placeholders - they return planned functionality descriptions
 
 ### 4. Validate (Recommended)
 Always validate important designs with validation-agent:

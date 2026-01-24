@@ -43,8 +43,16 @@ from agenticcre.sdk.tools.decima_tools import (
     decima_filter_tasks,
     decima_optimize,
     decima_list_celltypes,
+    generate_random_sequence,
     DECIMA_TOOL_SCHEMAS,
     get_tools_instance as get_decima_tools_instance,
+)
+
+# Import Motif tools
+from agenticcre.sdk.tools.motif_tools import (
+    motif_scan,
+    motif_interpret,
+    MOTIF_TOOL_SCHEMAS,
 )
 
 __all__ = [
@@ -60,8 +68,13 @@ __all__ = [
     "decima_filter_tasks",
     "decima_optimize",
     "decima_list_celltypes",
+    "generate_random_sequence",
     "DECIMA_TOOL_SCHEMAS",
     "get_decima_tools_instance",
+    # Motif tools
+    "motif_scan",
+    "motif_interpret",
+    "MOTIF_TOOL_SCHEMAS",
 ]
 
 # Version

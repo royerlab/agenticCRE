@@ -29,11 +29,26 @@ Usage:
 
 import json
 import os
+import random
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 # Lazy import to avoid loading heavy dependencies at module import
 _tools_instance: Optional[Any] = None
+
+
+def generate_random_sequence(length: int = 200) -> str:
+    """
+    Generate random DNA sequence with balanced nucleotide distribution.
+
+    Args:
+        length: Length of sequence to generate (default: 200)
+
+    Returns:
+        Random DNA sequence string
+    """
+    bases = ['A', 'T', 'G', 'C']
+    return ''.join(random.choices(bases, k=length))
 
 
 def get_tools_instance(
@@ -183,14 +198,15 @@ def decima_filter_tasks(
 
 
 def decima_optimize(
-    start_sequence: str,
     target_celltype: str,
+    start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
-    max_iterations: int = 50,
+    element_length: int = 200,
+    max_iterations: int = 10,  # Reduced from 50 for faster testing
     cargo_seq: str = "",
     early_stopping_patience: int = 10,
     min_improvement: float = 0.001,
-    verbose: bool = False,
+    verbose: bool = True,  # Enable progress output
     output_csv: Optional[str] = None
 ) -> Dict[str, Any]:
     """
@@ -200,9 +216,12 @@ def decima_optimize(
     for specificity to the target cell type while minimizing background activity.
 
     Args:
-        start_sequence: Starting DNA sequence (e.g., 200bp)
         target_celltype: Target cell type (e.g., 'myotome')
+        start_sequence: Starting DNA sequence. If not provided, generates
+                       random sequence of element_length bp.
         timepoint: Developmental timepoint (e.g., '16hpf')
+        element_length: Length of sequence to generate if no start_sequence
+                       provided (default: 200)
         max_iterations: Maximum optimization rounds (default: 50)
         cargo_seq: Optional cargo sequence for predictions
         early_stopping_patience: Rounds without improvement before stopping
@@ -222,16 +241,29 @@ def decima_optimize(
             - converged: Whether optimization converged early
 
     Example:
+        >>> # With automatic random sequence generation (default 200bp)
         >>> result = decima_optimize(
-        ...     start_sequence="ATCG" * 50,
         ...     target_celltype="myotome",
         ...     timepoint="16hpf",
         ...     max_iterations=30
         ... )
         >>> print(f"Specificity: {result['best_score']:.4f}")
         >>> print(f"Sequence: {result['best_sequence']}")
+        >>>
+        >>> # With custom starting sequence
+        >>> result = decima_optimize(
+        ...     target_celltype="myotome",
+        ...     start_sequence="ATCG" * 50,
+        ...     max_iterations=30
+        ... )
     """
     tools = get_tools_instance()
+
+    # Generate random sequence if not provided
+    if start_sequence is None:
+        start_sequence = generate_random_sequence(element_length)
+        if verbose:
+            print(f"Generated random starting sequence: {len(start_sequence)} bp")
 
     # Get initial score for comparison
     initial_pred = tools.predict_activity(start_sequence, cargo_seq)
@@ -267,6 +299,12 @@ def decima_optimize(
     # Check if converged early
     converged = result["num_iterations"] < max_iterations
 
+    # Extract history as list of dicts for JSON serialization
+    history = result.get("history")
+    history_records = None
+    if history is not None and hasattr(history, 'to_dict'):
+        history_records = history.to_dict('records')
+
     return {
         "best_sequence": result["best_sequence"],
         "best_score": float(result["best_score"]),
@@ -278,6 +316,7 @@ def decima_optimize(
         "converged": converged,
         "target_celltype": target_celltype,
         "timepoint": timepoint,
+        "history": history_records,  # Per-round optimization history
     }
 
 
@@ -366,23 +405,29 @@ DECIMA_TOOL_SCHEMAS = [
         "description": (
             "Optimize a DNA sequence for target cell type specificity using directed evolution. "
             "Iteratively mutates the sequence to maximize activity in target cells while "
-            "minimizing activity in background cells. Returns the optimized sequence and scores."
+            "minimizing activity in background cells. If no start_sequence is provided, "
+            "generates a random sequence of the specified length (default: 200bp)."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
-                "start_sequence": {
-                    "type": "string",
-                    "description": "Starting DNA sequence to optimize (e.g., 200bp)"
-                },
                 "target_celltype": {
                     "type": "string",
                     "description": "Target cell type to optimize for (e.g., 'myotome')"
+                },
+                "start_sequence": {
+                    "type": "string",
+                    "description": "Starting DNA sequence to optimize. If not provided, generates random sequence of element_length bp."
                 },
                 "timepoint": {
                     "type": "string",
                     "description": "Developmental timepoint",
                     "default": "16hpf"
+                },
+                "element_length": {
+                    "type": "integer",
+                    "description": "Length of sequence to generate if no start_sequence provided (default: 200)",
+                    "default": 200
                 },
                 "max_iterations": {
                     "type": "integer",
@@ -395,7 +440,7 @@ DECIMA_TOOL_SCHEMAS = [
                     "default": ""
                 }
             },
-            "required": ["start_sequence", "target_celltype"]
+            "required": ["target_celltype"]
         }
     },
     {
