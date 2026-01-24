@@ -242,10 +242,14 @@ def optimize_with_custom_loss(
     for round_num in tqdm(range(max_iterations), desc="Optimization", disable=not verbose):
         round_start = time.time()
 
+        # IMPORTANT: We want to MAXIMIZE specificity (target - background)
+        # SimpleLoss computes: score = target_mean - lambda * background_mean
+        # With lambda=1.0, this is exactly (target - background)
+        # So we initialize to -inf and look for score > best to MAXIMIZE
         best_mutation = {
             'position': -1,
             'base': '',
-            'score': float('inf'),  # Note: minimizing loss
+            'score': float('-inf'),  # MAXIMIZE score (target - background)
             'target_mean': 0,
             'background_mean': 0
         }
@@ -271,21 +275,22 @@ def optimize_with_custom_loss(
                 # Convert to torch tensor for loss function
                 predictions_tensor = torch.tensor(predictions, dtype=torch.float32)
 
-                # Calculate loss using custom loss function
-                # Note: SimpleLoss expects 1D tensor (n_tasks,) or 2D tensor (n_tasks, n_bins)
-                # Loss function returns a Python float, not a tensor
-                loss = loss_fn(predictions_tensor)
+                # Calculate specificity score using SimpleLoss
+                # SimpleLoss computes: score = target_mean - lambda * background_mean
+                # Higher score = better specificity (we want to MAXIMIZE this)
+                score = loss_fn(predictions_tensor)
 
                 # Also track target and background means for logging
                 target_mean = predictions[loss_fn.target_task_indices].mean()
                 background_mean = predictions[loss_fn.offtarget_task_indices].mean()
 
-                # Track best mutation (lowest loss)
-                if loss < best_mutation['score']:
+                # Track best mutation (HIGHEST score = best specificity)
+                # score = target - background, so higher is better
+                if score > best_mutation['score']:
                     best_mutation.update({
                         'position': position,
                         'base': base,
-                        'score': loss,
+                        'score': score,
                         'target_mean': target_mean,
                         'background_mean': background_mean
                     })
@@ -298,8 +303,9 @@ def optimize_with_custom_loss(
         )
         current_element = current_sequence[tools.tss_offset:tools.tss_offset + element_length]
 
-        # Track score history (use negative loss as "specificity" for early stopping)
-        specificity = -best_mutation['score']  # Higher is better
+        # Track score history for early stopping
+        # score IS specificity (target - background), higher is better
+        specificity = best_mutation['score']
         specificity_history.append(specificity)
 
         # Check convergence
@@ -316,8 +322,8 @@ def optimize_with_custom_loss(
             'round': round_num + 1,
             'position': best_mutation['position'] - tools.tss_offset,
             'base': best_mutation['base'],
-            'loss': best_mutation['score'],
-            'specificity': specificity,  # Negative loss for interpretability
+            'score': best_mutation['score'],  # score = target - background
+            'specificity': specificity,  # Same as score (for backwards compatibility)
             'target_mean': best_mutation['target_mean'],
             'background_mean': best_mutation['background_mean'],
             'sequence': current_element,
@@ -328,7 +334,7 @@ def optimize_with_custom_loss(
         # Progress reporting
         if verbose and (round_num % 10 == 0 or round_num < 5):
             print(f"Round {round_num + 1}: "
-                  f"Loss = {best_mutation['score']:.4f}, "
+                  f"Specificity = {best_mutation['score']:.4f}, "
                   f"Position = {best_mutation['position'] - tools.tss_offset}, "
                   f"Base = {best_mutation['base']}")
 
@@ -344,13 +350,12 @@ def optimize_with_custom_loss(
     final_time = time.time() - start_time_opt
     if verbose:
         print(f"✓ Optimization complete in {final_time:.1f}s")
-        print(f"  Final loss: {best_mutation['score']:.4f}")
-        print(f"  Final specificity: {specificity:.4f}")
+        print(f"  Final specificity: {specificity:.4f} (target - background)")
         print(f"  Iterations: {len(results)}")
 
     return {
         'best_sequence': current_element,
-        'best_score': specificity,  # Return specificity (negative loss)
+        'best_score': specificity,  # specificity = target_mean - background_mean
         'history': history_df,
         'num_iterations': len(results),
         'target_mean': best_mutation['target_mean'],
