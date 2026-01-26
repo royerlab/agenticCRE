@@ -3,6 +3,12 @@ ignore/
 output/
 cache/
 results/
+figures/
+
+# Agent test generated files
+agent_test/figures/
+agent_test/logs/
+agent_test/slurm_logs/
 
 # Data directories (may contain sensitive info)
 data/raw/
