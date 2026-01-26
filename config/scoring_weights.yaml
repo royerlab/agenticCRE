@@ -1,0 +1,51 @@
+# Composite Scoring Configuration
+# AgenticCRE - Cell-Type-Specific Regulatory Element Design
+#
+# Adjust weights based on your optimization priorities:
+# - High specificity: Increase oracle_specificity_zscore
+# - High expression: Increase oracle_expression_level
+# - Natural-like: Increase distance_to_natural
+#
+# Date: December 15, 2025
+
+scoring:
+  # Oracle-based metrics (computed now)
+  oracle_expression_level: 0.15      # Raw expression for target celltype
+  oracle_specificity_zscore: 0.25    # How specific to target celltype (z-score)
+  oracle_snr: 0.10                   # Signal-to-noise ratio (dB)
+
+  # Distance to natural sequences (needs benchmarks)
+  distance_to_natural: 0.20          # Similarity to endogenous enhancers
+
+  # TF motif-based (already implemented)
+  motif_diversity: 0.10              # Number of unique TF families
+  motif_significance: 0.10           # Mean -log10(p-value)
+
+  # ISM-weighted motifs (needs ISM scores)
+  ism_weighted_motifs: 0.10          # Mean ISM weight in motif regions
+
+# IMPORTANT: Weights must sum to 1.0
+# Missing components are automatically handled (weights redistributed)
+
+# Example profiles for different optimization goals:
+#
+# HIGH_SPECIFICITY (minimize off-target activity):
+#   oracle_specificity_zscore: 0.50
+#   oracle_snr: 0.20
+#   distance_to_natural: 0.15
+#   others: 0.0375 each
+#
+# HIGH_EXPRESSION (maximize target expression):
+#   oracle_expression_level: 0.50
+#   oracle_specificity_zscore: 0.20
+#   distance_to_natural: 0.15
+#   others: 0.0375 each
+#
+# NATURAL_LIKE (similar to endogenous enhancers):
+#   distance_to_natural: 0.40
+#   oracle_specificity_zscore: 0.30
+#   motif_diversity: 0.15
+#   others: 0.0375 each
+#
+# BALANCED (equal emphasis):
+#   All weights: 0.143 each (1.0 / 7)
