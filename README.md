@@ -98,6 +98,67 @@ Core frameworks:
 - **PyTorch**: Neural networks and meta-learning
 - **jupytext**: Notebook version control
 
+## Claude Code Plugin
+
+AgenticCRE is available as a **Claude Code Plugin** for interactive CRE design directly in your terminal.
+
+### Launch the Agent Locally
+
+```bash
+# Run Claude Code with the AgenticCRE plugin
+claude --plugin-dir /path/to/agenticCRE
+```
+
+Once launched, your skills will be available with the `agenticcre:` namespace:
+
+```bash
+# List available skills
+/help
+
+# Use specific skills
+/agenticcre:cre-design
+/agenticcre:decima-optimize
+/agenticcre:decima-predict
+```
+
+### Available Skills
+
+| Skill | Description |
+|-------|-------------|
+| `cre-design` | Natural language CRE design interface |
+| `decima-predict` | Predict activity across 304 zebrafish cell types |
+| `decima-optimize` | Directed evolution for cell-type specificity |
+| `decima-filter-tasks` | Filter tasks by cell type/timepoint |
+| `decima-list-celltypes` | Discover available cell types |
+| `sequence-analysis` | Motif scanning and TF analysis |
+| `sequence-validation` | Quality control for designed sequences |
+| `cre-pipeline` | Full automated multi-agent workflow |
+| `compute-setup` | SLURM/HPC setup guide |
+| `random-sequence` | Generate random DNA sequences |
+
+### Development Workflow
+
+1. Make changes to skill files in `skills/*/SKILL.md`
+2. Exit Claude Code (Ctrl+C)
+3. Restart with `claude --plugin-dir ...` to pick up changes
+
+### SLURM Execution
+
+For HPC environments, use the SLURM scripts directly:
+
+```bash
+# Optimize a sequence for myotome specificity
+sbatch scripts/slurm_decima.sh --action optimize --target myotome --timepoint 16hpf
+
+# Predict activity for a sequence
+sbatch scripts/slurm_decima.sh --action predict --sequence "ATCGATCG..."
+
+# List available cell types
+sbatch scripts/slurm_decima.sh --action list-celltypes --timepoint 16hpf
+```
+
+---
+
 ## Quick Start
 
 See [`claude.md`](claude.md) for comprehensive development guide.
