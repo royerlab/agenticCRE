@@ -1,0 +1,140 @@
+{
+  "name": "AgenticCRE",
+  "description": "AI-powered design of cell-type-specific cis-regulatory elements (CREs) using Decima deep learning models. Design enhancers and promoters with precise cell-type specificity for zebrafish developmental biology, supporting 304 cell types across multiple developmental timepoints.",
+  "version": "1.0.0",
+  "author": "CZ Biohub",
+  "repository": "https://github.com/czbiohub/agenticcre",
+  "license": "MIT",
+
+  "categories": ["science", "biology", "genomics", "regulatory-elements", "deep-learning"],
+  "keywords": [
+    "cre-design",
+    "enhancer-design",
+    "promoter-design",
+    "decima",
+    "zebrafish",
+    "cell-type-specificity",
+    "directed-evolution",
+    "regulatory-genomics",
+    "single-cell"
+  ],
+
+  "requirements": {
+    "python": ">=3.10",
+    "gpu": "required (A100/L40S recommended, 24GB+ VRAM)",
+    "slurm": "recommended (for HPC execution)",
+    "anthropic_api": "required (for cre-pipeline skill)"
+  },
+
+  "skills_count": 10,
+  "skill_categories": {
+    "design-tools": 5,
+    "analysis": 2,
+    "orchestration": 2,
+    "utilities": 1
+  },
+
+  "featured_skills": [
+    "cre-design",
+    "decima-optimize",
+    "cre-pipeline"
+  ],
+
+  "skills": {
+    "cre-design": {
+      "path": "skills/cre-design/SKILL.md",
+      "category": "design-tools",
+      "tags": ["design", "enhancer", "promoter", "cell-type", "natural-language"],
+      "compute": "slurm|local",
+      "description": "Natural language interface for designing cell-type-specific regulatory elements"
+    },
+    "decima-predict": {
+      "path": "skills/decima-predict/SKILL.md",
+      "category": "design-tools",
+      "tags": ["prediction", "activity", "cell-type"],
+      "compute": "slurm|local",
+      "description": "Predict regulatory activity across 304 zebrafish cell types"
+    },
+    "decima-optimize": {
+      "path": "skills/decima-optimize/SKILL.md",
+      "category": "design-tools",
+      "tags": ["optimization", "directed-evolution", "ism"],
+      "compute": "slurm|local",
+      "description": "Optimize DNA sequences for cell-type specificity using directed evolution"
+    },
+    "decima-filter-tasks": {
+      "path": "skills/decima-filter-tasks/SKILL.md",
+      "category": "design-tools",
+      "tags": ["filtering", "cell-type", "timepoint"],
+      "compute": "local",
+      "description": "Filter prediction tasks by cell type and developmental timepoint"
+    },
+    "decima-list-celltypes": {
+      "path": "skills/decima-list-celltypes/SKILL.md",
+      "category": "design-tools",
+      "tags": ["discovery", "cell-type", "timepoint"],
+      "compute": "local",
+      "description": "List available cell types at developmental timepoints"
+    },
+    "sequence-analysis": {
+      "path": "skills/sequence-analysis/SKILL.md",
+      "category": "analysis",
+      "tags": ["motif", "tf-binding", "jaspar", "interpretation"],
+      "compute": "local",
+      "description": "Analyze designed sequences for TF binding motifs"
+    },
+    "sequence-validation": {
+      "path": "skills/sequence-validation/SKILL.md",
+      "category": "analysis",
+      "tags": ["qc", "validation", "off-target", "quality"],
+      "compute": "slurm|local",
+      "description": "Quality control for designed regulatory sequences"
+    },
+    "cre-pipeline": {
+      "path": "skills/cre-pipeline/SKILL.md",
+      "category": "orchestration",
+      "tags": ["pipeline", "automated", "full-workflow", "multi-agent"],
+      "compute": "slurm|local",
+      "description": "Full automated CRE design workflow with multi-agent orchestration"
+    },
+    "compute-setup": {
+      "path": "skills/compute-setup/SKILL.md",
+      "category": "orchestration",
+      "tags": ["setup", "slurm", "hpc", "configuration"],
+      "compute": "local",
+      "description": "Setup guide for SLURM/HPC compute environments"
+    },
+    "random-sequence": {
+      "path": "skills/random-sequence/SKILL.md",
+      "category": "utilities",
+      "tags": ["utility", "sequence-generation", "baseline"],
+      "compute": "local",
+      "description": "Generate random DNA sequences with balanced nucleotide distribution"
+    }
+  },
+
+  "compute": {
+    "slurm": {
+      "partition": "gpu",
+      "default_gpus": 1,
+      "default_time": "2:00:00",
+      "default_memory": "32G",
+      "modules": ["cuda/12.1", "python/3.11"]
+    },
+    "local": {
+      "device": "cuda",
+      "fallback_device": "cpu"
+    }
+  },
+
+  "environment": {
+    "DECIMA_CHECKPOINT_DIR": {
+      "description": "Path to Decima model checkpoint directory",
+      "required": true
+    },
+    "ANTHROPIC_API_KEY": {
+      "description": "Anthropic API key for cre-pipeline skill",
+      "required_for": ["cre-pipeline"]
+    }
+  }
+}
