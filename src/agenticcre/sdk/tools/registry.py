@@ -132,34 +132,199 @@ class ToolRegistry:
 
         self._initialized_modules.add("motif")
 
-    def register_grelu_tools(self):
-        """Register all GReLU tools (placeholder for Phase 1b)."""
-        if "grelu" in self._initialized_modules:
+    def register_de_tools(self):
+        """Register differential expression analysis tools."""
+        if "de" in self._initialized_modules:
             return
 
-        # TODO: Implement in Phase 1b
-        # from agenticcre.sdk.tools.grelu_tools import TOOL_FUNCTIONS, GRELU_TOOL_SCHEMAS
-        # ...
+        from agenticcre.sdk.tools.de_tools import (
+            DE_TOOL_FUNCTIONS,
+            DE_TOOL_SCHEMAS
+        )
 
-        self._initialized_modules.add("grelu")
+        schema_by_name = {s["name"]: s for s in DE_TOOL_SCHEMAS}
+        for name, func in DE_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="de")
+
+        self._initialized_modules.add("de")
+
+    def register_promoter_tools(self):
+        """Register promoter extraction tools."""
+        if "promoter" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.promoter_tools import (
+            PROMOTER_TOOL_FUNCTIONS,
+            PROMOTER_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in PROMOTER_TOOL_SCHEMAS}
+        for name, func in PROMOTER_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="promoter")
+
+        self._initialized_modules.add("promoter")
+
+    def register_similarity_optimize_tools(self):
+        """Register similarity-weighted optimization tools."""
+        if "similarity_optimize" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.similarity_optimize_tools import (
+            SIMILARITY_OPTIMIZE_TOOL_FUNCTIONS,
+            SIMILARITY_OPTIMIZE_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in SIMILARITY_OPTIMIZE_TOOL_SCHEMAS}
+        for name, func in SIMILARITY_OPTIMIZE_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="similarity_optimize")
+
+        self._initialized_modules.add("similarity_optimize")
+
+    def register_multi_init_tools(self):
+        """Register multi-initialization optimization tools."""
+        if "multi_init" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.multi_init_tools import (
+            MULTI_INIT_TOOL_FUNCTIONS,
+            MULTI_INIT_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in MULTI_INIT_TOOL_SCHEMAS}
+        for name, func in MULTI_INIT_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="multi_init")
+
+        self._initialized_modules.add("multi_init")
+
+    def register_jaspar_tools(self):
+        """Register JASPAR motif scanning tools."""
+        if "jaspar" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.jaspar_tools import (
+            JASPAR_TOOL_FUNCTIONS,
+            JASPAR_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in JASPAR_TOOL_SCHEMAS}
+        for name, func in JASPAR_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="jaspar")
+
+        self._initialized_modules.add("jaspar")
+
+    def register_tfmodisco_tools(self):
+        """Register TFmodisco motif discovery tools."""
+        if "tfmodisco" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.tfmodisco_tools import (
+            TFMODISCO_TOOL_FUNCTIONS,
+            TFMODISCO_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in TFMODISCO_TOOL_SCHEMAS}
+        for name, func in TFMODISCO_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="tfmodisco")
+
+        self._initialized_modules.add("tfmodisco")
+
+    def register_motif_validate_tools(self):
+        """Register motif validation tools (ZFIN cross-reference)."""
+        if "motif_validate" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.motif_validate_tools import (
+            MOTIF_VALIDATE_TOOL_FUNCTIONS,
+            MOTIF_VALIDATE_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in MOTIF_VALIDATE_TOOL_SCHEMAS}
+        for name, func in MOTIF_VALIDATE_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="motif_validate")
+
+        self._initialized_modules.add("motif_validate")
+
+    def register_polygraph_tools(self):
+        """Register Polygraph naturalness scoring tools."""
+        if "polygraph" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.polygraph_tools import (
+            POLYGRAPH_TOOL_FUNCTIONS,
+            POLYGRAPH_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in POLYGRAPH_TOOL_SCHEMAS}
+        for name, func in POLYGRAPH_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="polygraph")
+
+        self._initialized_modules.add("polygraph")
 
     def register_atlas_tools(self):
-        """Register all Atlas tools (placeholder for Phase 1b)."""
+        """Register atlas discovery and management tools."""
         if "atlas" in self._initialized_modules:
             return
 
-        # TODO: Implement in Phase 1b
-        # from agenticcre.sdk.tools.atlas_tools import TOOL_FUNCTIONS, ATLAS_TOOL_SCHEMAS
-        # ...
+        from agenticcre.sdk.tools.atlas_tools import (
+            ATLAS_TOOL_FUNCTIONS,
+            ATLAS_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in ATLAS_TOOL_SCHEMAS}
+        for name, func in ATLAS_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="atlas")
 
         self._initialized_modules.add("atlas")
 
+    def register_atac_tools(self):
+        """Register ATAC-seq chromatin accessibility tools."""
+        if "atac" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.atac_tools import (
+            ATAC_TOOL_FUNCTIONS,
+            ATAC_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in ATAC_TOOL_SCHEMAS}
+        for name, func in ATAC_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="atac")
+
+        self._initialized_modules.add("atac")
+
     def register_all_tools(self):
         """Register all available tools from all modules."""
+        # Core tools
         self.register_decima_tools()
         self.register_motif_tools()
-        self.register_grelu_tools()
+
+        # Phase 2 tools - Gene analysis
+        self.register_de_tools()
+        self.register_promoter_tools()
+
+        # Phase 2 tools - Optimization
+        self.register_similarity_optimize_tools()
+        self.register_multi_init_tools()
+
+        # Phase 2 tools - Validation
+        self.register_jaspar_tools()
+        self.register_tfmodisco_tools()
+        self.register_motif_validate_tools()
+        self.register_polygraph_tools()
+
+        # Phase 2 tools - Data discovery
         self.register_atlas_tools()
+        self.register_atac_tools()
 
     def get_tool(self, name: str) -> Optional[ToolRegistration]:
         """Get a tool by name."""
