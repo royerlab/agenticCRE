@@ -1,0 +1,137 @@
+{
+  "zebrafish": {
+    "zebrahub": {
+      "name": "Zebrahub",
+      "description": "Comprehensive zebrafish developmental atlas from CZ Biohub with RNA-seq and ATAC-seq data",
+      "url": "https://zebrahub.ds.czbiohub.org/",
+      "data_url": "https://zebrahub.ds.czbiohub.org/download",
+      "timepoints": ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf", "36hpf", "48hpf", "5dpf"],
+      "modalities": ["RNA", "ATAC", "multiome"],
+      "species": "Danio rerio",
+      "assembly": "GRCz11",
+      "n_cells": 500000,
+      "reference": "Lange et al., bioRxiv 2023",
+      "local_paths": {
+        "RNA": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_rna_for_decima.h5ad",
+        "multiome": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/atlases/zebrahub_multiome_processed.h5ad"
+      },
+      "celltype_column": "zebrafish_anatomy_ontology_class_fine",
+      "timepoint_column": "timepoint"
+    },
+    "daniocell": {
+      "name": "DanioCell",
+      "description": "Zebrafish single-cell atlas from Sanger Institute covering early development",
+      "url": "https://www.sanger.ac.uk/tool/daniocell/",
+      "data_url": "https://www.ebi.ac.uk/arrayexpress/experiments/E-MTAB-10283/",
+      "timepoints": ["10hpf", "14hpf", "18hpf", "24hpf"],
+      "modalities": ["RNA"],
+      "species": "Danio rerio",
+      "assembly": "GRCz11",
+      "n_cells": 100000,
+      "reference": "Farnsworth et al., eLife 2020",
+      "local_paths": {},
+      "celltype_column": "celltype",
+      "timepoint_column": "stage"
+    },
+    "wagner_gastrulation": {
+      "name": "Wagner Gastrulation Atlas",
+      "description": "High-resolution zebrafish gastrulation atlas",
+      "url": "https://science.sciencemag.org/content/360/6392/981",
+      "data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE112294",
+      "timepoints": ["3.3hpf", "4hpf", "4.7hpf", "5.3hpf", "6hpf", "7hpf", "8hpf", "9hpf", "10hpf"],
+      "modalities": ["RNA"],
+      "species": "Danio rerio",
+      "assembly": "GRCz10",
+      "n_cells": 92000,
+      "reference": "Wagner et al., Science 2018",
+      "local_paths": {},
+      "celltype_column": "cell_type",
+      "timepoint_column": "timepoint"
+    },
+    "farrell_tailbud": {
+      "name": "Farrell Tailbud Atlas",
+      "description": "Zebrafish tailbud single-cell atlas covering somitogenesis",
+      "url": "https://science.sciencemag.org/content/360/6392/eaar3131",
+      "data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE106587",
+      "timepoints": ["4hpf", "6hpf", "8hpf", "10hpf", "14hpf", "18hpf", "24hpf"],
+      "modalities": ["RNA"],
+      "species": "Danio rerio",
+      "assembly": "GRCz10",
+      "n_cells": 38000,
+      "reference": "Farrell et al., Science 2018",
+      "local_paths": {},
+      "celltype_column": "cluster",
+      "timepoint_column": "stage"
+    }
+  },
+  "human": {
+    "human_cell_atlas": {
+      "name": "Human Cell Atlas",
+      "description": "Reference atlas of human cells across tissues",
+      "url": "https://www.humancellatlas.org/",
+      "data_url": "https://data.humancellatlas.org/",
+      "timepoints": [],
+      "modalities": ["RNA", "ATAC"],
+      "species": "Homo sapiens",
+      "assembly": "GRCh38",
+      "n_cells": 10000000,
+      "reference": "HCA Consortium",
+      "local_paths": {},
+      "celltype_column": "cell_type",
+      "timepoint_column": null
+    },
+    "encode_cell_types": {
+      "name": "ENCODE Cell Types",
+      "description": "ENCODE project cell type annotations and accessibility data",
+      "url": "https://www.encodeproject.org/",
+      "data_url": "https://www.encodeproject.org/search/",
+      "timepoints": [],
+      "modalities": ["RNA", "ATAC", "ChIP-seq"],
+      "species": "Homo sapiens",
+      "assembly": "GRCh38",
+      "n_cells": null,
+      "reference": "ENCODE Consortium",
+      "local_paths": {},
+      "celltype_column": "biosample_term_name",
+      "timepoint_column": null
+    }
+  },
+  "mouse": {
+    "tabula_muris": {
+      "name": "Tabula Muris",
+      "description": "Single-cell transcriptomic atlas of 20 mouse organs",
+      "url": "https://tabula-muris.ds.czbiohub.org/",
+      "data_url": "https://figshare.com/projects/Tabula_Muris/27733",
+      "timepoints": ["adult"],
+      "modalities": ["RNA"],
+      "species": "Mus musculus",
+      "assembly": "GRCm38",
+      "n_cells": 100000,
+      "reference": "Tabula Muris Consortium, Nature 2018",
+      "local_paths": {},
+      "celltype_column": "cell_ontology_class",
+      "timepoint_column": null
+    },
+    "mouse_gastrulation": {
+      "name": "Mouse Gastrulation Atlas",
+      "description": "Single-cell atlas of mouse gastrulation and early organogenesis",
+      "url": "https://marionilab.cruk.cam.ac.uk/MouseGastrulation2018/",
+      "data_url": "https://content.cruk.cam.ac.uk/jmlab/atlas_data.tar.gz",
+      "timepoints": ["E6.5", "E6.75", "E7.0", "E7.25", "E7.5", "E7.75", "E8.0", "E8.25", "E8.5"],
+      "modalities": ["RNA"],
+      "species": "Mus musculus",
+      "assembly": "GRCm38",
+      "n_cells": 116000,
+      "reference": "Pijuan-Sala et al., Nature 2019",
+      "local_paths": {},
+      "celltype_column": "celltype",
+      "timepoint_column": "stage"
+    }
+  },
+  "_metadata": {
+    "version": "1.0.0",
+    "last_updated": "2025-01-26",
+    "description": "Curated registry of single-cell atlases for AgenticCRE",
+    "contact": "CZ Biohub Data Science"
+  }
+}
