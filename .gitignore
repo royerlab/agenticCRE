@@ -4,6 +4,7 @@ output/
 cache/
 results/
 figures/
+logs/
 
 # Agent test generated files
 agent_test/figures/
