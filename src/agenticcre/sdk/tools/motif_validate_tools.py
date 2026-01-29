@@ -83,6 +83,24 @@ KNOWN_MARKERS = {
             "tf_families": ["Homeodomain", "Six"],
             "evidence": "ZFIN expression patterns"
         },
+        "optic_cup": {
+            "markers": ["pax6a", "pax6b", "sox2", "rax", "rx1", "rx2", "rx3", "six3a", "six3b",
+                       "otx2", "otx2b", "vsx2", "lhx2b", "mab21l1", "mab21l2"],
+            "tf_families": ["Homeodomain", "SOX", "Six", "LIM"],
+            "evidence": "ZFIN expression patterns, eye development literature"
+        },
+        "optic cup": {
+            "markers": ["pax6a", "pax6b", "sox2", "rax", "rx1", "rx2", "rx3", "six3a", "six3b",
+                       "otx2", "otx2b", "vsx2", "lhx2b", "mab21l1", "mab21l2"],
+            "tf_families": ["Homeodomain", "SOX", "Six", "LIM"],
+            "evidence": "ZFIN expression patterns, eye development literature"
+        },
+        "eye": {
+            "markers": ["pax6a", "pax6b", "sox2", "rax", "rx1", "rx2", "rx3", "six3a", "six3b",
+                       "otx2", "otx2b", "vsx2", "lhx2b", "crx", "nr2e3", "nrl"],
+            "tf_families": ["Homeodomain", "SOX", "Six", "Nuclear receptor"],
+            "evidence": "ZFIN expression patterns"
+        },
     },
     "human": {
         "muscle": {

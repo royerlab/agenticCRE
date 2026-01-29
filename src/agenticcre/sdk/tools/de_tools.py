@@ -31,8 +31,8 @@ import pandas as pd
 
 # Default atlas paths (can be overridden via environment variables)
 DEFAULT_ATLAS_PATHS = {
-    "zebrahub": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/atlases/zebrahub_multiome_processed.h5ad",
-    "zebrahub_rna": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_rna_for_decima.h5ad",
+    "zebrahub": "/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/data/zebrahub_master.h5ad",
+    "zebrahub_rna": "/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/data/zebrahub_master.h5ad",
 }
 
 
@@ -80,7 +80,7 @@ def de_analysis(
     top_n: int = 10,
     method: str = "wilcoxon",
     min_fold_change: float = 1.5,
-    celltype_col: str = "zebrafish_anatomy_ontology_class_fine",
+    celltype_col: str = "celltype",
     timepoint_col: str = "timepoint",
 ) -> Dict[str, Any]:
     """
@@ -226,7 +226,7 @@ def de_analysis(
 def list_available_celltypes(
     timepoint: str = "16hpf",
     atlas_path: Optional[str] = None,
-    celltype_col: str = "zebrafish_anatomy_ontology_class_fine",
+    celltype_col: str = "celltype",
     timepoint_col: str = "timepoint",
 ) -> Dict[str, Any]:
     """

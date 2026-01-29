@@ -339,11 +339,20 @@ class ToolRegistry:
         return [name for name, tool in self._tools.items() if tool.available]
 
     def get_all_schemas(self) -> List[Dict[str, Any]]:
-        """Get schemas for all available tools."""
-        return [
-            tool.schema for tool in self._tools.values()
-            if tool.available
-        ]
+        """Get schemas for all available tools.
+
+        Note: Filters out tools with incomplete schemas (missing input_schema)
+        to avoid API errors.
+        """
+        schemas = []
+        for tool in self._tools.values():
+            if not tool.available:
+                continue
+            # Only include tools with valid input_schema
+            if 'input_schema' not in tool.schema:
+                continue
+            schemas.append(tool.schema)
+        return schemas
 
     def handle_tool_call(self, tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
         """
