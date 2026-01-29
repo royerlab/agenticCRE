@@ -30,6 +30,21 @@ module load data.science
 conda activate gReLu
 ```
 
+## Reference Data Paths
+
+**Zebrafish Genome (GRCz11):**
+```
+Base: /hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/
+├── genes/genes.gtf.gz    # Gene annotations (Ensembl)
+├── fasta/genome.fa       # Genome sequence (with .fai index)
+└── reference.json        # Metadata
+```
+
+**DanioDecima Model Checkpoint:**
+```
+/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
+```
+
 ## Running Tests
 
 ```bash
@@ -55,17 +70,33 @@ Implemented guided autonomy, better tool selection, and transparent reasoning fo
 - Coordination patterns (`should_delegate`, `select_agent_for_task`) in `agent_definitions.py`
 - Comprehensive test suite in `tests/test_reasoning.py`
 
+### Recently Completed: Architecture Analysis (Jan 2025)
+
+Compared agenticCRE with protein-design-skills framework to identify improvement opportunities.
+
+**Documentation**:
+- `docs/claude-designs-proteins-agent-architecture.md` - Comprehensive architecture comparison
+- `docs/P0_improvelment_plan_claude_designs_proteins.md` - Prioritized improvement roadmap
+
+**Key insights**:
+- protein-design-skills uses documentation-driven orchestration (no central agent code)
+- agenticCRE has stronger reasoning infrastructure (ReasoningTrace, hooks) but lacks domain-specific QC intelligence
+- Priority gaps identified: QC framework, sample outputs in skills, cross-skill references
+- Campaign health assessment deferred to production phase
+
 ### Priority Tasks (P0)
 
-1. **Integration tests for ReasoningParser** - Test with actual Claude responses, not just synthetic examples
-2. **Wire hooks into design() loop** - Currently infrastructure exists but needs integration in the main agent loop
-3. **End-to-end test** - Run full design workflow and verify reasoning trace captures all steps
+1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
+2. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
+3. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
+4. **Wire hooks into design() loop** - Infrastructure exists but needs integration in the main agent loop
 
 ### Next Up (P1)
 
-1. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
-2. **Reasoning quality scoring** - Automatically score completeness of reasoning blocks
-3. **Dashboard/visualization** - Web UI for exploring reasoning traces
+1. **Integration tests for ReasoningParser** - Test with actual Claude responses, not just synthetic examples
+2. **End-to-end reasoning trace test** - Run full design workflow and verify reasoning trace captures all steps
+3. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
+4. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
 
 ### Key Files to Know
 
@@ -76,6 +107,8 @@ Implemented guided autonomy, better tool selection, and transparent reasoning fo
 | `src/agenticcre/sdk/prompts.py` | TOOL_SELECTION_DECISION_TREE, REASONING_REQUIREMENTS |
 | `src/agenticcre/sdk/agent_definitions.py` | should_delegate(), select_agent_for_task(), create_handoff() |
 | `tests/test_reasoning.py` | Comprehensive test suite for reasoning infrastructure |
+| `docs/claude-designs-proteins-agent-architecture.md` | Architecture comparison with protein-design-skills |
+| `docs/P0_improvelment_plan_claude_designs_proteins.md` | P0 improvement roadmap (QC, skills, cross-refs) |
 
 ### Development Notes
 
