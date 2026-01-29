@@ -5,6 +5,7 @@ cache/
 results/
 figures/
 logs/
+prediction/
 
 # Agent test generated files
 agent_test/figures/
