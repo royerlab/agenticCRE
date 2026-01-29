@@ -53,6 +53,110 @@ Designed Enhancer Sequences + Reasoning Traces
 4. **Validation Agent** - Predicts activity, checks biological coherence
 5. **Meta-Agent** - Coordinates specialists, makes strategic decisions
 
+---
+
+## AgenticCREClient: How the SDK Works
+
+The `AgenticCREClient` is the main SDK entry point. It uses a **single-agent architecture with tool calling** (not a multi-agent system with sub-agents).
+
+### Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      AgenticCREClient (Claude Opus 4.5)                     │
+│                                                                             │
+│   ┌─────────────────────────────────────────────────────────────────────┐   │
+│   │                         AGENTIC LOOP                                │   │
+│   │                                                                     │   │
+│   │   1. Receive design goal from user                                  │   │
+│   │          ↓                                                          │   │
+│   │   2. Claude reasons about what to do next                           │   │
+│   │          ↓                                                          │   │
+│   │   3. Claude selects a tool to call (via Anthropic tool_use API)     │   │
+│   │          ↓                                                          │   │
+│   │   4. Tool executes locally (Python function on GPU node)            │   │
+│   │          ↓                                                          │   │
+│   │   5. Tool result returned to Claude                                 │   │
+│   │          ↓                                                          │   │
+│   │   6. Claude reasons again → back to step 3 (or finish)              │   │
+│   │                                                                     │   │
+│   └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│   Available Tools (~20 functions):                                          │
+│   ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐          │
+│   │ de_analysis │ │ similarity_ │ │ jaspar_scan │ │ polygraph_  │          │
+│   │             │ │ optimize    │ │             │ │ score       │          │
+│   └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘          │
+│   ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐          │
+│   │ decima_     │ │ validate_   │ │ extract_    │ │ atlas_      │          │
+│   │ predict     │ │ motifs      │ │ promoters   │ │ search      │          │
+│   └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘          │
+│                           ... and more                                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Characteristics
+
+| Aspect | Description |
+|--------|-------------|
+| **Single Model** | One Claude instance (Opus 4.5) makes all decisions |
+| **Tool Calling** | Uses Anthropic's native `tool_use` API |
+| **State Management** | Full conversation history passed each turn |
+| **Local Execution** | Tools run as Python functions on the compute node (GPU for Decima) |
+| **Termination** | Loop ends when Claude stops calling tools OR max_turns reached |
+| **Observability** | Pre/post hooks for logging every tool call |
+
+### What This Is NOT
+
+This is **not** a multi-agent system where:
+- ❌ An orchestrator spawns sub-agents
+- ❌ Sub-agents have their own context and tools
+- ❌ Agents pass messages to each other
+
+Instead, it's a **single agent** that:
+- ✅ Reasons about the task
+- ✅ Calls tools sequentially based on reasoning
+- ✅ Maintains full context across the conversation
+- ✅ Decides when the task is complete
+
+### Example: Eye Enhancer Design
+
+```
+User: "Design an eye-specific enhancer for optic cup at 24hpf"
+
+Turn 1: Claude reasons → calls de_analysis("optic cup", "24hpf")
+Turn 2: Claude sees DE genes → calls similarity_optimize(target="optic cup", ...)
+Turn 3: Claude gets sequence → calls jaspar_scan(sequence)
+Turn 4: Claude sees motifs → calls validate_motifs(motifs, "optic cup")
+Turn 5: Claude validates → calls polygraph_score(sequence)
+Turn 6: Claude synthesizes final report → DONE (no more tool calls)
+```
+
+### Usage
+
+```python
+from agenticcre.sdk import AgenticCREClient
+
+# Initialize client (single Claude instance)
+client = AgenticCREClient(
+    organism="zebrafish",
+    model="claude-opus-4-5-20251101",
+    verbose=True
+)
+
+# Run design (agentic loop handles tool orchestration)
+result = client.design(
+    goal="Design a muscle-specific enhancer at 16hpf",
+    max_turns=30
+)
+
+print(result.designed_sequence)
+print(result.scores)
+print(result.reasoning.generate_methods_summary())
+```
+
+---
+
 ## Installation
 
 ### Prerequisites
@@ -364,6 +468,58 @@ All documentation is organized in the `docs/` directory:
 - `archive/` - Historical completion reports
 
 **See [docs/README.md](docs/README.md) for complete navigation and index.**
+
+---
+
+## Development Roadmap
+
+### Priority Follow-Up Tasks
+
+The following tasks were identified during the orchestration improvement implementation (Jan 2025):
+
+#### P0 - Urgent
+
+| Task | Description | Files |
+|------|-------------|-------|
+| **Integration test with Claude API** | Validate ReasoningParser works with real Claude output | `tests/integration_test_reasoning_with_api.py` |
+| **Fix ReasoningParser edge cases** | Handle formatting variations in Claude responses | `src/agenticcre/sdk/client.py` |
+
+#### P1 - High Priority
+
+| Task | Description | Files |
+|------|-------------|-------|
+| **Update example scripts** | Use new ToolCallHooks and ReasoningLogger | `scripts/eye_enhancer_24hpf_SDK_v1/` |
+| **Add reasoning format examples** | Improve few-shot learning in prompts | `src/agenticcre/sdk/prompts.py` |
+| **Validate tool schemas** | Ensure all 22 tools have correct Anthropic API schemas | `src/agenticcre/sdk/tools/` |
+| **End-to-end integration test** | Full workflow test with mocked tools | `tests/` |
+
+#### P2 - Medium Priority
+
+| Task | Description |
+|------|-------------|
+| Document ReasoningTrace output format | Guide for using audit trail files |
+| Add reasoning quality metrics | Auto-score completeness and clarity |
+| Test deviation detection | Verify on_deviation_detected hook fires correctly |
+| Update QUICK_START.md | Replace MetaAgent examples with AgenticCREClient |
+
+### Future Automation Ideas
+
+These automation opportunities were identified and validated (no duplicates with existing tools):
+
+| Type | Name | Description | Priority |
+|------|------|-------------|----------|
+| **Command** | `validate-reasoning` | Validate reasoning block format compliance | High |
+| **Skill** | `methods-summary-generator` | Generate publication-ready methods from traces | High |
+| **Agent** | `audit-trail-analyzer` | Analyze reasoning quality across sessions | High |
+| **Command** | `generate-reasoning-test` | Generate pytest cases for new reasoning features | Medium |
+| **Skill** | `session-log-archive` | Organize, index, and search session logs | Medium |
+
+**Implementation notes:**
+- `methods-summary-generator` should wrap existing `ReasoningTrace.generate_methods_summary()` method
+- `audit-trail-analyzer` consumes output from `ReasoningLogger` (file-based logs)
+- See `docs/design/ORCHESTRATION_IMPLEMENTATION.md` for full implementation details
+
+---
 
 ## Security
 
