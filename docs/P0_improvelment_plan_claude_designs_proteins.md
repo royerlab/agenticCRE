@@ -129,15 +129,49 @@ if composite_score < threshold:
 ```yaml
 ---
 name: decima-predict
+description: Predict expression using DanioDecima model
 related_skills:
-  - motif-analysis (run before to identify TFBSs)
-  - sequence-optimize (run after if expression is low)
-  - synthesis-check (run after to verify manufacturability)
+  - jaspar-scan (run before to identify TFBSs in sequence)
+  - decima-optimize (run after if expression is too low)
+  - motif-validate (run after to check motif preservation)
 next_steps:
-  - If expression < threshold → use sequence-optimize
-  - If expression good → proceed to synthesis-check
+  - If expression < 1.5 → use decima-optimize to improve
+  - If expression > 2.0 → proceed to synthesis-check
+  - If uncertain about motifs → use jaspar-scan first
 ---
 ```
+
+**How it helps Claude chain skills automatically**:
+
+Without cross-references (user must guide each step):
+```
+User: "Predict expression for this sequence"
+Claude: [runs decima-predict] "Expression is 0.8"
+User: "That's too low, can you optimize it?"
+Claude: [runs decima-optimize]
+User: "Now check if the motifs are preserved"
+Claude: [runs motif-validate]
+```
+
+With cross-references (Claude chains automatically):
+```
+User: "Predict expression for this sequence"
+Claude: [runs decima-predict] "Expression is 0.8 - this is below threshold.
+        Based on related_skills, I'll run decima-optimize to improve it..."
+        [runs decima-optimize] "New expression is 2.1.
+        Now checking motif preservation..."
+        [runs motif-validate] "All key motifs preserved. Ready for synthesis."
+```
+
+**Common workflow chains to document**:
+
+| Workflow | Skill Chain |
+|----------|-------------|
+| **Design** | `random-sequence` → `decima-predict` → `decima-optimize` → `jaspar-scan` → `motif-validate` |
+| **Analysis** | `de-analysis` → `atlas-search` → `promoter-extract` → `decima-predict` |
+| **Validation** | `jaspar-scan` → `motif-validate` → `synthesis-check` |
+
+Each skill should reference its neighbors in the chain via `related_skills` and `next_steps`.
 
 **Deliverable**: Update SKILL.md frontmatter with `related_skills` and `next_steps`
 
