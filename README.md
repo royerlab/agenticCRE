@@ -155,6 +155,61 @@ print(result.scores)
 print(result.reasoning.generate_methods_summary())
 ```
 
+### Guided Workflow vs True Agent
+
+The `AgenticCREClient` can operate in two modes depending on how you write the prompt:
+
+#### Guided Workflow (Prescriptive)
+
+```python
+# Explicit steps and tools - Claude follows instructions
+goal = """
+WORKFLOW (follow these steps):
+1. Use `de_analysis` to find DE genes for optic cup
+2. Use `similarity_optimize` with similarity_power=2.0
+3. Use `jaspar_scan` on the result
+...
+"""
+```
+
+- ❌ Steps are numbered and explicit
+- ❌ Tools are pre-specified
+- ❌ Parameters are hard-coded
+- ❌ Claude justifies preset steps (not true reasoning)
+
+#### True Agent (Autonomous)
+
+```python
+# Minimal guidance - Claude discovers approach
+goal = """
+Design an eye-specific enhancer for optic cup at 24hpf.
+
+Success criteria:
+- High specificity for target cell type
+- Biologically relevant TF binding sites
+- Natural sequence composition
+
+Explore available tools and design your own approach.
+"""
+```
+
+- ✅ Claude discovers which tools to use
+- ✅ Claude chooses parameters based on context
+- ✅ Claude adapts when things fail
+- ✅ Genuine reasoning and problem-solving
+
+#### Comparison
+
+| Aspect | Guided Workflow | True Agent |
+|--------|-----------------|------------|
+| Tool selection | Pre-specified | Autonomous |
+| Parameters | Hard-coded | LLM chooses |
+| Adaptation | Limited | High |
+| Reasoning | Justifying steps | Discovering approach |
+| Use case | Reproducible pipelines | Exploratory design |
+
+See [docs/design/AGENT_ARCHITECTURE.md](docs/design/AGENT_ARCHITECTURE.md) for detailed documentation.
+
 ---
 
 ## Installation

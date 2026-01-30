@@ -23,27 +23,28 @@ Usage:
         print(f"{p['gene']}: {p['sequence'][:50]}...")
 """
 
+import gzip
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import warnings
 
 
-# Default paths for genome files
+# Default paths for genome files (HPC reference paths)
 DEFAULT_GENOME_PATHS = {
     "zebrafish": {
-        "fasta": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/genomes/GRCz11.fa",
-        "gtf": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/annotations/GRCz11.gtf",
+        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/fasta/genome.fa",
+        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/genes/genes.gtf.gz",
         "assembly": "GRCz11",
     },
     "human": {
-        "fasta": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/genomes/GRCh38.fa",
-        "gtf": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/annotations/GRCh38.gtf",
+        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/human_genome_GRCh38/fasta/genome.fa",
+        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/human_genome_GRCh38/genes/genes.gtf.gz",
         "assembly": "GRCh38",
     },
     "mouse": {
-        "fasta": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/genomes/GRCm39.fa",
-        "gtf": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/annotations/GRCm39.gtf",
+        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_GRCm39/fasta/genome.fa",
+        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_GRCm39/genes/genes.gtf.gz",
         "assembly": "GRCm39",
     },
 }
@@ -73,7 +74,11 @@ def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
             "Please download the annotation file first."
         )
 
-    with open(gtf_path, 'r') as f:
+    # Handle gzipped GTF files
+    open_func = gzip.open if gtf_path.endswith('.gz') else open
+    mode = 'rt' if gtf_path.endswith('.gz') else 'r'
+
+    with open_func(gtf_path, mode) as f:
         for line in f:
             if line.startswith('#'):
                 continue
