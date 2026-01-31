@@ -54,6 +54,11 @@ from agenticcre.sdk.result import (
     ReasoningStep, ReasoningTrace, AlternativeConsidered,
     DeviationRecord, TaskCategory, Confidence, ErrorCategory
 )
+from agenticcre.sdk.execution import (
+    ExecutionRouter,
+    ExecutionMode,
+    SLURMStatusCallback,
+)
 
 
 # =============================================================================
@@ -73,11 +78,13 @@ class ToolCallHooks:
         post_tool_use: Called after tool execution
         on_reasoning_parsed: Called when reasoning block is parsed
         on_deviation_detected: Called when workflow deviation is detected
+        on_slurm_status: Called when SLURM job status changes (job_id, status, elapsed_seconds)
     """
     pre_tool_use: Optional[Callable[[str, Dict, Optional[ReasoningStep]], None]] = None
     post_tool_use: Optional[Callable[[str, Dict, bool, float], None]] = None
     on_reasoning_parsed: Optional[Callable[[ReasoningStep], None]] = None
     on_deviation_detected: Optional[Callable[[DeviationRecord], None]] = None
+    on_slurm_status: Optional[Callable[[str, str, float], None]] = None
 
     def trigger_pre_tool_use(
         self,
@@ -120,6 +127,14 @@ class ToolCallHooks:
         if self.on_deviation_detected:
             try:
                 self.on_deviation_detected(deviation)
+            except Exception:
+                pass
+
+    def trigger_slurm_status(self, job_id: str, status: str, elapsed_seconds: float) -> None:
+        """Trigger the SLURM status hook."""
+        if self.on_slurm_status:
+            try:
+                self.on_slurm_status(job_id, status, elapsed_seconds)
             except Exception:
                 pass
 
@@ -497,6 +512,10 @@ class AgenticCREClient:
         temperature: float = 0.7,
         hooks: Optional[ToolCallHooks] = None,
         log_dir: Optional[Path] = None,
+        api_timeout: float = 600.0,  # 10 minutes default
+        execution_mode: str = "auto",  # auto, slurm, direct
+        slurm_output_dir: Optional[Path] = None,
+        slurm_poll_interval: float = 30.0,
     ):
         """
         Initialize the AgenticCRE client.
@@ -509,6 +528,11 @@ class AgenticCREClient:
             temperature: Sampling temperature
             hooks: Optional ToolCallHooks for observability
             log_dir: Optional directory for reasoning logs
+            api_timeout: Timeout for API calls in seconds (default: 600s = 10 min)
+            execution_mode: How to run GPU tools: "auto" (detect environment),
+                           "slurm" (always offload), "direct" (always local)
+            slurm_output_dir: Directory for SLURM job files
+            slurm_poll_interval: How often to poll SLURM job status (seconds)
         """
         if not ANTHROPIC_AVAILABLE:
             raise ImportError(
@@ -520,15 +544,33 @@ class AgenticCREClient:
         self.verbose = verbose
         self.max_tokens = max_tokens
         self.temperature = temperature
+        self.api_timeout = api_timeout
         self.hooks = hooks or ToolCallHooks()
         self.logger = ReasoningLogger(log_dir)
+        self.execution_mode = execution_mode
 
-        # Initialize Anthropic client
-        self._client = Anthropic()
+        # Initialize Anthropic client with timeout
+        self._client = Anthropic(timeout=api_timeout)
 
         # Get available tools
         self._tool_schemas = get_all_tool_schemas()
         self._available_tools = get_available_tools()
+
+        # Create SLURM status callback that routes to hooks
+        slurm_callback = SLURMStatusCallback(
+            on_submitted=self._on_slurm_submitted,
+            on_running=self._on_slurm_running,
+            on_completed=self._on_slurm_completed,
+        )
+
+        # Initialize ExecutionRouter for SLURM offloading
+        self._execution_router = ExecutionRouter(
+            mode=ExecutionMode(execution_mode),
+            output_dir=slurm_output_dir,
+            poll_interval=slurm_poll_interval,
+            status_callback=slurm_callback,
+            verbose=verbose,
+        )
 
         # Build system prompt (now includes reasoning requirements)
         self._system_prompt = get_orchestrator_prompt(
@@ -544,8 +586,57 @@ class AgenticCREClient:
             print(f"AgenticCREClient initialized")
             print(f"  Organism: {organism}")
             print(f"  Model: {model}")
+            print(f"  API timeout: {api_timeout}s")
+            print(f"  Execution mode: {execution_mode}")
+            print(f"  Node type: {self._execution_router._node_type.value}")
+            print(f"  SLURM available: {self._execution_router._slurm_available}")
             print(f"  Available tools: {', '.join(self._available_tools)}")
             print(f"  Reasoning logging: {'enabled' if log_dir else 'disabled'}")
+
+    # =========================================================================
+    # SLURM Status Callbacks
+    # =========================================================================
+
+    def _on_slurm_submitted(self, job_id: str, tool_name: str) -> None:
+        """Called when a SLURM job is submitted."""
+        if self.verbose:
+            print(f"  [SLURM] Job {job_id} submitted for {tool_name}")
+        self.hooks.trigger_slurm_status(job_id, "submitted", 0.0)
+
+    def _on_slurm_running(self, job_id: str, status: str, elapsed: float) -> None:
+        """Called when a SLURM job status is updated."""
+        if self.verbose:
+            mins = int(elapsed // 60)
+            secs = int(elapsed % 60)
+            print(f"  [SLURM] Job {job_id}: {status} ({mins}m {secs}s)")
+        self.hooks.trigger_slurm_status(job_id, status, elapsed)
+
+    def _on_slurm_completed(self, job_id: str, success: bool, elapsed: float) -> None:
+        """Called when a SLURM job completes."""
+        status = "completed" if success else "failed"
+        if self.verbose:
+            mins = int(elapsed // 60)
+            secs = int(elapsed % 60)
+            emoji = "✓" if success else "✗"
+            print(f"  [SLURM] Job {job_id}: {emoji} {status} ({mins}m {secs}s)")
+        self.hooks.trigger_slurm_status(job_id, status, elapsed)
+
+    def _execute_tool(self, tool_name: str, tool_input: Dict) -> Dict[str, Any]:
+        """
+        Execute a tool, routing through ExecutionRouter for potential SLURM offloading.
+
+        Args:
+            tool_name: Name of the tool to execute
+            tool_input: Input parameters for the tool
+
+        Returns:
+            Tool execution result
+        """
+        return self._execution_router.execute(
+            tool_name=tool_name,
+            tool_input=tool_input,
+            direct_handler=handle_tool_call,
+        )
 
     def design(
         self,
@@ -729,10 +820,10 @@ class AgenticCREClient:
                         if reasoning_step.confidence != Confidence.MEDIUM:
                             print(f"    Confidence: {reasoning_step.confidence.value}")
 
-                    # Execute tool with timing
+                    # Execute tool with timing (routes through ExecutionRouter for SLURM)
                     start_time = time.time()
                     try:
-                        tool_output = handle_tool_call(tool_name, tool_input)
+                        tool_output = self._execute_tool(tool_name, tool_input)
                         success = "error" not in tool_output
                         duration = time.time() - start_time
 
@@ -949,7 +1040,7 @@ class AgenticCREClient:
         Returns:
             Prediction results dict
         """
-        return handle_tool_call("decima_predict", {
+        return self._execute_tool("decima_predict", {
             "sequence": sequence,
             "cargo_seq": cargo_seq,
         })
@@ -978,7 +1069,7 @@ class AgenticCREClient:
         Returns:
             Optimization results dict
         """
-        return handle_tool_call("decima_optimize", {
+        return self._execute_tool("decima_optimize", {
             "start_sequence": start_sequence,
             "target_celltype": target_celltype,
             "timepoint": timepoint,
@@ -996,7 +1087,7 @@ class AgenticCREClient:
         Returns:
             List of cell type names
         """
-        result = handle_tool_call("decima_list_celltypes", {"timepoint": timepoint})
+        result = self._execute_tool("decima_list_celltypes", {"timepoint": timepoint})
         return result.get("celltypes", [])
 
     @property
@@ -1008,3 +1099,8 @@ class AgenticCREClient:
     def system_prompt(self) -> str:
         """Get the current system prompt."""
         return self._system_prompt
+
+    @property
+    def execution_router(self) -> ExecutionRouter:
+        """Get the execution router for SLURM offloading."""
+        return self._execution_router

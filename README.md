@@ -212,6 +212,150 @@ See [docs/design/AGENT_ARCHITECTURE.md](docs/design/AGENT_ARCHITECTURE.md) for d
 
 ---
 
+## Command Line Interface (CLI)
+
+AgenticCRE provides a rich terminal interface for interactive CRE design. The CLI automatically handles SLURM job offloading when running from login nodes.
+
+### Basic Usage
+
+```bash
+# Run with a design goal
+agenticcre design "Design an eye-specific enhancer at 24hpf"
+
+# Interactive mode (prompt for goal)
+agenticcre design --interactive
+
+# Predict activity for a sequence
+agenticcre predict ATCGATCGATCG... --timepoint 24hpf
+
+# List available cell types
+agenticcre list-celltypes --timepoint 16hpf
+```
+
+### SLURM Job Offloading
+
+The CLI automatically detects whether you're running on a **login node** or **compute node** and routes GPU-intensive tools accordingly:
+
+```
+Login Node (Orchestration)          Compute Node (GPU)
+┌─────────────────────────┐        ┌─────────────────────────┐
+│  agenticcre design      │        │  SLURM Job              │
+│  ├─ Claude API calls    │        │  ├─ Load Decima model   │
+│  ├─ ExecutionRouter     │───────>│  ├─ Run optimization    │
+│  │   └─ SLURMExecutor   │  sbatch│  └─ Write results.json  │
+│  ├─ Poll for completion │<───────│                         │
+│  └─ Display progress    │  sacct │                         │
+└─────────────────────────┘        └─────────────────────────┘
+```
+
+**SLURM-eligible tools** (automatically offloaded from login nodes):
+- `decima_optimize` - Sequence optimization (GPU, 2h, 32GB)
+- `decima_predict` - Activity prediction (GPU, 30m, 16GB)
+- `multi_init_optimize` - Multi-initialization optimization (GPU, 4h, 48GB)
+- `similarity_optimize` - Similarity-weighted optimization (GPU, 2h, 32GB)
+
+**Local-only tools** (always run directly):
+- `decima_list_celltypes`, `jaspar_scan`, `motif_scan`, `polygraph_score`, etc.
+
+### Execution Modes
+
+Control how GPU-intensive tools are executed with the `--execution` flag:
+
+```bash
+# Auto-detect (default) - SLURM on login nodes, direct on compute nodes
+agenticcre design "Design muscle enhancer" --execution auto
+
+# Force SLURM offloading (useful for batch processing)
+agenticcre design "Design muscle enhancer" --execution slurm
+
+# Force direct execution (when you have a GPU allocation)
+agenticcre design "Design muscle enhancer" --execution direct
+```
+
+### CLI Options
+
+```bash
+agenticcre design [GOAL] [OPTIONS]
+
+Options:
+  -o, --organism TEXT      Target organism (default: zebrafish)
+  -m, --model TEXT         Claude model to use
+  --max-turns INTEGER      Maximum conversation turns (default: 20)
+  -O, --output PATH        Output directory for results
+  -i, --interactive        Interactive mode (prompt for goal)
+  -v, --verbose            Show verbose output
+  --no-ui                  Disable rich UI (plain text output)
+  -n, --dry-run            Demo mode with mock tools (no GPU needed)
+  -e, --execution TEXT     Execution mode: auto|slurm|direct (default: auto)
+  --slurm-poll FLOAT       SLURM job polling interval in seconds (default: 30)
+```
+
+### SLURM Status Display
+
+When running from a login node, the CLI shows real-time SLURM job status:
+
+```
+╭─ Compute Job ────────────────────────────────────────────╮
+│ 🔄 SLURM Job: 12345678                                   │
+│ Tool: decima_optimize                                    │
+│ Status: running                                          │
+│ Elapsed: 3m 45s                                          │
+╰──────────────────────────────────────────────────────────╯
+```
+
+### Example Workflow
+
+```bash
+# 1. SSH to login node
+ssh user@login.hpc.example.com
+
+# 2. Activate environment
+conda activate gReLu
+
+# 3. Set API key
+export ANTHROPIC_API_KEY=your_key_here
+
+# 4. Run design (SLURM offloading happens automatically)
+agenticcre design "Design a myotome-specific enhancer at 16hpf" \
+    --output results/myotome_design/ \
+    --verbose
+
+# The CLI will:
+# - Run Claude API calls on the login node
+# - Submit decima_optimize to SLURM when needed
+# - Poll job status and display progress
+# - Return results when complete
+```
+
+### Running Directly on Compute Nodes
+
+If you have a GPU allocation (interactive or batch), use `--execution direct`:
+
+```bash
+# Request interactive GPU session
+srun --partition=gpu --gpus=1 --mem=32G --time=2:00:00 --pty bash
+
+# Run with direct execution
+agenticcre design "Design eye enhancer" --execution direct
+```
+
+### Dry Run Mode
+
+Test the reasoning flow without GPU or SLURM:
+
+```bash
+# Demo mode with mock tool responses
+agenticcre design "Design muscle enhancer" --dry-run
+
+# This shows:
+# - Claude's reasoning and tool selection
+# - Mock tool responses
+# - Full chain of thought
+# - No actual computations
+```
+
+---
+
 ## Installation
 
 ### Prerequisites
@@ -303,7 +447,9 @@ Once launched, your skills will be available with the `agenticcre:` namespace:
 
 ### SLURM Execution
 
-For HPC environments, use the SLURM scripts directly:
+**Automatic offloading:** The CLI automatically submits GPU tools to SLURM when running from login nodes. See the [Command Line Interface](#command-line-interface-cli) section above for details.
+
+**Manual SLURM scripts:** For direct job submission without the agent:
 
 ```bash
 # Optimize a sequence for myotome specificity
@@ -314,6 +460,20 @@ sbatch scripts/slurm_decima.sh --action predict --sequence "ATCGATCG..."
 
 # List available cell types
 sbatch scripts/slurm_decima.sh --action list-celltypes --timepoint 16hpf
+```
+
+**Generic tool runner:** For running any tool via SLURM:
+
+```bash
+# Create input JSON
+echo '{"target_celltype": "myotome", "timepoint": "16hpf"}' > input.json
+
+# Submit job
+sbatch --partition=gpu --gpus=1 --mem=32G --time=2:00:00 \
+    scripts/slurm_tool_runner.sh \
+    --tool decima_optimize \
+    --input input.json \
+    --output output.json
 ```
 
 ---

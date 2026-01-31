@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""
+AgenticCRE Command Line Interface.
+
+A Claude Code-like terminal interface for CRE design.
+
+Usage:
+    agenticcre design "Design an eye enhancer at 24hpf"
+    agenticcre design --interactive
+    agenticcre predict ATCGATCG...
+    agenticcre list-celltypes --timepoint 24hpf
+"""
+
+import sys
+import json
+from pathlib import Path
+from typing import Optional
+
+try:
+    import typer
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.prompt import Prompt
+except ImportError:
+    print("Error: Required packages not found.")
+    print("Install with: pip install typer rich")
+    sys.exit(1)
+
+from .display import AgenticCREDisplay, TaskStatus
+from .orchestrator import CLIOrchestrator
+
+# Create Typer app
+app = typer.Typer(
+    name="agenticcre",
+    help="Agentic toolkit for cis-regulatory element design",
+    add_completion=False,
+)
+
+console = Console()
+
+
+def print_banner():
+    """Print the AgenticCRE banner."""
+    banner = """
+[bold cyan]    ___                    __  _      __________  ______
+   /   | ____ ____  ____  / /_(_)____/ ____/ __ \\/ ____/
+  / /| |/ __ `/ _ \\/ __ \\/ __/ / ___/ /   / /_/ / __/
+ / ___ / /_/ /  __/ / / / /_/ / /__/ /___/ _, _/ /___
+/_/  |_\\__, /\\___/_/ /_/\\__/_/\\___/\\____/_/ |_/_____/
+      /____/[/bold cyan]
+
+[dim]Agentic toolkit for cis-regulatory element design[/dim]
+"""
+    console.print(banner)
+
+
+@app.command()
+def design(
+    goal: Optional[str] = typer.Argument(
+        None,
+        help="Design goal in natural language (e.g., 'Design an eye enhancer at 24hpf')"
+    ),
+    organism: str = typer.Option(
+        "zebrafish",
+        "--organism", "-o",
+        help="Target organism"
+    ),
+    model: str = typer.Option(
+        "claude-sonnet-4-5-20250929",
+        "--model", "-m",
+        help="Claude model to use"
+    ),
+    max_turns: int = typer.Option(
+        20,
+        "--max-turns",
+        help="Maximum conversation turns"
+    ),
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output", "-O",
+        help="Output directory for results"
+    ),
+    interactive: bool = typer.Option(
+        False,
+        "--interactive", "-i",
+        help="Interactive mode (prompt for goal)"
+    ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose", "-v",
+        help="Show verbose output"
+    ),
+    no_ui: bool = typer.Option(
+        False,
+        "--no-ui",
+        help="Disable rich UI (plain text output)"
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run", "-n",
+        help="Demo mode: show reasoning flow with mock tool responses (no GPU/model needed)"
+    ),
+    execution: str = typer.Option(
+        "auto",
+        "--execution", "-e",
+        help="Execution mode: 'auto' (detect environment), 'slurm' (offload GPU to SLURM), 'direct' (run locally)"
+    ),
+    slurm_poll: float = typer.Option(
+        30.0,
+        "--slurm-poll",
+        help="SLURM job polling interval in seconds"
+    ),
+):
+    """
+    Design a cis-regulatory element from a natural language goal.
+
+    Examples:
+        agenticcre design "Design an eye-specific enhancer at 24hpf"
+        agenticcre design --interactive
+        agenticcre design "Design muscle enhancer" --organism zebrafish --output results/
+        agenticcre design --dry-run "Design an eye enhancer"  # Demo with mock tools
+    """
+    print_banner()
+
+    if dry_run:
+        console.print("[bold yellow]DRY-RUN MODE[/bold yellow]: Using mock tool responses")
+        console.print("[dim]Claude will reason through the task, but no actual computations will run.[/dim]\n")
+
+    # Show execution mode
+    if execution != "auto":
+        console.print(f"[dim]Execution mode: {execution}[/dim]")
+
+    # Handle interactive mode
+    if interactive or not goal:
+        console.print("\n[bold]Enter your design goal:[/bold]")
+        console.print("[dim]Example: Design an eye-specific enhancer at 24hpf[/dim]\n")
+        goal = Prompt.ask("Goal")
+
+    if not goal:
+        console.print("[red]Error: No design goal provided[/red]")
+        raise typer.Exit(1)
+
+    # Create output directory if specified
+    if output:
+        output.mkdir(parents=True, exist_ok=True)
+
+    # Run with or without UI
+    if dry_run:
+        _run_dry_run(goal, organism, model, max_turns, output, verbose, use_ui=not no_ui)
+    elif no_ui:
+        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll)
+    else:
+        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll)
+
+
+def _run_dry_run(
+    goal: str,
+    organism: str,
+    model: str,
+    max_turns: int,
+    output: Optional[Path],
+    verbose: bool,
+    use_ui: bool = True,
+):
+    """Run design in dry-run mode with mock tool responses."""
+    from .mock_tools import MockToolHandler
+    from agenticcre.sdk.client import AgenticCREClient, ToolCallHooks
+    from agenticcre.sdk.result import ReasoningStep, Confidence, TaskCategory
+
+    display = AgenticCREDisplay(console=console) if use_ui else None
+    mock_handler = MockToolHandler(verbose=verbose)
+
+    # Track reasoning for display
+    reasoning_texts = []
+
+    def capture_reasoning(step: ReasoningStep):
+        """Capture reasoning steps for display."""
+        reasoning_texts.append({
+            "step": step.step_number,
+            "tool": step.chosen_tool,
+            "rationale": step.tool_rationale,
+            "confidence": step.confidence.value if step.confidence else "MEDIUM",
+        })
+        if display:
+            from .display import ReasoningDisplay
+            display.add_reasoning(ReasoningDisplay(
+                step_number=step.step_number,
+                tool_name=step.chosen_tool,
+                rationale=step.tool_rationale[:100] + "..." if len(step.tool_rationale) > 100 else step.tool_rationale,
+                confidence=step.confidence.value if step.confidence else "MEDIUM",
+            ))
+
+    try:
+        # Monkey-patch the tool handler BEFORE creating client
+        # Need to patch in both the tools module AND the client module
+        from agenticcre.sdk import tools as sdk_tools
+        from agenticcre.sdk import client as sdk_client
+
+        original_tools_handle = sdk_tools.handle_tool_call
+        original_client_handle = sdk_client.handle_tool_call
+
+        sdk_tools.handle_tool_call = mock_handler.handle_tool_call
+        sdk_client.handle_tool_call = mock_handler.handle_tool_call
+
+        try:
+            # Create client with mock tools already in place
+            client = AgenticCREClient(
+                organism=organism,
+                model=model,
+                verbose=verbose,
+                hooks=ToolCallHooks(
+                    on_reasoning_parsed=capture_reasoning,
+                ),
+            )
+
+            if display:
+                display.set_goal(goal)
+                display.set_status("[DRY-RUN] Starting with mock tools...")
+
+            if display:
+                with display.live_context():
+                    result = client.design(goal, max_turns=max_turns)
+            else:
+                result = client.design(goal, max_turns=max_turns)
+        finally:
+            # Restore original handlers
+            sdk_tools.handle_tool_call = original_tools_handle
+            sdk_client.handle_tool_call = original_client_handle
+
+        # Print dry-run summary
+        console.print("\n")
+        console.print(Panel(
+            "[bold yellow]DRY-RUN COMPLETE[/bold yellow]\n\n"
+            f"[bold]Goal:[/bold] {goal}\n\n"
+            f"[bold]Tools called (mock):[/bold] {len(mock_handler.call_history)}\n"
+            + "\n".join(f"  {i+1}. {c['tool_name']}" for i, c in enumerate(mock_handler.call_history))
+            + "\n\n[bold]Reasoning steps:[/bold] " + str(len(reasoning_texts))
+            + "\n\n[dim]No actual computations were performed.[/dim]",
+            title="[bold yellow]Dry-Run Summary[/bold yellow]",
+            border_style="yellow",
+        ))
+
+        # Show reasoning trace
+        if reasoning_texts:
+            console.print("\n[bold]Chain of Thought:[/bold]\n")
+            for r in reasoning_texts:
+                console.print(f"  [cyan]Step {r['step']}[/cyan]: {r['tool']}")
+                console.print(f"    [dim]{r['rationale'][:150]}{'...' if len(r['rationale']) > 150 else ''}[/dim]")
+                console.print(f"    Confidence: {r['confidence']}\n")
+
+        # Save if requested
+        if output:
+            output.mkdir(parents=True, exist_ok=True)
+            import json
+            with open(output / "dry_run_trace.json", "w") as f:
+                json.dump({
+                    "goal": goal,
+                    "mock_tool_calls": mock_handler.call_history,
+                    "reasoning_steps": reasoning_texts,
+                    "status": "dry_run_complete"
+                }, f, indent=2, default=str)
+            console.print(f"[green]Dry-run trace saved to {output / 'dry_run_trace.json'}[/green]")
+
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Dry-run cancelled by user[/yellow]")
+        raise typer.Exit(130)
+    except Exception as e:
+        console.print(f"\n[red]Error: {e}[/red]")
+        if verbose:
+            import traceback
+            console.print(traceback.format_exc())
+        raise typer.Exit(1)
+
+
+def _run_with_ui(
+    goal: str,
+    organism: str,
+    model: str,
+    max_turns: int,
+    output: Optional[Path],
+    verbose: bool,
+    execution_mode: str = "auto",
+    slurm_poll_interval: float = 30.0,
+):
+    """Run design with rich UI."""
+    display = AgenticCREDisplay(console=console)
+
+    try:
+        orchestrator = CLIOrchestrator(
+            display=display,
+            organism=organism,
+            model=model,
+            verbose=verbose,
+            execution_mode=execution_mode,
+            slurm_poll_interval=slurm_poll_interval,
+        )
+
+        with display.live_context():
+            result = orchestrator.run(goal, max_turns=max_turns)
+
+        # Save results if output directory specified
+        if output:
+            _save_results(result, output)
+            console.print(f"\n[green]Results saved to {output}[/green]")
+
+        # Print summary
+        console.print("\n")
+        console.print(Panel(
+            result.summary(),
+            title="[bold green]Design Complete[/bold green]",
+            border_style="green",
+        ))
+
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Design cancelled by user[/yellow]")
+        raise typer.Exit(130)
+    except Exception as e:
+        console.print(f"\n[red]Error: {e}[/red]")
+        if verbose:
+            import traceback
+            console.print(traceback.format_exc())
+        raise typer.Exit(1)
+
+
+def _run_plain(
+    goal: str,
+    organism: str,
+    model: str,
+    max_turns: int,
+    output: Optional[Path],
+    verbose: bool,
+    execution_mode: str = "auto",
+    slurm_poll_interval: float = 30.0,
+):
+    """Run design without rich UI."""
+    from agenticcre.sdk.client import AgenticCREClient
+
+    console.print(f"Organism: {organism}")
+    console.print(f"Model: {model}")
+    console.print(f"Execution mode: {execution_mode}")
+    console.print(f"Goal: {goal}")
+    console.print()
+
+    client = AgenticCREClient(
+        organism=organism,
+        model=model,
+        verbose=True,
+        execution_mode=execution_mode,
+        slurm_poll_interval=slurm_poll_interval,
+    )
+
+    result = client.design(goal, max_turns=max_turns)
+
+    if output:
+        _save_results(result, output)
+        console.print(f"\nResults saved to {output}")
+
+    console.print("\n" + "=" * 60)
+    console.print("RESULT")
+    console.print("=" * 60)
+    console.print(result.summary())
+
+
+def _save_results(result, output: Path):
+    """Save design results to output directory."""
+    # Save JSON result
+    result_file = output / "design_result.json"
+    with open(result_file, 'w') as f:
+        json.dump({
+            "designed_sequence": result.designed_sequence,
+            "target_celltype": result.target_celltype,
+            "timepoint": result.timepoint,
+            "scores": result.scores,
+            "status": result.status,
+            "success": result.success,
+            "metadata": result.metadata,
+        }, f, indent=2, default=str)
+
+    # Save sequence if available
+    if result.designed_sequence:
+        seq_file = output / "sequence.txt"
+        with open(seq_file, 'w') as f:
+            f.write(result.designed_sequence)
+
+    # Save summary
+    summary_file = output / "summary.txt"
+    with open(summary_file, 'w') as f:
+        f.write(result.summary())
+
+
+@app.command()
+def predict(
+    sequence: str = typer.Argument(
+        ...,
+        help="DNA sequence to predict"
+    ),
+    organism: str = typer.Option(
+        "zebrafish",
+        "--organism", "-o",
+        help="Target organism"
+    ),
+    timepoint: str = typer.Option(
+        "16hpf",
+        "--timepoint", "-t",
+        help="Developmental timepoint"
+    ),
+):
+    """
+    Predict activity for a DNA sequence.
+
+    Example:
+        agenticcre predict ATCGATCGATCG... --timepoint 24hpf
+    """
+    from agenticcre.sdk.client import AgenticCREClient
+
+    console.print(f"[dim]Predicting activity for {len(sequence)} bp sequence...[/dim]")
+
+    client = AgenticCREClient(organism=organism, verbose=False)
+    result = client.predict(sequence)
+
+    if "error" in result:
+        console.print(f"[red]Error: {result['error']}[/red]")
+        raise typer.Exit(1)
+
+    console.print(Panel(
+        f"Mean: {result.get('mean', 'N/A'):.4f}\n"
+        f"Max: {result.get('max', 'N/A'):.4f}\n"
+        f"Min: {result.get('min', 'N/A'):.4f}",
+        title="[bold]Prediction Results[/bold]",
+        border_style="cyan",
+    ))
+
+
+@app.command("list-celltypes")
+def list_celltypes(
+    organism: str = typer.Option(
+        "zebrafish",
+        "--organism", "-o",
+        help="Target organism"
+    ),
+    timepoint: str = typer.Option(
+        "16hpf",
+        "--timepoint", "-t",
+        help="Developmental timepoint"
+    ),
+):
+    """
+    List available cell types for a timepoint.
+
+    Example:
+        agenticcre list-celltypes --timepoint 24hpf
+    """
+    from agenticcre.sdk.client import AgenticCREClient
+
+    console.print(f"[dim]Fetching cell types for {organism} at {timepoint}...[/dim]")
+
+    client = AgenticCREClient(organism=organism, verbose=False)
+    celltypes = client.list_celltypes(timepoint=timepoint)
+
+    if not celltypes:
+        console.print("[yellow]No cell types found[/yellow]")
+        raise typer.Exit(1)
+
+    console.print(f"\n[bold]Available cell types at {timepoint}:[/bold]\n")
+    for ct in sorted(celltypes):
+        console.print(f"  - {ct}")
+    console.print(f"\n[dim]Total: {len(celltypes)} cell types[/dim]")
+
+
+@app.command()
+def version():
+    """Show version information."""
+    console.print("[bold]AgenticCRE[/bold] v0.1.0")
+    console.print("[dim]Agentic toolkit for cis-regulatory element design[/dim]")
+
+
+@app.callback(invoke_without_command=True)
+def main(
+    ctx: typer.Context,
+    version: bool = typer.Option(
+        False,
+        "--version", "-V",
+        help="Show version and exit"
+    ),
+):
+    """
+    AgenticCRE - Agentic toolkit for cis-regulatory element design.
+
+    Use 'agenticcre design' to start designing regulatory elements.
+    """
+    if version:
+        console.print("[bold]AgenticCRE[/bold] v0.1.0")
+        raise typer.Exit()
+
+    if ctx.invoked_subcommand is None:
+        print_banner()
+        console.print("Use [bold]agenticcre --help[/bold] for usage information.")
+        console.print("Use [bold]agenticcre design --help[/bold] to start designing.\n")
+
+
+def cli():
+    """Entry point for the CLI."""
+    app()
+
+
+if __name__ == "__main__":
+    cli()

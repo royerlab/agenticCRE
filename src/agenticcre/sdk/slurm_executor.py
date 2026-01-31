@@ -1,0 +1,537 @@
+"""
+SLURM job executor for AgenticCRE.
+
+This module handles submission and monitoring of SLURM jobs for GPU-intensive
+tool calls. It provides a synchronous interface that:
+1. Submits a SLURM job for the tool
+2. Polls for completion
+3. Returns results as if the tool ran locally
+
+Usage:
+    from agenticcre.sdk.slurm_executor import SLURMToolExecutor
+
+    executor = SLURMToolExecutor(output_dir=Path("/tmp/slurm"))
+    result = executor.execute("decima_optimize", {"target_celltype": "myotome"})
+"""
+
+import json
+import os
+import re
+import subprocess
+import time
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+from agenticcre.sdk.execution import SLURMStatusCallback
+
+
+class JobStatus(Enum):
+    """SLURM job status."""
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    TIMEOUT = "timeout"
+    UNKNOWN = "unknown"
+
+
+@dataclass
+class JobState:
+    """Tracks state of a SLURM job."""
+    job_id: str
+    tool_name: str
+    status: JobStatus = JobStatus.PENDING
+    submit_time: datetime = field(default_factory=datetime.now)
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
+    exit_code: Optional[int] = None
+    error_message: Optional[str] = None
+
+    @property
+    def elapsed_seconds(self) -> float:
+        """Get elapsed time since job started (or since submission if not started)."""
+        if self.end_time:
+            ref = self.start_time or self.submit_time
+            return (self.end_time - ref).total_seconds()
+        elif self.start_time:
+            return (datetime.now() - self.start_time).total_seconds()
+        else:
+            return (datetime.now() - self.submit_time).total_seconds()
+
+    @property
+    def elapsed_formatted(self) -> str:
+        """Get formatted elapsed time string."""
+        seconds = self.elapsed_seconds
+        if seconds < 60:
+            return f"{seconds:.0f}s"
+        elif seconds < 3600:
+            mins = int(seconds // 60)
+            secs = int(seconds % 60)
+            return f"{mins}m {secs}s"
+        else:
+            hours = int(seconds // 3600)
+            mins = int((seconds % 3600) // 60)
+            return f"{hours}h {mins}m"
+
+
+class SLURMToolExecutor:
+    """
+    Executes tools via SLURM job submission.
+
+    Provides a synchronous interface that submits SLURM jobs and waits
+    for their completion, returning results as if the tool ran locally.
+
+    Example:
+        executor = SLURMToolExecutor(output_dir=Path("/tmp/agenticcre"))
+        result = executor.execute(
+            "decima_optimize",
+            {"target_celltype": "myotome"},
+            slurm_config={"partition": "gpu", "gpus": 1}
+        )
+    """
+
+    # Default SLURM script path (relative to package)
+    DEFAULT_RUNNER_SCRIPT = "scripts/slurm_tool_runner.sh"
+
+    def __init__(
+        self,
+        output_dir: Optional[Path] = None,
+        poll_interval: float = 30.0,
+        max_wait_time: float = 14400.0,  # 4 hours
+        status_callback: Optional[SLURMStatusCallback] = None,
+        runner_script: Optional[Path] = None,
+        verbose: bool = False,
+    ):
+        """
+        Initialize the SLURM executor.
+
+        Args:
+            output_dir: Directory for job files (input.json, output.json, logs)
+            poll_interval: How often to check job status (seconds)
+            max_wait_time: Maximum time to wait for job completion (seconds)
+            status_callback: Optional callback for status updates
+            runner_script: Path to SLURM runner script. Auto-detected if not specified.
+            verbose: Print verbose output
+        """
+        self.output_dir = output_dir or Path("/tmp/agenticcre_slurm")
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+
+        self.poll_interval = poll_interval
+        self.max_wait_time = max_wait_time
+        self.status_callback = status_callback or SLURMStatusCallback()
+        self.verbose = verbose
+
+        # Find runner script
+        if runner_script:
+            self.runner_script = runner_script
+        else:
+            self.runner_script = self._find_runner_script()
+
+        # Track active jobs
+        self._active_jobs: Dict[str, JobState] = {}
+
+    def _find_runner_script(self) -> Path:
+        """Find the SLURM runner script."""
+        # Try relative to package
+        package_dir = Path(__file__).parent.parent.parent.parent  # agenticcre root
+        script_path = package_dir / "scripts" / "slurm_tool_runner.sh"
+
+        if script_path.exists():
+            return script_path
+
+        # Try current working directory
+        cwd_path = Path.cwd() / "scripts" / "slurm_tool_runner.sh"
+        if cwd_path.exists():
+            return cwd_path
+
+        # Fallback: will error on submit if not found
+        return Path("scripts/slurm_tool_runner.sh")
+
+    def _generate_job_name(self, tool_name: str) -> str:
+        """Generate a unique job name."""
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        return f"agenticcre_{tool_name}_{timestamp}"
+
+    def _create_job_dir(self, job_name: str) -> Path:
+        """Create a directory for job files."""
+        job_dir = self.output_dir / job_name
+        job_dir.mkdir(parents=True, exist_ok=True)
+        return job_dir
+
+    def _write_input_file(self, job_dir: Path, tool_input: Dict[str, Any]) -> Path:
+        """Write tool input to JSON file."""
+        input_file = job_dir / "input.json"
+        with open(input_file, "w") as f:
+            json.dump(tool_input, f, indent=2)
+        return input_file
+
+    def _build_sbatch_command(
+        self,
+        tool_name: str,
+        job_name: str,
+        job_dir: Path,
+        input_file: Path,
+        output_file: Path,
+        slurm_config: Dict[str, Any],
+    ) -> List[str]:
+        """Build the sbatch command with all options."""
+        cmd = ["sbatch"]
+
+        # Job name
+        cmd.extend(["--job-name", job_name])
+
+        # Output and error files
+        cmd.extend(["--output", str(job_dir / "slurm_%j.out")])
+        cmd.extend(["--error", str(job_dir / "slurm_%j.err")])
+
+        # Resource requirements
+        if "partition" in slurm_config:
+            cmd.extend(["--partition", slurm_config["partition"]])
+
+        if "gpus" in slurm_config:
+            cmd.extend(["--gpus", str(slurm_config["gpus"])])
+
+        if "memory" in slurm_config:
+            cmd.extend(["--mem", slurm_config["memory"]])
+
+        if "time" in slurm_config:
+            cmd.extend(["--time", slurm_config["time"]])
+
+        if "cpus_per_task" in slurm_config:
+            cmd.extend(["--cpus-per-task", str(slurm_config["cpus_per_task"])])
+
+        # Additional options
+        if "account" in slurm_config:
+            cmd.extend(["--account", slurm_config["account"]])
+
+        if "qos" in slurm_config:
+            cmd.extend(["--qos", slurm_config["qos"]])
+
+        # Script with arguments
+        cmd.append(str(self.runner_script))
+        cmd.extend(["--tool", tool_name])
+        cmd.extend(["--input", str(input_file)])
+        cmd.extend(["--output", str(output_file)])
+
+        return cmd
+
+    def _submit_job(
+        self,
+        tool_name: str,
+        tool_input: Dict[str, Any],
+        slurm_config: Dict[str, Any],
+    ) -> JobState:
+        """Submit a SLURM job for the tool."""
+        job_name = self._generate_job_name(tool_name)
+        job_dir = self._create_job_dir(job_name)
+
+        # Write input
+        input_file = self._write_input_file(job_dir, tool_input)
+        output_file = job_dir / "output.json"
+
+        # Build command
+        cmd = self._build_sbatch_command(
+            tool_name=tool_name,
+            job_name=job_name,
+            job_dir=job_dir,
+            input_file=input_file,
+            output_file=output_file,
+            slurm_config=slurm_config,
+        )
+
+        if self.verbose:
+            print(f"[SLURM] Submitting job: {' '.join(cmd)}")
+
+        # Submit
+        try:
+            result = subprocess.run(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                timeout=60,
+            )
+
+            if result.returncode != 0:
+                raise RuntimeError(f"sbatch failed: {result.stderr}")
+
+            # Parse job ID from output like "Submitted batch job 12345678"
+            match = re.search(r"Submitted batch job (\d+)", result.stdout)
+            if not match:
+                raise RuntimeError(f"Could not parse job ID from: {result.stdout}")
+
+            job_id = match.group(1)
+
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("sbatch command timed out")
+
+        # Create job state
+        state = JobState(
+            job_id=job_id,
+            tool_name=tool_name,
+            status=JobStatus.PENDING,
+        )
+
+        # Store job metadata for result retrieval
+        metadata = {
+            "job_id": job_id,
+            "job_name": job_name,
+            "tool_name": tool_name,
+            "tool_input": tool_input,
+            "input_file": str(input_file),
+            "output_file": str(output_file),
+            "slurm_config": slurm_config,
+            "submit_time": state.submit_time.isoformat(),
+        }
+        with open(job_dir / "metadata.json", "w") as f:
+            json.dump(metadata, f, indent=2)
+
+        self._active_jobs[job_id] = state
+
+        if self.verbose:
+            print(f"[SLURM] Submitted job {job_id}")
+
+        # Trigger callback
+        if self.status_callback.on_submitted:
+            self.status_callback.on_submitted(job_id, tool_name)
+
+        return state
+
+    def _check_job_status(self, job_id: str) -> JobStatus:
+        """Check the status of a SLURM job using sacct."""
+        try:
+            # Use sacct for better status information
+            result = subprocess.run(
+                ["sacct", "-j", job_id, "--format=State", "--noheader", "-P"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                timeout=30,
+            )
+
+            if result.returncode != 0:
+                # Fallback to squeue
+                return self._check_job_status_squeue(job_id)
+
+            # Parse status (may have multiple lines for job steps)
+            lines = result.stdout.strip().split("\n")
+            if not lines:
+                return JobStatus.UNKNOWN
+
+            # Get the main job status (first line)
+            status_str = lines[0].strip().upper()
+
+            # Map SLURM states to our enum
+            status_map = {
+                "PENDING": JobStatus.PENDING,
+                "RUNNING": JobStatus.RUNNING,
+                "COMPLETED": JobStatus.COMPLETED,
+                "FAILED": JobStatus.FAILED,
+                "CANCELLED": JobStatus.CANCELLED,
+                "TIMEOUT": JobStatus.TIMEOUT,
+                "NODE_FAIL": JobStatus.FAILED,
+                "PREEMPTED": JobStatus.FAILED,
+                "OUT_OF_MEMORY": JobStatus.FAILED,
+            }
+
+            return status_map.get(status_str, JobStatus.UNKNOWN)
+
+        except subprocess.TimeoutExpired:
+            return JobStatus.UNKNOWN
+        except Exception:
+            return JobStatus.UNKNOWN
+
+    def _check_job_status_squeue(self, job_id: str) -> JobStatus:
+        """Fallback status check using squeue."""
+        try:
+            result = subprocess.run(
+                ["squeue", "-j", job_id, "--format=%t", "--noheader"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+                timeout=30,
+            )
+
+            if result.returncode != 0 or not result.stdout.strip():
+                # Job not in queue - likely completed
+                return JobStatus.COMPLETED
+
+            status_str = result.stdout.strip().upper()
+            status_map = {
+                "PD": JobStatus.PENDING,
+                "R": JobStatus.RUNNING,
+                "CG": JobStatus.RUNNING,  # Completing
+                "CD": JobStatus.COMPLETED,
+                "F": JobStatus.FAILED,
+                "CA": JobStatus.CANCELLED,
+                "TO": JobStatus.TIMEOUT,
+            }
+
+            return status_map.get(status_str, JobStatus.UNKNOWN)
+
+        except Exception:
+            return JobStatus.UNKNOWN
+
+    def _wait_for_completion(self, job_state: JobState, job_dir: Path) -> JobState:
+        """Wait for job completion, polling status periodically."""
+        output_file = job_dir / "output.json"
+        start_wait = time.time()
+
+        while True:
+            # Check timeout
+            if time.time() - start_wait > self.max_wait_time:
+                job_state.status = JobStatus.TIMEOUT
+                job_state.error_message = f"Exceeded max wait time of {self.max_wait_time}s"
+                break
+
+            # Check status
+            new_status = self._check_job_status(job_state.job_id)
+
+            # Update state if changed
+            if new_status != job_state.status:
+                job_state.status = new_status
+
+                if new_status == JobStatus.RUNNING and job_state.start_time is None:
+                    job_state.start_time = datetime.now()
+
+                if new_status in (JobStatus.COMPLETED, JobStatus.FAILED,
+                                  JobStatus.CANCELLED, JobStatus.TIMEOUT):
+                    job_state.end_time = datetime.now()
+
+            # Trigger running callback
+            if job_state.status == JobStatus.RUNNING and self.status_callback.on_running:
+                self.status_callback.on_running(
+                    job_state.job_id,
+                    job_state.status.value,
+                    job_state.elapsed_seconds,
+                )
+
+            if self.verbose:
+                print(f"[SLURM] Job {job_state.job_id}: {job_state.status.value} "
+                      f"({job_state.elapsed_formatted})")
+
+            # Check if done
+            if job_state.status in (JobStatus.COMPLETED, JobStatus.FAILED,
+                                    JobStatus.CANCELLED, JobStatus.TIMEOUT):
+                break
+
+            # Wait before next poll
+            time.sleep(self.poll_interval)
+
+        # Trigger completion callback
+        if self.status_callback.on_completed:
+            success = job_state.status == JobStatus.COMPLETED
+            self.status_callback.on_completed(
+                job_state.job_id,
+                success,
+                job_state.elapsed_seconds,
+            )
+
+        return job_state
+
+    def _read_results(self, job_dir: Path, job_state: JobState) -> Dict[str, Any]:
+        """Read results from the output file."""
+        output_file = job_dir / "output.json"
+
+        if not output_file.exists():
+            # Check for error log
+            error_files = list(job_dir.glob("slurm_*.err"))
+            error_content = ""
+            if error_files:
+                try:
+                    error_content = error_files[0].read_text()[-2000:]  # Last 2000 chars
+                except Exception:
+                    pass
+
+            return {
+                "error": f"Job completed but output file not found. Job status: {job_state.status.value}",
+                "job_id": job_state.job_id,
+                "slurm_error": error_content,
+            }
+
+        try:
+            with open(output_file) as f:
+                return json.load(f)
+        except json.JSONDecodeError as e:
+            return {
+                "error": f"Failed to parse output JSON: {e}",
+                "job_id": job_state.job_id,
+            }
+
+    def execute(
+        self,
+        tool_name: str,
+        tool_input: Dict[str, Any],
+        slurm_config: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Execute a tool via SLURM job.
+
+        Submits a SLURM job, waits for completion, and returns results.
+
+        Args:
+            tool_name: Name of the tool to execute
+            tool_input: Input parameters for the tool
+            slurm_config: Optional SLURM configuration override
+
+        Returns:
+            Tool execution result (same format as direct execution)
+        """
+        # Default SLURM config
+        config = slurm_config or {}
+
+        # Submit job
+        job_state = self._submit_job(tool_name, tool_input, config)
+        job_dir = self.output_dir / self._generate_job_name(tool_name).rsplit("_", 2)[0] + f"_{tool_name}_{job_state.job_id}"
+
+        # Actually, job_dir was created in _submit_job, we need to find it
+        # Look for the most recent job directory for this tool
+        job_dirs = sorted(
+            self.output_dir.glob(f"agenticcre_{tool_name}_*"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if job_dirs:
+            job_dir = job_dirs[0]
+        else:
+            return {"error": f"Could not find job directory for {job_state.job_id}"}
+
+        # Wait for completion
+        job_state = self._wait_for_completion(job_state, job_dir)
+
+        # Read and return results
+        if job_state.status == JobStatus.COMPLETED:
+            result = self._read_results(job_dir, job_state)
+            # Add job metadata to result
+            result["_slurm_job_id"] = job_state.job_id
+            result["_slurm_elapsed_seconds"] = job_state.elapsed_seconds
+            return result
+        else:
+            # Job failed
+            return {
+                "error": f"SLURM job {job_state.status.value}: {job_state.error_message or 'Unknown error'}",
+                "job_id": job_state.job_id,
+                "job_status": job_state.status.value,
+                "elapsed_seconds": job_state.elapsed_seconds,
+            }
+
+    def cancel_job(self, job_id: str) -> bool:
+        """Cancel a running SLURM job."""
+        try:
+            result = subprocess.run(
+                ["scancel", job_id],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=30,
+            )
+            return result.returncode == 0
+        except Exception:
+            return False
+
+    def get_job_state(self, job_id: str) -> Optional[JobState]:
+        """Get the state of a tracked job."""
+        return self._active_jobs.get(job_id)
