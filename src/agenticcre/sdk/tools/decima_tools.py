@@ -30,6 +30,7 @@ Usage:
 import json
 import os
 import random
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
@@ -283,6 +284,13 @@ def decima_optimize(
     start_background_mean = float(initial_pred[background_indices].mean())
     start_score = start_target_mean - start_background_mean
 
+    # Auto-generate output_csv path if not provided
+    if output_csv is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        output_csv = f"optimization_history_decima_{target_celltype}_{timepoint}_{timestamp}.csv"
+        if verbose:
+            print(f"Saving optimization history to: {output_csv}")
+
     # Run optimization
     result = tools.optimize_sequence(
         start_sequence=start_sequence,
@@ -317,6 +325,7 @@ def decima_optimize(
         "target_celltype": target_celltype,
         "timepoint": timepoint,
         "history": history_records,  # Per-round optimization history
+        "output_csv": output_csv,  # Path where history was saved
     }
 
 
@@ -438,6 +447,10 @@ DECIMA_TOOL_SCHEMAS = [
                     "type": "string",
                     "description": "Optional cargo sequence for predictions",
                     "default": ""
+                },
+                "output_csv": {
+                    "type": "string",
+                    "description": "Path to save optimization history CSV with per-iteration scores. If not provided, saves to 'optimization_history_decima_{timestamp}.csv' in current directory."
                 }
             },
             "required": ["target_celltype"]

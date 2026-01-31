@@ -23,6 +23,7 @@ Usage:
 """
 
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -283,8 +284,14 @@ def similarity_optimize(
     history = []
     rounds_without_improvement = 0
 
+    # Auto-generate output_csv path if not provided
+    if output_csv is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        output_csv = f"optimization_history_similarity_{target_celltype}_{timepoint}_{timestamp}.csv"
+
     if verbose:
         print(f"Starting similarity-weighted optimization")
+        print(f"  History will be saved to: {output_csv}")
         print(f"  Target: {target_celltype} at {timepoint}")
         print(f"  Initial score: {start_score:.4f}")
         print(f"  Target tasks: {len(target_indices)}, Background tasks: {len(background_indices)}")
@@ -365,9 +372,11 @@ def similarity_optimize(
             ct = task_to_celltype[bg_idx]["celltype"]
             similarity_weights[ct] = float(loss_fn.offtarget_weights[i])
 
-    # Save history if requested
+    # Save history to CSV
     if output_csv:
         pd.DataFrame(history).to_csv(output_csv, index=False)
+        if verbose:
+            print(f"  Optimization history saved to: {output_csv}")
 
     return {
         "best_sequence": best_sequence,
@@ -387,6 +396,7 @@ def similarity_optimize(
         "n_target_tasks": len(target_indices),
         "n_background_tasks": len(background_indices),
         "history": history if len(history) <= 200 else history[::max(1, len(history)//200)],
+        "output_csv": output_csv,  # Path where history was saved
     }
 
 
@@ -438,6 +448,10 @@ SIMILARITY_OPTIMIZE_TOOL_SCHEMAS = [
                     "type": "integer",
                     "description": "Length for random sequence if no start_sequence",
                     "default": 200
+                },
+                "output_csv": {
+                    "type": "string",
+                    "description": "Path to save optimization history CSV with per-iteration scores. If not provided, auto-generates filename."
                 }
             },
             "required": ["target_celltype"]

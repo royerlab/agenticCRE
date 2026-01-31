@@ -29,10 +29,12 @@ Usage:
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+import pandas as pd
 
 
 def _optimize_single_sequence(
@@ -118,9 +120,10 @@ def multi_init_optimize(
     use_similarity_weights: bool = True,
     similarity_power: float = 2.0,
     lambda_offtarget: float = 1.0,
-    parallel: bool = True,
+    parallel: bool = False,  # Default False: GPU/CUDA contexts don't work with multiprocessing
     n_jobs: int = -1,
     verbose: bool = True,
+    output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Run ISM optimization from multiple starting sequences.
@@ -137,7 +140,7 @@ def multi_init_optimize(
         use_similarity_weights: If True, use similarity-weighted loss (default: True)
         similarity_power: Exponent for similarity weighting (only if use_similarity_weights)
         lambda_offtarget: Weight for off-target penalty
-        parallel: If True, run optimizations in parallel (default: True)
+        parallel: If True, run optimizations in parallel (default: False for GPU safety)
         n_jobs: Number of parallel jobs (-1 for all CPUs)
         verbose: Print progress
 
@@ -294,6 +297,34 @@ def multi_init_optimize(
         print(f"  Mean score: {summary['mean_score']:.4f}")
         print(f"  Elapsed time: {elapsed_time:.1f}s")
 
+    # Auto-generate output_csv path if not provided
+    if output_csv is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        output_csv = f"optimization_history_multi_init_{target_celltype}_{timepoint}_{timestamp}.csv"
+
+    # Save summary CSV with all candidates
+    try:
+        summary_data = []
+        for r in all_results:
+            summary_data.append({
+                "gene": r.get("gene", "unknown"),
+                "rank": r.get("rank", 0),
+                "start_score": r.get("start_score", 0),
+                "final_score": r.get("final_score", 0),
+                "improvement": r.get("improvement", 0),
+                "num_iterations": r.get("num_iterations", 0),
+                "target_mean": r.get("target_mean", 0),
+                "background_mean": r.get("background_mean", 0),
+                "converged": r.get("converged", False),
+                "error": r.get("error", ""),
+            })
+        pd.DataFrame(summary_data).to_csv(output_csv, index=False)
+        if verbose:
+            print(f"  Results saved to: {output_csv}")
+    except Exception as e:
+        if verbose:
+            print(f"  Warning: Could not save CSV: {e}")
+
     return {
         "candidates": all_results,
         "best_candidate": valid_results[0] if valid_results else None,
@@ -302,6 +333,7 @@ def multi_init_optimize(
         "timepoint": timepoint,
         "use_similarity_weights": use_similarity_weights,
         "similarity_power": similarity_power if use_similarity_weights else None,
+        "output_csv": output_csv,
     }
 
 
@@ -432,8 +464,12 @@ MULTI_INIT_TOOL_SCHEMAS = [
                 },
                 "parallel": {
                     "type": "boolean",
-                    "description": "Run optimizations in parallel",
-                    "default": True
+                    "description": "Run optimizations in parallel (default False for GPU safety)",
+                    "default": False
+                },
+                "output_csv": {
+                    "type": "string",
+                    "description": "Path to save results CSV with per-candidate scores. If not provided, auto-generates filename."
                 }
             },
             "required": ["target_celltype", "start_sequences"]
