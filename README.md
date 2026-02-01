@@ -12,6 +12,76 @@ AgenticCRE is a multi-agent system that designs synthetic regulatory elements (e
 - 🔧 Built on gReLU and Virtual Lab frameworks
 - 🐟 Validated in zebrafish (extensible to other organisms)
 
+---
+
+## Quick Start: Running the Agent
+
+### Environment Setup
+
+```bash
+# Load modules and activate environment
+module load anaconda
+module load data.science
+conda activate gReLu
+
+# Set your Anthropic API key
+export ANTHROPIC_API_KEY=your_key_here
+```
+
+### Basic Commands
+
+```bash
+# Design a regulatory element with natural language
+agenticcre design "Design an eye-specific enhancer at 24hpf"
+
+# Interactive mode (prompts for goal)
+agenticcre design --interactive
+
+# Dry-run mode (no GPU needed - see reasoning flow with mock tools)
+agenticcre design --dry-run "Design a muscle enhancer"
+```
+
+### Execution Modes
+
+```bash
+# Auto-detect environment (default) - uses SLURM on login nodes
+agenticcre design "Design a muscle enhancer" --execution auto
+
+# Force SLURM offloading (submit GPU work to compute nodes)
+agenticcre design "Design a muscle enhancer" --execution slurm
+
+# Force direct execution (requires GPU allocation)
+agenticcre design "Design a muscle enhancer" --execution direct
+```
+
+### Full Example
+
+```bash
+# From a login node - SLURM offloading happens automatically
+agenticcre design "Design a myotome-specific enhancer at 16hpf" \
+    --organism zebrafish \
+    --output results/myotome_design/ \
+    --verbose
+```
+
+### Other Commands
+
+```bash
+# List available cell types
+agenticcre list-celltypes --timepoint 24hpf
+
+# Predict activity for a sequence
+agenticcre predict ATCGATCGATCG... --timepoint 24hpf
+
+# Show help
+agenticcre --help
+agenticcre design --help
+```
+
+**See [docs/guides/HOW_TO_RUN_AGENT.md](docs/guides/HOW_TO_RUN_AGENT.md) for complete documentation.**
+
+---
+
 ## Project Vision
 
 Build an **autonomous multi-agent system** that designs synthetic regulatory DNA sequences with precise tissue and temporal specificity. Agents use **reasoning** to select and orchestrate appropriate tools, discovering optimal design strategies rather than following rigid workflows.
