@@ -115,3 +115,23 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 - Pattern matching in `select_agent_for_task()` is order-sensitive - check validation patterns before design patterns
 - ReasoningParser uses regex to extract `[REASONING]`, `[TOOL SELECTION]`, `[EXPECTED]`, `[DEVIATION]` blocks
 - File-based logging creates session directories under `logs/session_YYYYMMDD_HHMMSS_{id}/`
+
+---
+
+## Session Learnings (Jan 2025)
+
+### 1. Genomepy Cache Directory
+Create per-run cache directories to avoid corruption:
+```
+/hpc/mydata/yang-joon.kim/cache/genomepy/{run_id}/
+```
+Each optimization run should use its own subdirectory.
+
+### 2. API Timeout for Long Tools
+Set `max_tool_time=600` in `AgenticCREClient`. Tools like `decima_optimize` (100 iterations) can take 10+ minutes.
+
+### 3. SLURM Time Limits
+Agentic runs need **6+ hours** (not 2). The agent may try multiple tools, retry with different parameters, and run multiple optimization cycles.
+
+### 4. Optimization History Logging
+All optimization tools auto-generate CSV logs (`optimization_history_{tool}_{celltype}_{timestamp}.csv`). Always log intermediate results - essential for debugging and trajectory analysis.
