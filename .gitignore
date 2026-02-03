@@ -3,18 +3,6 @@ ignore/
 output/
 cache/
 results/
-figures/
-logs/
-prediction/
-
-# Agent test generated files
-agent_test/figures/
-agent_test/logs/
-agent_test/slurm_logs/
-
-# SLURM job reports
-reports/*.err
-reports/*.out
 
 # Data directories (may contain sensitive info)
 data/raw/
@@ -160,3 +148,17 @@ api_keys.txt
 # mypy
 .mypy_cache/
 .dmypy.json
+
+# SLURM job logs
+*.err
+slurm_*.out
+
+# Generated output directories
+agent_test/
+figures/
+logs/
+prediction/
+reports/
+
+# Temporary PR message file
+PR_MESSAGE.md
