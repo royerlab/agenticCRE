@@ -1,0 +1,535 @@
+"""
+Decima Tool Wrappers for Claude Agent SDK Integration.
+
+This module provides simple Python function wrappers around ZebrafishDecimaTools.
+These wrappers are designed to work with the Anthropic API tool calling feature.
+
+Key components:
+1. Tool functions: decima_predict, decima_filter_tasks, decima_optimize
+2. Tool schemas: DECIMA_TOOL_SCHEMAS for Anthropic API
+3. Tool dispatcher: handle_tool_call() for routing tool calls
+
+Usage:
+    from agenticcre.sdk.tools.decima_tools import (
+        decima_predict,
+        decima_optimize,
+        DECIMA_TOOL_SCHEMAS,
+        handle_tool_call
+    )
+
+    # Direct function call
+    result = decima_predict("ATCGATCG...", cargo_seq="")
+
+    # Via dispatcher (for API integration)
+    result = handle_tool_call("decima_predict", {"sequence": "ATCGATCG..."})
+
+    # Get schemas for Anthropic API
+    tools = DECIMA_TOOL_SCHEMAS
+"""
+
+import json
+import os
+import random
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+import numpy as np
+
+# Lazy import to avoid loading heavy dependencies at module import
+_tools_instance: Optional[Any] = None
+
+
+def generate_random_sequence(length: int = 200) -> str:
+    """
+    Generate random DNA sequence with balanced nucleotide distribution.
+
+    Args:
+        length: Length of sequence to generate (default: 200)
+
+    Returns:
+        Random DNA sequence string
+    """
+    bases = ['A', 'T', 'G', 'C']
+    return ''.join(random.choices(bases, k=length))
+
+
+def get_tools_instance(
+    checkpoint_dir: Optional[str] = None,
+    genome: str = "GRCz11",
+    tss_location: Tuple[str, int] = ("4", 29480218),
+    device: str = "cuda",
+    **kwargs
+) -> Any:
+    """
+    Get or create ZebrafishDecimaTools singleton instance.
+
+    Args:
+        checkpoint_dir: Path to Decima checkpoint directory.
+                       Defaults to DECIMA_CHECKPOINT_DIR env var.
+        genome: Genome assembly (default: GRCz11)
+        tss_location: TSS location tuple (chrom, position)
+        device: Device to use ('cuda' or 'cpu')
+
+    Returns:
+        ZebrafishDecimaTools instance
+    """
+    global _tools_instance
+
+    if _tools_instance is None:
+        from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
+
+        # Get checkpoint dir from env var if not provided
+        if checkpoint_dir is None:
+            checkpoint_dir = os.environ.get(
+                "DECIMA_CHECKPOINT_DIR",
+                "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+            )
+
+        _tools_instance = ZebrafishDecimaTools(
+            checkpoint_dir=checkpoint_dir,
+            genome=genome,
+            tss_location=tss_location,
+            device=device,
+            **kwargs
+        )
+
+    return _tools_instance
+
+
+def reset_tools_instance():
+    """Reset the tools instance (useful for testing)."""
+    global _tools_instance
+    _tools_instance = None
+
+
+# =============================================================================
+# TOOL FUNCTIONS
+# =============================================================================
+
+def decima_predict(
+    sequence: str,
+    cargo_seq: str = "",
+    return_full: bool = False
+) -> Dict[str, Any]:
+    """
+    Predict regulatory activity across 304 zebrafish cell types.
+
+    This wraps ZebrafishDecimaTools.predict_activity() with a clean interface
+    suitable for API tool calling.
+
+    Args:
+        sequence: DNA sequence (e.g., 200bp enhancer element)
+        cargo_seq: Optional cargo sequence (e.g., EBFP for validation)
+        return_full: If True, include full predictions array (large!)
+
+    Returns:
+        Dict with:
+            - shape: Predictions array shape
+            - mean: Mean activity across all tasks
+            - max: Maximum activity
+            - min: Minimum activity
+            - std: Standard deviation
+            - predictions: Full array (only if return_full=True)
+
+    Example:
+        >>> result = decima_predict("ATCGATCG" * 25)
+        >>> print(f"Mean activity: {result['mean']:.4f}")
+    """
+    tools = get_tools_instance()
+    predictions = tools.predict_activity(
+        element_sequence=sequence,
+        cargo_seq=cargo_seq
+    )
+
+    result = {
+        "shape": list(predictions.shape),
+        "num_tasks": int(predictions.shape[0]) if len(predictions.shape) > 0 else 1,
+        "mean": float(np.mean(predictions)),
+        "max": float(np.max(predictions)),
+        "min": float(np.min(predictions)),
+        "std": float(np.std(predictions)),
+    }
+
+    if return_full:
+        result["predictions"] = predictions.tolist()
+
+    return result
+
+
+def decima_filter_tasks(
+    target_celltype: str,
+    timepoint: str = "16hpf"
+) -> Dict[str, Any]:
+    """
+    Filter Decima prediction tasks by cell type and timepoint.
+
+    This identifies which task indices correspond to the target cell type
+    and which are background (all other cell types at same timepoint).
+
+    Args:
+        target_celltype: Target cell type name (e.g., 'myotome', 'neural_crest')
+        timepoint: Developmental timepoint (e.g., '16hpf', '24hpf')
+
+    Returns:
+        Dict with:
+            - target_count: Number of target tasks
+            - background_count: Number of background tasks
+            - target_indices: List of target task indices
+            - background_indices: List of background task indices
+            - target_celltypes: Unique cell types in target
+            - timepoint: The timepoint used
+
+    Example:
+        >>> result = decima_filter_tasks("myotome", "16hpf")
+        >>> print(f"Found {result['target_count']} target tasks")
+    """
+    tools = get_tools_instance()
+    target_tasks, background_tasks = tools.filter_celltypes(
+        target_celltype=target_celltype,
+        timepoint=timepoint
+    )
+
+    return {
+        "target_count": len(target_tasks),
+        "background_count": len(background_tasks),
+        "target_indices": target_tasks.index.tolist(),
+        "background_indices": background_tasks.index.tolist(),
+        "target_celltypes": target_tasks['zebrafish_anatomy_ontology_class_fine'].unique().tolist() if len(target_tasks) > 0 else [],
+        "timepoint": timepoint,
+    }
+
+
+def decima_optimize(
+    target_celltype: str,
+    start_sequence: Optional[str] = None,
+    timepoint: str = "16hpf",
+    element_length: int = 200,
+    max_iterations: int = 10,  # Reduced from 50 for faster testing
+    cargo_seq: str = "",
+    early_stopping_patience: int = 10,
+    min_improvement: float = 0.001,
+    verbose: bool = True,  # Enable progress output
+    output_csv: Optional[str] = None
+) -> Dict[str, Any]:
+    """
+    Optimize DNA sequence for target cell type specificity.
+
+    Uses directed evolution (greedy ISM) to iteratively improve the sequence
+    for specificity to the target cell type while minimizing background activity.
+
+    Args:
+        target_celltype: Target cell type (e.g., 'myotome')
+        start_sequence: Starting DNA sequence. If not provided, generates
+                       random sequence of element_length bp.
+        timepoint: Developmental timepoint (e.g., '16hpf')
+        element_length: Length of sequence to generate if no start_sequence
+                       provided (default: 200)
+        max_iterations: Maximum optimization rounds (default: 50)
+        cargo_seq: Optional cargo sequence for predictions
+        early_stopping_patience: Rounds without improvement before stopping
+        min_improvement: Minimum improvement threshold
+        verbose: Print progress during optimization
+        output_csv: Optional path to save optimization history
+
+    Returns:
+        Dict with:
+            - best_sequence: Optimized DNA sequence
+            - best_score: Final specificity score (target - background)
+            - start_score: Initial specificity score
+            - improvement: Score improvement (best - start)
+            - num_iterations: Number of iterations run
+            - target_mean: Mean activity in target cell types
+            - background_mean: Mean activity in background
+            - converged: Whether optimization converged early
+
+    Example:
+        >>> # With automatic random sequence generation (default 200bp)
+        >>> result = decima_optimize(
+        ...     target_celltype="myotome",
+        ...     timepoint="16hpf",
+        ...     max_iterations=30
+        ... )
+        >>> print(f"Specificity: {result['best_score']:.4f}")
+        >>> print(f"Sequence: {result['best_sequence']}")
+        >>>
+        >>> # With custom starting sequence
+        >>> result = decima_optimize(
+        ...     target_celltype="myotome",
+        ...     start_sequence="ATCG" * 50,
+        ...     max_iterations=30
+        ... )
+    """
+    tools = get_tools_instance()
+
+    # Generate random sequence if not provided
+    if start_sequence is None:
+        start_sequence = generate_random_sequence(element_length)
+        if verbose:
+            print(f"Generated random starting sequence: {len(start_sequence)} bp")
+
+    # Get initial score for comparison
+    initial_pred = tools.predict_activity(start_sequence, cargo_seq)
+    target_tasks, background_tasks = tools.filter_celltypes(target_celltype, timepoint)
+
+    if len(target_tasks) == 0:
+        return {
+            "error": f"No tasks found for {target_celltype} at {timepoint}",
+            "best_sequence": start_sequence,
+            "best_score": 0.0,
+        }
+
+    target_indices = target_tasks.index.values
+    background_indices = background_tasks.index.values
+
+    start_target_mean = float(initial_pred[target_indices].mean())
+    start_background_mean = float(initial_pred[background_indices].mean())
+    start_score = start_target_mean - start_background_mean
+
+    # Auto-generate output_csv path if not provided
+    if output_csv is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        output_csv = f"optimization_history_decima_{target_celltype}_{timepoint}_{timestamp}.csv"
+        if verbose:
+            print(f"Saving optimization history to: {output_csv}")
+
+    # Run optimization
+    result = tools.optimize_sequence(
+        start_sequence=start_sequence,
+        target_celltype=target_celltype,
+        timepoint=timepoint,
+        max_iterations=max_iterations,
+        cargo_seq=cargo_seq,
+        early_stopping_patience=early_stopping_patience,
+        min_improvement=min_improvement,
+        verbose=verbose,
+        output_csv=output_csv
+    )
+
+    # Check if converged early
+    converged = result["num_iterations"] < max_iterations
+
+    # Extract history as list of dicts for JSON serialization
+    history = result.get("history")
+    history_records = None
+    if history is not None and hasattr(history, 'to_dict'):
+        history_records = history.to_dict('records')
+
+    return {
+        "best_sequence": result["best_sequence"],
+        "best_score": float(result["best_score"]),
+        "start_score": start_score,
+        "improvement": float(result["best_score"]) - start_score,
+        "num_iterations": result["num_iterations"],
+        "target_mean": float(result["target_mean"]),
+        "background_mean": float(result["background_mean"]),
+        "converged": converged,
+        "target_celltype": target_celltype,
+        "timepoint": timepoint,
+        "history": history_records,  # Per-round optimization history
+        "output_csv": output_csv,  # Path where history was saved
+    }
+
+
+def decima_list_celltypes(timepoint: str = "16hpf") -> Dict[str, Any]:
+    """
+    List all available cell types at a given timepoint.
+
+    Args:
+        timepoint: Developmental timepoint (e.g., '16hpf')
+
+    Returns:
+        Dict with:
+            - celltypes: List of unique cell type names
+            - count: Number of unique cell types
+            - timepoint: The timepoint queried
+    """
+    tools = get_tools_instance()
+    tools._load_model()  # Ensure model is loaded
+
+    # Filter tasks by timepoint
+    task_df = tools.task_df
+    timepoint_tasks = task_df[task_df['timepoint'] == timepoint]
+
+    celltypes = sorted(timepoint_tasks['zebrafish_anatomy_ontology_class_fine'].unique().tolist())
+
+    return {
+        "celltypes": celltypes,
+        "count": len(celltypes),
+        "timepoint": timepoint,
+    }
+
+
+# =============================================================================
+# TOOL SCHEMAS FOR ANTHROPIC API
+# =============================================================================
+
+DECIMA_TOOL_SCHEMAS = [
+    {
+        "name": "decima_predict",
+        "description": (
+            "Predict regulatory activity of a DNA sequence across 304 zebrafish "
+            "cell types at various developmental timepoints. Returns summary statistics "
+            "(mean, max, min, std) of the predicted activity."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "sequence": {
+                    "type": "string",
+                    "description": "DNA sequence to predict (e.g., 200bp enhancer). Must contain only A, T, C, G characters."
+                },
+                "cargo_seq": {
+                    "type": "string",
+                    "description": "Optional cargo sequence (e.g., EBFP reporter) to append after the element.",
+                    "default": ""
+                }
+            },
+            "required": ["sequence"]
+        }
+    },
+    {
+        "name": "decima_filter_tasks",
+        "description": (
+            "Filter Decima prediction tasks by cell type and timepoint. "
+            "Returns indices of target cell type tasks and background (all other) tasks. "
+            "Use this before optimization to identify which tasks to optimize for."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_celltype": {
+                    "type": "string",
+                    "description": "Target cell type name (e.g., 'myotome', 'neural_crest', 'notochord')"
+                },
+                "timepoint": {
+                    "type": "string",
+                    "description": "Developmental timepoint (e.g., '16hpf', '24hpf')",
+                    "default": "16hpf"
+                }
+            },
+            "required": ["target_celltype"]
+        }
+    },
+    {
+        "name": "decima_optimize",
+        "description": (
+            "Optimize a DNA sequence for target cell type specificity using directed evolution. "
+            "Iteratively mutates the sequence to maximize activity in target cells while "
+            "minimizing activity in background cells. If no start_sequence is provided, "
+            "generates a random sequence of the specified length (default: 200bp)."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_celltype": {
+                    "type": "string",
+                    "description": "Target cell type to optimize for (e.g., 'myotome')"
+                },
+                "start_sequence": {
+                    "type": "string",
+                    "description": "Starting DNA sequence to optimize. If not provided, generates random sequence of element_length bp."
+                },
+                "timepoint": {
+                    "type": "string",
+                    "description": "Developmental timepoint",
+                    "default": "16hpf"
+                },
+                "element_length": {
+                    "type": "integer",
+                    "description": "Length of sequence to generate if no start_sequence provided (default: 200)",
+                    "default": 200
+                },
+                "max_iterations": {
+                    "type": "integer",
+                    "description": "Maximum optimization rounds (default: 50)",
+                    "default": 50
+                },
+                "cargo_seq": {
+                    "type": "string",
+                    "description": "Optional cargo sequence for predictions",
+                    "default": ""
+                },
+                "output_csv": {
+                    "type": "string",
+                    "description": "Path to save optimization history CSV with per-iteration scores. If not provided, saves to 'optimization_history_decima_{timestamp}.csv' in current directory."
+                }
+            },
+            "required": ["target_celltype"]
+        }
+    },
+    {
+        "name": "decima_list_celltypes",
+        "description": (
+            "List all available cell types at a given developmental timepoint. "
+            "Use this to discover what cell types can be targeted for optimization."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "timepoint": {
+                    "type": "string",
+                    "description": "Developmental timepoint (e.g., '16hpf')",
+                    "default": "16hpf"
+                }
+            },
+            "required": []
+        }
+    }
+]
+
+
+# =============================================================================
+# TOOL DISPATCHER
+# =============================================================================
+
+TOOL_FUNCTIONS = {
+    "decima_predict": decima_predict,
+    "decima_filter_tasks": decima_filter_tasks,
+    "decima_optimize": decima_optimize,
+    "decima_list_celltypes": decima_list_celltypes,
+}
+
+
+def handle_tool_call(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Dispatch a tool call to the appropriate function.
+
+    This is the main entry point for handling tool calls from the Anthropic API.
+
+    Args:
+        tool_name: Name of the tool to call
+        tool_input: Dictionary of tool input parameters
+
+    Returns:
+        Tool result as a dictionary
+
+    Raises:
+        ValueError: If tool_name is not recognized
+
+    Example:
+        >>> result = handle_tool_call("decima_predict", {"sequence": "ATCG" * 50})
+        >>> print(result["mean"])
+    """
+    if tool_name not in TOOL_FUNCTIONS:
+        raise ValueError(
+            f"Unknown tool: {tool_name}. "
+            f"Available tools: {list(TOOL_FUNCTIONS.keys())}"
+        )
+
+    try:
+        return TOOL_FUNCTIONS[tool_name](**tool_input)
+    except Exception as e:
+        return {
+            "error": str(e),
+            "tool_name": tool_name,
+            "tool_input": tool_input,
+        }
+
+
+def get_tool_schemas() -> List[Dict[str, Any]]:
+    """Get all Decima tool schemas for Anthropic API."""
+    return DECIMA_TOOL_SCHEMAS
+
+
+def get_available_tool_names() -> List[str]:
+    """Get list of available tool names."""
+    return list(TOOL_FUNCTIONS.keys())

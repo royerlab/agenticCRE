@@ -12,6 +12,76 @@ AgenticCRE is a multi-agent system that designs synthetic regulatory elements (e
 - 🔧 Built on gReLU and Virtual Lab frameworks
 - 🐟 Validated in zebrafish (extensible to other organisms)
 
+---
+
+## Quick Start: Running the Agent
+
+### Environment Setup
+
+```bash
+# Load modules and activate environment
+module load anaconda
+module load data.science
+conda activate gReLu
+
+# Set your Anthropic API key
+export ANTHROPIC_API_KEY=your_key_here
+```
+
+### Basic Commands
+
+```bash
+# Design a regulatory element with natural language
+agenticcre design "Design an eye-specific enhancer at 24hpf"
+
+# Interactive mode (prompts for goal)
+agenticcre design --interactive
+
+# Dry-run mode (no GPU needed - see reasoning flow with mock tools)
+agenticcre design --dry-run "Design a muscle enhancer"
+```
+
+### Execution Modes
+
+```bash
+# Auto-detect environment (default) - uses SLURM on login nodes
+agenticcre design "Design a muscle enhancer" --execution auto
+
+# Force SLURM offloading (submit GPU work to compute nodes)
+agenticcre design "Design a muscle enhancer" --execution slurm
+
+# Force direct execution (requires GPU allocation)
+agenticcre design "Design a muscle enhancer" --execution direct
+```
+
+### Full Example
+
+```bash
+# From a login node - SLURM offloading happens automatically
+agenticcre design "Design a myotome-specific enhancer at 16hpf" \
+    --organism zebrafish \
+    --output results/myotome_design/ \
+    --verbose
+```
+
+### Other Commands
+
+```bash
+# List available cell types
+agenticcre list-celltypes --timepoint 24hpf
+
+# Predict activity for a sequence
+agenticcre predict ATCGATCGATCG... --timepoint 24hpf
+
+# Show help
+agenticcre --help
+agenticcre design --help
+```
+
+**See [docs/guides/HOW_TO_RUN_AGENT.md](docs/guides/HOW_TO_RUN_AGENT.md) for complete documentation.**
+
+---
+
 ## Project Vision
 
 Build an **autonomous multi-agent system** that designs synthetic regulatory DNA sequences with precise tissue and temporal specificity. Agents use **reasoning** to select and orchestrate appropriate tools, discovering optimal design strategies rather than following rigid workflows.
@@ -52,6 +122,309 @@ Designed Enhancer Sequences + Reasoning Traces
 3. **Design Agent** - Selects and applies optimization strategies (ISM, MCTS, evolution)
 4. **Validation Agent** - Predicts activity, checks biological coherence
 5. **Meta-Agent** - Coordinates specialists, makes strategic decisions
+
+---
+
+## AgenticCREClient: How the SDK Works
+
+The `AgenticCREClient` is the main SDK entry point. It uses a **single-agent architecture with tool calling** (not a multi-agent system with sub-agents).
+
+### Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      AgenticCREClient (Claude Opus 4.5)                     │
+│                                                                             │
+│   ┌─────────────────────────────────────────────────────────────────────┐   │
+│   │                         AGENTIC LOOP                                │   │
+│   │                                                                     │   │
+│   │   1. Receive design goal from user                                  │   │
+│   │          ↓                                                          │   │
+│   │   2. Claude reasons about what to do next                           │   │
+│   │          ↓                                                          │   │
+│   │   3. Claude selects a tool to call (via Anthropic tool_use API)     │   │
+│   │          ↓                                                          │   │
+│   │   4. Tool executes locally (Python function on GPU node)            │   │
+│   │          ↓                                                          │   │
+│   │   5. Tool result returned to Claude                                 │   │
+│   │          ↓                                                          │   │
+│   │   6. Claude reasons again → back to step 3 (or finish)              │   │
+│   │                                                                     │   │
+│   └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│   Available Tools (~20 functions):                                          │
+│   ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐          │
+│   │ de_analysis │ │ similarity_ │ │ jaspar_scan │ │ polygraph_  │          │
+│   │             │ │ optimize    │ │             │ │ score       │          │
+│   └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘          │
+│   ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐          │
+│   │ decima_     │ │ validate_   │ │ extract_    │ │ atlas_      │          │
+│   │ predict     │ │ motifs      │ │ promoters   │ │ search      │          │
+│   └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘          │
+│                           ... and more                                      │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Characteristics
+
+| Aspect | Description |
+|--------|-------------|
+| **Single Model** | One Claude instance (Opus 4.5) makes all decisions |
+| **Tool Calling** | Uses Anthropic's native `tool_use` API |
+| **State Management** | Full conversation history passed each turn |
+| **Local Execution** | Tools run as Python functions on the compute node (GPU for Decima) |
+| **Termination** | Loop ends when Claude stops calling tools OR max_turns reached |
+| **Observability** | Pre/post hooks for logging every tool call |
+
+### What This Is NOT
+
+This is **not** a multi-agent system where:
+- ❌ An orchestrator spawns sub-agents
+- ❌ Sub-agents have their own context and tools
+- ❌ Agents pass messages to each other
+
+Instead, it's a **single agent** that:
+- ✅ Reasons about the task
+- ✅ Calls tools sequentially based on reasoning
+- ✅ Maintains full context across the conversation
+- ✅ Decides when the task is complete
+
+### Example: Eye Enhancer Design
+
+```
+User: "Design an eye-specific enhancer for optic cup at 24hpf"
+
+Turn 1: Claude reasons → calls de_analysis("optic cup", "24hpf")
+Turn 2: Claude sees DE genes → calls similarity_optimize(target="optic cup", ...)
+Turn 3: Claude gets sequence → calls jaspar_scan(sequence)
+Turn 4: Claude sees motifs → calls validate_motifs(motifs, "optic cup")
+Turn 5: Claude validates → calls polygraph_score(sequence)
+Turn 6: Claude synthesizes final report → DONE (no more tool calls)
+```
+
+### Usage
+
+```python
+from agenticcre.sdk import AgenticCREClient
+
+# Initialize client (single Claude instance)
+client = AgenticCREClient(
+    organism="zebrafish",
+    model="claude-opus-4-5-20251101",
+    verbose=True
+)
+
+# Run design (agentic loop handles tool orchestration)
+result = client.design(
+    goal="Design a muscle-specific enhancer at 16hpf",
+    max_turns=30
+)
+
+print(result.designed_sequence)
+print(result.scores)
+print(result.reasoning.generate_methods_summary())
+```
+
+### Guided Workflow vs True Agent
+
+The `AgenticCREClient` can operate in two modes depending on how you write the prompt:
+
+#### Guided Workflow (Prescriptive)
+
+```python
+# Explicit steps and tools - Claude follows instructions
+goal = """
+WORKFLOW (follow these steps):
+1. Use `de_analysis` to find DE genes for optic cup
+2. Use `similarity_optimize` with similarity_power=2.0
+3. Use `jaspar_scan` on the result
+...
+"""
+```
+
+- ❌ Steps are numbered and explicit
+- ❌ Tools are pre-specified
+- ❌ Parameters are hard-coded
+- ❌ Claude justifies preset steps (not true reasoning)
+
+#### True Agent (Autonomous)
+
+```python
+# Minimal guidance - Claude discovers approach
+goal = """
+Design an eye-specific enhancer for optic cup at 24hpf.
+
+Success criteria:
+- High specificity for target cell type
+- Biologically relevant TF binding sites
+- Natural sequence composition
+
+Explore available tools and design your own approach.
+"""
+```
+
+- ✅ Claude discovers which tools to use
+- ✅ Claude chooses parameters based on context
+- ✅ Claude adapts when things fail
+- ✅ Genuine reasoning and problem-solving
+
+#### Comparison
+
+| Aspect | Guided Workflow | True Agent |
+|--------|-----------------|------------|
+| Tool selection | Pre-specified | Autonomous |
+| Parameters | Hard-coded | LLM chooses |
+| Adaptation | Limited | High |
+| Reasoning | Justifying steps | Discovering approach |
+| Use case | Reproducible pipelines | Exploratory design |
+
+See [docs/design/AGENT_ARCHITECTURE.md](docs/design/AGENT_ARCHITECTURE.md) for detailed documentation.
+
+---
+
+## Command Line Interface (CLI)
+
+AgenticCRE provides a rich terminal interface for interactive CRE design. The CLI automatically handles SLURM job offloading when running from login nodes.
+
+### Basic Usage
+
+```bash
+# Run with a design goal
+agenticcre design "Design an eye-specific enhancer at 24hpf"
+
+# Interactive mode (prompt for goal)
+agenticcre design --interactive
+
+# Predict activity for a sequence
+agenticcre predict ATCGATCGATCG... --timepoint 24hpf
+
+# List available cell types
+agenticcre list-celltypes --timepoint 16hpf
+```
+
+### SLURM Job Offloading
+
+The CLI automatically detects whether you're running on a **login node** or **compute node** and routes GPU-intensive tools accordingly:
+
+```
+Login Node (Orchestration)          Compute Node (GPU)
+┌─────────────────────────┐        ┌─────────────────────────┐
+│  agenticcre design      │        │  SLURM Job              │
+│  ├─ Claude API calls    │        │  ├─ Load Decima model   │
+│  ├─ ExecutionRouter     │───────>│  ├─ Run optimization    │
+│  │   └─ SLURMExecutor   │  sbatch│  └─ Write results.json  │
+│  ├─ Poll for completion │<───────│                         │
+│  └─ Display progress    │  sacct │                         │
+└─────────────────────────┘        └─────────────────────────┘
+```
+
+**SLURM-eligible tools** (automatically offloaded from login nodes):
+- `decima_optimize` - Sequence optimization (GPU, 2h, 32GB)
+- `decima_predict` - Activity prediction (GPU, 30m, 16GB)
+- `multi_init_optimize` - Multi-initialization optimization (GPU, 4h, 48GB)
+- `similarity_optimize` - Similarity-weighted optimization (GPU, 2h, 32GB)
+
+**Local-only tools** (always run directly):
+- `decima_list_celltypes`, `jaspar_scan`, `motif_scan`, `polygraph_score`, etc.
+
+### Execution Modes
+
+Control how GPU-intensive tools are executed with the `--execution` flag:
+
+```bash
+# Auto-detect (default) - SLURM on login nodes, direct on compute nodes
+agenticcre design "Design muscle enhancer" --execution auto
+
+# Force SLURM offloading (useful for batch processing)
+agenticcre design "Design muscle enhancer" --execution slurm
+
+# Force direct execution (when you have a GPU allocation)
+agenticcre design "Design muscle enhancer" --execution direct
+```
+
+### CLI Options
+
+```bash
+agenticcre design [GOAL] [OPTIONS]
+
+Options:
+  -o, --organism TEXT      Target organism (default: zebrafish)
+  -m, --model TEXT         Claude model to use
+  --max-turns INTEGER      Maximum conversation turns (default: 20)
+  -O, --output PATH        Output directory for results
+  -i, --interactive        Interactive mode (prompt for goal)
+  -v, --verbose            Show verbose output
+  --no-ui                  Disable rich UI (plain text output)
+  -n, --dry-run            Demo mode with mock tools (no GPU needed)
+  -e, --execution TEXT     Execution mode: auto|slurm|direct (default: auto)
+  --slurm-poll FLOAT       SLURM job polling interval in seconds (default: 30)
+```
+
+### SLURM Status Display
+
+When running from a login node, the CLI shows real-time SLURM job status:
+
+```
+╭─ Compute Job ────────────────────────────────────────────╮
+│ 🔄 SLURM Job: 12345678                                   │
+│ Tool: decima_optimize                                    │
+│ Status: running                                          │
+│ Elapsed: 3m 45s                                          │
+╰──────────────────────────────────────────────────────────╯
+```
+
+### Example Workflow
+
+```bash
+# 1. SSH to login node
+ssh user@login.hpc.example.com
+
+# 2. Activate environment
+conda activate gReLu
+
+# 3. Set API key
+export ANTHROPIC_API_KEY=your_key_here
+
+# 4. Run design (SLURM offloading happens automatically)
+agenticcre design "Design a myotome-specific enhancer at 16hpf" \
+    --output results/myotome_design/ \
+    --verbose
+
+# The CLI will:
+# - Run Claude API calls on the login node
+# - Submit decima_optimize to SLURM when needed
+# - Poll job status and display progress
+# - Return results when complete
+```
+
+### Running Directly on Compute Nodes
+
+If you have a GPU allocation (interactive or batch), use `--execution direct`:
+
+```bash
+# Request interactive GPU session
+srun --partition=gpu --gpus=1 --mem=32G --time=2:00:00 --pty bash
+
+# Run with direct execution
+agenticcre design "Design eye enhancer" --execution direct
+```
+
+### Dry Run Mode
+
+Test the reasoning flow without GPU or SLURM:
+
+```bash
+# Demo mode with mock tool responses
+agenticcre design "Design muscle enhancer" --dry-run
+
+# This shows:
+# - Claude's reasoning and tool selection
+# - Mock tool responses
+# - Full chain of thought
+# - No actual computations
+```
+
+---
 
 ## Installation
 
@@ -97,6 +470,83 @@ Core frameworks:
 - **scanpy/anndata**: Single-cell data analysis
 - **PyTorch**: Neural networks and meta-learning
 - **jupytext**: Notebook version control
+
+## Claude Code Plugin
+
+AgenticCRE is available as a **Claude Code Plugin** for interactive CRE design directly in your terminal.
+
+### Launch the Agent Locally
+
+```bash
+# Run Claude Code with the AgenticCRE plugin
+claude --plugin-dir /path/to/agenticCRE
+```
+
+Once launched, your skills will be available with the `agenticcre:` namespace:
+
+```bash
+# List available skills
+/help
+
+# Use specific skills
+/agenticcre:cre-design
+/agenticcre:decima-optimize
+/agenticcre:decima-predict
+```
+
+### Available Skills
+
+| Skill | Description |
+|-------|-------------|
+| `cre-design` | Natural language CRE design interface |
+| `decima-predict` | Predict activity across 304 zebrafish cell types |
+| `decima-optimize` | Directed evolution for cell-type specificity |
+| `decima-filter-tasks` | Filter tasks by cell type/timepoint |
+| `decima-list-celltypes` | Discover available cell types |
+| `sequence-analysis` | Motif scanning and TF analysis |
+| `sequence-validation` | Quality control for designed sequences |
+| `cre-pipeline` | Full automated multi-agent workflow |
+| `compute-setup` | SLURM/HPC setup guide |
+| `random-sequence` | Generate random DNA sequences |
+
+### Development Workflow
+
+1. Make changes to skill files in `skills/*/SKILL.md`
+2. Exit Claude Code (Ctrl+C)
+3. Restart with `claude --plugin-dir ...` to pick up changes
+
+### SLURM Execution
+
+**Automatic offloading:** The CLI automatically submits GPU tools to SLURM when running from login nodes. See the [Command Line Interface](#command-line-interface-cli) section above for details.
+
+**Manual SLURM scripts:** For direct job submission without the agent:
+
+```bash
+# Optimize a sequence for myotome specificity
+sbatch scripts/slurm_decima.sh --action optimize --target myotome --timepoint 16hpf
+
+# Predict activity for a sequence
+sbatch scripts/slurm_decima.sh --action predict --sequence "ATCGATCG..."
+
+# List available cell types
+sbatch scripts/slurm_decima.sh --action list-celltypes --timepoint 16hpf
+```
+
+**Generic tool runner:** For running any tool via SLURM:
+
+```bash
+# Create input JSON
+echo '{"target_celltype": "myotome", "timepoint": "16hpf"}' > input.json
+
+# Submit job
+sbatch --partition=gpu --gpus=1 --mem=32G --time=2:00:00 \
+    scripts/slurm_tool_runner.sh \
+    --tool decima_optimize \
+    --input input.json \
+    --output output.json
+```
+
+---
 
 ## Quick Start
 
@@ -303,6 +753,58 @@ All documentation is organized in the `docs/` directory:
 - `archive/` - Historical completion reports
 
 **See [docs/README.md](docs/README.md) for complete navigation and index.**
+
+---
+
+## Development Roadmap
+
+### Priority Follow-Up Tasks
+
+The following tasks were identified during the orchestration improvement implementation (Jan 2025):
+
+#### P0 - Urgent
+
+| Task | Description | Files |
+|------|-------------|-------|
+| **Integration test with Claude API** | Validate ReasoningParser works with real Claude output | `tests/integration_test_reasoning_with_api.py` |
+| **Fix ReasoningParser edge cases** | Handle formatting variations in Claude responses | `src/agenticcre/sdk/client.py` |
+
+#### P1 - High Priority
+
+| Task | Description | Files |
+|------|-------------|-------|
+| **Update example scripts** | Use new ToolCallHooks and ReasoningLogger | `scripts/eye_enhancer_24hpf_SDK_v1/` |
+| **Add reasoning format examples** | Improve few-shot learning in prompts | `src/agenticcre/sdk/prompts.py` |
+| **Validate tool schemas** | Ensure all 22 tools have correct Anthropic API schemas | `src/agenticcre/sdk/tools/` |
+| **End-to-end integration test** | Full workflow test with mocked tools | `tests/` |
+
+#### P2 - Medium Priority
+
+| Task | Description |
+|------|-------------|
+| Document ReasoningTrace output format | Guide for using audit trail files |
+| Add reasoning quality metrics | Auto-score completeness and clarity |
+| Test deviation detection | Verify on_deviation_detected hook fires correctly |
+| Update QUICK_START.md | Replace MetaAgent examples with AgenticCREClient |
+
+### Future Automation Ideas
+
+These automation opportunities were identified and validated (no duplicates with existing tools):
+
+| Type | Name | Description | Priority |
+|------|------|-------------|----------|
+| **Command** | `validate-reasoning` | Validate reasoning block format compliance | High |
+| **Skill** | `methods-summary-generator` | Generate publication-ready methods from traces | High |
+| **Agent** | `audit-trail-analyzer` | Analyze reasoning quality across sessions | High |
+| **Command** | `generate-reasoning-test` | Generate pytest cases for new reasoning features | Medium |
+| **Skill** | `session-log-archive` | Organize, index, and search session logs | Medium |
+
+**Implementation notes:**
+- `methods-summary-generator` should wrap existing `ReasoningTrace.generate_methods_summary()` method
+- `audit-trail-analyzer` consumes output from `ReasoningLogger` (file-based logs)
+- See `docs/design/ORCHESTRATION_IMPLEMENTATION.md` for full implementation details
+
+---
 
 ## Security
 

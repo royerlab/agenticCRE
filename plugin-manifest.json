@@ -1,0 +1,223 @@
+{
+  "name": "AgenticCRE",
+  "description": "AI-powered design of cell-type-specific cis-regulatory elements (CREs) using Decima deep learning models. Design enhancers and promoters with precise cell-type specificity for zebrafish developmental biology, supporting 304 cell types across multiple developmental timepoints.",
+  "version": "1.0.0",
+  "author": "CZ Biohub",
+  "repository": "https://github.com/czbiohub/agenticcre",
+  "license": "MIT",
+
+  "categories": ["science", "biology", "genomics", "regulatory-elements", "deep-learning"],
+  "keywords": [
+    "cre-design",
+    "enhancer-design",
+    "promoter-design",
+    "decima",
+    "zebrafish",
+    "cell-type-specificity",
+    "directed-evolution",
+    "regulatory-genomics",
+    "single-cell"
+  ],
+
+  "requirements": {
+    "python": ">=3.10",
+    "gpu": "required (A100/L40S recommended, 24GB+ VRAM)",
+    "slurm": "recommended (for HPC execution)",
+    "anthropic_api": "required (for cre-pipeline skill)"
+  },
+
+  "skills_count": 22,
+  "skill_categories": {
+    "design-tools": 5,
+    "gene-analysis": 2,
+    "optimization": 2,
+    "tf-analysis": 3,
+    "validation": 1,
+    "data-discovery": 2,
+    "analysis": 2,
+    "orchestration": 3,
+    "utilities": 1
+  },
+
+  "featured_skills": [
+    "cre-design",
+    "decima-optimize",
+    "promoter-pipeline",
+    "multi-init-optimize"
+  ],
+
+  "skills": {
+    "cre-design": {
+      "path": "skills/cre-design/SKILL.md",
+      "category": "design-tools",
+      "tags": ["design", "enhancer", "promoter", "cell-type", "natural-language"],
+      "compute": "slurm|local",
+      "description": "Natural language interface for designing cell-type-specific regulatory elements"
+    },
+    "decima-predict": {
+      "path": "skills/decima-predict/SKILL.md",
+      "category": "design-tools",
+      "tags": ["prediction", "activity", "cell-type"],
+      "compute": "slurm|local",
+      "description": "Predict regulatory activity across 304 zebrafish cell types"
+    },
+    "decima-optimize": {
+      "path": "skills/decima-optimize/SKILL.md",
+      "category": "design-tools",
+      "tags": ["optimization", "directed-evolution", "ism"],
+      "compute": "slurm|local",
+      "description": "Optimize DNA sequences for cell-type specificity using directed evolution"
+    },
+    "decima-filter-tasks": {
+      "path": "skills/decima-filter-tasks/SKILL.md",
+      "category": "design-tools",
+      "tags": ["filtering", "cell-type", "timepoint"],
+      "compute": "local",
+      "description": "Filter prediction tasks by cell type and developmental timepoint"
+    },
+    "decima-list-celltypes": {
+      "path": "skills/decima-list-celltypes/SKILL.md",
+      "category": "design-tools",
+      "tags": ["discovery", "cell-type", "timepoint"],
+      "compute": "local",
+      "description": "List available cell types at developmental timepoints"
+    },
+    "sequence-analysis": {
+      "path": "skills/sequence-analysis/SKILL.md",
+      "category": "analysis",
+      "tags": ["motif", "tf-binding", "jaspar", "interpretation"],
+      "compute": "local",
+      "description": "Analyze designed sequences for TF binding motifs"
+    },
+    "sequence-validation": {
+      "path": "skills/sequence-validation/SKILL.md",
+      "category": "analysis",
+      "tags": ["qc", "validation", "off-target", "quality"],
+      "compute": "slurm|local",
+      "description": "Quality control for designed regulatory sequences"
+    },
+    "cre-pipeline": {
+      "path": "skills/cre-pipeline/SKILL.md",
+      "category": "orchestration",
+      "tags": ["pipeline", "automated", "full-workflow", "multi-agent"],
+      "compute": "slurm|local",
+      "description": "Full automated CRE design workflow with multi-agent orchestration"
+    },
+    "compute-setup": {
+      "path": "skills/compute-setup/SKILL.md",
+      "category": "orchestration",
+      "tags": ["setup", "slurm", "hpc", "configuration"],
+      "compute": "local",
+      "description": "Setup guide for SLURM/HPC compute environments"
+    },
+    "random-sequence": {
+      "path": "skills/random-sequence/SKILL.md",
+      "category": "utilities",
+      "tags": ["utility", "sequence-generation", "baseline"],
+      "compute": "local",
+      "description": "Generate random DNA sequences with balanced nucleotide distribution"
+    },
+    "de-analysis": {
+      "path": "skills/de-analysis/SKILL.md",
+      "category": "gene-analysis",
+      "tags": ["differential-expression", "marker-genes", "atlas"],
+      "compute": "local",
+      "description": "Compute differentially expressed genes for a target cell type"
+    },
+    "promoter-extract": {
+      "path": "skills/promoter-extract/SKILL.md",
+      "category": "gene-analysis",
+      "tags": ["promoter", "tss", "genome", "sequence-extraction"],
+      "compute": "local",
+      "description": "Extract proximal promoter sequences for genes from genome"
+    },
+    "similarity-optimize": {
+      "path": "skills/similarity-optimize/SKILL.md",
+      "category": "optimization",
+      "tags": ["ism", "similarity-weighted", "hierarchy", "specificity"],
+      "compute": "slurm|local",
+      "description": "ISM optimization with cell-type similarity-weighted loss function"
+    },
+    "multi-init-optimize": {
+      "path": "skills/multi-init-optimize/SKILL.md",
+      "category": "optimization",
+      "tags": ["parallel", "multi-start", "ensemble", "ranking"],
+      "compute": "slurm|local",
+      "description": "Run ISM optimization from multiple starting sequences in parallel"
+    },
+    "jaspar-scan": {
+      "path": "skills/jaspar-scan/SKILL.md",
+      "category": "tf-analysis",
+      "tags": ["motif", "jaspar", "tf-binding", "pwm"],
+      "compute": "local",
+      "description": "Scan sequences for TF binding motifs using JASPAR database"
+    },
+    "tfmodisco-discover": {
+      "path": "skills/tfmodisco-discover/SKILL.md",
+      "category": "tf-analysis",
+      "tags": ["de-novo", "motif-discovery", "ism-scores", "patterns"],
+      "compute": "local",
+      "description": "De novo motif discovery from ISM importance scores"
+    },
+    "motif-validate": {
+      "path": "skills/motif-validate/SKILL.md",
+      "category": "tf-analysis",
+      "tags": ["validation", "zfin", "markers", "cross-reference"],
+      "compute": "local",
+      "description": "Cross-reference TF motifs with known cell-type markers"
+    },
+    "polygraph-score": {
+      "path": "skills/polygraph-score/SKILL.md",
+      "category": "validation",
+      "tags": ["naturalness", "embedding", "quality-control", "synthetic"],
+      "compute": "local",
+      "description": "Score sequence naturalness by comparing to natural promoter embeddings"
+    },
+    "atlas-search": {
+      "path": "skills/atlas-search/SKILL.md",
+      "category": "data-discovery",
+      "tags": ["atlas", "single-cell", "discovery", "zebrahub"],
+      "compute": "local",
+      "description": "Search for available single-cell atlases by species and timepoint"
+    },
+    "atac-peaks": {
+      "path": "skills/atac-peaks/SKILL.md",
+      "category": "data-discovery",
+      "tags": ["atac-seq", "chromatin", "accessibility", "peaks"],
+      "compute": "local",
+      "description": "Analyze chromatin accessibility peaks near gene TSS"
+    },
+    "promoter-pipeline": {
+      "path": "skills/promoter-pipeline/SKILL.md",
+      "category": "orchestration",
+      "tags": ["pipeline", "end-to-end", "automated", "full-workflow"],
+      "compute": "slurm|local",
+      "description": "Full end-to-end promoter design workflow from atlas to validated sequences"
+    }
+  },
+
+  "compute": {
+    "slurm": {
+      "partition": "gpu",
+      "default_gpus": 1,
+      "default_time": "2:00:00",
+      "default_memory": "32G",
+      "modules": ["cuda/12.1", "python/3.11"]
+    },
+    "local": {
+      "device": "cuda",
+      "fallback_device": "cpu"
+    }
+  },
+
+  "environment": {
+    "DECIMA_CHECKPOINT_DIR": {
+      "description": "Path to Decima model checkpoint directory",
+      "required": true
+    },
+    "ANTHROPIC_API_KEY": {
+      "description": "Anthropic API key for cre-pipeline skill",
+      "required_for": ["cre-pipeline"]
+    }
+  }
+}

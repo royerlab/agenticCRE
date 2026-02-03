@@ -15,8 +15,9 @@ Start here if you want to use AgenticCRE:
 - **[SEQUENCE_EVALUATION_GUIDE.md](guides/SEQUENCE_EVALUATION_GUIDE.md)** - TF motif scanning and biological interpretation
 
 ### 🎨 [design/](design/) - Design & Planning
-Advanced reward function design and optimization strategies:
+Advanced reward function design, optimization strategies, and agent architecture:
 
+- **[AGENT_ARCHITECTURE.md](design/AGENT_ARCHITECTURE.md)** - ⭐ **NEW** Agent architecture: guided workflow vs true agentic behavior, turn-based loop explained
 - **[REWARD_FUNCTION_DESIGN_DEEP_DIVE.md](design/REWARD_FUNCTION_DESIGN_DEEP_DIVE.md)** - Comprehensive exploration of reward function strategies (threshold-based, hierarchical, similarity-weighted)
 - **[LOSS_FUNCTIONS.md](design/LOSS_FUNCTIONS.md)** - Overview of implemented loss functions (SimpleLoss, SimilarityWeightedLoss)
 - **[TIERED_OPTIMIZATION_STRATEGY.md](design/TIERED_OPTIMIZATION_STRATEGY.md)** - Two-stage optimization leveraging developmental hierarchy
@@ -74,9 +75,17 @@ Completed implementation reports and historical documentation:
 3. Code examples: `../examples/tissue_grouping_reward_functions.py`
 
 ### I want to understand the system architecture
-1. High-level overview: **[technical/ARCHITECTURE.md](technical/ARCHITECTURE.md)**
-2. Design decisions: **[technical/core_architecture_design.md](technical/core_architecture_design.md)**
-3. Implementation history: **[archive/priority3_completion.md](archive/priority3_completion.md)** and **[archive/priority3.5_completion.md](archive/priority3.5_completion.md)**
+1. **Agent architecture**: **[design/AGENT_ARCHITECTURE.md](design/AGENT_ARCHITECTURE.md)** - Guided workflow vs true agent, turn-based loop
+2. High-level overview: **[technical/ARCHITECTURE.md](technical/ARCHITECTURE.md)**
+3. Design decisions: **[technical/core_architecture_design.md](technical/core_architecture_design.md)**
+4. Implementation history: **[archive/priority3_completion.md](archive/priority3_completion.md)** and **[archive/priority3.5_completion.md](archive/priority3.5_completion.md)**
+
+### I want to understand guided workflow vs true agent
+1. **Start here**: **[design/AGENT_ARCHITECTURE.md](design/AGENT_ARCHITECTURE.md)** - Complete explanation with examples
+2. Example scripts:
+   - Guided Workflow: `scripts/eye_enhancer_24hpf_SDK_v4/`
+   - True Agent: `scripts/eye_enhancer_24hpf_SDK_v5/`
+3. Diagnosis example: `results/eye_enhancer_24hpf_SDK_v4/summary_diagnosis.md`
 
 ### I want to see experimental results
 1. Current experiments: **[development/EXPERIMENT_LOG.md](development/EXPERIMENT_LOG.md)**

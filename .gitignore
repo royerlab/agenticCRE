@@ -3,6 +3,18 @@ ignore/
 output/
 cache/
 results/
+figures/
+logs/
+prediction/
+
+# Agent test generated files
+agent_test/figures/
+agent_test/logs/
+agent_test/slurm_logs/
+
+# SLURM job reports
+reports/*.err
+reports/*.out
 
 # Data directories (may contain sensitive info)
 data/raw/

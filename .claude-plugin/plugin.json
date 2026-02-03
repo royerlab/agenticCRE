@@ -1,0 +1,8 @@
+{
+  "name": "agenticcre",
+  "description": "AI-powered design of cell-type-specific cis-regulatory elements using Decima deep learning models",
+  "version": "1.0.0",
+  "author": {
+    "name": "CZ Biohub"
+  }
+}

@@ -4,7 +4,7 @@
 # Used by MetaAgent for task planning and tool selection.
 
 # Model configuration
-reasoning_model: "claude-sonnet-4"  # Model for task decomposition and planning
+reasoning_model: "claude-opus-4.5"  # Model for task decomposition and planning (this needs to be updated when new models come out)
 temperature: 0.7  # Temperature for creative planning (0.0-1.0)
 
 # Organism-specific settings
@@ -27,7 +27,7 @@ organisms:
 
   mouse:
     genome: "GRCm39"
-    atlas: "Tabula Muris"
+    atlas: "Tabula Muris Senis"
     default_tools:
       - "GReLUTools"
       - "AtlasAgent"
