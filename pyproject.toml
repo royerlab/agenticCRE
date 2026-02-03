@@ -42,6 +42,9 @@ dependencies = [
     "h5py>=3.7",
     "tqdm>=4.65",
     "pyyaml>=6.0",
+    # CLI dependencies
+    "rich>=13.0.0",
+    "typer>=0.9.0",
 ]
 
 
@@ -66,7 +69,7 @@ build = [
 
 
 [project.scripts]
-# agenticcre-cli = "agenticcre.cli:main"  # To be implemented
+agenticcre = "agenticcre.cli.main:cli"
 
 
 [project.urls]
@@ -77,10 +80,11 @@ repository = "https://github.com/czbiohub/agenticcre"
 
 [tool.setuptools]
 # explicitly specify the package name
-packages = ["agenticcre"]
-
-# allow use of __file__ to load data files included in the package
+package-dir = { "" = "src" }
 zip-safe = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 
 [tool.black]
