@@ -1,32 +1,39 @@
-# Worktree: loss-functions
+# Worktree: reasoning-improve
 
 ## Focus
-Design objectives and loss function development
+Refactoring TaskPlanner prompts for better chain-of-thought reasoning
 
 ## Key Files (ONLY modify these)
-- `src/agenticcre/design/simple_loss.py`
-- `src/agenticcre/design/similarity_weighted_loss.py`
-- `src/agenticcre/design/zebrafish_loss.py`
-- New: Multi-objective loss functions, temporal dynamics
+- `src/agenticcre/planning/task_planner.py` - **Primary focus** - Goal parsing and task decomposition prompts
+- `src/agenticcre/agents/base_agent.py` - Agent reasoning prompts (secondary)
+- `src/agenticcre/agents/meta_agent.py` - Orchestration prompts (secondary)
 
-## Goals
-- Experiment with different similarity weighting schemes (power functions)
-- Develop multi-tissue targeting objectives
-- Add temporal dynamics loss components
-- Implement smoothness penalties for biological plausibility
+## Current Goals
+1. **Refactor goal parsing prompt** (lines 169-196 in task_planner.py)
+   - Improve extraction accuracy for target_celltype, timepoint, offtargets
+   - Add domain-specific hints for zebrafish development stages
+   - Handle ambiguous inputs more gracefully
+
+2. **Refactor task decomposition prompt** (lines 259-301)
+   - Remove hard-coded subtask sequences
+   - Add tool capability descriptions to enable dynamic selection
+   - Improve reasoning trace quality
+
+3. **Refactor replanning prompt** (lines 338-427)
+   - Better failure analysis
+   - More creative alternative strategies
 
 ## Out of Scope (modify in other worktrees)
-- `src/agenticcre/planning/`, `src/agenticcre/agents/` → use **reasoning-improve** worktree
-- `src/agenticcre/tools/`, `src/agenticcre/sdk/tools/` → use **tools-expand** worktree
+- `src/agenticcre/tools/` → use **tools-expand** worktree
 - `tests/` → use **test-agent** worktree
+- `src/agenticcre/design/` → use **loss-functions** worktree
 - `src/agenticcre/data/`, `src/agenticcre/similarity/` → use **data-pipeline** worktree
 - `scripts/analyze_*`, `scripts/plot_*`, `reports/` → use **evaluation-analysis** worktree
 
 ## Development Notes
-- Loss function changes directly affect design outcomes
-- Requires careful validation against biological expectations
-- Isolating this allows A/B testing of approaches
-- Consider testing with `results/agent-test-V*/` outputs
+- Pattern matching in `select_agent_for_task()` is order-sensitive - check validation patterns before design patterns
+- ReasoningParser uses regex to extract `[REASONING]`, `[TOOL SELECTION]`, `[EXPECTED]`, `[DEVIATION]` blocks
+- Prompt changes affect all task execution - requires careful A/B testing against known-good outputs
 
 ## Merge Strategy
 This worktree can be merged to main independently. No dependencies on other worktrees.
