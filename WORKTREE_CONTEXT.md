@@ -1,32 +1,33 @@
-# Worktree: loss-functions
+# Worktree: tools-expand
 
 ## Focus
-Design objectives and loss function development
+Adding new tools, models, and skills to the toolkit
 
 ## Key Files (ONLY modify these)
-- `src/agenticcre/design/simple_loss.py`
-- `src/agenticcre/design/similarity_weighted_loss.py`
-- `src/agenticcre/design/zebrafish_loss.py`
-- New: Multi-objective loss functions, temporal dynamics
+- `src/agenticcre/tools/` - New tool implementations
+- `src/agenticcre/tools/tool_discovery.py` - Registry expansion
+- `src/agenticcre/sdk/tools/` - SDK tool wrappers
+- `src/agenticcre/skills/` - Claude Code slash commands
 
-## Goals
-- Experiment with different similarity weighting schemes (power functions)
-- Develop multi-tissue targeting objectives
-- Add temporal dynamics loss components
-- Implement smoothness penalties for biological plausibility
+## Candidates for New Tools
+- Motif detection (TF-MoDISco, FIMO integration)
+- Model checkpoint management (Decima, gReLU variants)
+- Sequence analysis tools (GC content, repeat detection)
+- Database integrations (ENCODE, Ensembl)
+- Validation tools (structure prediction, thermodynamics)
 
 ## Out of Scope (modify in other worktrees)
 - `src/agenticcre/planning/`, `src/agenticcre/agents/` → use **reasoning-improve** worktree
-- `src/agenticcre/tools/`, `src/agenticcre/sdk/tools/` → use **tools-expand** worktree
 - `tests/` → use **test-agent** worktree
+- `src/agenticcre/design/` → use **loss-functions** worktree
 - `src/agenticcre/data/`, `src/agenticcre/similarity/` → use **data-pipeline** worktree
 - `scripts/analyze_*`, `scripts/plot_*`, `reports/` → use **evaluation-analysis** worktree
 
 ## Development Notes
-- Loss function changes directly affect design outcomes
-- Requires careful validation against biological expectations
-- Isolating this allows A/B testing of approaches
-- Consider testing with `results/agent-test-V*/` outputs
+- Tool additions are additive and testable in isolation
+- Low coupling with reasoning changes
+- Register new tools in `tool_discovery.py` for agent discovery
+- Follow existing tool patterns for consistency
 
 ## Merge Strategy
 This worktree can be merged to main independently. No dependencies on other worktrees.
