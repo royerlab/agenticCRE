@@ -691,6 +691,173 @@ Provides sequence design tools. Agents select among:
 - **Similarity**: Data-driven metric for cell-type regulatory relationships
 - **Design**: Sequence optimization guided by learned biological priors
 
+---
+
+## Loss Functions
+
+AgenticCRE provides several loss functions for optimizing regulatory sequences. All loss functions follow the pattern: **higher scores = better sequences**.
+
+### Available Loss Functions
+
+| Class | Description | Use Case |
+|-------|-------------|----------|
+| `SimpleLoss` | Basic target vs off-target | Single cell type targeting |
+| `SimilarityWeightedLoss` | Similarity-based off-target weighting | Penalize dissimilar tissues more |
+| `MultiTissueLoss` | Multi-tissue targeting with weights | Pan-tissue expression (e.g., all muscle) |
+
+### MultiTissueLoss
+
+The `MultiTissueLoss` class enables targeting **multiple tissue groups** with configurable weights. This is useful for designing CREs that are active across related tissues (e.g., pan-muscle expression in both skeletal and cardiac muscle).
+
+#### Basic Usage
+
+```python
+from agenticcre.design import MultiTissueLoss
+
+# Target skeletal muscle (weight=1.0) and cardiac (weight=0.5) at 16hpf
+loss = MultiTissueLoss(
+    target_tissues={"skeletal_muscle": 1.0, "cardiac": 0.5},
+    timepoint_filter="16hpf",
+)
+
+# Evaluate a sequence
+predictions = model.predict(sequence)  # Shape: (304,)
+score = loss(predictions)  # Higher is better
+```
+
+#### Off-Target Modes
+
+`MultiTissueLoss` supports three modes for handling off-target tissues:
+
+```python
+# Mode 1: "all_other" (default) - All non-target tissues penalized equally
+loss = MultiTissueLoss(
+    target_tissues={"skeletal_muscle": 1.0},
+    offtarget_mode="all_other",
+)
+
+# Mode 2: "explicit" - Only specified tissues penalized
+loss = MultiTissueLoss(
+    target_tissues={"skeletal_muscle": 1.0},
+    offtarget_tissues={"neural": 2.0, "blood_hematopoietic": 1.5},
+    offtarget_mode="explicit",
+)
+
+# Mode 3: "similarity_weighted" - Penalty based on celltype dissimilarity
+loss = MultiTissueLoss(
+    target_tissues={"skeletal_muscle": 1.0},
+    offtarget_mode="similarity_weighted",
+    similarity_power=2.0,  # Higher = more aggressive weighting
+)
+```
+
+#### Timepoint Filtering
+
+Filter tasks by developmental stage:
+
+```python
+# Single timepoint
+loss = MultiTissueLoss(
+    target_tissues={"skeletal_muscle": 1.0},
+    timepoint_filter="16hpf",
+)
+
+# Multiple timepoints
+loss = MultiTissueLoss(
+    target_tissues={"skeletal_muscle": 1.0},
+    timepoint_filter=["14hpf", "16hpf", "19hpf"],
+)
+```
+
+#### Per-Tissue Specificity Analysis
+
+Evaluate how specific a sequence is to each tissue:
+
+```python
+# Compute specificity scores (sum to 1.0)
+specificities = loss.compute_tissue_specificities(predictions)
+# {'skeletal_muscle': 0.45, 'cardiac': 0.12, 'neural': 0.08, ...}
+
+# Print detailed summary
+loss.summary(top_k=10)
+```
+
+#### Available Tissue Groups
+
+The 14 validated tissue groups from `data/celltype_tissue_groups_refined.json`:
+
+| Tissue Group | Example Celltypes |
+|--------------|-------------------|
+| `neural` | brain, neuron, spinal cord, retina |
+| `neural_crest_derivatives` | melanocyte, pigment cell, cranial cartilage |
+| `epidermis` | epidermal cell, periderm, ionocyte |
+| `skeletal_muscle` | myotome, somite, adaxial cell, muscle pioneer |
+| `cardiac` | heart, cardiac muscle cell, primitive heart tube |
+| `blood_hematopoietic` | blood cell, macrophage, neutrophil |
+| `vascular_endothelial` | artery, blood vasculature |
+| `kidney_renal` | pronephros, kidney cell, renal glomerulus |
+| `appendicular_mesenchyme` | fin, pectoral fin, mesenchymal cell |
+| `endoderm_gut` | gut, liver, intestine, pharyngeal arch |
+| `sensory` | otic vesicle, olfactory bulb, neuromast, lens |
+| `germline` | primordial germ cell |
+| `notochord` | notochord |
+| `lateral_mesoderm` | lateral plate mesoderm |
+
+#### Mathematical Formulation
+
+```
+score = weighted_target_mean - λ × weighted_offtarget_mean
+
+weighted_target_mean = Σ(w_tissue[i] × tissue_mean[i]) / Σ(w_tissue[i])
+tissue_mean[i] = mean(predictions[tasks_in_tissue_i])
+```
+
+### SimpleLoss
+
+Basic loss function for single cell type targeting:
+
+```python
+from agenticcre.design import SimpleLoss, create_task_loss
+
+# Using indices directly
+loss = SimpleLoss(
+    target_task_indices=[72],      # myotome_16hpf
+    offtarget_task_indices=[61, 67],  # brain, heart
+    lambda_offtarget=0.5,
+)
+
+# Using task names (convenience function)
+loss = create_task_loss(
+    target_task_names=["muscle"],
+    offtarget_task_names=["neuron", "blood"],
+    task_name_to_idx=task_mapping,
+)
+```
+
+### SimilarityWeightedLoss
+
+Weights off-target penalties by celltype similarity:
+
+```python
+from agenticcre.design import SimilarityWeightedLoss, load_similarity_data
+
+# Load precomputed similarity data
+similarity_matrix, task_to_celltype = load_similarity_data()
+
+# Create loss with similarity weighting
+loss = SimilarityWeightedLoss(
+    target_task_indices=[72],
+    offtarget_task_indices=list(range(304)),
+    similarity_matrix=similarity_matrix,
+    task_to_celltype=task_to_celltype,
+    similarity_power=2.0,  # Quadratic weighting
+)
+```
+
+See [docs/design/LOSS_FUNCTIONS.md](docs/design/LOSS_FUNCTIONS.md) for detailed documentation.
+
+---
+
 ## Implementation Phases
 
 ### Phase 1: Foundation (Months 1-2) ← Current Focus
