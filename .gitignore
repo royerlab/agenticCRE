@@ -162,3 +162,6 @@ reports/
 
 # Temporary PR message file
 PR_MESSAGE.md
+
+# Worktree-specific context (local to each worktree directory)
+WORKTREE_CONTEXT.md
