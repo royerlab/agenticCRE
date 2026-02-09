@@ -1,0 +1,38 @@
+{
+  "motifs": [
+    {
+      "motif_id": "MA0002.2",
+      "motif_name": "RUNX1",
+      "tf_name": "RUNX1",
+      "position": 45,
+      "strand": "+",
+      "score": 12.5,
+      "p_value": 0.00001,
+      "matched_sequence": "TGTGGT"
+    },
+    {
+      "motif_id": "MA0079.4",
+      "motif_name": "SP1",
+      "tf_name": "SP1",
+      "position": 78,
+      "strand": "+",
+      "score": 10.2,
+      "p_value": 0.0001,
+      "matched_sequence": "GGGCGG"
+    },
+    {
+      "motif_id": "MA0139.1",
+      "motif_name": "CTCF",
+      "tf_name": "CTCF",
+      "position": 120,
+      "strand": "-",
+      "score": 8.5,
+      "p_value": 0.001,
+      "matched_sequence": "CCGCGNGGNGGCAG"
+    }
+  ],
+  "n_motifs": 3,
+  "sequence_length": 200,
+  "threshold_pvalue": 0.001,
+  "database": "JASPAR2022_CORE_vertebrates"
+}

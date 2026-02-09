@@ -1,0 +1,15 @@
+{
+  "target_tasks": [15, 42, 78, 156, 203],
+  "background_tasks": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20],
+  "target_count": 5,
+  "background_count": 299,
+  "target_celltype": "myotome",
+  "timepoint": "16hpf",
+  "target_names": [
+    "myotome_16hpf_rep1",
+    "myotome_16hpf_rep2",
+    "myotome_16hpf_rep3",
+    "myotome_16hpf_rep4",
+    "myotome_16hpf_rep5"
+  ]
+}
