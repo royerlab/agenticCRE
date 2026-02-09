@@ -1,0 +1,20 @@
+{
+  "sequence": "ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG",
+  "initial_activity": 0.15,
+  "final_activity": 0.52,
+  "target_celltype": "myotome",
+  "species": "zebrafish",
+  "activities": {
+    "myotome": 0.52,
+    "neural_crest": 0.12,
+    "heart": 0.08,
+    "brain": 0.15,
+    "notochord": 0.10
+  },
+  "motifs": [
+    {"tf_name": "MYOD1", "score": 12.5, "start": 50, "end": 62},
+    {"tf_name": "MYOG", "score": 10.2, "start": 100, "end": 115},
+    {"tf_name": "MEF2A", "score": 8.7, "start": 150, "end": 165},
+    {"tf_name": "SOX10", "score": 5.2, "start": 180, "end": 195}
+  ]
+}
