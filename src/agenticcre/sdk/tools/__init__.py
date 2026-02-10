@@ -55,6 +55,14 @@ from agenticcre.sdk.tools.motif_tools import (
     MOTIF_TOOL_SCHEMAS,
 )
 
+# Import Ledidi tools (gradient-based sequence editing)
+from agenticcre.sdk.tools.ledidi_tools import (
+    ledidi_edit,
+    ledidi_optimize,
+    ledidi_compare_to_ism,
+    LEDIDI_TOOL_SCHEMAS,
+)
+
 __all__ = [
     # Registry functions
     "get_all_tool_schemas",
@@ -75,6 +83,11 @@ __all__ = [
     "motif_scan",
     "motif_interpret",
     "MOTIF_TOOL_SCHEMAS",
+    # Ledidi tools (gradient-based)
+    "ledidi_edit",
+    "ledidi_optimize",
+    "ledidi_compare_to_ism",
+    "LEDIDI_TOOL_SCHEMAS",
 ]
 
 # Version
