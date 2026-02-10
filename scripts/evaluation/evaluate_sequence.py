@@ -41,9 +41,11 @@ os.environ['GENOMEPY_CONFIG_DIR'] = os.path.join(_temp_dir, f"{_cache_id}_config
 # Unset conflicting cache variables
 if 'XDG_CACHE_HOME' in os.environ:
     del os.environ['XDG_CACHE_HOME']
-print("GENOMEPY_CACHE_DIR: ", os.environ['GENOMEPY_CACHE_DIR'])
-print("GENOMEPY_CONFIG_DIR: ", os.environ['GENOMEPY_CONFIG_DIR'])
-print("XDG_CACHE_HOME: ", os.environ['XDG_CACHE_HOME'])
+# Debug prints (only show if running as script, not when imported)
+if __name__ == '__main__':
+    print("GENOMEPY_CACHE_DIR: ", os.environ.get('GENOMEPY_CACHE_DIR', 'not set'))
+    print("GENOMEPY_CONFIG_DIR: ", os.environ.get('GENOMEPY_CONFIG_DIR', 'not set'))
+    print("XDG_CACHE_HOME: ", os.environ.get('XDG_CACHE_HOME', 'unset'))
 
 # ==============================================================================
 # Now safe to import other modules
@@ -254,19 +256,15 @@ def annotate_motifs_with_pathways(
     celltype: Optional[str] = None,
     timepoint: Optional[str] = None,
     use_zfin: bool = True,
-    use_fishenrichr: bool = False
+    use_fishenrichr: bool = True
 ) -> pd.DataFrame:
     """
     Annotate TF motifs with biological pathways from ZFIN and/or FishEnrichR.
 
-    NOTE: This is a placeholder function for future implementation.
-    Currently returns motifs_df with empty pathway columns.
-
-    Future implementation will:
-    1. Query ZFIN database for TF → pathway mappings
-    2. Use FishEnrichR API for enrichment analysis
-    3. Annotate with developmental stage relevance
-    4. Add celltype-specific pathway information
+    This function:
+    1. Queries FishEnrichR API for pathway enrichment analysis
+    2. Cross-references with KNOWN_MARKERS database for celltype relevance
+    3. Categorizes pathways into broad biological categories
 
     Parameters
     ----------
@@ -277,32 +275,262 @@ def annotate_motifs_with_pathways(
     timepoint : str, optional
         Developmental timepoint (e.g., '16hpf')
     use_zfin : bool, default True
-        Query ZFIN database
-    use_fishenrichr : bool, default False
-        Use FishEnrichR API
+        Use KNOWN_MARKERS database (curated from ZFIN)
+    use_fishenrichr : bool, default True
+        Use FishEnrichR API for pathway enrichment
 
     Returns
     -------
     pd.DataFrame
         motifs_df with additional columns:
-        - pathways: List of associated biological pathways
+        - pathways: Comma-separated list of enriched pathways
         - pathway_categories: Broad categories (e.g., 'Development', 'Signaling')
         - celltype_relevance: Relevance score for target celltype (0-1)
-        - references: ZFIN references
+        - references: Source of information
     """
+    # Import utilities
+    try:
+        # Add utils directory to path
+        utils_path = Path(__file__).parent.parent / "utils"
+        if str(utils_path) not in sys.path:
+            sys.path.insert(0, str(utils_path))
+        from FishEnrichR import FishEnrichR
+    except ImportError as e:
+        print(f"Warning: Could not import FishEnrichR: {e}")
+        use_fishenrichr = False
+
+    # Import KNOWN_MARKERS from motif_validate_tools
+    try:
+        from agenticcre.sdk.tools.motif_validate_tools import KNOWN_MARKERS, _normalize_tf_name
+    except ImportError:
+        # Fallback: define locally if import fails
+        print("Warning: Could not import KNOWN_MARKERS, using minimal fallback")
+        KNOWN_MARKERS = {}
+        def _normalize_tf_name(tf_name: str) -> str:
+            return tf_name.lower()
 
     print("\n" + "="*70)
-    print("PATHWAY ANNOTATION (Placeholder)")
+    print("PATHWAY ANNOTATION")
     print("="*70)
-    print("⚠ This function is not yet implemented.")
-    print("  Will integrate ZFIN and FishEnrichR in future versions.")
-    print("  For now, returning motifs without pathway annotations.\n")
 
-    # Add placeholder columns
+    # Initialize output columns
+    motifs_df = motifs_df.copy()
     motifs_df['pathways'] = ''
     motifs_df['pathway_categories'] = ''
-    motifs_df['celltype_relevance'] = np.nan
+    motifs_df['celltype_relevance'] = 0.0
     motifs_df['references'] = ''
+
+    if len(motifs_df) == 0:
+        print("  No motifs to annotate")
+        return motifs_df
+
+    # Get unique TF names for enrichment analysis
+    unique_tfs = motifs_df['motif_name'].unique().tolist()
+    print(f"  Annotating {len(unique_tfs)} unique TFs...")
+
+    # ========================================================================
+    # Step 1: FishEnrichR pathway enrichment
+    # ========================================================================
+    tf_pathways = {}  # TF name -> list of pathways
+    tf_categories = {}  # TF name -> set of categories
+    enrichment_references = []
+
+    if use_fishenrichr and len(unique_tfs) >= 2:
+        print("\n  Running FishEnrichR enrichment analysis...")
+        try:
+            enrichr = FishEnrichR()
+
+            # Submit gene list
+            result = enrichr.analyze_genes(unique_tfs, description="TF motifs from CRE")
+            user_list_id = result.get('userListId')
+
+            if user_list_id:
+                # Query multiple gene set libraries
+                libraries = [
+                    'GO_Biological_Process_2018',
+                    'KEGG_2019',
+                    'WikiPathways_2019',
+                ]
+
+                # Pathway category mapping
+                category_keywords = {
+                    'Development': ['development', 'differentiation', 'morphogenesis',
+                                   'embryo', 'pattern', 'cell fate', 'specification'],
+                    'Signaling': ['signal', 'pathway', 'receptor', 'kinase', 'cascade',
+                                 'Wnt', 'Notch', 'BMP', 'TGF', 'FGF', 'Hedgehog'],
+                    'Transcription': ['transcription', 'gene expression', 'chromatin',
+                                     'RNA', 'promoter', 'enhancer'],
+                    'Cell Cycle': ['cell cycle', 'mitosis', 'proliferation', 'division'],
+                    'Metabolism': ['metabol', 'biosynthesis', 'catabolism', 'glycolysis'],
+                    'Immune': ['immune', 'inflammatory', 'cytokine', 'defense'],
+                    'Apoptosis': ['apoptosis', 'death', 'survival'],
+                }
+
+                all_pathways = []
+                for library in libraries:
+                    try:
+                        enrichment = enrichr.get_enrichment(user_list_id, library)
+                        # FishEnrichR returns dict with library name as key
+                        if library in enrichment:
+                            for term_data in enrichment[library][:20]:  # Top 20 terms
+                                # term_data format: [rank, term, pval, zscore, combined, genes, adj_pval, ...]
+                                if len(term_data) >= 6:
+                                    term_name = term_data[1]
+                                    pval = term_data[2]
+                                    genes = term_data[5]  # List of genes in this term
+
+                                    if pval < 0.05:  # Significant enrichment
+                                        all_pathways.append({
+                                            'term': term_name,
+                                            'pval': pval,
+                                            'genes': genes if isinstance(genes, list) else [genes],
+                                            'library': library
+                                        })
+
+                                        # Assign pathways to TFs
+                                        gene_list = genes if isinstance(genes, list) else [genes]
+                                        for gene in gene_list:
+                                            gene_normalized = gene.upper()
+                                            for tf in unique_tfs:
+                                                if tf.upper() in gene_normalized or gene_normalized in tf.upper():
+                                                    if tf not in tf_pathways:
+                                                        tf_pathways[tf] = []
+                                                    tf_pathways[tf].append(term_name)
+
+                                                    # Categorize
+                                                    if tf not in tf_categories:
+                                                        tf_categories[tf] = set()
+                                                    for cat, keywords in category_keywords.items():
+                                                        if any(kw.lower() in term_name.lower() for kw in keywords):
+                                                            tf_categories[tf].add(cat)
+
+                    except Exception as e:
+                        print(f"    Warning: Failed to query {library}: {e}")
+
+                if all_pathways:
+                    enrichment_references.append(f"FishEnrichR ({len(all_pathways)} terms)")
+                    print(f"    Found {len(all_pathways)} enriched pathways across {len(libraries)} libraries")
+                else:
+                    print("    No significantly enriched pathways found")
+
+        except Exception as e:
+            print(f"    FishEnrichR API error: {e}")
+            print("    Continuing with KNOWN_MARKERS database only...")
+
+    elif use_fishenrichr and len(unique_tfs) < 2:
+        print("  Skipping FishEnrichR (need at least 2 genes for enrichment)")
+
+    # ========================================================================
+    # Step 2: KNOWN_MARKERS database for celltype relevance
+    # ========================================================================
+    celltype_markers = set()
+    celltype_families = set()
+
+    if use_zfin and celltype and KNOWN_MARKERS:
+        print(f"\n  Checking KNOWN_MARKERS database for '{celltype}'...")
+        celltype_lower = celltype.lower().replace('_', ' ')
+
+        # Get zebrafish markers
+        zf_markers = KNOWN_MARKERS.get('zebrafish', {})
+
+        # Try exact match and partial match
+        matched_celltype = None
+        for ct in zf_markers.keys():
+            if celltype_lower == ct.lower() or celltype_lower in ct.lower() or ct.lower() in celltype_lower:
+                matched_celltype = ct
+                break
+
+        if matched_celltype:
+            marker_info = zf_markers[matched_celltype]
+            celltype_markers = set(_normalize_tf_name(m) for m in marker_info.get('markers', []))
+            celltype_families = set(marker_info.get('tf_families', []))
+            evidence = marker_info.get('evidence', 'KNOWN_MARKERS database')
+            enrichment_references.append(evidence)
+            print(f"    Found {len(celltype_markers)} known markers for '{matched_celltype}'")
+            print(f"    Expected TF families: {', '.join(celltype_families)}")
+        else:
+            print(f"    Warning: '{celltype}' not found in KNOWN_MARKERS database")
+            print(f"    Available celltypes: {list(zf_markers.keys())}")
+
+    # ========================================================================
+    # Step 3: Annotate each motif
+    # ========================================================================
+    print("\n  Annotating individual motifs...")
+
+    for idx in motifs_df.index:
+        tf_name = motifs_df.at[idx, 'motif_name']
+        tf_normalized = _normalize_tf_name(tf_name)
+
+        # Pathways from FishEnrichR
+        pathways = tf_pathways.get(tf_name, [])
+        # Deduplicate and limit
+        pathways = list(dict.fromkeys(pathways))[:5]  # Top 5 unique pathways
+        motifs_df.at[idx, 'pathways'] = ', '.join(pathways) if pathways else ''
+
+        # Categories
+        categories = tf_categories.get(tf_name, set())
+        motifs_df.at[idx, 'pathway_categories'] = ', '.join(sorted(categories)) if categories else ''
+
+        # Celltype relevance score
+        relevance = 0.0
+        if celltype_markers:
+            # Check if TF is a known marker
+            is_known_marker = any(
+                tf_normalized in m or m in tf_normalized
+                for m in celltype_markers
+            )
+            if is_known_marker:
+                relevance = 1.0
+            elif celltype_families:
+                # Check if TF family is expected (partial credit)
+                # Try to infer family from motif name
+                for family in celltype_families:
+                    family_lower = family.lower()
+                    if family_lower in tf_normalized or tf_normalized in family_lower:
+                        relevance = 0.5
+                        break
+                    # Common family patterns
+                    family_patterns = {
+                        'bHLH': ['myod', 'myog', 'myf', 'neurog', 'ascl', 'hand', 'tcf', 'e2a', 'tal'],
+                        'SOX': ['sox'],
+                        'GATA': ['gata'],
+                        'Fox': ['fox'],
+                        'Homeodomain': ['pax', 'hox', 'dlx', 'nkx', 'otx', 'lhx', 'six', 'vsx', 'rx'],
+                        'MADS-box': ['mef2', 'srf'],
+                        'T-box': ['tbx', 'tbxta', 'ta'],
+                        'ETS': ['ets', 'spi', 'fli', 'erg'],
+                    }
+                    if family in family_patterns:
+                        for pattern in family_patterns[family]:
+                            if pattern in tf_normalized:
+                                relevance = 0.5
+                                break
+
+        motifs_df.at[idx, 'celltype_relevance'] = relevance
+
+        # References
+        refs = enrichment_references[:2]  # Limit to 2 sources
+        motifs_df.at[idx, 'references'] = '; '.join(refs) if refs else ''
+
+    # ========================================================================
+    # Summary
+    # ========================================================================
+    n_with_pathways = (motifs_df['pathways'] != '').sum()
+    n_with_relevance = (motifs_df['celltype_relevance'] > 0).sum()
+    mean_relevance = motifs_df['celltype_relevance'].mean()
+
+    print(f"\n  Annotation Summary:")
+    print(f"    Motifs with pathway annotations: {n_with_pathways}/{len(motifs_df)}")
+    print(f"    Motifs with celltype relevance > 0: {n_with_relevance}/{len(motifs_df)}")
+    print(f"    Mean celltype relevance score: {mean_relevance:.2f}")
+
+    if n_with_relevance > 0:
+        print(f"\n  Top relevant TFs for '{celltype}':")
+        relevant = motifs_df[motifs_df['celltype_relevance'] > 0].head(5)
+        for _, row in relevant.iterrows():
+            print(f"    - {row['motif_name']}: relevance={row['celltype_relevance']:.1f}")
+
+    print("="*70 + "\n")
 
     return motifs_df
 
