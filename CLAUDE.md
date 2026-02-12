@@ -47,11 +47,25 @@ Base: /hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_
 
 ## Running Tests
 
+Multi-level testing framework with mock infrastructure:
+
 ```bash
-python -m pytest tests/ -v
-# Or directly:
-python tests/test_reasoning.py
+# Fast feedback loop (< 1 sec) - during development
+TEST_MODE=fast pytest tests/unit -x -q
+
+# Before committing (< 2 min)
+pytest tests/ -m "not e2e and not slow" -v
+
+# Full E2E on GPU (submit as SLURM job)
+sbatch tests/run_e2e_slurm.sh
 ```
+
+Test modes (set via `TEST_MODE` env var):
+- **fast**: Mock everything (default)
+- **standard**: Mock GPU tools only, run real CPU tools
+- **full**: Run everything real (requires GPU + API key)
+
+See `tests/README.md` for full documentation.
 
 ---
 
@@ -97,6 +111,8 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 2. **End-to-end reasoning trace test** - Run full design workflow and verify reasoning trace captures all steps
 3. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
 4. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
+5. **Real-time CSV writing for optimization** - Update `optimization_history_*.csv` incrementally during each iteration instead of writing at the end. Enables quicker debugging when optimization isn't proceeding as planned. Affects: `zebrafish_decima_tools.py:optimize_sequence()`, `decima_tools.py`, `similarity_optimize_tools.py`, `multi_init_tools.py`
+6. **Integrate MultiTissueLoss into decima_optimize** - Current `optimize_sequence()` uses simple `target_mean - background_mean` which allows both to increase together. Wire in `MultiTissueLoss` from `src/agenticcre/design/multi_tissue_loss.py` to enable: (1) weighted target tissues, (2) tunable `lambda_offtarget` for stronger background suppression, (3) `similarity_weighted` mode for penalizing similar off-target tissues. See `docs/ISM_caveats.md` for detailed diagnosis.
 
 ### Key Files to Know
 
@@ -135,3 +151,64 @@ Agentic runs need **6+ hours** (not 2). The agent may try multiple tools, retry 
 
 ### 4. Optimization History Logging
 All optimization tools auto-generate CSV logs (`optimization_history_{tool}_{celltype}_{timestamp}.csv`). Always log intermediate results - essential for debugging and trajectory analysis.
+
+---
+
+## Git Worktree Workflow
+
+This project uses git worktrees for parallel development on multiple branches.
+
+### Branch Update Strategy
+
+**Don't rebase constantly** - only rebase a feature branch when:
+- You're about to open a PR
+- You need changes from `main` (new features, bug fixes)
+- There are conflicts you want to resolve early
+
+```bash
+# In your feature branch worktree
+git fetch origin
+git rebase origin/main
+```
+
+### Keeping Worktrees in Sync
+
+```bash
+# In main worktree - update regularly
+cd /path/to/main-worktree
+git pull origin main
+
+# In feature worktrees - only update when needed
+cd /path/to/feature-worktree
+git fetch origin
+# Check how far behind you are:
+git log --oneline HEAD..origin/main
+# Rebase only if needed:
+git rebase origin/main
+```
+
+### Best Practices
+
+- **Main worktree**: Pull frequently (stays current)
+- **Feature worktrees**: Fetch often, rebase only before PR or when needed
+- **Don't** rebase after every PR merge (too much churn)
+- **Don't** merge `main` into feature branches (creates messy history)
+
+### After PR is Merged
+
+```bash
+# Option 1: Remove worktree if done
+git worktree remove /path/to/feature-worktree
+
+# Option 2: Rebase to continue work on that branch
+cd /path/to/feature-worktree
+git fetch origin
+git rebase origin/main
+```
+
+### Claude's Role
+
+When working in a feature branch worktree, Claude should:
+1. Check if branch is significantly behind `main` before major work
+2. Suggest rebasing if there might be conflicts with recent `main` changes
+3. Before creating a PR, remind to rebase onto `origin/main`

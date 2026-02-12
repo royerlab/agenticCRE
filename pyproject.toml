@@ -132,3 +132,16 @@ reports = "n"
 
 [tool.pytest.ini_options]
 log_cli = false
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+markers = [
+    "unit: Fast unit tests with no external dependencies (<10s)",
+    "integration: Integration tests with mocked GPU tools (1-5min)",
+    "e2e: End-to-end tests requiring GPU and API access (10-30min)",
+    "gpu: Tests requiring GPU access",
+    "slow: Tests taking >10 seconds",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
