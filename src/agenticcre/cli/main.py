@@ -100,6 +100,26 @@ def design(
         "--dry-run", "-n",
         help="Demo mode: show reasoning flow with mock tool responses (no GPU/model needed)"
     ),
+    demo: bool = typer.Option(
+        False,
+        "--demo", "-D",
+        help="Demo mode: replay pre-run results with animated progress (for video generation)"
+    ),
+    demo_data: Optional[Path] = typer.Option(
+        None,
+        "--demo-data",
+        help="Directory with pre-run results for demo mode (default: results/muscle-enhancer-test/)"
+    ),
+    demo_speed: float = typer.Option(
+        1.0,
+        "--demo-speed",
+        help="Demo playback speed multiplier (2.0 = 2x faster, 10.0 = 10x faster)"
+    ),
+    no_demo_plots: bool = typer.Option(
+        False,
+        "--no-demo-plots",
+        help="Skip matplotlib plots in demo mode (terminal only)"
+    ),
     execution: str = typer.Option(
         "auto",
         "--execution", "-e",
@@ -119,8 +139,24 @@ def design(
         agenticcre design --interactive
         agenticcre design "Design muscle enhancer" --organism zebrafish --output results/
         agenticcre design --dry-run "Design an eye enhancer"  # Demo with mock tools
+        agenticcre design --demo "Design a muscle promoter"  # Replay pre-run results
+        agenticcre design --demo --demo-speed 10 "Design muscle promoter"  # Fast playback
     """
     print_banner()
+
+    # Handle demo mode first (takes precedence over dry-run)
+    if demo:
+        console.print("[bold cyan]DEMO MODE[/bold cyan]: Replaying pre-run results with animation")
+        console.print("[dim]No actual computations - uses pre-computed optimization trajectory.[/dim]\n")
+        _run_demo_mode(
+            goal=goal or "Design a muscle-specific enhancer at 16hpf",
+            demo_data_dir=demo_data,
+            demo_speed=demo_speed,
+            show_plots=not no_demo_plots,
+            output_dir=output,
+            verbose=verbose,
+        )
+        return
 
     if dry_run:
         console.print("[bold yellow]DRY-RUN MODE[/bold yellow]: Using mock tool responses")
@@ -151,6 +187,84 @@ def design(
         _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll)
     else:
         _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll)
+
+
+def _run_demo_mode(
+    goal: str,
+    demo_data_dir: Optional[Path],
+    demo_speed: float,
+    show_plots: bool,
+    output_dir: Optional[Path],
+    verbose: bool,
+):
+    """Run design in demo mode with pre-run results replay."""
+    from .demo_mode import run_demo_mode
+
+    try:
+        result = run_demo_mode(
+            goal=goal,
+            demo_data_dir=demo_data_dir,
+            demo_speed=demo_speed,
+            show_plots=show_plots,
+            show_reasoning=True,
+            output_dir=output_dir,
+            verbose=verbose,
+            console=console,
+        )
+
+        # Print demo summary
+        console.print("\n")
+        if result.get("success"):
+            console.print(Panel(
+                f"[bold green]DEMO COMPLETE[/bold green]\n\n"
+                f"[bold]Target:[/bold] {result.get('target_celltype', 'N/A')} @ {result.get('timepoint', 'N/A')}\n"
+                f"[bold]Optimization rounds:[/bold] {result.get('total_rounds', 0)}\n"
+                f"[bold]Final specificity:[/bold] {result.get('scores', {}).get('specificity', 0):.4f}\n\n"
+                f"[dim]Pre-run data from: {demo_data_dir or 'default'}[/dim]\n"
+                f"[dim]Playback speed: {demo_speed}x[/dim]",
+                title="[bold cyan]Demo Summary[/bold cyan]",
+                border_style="cyan",
+            ))
+        else:
+            console.print(Panel(
+                f"[bold red]DEMO FAILED[/bold red]\n\n"
+                f"Error: {result.get('error', 'Unknown error')}",
+                title="[bold red]Demo Error[/bold red]",
+                border_style="red",
+            ))
+
+        # Save results if output directory specified
+        if output_dir and result.get("success"):
+            output_dir.mkdir(parents=True, exist_ok=True)
+            result_file = output_dir / "demo_result.json"
+            with open(result_file, 'w') as f:
+                # Convert to JSON-serializable
+                import json
+                json_result = {
+                    k: v for k, v in result.items()
+                    if not callable(v) and k != 'designed_sequence'
+                }
+                if result.get('designed_sequence'):
+                    json_result['sequence_length'] = len(result['designed_sequence'])
+                json.dump(json_result, f, indent=2, default=str)
+            console.print(f"[green]Demo results saved to {result_file}[/green]")
+
+            # Save sequence separately
+            if result.get('designed_sequence'):
+                seq_file = output_dir / "sequence.txt"
+                with open(seq_file, 'w') as f:
+                    f.write(result['designed_sequence'])
+                console.print(f"[green]Sequence saved to {seq_file}[/green]")
+
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Demo cancelled by user[/yellow]")
+        raise typer.Exit(130)
+    except Exception as e:
+        console.print(f"\n[red]Error in demo mode: {e}[/red]")
+        if verbose:
+            import traceback
+            console.print(traceback.format_exc())
+        raise typer.Exit(1)
 
 
 def _run_dry_run(
