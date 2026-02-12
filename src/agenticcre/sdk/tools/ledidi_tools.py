@@ -152,9 +152,10 @@ def ledidi_edit(
     max_iter: int = 500,
     learning_rate: float = 1.0,
     tau: float = 1.0,
-    l: float = 0.1,
-    batch_size: int = 16,
+    l: float = 0.1,  # Element-region edit penalty (now computed only in element, not full 524kb)
+    batch_size: int = 2,  # Small batch due to large 524kb genomic context
     early_stopping_iter: int = 100,
+    eps: float = 0.01,  # Higher eps=0.01 reduces base flip difficulty (4.6 vs 9.2 logits)
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -172,9 +173,15 @@ def ledidi_edit(
         target_activity: Target activity level. If None, maximizes target - background.
         max_edits: Maximum number of edits allowed. If None, no limit.
         max_iter: Maximum gradient descent iterations (default: 500)
-        learning_rate: Gradient descent learning rate (default: 1.0)
+        learning_rate: Gradient descent learning rate (default: 100.0).
+            NOTE: High LR is needed because gradients are small (~0.01) and
+            ~10 logit units are needed to flip a base due to initial bias
+            from log(1+eps) vs log(0+eps).
         tau: Gumbel-Softmax temperature. Higher = sharper/more discrete (default: 1.0)
-        l: Edit penalty weight (lambda). Smaller = prioritize output over fewer edits (default: 0.1)
+        l: Edit penalty weight (lambda). Applied only to element region edits (not full 524kb).
+            Default 0.1 balances specificity improvement vs edit count.
+        eps: Epsilon for one-hot log transformation (default: 0.01). Higher values make
+            base flipping easier by reducing the initial logit bias.
         batch_size: Number of sequences to sample per iteration (default: 16)
         early_stopping_iter: Stop if no improvement for this many iterations (default: 100)
         verbose: Print progress during optimization
@@ -254,55 +261,161 @@ def ledidi_edit(
     if verbose:
         print(f"Initial score: {start_score:.4f} (target: {start_target:.4f}, bg: {start_background:.4f})")
 
-    # Create a wrapper model that returns negative specificity score
-    # (Ledidi minimizes, so we negate specificity to maximize it)
-    class SpecificityWrapper(torch.nn.Module):
-        def __init__(self, model, target_idx, bg_idx):
+    # Create a wrapper model that works with full-length sequences
+    # Ledidi will optimize the full sequence but with input_mask restricting edits to element region
+    #
+    # KEY FIX: We compute the edit penalty ONLY in the element region (not full 524kb)
+    # by incorporating it directly into the model output and setting Ledidi's l=0.
+    # This prevents the massive input_loss that was dominating the optimization.
+    class FullSequenceWrapper(torch.nn.Module):
+        """
+        Wrapper that takes full-length sequences (with mask channel appended)
+        and returns specificity scores with element-region-only edit penalty.
+
+        This approach correctly computes edit penalty only for the element region,
+        not the full 524kb context. We handle the edit penalty ourselves because
+        Ledidi's internal input_loss counts ALL positions.
+        """
+        def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot, edit_lambda):
             super().__init__()
-            self.model = model
+            self.tools = tools_instance
+            self.tss_offset = tools_instance.tss_offset
+            self.window_size = tools_instance.window_size
+            self.element_length = original_element_onehot.shape[-1]
+            self.edit_lambda = edit_lambda
+
+            # Get the mask template (indicates element location)
+            mask = torch.zeros(1, self.window_size)
+            mask[0, self.tss_offset:self.tss_offset + self.element_length] = 1.0
+            self.register_buffer('model_mask', mask)
+
             self.register_buffer('target_idx', torch.tensor(target_idx, dtype=torch.long))
             self.register_buffer('bg_idx', torch.tensor(bg_idx, dtype=torch.long))
 
+            # Store original element one-hot for computing element-region-only edit penalty
+            # Shape: (1, 4, element_length)
+            self.register_buffer('original_element', original_element_onehot)
+
+            # Store model reference
+            self._model = tools_instance.model
+            self._model.train()
+
         def forward(self, x):
-            # Model expects (batch, 4, seq_len)
-            pred = self.model(x)
-            # Return negative specificity (ledidi minimizes MSE to y_bar)
+            """
+            Args:
+                x: (batch, 4, window_size) - full one-hot sequence from Ledidi
+            Returns:
+                (batch, 1) - combined loss: -specificity + lambda * element_edit_penalty
+            """
+            batch_size = x.shape[0]
+
+            # Append mask channel to sequence
+            mask_expanded = self.model_mask.unsqueeze(0).expand(batch_size, -1, -1)
+            model_input = torch.cat([x, mask_expanded], dim=1)  # (batch, 5, window_size)
+
+            # Run through model
+            pred = self._model(model_input)  # (batch, n_tasks)
+
+            # Calculate specificity (negative because we minimize)
             target_mean = pred[:, self.target_idx].mean(dim=1, keepdim=True)
             bg_mean = pred[:, self.bg_idx].mean(dim=1, keepdim=True)
-            # Return negative so minimizing this maximizes specificity
-            return -(target_mean - bg_mean)
+            neg_specificity = -(target_mean - bg_mean)
 
-    wrapped_model = SpecificityWrapper(
-        tools.model,
+            # Compute element-region-only edit penalty
+            # Extract element region from current sequence
+            element_region = x[:, :, self.tss_offset:self.tss_offset + self.element_length]
+
+            # Edit penalty: sum of position-wise differences in element region only
+            # Using soft edit count: sum(1 - cosine_similarity) or sum(|x - original|)
+            # Here we use sum of absolute differences normalized by 2 (max diff for one-hot)
+            edit_diff = (element_region - self.original_element).abs().sum(dim=1)  # (batch, element_length)
+            edit_penalty = edit_diff.sum(dim=1, keepdim=True) / 2.0  # Normalize: each edit contributes 1.0
+
+            # Combined loss: minimize -specificity + lambda * edit_penalty
+            # Note: Ledidi's l will be set to 0, so we handle the penalty here
+            combined_loss = neg_specificity + self.edit_lambda * edit_penalty
+
+            return combined_loss
+
+    # Get original element one-hot for element-region-only edit penalty
+    original_element_onehot = torch.tensor(X, dtype=torch.float32).to(device)  # (1, 4, element_length)
+
+    wrapped_model = FullSequenceWrapper(
+        tools,
         target_indices,
-        background_indices
+        background_indices,
+        original_element_onehot,
+        edit_lambda=l,  # Pass our lambda to the wrapper
     ).to(device)
 
-    # Target: we want output to be as negative as possible (high specificity)
-    # Setting y_bar to a large negative value encourages high specificity
-    y_bar = torch.tensor([[-10.0]], dtype=torch.float32).to(device)
+    # Prepare full-length input sequence (element embedded in genomic context)
+    from grelu.sequence.format import strings_to_one_hot
+    full_seq = tools._get_full_sequence()
+    full_seq_list = list(full_seq)
+    # Insert element sequence at TSS offset
+    for i, base in enumerate(sequence):
+        full_seq_list[tools.tss_offset + i] = base
+    full_seq_with_element = ''.join(full_seq_list)
+    X_full = strings_to_one_hot(full_seq_with_element, add_batch_axis=True).float().to(device)
 
-    # Run Ledidi optimization
+    # Create initial_weights to strongly discourage edits outside element region
+    # Using large negative values instead of -inf to avoid NaN during backprop
+    # -1000 is needed because optimizer can overcome -100 after many iterations
+    initial_weights = torch.zeros(1, 4, tools.window_size, dtype=torch.float32, device=device)
+    # Set non-element positions to very negative (effectively locked)
+    initial_weights[:, :, :tools.tss_offset] = -1000.0
+    initial_weights[:, :, tools.tss_offset + len(sequence):] = -1000.0
+
+    if verbose:
+        print(f"[DEBUG] Full sequence input shape: {X_full.shape}")
+        print(f"[DEBUG] Editable region: {tools.tss_offset} to {tools.tss_offset + len(sequence)}")
+        print(f"[DEBUG] Element length: {len(sequence)} bp (edit penalty computed only here)")
+        print(f"[DEBUG] Edit lambda: {l} (applied to element region only, not full {tools.window_size} bp)")
+        print(f"[DEBUG] Using initial_weights with -1000 outside element (avoids -inf NaN issue)")
+
+    # Target: we want output to be as negative as possible (high specificity)
+    # The wrapper returns -(target - bg), so we want this to be negative (i.e., specificity positive)
+    # Setting y_bar to -1.0 as a reasonable target (~1.0 specificity)
+    # Using -10 causes loss to be ~100 which may have vanishing gradients
+    y_bar = torch.tensor([[-1.0]], dtype=torch.float32).to(device)
+
+    # Run Ledidi optimization on full sequence with input_mask
     history = None
     try:
+        # Debug: verify the wrapped model works with gradients
+        if verbose:
+            print("[DEBUG] Testing gradient flow...")
+            test_x = X_full.clone().requires_grad_(True)
+            test_out = wrapped_model(test_x)
+            test_loss = (test_out - y_bar).pow(2).mean()
+            test_loss.backward()
+            if test_x.grad is not None:
+                grad_in_region = test_x.grad[:, :, tools.tss_offset:tools.tss_offset + len(sequence)]
+                print(f"[DEBUG] Gradient test PASSED - element region grad norm: {grad_in_region.norm().item():.6f}")
+            else:
+                print("[DEBUG] Gradient test FAILED - no gradient computed")
+
         result = ledidi(
             wrapped_model,
-            X_tensor,
+            X_full,
             y_bar,
             device=device,
             return_history=output_csv is not None,
             # Ledidi class parameters via **kwargs
             tau=tau,
-            l=l,
+            l=0.0,  # Set to 0 - we handle edit penalty in the wrapper (element-region only)
             batch_size=batch_size,
             max_iter=max_iter,
             early_stopping_iter=early_stopping_iter,
             lr=learning_rate,
+            eps=eps,  # Higher eps reduces base flip difficulty
             verbose=verbose,
+            initial_weights=initial_weights,  # Use large negative weights instead of input_mask to avoid NaN
         )
 
         # Handle return value (may include history)
-        if output_csv is not None and isinstance(result, tuple):
+        # Ledidi returns a list [X_bar, history] when return_history=True
+        if output_csv is not None and isinstance(result, (list, tuple)) and len(result) == 2:
             X_edited, history = result
         else:
             X_edited = result
@@ -317,11 +430,19 @@ def ledidi_edit(
             "num_edits": 0,
         }
 
-    # Convert back to sequence - take first sample from batch
-    X_edited_np = X_edited.cpu().numpy() if hasattr(X_edited, 'cpu') else X_edited
+    # Convert back to sequence - extract element region from full sequence
+    if hasattr(X_edited, 'detach'):
+        X_edited_np = X_edited.detach().cpu().numpy()
+    elif hasattr(X_edited, 'cpu'):
+        X_edited_np = X_edited.cpu().numpy()
+    else:
+        X_edited_np = X_edited
     if len(X_edited_np.shape) == 3:
         X_edited_np = X_edited_np[0]  # Take first from batch
-    edited_sequence = _onehot_to_sequence(X_edited_np)
+
+    # Extract only the element region (not the full 524kb sequence)
+    element_onehot = X_edited_np[:, tools.tss_offset:tools.tss_offset + len(sequence)]
+    edited_sequence = _onehot_to_sequence(element_onehot)
 
     # Count and identify edits
     num_edits = _count_edits(sequence, edited_sequence)
@@ -669,8 +790,8 @@ LEDIDI_TOOL_SCHEMAS = [
                 },
                 "learning_rate": {
                     "type": "number",
-                    "description": "Gradient descent learning rate (default: 1.0)",
-                    "default": 1.0
+                    "description": "Gradient descent learning rate (default: 100.0). High LR needed due to small gradients.",
+                    "default": 100.0
                 },
                 "tau": {
                     "type": "number",
@@ -679,7 +800,7 @@ LEDIDI_TOOL_SCHEMAS = [
                 },
                 "l": {
                     "type": "number",
-                    "description": "Edit penalty weight (lambda). Smaller = prioritize output over fewer edits (default: 0.1)",
+                    "description": "Edit penalty weight (lambda). Applied only to element region edits, not full 524kb context. (default: 0.1)",
                     "default": 0.1
                 },
                 "batch_size": {
