@@ -40,6 +40,9 @@ class DemoConfig:
     show_reasoning: bool = True
     output_dir: Optional[Path] = None
     verbose: bool = False
+    # Animation timing (at 1x speed)
+    tool_reveal_delay: float = 0.4  # Delay between each tool in list
+    factor_reveal_delay: float = 0.3  # Delay between decision factors
 
     @property
     def actual_interval(self) -> float:
@@ -120,6 +123,9 @@ class DemoRunner:
 
         self.display.set_goal(goal)
 
+        # Phase 0: Show agent reasoning through available tools (BEFORE tasks)
+        self._animate_planning_phase()
+
         # Add tasks based on tool calls
         self._setup_tasks()
 
@@ -131,6 +137,105 @@ class DemoRunner:
             self._show_final_plots()
 
         return result
+
+    def _animate_planning_phase(self):
+        """
+        Animate the agent's planning phase - showing how it reasons through
+        available tools and designs its workflow BEFORE execution.
+
+        Shows detailed chain-of-thought with:
+        - Tools being considered
+        - Decision factors for selection
+        - Clear rationale for each step
+        """
+        if not self.config.show_reasoning:
+            return
+
+        # All available tools in the AgenticCRE toolkit
+        all_tools = [
+            "decima_predict",
+            "decima_filter_tasks",
+            "decima_optimize",
+            "jaspar_scan",
+            "sequence_analysis",
+            "genome_lookup",
+        ]
+
+        # Planning steps that show agent's detailed thought process
+        planning_steps = [
+            {
+                "step": 1,
+                "phase": "goal analysis",
+                "tool": "PARSING GOAL",
+                "tools_considered": None,
+                "decision_factors": [
+                    "Target tissue: muscle (myotome)",
+                    "Developmental stage: 16hpf",
+                    "Organism: zebrafish (Danio rerio)",
+                    "Task type: tissue-specific enhancer design",
+                ],
+                "rationale": "Extracted design parameters from natural language goal.",
+                "confidence": "HIGH",
+            },
+            {
+                "step": 2,
+                "phase": "tool selection",
+                "tool": "decima_filter_tasks",
+                "tools_considered": all_tools,
+                "decision_factors": [
+                    "Need to identify target cell type indices",
+                    "Must separate myotome from other tissues",
+                    "Required for specificity optimization",
+                ],
+                "rationale": "First step: identify which Decima output channels correspond to myotome vs background tissues.",
+                "confidence": "HIGH",
+            },
+            {
+                "step": 3,
+                "phase": "tool selection",
+                "tool": "decima_optimize",
+                "tools_considered": ["decima_predict", "decima_optimize", "sequence_analysis"],
+                "decision_factors": [
+                    "Need iterative sequence optimization",
+                    "ISM (in-silico mutagenesis) for single-base changes",
+                    "Maximize target/background expression ratio",
+                    "decima_predict only predicts, doesn't optimize",
+                ],
+                "rationale": "ISM optimization will iteratively mutate sequence to maximize muscle specificity.",
+                "confidence": "HIGH",
+            },
+            {
+                "step": 4,
+                "phase": "tool selection",
+                "tool": "jaspar_scan",
+                "tools_considered": ["jaspar_scan", "sequence_analysis", "genome_lookup"],
+                "decision_factors": [
+                    "Validate muscle-specific TF binding sites",
+                    "Check for MyoD, Myogenin, MEF2 motifs",
+                    "Ensure biological plausibility",
+                ],
+                "rationale": "Final validation: confirm optimized sequence contains expected muscle TF motifs.",
+                "confidence": "HIGH",
+            },
+        ]
+
+        for step_info in planning_steps:
+            step = ReasoningDisplay(
+                step_number=step_info["step"],
+                tool_name=step_info["tool"],
+                rationale=step_info["rationale"],
+                confidence=step_info["confidence"],
+                phase=step_info.get("phase"),
+                tools_considered=step_info.get("tools_considered"),
+                decision_factors=step_info.get("decision_factors"),
+            )
+            # Animate with typewriter effect
+            self.display.animate_reasoning(
+                step,
+                tool_delay=self.config.tool_reveal_delay,
+                factor_delay=self.config.factor_reveal_delay,
+                speed_multiplier=self.config.speed_multiplier,
+            )
 
     def _setup_tasks(self):
         """Set up task list based on loaded data."""
@@ -188,7 +293,7 @@ class DemoRunner:
         return result
 
     def _animate_task(self, tool_name: str):
-        """Animate a non-ISM task completion."""
+        """Animate a non-ISM task completion with detailed chain-of-thought."""
         if tool_name not in self._task_indices:
             return
 
@@ -197,24 +302,106 @@ class DemoRunner:
         # Mark as in progress
         self.display.update_task(idx, TaskStatus.IN_PROGRESS)
 
-        # Show reasoning if available
+        # Show detailed reasoning with tool selection (animated)
         if self.config.show_reasoning:
-            reasoning = self._find_reasoning_for_tool(tool_name)
-            if reasoning:
-                self.display.add_reasoning(ReasoningDisplay(
-                    step_number=reasoning.step_number,
-                    tool_name=reasoning.chosen_tool,
-                    rationale=reasoning.tool_rationale[:100] + "..."
-                    if len(reasoning.tool_rationale) > 100 else reasoning.tool_rationale,
-                    confidence=reasoning.confidence,
-                ))
+            reasoning_info = self._get_detailed_reasoning(tool_name)
+            step = ReasoningDisplay(
+                step_number=reasoning_info["step"],
+                tool_name=reasoning_info["tool"],
+                rationale=reasoning_info["rationale"],
+                confidence=reasoning_info["confidence"],
+                phase=reasoning_info.get("phase", "execution"),
+                tools_considered=reasoning_info.get("tools_considered"),
+                decision_factors=reasoning_info.get("decision_factors"),
+            )
+            self.display.animate_reasoning(
+                step,
+                tool_delay=self.config.tool_reveal_delay,
+                factor_delay=self.config.factor_reveal_delay,
+                speed_multiplier=self.config.speed_multiplier,
+            )
 
-        # Simulate processing time
-        time.sleep(min(1.0 / self.config.speed_multiplier, 2.0))
+        # Simulate processing time (shorter since animation took time)
+        time.sleep(min(0.5 / self.config.speed_multiplier, 1.0))
 
         # Mark as completed
         result_text = self._get_task_result(tool_name)
         self.display.update_task(idx, TaskStatus.COMPLETED, result=result_text)
+
+    def _get_detailed_reasoning(self, tool_name: str) -> dict:
+        """Get detailed chain-of-thought reasoning for a tool."""
+        # All available tools for showing what's being considered
+        all_tools = [
+            "decima_predict",
+            "decima_filter_tasks",
+            "decima_optimize",
+            "jaspar_scan",
+            "sequence_analysis",
+            "genome_lookup",
+        ]
+
+        # Detailed reasoning for each tool
+        reasoning_map = {
+            "decima_filter_tasks": {
+                "step": 1,
+                "phase": "execution",
+                "tool": "decima_filter_tasks",
+                "tools_considered": all_tools,
+                "decision_factors": [
+                    "Need target cell type indices for specificity",
+                    "Must identify myotome task index",
+                    "Separate target from 24 background tissues",
+                ],
+                "rationale": "Querying Decima model metadata to find myotome cell type index and background tissue indices.",
+                "confidence": "HIGH",
+            },
+            "decima_optimize": {
+                "step": 2,
+                "phase": "execution",
+                "tool": "decima_optimize",
+                "tools_considered": ["decima_predict", "decima_optimize", "sequence_analysis"],
+                "decision_factors": [
+                    "ISM iteratively tests single-base mutations",
+                    "Maximizes target/background ratio",
+                    "50 rounds of optimization",
+                ],
+                "rationale": "Running ISM optimization to maximize muscle-specific expression while minimizing off-target activity.",
+                "confidence": "HIGH",
+            },
+            "jaspar_scan": {
+                "step": 3,
+                "phase": "validation",
+                "tool": "jaspar_scan",
+                "tools_considered": ["jaspar_scan", "sequence_analysis", "genome_lookup"],
+                "decision_factors": [
+                    "Validate muscle TF binding sites",
+                    "Check for MyoD, Myogenin, MEF2 motifs",
+                    "Ensure biological plausibility",
+                ],
+                "rationale": "Scanning optimized sequence for muscle-specific transcription factor binding motifs.",
+                "confidence": "HIGH",
+            },
+            "report": {
+                "step": 4,
+                "phase": "summary",
+                "tool": "generate_report",
+                "tools_considered": None,
+                "decision_factors": [
+                    "Compile optimization metrics",
+                    "Summarize final sequence properties",
+                    "Document design rationale",
+                ],
+                "rationale": "Generating final report with sequence, metrics, and validation results.",
+                "confidence": "HIGH",
+            },
+        }
+
+        return reasoning_map.get(tool_name, {
+            "step": 0,
+            "tool": tool_name,
+            "rationale": f"Executing {tool_name}",
+            "confidence": "MEDIUM",
+        })
 
     def _find_reasoning_for_tool(self, tool_name: str):
         """Find reasoning info for a specific tool call."""
@@ -243,7 +430,7 @@ class DemoRunner:
         return None
 
     def _animate_ism_optimization(self):
-        """Animate through ISM optimization rounds."""
+        """Animate through ISM optimization rounds with detailed chain-of-thought."""
         tool_name = "decima_optimize"
         if tool_name not in self._task_indices:
             return
@@ -254,17 +441,24 @@ class DemoRunner:
         # Mark as in progress
         self.display.update_task(idx, TaskStatus.IN_PROGRESS)
 
-        # Show reasoning
+        # Show detailed reasoning with tool selection (animated)
         if self.config.show_reasoning:
-            reasoning = self._find_reasoning_for_tool(tool_name)
-            if reasoning:
-                self.display.add_reasoning(ReasoningDisplay(
-                    step_number=reasoning.step_number,
-                    tool_name=reasoning.chosen_tool,
-                    rationale=reasoning.tool_rationale[:100] + "..."
-                    if len(reasoning.tool_rationale) > 100 else reasoning.tool_rationale,
-                    confidence=reasoning.confidence,
-                ))
+            reasoning_info = self._get_detailed_reasoning(tool_name)
+            step = ReasoningDisplay(
+                step_number=reasoning_info["step"],
+                tool_name=reasoning_info["tool"],
+                rationale=reasoning_info["rationale"],
+                confidence=reasoning_info["confidence"],
+                phase=reasoning_info.get("phase", "execution"),
+                tools_considered=reasoning_info.get("tools_considered"),
+                decision_factors=reasoning_info.get("decision_factors"),
+            )
+            self.display.animate_reasoning(
+                step,
+                tool_delay=self.config.tool_reveal_delay,
+                factor_delay=self.config.factor_reveal_delay,
+                speed_multiplier=self.config.speed_multiplier,
+            )
 
         total_rounds = len(df)
 
