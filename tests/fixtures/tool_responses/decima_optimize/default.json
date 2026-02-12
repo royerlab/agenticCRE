@@ -1,0 +1,20 @@
+{
+  "best_sequence": "ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG",
+  "best_score": 0.72,
+  "start_score": 0.15,
+  "improvement": 0.57,
+  "target_mean": 0.85,
+  "background_mean": 0.13,
+  "target_celltype": "myotome",
+  "timepoint": "16hpf",
+  "iterations_run": 100,
+  "n_target_tasks": 5,
+  "n_background_tasks": 299,
+  "optimization_history": [
+    {"iteration": 0, "score": 0.15},
+    {"iteration": 25, "score": 0.35},
+    {"iteration": 50, "score": 0.52},
+    {"iteration": 75, "score": 0.65},
+    {"iteration": 100, "score": 0.72}
+  ]
+}
