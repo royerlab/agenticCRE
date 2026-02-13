@@ -111,6 +111,8 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 2. **End-to-end reasoning trace test** - Run full design workflow and verify reasoning trace captures all steps
 3. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
 4. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
+5. **Real-time CSV writing for optimization** - Update `optimization_history_*.csv` incrementally during each iteration instead of writing at the end. Enables quicker debugging when optimization isn't proceeding as planned. Affects: `zebrafish_decima_tools.py:optimize_sequence()`, `decima_tools.py`, `similarity_optimize_tools.py`, `multi_init_tools.py`
+6. **Integrate MultiTissueLoss into decima_optimize** - Current `optimize_sequence()` uses simple `target_mean - background_mean` which allows both to increase together. Wire in `MultiTissueLoss` from `src/agenticcre/design/multi_tissue_loss.py` to enable: (1) weighted target tissues, (2) tunable `lambda_offtarget` for stronger background suppression, (3) `similarity_weighted` mode for penalizing similar off-target tissues. See `docs/ISM_caveats.md` for detailed diagnosis.
 
 ### Key Files to Know
 
