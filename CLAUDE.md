@@ -113,6 +113,7 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 4. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
 5. **Real-time CSV writing for optimization** - Update `optimization_history_*.csv` incrementally during each iteration instead of writing at the end. Enables quicker debugging when optimization isn't proceeding as planned. Affects: `zebrafish_decima_tools.py:optimize_sequence()`, `decima_tools.py`, `similarity_optimize_tools.py`, `multi_init_tools.py`
 6. **Integrate MultiTissueLoss into decima_optimize** - Current `optimize_sequence()` uses simple `target_mean - background_mean` which allows both to increase together. Wire in `MultiTissueLoss` from `src/agenticcre/design/multi_tissue_loss.py` to enable: (1) weighted target tissues, (2) tunable `lambda_offtarget` for stronger background suppression, (3) `similarity_weighted` mode for penalizing similar off-target tissues. See `docs/ISM_caveats.md` for detailed diagnosis.
+7. **Claude Agent SDK Migration** - Evaluate hybrid approach: keep current `AgenticCREClient` for SLURM routing and reasoning capture, add Agent SDK for parallel subagent execution and MCP ecosystem access. Branch: `claude-agent-sdk`, worktree: `agenticCRE-sdk-migrate`. See `docs/architecture/migration_to_agent_sdk.md` for full analysis.
 
 ### Key Files to Know
 
@@ -125,6 +126,7 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 | `tests/test_reasoning.py` | Comprehensive test suite for reasoning infrastructure |
 | `docs/claude-designs-proteins-agent-architecture.md` | Architecture comparison with protein-design-skills |
 | `docs/P0_improvelment_plan_claude_designs_proteins.md` | P0 improvement roadmap (QC, skills, cross-refs) |
+| `docs/architecture/migration_to_agent_sdk.md` | Claude Agent SDK migration analysis and plan |
 
 ### Development Notes
 
