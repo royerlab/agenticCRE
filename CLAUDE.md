@@ -7,7 +7,7 @@ This file provides context for AI assistants working on this codebase.
 AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using Claude AI. It provides:
 - **SDK** (`src/agenticcre/sdk/`): Python client for programmatic access
 - **Skills** (`src/agenticcre/skills/`): Claude Code slash commands for interactive use
-- **Tools**: Decima predictions, motif analysis, sequence optimization
+- **Tools**: Decima predictions (zebrafish), CODA/Malinois predictions (human), motif analysis, sequence optimization
 
 ## Key Architecture
 
@@ -40,9 +40,22 @@ Base: /hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_
 └── reference.json        # Metadata
 ```
 
-**DanioDecima Model Checkpoint:**
+**DanioDecima Model Checkpoint (Zebrafish):**
 ```
 /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
+```
+
+**CODA/Malinois Model (Human MPRA):**
+```
+Artifact: /hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz
+Source: gs://tewhey-public-data/CODA_resources/malinois_artifacts__20211113_021200__287348.tar.gz
+```
+
+**CODA Environment Variables:**
+```bash
+export CODA_ARTIFACT_PATH="/hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz"
+export CODA_CACHE_DIR="/hpc/scratch/group.data.science/yang-joon.kim/coda/"
+export BODA_PATH="/path/to/boda2"  # Optional: path to boda2 repository if not installed
 ```
 
 ## Running Tests
@@ -127,12 +140,79 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 | `docs/architecture/FRAMEWORK_COMPARISON.md` | Architecture comparison with protein-design-skills |
 | `docs/design/P0_IMPROVEMENT_PLAN.md` | P0 improvement roadmap (QC, skills, cross-refs) |
 | `docs/architecture/migration_to_agent_sdk.md` | Claude Agent SDK migration analysis and plan |
+| `src/agenticcre/tools/coda_tools.py` | CODATools class for human MPRA predictions |
+| `src/agenticcre/sdk/tools/coda_tools.py` | SDK wrappers for CODA tools |
+| `docs/coda_implementation.md` | CODA/Malinois integration plan |
+| `scripts/test_cross_species_transfer.py` | Cross-species validation test script |
 
 ### Development Notes
 
 - Pattern matching in `select_agent_for_task()` is order-sensitive - check validation patterns before design patterns
 - ReasoningParser uses regex to extract `[REASONING]`, `[TOOL SELECTION]`, `[EXPECTED]`, `[DEVIATION]` blocks
 - File-based logging creates session directories under `logs/session_YYYYMMDD_HHMMSS_{id}/`
+
+---
+
+## CODA/Malinois Tools (Human MPRA Model)
+
+### Overview
+
+CODA/Malinois is a human MPRA-trained model that predicts regulatory activity in K562 (blood), HepG2 (liver), and SKNSH (neural) cell lines. It complements the zebrafish-focused Decima tools.
+
+**Reference:**
+> Gosai, S.J., Castro, R.I., Fuentes, N. et al. "Machine-guided design of cell-type-targeting cis-regulatory elements." Nature 634, 1211-1220 (2024).
+
+### Available Tools
+
+| Tool | Description |
+|------|-------------|
+| `coda_predict` | Predict activity for 200bp sequence in K562, HepG2, SKNSH |
+| `coda_list_celltypes` | List available cell types with descriptions |
+| `coda_optimize` | Optimize sequence for cell-type specificity using FastSeqProp |
+
+### Usage Examples
+
+```python
+from agenticcre.sdk.tools.coda_tools import coda_predict, coda_optimize, coda_list_celltypes
+
+# List cell types
+celltypes = coda_list_celltypes()
+print(celltypes['descriptions'])
+
+# Predict activity
+result = coda_predict("ATCG" * 50)
+print(f"K562: {result['K562']:.3f}")
+print(f"HepG2: {result['HepG2']:.3f}")
+print(f"SKNSH: {result['SKNSH']:.3f}")
+print(f"Most active: {result['most_active_celltype']}")
+
+# Optimize for liver specificity
+result = coda_optimize(target_celltype="HepG2", n_steps=100)
+print(f"Best sequence: {result['best_sequence'][:50]}...")
+print(f"Specificity gap: {result['specificity_gap']:.3f}")
+```
+
+### Cross-Species Validation Workflow
+
+Test whether human-optimized sequences transfer to zebrafish:
+
+```bash
+# Run cross-species transfer test
+python scripts/test_cross_species_transfer.py --celltype HepG2
+
+# Quick test with fewer iterations
+python scripts/test_cross_species_transfer.py --celltype SKNSH --quick
+
+# Test all cell types
+python scripts/test_cross_species_transfer.py --all
+```
+
+**Cell Type Mappings:**
+| CODA (Human) | Decima (Zebrafish) | Conserved TFs |
+|--------------|-------------------|---------------|
+| HepG2 (liver) | hepatocyte, liver | HNF4A, FOXA2, CEBPA |
+| SKNSH (neural) | neural, neural_crest | NEUROD1, SOX2, ASCL1 |
+| K562 (blood) | erythrocyte, hematopoietic | GATA1, TAL1, KLF1 |
 
 ---
 

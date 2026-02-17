@@ -319,6 +319,23 @@ class ToolRegistry:
 
         self._initialized_modules.add("ledidi")
 
+    def register_coda_tools(self):
+        """Register CODA/Malinois human MPRA prediction tools."""
+        if "coda" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.coda_tools import (
+            TOOL_FUNCTIONS,
+            CODA_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in CODA_TOOL_SCHEMAS}
+        for name, func in TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="coda")
+
+        self._initialized_modules.add("coda")
+
     def register_all_tools(self):
         """Register all available tools from all modules."""
         # Core tools
@@ -343,6 +360,9 @@ class ToolRegistry:
         # Phase 2 tools - Data discovery
         self.register_atlas_tools()
         self.register_atac_tools()
+
+        # Human MPRA model (CODA/Malinois)
+        self.register_coda_tools()
 
     def get_tool(self, name: str) -> Optional[ToolRegistration]:
         """Get a tool by name."""
