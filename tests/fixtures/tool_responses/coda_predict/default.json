@@ -1,0 +1,12 @@
+{
+  "K562": 2.45,
+  "HepG2": 0.82,
+  "SKNSH": 0.34,
+  "mean": 1.20,
+  "max": 2.45,
+  "min": 0.34,
+  "std": 0.91,
+  "specificity": 1.87,
+  "most_active_celltype": "K562",
+  "sequence_length": 200
+}
