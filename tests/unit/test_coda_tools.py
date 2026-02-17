@@ -345,15 +345,14 @@ class TestCODAToolsCoreClass:
         assert CODATools.ELEMENT_LENGTH == 200
 
     @pytest.mark.unit
-    def test_coda_tools_mpra_flanks(self):
-        """CODATools has MPRA flank sequences defined."""
+    def test_coda_tools_flank_length(self):
+        """CODATools has FLANK_LENGTH defined for MPRA context."""
         from agenticcre.tools.coda_tools import CODATools
 
-        assert hasattr(CODATools, "MPRA_UPSTREAM")
-        assert hasattr(CODATools, "MPRA_DOWNSTREAM")
-        # MPRA flanks are ~185bp each (actual from boda2 protocol)
-        assert len(CODATools.MPRA_UPSTREAM) > 100
-        assert len(CODATools.MPRA_DOWNSTREAM) > 100
+        # FLANK_LENGTH defines the padding for 600bp total input
+        assert hasattr(CODATools, "FLANK_LENGTH")
+        # Flanks are 200bp each (loaded from boda.common.constants at runtime)
+        assert CODATools.FLANK_LENGTH == 200
 
     @pytest.mark.unit
     def test_coda_tools_init_lazy_loading(self):

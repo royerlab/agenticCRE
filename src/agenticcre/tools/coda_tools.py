@@ -73,9 +73,8 @@ class CODATools:
     # Expected sequence length for the element
     ELEMENT_LENGTH = 200
 
-    # MPRA flanking sequences (from boda2 constants)
-    MPRA_UPSTREAM = "TGCATTTTTTTCACATCGGATCCGGGAGATCAGGCGCGCCGGATCCACTAGTAACGGCCGCCAGTGTGCTGGAATTCACTGGGCATGTCAGGTTCCACAGCTAGCCACACCGAGCATGGCGACAGCATGTGATCCCCCACGTTGCGCTGAGAGGCTAAGCTAGCCCGGGTACCTTAGCTTGGTAG"
-    MPRA_DOWNSTREAM = "TCTAGAGGGCCCAATTCGCCCTATAGTGAGTCGTATTACAATTCACTGGCCGTCGTTTTACAACGTCGTGACTGGGAAAACCCTGGCGTTACCCAACTTAATCGCCTTGCAGCACATCCCCCTTTCGCCAGCTGGCGTAATAGCGAAGAGGCCCGCACCGATCGCCCTTCCCAACAGTTGCGC"
+    # Flank length for Malinois model (pads to 600bp total)
+    FLANK_LENGTH = 200
 
     def __init__(
         self,
@@ -122,6 +121,15 @@ class CODATools:
         import torch
         self._torch = torch
 
+        # Patch torch.load for PyTorch 2.6+ compatibility
+        # The CODA checkpoint requires weights_only=False due to argparse.Namespace
+        _original_torch_load = torch.load
+        def _patched_torch_load(*args, **kwargs):
+            if 'weights_only' not in kwargs:
+                kwargs['weights_only'] = False
+            return _original_torch_load(*args, **kwargs)
+        torch.load = _patched_torch_load
+
         # Set device
         if self.device == 'cuda' and not torch.cuda.is_available():
             print("Warning: CUDA not available, falling back to CPU")
@@ -166,9 +174,21 @@ class CODATools:
             param.requires_grad = False
 
         # Create flank builder for adding MPRA context
+        # Use boda's MPRA constants, sliced to 200bp each
+        left_flank_seq = self._boda.common.constants.MPRA_UPSTREAM[-self.FLANK_LENGTH:]
+        right_flank_seq = self._boda.common.constants.MPRA_DOWNSTREAM[:self.FLANK_LENGTH]
+
+        # Convert to one-hot tensors (shape: 4, 200)
+        left_flank_tensor = self._sequence_to_tensor(left_flank_seq)
+        right_flank_tensor = self._sequence_to_tensor(right_flank_seq)
+
+        # Add batch dimension and move to device (shape: 1, 4, 200)
+        left_flank_tensor = left_flank_tensor.unsqueeze(0).to(self.device)
+        right_flank_tensor = right_flank_tensor.unsqueeze(0).to(self.device)
+
         self.flank_builder = self._boda.common.utils.FlankBuilder(
-            self.MPRA_UPSTREAM,
-            self.MPRA_DOWNSTREAM
+            left_flank_tensor,
+            right_flank_tensor
         )
 
         print(f"  Loaded Malinois model")
