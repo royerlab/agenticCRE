@@ -1,8 +1,12 @@
-# Loss Functions for Regulatory Sequence Design
+# Objective Functions for Regulatory Sequence Design
 
-**Purpose:** Comprehensive guide to loss functions used in AgenticCRE for designing tissue-specific enhancers
+**Purpose:** Comprehensive guide to objective functions used in AgenticCRE for designing tissue-specific enhancers
 
-**Last Updated:** 2025-12-02
+**Last Updated:** 2026-02-17
+
+> **Terminology Note:** We use "objective function" rather than "loss function" because we are
+> optimizing DNA sequences (maximizing an objective), not training neural network weights (minimizing loss).
+> The underlying Python classes retain "Loss" in their names for backward compatibility.
 
 ---
 
@@ -12,15 +16,17 @@
 2. [SimpleLoss (Basic)](#simpleloss-basic)
 3. [ZebrafishSpecificityLoss](#zebrafishspecificityloss)
 4. [SimilarityWeightedLoss (Priority 3.5)](#similarityweightedloss-priority-35)
-5. [Comparison](#comparison)
-6. [Usage Examples](#usage-examples)
-7. [Best Practices](#best-practices)
+5. [MultiTissueLoss](#multitissueloss)
+6. [Temporal Objectives](#temporal-objectives)
+7. [Comparison](#comparison)
+8. [Usage Examples](#usage-examples)
+9. [Best Practices](#best-practices)
 
 ---
 
 ## Overview
 
-Loss functions guide sequence optimization by scoring how well a sequence achieves the desired tissue-specific expression pattern. All loss functions follow the same interface:
+Objective functions guide sequence optimization by scoring how well a sequence achieves the desired tissue-specific expression pattern. All objective functions follow the same interface:
 
 ```python
 score = loss_fn(predictions)  # Higher score = better sequence
