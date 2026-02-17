@@ -349,15 +349,25 @@ class CODATools:
             >>> print(f"Best sequence: {result['best_sequence'][:50]}...")
             >>> print(f"Specificity gap: {result['specificity_gap']:.3f}")
         """
-        self._load_model()
-        torch = self._torch
-
-        # Validate target cell type
+        # Validate target cell type BEFORE loading model
         if target_celltype not in self.CELL_TYPES:
             raise ValueError(
                 f"Invalid target_celltype: {target_celltype}. "
                 f"Must be one of: {self.CELL_TYPES}"
             )
+
+        # Validate sequence BEFORE loading model
+        if start_sequence is not None:
+            start_sequence = start_sequence.upper()
+            if len(start_sequence) != self.ELEMENT_LENGTH:
+                raise ValueError(
+                    f"start_sequence must be {self.ELEMENT_LENGTH}bp, "
+                    f"got {len(start_sequence)}bp"
+                )
+
+        # Now load model (requires boda)
+        self._load_model()
+        torch = self._torch
 
         target_idx = self.CELL_TYPE_INDEX[target_celltype]
         off_target_indices = [i for i in range(3) if i != target_idx]
@@ -371,13 +381,6 @@ class CODATools:
             )
             if verbose:
                 print(f"Generated random starting sequence: {self.ELEMENT_LENGTH}bp")
-        else:
-            start_sequence = start_sequence.upper()
-            if len(start_sequence) != self.ELEMENT_LENGTH:
-                raise ValueError(
-                    f"start_sequence must be {self.ELEMENT_LENGTH}bp, "
-                    f"got {len(start_sequence)}bp"
-                )
 
         # Initialize soft sequence representation (logits)
         # Shape: (1, 4, 200) - batch, bases, positions
