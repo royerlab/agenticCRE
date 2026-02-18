@@ -9,11 +9,15 @@ Tests cover:
 """
 
 import os
+import sys
 import json
 import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 import pytest
+
+# Add source to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 # Import modules under test
 from agenticcre.sdk.environment import (
@@ -324,28 +328,59 @@ class TestIntegration:
 
     def test_client_execution_router_created(self):
         """Test that client creates execution router."""
-        with patch("agenticcre.sdk.client.Anthropic"):
-            from agenticcre.sdk.client import AgenticCREClient
-            client = AgenticCREClient(
-                organism="zebrafish",
-                execution_mode="direct",
-                verbose=False,
-            )
-            assert client._execution_router is not None
-            assert client._execution_router.mode == ExecutionMode.DIRECT
+        from agenticcre.sdk.client import AgenticCREClient
+        from agenticcre.llm.types import LLMResponse, TextBlock
+        from agenticcre.llm.backend import LLMBackend
+
+        # Create a mock backend
+        class MockBackend(LLMBackend):
+            def __init__(self):
+                super().__init__(model="mock-model")
+
+            @property
+            def name(self): return "Mock"
+
+            def chat(self, messages, **kwargs):
+                return LLMResponse(content=[TextBlock(text="Mock")])
+
+            def supports_tools(self): return True
+
+        client = AgenticCREClient(
+            organism="zebrafish",
+            execution_mode="direct",
+            verbose=False,
+            backend=MockBackend(),
+        )
+        assert client._execution_router is not None
+        assert client._execution_router.mode == ExecutionMode.DIRECT
 
     def test_client_execution_mode_passthrough(self):
         """Test that execution mode is passed correctly."""
-        with patch("agenticcre.sdk.client.Anthropic"):
-            from agenticcre.sdk.client import AgenticCREClient
-            client = AgenticCREClient(
-                organism="zebrafish",
-                execution_mode="auto",
-                slurm_poll_interval=60.0,
-                verbose=False,
-            )
-            assert client.execution_mode == "auto"
-            assert client._execution_router.poll_interval == 60.0
+        from agenticcre.sdk.client import AgenticCREClient
+        from agenticcre.llm.types import LLMResponse, TextBlock
+        from agenticcre.llm.backend import LLMBackend
+
+        class MockBackend(LLMBackend):
+            def __init__(self):
+                super().__init__(model="mock-model")
+
+            @property
+            def name(self): return "Mock"
+
+            def chat(self, messages, **kwargs):
+                return LLMResponse(content=[TextBlock(text="Mock")])
+
+            def supports_tools(self): return True
+
+        client = AgenticCREClient(
+            organism="zebrafish",
+            execution_mode="auto",
+            slurm_poll_interval=60.0,
+            verbose=False,
+            backend=MockBackend(),
+        )
+        assert client.execution_mode == "auto"
+        assert client._execution_router.poll_interval == 60.0
 
 
 # =============================================================================
