@@ -302,6 +302,40 @@ class ToolRegistry:
 
         self._initialized_modules.add("atac")
 
+    def register_ledidi_tools(self):
+        """Register Ledidi gradient-based sequence editing tools."""
+        if "ledidi" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.ledidi_tools import (
+            LEDIDI_TOOL_FUNCTIONS,
+            LEDIDI_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in LEDIDI_TOOL_SCHEMAS}
+        for name, func in LEDIDI_TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="ledidi")
+
+        self._initialized_modules.add("ledidi")
+
+    def register_coda_tools(self):
+        """Register CODA/Malinois human MPRA prediction tools."""
+        if "coda" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.coda_tools import (
+            TOOL_FUNCTIONS,
+            CODA_TOOL_SCHEMAS
+        )
+
+        schema_by_name = {s["name"]: s for s in CODA_TOOL_SCHEMAS}
+        for name, func in TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="coda")
+
+        self._initialized_modules.add("coda")
+
     def register_all_tools(self):
         """Register all available tools from all modules."""
         # Core tools
@@ -315,6 +349,7 @@ class ToolRegistry:
         # Phase 2 tools - Optimization
         self.register_similarity_optimize_tools()
         self.register_multi_init_tools()
+        self.register_ledidi_tools()  # Gradient-based optimization
 
         # Phase 2 tools - Validation
         self.register_jaspar_tools()
@@ -325,6 +360,9 @@ class ToolRegistry:
         # Phase 2 tools - Data discovery
         self.register_atlas_tools()
         self.register_atac_tools()
+
+        # Human MPRA model (CODA/Malinois)
+        self.register_coda_tools()
 
     def get_tool(self, name: str) -> Optional[ToolRegistration]:
         """Get a tool by name."""

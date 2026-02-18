@@ -3,6 +3,7 @@ ignore/
 output/
 cache/
 results/
+videos/
 
 # Data directories (may contain sensitive info)
 data/raw/

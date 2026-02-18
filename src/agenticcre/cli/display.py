@@ -54,6 +54,10 @@ class ReasoningDisplay:
     rationale: str
     confidence: str
     expected: Optional[str] = None
+    # Enhanced fields for detailed chain-of-thought
+    tools_considered: Optional[List[str]] = None  # Tools being evaluated
+    decision_factors: Optional[List[str]] = None  # Why this tool was chosen
+    phase: Optional[str] = None  # "planning", "execution", etc.
 
 
 @dataclass
@@ -98,6 +102,42 @@ class QuestionOption:
     label: str
     description: Optional[str] = None
     recommended: bool = False
+
+
+@dataclass
+class ISMProgressDisplay:
+    """Progress display for ISM optimization in demo mode."""
+    current_round: int
+    total_rounds: int
+    current_specificity: float
+    target_mean: float
+    background_mean: float
+    elapsed_time: float = 0.0
+    last_change_position: Optional[int] = None
+    last_change_base: Optional[str] = None
+    delta_specificity: Optional[float] = None
+
+    @property
+    def progress_percent(self) -> float:
+        """Get progress as percentage."""
+        if self.total_rounds == 0:
+            return 0.0
+        return (self.current_round / self.total_rounds) * 100
+
+    @property
+    def elapsed_formatted(self) -> str:
+        """Get formatted elapsed time string."""
+        seconds = self.elapsed_time
+        if seconds < 60:
+            return f"{seconds:.0f}s"
+        elif seconds < 3600:
+            mins = int(seconds // 60)
+            secs = int(seconds % 60)
+            return f"{mins}m {secs}s"
+        else:
+            hours = int(seconds // 3600)
+            mins = int((seconds % 3600) // 60)
+            return f"{hours}h {mins}m"
 
 
 class AgenticCREDisplay:
@@ -155,6 +195,9 @@ class AgenticCREDisplay:
 
         # SLURM job tracking
         self.slurm_job: Optional[SLURMJobDisplay] = None
+
+        # ISM progress tracking for demo mode
+        self.ism_progress: Optional[ISMProgressDisplay] = None
 
         # Progress tracking for parallel jobs
         self._progress = Progress(
@@ -248,6 +291,94 @@ class AgenticCREDisplay:
             self.reasoning_steps = self.reasoning_steps[-3:]
         self._refresh()
 
+    def animate_reasoning(
+        self,
+        step: ReasoningDisplay,
+        tool_delay: float = 0.4,
+        factor_delay: float = 0.3,
+        speed_multiplier: float = 1.0,
+    ):
+        """
+        Animate chain-of-thought with typewriter effect.
+
+        Progressively reveals:
+        1. Step header (e.g., "[Step 2] TOOL SELECTION")
+        2. "Tools considered:" label
+        3. Each tool one by one (tool_delay between each)
+        4. Checkmark on selected tool
+        5. "Decision factors:" with bullets
+        6. Final "Selected:" and "Rationale:"
+
+        Parameters
+        ----------
+        step : ReasoningDisplay
+            The reasoning step to animate
+        tool_delay : float
+            Base delay between each tool reveal (seconds)
+        factor_delay : float
+            Base delay between each decision factor (seconds)
+        speed_multiplier : float
+            Speed multiplier (2.0 = 2x faster)
+        """
+        import time
+
+        # Adjust delays for speed
+        actual_tool_delay = tool_delay / speed_multiplier
+        actual_factor_delay = factor_delay / speed_multiplier
+        header_delay = 0.3 / speed_multiplier
+        section_delay = 0.4 / speed_multiplier
+
+        # Create a partial step that we'll build up
+        animated_step = ReasoningDisplay(
+            step_number=step.step_number,
+            tool_name=step.tool_name,
+            rationale="",
+            confidence="",
+            expected=step.expected,
+            tools_considered=None,
+            decision_factors=None,
+            phase=step.phase,
+        )
+
+        # Phase 1: Show header only
+        self.reasoning_steps = [animated_step]
+        self._refresh()
+        time.sleep(header_delay)
+
+        # Phase 2: Show "Tools considered:" and reveal tools one by one
+        if step.tools_considered:
+            animated_step.tools_considered = []
+            self._refresh()
+            time.sleep(section_delay)
+
+            for tool in step.tools_considered:
+                animated_step.tools_considered.append(tool)
+                self._refresh()
+                time.sleep(actual_tool_delay)
+
+        # Phase 3: Show decision factors one by one
+        if step.decision_factors:
+            time.sleep(section_delay)
+            animated_step.decision_factors = []
+            self._refresh()
+
+            for factor in step.decision_factors:
+                animated_step.decision_factors.append(factor)
+                self._refresh()
+                time.sleep(actual_factor_delay)
+
+        # Phase 4: Show final selection info
+        time.sleep(section_delay)
+        animated_step.rationale = step.rationale
+        self._refresh()
+        time.sleep(header_delay)
+
+        animated_step.confidence = step.confidence
+        self._refresh()
+
+        # Final pause to let user see complete reasoning
+        time.sleep(section_delay)
+
     def set_slurm_status(
         self,
         job_id: str,
@@ -267,6 +398,37 @@ class AgenticCREDisplay:
     def clear_slurm_status(self):
         """Clear SLURM job display."""
         self.slurm_job = None
+        self._refresh()
+
+    def set_ism_progress(
+        self,
+        current_round: int,
+        total_rounds: int,
+        current_specificity: float,
+        target_mean: float,
+        background_mean: float,
+        elapsed_time: float = 0.0,
+        last_change_position: Optional[int] = None,
+        last_change_base: Optional[str] = None,
+        delta_specificity: Optional[float] = None,
+    ):
+        """Set ISM optimization progress for demo mode display."""
+        self.ism_progress = ISMProgressDisplay(
+            current_round=current_round,
+            total_rounds=total_rounds,
+            current_specificity=current_specificity,
+            target_mean=target_mean,
+            background_mean=background_mean,
+            elapsed_time=elapsed_time,
+            last_change_position=last_change_position,
+            last_change_base=last_change_base,
+            delta_specificity=delta_specificity,
+        )
+        self._refresh()
+
+    def clear_ism_progress(self):
+        """Clear ISM progress display."""
+        self.ism_progress = None
         self._refresh()
 
     def set_status(self, message: Optional[str]):
@@ -345,24 +507,76 @@ class AgenticCREDisplay:
         )
 
     def _render_reasoning(self) -> Optional[Panel]:
-        """Render the reasoning panel."""
+        """Render the reasoning panel with detailed chain-of-thought."""
         if not self.reasoning_steps or not self.show_reasoning:
             return None
 
         # Show only the most recent step
         step = self.reasoning_steps[-1]
 
-        content = Group(
-            Text(f"[Step {step.step_number}] TOOL SELECTION", style="bold"),
-            Text(f"Chosen: {step.tool_name}", style="cyan"),
-            Text(f"Why: {step.rationale}", style="dim"),
-            Text(f"Confidence: {step.confidence}", style="green" if step.confidence == "HIGH" else "yellow"),
-        )
+        lines = []
+
+        # Phase indicator if available
+        phase_label = step.phase.upper() if step.phase else "TOOL SELECTION"
+        header = Text()
+        header.append(f"[Step {step.step_number}] ", style="bold white")
+        header.append(phase_label, style="bold cyan")
+        lines.append(header)
+        lines.append(Text(""))  # spacing
+
+        # Show tools being considered (if available)
+        if step.tools_considered:
+            tools_header = Text()
+            tools_header.append("Tools considered:", style="bold cyan")
+            lines.append(tools_header)
+            for tool in step.tools_considered:
+                tool_line = Text()
+                if tool == step.tool_name:
+                    tool_line.append("  → ", style="bold green")
+                    tool_line.append(tool, style="bold green")
+                    tool_line.append(" ✓", style="bold green")
+                else:
+                    tool_line.append("  ○ ", style="dim")
+                    tool_line.append(tool, style="dim")
+                lines.append(tool_line)
+            lines.append(Text(""))  # spacing
+
+        # Show decision factors (if available)
+        if step.decision_factors:
+            factors_header = Text()
+            factors_header.append("Decision factors:", style="bold yellow")
+            lines.append(factors_header)
+            for factor in step.decision_factors:
+                factor_line = Text()
+                factor_line.append("  • ", style="yellow")
+                factor_line.append(factor, style="white")
+                lines.append(factor_line)
+            lines.append(Text(""))  # spacing
+
+        # Selected tool
+        selected = Text()
+        selected.append("Selected: ", style="white")
+        selected.append(step.tool_name, style="bold cyan")
+        lines.append(selected)
+
+        # Rationale
+        if step.rationale:
+            rationale = Text()
+            rationale.append("Rationale: ", style="white")
+            rationale.append(step.rationale, style="dim")
+            lines.append(rationale)
+
+        # Confidence
+        conf = Text()
+        conf.append("Confidence: ", style="white")
+        conf_style = "bold green" if step.confidence == "HIGH" else "bold yellow"
+        conf.append(step.confidence, style=conf_style)
+        lines.append(conf)
 
         return Panel(
-            content,
-            title="[bold]Reasoning[/bold]",
-            border_style="dim",
+            Group(*lines),
+            title="[bold]Chain of Thought[/bold]",
+            border_style="cyan",
             padding=(0, 1),
         )
 
@@ -400,11 +614,59 @@ class AgenticCREDisplay:
             padding=(0, 1),
         )
 
+    def _render_ism_progress(self) -> Optional[Panel]:
+        """Render the ISM optimization progress panel for demo mode."""
+        if not self.ism_progress:
+            return None
+
+        ism = self.ism_progress
+
+        # Build progress bar
+        bar_width = 40
+        filled = int(bar_width * ism.current_round / max(ism.total_rounds, 1))
+        empty = bar_width - filled
+        progress_bar = f"[bold cyan]{'█' * filled}[/bold cyan][dim]{'░' * empty}[/dim]"
+
+        lines = [
+            Text(""),  # spacing
+            Text(f"{progress_bar} {ism.current_round}/{ism.total_rounds}"),
+            Text(""),  # spacing
+            Text(f"Specificity: [bold cyan]{ism.current_specificity:.4f}[/bold cyan]"),
+            Text(f"  Target mean:     [green]{ism.target_mean:.4f}[/green]"),
+            Text(f"  Background mean: [red]{ism.background_mean:.4f}[/red]"),
+        ]
+
+        # Add last change info if available
+        if ism.last_change_position is not None and ism.last_change_base is not None:
+            lines.append(Text(""))  # spacing
+            delta_str = ""
+            if ism.delta_specificity is not None:
+                sign = "+" if ism.delta_specificity >= 0 else ""
+                color = "green" if ism.delta_specificity >= 0 else "red"
+                delta_str = f" ([{color}]Δ specificity: {sign}{ism.delta_specificity:.4f}[/{color}])"
+            lines.append(
+                Text(f"Round {ism.current_round}: Position {ism.last_change_position} → {ism.last_change_base}{delta_str}")
+            )
+
+        content = Group(*lines)
+
+        return Panel(
+            content,
+            title="[bold]ISM Optimization Progress[/bold]",
+            border_style="cyan",
+            padding=(0, 1),
+        )
+
     def _render(self) -> Group:
         """Render the complete display."""
         components = [self._render_header()]
 
-        # Tasks panel
+        # Reasoning FIRST (shows how agent thinks through the problem)
+        reasoning_panel = self._render_reasoning()
+        if reasoning_panel:
+            components.append(reasoning_panel)
+
+        # Tasks panel (shows execution after reasoning)
         components.append(self._render_tasks())
 
         # Current operation (if any)
@@ -417,10 +679,10 @@ class AgenticCREDisplay:
         if slurm_panel:
             components.append(slurm_panel)
 
-        # Reasoning (if any)
-        reasoning_panel = self._render_reasoning()
-        if reasoning_panel:
-            components.append(reasoning_panel)
+        # ISM progress panel for demo mode (if any)
+        ism_panel = self._render_ism_progress()
+        if ism_panel:
+            components.append(ism_panel)
 
         # Status message
         status = self._render_status()
