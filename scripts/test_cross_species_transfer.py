@@ -11,10 +11,10 @@ Hypothesis:
   show cross-species activity
 - Species-specific regulatory elements will not transfer
 
-Cell Type Mappings:
+Cell Type Mappings (CORRECTED):
     CODA (Human)    ->  Decima (Zebrafish)
-    HepG2 (Liver)   ->  hepatocyte, liver
-    SKNSH (Neural)  ->  neural, neuron, neural_crest
+    HepG2 (Liver)   ->  liver (NOT hepatocyte - doesn't exist in Decima)
+    SKNSH (Neural)  ->  neuron, neural crest, neuroblast
 
 Usage:
     # Run full test (requires GPU)
@@ -26,10 +26,12 @@ Usage:
     # Test specific cell type
     python scripts/test_cross_species_transfer.py --celltype HepG2
 
+    # Specify number of optimization steps
+    python scripts/test_cross_species_transfer.py --celltype SKNSH --steps 100
+
 Output:
     - CSV files with cross-species validation results
     - Summary statistics comparing human vs zebrafish predictions
-    - Motif analysis of conserved elements
 """
 
 import argparse
@@ -38,10 +40,10 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 
 def setup_environment():
@@ -52,18 +54,25 @@ def setup_environment():
         sys.path.insert(0, str(project_root / "src"))
 
 
-def load_tools():
+def load_tools() -> Dict[str, Any]:
     """Import tools after environment setup."""
-    from agenticcre.sdk.tools.coda_tools import (
-        coda_predict,
-        coda_optimize,
-        coda_list_celltypes,
-    )
-    from agenticcre.sdk.tools.decima_tools import (
-        decima_predict,
-        decima_filter_tasks,
-        decima_list_celltypes,
-    )
+    try:
+        from agenticcre.sdk.tools.coda_tools import (
+            coda_predict,
+            coda_optimize,
+            coda_list_celltypes,
+        )
+        from agenticcre.sdk.tools.decima_tools import (
+            decima_predict,
+            decima_filter_tasks,
+            decima_list_celltypes,
+        )
+    except ImportError as e:
+        print(f"Error importing tools: {e}")
+        print("\nMake sure you have:")
+        print("  1. Activated the correct conda environment (gReLu)")
+        print("  2. The agenticcre package is in your PYTHONPATH")
+        sys.exit(1)
 
     return {
         'coda_predict': coda_predict,
@@ -75,35 +84,45 @@ def load_tools():
     }
 
 
-# Cell type mappings between CODA (human) and Decima (zebrafish)
+# =============================================================================
+# CORRECTED CELL TYPE MAPPINGS
+# =============================================================================
+# IMPORTANT: These mappings are validated against actual Decima task definitions.
+# Previous versions used incorrect cell types like "hepatocyte" which don't exist.
+
 CELL_TYPE_MAPPINGS = {
     "HepG2": {
         "human_description": "Human hepatocellular carcinoma (liver)",
-        "zebrafish_celltypes": ["hepatocyte", "liver", "hepatoblast"],
-        "zebrafish_timepoints": ["2dpf", "5dpf", "10dpf"],
-        "expected_tfs": ["HNF4A", "HNF1B", "FOXA2", "CEBPA"],  # Liver TFs
+        # CORRECTED: Use "liver" not "hepatocyte" (hepatocyte doesn't exist in Decima)
+        "zebrafish_celltypes": ["liver"],
+        # Available timepoints for liver in Decima
+        "zebrafish_timepoints": ["2dpf", "3dpf", "5dpf", "10dpf"],
+        "expected_tfs": ["HNF4A", "HNF1B", "FOXA2", "CEBPA"],  # Conserved liver TFs
     },
     "SKNSH": {
         "human_description": "Human neuroblastoma (neural)",
-        "zebrafish_celltypes": ["neural", "neuron", "neural_crest", "neuroblast"],
-        "zebrafish_timepoints": ["2dpf", "5dpf", "10dpf"],
+        # CORRECTED: Use actual neural cell types from Decima
+        "zebrafish_celltypes": ["neuron", "neural crest", "neuroblast"],
+        # Timepoints where these cell types exist
+        "zebrafish_timepoints": ["24hpf", "2dpf", "3dpf", "5dpf"],
         "expected_tfs": ["NEUROD1", "ASCL1", "SOX2", "POU3F2"],  # Neural TFs
     },
     "K562": {
         "human_description": "Human erythroleukemia (blood/myeloid)",
-        "zebrafish_celltypes": ["erythrocyte", "hematopoietic", "blood"],
-        "zebrafish_timepoints": ["16hpf", "24hpf", "2dpf"],
+        # Blood-related cell types in Decima
+        "zebrafish_celltypes": ["nucleate erythrocyte", "hematopoietic cell", "blood cell"],
+        "zebrafish_timepoints": ["16hpf", "24hpf", "2dpf", "3dpf"],
         "expected_tfs": ["GATA1", "TAL1", "KLF1", "NFE2"],  # Blood TFs
     },
 }
 
 
 def design_cell_specific_sequence(
-    tools: Dict,
+    tools: Dict[str, Any],
     target_celltype: str,
     n_steps: int = 100,
     verbose: bool = True
-) -> Dict:
+) -> Dict[str, Any]:
     """
     Design a sequence specific to target human cell type using CODA.
 
@@ -118,15 +137,19 @@ def design_cell_specific_sequence(
     """
     if verbose:
         print(f"\n{'='*60}")
-        print(f"DESIGNING {target_celltype}-SPECIFIC SEQUENCE")
+        print(f"PHASE 1: DESIGNING {target_celltype}-SPECIFIC SEQUENCE (CODA)")
         print(f"{'='*60}")
 
     # Optimize for target cell type
-    result = tools['coda_optimize'](
-        target_celltype=target_celltype,
-        n_steps=n_steps,
-        verbose=verbose
-    )
+    try:
+        result = tools['coda_optimize'](
+            target_celltype=target_celltype,
+            n_steps=n_steps,
+            verbose=verbose
+        )
+    except Exception as e:
+        print(f"Error during CODA optimization: {e}")
+        raise
 
     # Get final predictions
     sequence = result['best_sequence']
@@ -148,11 +171,11 @@ def design_cell_specific_sequence(
 
 
 def validate_in_zebrafish(
-    tools: Dict,
+    tools: Dict[str, Any],
     sequence: str,
     human_celltype: str,
     verbose: bool = True
-) -> Dict:
+) -> Dict[str, Any]:
     """
     Validate a CODA-designed sequence using Decima (zebrafish).
 
@@ -169,12 +192,13 @@ def validate_in_zebrafish(
 
     if verbose:
         print(f"\n{'='*60}")
-        print(f"VALIDATING IN ZEBRAFISH (DECIMA)")
+        print(f"PHASE 2: VALIDATING IN ZEBRAFISH (DECIMA)")
         print(f"{'='*60}")
         print(f"Human target: {human_celltype}")
         print(f"Expected zebrafish types: {mapping['zebrafish_celltypes']}")
+        print(f"Testing timepoints: {mapping['zebrafish_timepoints']}")
 
-    # Get Decima predictions
+    # Get Decima predictions (summary)
     decima_result = tools['decima_predict'](sequence)
 
     if verbose:
@@ -182,12 +206,16 @@ def validate_in_zebrafish(
         print(f"  Mean: {decima_result['mean']:.3f}")
         print(f"  Max: {decima_result['max']:.3f}")
         print(f"  Min: {decima_result['min']:.3f}")
+        print(f"  Std: {decima_result['std']:.3f}")
 
     # Check activity in corresponding zebrafish cell types
     validation_results = []
+    tested_combinations = 0
+    successful_combinations = 0
 
     for zf_celltype in mapping['zebrafish_celltypes']:
         for timepoint in mapping['zebrafish_timepoints']:
+            tested_combinations += 1
             try:
                 filter_result = tools['decima_filter_tasks'](
                     target_celltype=zf_celltype,
@@ -195,6 +223,7 @@ def validate_in_zebrafish(
                 )
 
                 if filter_result['target_count'] > 0:
+                    successful_combinations += 1
                     # Get full predictions for analysis
                     full_pred = tools['decima_predict'](sequence, return_full=True)
 
@@ -202,35 +231,43 @@ def validate_in_zebrafish(
                         target_indices = filter_result['target_indices']
                         bg_indices = filter_result['background_indices']
 
-                        target_activity = np.mean([
-                            full_pred['predictions'][i] for i in target_indices
-                            if i < len(full_pred['predictions'])
-                        ])
-                        bg_activity = np.mean([
-                            full_pred['predictions'][i] for i in bg_indices[:50]  # Sample
-                            if i < len(full_pred['predictions'])
-                        ])
+                        # Calculate activities
+                        predictions_array = np.array(full_pred['predictions'])
 
-                        specificity = target_activity - bg_activity
+                        # Filter to valid indices
+                        valid_target = [i for i in target_indices if i < len(predictions_array)]
+                        valid_bg = [i for i in bg_indices[:50] if i < len(predictions_array)]  # Sample bg
 
-                        validation_results.append({
-                            'zebrafish_celltype': zf_celltype,
-                            'timepoint': timepoint,
-                            'target_count': filter_result['target_count'],
-                            'target_activity': target_activity,
-                            'background_activity': bg_activity,
-                            'specificity': specificity,
-                        })
+                        if valid_target and valid_bg:
+                            target_activity = float(np.mean([predictions_array[i] for i in valid_target]))
+                            bg_activity = float(np.mean([predictions_array[i] for i in valid_bg]))
+                            specificity = target_activity - bg_activity
 
-                        if verbose:
-                            print(f"\n  {zf_celltype} @ {timepoint}:")
-                            print(f"    Target activity: {target_activity:.3f}")
-                            print(f"    Background activity: {bg_activity:.3f}")
-                            print(f"    Specificity: {specificity:.3f}")
+                            validation_results.append({
+                                'zebrafish_celltype': zf_celltype,
+                                'timepoint': timepoint,
+                                'target_count': filter_result['target_count'],
+                                'target_activity': target_activity,
+                                'background_activity': bg_activity,
+                                'specificity': specificity,
+                            })
+
+                            if verbose:
+                                print(f"\n  {zf_celltype} @ {timepoint}:")
+                                print(f"    Target tasks: {filter_result['target_count']}")
+                                print(f"    Target activity: {target_activity:.3f}")
+                                print(f"    Background activity: {bg_activity:.3f}")
+                                print(f"    Specificity: {specificity:.3f}")
+                else:
+                    if verbose:
+                        print(f"  No tasks found for {zf_celltype} @ {timepoint}")
 
             except Exception as e:
                 if verbose:
-                    print(f"  Skipping {zf_celltype}@{timepoint}: {e}")
+                    print(f"  Error testing {zf_celltype}@{timepoint}: {e}")
+
+    if verbose:
+        print(f"\n  Tested {tested_combinations} combinations, {successful_combinations} had matching tasks")
 
     return {
         'human_celltype': human_celltype,
@@ -239,12 +276,83 @@ def validate_in_zebrafish(
     }
 
 
+def analyze_transfer(
+    coda_result: Dict[str, Any],
+    decima_result: Dict[str, Any],
+    verbose: bool = True
+) -> Dict[str, Any]:
+    """
+    Analyze cross-species transfer success.
+
+    Args:
+        coda_result: Results from CODA optimization
+        decima_result: Results from Decima validation
+        verbose: Print analysis
+
+    Returns:
+        Dict with transfer analysis
+    """
+    analysis = {
+        'coda_specificity': coda_result['optimization_result']['specificity_gap'],
+        'zebrafish_validations': decima_result['zebrafish_validations'],
+        'transfer_successful': False,
+        'best_zebrafish_match': None,
+    }
+
+    if decima_result['zebrafish_validations']:
+        # Find best zebrafish match
+        best_zf = max(
+            decima_result['zebrafish_validations'],
+            key=lambda x: x['specificity']
+        )
+        analysis['best_zebrafish_match'] = best_zf
+        analysis['best_zebrafish_specificity'] = best_zf['specificity']
+
+        # Transfer is successful if zebrafish shows positive specificity
+        analysis['transfer_successful'] = best_zf['specificity'] > 0
+
+        # Calculate transfer ratio
+        if analysis['coda_specificity'] > 0:
+            analysis['transfer_ratio'] = best_zf['specificity'] / analysis['coda_specificity']
+        else:
+            analysis['transfer_ratio'] = float('inf') if best_zf['specificity'] > 0 else 0
+
+        if verbose:
+            print(f"\n{'='*60}")
+            print("TRANSFER ANALYSIS")
+            print(f"{'='*60}")
+            print(f"CODA specificity (human):       {analysis['coda_specificity']:.3f}")
+            print(f"Decima specificity (zebrafish): {best_zf['specificity']:.3f}")
+            if analysis['coda_specificity'] > 0:
+                print(f"Transfer ratio:                 {analysis['transfer_ratio']:.2f}x")
+            print()
+            print(f"Best zebrafish match: {best_zf['zebrafish_celltype']} @ {best_zf['timepoint']}")
+            print(f"  Target activity:      {best_zf['target_activity']:.3f}")
+            print(f"  Background activity:  {best_zf['background_activity']:.3f}")
+            print()
+
+            if analysis['transfer_successful']:
+                print("CONCLUSION: Cross-species transfer SUCCESSFUL")
+                print("  The designed enhancer shows cell-type specificity in zebrafish.")
+            else:
+                print("CONCLUSION: Cross-species transfer FAILED")
+                print("  The designed enhancer does not show specificity in zebrafish.")
+    else:
+        if verbose:
+            print("\nNo zebrafish validation data available.")
+            print("This could mean:")
+            print("  - Cell types don't exist at tested timepoints")
+            print("  - Decima model prediction failed")
+
+    return analysis
+
+
 def run_cross_species_test(
     target_celltype: str = "HepG2",
     n_optimization_steps: int = 100,
     output_dir: Optional[str] = None,
     verbose: bool = True
-) -> Dict:
+) -> Dict[str, Any]:
     """
     Run complete cross-species transfer test.
 
@@ -266,9 +374,13 @@ def run_cross_species_test(
         print("\n" + "="*70)
         print("CROSS-SPECIES REGULATORY GRAMMAR TRANSFER TEST")
         print("="*70)
-        print(f"Target: {target_celltype} (human) -> zebrafish")
+
+        mapping = CELL_TYPE_MAPPINGS[target_celltype]
+        print(f"Target: {target_celltype} (human) -> zebrafish {mapping['zebrafish_celltypes']}")
         print(f"Optimization steps: {n_optimization_steps}")
         print(f"Timestamp: {timestamp}")
+        print()
+        print("Expected conserved TFs:", mapping['expected_tfs'])
 
     # Phase 1: Design with CODA
     design_result = design_cell_specific_sequence(
@@ -286,6 +398,13 @@ def run_cross_species_test(
         verbose=verbose
     )
 
+    # Phase 3: Analyze transfer
+    analysis = analyze_transfer(
+        coda_result=design_result,
+        decima_result=validation_result,
+        verbose=verbose
+    )
+
     # Compile results
     results = {
         'timestamp': timestamp,
@@ -295,26 +414,12 @@ def run_cross_species_test(
         'coda_specificity_gap': design_result['optimization_result']['specificity_gap'],
         'zebrafish_validations': validation_result['zebrafish_validations'],
         'decima_summary': validation_result['decima_summary'],
+        'transfer_analysis': analysis,
+        'transfer_successful': analysis['transfer_successful'],
     }
 
-    # Calculate transfer score
-    if validation_result['zebrafish_validations']:
-        best_zf = max(
-            validation_result['zebrafish_validations'],
-            key=lambda x: x['specificity']
-        )
-        results['best_zebrafish_match'] = best_zf
-        results['transfer_successful'] = best_zf['specificity'] > 0
-
-        if verbose:
-            print(f"\n{'='*60}")
-            print("TRANSFER ASSESSMENT")
-            print(f"{'='*60}")
-            print(f"Best zebrafish match: {best_zf['zebrafish_celltype']} @ {best_zf['timepoint']}")
-            print(f"Zebrafish specificity: {best_zf['specificity']:.3f}")
-            print(f"CODA specificity: {results['coda_specificity_gap']:.3f}")
-            print(f"Transfer ratio: {best_zf['specificity'] / results['coda_specificity_gap']:.2f}")
-            print(f"Transfer successful: {results['transfer_successful']}")
+    if analysis['best_zebrafish_match']:
+        results['best_zebrafish_match'] = analysis['best_zebrafish_match']
 
     # Save results if output_dir specified
     if output_dir:
@@ -325,11 +430,18 @@ def run_cross_species_test(
         json_path = output_path / f"cross_species_{target_celltype}_{timestamp}.json"
         with open(json_path, 'w') as f:
             # Convert numpy types for JSON serialization
-            json_results = {
-                k: (float(v) if isinstance(v, (np.floating, np.integer)) else v)
-                for k, v in results.items()
-            }
-            json.dump(json_results, f, indent=2, default=str)
+            def convert_for_json(obj):
+                if isinstance(obj, (np.floating, np.integer)):
+                    return float(obj)
+                elif isinstance(obj, np.ndarray):
+                    return obj.tolist()
+                elif isinstance(obj, dict):
+                    return {k: convert_for_json(v) for k, v in obj.items()}
+                elif isinstance(obj, list):
+                    return [convert_for_json(v) for v in obj]
+                return obj
+
+            json.dump(convert_for_json(results), f, indent=2, default=str)
         print(f"\nResults saved to: {json_path}")
 
         # Save validation DataFrame
@@ -339,6 +451,13 @@ def run_cross_species_test(
             df.to_csv(csv_path, index=False)
             print(f"Validation data saved to: {csv_path}")
 
+        # Save sequence FASTA
+        fasta_path = output_path / f"designed_sequence_{target_celltype}_{timestamp}.fasta"
+        with open(fasta_path, 'w') as f:
+            f.write(f">{target_celltype}_optimized_for_zebrafish\n")
+            f.write(f"{design_result['sequence']}\n")
+        print(f"Sequence saved to: {fasta_path}")
+
     return results
 
 
@@ -346,7 +465,7 @@ def run_all_celltypes(
     n_optimization_steps: int = 100,
     output_dir: str = "cross_species_results",
     verbose: bool = True
-) -> Dict:
+) -> Dict[str, Any]:
     """
     Run cross-species test for all cell types.
 
@@ -375,6 +494,8 @@ def run_all_celltypes(
             all_results[celltype] = results
         except Exception as e:
             print(f"Error testing {celltype}: {e}")
+            import traceback
+            traceback.print_exc()
             all_results[celltype] = {"error": str(e)}
 
     # Print summary
@@ -401,7 +522,7 @@ def run_all_celltypes(
 def main():
     """Command-line interface."""
     parser = argparse.ArgumentParser(
-        description="Test cross-species regulatory grammar transfer",
+        description="Test cross-species regulatory grammar transfer (CODA -> Decima)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -411,11 +532,19 @@ Examples:
     # Quick test with fewer iterations
     python test_cross_species_transfer.py --celltype SKNSH --quick
 
+    # Full test with 100 optimization steps
+    python test_cross_species_transfer.py --celltype HepG2 --steps 100
+
     # Test all cell types
     python test_cross_species_transfer.py --all
 
     # Save results to specific directory
     python test_cross_species_transfer.py --output results/cross_species
+
+Cell Type Mappings:
+    HepG2 (human liver)  -> zebrafish liver @ 2dpf, 3dpf, 5dpf, 10dpf
+    SKNSH (human neural) -> zebrafish neuron, neural crest @ 24hpf, 2dpf, 3dpf
+    K562 (human blood)   -> zebrafish erythrocyte, blood @ 16hpf, 24hpf, 2dpf
         """
     )
 
@@ -433,8 +562,8 @@ Examples:
     parser.add_argument(
         "--steps", "-n",
         type=int,
-        default=100,
-        help="Number of optimization steps (default: 100)"
+        default=50,
+        help="Number of optimization steps (default: 50)"
     )
     parser.add_argument(
         "--quick",
@@ -445,7 +574,7 @@ Examples:
         "--output", "-o",
         type=str,
         default="cross_species_results",
-        help="Output directory for results"
+        help="Output directory for results (default: cross_species_results)"
     )
     parser.add_argument(
         "--quiet", "-q",
@@ -457,6 +586,9 @@ Examples:
 
     n_steps = 20 if args.quick else args.steps
     verbose = not args.quiet
+
+    print(f"Optimization steps: {n_steps}")
+    print(f"Output directory: {args.output}")
 
     if args.all:
         results = run_all_celltypes(
