@@ -153,6 +153,8 @@ api_keys.txt
 # SLURM job logs
 *.err
 slurm_*.out
+*_test_*.out
+slurm_logs/
 
 # Generated output directories
 agent_test/
