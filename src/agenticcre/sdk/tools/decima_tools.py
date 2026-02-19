@@ -208,7 +208,15 @@ def decima_optimize(
     early_stopping_patience: int = 10,
     min_improvement: float = 0.001,
     verbose: bool = True,  # Enable progress output
-    output_csv: Optional[str] = None
+    output_csv: Optional[str] = None,
+    # Temporal objective parameters (optional - all disabled by default)
+    temporal_pattern: Optional[str] = None,
+    timepoints: Optional[List[str]] = None,
+    lambda_offtarget: float = 1.0,
+    lambda_pattern: float = 0.3,
+    lambda_smooth: float = 0.1,
+    lambda_magnitude: float = 0.1,
+    peak_timepoint: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Optimize DNA sequence for target cell type specificity.
@@ -220,7 +228,7 @@ def decima_optimize(
         target_celltype: Target cell type (e.g., 'myotome')
         start_sequence: Starting DNA sequence. If not provided, generates
                        random sequence of element_length bp.
-        timepoint: Developmental timepoint (e.g., '16hpf')
+        timepoint: Developmental timepoint (e.g., '16hpf') - used when temporal_pattern is None
         element_length: Length of sequence to generate if no start_sequence
                        provided (default: 200)
         max_iterations: Maximum optimization rounds (default: 50)
@@ -230,31 +238,60 @@ def decima_optimize(
         verbose: Print progress during optimization
         output_csv: Optional path to save optimization history
 
+        # Temporal objective parameters (optional - all disabled by default)
+        temporal_pattern: Temporal pattern to optimize for. Options:
+                         - None (default): Simple single-timepoint optimization
+                         - "increasing": Expression increases over timepoints
+                         - "decreasing": Expression decreases over timepoints
+                         - "pulse": Expression peaks at peak_timepoint
+                         - "sustained": Expression rises then maintains
+        timepoints: List of timepoints to optimize over (required if temporal_pattern is set)
+                   e.g., ["16hpf", "19hpf", "24hpf", "5dpf", "10dpf"]
+        lambda_offtarget: Off-target penalty weight (default: 1.0)
+        lambda_pattern: Temporal pattern violation penalty (default: 0.3)
+        lambda_smooth: Temporal smoothness penalty (default: 0.1)
+        lambda_magnitude: Expression magnitude bonus (default: 0.1)
+        peak_timepoint: For "pulse" pattern, the timepoint at which expression peaks
+
     Returns:
         Dict with:
             - best_sequence: Optimized DNA sequence
-            - best_score: Final specificity score (target - background)
+            - best_score: Final specificity/objective score
             - start_score: Initial specificity score
             - improvement: Score improvement (best - start)
             - num_iterations: Number of iterations run
             - target_mean: Mean activity in target cell types
             - background_mean: Mean activity in background
             - converged: Whether optimization converged early
+            - temporal_diagnostics: (if temporal_pattern set) Detailed temporal breakdown
+            - temporal_pattern: (if set) The pattern used
+            - timepoints: (if set) The timepoints optimized over
 
     Example:
-        >>> # With automatic random sequence generation (default 200bp)
+        >>> # Standard single-timepoint optimization (default)
         >>> result = decima_optimize(
         ...     target_celltype="myotome",
         ...     timepoint="16hpf",
         ...     max_iterations=30
         ... )
         >>> print(f"Specificity: {result['best_score']:.4f}")
-        >>> print(f"Sequence: {result['best_sequence']}")
         >>>
-        >>> # With custom starting sequence
+        >>> # With temporal pattern: increasing expression over development
         >>> result = decima_optimize(
         ...     target_celltype="myotome",
-        ...     start_sequence="ATCG" * 50,
+        ...     temporal_pattern="increasing",
+        ...     timepoints=["16hpf", "19hpf", "24hpf", "5dpf", "10dpf"],
+        ...     max_iterations=30
+        ... )
+        >>> print(f"Score: {result['best_score']:.4f}")
+        >>> print(f"Trajectory: {result['temporal_diagnostics']['trajectory']}")
+        >>>
+        >>> # Pulse pattern peaking at 19hpf
+        >>> result = decima_optimize(
+        ...     target_celltype="heart",
+        ...     temporal_pattern="pulse",
+        ...     timepoints=["16hpf", "19hpf", "24hpf"],
+        ...     peak_timepoint="19hpf",
         ...     max_iterations=30
         ... )
     """
@@ -301,7 +338,15 @@ def decima_optimize(
         early_stopping_patience=early_stopping_patience,
         min_improvement=min_improvement,
         verbose=verbose,
-        output_csv=output_csv
+        output_csv=output_csv,
+        # Temporal parameters (None by default = standard single-timepoint mode)
+        temporal_pattern=temporal_pattern,
+        timepoints=timepoints,
+        lambda_offtarget=lambda_offtarget,
+        lambda_pattern=lambda_pattern,
+        lambda_smooth=lambda_smooth,
+        lambda_magnitude=lambda_magnitude,
+        peak_timepoint=peak_timepoint,
     )
 
     # Check if converged early
@@ -313,7 +358,7 @@ def decima_optimize(
     if history is not None and hasattr(history, 'to_dict'):
         history_records = history.to_dict('records')
 
-    return {
+    output = {
         "best_sequence": result["best_sequence"],
         "best_score": float(result["best_score"]),
         "start_score": start_score,
@@ -327,6 +372,15 @@ def decima_optimize(
         "history": history_records,  # Per-round optimization history
         "output_csv": output_csv,  # Path where history was saved
     }
+
+    # Add temporal fields if using temporal objective
+    if temporal_pattern is not None:
+        output["temporal_pattern"] = temporal_pattern
+        output["timepoints"] = result.get("timepoints", timepoints)
+        if "temporal_diagnostics" in result:
+            output["temporal_diagnostics"] = result["temporal_diagnostics"]
+
+    return output
 
 
 def decima_list_celltypes(timepoint: str = "16hpf") -> Dict[str, Any]:
@@ -415,7 +469,9 @@ DECIMA_TOOL_SCHEMAS = [
             "Optimize a DNA sequence for target cell type specificity using directed evolution. "
             "Iteratively mutates the sequence to maximize activity in target cells while "
             "minimizing activity in background cells. If no start_sequence is provided, "
-            "generates a random sequence of the specified length (default: 200bp)."
+            "generates a random sequence of the specified length (default: 200bp). "
+            "Optionally supports temporal pattern optimization (increasing, decreasing, pulse, sustained) "
+            "across multiple developmental timepoints."
         ),
         "input_schema": {
             "type": "object",
@@ -430,7 +486,7 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "timepoint": {
                     "type": "string",
-                    "description": "Developmental timepoint",
+                    "description": "Developmental timepoint (used when temporal_pattern is not set)",
                     "default": "16hpf"
                 },
                 "element_length": {
@@ -450,7 +506,26 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "output_csv": {
                     "type": "string",
-                    "description": "Path to save optimization history CSV with per-iteration scores. If not provided, saves to 'optimization_history_decima_{timestamp}.csv' in current directory."
+                    "description": "Path to save optimization history CSV with per-iteration scores."
+                },
+                "temporal_pattern": {
+                    "type": "string",
+                    "enum": ["increasing", "decreasing", "pulse", "sustained"],
+                    "description": "Optional temporal pattern to optimize for. If set, optimizes across multiple timepoints with the specified pattern constraint."
+                },
+                "timepoints": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "List of timepoints to optimize over (required if temporal_pattern is set). E.g., ['16hpf', '19hpf', '24hpf', '5dpf', '10dpf']"
+                },
+                "lambda_pattern": {
+                    "type": "number",
+                    "description": "Weight for temporal pattern violation penalty (default: 0.3)",
+                    "default": 0.3
+                },
+                "peak_timepoint": {
+                    "type": "string",
+                    "description": "For 'pulse' pattern, the timepoint at which expression should peak"
                 }
             },
             "required": ["target_celltype"]

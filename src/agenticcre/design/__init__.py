@@ -1,20 +1,25 @@
 """
 Design Module
 
-Loss functions and optimization strategies for regulatory sequence design.
+Objective functions for regulatory sequence design.
 
 This module provides objective functions that can be used with gReLU's
 optimization tools to design sequences with specific properties.
 
+Note: We use "objective function" (not "loss function") because we are
+optimizing DNA sequences, not training neural network weights.
+
 Available classes:
-    - SimpleLoss: Basic loss function (maximize target, minimize off-targets)
-    - SimilarityWeightedLoss: Loss function with similarity-based off-target weighting
-    - MultiTissueLoss: Loss function for targeting multiple tissue groups with weights
+    - SimpleLoss: Basic objective (maximize target, minimize off-targets)
+    - SimilarityWeightedLoss: Objective with similarity-based off-target weighting
+    - MultiTissueLoss: Objective for targeting multiple tissue groups with weights
+    - TemporalSpecificityObjective: Joint optimization of celltype + temporal pattern
 
 Available functions:
     - create_task_loss: Convenience function to create SimpleLoss from task names
-    - create_similarity_weighted_loss: Create similarity-weighted loss with auto-loading
-    - create_multi_tissue_loss: Create multi-tissue loss for complex targeting
+    - create_similarity_weighted_loss: Create similarity-weighted objective with auto-loading
+    - create_multi_tissue_loss: Create multi-tissue objective for complex targeting
+    - create_temporal_objective: Create temporal specificity objective
     - load_tissue_data: Load tissue group definitions and task mappings
 
 Example:
@@ -37,6 +42,15 @@ Example:
     ...     timepoint_filter="16hpf",
     ... )
     >>> score = loss(predictions)
+
+    >>> # Temporal specificity (celltype + temporal pattern)
+    >>> from agenticcre.design import create_temporal_objective
+    >>> obj = create_temporal_objective(
+    ...     target_celltype="myotome",
+    ...     timepoints=["16hpf", "19hpf", "24hpf"],
+    ...     pattern="increasing",
+    ... )
+    >>> score = obj(predictions)
 """
 
 from agenticcre.design.simple_loss import SimpleLoss, create_task_loss
@@ -50,17 +64,28 @@ from agenticcre.design.multi_tissue_loss import (
     create_multi_tissue_loss,
     load_tissue_data,
 )
+from agenticcre.design.temporal_objective import (
+    TemporalSpecificityObjective,
+    TemporalPattern,
+    PatternConfig,
+    create_temporal_objective,
+)
 
 __all__ = [
-    # Simple loss
+    # Simple objective
     "SimpleLoss",
     "create_task_loss",
-    # Similarity-weighted loss
+    # Similarity-weighted objective
     "SimilarityWeightedLoss",
     "create_similarity_weighted_loss",
     "load_similarity_data",
-    # Multi-tissue loss
+    # Multi-tissue objective
     "MultiTissueLoss",
     "create_multi_tissue_loss",
     "load_tissue_data",
+    # Temporal specificity objective
+    "TemporalSpecificityObjective",
+    "TemporalPattern",
+    "PatternConfig",
+    "create_temporal_objective",
 ]
