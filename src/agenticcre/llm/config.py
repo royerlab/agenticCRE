@@ -55,7 +55,7 @@ Usage:
     # Get configuration (merges env vars + config file + defaults)
     config = get_default_config()
     print(config.provider)  # "claude"
-    print(config.model)     # "claude-sonnet-4-5-20250929"
+    print(config.model)     # "claude-opus-4-5-20251101"
 
     # Create backend from config
     from agenticcre.llm import create_backend
@@ -81,7 +81,7 @@ except ImportError:
 
 # Default values
 DEFAULT_PROVIDER = "claude"
-DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+DEFAULT_MODEL = "claude-opus-4-5-20251101"
 DEFAULT_TIMEOUT = 600.0
 DEFAULT_TEMPERATURE = 0.7
 DEFAULT_MAX_TOKENS = 4096

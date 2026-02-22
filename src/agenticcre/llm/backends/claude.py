@@ -10,7 +10,7 @@ Usage:
     from agenticcre.llm.backends.claude import ClaudeBackend
 
     # Standard Anthropic API
-    backend = ClaudeBackend(model="claude-sonnet-4-5-20250929")
+    backend = ClaudeBackend(model="claude-opus-4-5-20251101")
 
     # HPC vLLM endpoint with open-source models
     backend = ClaudeBackend(
@@ -52,7 +52,7 @@ class ClaudeBackend(LLMBackend):
     - Streaming support (future)
 
     Example:
-        backend = ClaudeBackend(model="claude-sonnet-4-5-20250929")
+        backend = ClaudeBackend(model="claude-opus-4-5-20251101")
         response = backend.chat(
             messages=[{"role": "user", "content": "What's 2+2?"}],
             tools=[calculator_tool],
@@ -65,7 +65,7 @@ class ClaudeBackend(LLMBackend):
 
     def __init__(
         self,
-        model: str = "claude-sonnet-4-5-20250929",
+        model: str = "claude-opus-4-5-20251101",
         timeout: float = 600.0,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
@@ -76,9 +76,9 @@ class ClaudeBackend(LLMBackend):
 
         Args:
             model: Model identifier. For Anthropic API:
-                - "claude-sonnet-4-5-20250929" (default, balanced)
-                - "claude-opus-4-5-20250929" (most capable)
-                - "claude-haiku-3-5-20250929" (fastest)
+                - "claude-opus-4-5-20251101" (default, most capable)
+                - "claude-opus-4-5-20251101" (balanced)
+                - "claude-haiku-3-5-20241022" (fastest)
                 For HPC vLLM endpoints (with base_url):
                 - "meta-llama/Llama-3.1-70B-Instruct"
                 - "Qwen/Qwen2.5-72B-Instruct"

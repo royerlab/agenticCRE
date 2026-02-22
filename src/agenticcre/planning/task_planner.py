@@ -124,7 +124,7 @@ class TaskPlanner:
 
     def __init__(
         self,
-        model: str = "claude-sonnet-4-5-20250929",
+        model: str = "claude-opus-4-5-20251101",
         provider: Optional[str] = None,
         backend: Optional["LLMBackend"] = None,
     ):
@@ -132,7 +132,7 @@ class TaskPlanner:
         Initialize TaskPlanner.
 
         Args:
-            model: LLM model to use for reasoning (default: claude-sonnet-4-5-20250929)
+            model: LLM model to use for reasoning (default: claude-opus-4-5-20251101)
             provider: LLM provider ("claude", "openai", "ollama"). Auto-detected if None.
             backend: Pre-configured LLMBackend instance (for testing/advanced use)
         """

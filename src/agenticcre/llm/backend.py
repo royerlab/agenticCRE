@@ -9,7 +9,7 @@ Usage:
     from agenticcre.llm.backend import LLMBackend
     from agenticcre.llm.backends.claude import ClaudeBackend
 
-    backend: LLMBackend = ClaudeBackend(model="claude-sonnet-4-5-20250929")
+    backend: LLMBackend = ClaudeBackend(model="claude-opus-4-5-20251101")
     response = backend.chat(
         messages=[{"role": "user", "content": "Hello"}],
         system="You are a helpful assistant.",
@@ -64,7 +64,7 @@ class LLMBackend(ABC):
         Initialize the backend.
 
         Args:
-            model: Model identifier (e.g., "claude-sonnet-4-5-20250929", "gpt-4", "llama3.1:70b")
+            model: Model identifier (e.g., "claude-opus-4-5-20251101", "gpt-4", "llama3.1:70b")
             timeout: Request timeout in seconds (default: 600s = 10 minutes)
             **kwargs: Backend-specific configuration options
         """

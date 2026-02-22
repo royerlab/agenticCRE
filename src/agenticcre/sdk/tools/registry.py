@@ -438,7 +438,7 @@ def get_all_tool_schemas() -> List[Dict[str, Any]]:
     Example:
         >>> schemas = get_all_tool_schemas()
         >>> response = client.messages.create(
-        ...     model="claude-sonnet-4-5-20250929",
+        ...     model="claude-opus-4-5-20251101",
         ...     tools=schemas,
         ...     messages=[...]
         ... )
