@@ -84,6 +84,39 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 - Priority gaps identified: QC framework, sample outputs in skills, cross-skill references
 - Campaign health assessment deferred to production phase
 
+### Recently Completed: LLM Backend Abstraction (Feb 2025)
+
+Implemented multi-provider LLM support enabling use of open-source models alongside Claude.
+
+**Documentation**: `docs/design/LLM_BACKEND_ABSTRACTION.md`
+
+**Key additions**:
+- `src/agenticcre/llm/` - Backend abstraction layer (types, factory, backends, config)
+- Supports Claude, OpenAI, Ollama providers
+- HPC vLLM endpoint support via `ANTHROPIC_BASE_URL`
+- Configuration via env vars and YAML files
+- Backend injection for testing
+
+**Usage**:
+```python
+# Default (Claude)
+client = AgenticCREClient(organism="zebrafish")
+
+# OpenAI
+client = AgenticCREClient(provider="openai", model="gpt-4-turbo")
+
+# HPC open-source models (LiteLLM proxy - use OpenAI provider)
+# export OPENAI_BASE_URL=http://sam.clusternet:8000/v1
+from agenticcre.llm import create_backend
+backend = create_backend(
+    "openai",
+    "ollama/qwen2.5-coder:32b",
+    base_url="http://sam.clusternet:8000/v1"
+)
+```
+
+See `configs/hpc_models.yaml` for available HPC models.
+
 ### Priority Tasks (P0)
 
 1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
@@ -97,6 +130,13 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 2. **End-to-end reasoning trace test** - Run full design workflow and verify reasoning trace captures all steps
 3. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
 4. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
+5. **Test HPC open-source models** - Validate tool calling works with Llama/Qwen models on sam.clusternet
+
+### Future Work (P2)
+
+1. **Additional LLM backends** - AWS Bedrock, Azure OpenAI, Google Vertex AI
+2. **Model-specific prompt optimization** - Adapt prompts for open-source models with different capabilities
+3. **Streaming support** - Add streaming responses for long-running generation
 
 ### Key Files to Know
 
@@ -106,9 +146,15 @@ Compared agenticCRE with protein-design-skills framework to identify improvement
 | `src/agenticcre/sdk/client.py` | ToolCallHooks, ReasoningParser, ReasoningLogger |
 | `src/agenticcre/sdk/prompts.py` | TOOL_SELECTION_DECISION_TREE, REASONING_REQUIREMENTS |
 | `src/agenticcre/sdk/agent_definitions.py` | should_delegate(), select_agent_for_task(), create_handoff() |
+| `src/agenticcre/llm/` | LLM backend abstraction layer |
+| `src/agenticcre/llm/config.py` | Configuration from env vars and YAML files |
+| `src/agenticcre/llm/backends/` | Claude, OpenAI, Ollama backend implementations |
+| `configs/llm.yaml.example` | Sample LLM configuration (copy to llm.yaml) |
+| `configs/hpc_models.yaml` | Available models on HPC vLLM endpoint |
 | `tests/test_reasoning.py` | Comprehensive test suite for reasoning infrastructure |
-| `docs/claude-designs-proteins-agent-architecture.md` | Architecture comparison with protein-design-skills |
-| `docs/P0_improvelment_plan_claude_designs_proteins.md` | P0 improvement roadmap (QC, skills, cross-refs) |
+| `tests/test_llm_backends.py` | Tests for LLM backend abstraction |
+| `tests/test_llm_config.py` | Tests for LLM configuration |
+| `docs/design/LLM_BACKEND_ABSTRACTION.md` | Design doc for multi-provider support |
 
 ### Development Notes
 

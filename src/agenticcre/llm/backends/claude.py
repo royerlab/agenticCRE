@@ -4,10 +4,20 @@ Anthropic Claude backend implementation.
 This module provides the ClaudeBackend class for using Claude models
 (claude-sonnet-4, claude-opus-4, etc.) through the Anthropic API.
 
+Also supports Anthropic-compatible endpoints (e.g., vLLM on HPC) via base_url.
+
 Usage:
     from agenticcre.llm.backends.claude import ClaudeBackend
 
+    # Standard Anthropic API
     backend = ClaudeBackend(model="claude-sonnet-4-5-20250929")
+
+    # HPC vLLM endpoint with open-source models
+    backend = ClaudeBackend(
+        model="meta-llama/Llama-3.1-70B-Instruct",
+        base_url="http://sam.clusternet:8000",
+    )
+
     response = backend.chat(
         messages=[{"role": "user", "content": "Hello"}],
         system="You are a helpful assistant.",
@@ -58,18 +68,27 @@ class ClaudeBackend(LLMBackend):
         model: str = "claude-sonnet-4-5-20250929",
         timeout: float = 600.0,
         api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
         **kwargs: Any,
     ):
         """
         Initialize the Claude backend.
 
         Args:
-            model: Claude model identifier. Options include:
+            model: Model identifier. For Anthropic API:
                 - "claude-sonnet-4-5-20250929" (default, balanced)
                 - "claude-opus-4-5-20250929" (most capable)
                 - "claude-haiku-3-5-20250929" (fastest)
+                For HPC vLLM endpoints (with base_url):
+                - "meta-llama/Llama-3.1-70B-Instruct"
+                - "Qwen/Qwen2.5-72B-Instruct"
+                - etc.
             timeout: Request timeout in seconds (default: 600s)
             api_key: Anthropic API key. If not provided, uses ANTHROPIC_API_KEY env var
+            base_url: Custom API endpoint URL. Use for:
+                - HPC vLLM endpoints (e.g., http://sam.clusternet:8000)
+                - Local testing
+                Reads from ANTHROPIC_BASE_URL env var if not provided.
             **kwargs: Additional configuration passed to parent
         """
         super().__init__(model=model, timeout=timeout, **kwargs)
@@ -86,6 +105,8 @@ class ClaudeBackend(LLMBackend):
         client_kwargs: Dict[str, Any] = {"timeout": timeout}
         if api_key:
             client_kwargs["api_key"] = api_key
+        if base_url:
+            client_kwargs["base_url"] = base_url
 
         self._client = Anthropic(**client_kwargs)
 
