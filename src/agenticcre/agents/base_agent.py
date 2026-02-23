@@ -6,11 +6,16 @@ It extends the simple Virtual Lab Agent (which is just metadata + prompt) with:
 - Tool registration and management
 - Reasoning-based tool selection
 - Autonomous execution capabilities
+
+Supports multiple LLM providers via the backend abstraction layer.
 """
 
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, TYPE_CHECKING
 
 from virtual_lab.agent import Agent
+
+if TYPE_CHECKING:
+    from agenticcre.llm import LLMBackend
 
 
 class BiologicalAgent(Agent):
@@ -19,6 +24,8 @@ class BiologicalAgent(Agent):
 
     Virtual Lab agents are just metadata (title, expertise, goal, role).
     We add: tools dict and reasoning-based execution.
+
+    Supports multiple LLM providers via the backend abstraction layer.
 
     This enables agents to:
     1. THINK: Reason about which tool to use for a given task
@@ -32,8 +39,10 @@ class BiologicalAgent(Agent):
         expertise: str,
         goal: str,
         role: str,
-        model: str = "claude-sonnet-4-5-20250929",
+        model: str = "claude-opus-4-5-20251101",
         tools: Optional[Dict[str, Dict[str, Any]]] = None,
+        provider: Optional[str] = None,
+        backend: Optional["LLMBackend"] = None,
     ):
         """
         Initialize biological agent.
@@ -44,15 +53,22 @@ class BiologicalAgent(Agent):
             goal: Agent's primary objective
             role: Agent's role in the team
             model: LLM model to use for reasoning (default: claude-sonnet-4)
-                   Options: claude-sonnet-4, claude-opus-4, claude-sonnet-3-5, etc.
             tools: Optional dict of available tools
+            provider: LLM provider ("claude", "openai", "ollama"). Auto-detected if None.
+            backend: Pre-configured LLMBackend instance (for testing/advanced use)
         """
         super().__init__(title, expertise, goal, role, model)
         self.tools = tools or {}
         self.execution_history = []
 
-        # Initialize Anthropic client (lazy loading)
-        self._anthropic_client = None
+        # Initialize LLM backend (lazy loading)
+        self._backend: Optional["LLMBackend"] = None
+
+        if backend is not None:
+            self._backend = backend
+        else:
+            self._provider = provider
+            # Lazy initialization - will be created on first use
 
     def add_tool(self, name: str, func: Callable, description: str) -> None:
         """
@@ -119,17 +135,19 @@ class BiologicalAgent(Agent):
         return execution_record
 
     @property
-    def anthropic_client(self):
-        """Lazy load Anthropic client."""
-        if self._anthropic_client is None:
-            try:
-                import anthropic
-                self._anthropic_client = anthropic.Anthropic()
-            except ImportError:
-                raise ImportError(
-                    "Anthropic SDK not installed. Install with: pip install anthropic"
+    def backend(self) -> "LLMBackend":
+        """Lazy load LLM backend."""
+        if self._backend is None:
+            from agenticcre.llm import create_backend, get_backend_from_model
+
+            if self._provider is not None:
+                self._backend = create_backend(
+                    provider=self._provider,
+                    model=self.model,
                 )
-        return self._anthropic_client
+            else:
+                self._backend = get_backend_from_model(model=self.model)
+        return self._backend
 
     def _reason_about_task(self, task: str) -> Dict[str, Any]:
         """
@@ -171,22 +189,21 @@ Respond in JSON format:
 }}
 """
 
-        # Call Claude API
-        response = self.anthropic_client.messages.create(
-            model=self.model,
+        # Call LLM backend
+        response = self.backend.chat(
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=2048,
             temperature=0.7,
-            messages=[{"role": "user", "content": prompt}]
         )
 
         # Parse JSON response
         import json
         try:
-            reasoning = json.loads(response.content[0].text)
+            reasoning = json.loads(response.text)
             return reasoning
         except json.JSONDecodeError as e:
             # Fallback: try to extract JSON from response
-            text = response.content[0].text
+            text = response.text
             # Try to find JSON in the response
             import re
             json_match = re.search(r'\{.*\}', text, re.DOTALL)
@@ -194,7 +211,7 @@ Respond in JSON format:
                 reasoning = json.loads(json_match.group())
                 return reasoning
             else:
-                raise ValueError(f"Failed to parse Claude response as JSON: {e}\nResponse: {text}")
+                raise ValueError(f"Failed to parse LLM response as JSON: {e}\nResponse: {text}")
 
     def _execute_tool(self, tool_name: str, arguments: Dict[str, Any]) -> Any:
         """

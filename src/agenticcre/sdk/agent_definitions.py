@@ -147,7 +147,7 @@ class AgentDefinition:
     description: str
     instructions: str
     tools: List[str] = field(default_factory=list)
-    model: str = "claude-sonnet-4-5-20250929"
+    model: str = "claude-opus-4-5-20251101"
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary format for SDK or API usage."""
@@ -271,7 +271,7 @@ Always provide:
 """,
     tools=["decima_predict", "decima_filter_tasks", "decima_optimize",
            "similarity_optimize", "multi_init_optimize"],
-    model="claude-sonnet-4-5-20250929"
+    model="claude-opus-4-5-20251101"
 )
 
 
@@ -379,7 +379,7 @@ Provide:
 """,
     tools=["jaspar_scan", "tfmodisco_discover", "motif_validate",
            "grelu_ism", "atlas_get_markers"],
-    model="claude-sonnet-4-5-20250929"
+    model="claude-opus-4-5-20251101"
 )
 
 
@@ -521,7 +521,7 @@ Provide a validation report with:
 """,
     tools=["decima_predict", "polygraph_score", "motif_validate",
            "atlas_compute_profiles"],
-    model="claude-sonnet-4-5-20250929"
+    model="claude-opus-4-5-20251101"
 )
 
 

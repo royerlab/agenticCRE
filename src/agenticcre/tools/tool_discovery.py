@@ -13,9 +13,12 @@ Enables Meta-Agent to:
 - Access both local and external resources
 """
 
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set, TYPE_CHECKING
 from dataclasses import dataclass, field
 from enum import Enum
+
+if TYPE_CHECKING:
+    from agenticcre.llm import LLMBackend
 
 
 class ToolType(Enum):
@@ -406,12 +409,14 @@ class ToolDiscovery:
     """
     High-level interface for tool discovery with LLM reasoning.
 
-    Uses Claude to intelligently match tools to task requirements,
+    Uses LLM to intelligently match tools to task requirements,
     considering:
     - Task complexity
     - Available resources
     - Performance tradeoffs
     - Biological context
+
+    Supports multiple LLM providers via the backend abstraction layer.
 
     Usage:
         >>> discovery = ToolDiscovery()
@@ -424,14 +429,26 @@ class ToolDiscovery:
         >>>
         >>> print(recommendation.tool_name)
         >>> print(recommendation.rationale)
+
+        >>> # Use a different provider
+        >>> discovery = ToolDiscovery(provider="openai", model="gpt-4-turbo")
     """
 
-    def __init__(self, registry: Optional[ToolRegistry] = None):
+    def __init__(
+        self,
+        registry: Optional[ToolRegistry] = None,
+        model: str = "claude-opus-4-5-20251101",
+        provider: Optional[str] = None,
+        backend: Optional["LLMBackend"] = None,
+    ):
         """
         Initialize tool discovery.
 
         Args:
             registry: ToolRegistry instance (creates default if None)
+            model: LLM model to use for recommendations
+            provider: LLM provider ("claude", "openai", "ollama"). Auto-detected if None.
+            backend: Pre-configured LLMBackend instance (for testing/advanced use)
         """
         if registry is None:
             registry = ToolRegistry()
@@ -439,26 +456,35 @@ class ToolDiscovery:
             registry.register_external_tools()
 
         self.registry = registry
-        self._anthropic_client = None
+        self.model = model
+        self._backend: Optional["LLMBackend"] = None
+
+        # Initialize backend
+        if backend is not None:
+            self._backend = backend
+        else:
+            self._provider = provider
+            # Lazy initialization - will be created on first use
 
     @property
-    def anthropic_client(self):
-        """Lazy load Anthropic client."""
-        if self._anthropic_client is None:
-            try:
-                import anthropic
-                self._anthropic_client = anthropic.Anthropic()
-            except ImportError:
-                raise ImportError(
-                    "Anthropic SDK not installed. Install with: pip install anthropic"
+    def backend(self) -> "LLMBackend":
+        """Lazy load LLM backend."""
+        if self._backend is None:
+            from agenticcre.llm import create_backend, get_backend_from_model
+
+            if self._provider is not None:
+                self._backend = create_backend(
+                    provider=self._provider,
+                    model=self.model,
                 )
-        return self._anthropic_client
+            else:
+                self._backend = get_backend_from_model(model=self.model)
+        return self._backend
 
     def recommend_tool(
         self,
         task: str,
         context: Dict[str, Any],
-        model: str = "claude-sonnet-4-5-20250929"
     ) -> Dict[str, Any]:
         """
         Use LLM reasoning to recommend best tool for a task.
@@ -466,7 +492,6 @@ class ToolDiscovery:
         Args:
             task: Description of what needs to be done
             context: Additional context (organism, celltype, constraints, etc.)
-            model: Claude model to use
 
         Returns:
             Dict with:
@@ -527,18 +552,17 @@ Respond in JSON:
     "confidence": "high|medium|low"
 }}"""
 
-        response = self.anthropic_client.messages.create(
-            model=model,
+        response = self.backend.chat(
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=1024,
             temperature=0.3,
-            messages=[{"role": "user", "content": prompt}]
         )
 
         # Parse response
         import json
         import re
 
-        response_text = response.content[0].text
+        response_text = response.text
         try:
             return json.loads(response_text)
         except json.JSONDecodeError:

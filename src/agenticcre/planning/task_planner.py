@@ -2,18 +2,23 @@
 Task Planner for decomposing high-level design goals into executable subtasks.
 
 This module implements Chain-of-Thought (CoT) reasoning for task decomposition,
-using Claude API to:
+using LLM API to:
 1. Parse user goals (celltype, timepoint, S/N ratio, dynamics)
 2. Break down into subtasks (atlas query, initialization, optimization, validation)
 3. Select appropriate tools for each subtask
 4. Generate structured execution plan
 
+Supports multiple LLM providers via the backend abstraction layer.
+
 Based on 2025 agent planning research (TDAG, Routine, plan-then-act paradigm).
 """
 
 import json
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING
 from dataclasses import dataclass, asdict
+
+if TYPE_CHECKING:
+    from agenticcre.llm import LLMBackend
 
 
 @dataclass
@@ -87,10 +92,12 @@ class TaskPlanner:
     """
     Plans and decomposes regulatory element design tasks using LLM reasoning.
 
-    This class uses Claude API to:
+    This class uses LLM API to:
     1. Parse natural language design goals into structured DesignGoal objects
     2. Decompose goals into subtasks with tool selection
     3. Generate executable plans with reasoning traces
+
+    Supports multiple LLM providers via the backend abstraction layer.
 
     The planner uses Chain-of-Thought prompting to ensure transparent,
     step-by-step reasoning about task decomposition.
@@ -110,31 +117,49 @@ class TaskPlanner:
         ...     print(f"{subtask.name}: {subtask.description}")
         ...     print(f"  Tool: {subtask.tool}")
         ...     print(f"  Rationale: {subtask.rationale}")
+
+        >>> # Use a different provider
+        >>> planner = TaskPlanner(provider="openai", model="gpt-4-turbo")
     """
 
-    def __init__(self, model: str = "claude-sonnet-4-5-20250929"):
+    def __init__(
+        self,
+        model: str = "claude-opus-4-5-20251101",
+        provider: Optional[str] = None,
+        backend: Optional["LLMBackend"] = None,
+    ):
         """
         Initialize TaskPlanner.
 
         Args:
-            model: Claude model to use for reasoning (default: claude-sonnet-4-5-20250929)
-                   Options: claude-sonnet-4-5-20250929, claude-3-opus-20240229
+            model: LLM model to use for reasoning (default: claude-opus-4-5-20251101)
+            provider: LLM provider ("claude", "openai", "ollama"). Auto-detected if None.
+            backend: Pre-configured LLMBackend instance (for testing/advanced use)
         """
         self.model = model
-        self._anthropic_client = None
+        self._backend: Optional["LLMBackend"] = None
+
+        # Initialize backend
+        if backend is not None:
+            self._backend = backend
+        else:
+            self._provider = provider
+            # Lazy initialization - will be created on first use
 
     @property
-    def anthropic_client(self):
-        """Lazy load Anthropic client."""
-        if self._anthropic_client is None:
-            try:
-                import anthropic
-                self._anthropic_client = anthropic.Anthropic()
-            except ImportError:
-                raise ImportError(
-                    "Anthropic SDK not installed. Install with: pip install anthropic"
+    def backend(self) -> "LLMBackend":
+        """Lazy load LLM backend."""
+        if self._backend is None:
+            from agenticcre.llm import create_backend, get_backend_from_model
+
+            if self._provider is not None:
+                self._backend = create_backend(
+                    provider=self._provider,
+                    model=self.model,
                 )
-        return self._anthropic_client
+            else:
+                self._backend = get_backend_from_model(model=self.model)
+        return self._backend
 
     def parse_goal(self, goal_text: str, organism: str = "zebrafish") -> DesignGoal:
         """
@@ -195,15 +220,14 @@ Respond in JSON format:
     "element_type": "..."
 }}"""
 
-        response = self.anthropic_client.messages.create(
-            model=self.model,
+        response = self.backend.chat(
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=1024,
             temperature=0.3,  # Lower temperature for structured extraction
-            messages=[{"role": "user", "content": prompt}]
         )
 
         # Parse JSON response
-        response_text = response.content[0].text
+        response_text = response.text
         parsed = self._extract_json(response_text)
 
         return DesignGoal(
@@ -300,15 +324,14 @@ Respond in JSON format:
     ]
 }}"""
 
-        response = self.anthropic_client.messages.create(
-            model=self.model,
+        response = self.backend.chat(
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=4096,
             temperature=0.7,  # Higher temperature for creative planning
-            messages=[{"role": "user", "content": prompt}]
         )
 
         # Parse response
-        response_text = response.content[0].text
+        response_text = response.text
         parsed = self._extract_json(response_text)
 
         # Build ExecutionPlan
@@ -393,14 +416,13 @@ Respond in JSON format with the same structure as before:
     "subtasks": [...]
 }}"""
 
-        response = self.anthropic_client.messages.create(
-            model=self.model,
+        response = self.backend.chat(
+            messages=[{"role": "user", "content": prompt}],
             max_tokens=4096,
             temperature=0.8,  # Higher temperature for creative problem-solving
-            messages=[{"role": "user", "content": prompt}]
         )
 
-        response_text = response.content[0].text
+        response_text = response.text
         parsed = self._extract_json(response_text)
 
         subtasks = [

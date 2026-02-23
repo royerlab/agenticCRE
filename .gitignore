@@ -136,6 +136,12 @@ credentials.*
 api_keys.txt
 .api_keys
 
+# Local config files (may contain sensitive settings)
+# Keep .example files, ignore actual configs
+configs/llm.yaml
+configs/llm.local.yaml
+configs/*.local.yaml
+
 # Spyder project settings
 .spyderproject
 .spyproject

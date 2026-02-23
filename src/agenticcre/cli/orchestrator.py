@@ -127,7 +127,7 @@ class CLIOrchestrator:
         self,
         display: AgenticCREDisplay,
         organism: str = "zebrafish",
-        model: str = "claude-sonnet-4-5-20250929",
+        model: str = "claude-opus-4-5-20251101",
         verbose: bool = False,
         execution_mode: str = "auto",
         slurm_poll_interval: float = 30.0,

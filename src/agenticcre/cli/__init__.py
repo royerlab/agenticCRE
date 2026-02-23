@@ -33,7 +33,7 @@ from .main import cli, app
 def run_interactive_design(
     goal: str,
     organism: str = "zebrafish",
-    model: str = "claude-sonnet-4-5-20250929",
+    model: str = "claude-opus-4-5-20251101",
     max_turns: int = 20,
     verbose: bool = False,
 ):

@@ -1,0 +1,96 @@
+# LLM Backend Configuration for AgenticCRE
+# ==========================================
+#
+# This is a TEMPLATE file. Copy to llm.yaml and customize:
+#   cp configs/llm.yaml.example configs/llm.yaml
+#
+# SECURITY WARNING:
+#   NEVER put API keys or credentials in this file!
+#   API keys should ONLY be set via environment variables:
+#     - ANTHROPIC_API_KEY
+#     - OPENAI_API_KEY
+#
+#   The llm.yaml file should only contain non-sensitive settings.
+#
+# Priority (highest to lowest):
+#   1. Environment variables (AGENTICCRE_LLM_*)
+#   2. This config file (configs/llm.yaml)
+#   3. Default values
+
+llm:
+  # Provider: claude, openai, or ollama
+  provider: claude
+
+  # Model identifier
+  # Claude: claude-sonnet-4-5-20250929, claude-opus-4-5-20251101
+  # OpenAI: gpt-4-turbo, gpt-4o, gpt-4o-mini
+  # Ollama: llama3.1:70b, llama3.1:8b, mistral:7b, qwen2.5:72b
+  model: claude-sonnet-4-5-20250929
+
+  # Request timeout in seconds (default: 600 = 10 minutes)
+  # Increase for long-running optimization tasks
+  timeout: 600
+
+  # Default sampling temperature (0.0 = deterministic, 1.0 = creative)
+  temperature: 0.7
+
+  # Default max tokens for responses
+  max_tokens: 4096
+
+  # Provider-specific settings (non-sensitive only)
+  # -------------------------------------------------
+
+  # Ollama settings (for local models)
+  # ollama:
+  #   host: http://localhost:11434
+
+  # OpenAI settings (for Azure or proxy endpoints)
+  # Note: Do NOT put api_key here! Use OPENAI_API_KEY env var.
+  # openai:
+  #   base_url: https://your-azure-endpoint.openai.azure.com/
+
+
+# Environment Variables Reference
+# ================================
+#
+# Core settings (override config file):
+#   AGENTICCRE_LLM_PROVIDER=ollama
+#   AGENTICCRE_LLM_MODEL=llama3.1:70b
+#   AGENTICCRE_LLM_TIMEOUT=600
+#   AGENTICCRE_LLM_TEMPERATURE=0.7
+#   AGENTICCRE_LLM_MAX_TOKENS=4096
+#   AGENTICCRE_LLM_CONFIG=/path/to/custom/llm.yaml
+#
+# API Keys (REQUIRED - never put in config files!):
+#   ANTHROPIC_API_KEY=sk-ant-...
+#   OPENAI_API_KEY=sk-...
+#
+# Provider-specific:
+#   OLLAMA_HOST=http://localhost:11434
+#   OPENAI_BASE_URL=https://your-endpoint.com
+#   ANTHROPIC_BASE_URL=http://sam.clusternet:8000  # HPC vLLM endpoint
+
+
+# HPC Open-Source Models Setup (LiteLLM Proxy)
+# =============================================
+#
+# The HPC cluster provides a LiteLLM proxy at sam.clusternet:8000
+# This is an OpenAI-compatible API (use provider: openai)
+#
+# To use open-source models on the HPC cluster:
+#
+#   export OPENAI_BASE_URL=http://sam.clusternet:8000/v1
+#   export AGENTICCRE_LLM_PROVIDER=openai
+#   export AGENTICCRE_LLM_MODEL=ollama/qwen2.5-coder:32b
+#
+# Or in your config file:
+#   llm:
+#     provider: openai
+#     model: ollama/qwen2.5-coder:32b
+#     openai:
+#       base_url: http://sam.clusternet:8000/v1
+#
+# Check available models:
+#   curl http://sam.clusternet:8000/v1/models
+#
+# See configs/hpc_models.yaml for full model list and recommendations.

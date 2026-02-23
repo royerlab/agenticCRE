@@ -37,13 +37,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-# Anthropic client
-try:
-    from anthropic import Anthropic
-    ANTHROPIC_AVAILABLE = True
-except ImportError:
-    ANTHROPIC_AVAILABLE = False
-    Anthropic = None
+# LLM Backend abstraction
+from agenticcre.llm import (
+    LLMBackend,
+    LLMResponse,
+    ToolDefinition,
+    TextBlock,
+    ToolUseBlock,
+    create_backend,
+    get_backend_from_model,
+)
 
 # Local imports
 from agenticcre.sdk.agent_definitions import get_all_agents, AgentDefinition
@@ -506,7 +509,9 @@ class AgenticCREClient:
     def __init__(
         self,
         organism: str = "zebrafish",
-        model: str = "claude-sonnet-4-5-20250929",
+        model: str = "claude-opus-4-5-20251101",
+        provider: Optional[str] = None,
+        backend: Optional[LLMBackend] = None,
         verbose: bool = True,
         max_tokens: int = 4096,
         temperature: float = 0.7,
@@ -522,7 +527,11 @@ class AgenticCREClient:
 
         Args:
             organism: Target organism (zebrafish, human, mouse)
-            model: Claude model ID (default: claude-sonnet-4-5-20250929)
+            model: Model identifier (default: claude-opus-4-5-20251101)
+            provider: LLM provider ("claude", "openai", "ollama"). If not specified,
+                auto-detected from model name.
+            backend: Optional pre-configured LLMBackend instance. If provided,
+                overrides model and provider parameters. Useful for testing.
             verbose: Print progress messages
             max_tokens: Maximum tokens per response
             temperature: Sampling temperature
@@ -533,14 +542,34 @@ class AgenticCREClient:
                            "slurm" (always offload), "direct" (always local)
             slurm_output_dir: Directory for SLURM job files
             slurm_poll_interval: How often to poll SLURM job status (seconds)
-        """
-        if not ANTHROPIC_AVAILABLE:
-            raise ImportError(
-                "anthropic package is required. Install with: pip install anthropic"
+
+        Examples:
+            # Default (Claude)
+            client = AgenticCREClient(organism="zebrafish")
+
+            # Explicit provider
+            client = AgenticCREClient(
+                organism="zebrafish",
+                provider="openai",
+                model="gpt-4-turbo",
             )
 
+            # Local Ollama
+            client = AgenticCREClient(
+                organism="zebrafish",
+                provider="ollama",
+                model="llama3.1:70b",
+            )
+
+            # Injected backend (for testing)
+            client = AgenticCREClient(
+                organism="zebrafish",
+                backend=my_mock_backend,
+            )
+        """
         self.organism = organism
         self.model = model
+        self.provider = provider
         self.verbose = verbose
         self.max_tokens = max_tokens
         self.temperature = temperature
@@ -549,12 +578,29 @@ class AgenticCREClient:
         self.logger = ReasoningLogger(log_dir)
         self.execution_mode = execution_mode
 
-        # Initialize Anthropic client with timeout
-        self._client = Anthropic(timeout=api_timeout)
+        # Initialize LLM backend
+        if backend is not None:
+            # Use injected backend (for testing or custom configurations)
+            self._backend = backend
+            self.model = backend.model
+        elif provider is not None:
+            # Explicit provider specified
+            self._backend = create_backend(
+                provider=provider,
+                model=model,
+                timeout=api_timeout,
+            )
+        else:
+            # Auto-detect from model name
+            self._backend = get_backend_from_model(
+                model=model,
+                timeout=api_timeout,
+            )
 
-        # Get available tools
-        self._tool_schemas = get_all_tool_schemas()
+        # Get available tools and convert to ToolDefinition format
+        self._tool_schemas = get_all_tool_schemas()  # Keep raw schemas for reference
         self._available_tools = get_available_tools()
+        self._tool_definitions = self._convert_tool_schemas_to_definitions()
 
         # Create SLURM status callback that routes to hooks
         slurm_callback = SLURMStatusCallback(
@@ -585,7 +631,8 @@ class AgenticCREClient:
         if self.verbose:
             print(f"AgenticCREClient initialized")
             print(f"  Organism: {organism}")
-            print(f"  Model: {model}")
+            print(f"  LLM Backend: {self._backend.name}")
+            print(f"  Model: {self._backend.model}")
             print(f"  API timeout: {api_timeout}s")
             print(f"  Execution mode: {execution_mode}")
             print(f"  Node type: {self._execution_router._node_type.value}")
@@ -620,6 +667,25 @@ class AgenticCREClient:
             emoji = "✓" if success else "✗"
             print(f"  [SLURM] Job {job_id}: {emoji} {status} ({mins}m {secs}s)")
         self.hooks.trigger_slurm_status(job_id, status, elapsed)
+
+    def _convert_tool_schemas_to_definitions(self) -> List[ToolDefinition]:
+        """
+        Convert raw tool schemas to ToolDefinition objects.
+
+        The raw schemas from get_all_tool_schemas() are in Claude format.
+        We convert them to ToolDefinition for backend-agnostic use.
+
+        Returns:
+            List of ToolDefinition objects
+        """
+        definitions = []
+        for schema in self._tool_schemas:
+            definitions.append(ToolDefinition(
+                name=schema["name"],
+                description=schema.get("description", ""),
+                parameters=schema.get("input_schema", {}),
+            ))
+        return definitions
 
     def _execute_tool(self, tool_name: str, tool_input: Dict) -> Dict[str, Any]:
         """
@@ -727,26 +793,25 @@ class AgenticCREClient:
             if self.verbose:
                 print(f"[Turn {turn}/{max_turns}]")
 
-            # Call Claude
-            response = self._client.messages.create(
-                model=self.model,
+            # Call LLM backend
+            response: LLMResponse = self._backend.chat(
+                messages=messages,
+                system=self._system_prompt,
+                tools=self._tool_definitions,
                 max_tokens=self.max_tokens,
                 temperature=self.temperature,
-                system=self._system_prompt,
-                tools=self._tool_schemas,
-                messages=messages,
             )
 
             # Track token usage
-            session.total_tokens += response.usage.input_tokens + response.usage.output_tokens
+            session.total_tokens += response.usage.total_tokens
 
-            # Process response
+            # Process response using unified types
             assistant_content = []
-            tool_use_blocks = []
+            tool_use_blocks: List[ToolUseBlock] = []
             current_text = ""
 
             for block in response.content:
-                if block.type == "text":
+                if isinstance(block, TextBlock):
                     assistant_content.append({"type": "text", "text": block.text})
                     result.reasoning_trace.append(block.text)
                     current_text += block.text
@@ -755,7 +820,7 @@ class AgenticCREClient:
                         # Print full reasoning text (not truncated)
                         print(f"  Assistant:\n{block.text}\n")
 
-                elif block.type == "tool_use":
+                elif isinstance(block, ToolUseBlock):
                     tool_use_blocks.append(block)
                     assistant_content.append({
                         "type": "tool_use",

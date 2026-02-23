@@ -1,0 +1,100 @@
+# HPC Open-Source Models Configuration
+# =====================================
+#
+# This file documents the open-source models available via the HPC LiteLLM proxy.
+# The endpoint is a LiteLLM proxy that provides an OpenAI-compatible API.
+#
+# USAGE:
+#   # Set environment variables
+#   export OPENAI_BASE_URL=http://sam.clusternet:8000/v1
+#   export AGENTICCRE_LLM_PROVIDER=openai
+#   export AGENTICCRE_LLM_MODEL=ollama/qwen2.5-coder:32b
+#
+# Or in Python:
+#   from agenticcre.llm import create_backend
+#   backend = create_backend(
+#       provider="openai",
+#       model="ollama/qwen2.5-coder:32b",
+#       base_url="http://sam.clusternet:8000/v1",
+#   )
+#
+# Check available models:
+#   curl http://sam.clusternet:8000/v1/models
+
+hpc:
+  # LiteLLM proxy endpoint
+  endpoint: http://sam.clusternet:8000
+  api_base_url: http://sam.clusternet:8000/v1
+
+  # Available models by provider (as of Feb 2025)
+  # Use OpenAI backend with these model IDs
+
+  models:
+    # === Qwen Models (PRIORITY) ===
+    qwen:
+      - id: "ollama/qwen2.5-coder:32b"
+        description: "Qwen 2.5 Coder 32B - Best for code generation"
+        tool_support: true
+      - id: "ollama/qwen2.5-coder:3b"
+        description: "Qwen 2.5 Coder 3B - Fast coding assistant"
+        tool_support: true
+      - id: "ollama/qwen2.5-coder:1.5b-base"
+        description: "Qwen 2.5 Coder 1.5B Base - Lightweight"
+        tool_support: false
+      - id: "ollama/qwen2:latest"
+        description: "Qwen 2 Latest - General purpose"
+        tool_support: true
+
+    # === Llama Models ===
+    llama:
+      - id: "ollama/llama3.3:70b"
+        description: "Llama 3.3 70B - High quality"
+        tool_support: true
+      - id: "ollama/llama3.1:405b"
+        description: "Llama 3.1 405B - Largest, best quality"
+        tool_support: true
+      - id: "ollama/llama3.1:8b"
+        description: "Llama 3.1 8B - Fast iteration"
+        tool_support: true
+
+    # === Gemini Models (via proxy) ===
+    gemini:
+      - id: "gemini/gemini-2.0-flash"
+        description: "Gemini 2.0 Flash - Fast, multimodal"
+        tool_support: true
+      - id: "gemini/gemini-1.5-pro"
+        description: "Gemini 1.5 Pro - High quality"
+        tool_support: true
+
+    # === OpenAI Models (via proxy) ===
+    openai:
+      - id: "openai/gpt-4o"
+        description: "GPT-4o - Latest multimodal"
+        tool_support: true
+      - id: "openai/gpt-4o-mini"
+        description: "GPT-4o Mini - Fast, cost-effective"
+        tool_support: true
+      - id: "openai/o1"
+        description: "O1 - Advanced reasoning"
+        tool_support: true
+
+  # Recommendations by use case
+  recommendations:
+    # Best quality for final CRE designs
+    quality: "ollama/llama3.3:70b"
+
+    # Fast iteration during development
+    fast: "ollama/qwen2.5-coder:3b"
+
+    # Best for reasoning/planning tasks
+    reasoning: "ollama/qwen2.5-coder:32b"
+
+    # Best for code generation
+    coding: "ollama/qwen2.5-coder:32b"
+
+# Notes:
+# - This is a LiteLLM proxy, use OpenAI backend (not Claude)
+# - Tool calling support varies by model
+# - Large models (70B+) may be slow or timeout
+# - Check endpoint status: curl http://sam.clusternet:8000/v1/models
+# - The endpoint may be intermittently slow under heavy load
