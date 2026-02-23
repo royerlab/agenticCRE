@@ -12,11 +12,11 @@ Available Backends:
 Usage:
     # Direct import (if you know which backend you need)
     from agenticcre.llm.backends.claude import ClaudeBackend
-    backend = ClaudeBackend(model="claude-opus-4-5-20251101")
+    backend = ClaudeBackend(model="claude-opus-4-6")
 
     # Via factory (recommended)
     from agenticcre.llm import create_backend
-    backend = create_backend("claude", "claude-opus-4-5-20251101")
+    backend = create_backend("claude", "claude-opus-4-6")
 
 Note:
     Each backend requires its respective SDK to be installed:

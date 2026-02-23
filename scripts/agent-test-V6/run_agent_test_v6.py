@@ -141,13 +141,13 @@ def run_agentic_design():
     # Initialize client with ReasoningLogger and hooks
     logger.info("\nInitializing AgenticCREClient...")
     logger.info("  Organism: zebrafish")
-    logger.info("  Model: claude-opus-4-5-20251101 (Opus 4.5)")
+    logger.info("  Model: claude-opus-4-6 (Opus 4)")
     logger.info("  Execution mode: direct (GPU node)")
     logger.info(f"  Log directory: {OUTPUT_DIR}")
 
     client = AgenticCREClient(
         organism="zebrafish",
-        model="claude-opus-4-5-20251101",
+        model="claude-opus-4-6",
         verbose=True,
         max_tokens=8192,
         temperature=0.7,

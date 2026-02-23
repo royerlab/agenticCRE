@@ -509,7 +509,7 @@ class AgenticCREClient:
     def __init__(
         self,
         organism: str = "zebrafish",
-        model: str = "claude-opus-4-5-20251101",
+        model: str = "claude-opus-4-6",
         provider: Optional[str] = None,
         backend: Optional[LLMBackend] = None,
         verbose: bool = True,
@@ -527,7 +527,7 @@ class AgenticCREClient:
 
         Args:
             organism: Target organism (zebrafish, human, mouse)
-            model: Model identifier (default: claude-opus-4-5-20251101)
+            model: Model identifier (default: claude-opus-4-6)
             provider: LLM provider ("claude", "openai", "ollama"). If not specified,
                 auto-detected from model name.
             backend: Optional pre-configured LLMBackend instance. If provided,

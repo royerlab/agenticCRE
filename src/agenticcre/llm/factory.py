@@ -8,7 +8,7 @@ Usage:
     from agenticcre.llm.factory import create_backend, get_backend_from_model
 
     # Explicit provider
-    backend = create_backend("claude", "claude-opus-4-5-20251101")
+    backend = create_backend("claude", "claude-opus-4-6")
 
     # Auto-detect from model name
     backend = get_backend_from_model("gpt-4-turbo")
@@ -85,7 +85,7 @@ def create_backend(
 
     Example:
         # Claude
-        backend = create_backend("claude", "claude-opus-4-5-20251101")
+        backend = create_backend("claude", "claude-opus-4-6")
 
         # OpenAI
         backend = create_backend("openai", "gpt-4-turbo")
@@ -142,7 +142,7 @@ def get_backend_from_model(model: str, **kwargs: Any) -> LLMBackend:
 
     Example:
         # Auto-detects Claude
-        backend = get_backend_from_model("claude-opus-4-5-20251101")
+        backend = get_backend_from_model("claude-opus-4-6")
 
         # Auto-detects OpenAI
         backend = get_backend_from_model("gpt-4-turbo")

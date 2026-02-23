@@ -39,7 +39,7 @@ class BiologicalAgent(Agent):
         expertise: str,
         goal: str,
         role: str,
-        model: str = "claude-opus-4-5-20251101",
+        model: str = "claude-opus-4-6",
         tools: Optional[Dict[str, Dict[str, Any]]] = None,
         provider: Optional[str] = None,
         backend: Optional["LLMBackend"] = None,

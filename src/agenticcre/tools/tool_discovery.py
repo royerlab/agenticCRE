@@ -437,7 +437,7 @@ class ToolDiscovery:
     def __init__(
         self,
         registry: Optional[ToolRegistry] = None,
-        model: str = "claude-opus-4-5-20251101",
+        model: str = "claude-opus-4-6",
         provider: Optional[str] = None,
         backend: Optional["LLMBackend"] = None,
     ):

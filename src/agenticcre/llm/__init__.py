@@ -8,7 +8,7 @@ Quick Start:
     from agenticcre.llm import create_backend
 
     # Use Claude (default for AgenticCRE)
-    backend = create_backend("claude", "claude-opus-4-5-20251101")
+    backend = create_backend("claude", "claude-opus-4-6")
 
     # Use OpenAI
     backend = create_backend("openai", "gpt-4-turbo")
@@ -27,7 +27,7 @@ Auto-detection:
     from agenticcre.llm import get_backend_from_model
 
     # Automatically selects the right backend
-    backend = get_backend_from_model("claude-opus-4-5-20251101")
+    backend = get_backend_from_model("claude-opus-4-6")
     backend = get_backend_from_model("gpt-4-turbo")
     backend = get_backend_from_model("llama3.1:70b")
 

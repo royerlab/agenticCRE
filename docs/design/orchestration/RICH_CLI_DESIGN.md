@@ -261,7 +261,7 @@ agenticcre design "Design an eye enhancer at 24hpf"
 # With options
 agenticcre design \
   --organism zebrafish \
-  --model claude-opus-4-5-20251101 \
+  --model claude-opus-4-6 \
   --output results/my_design/ \
   "Design a muscle-specific enhancer"
 

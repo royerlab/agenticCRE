@@ -136,11 +136,11 @@ def run_agentic_design():
     # Using Claude Opus for orchestration - it can delegate to Sonnet/Haiku if needed
     logger.info("\nInitializing AgenticCREClient...")
     logger.info("  Organism: zebrafish")
-    logger.info("  Model: claude-opus-4-5-20251101 (Opus 4.5)")
+    logger.info("  Model: claude-opus-4-6 (Opus 4)")
 
     client = AgenticCREClient(
         organism="zebrafish",
-        model="claude-opus-4-5-20251101",  # Opus 4.5 for better reasoning
+        model="claude-opus-4-6",  # Opus 4 for better reasoning
         verbose=True,  # Print to stdout
         max_tokens=8192,  # More tokens for detailed reasoning
         temperature=0.7

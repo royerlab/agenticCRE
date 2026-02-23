@@ -133,7 +133,7 @@ The `AgenticCREClient` is the main SDK entry point. It uses a **single-agent arc
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                      AgenticCREClient (Claude Opus 4.5)                     │
+│                      AgenticCREClient (Claude Opus 4)                     │
 │                                                                             │
 │   ┌─────────────────────────────────────────────────────────────────────┐   │
 │   │                         AGENTIC LOOP                                │   │
@@ -169,7 +169,7 @@ The `AgenticCREClient` is the main SDK entry point. It uses a **single-agent arc
 
 | Aspect | Description |
 |--------|-------------|
-| **Single Model** | One Claude instance (Opus 4.5) makes all decisions |
+| **Single Model** | One Claude instance (Opus 4) makes all decisions |
 | **Tool Calling** | Uses Anthropic's native `tool_use` API |
 | **State Management** | Full conversation history passed each turn |
 | **Local Execution** | Tools run as Python functions on the compute node (GPU for Decima) |
@@ -210,7 +210,7 @@ from agenticcre.sdk import AgenticCREClient
 # Initialize client (single Claude instance)
 client = AgenticCREClient(
     organism="zebrafish",
-    model="claude-opus-4-5-20251101",
+    model="claude-opus-4-6",
     verbose=True
 )
 

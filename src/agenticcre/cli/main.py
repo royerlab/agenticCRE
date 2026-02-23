@@ -66,7 +66,7 @@ def design(
         help="Target organism"
     ),
     model: str = typer.Option(
-        "claude-opus-4-5-20251101",
+        "claude-opus-4-6",
         "--model", "-m",
         help="Claude model to use"
     ),

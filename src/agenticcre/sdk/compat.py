@@ -49,7 +49,7 @@ class MetaAgentCompat:
     def __init__(
         self,
         organism: str = "zebrafish",
-        model: str = "claude-opus-4-5-20251101",
+        model: str = "claude-opus-4-6",
         use_sdk: bool = True,
         verbose: bool = True,
         **kwargs

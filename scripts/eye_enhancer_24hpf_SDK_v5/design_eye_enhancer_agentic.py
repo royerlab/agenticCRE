@@ -76,11 +76,11 @@ def run_agentic_design():
     # Initialize client
     logger.info("\nInitializing AgenticCREClient...")
     logger.info("  Organism: zebrafish")
-    logger.info("  Model: claude-opus-4-5-20251101 (Opus 4.5)")
+    logger.info("  Model: claude-opus-4-6 (Opus 4)")
 
     client = AgenticCREClient(
         organism="zebrafish",
-        model="claude-opus-4-5-20251101",
+        model="claude-opus-4-6",
         verbose=True,
         max_tokens=8192,
         temperature=0.7

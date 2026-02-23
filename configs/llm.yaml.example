@@ -22,7 +22,7 @@ llm:
   provider: claude
 
   # Model identifier
-  # Claude: claude-sonnet-4-5-20250929, claude-opus-4-5-20251101
+  # Claude: claude-sonnet-4-5-20250929, claude-opus-4-6
   # OpenAI: gpt-4-turbo, gpt-4o, gpt-4o-mini
   # Ollama: llama3.1:70b, llama3.1:8b, mistral:7b, qwen2.5:72b
   model: claude-sonnet-4-5-20250929
