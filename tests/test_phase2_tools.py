@@ -208,12 +208,12 @@ class TestSimilarityOptimizeTool:
 
     def test_similarity_optimize_schema_exists(self):
         """Test that similarity optimize schema is defined."""
-        assert hasattr(similarity_optimize_tools, 'SIMILARITY_OPTIMIZE_SCHEMAS')
-        assert isinstance(similarity_optimize_tools.SIMILARITY_OPTIMIZE_SCHEMAS, list)
+        assert hasattr(similarity_optimize_tools, 'SIMILARITY_OPTIMIZE_TOOL_SCHEMAS')
+        assert isinstance(similarity_optimize_tools.SIMILARITY_OPTIMIZE_TOOL_SCHEMAS, list)
 
     def test_similarity_optimize_schema_structure(self):
         """Test schema has required parameters."""
-        schema = _get_schema_by_name(similarity_optimize_tools.SIMILARITY_OPTIMIZE_SCHEMAS, 'similarity_optimize')
+        schema = _get_schema_by_name(similarity_optimize_tools.SIMILARITY_OPTIMIZE_TOOL_SCHEMAS, 'similarity_optimize')
         assert schema is not None, "similarity_optimize schema not found"
         input_schema = schema['input_schema']
 
@@ -235,12 +235,12 @@ class TestMultiInitOptimizeTool:
 
     def test_multi_init_schema_exists(self):
         """Test that multi-init schema is defined."""
-        assert hasattr(multi_init_tools, 'MULTI_INIT_SCHEMAS')
-        assert isinstance(multi_init_tools.MULTI_INIT_SCHEMAS, list)
+        assert hasattr(multi_init_tools, 'MULTI_INIT_TOOL_SCHEMAS')
+        assert isinstance(multi_init_tools.MULTI_INIT_TOOL_SCHEMAS, list)
 
     def test_multi_init_schema_structure(self):
         """Test schema has required parameters."""
-        schema = _get_schema_by_name(multi_init_tools.MULTI_INIT_SCHEMAS, 'multi_init_optimize')
+        schema = _get_schema_by_name(multi_init_tools.MULTI_INIT_TOOL_SCHEMAS, 'multi_init_optimize')
         assert schema is not None, "multi_init_optimize schema not found"
         input_schema = schema['input_schema']
 
@@ -249,7 +249,7 @@ class TestMultiInitOptimizeTool:
 
     def test_multi_init_start_sequences_format(self):
         """Test that start_sequences parameter accepts correct format."""
-        schema = _get_schema_by_name(multi_init_tools.MULTI_INIT_SCHEMAS, 'multi_init_optimize')
+        schema = _get_schema_by_name(multi_init_tools.MULTI_INIT_TOOL_SCHEMAS, 'multi_init_optimize')
         start_seqs_schema = schema['input_schema']['properties']['start_sequences']
 
         assert start_seqs_schema['type'] == 'array'
@@ -322,12 +322,12 @@ class TestMotifValidateTool:
 
     def test_motif_validate_schema_exists(self):
         """Test that motif validate schema is defined."""
-        assert hasattr(motif_validate_tools, 'MOTIF_VALIDATE_SCHEMAS')
-        assert isinstance(motif_validate_tools.MOTIF_VALIDATE_SCHEMAS, list)
+        assert hasattr(motif_validate_tools, 'MOTIF_VALIDATE_TOOL_SCHEMAS')
+        assert isinstance(motif_validate_tools.MOTIF_VALIDATE_TOOL_SCHEMAS, list)
 
     def test_motif_validate_schema_structure(self):
         """Test schema has required parameters."""
-        schema = _get_schema_by_name(motif_validate_tools.MOTIF_VALIDATE_SCHEMAS, 'validate_motifs')
+        schema = _get_schema_by_name(motif_validate_tools.MOTIF_VALIDATE_TOOL_SCHEMAS, 'validate_motifs')
         assert schema is not None, "validate_motifs schema not found"
         input_schema = schema['input_schema']
 
@@ -346,10 +346,11 @@ class TestMotifValidateTool:
         assert 'missing_expected' in result
 
     def test_known_markers_dictionary(self):
-        """Test that known markers dictionary exists."""
+        """Test that known markers dictionary exists with organism-specific structure."""
         assert hasattr(motif_validate_tools, 'KNOWN_MARKERS')
-        assert 'myotome' in motif_validate_tools.KNOWN_MARKERS
-        assert 'neural_crest' in motif_validate_tools.KNOWN_MARKERS
+        assert 'zebrafish' in motif_validate_tools.KNOWN_MARKERS
+        assert 'myotome' in motif_validate_tools.KNOWN_MARKERS['zebrafish']
+        assert 'neural_crest' in motif_validate_tools.KNOWN_MARKERS['zebrafish']
 
 
 # ============================================================================

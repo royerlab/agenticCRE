@@ -138,7 +138,8 @@ class TestCellTypeSimilarityComputer:
 
         # Cosine similarity should be in [0, 1] for non-negative data
         # (can be negative for centered data)
-        assert similarity.max().max() <= 1
+        # Use tolerance for floating point precision (self-similarity can exceed 1.0 by ~1e-15)
+        assert similarity.max().max() <= 1 + 1e-10
 
     def test_compute_expression_similarity_euclidean(self, sample_profiles):
         """Test Euclidean distance-based similarity."""
@@ -362,6 +363,13 @@ class TestStandaloneFunctions:
             assert np.allclose(loaded, similarity)
             assert list(loaded.index) == list(similarity.index)
 
+    @pytest.mark.skipif(
+        not any(
+            __import__("importlib").util.find_spec(pkg) is not None
+            for pkg in ("pyarrow", "fastparquet")
+        ),
+        reason="pyarrow or fastparquet required for parquet support",
+    )
     def test_save_and_load_similarity_parquet(self, sample_profiles):
         """Test save and load Parquet."""
         similarity = compute_expression_similarity(sample_profiles)
