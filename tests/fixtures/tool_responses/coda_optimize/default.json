@@ -1,0 +1,38 @@
+{
+  "best_sequence": "ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG",
+  "best_score": -1.85,
+  "target_celltype": "HepG2",
+  "target_activity": 3.25,
+  "off_target_max": 0.92,
+  "specificity_gap": 2.33,
+  "num_steps": 100,
+  "best_step": 87,
+  "time_elapsed": 45.2,
+  "output_csv": "optimization_history_coda_HepG2_20250216_120000.csv",
+  "history": [
+    {
+      "step": 1,
+      "score": -0.15,
+      "target_activity": 1.12,
+      "off_target_max": 0.97,
+      "specificity_gap": 0.15,
+      "time_elapsed": 0.5
+    },
+    {
+      "step": 50,
+      "score": -1.25,
+      "target_activity": 2.45,
+      "off_target_max": 1.20,
+      "specificity_gap": 1.25,
+      "time_elapsed": 22.5
+    },
+    {
+      "step": 100,
+      "score": -1.85,
+      "target_activity": 3.25,
+      "off_target_max": 0.92,
+      "specificity_gap": 2.33,
+      "time_elapsed": 45.2
+    }
+  ]
+}

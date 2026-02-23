@@ -3,6 +3,7 @@ ignore/
 output/
 cache/
 results/
+videos/
 
 # Data directories (may contain sensitive info)
 data/raw/
@@ -158,6 +159,8 @@ configs/*.local.yaml
 # SLURM job logs
 *.err
 slurm_*.out
+*_test_*.out
+slurm_logs/
 
 # Generated output directories
 agent_test/

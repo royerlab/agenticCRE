@@ -101,6 +101,81 @@ KNOWN_MARKERS = {
             "tf_families": ["Homeodomain", "SOX", "Six", "Nuclear receptor"],
             "evidence": "ZFIN expression patterns"
         },
+        # ---------- Somitogenesis and mesoderm ----------
+        "somite": {
+            "markers": ["mesp-a", "mesp-b", "mesp-ba", "mesp-bb", "tbx6", "tbx6l", "her1", "her7",
+                       "ripply1", "ripply2", "msgn1", "tbx24", "myf5", "myod1", "pax3a", "pax7a",
+                       "dmrt2a", "foxc1a", "foxc1b", "mespaa", "mespab"],
+            "tf_families": ["bHLH", "T-box", "Homeodomain", "Fox", "DMRT"],
+            "evidence": "ZFIN expression patterns, Oates lab somitogenesis clock publications"
+        },
+        "presomitic_mesoderm": {
+            "markers": ["msgn1", "tbx6", "tbx6l", "her1", "her7", "hes6", "deltaC", "deltaD",
+                       "notch1a", "tbx16", "spt", "ntla", "fgf8a", "wnt3a", "cdx4", "cdx1a",
+                       "draculin", "eve1", "mixl1", "eomesa"],
+            "tf_families": ["bHLH", "T-box", "Homeodomain", "Notch pathway"],
+            "evidence": "ZFIN expression patterns, segmentation clock literature"
+        },
+        "tailbud": {
+            "markers": ["ntla", "ta", "tbxta", "tbx16", "spt", "cdx4", "cdx1a", "wnt3a", "wnt8a",
+                       "fgf8a", "eve1", "msgn1", "brachyury", "sox2", "noto", "tbx6", "flh",
+                       "mixl1", "eomesa", "draculin"],
+            "tf_families": ["T-box", "Homeodomain", "SOX", "bHLH"],
+            "evidence": "ZFIN expression patterns, posterior body formation literature"
+        },
+        # ---------- Brain regions ----------
+        "hindbrain": {
+            "markers": ["krox20", "egr2b", "hoxb1a", "hoxb1b", "hoxb2a", "hoxb3a", "hoxb4a",
+                       "hoxa2b", "hoxa3a", "mafba", "valentino", "pax2a", "fgf3", "fgf8a",
+                       "gbx1", "gbx2", "irx3a", "irx7", "en2a", "en2b", "atoh1a", "ptf1a"],
+            "tf_families": ["Homeodomain", "Hox", "Zinc finger", "bHLH", "MAF"],
+            "evidence": "ZFIN expression patterns, rhombomere patterning literature"
+        },
+        "forebrain": {
+            "markers": ["emx1", "emx2", "emx3", "foxg1a", "foxg1b", "dlx1a", "dlx2a", "dlx5a",
+                       "dlx6a", "nkx2.1a", "nkx2.1b", "lhx6a", "lhx8a", "six3a", "six3b",
+                       "pax6a", "pax6b", "otx2", "otx2b", "arxa", "gsx2", "fezf2"],
+            "tf_families": ["Homeodomain", "Fox", "Zinc finger", "LIM"],
+            "evidence": "ZFIN expression patterns, telencephalon development literature"
+        },
+        "midbrain": {
+            "markers": ["pax2a", "pax2b", "en2a", "en2b", "otx2", "otx2b", "wnt1", "fgf8a",
+                       "gbx1", "gbx2", "irx1a", "irx1b", "lmx1ba", "lmx1bb", "her5", "dbx1a",
+                       "pax5", "pax8", "nr4a2b", "pitx3"],
+            "tf_families": ["Homeodomain", "bHLH", "LIM", "Nuclear receptor"],
+            "evidence": "ZFIN expression patterns, midbrain-hindbrain boundary literature"
+        },
+        # ---------- Endodermal organ progenitors ----------
+        "liver_progenitor": {
+            "markers": ["prox1a", "prox1b", "hhex", "foxa1", "foxa2", "foxa3", "gata6", "gata4",
+                       "nr5a2", "onecut1", "onecut3", "hnf4a", "tbx3a", "sox17", "cebpa",
+                       "hlx1", "nr1h4"],
+            "tf_families": ["Homeodomain", "Fox", "GATA", "Nuclear receptor", "bZIP"],
+            "evidence": "ZFIN expression patterns, Stainier lab liver development publications"
+        },
+        "pancreas_progenitor": {
+            "markers": ["pdx1", "ptf1a", "sox9b", "nkx2.2a", "nkx6.1", "pax6b", "mnx1", "hb9",
+                       "neurod1", "insm1a", "insm1b", "arxa", "hnf1ba", "isl1", "gata6",
+                       "hnf4a", "onecut1", "foxa2", "foxa3", "rfx6"],
+            "tf_families": ["Homeodomain", "bHLH", "SOX", "GATA", "Fox"],
+            "evidence": "ZFIN expression patterns, Stainier lab pancreas development publications"
+        },
+        # ---------- Specialized cell types ----------
+        "ionocyte": {
+            "markers": ["foxi3a", "foxi3b", "gcm2", "atp1a1a.4", "atp1b1b", "slc12a10.2",
+                       "ca2", "ca15a", "trpv6", "kcnj1a.1", "clcn2c", "foxi1", "grhl2b",
+                       "dlc", "jagged1b", "notch3"],
+            "tf_families": ["Fox", "GCM", "Zinc finger", "Grainyhead"],
+            "evidence": "ZFIN expression patterns, Bhatt lab ionocyte publications"
+        },
+        "pharyngeal_arch": {
+            "markers": ["dlx2a", "dlx2b", "dlx3b", "dlx4a", "dlx4b", "dlx5a", "dlx6a",
+                       "hand2", "msx1a", "msx1b", "msx2a", "msx2b", "nkx3.2", "barx1",
+                       "sox9a", "sox9b", "runx2a", "runx2b", "twist1a", "twist1b",
+                       "tfap2a", "hoxa2b", "hoxb2a", "bapx1", "gsc", "pitx1", "pitx2"],
+            "tf_families": ["Homeodomain", "bHLH", "SOX", "Runt", "Hox", "AP-2"],
+            "evidence": "ZFIN expression patterns, Nusslein-Volhard/Kimmel pharyngeal arch literature"
+        },
     },
     "human": {
         "muscle": {

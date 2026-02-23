@@ -16,7 +16,7 @@ Key differences from GReLUTools:
 Based on: /hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 import torch
@@ -27,6 +27,17 @@ from pathlib import Path
 from tqdm import tqdm
 import time
 from collections import deque
+
+# Import temporal objective (lazy to avoid circular imports)
+_TemporalSpecificityObjective = None
+
+def _get_temporal_objective_class():
+    """Lazy import of TemporalSpecificityObjective."""
+    global _TemporalSpecificityObjective
+    if _TemporalSpecificityObjective is None:
+        from agenticcre.design.temporal_objective import TemporalSpecificityObjective
+        _TemporalSpecificityObjective = TemporalSpecificityObjective
+    return _TemporalSpecificityObjective
 
 
 class ZebrafishDecimaTools:
@@ -263,7 +274,15 @@ class ZebrafishDecimaTools:
         early_stopping_patience: int = 10,
         min_improvement: float = 0.001,
         verbose: bool = True,
-        output_csv: Optional[str] = None
+        output_csv: Optional[str] = None,
+        # Temporal objective parameters (optional)
+        temporal_pattern: Optional[str] = None,
+        timepoints: Optional[List[str]] = None,
+        lambda_offtarget: float = 1.0,
+        lambda_pattern: float = 0.3,
+        lambda_smooth: float = 0.1,
+        lambda_magnitude: float = 0.1,
+        peak_timepoint: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Optimize sequence using ISM with genomic context.
@@ -271,7 +290,7 @@ class ZebrafishDecimaTools:
         Args:
             start_sequence: Starting element sequence
             target_celltype: Target cell type name (e.g., 'myotome')
-            timepoint: Developmental timepoint (e.g., '16hpf')
+            timepoint: Developmental timepoint (e.g., '16hpf') - used when temporal_pattern is None
             cargo_seq: Cargo sequence (e.g., EBFP)
             max_iterations: Maximum optimization rounds
             early_stopping_patience: Early stopping patience
@@ -279,29 +298,88 @@ class ZebrafishDecimaTools:
             verbose: Print progress
             output_csv: Path to save CSV results
 
+            # Temporal objective parameters (optional - all disabled by default)
+            temporal_pattern: Temporal pattern to optimize for. Options:
+                             - None (default): Simple single-timepoint optimization
+                             - "increasing": Expression increases over timepoints
+                             - "decreasing": Expression decreases over timepoints
+                             - "pulse": Expression peaks at peak_timepoint
+                             - "sustained": Expression rises then maintains
+            timepoints: List of timepoints to optimize over (required if temporal_pattern is set)
+                       e.g., ["16hpf", "19hpf", "24hpf", "5dpf", "10dpf"]
+            lambda_offtarget: Off-target penalty weight (default: 1.0)
+            lambda_pattern: Temporal pattern violation penalty (default: 0.3)
+            lambda_smooth: Temporal smoothness penalty (default: 0.1)
+            lambda_magnitude: Expression magnitude bonus (default: 0.1)
+            peak_timepoint: For "pulse" pattern, the timepoint at which expression peaks
+
         Returns:
             Dict with:
                 - best_sequence: Optimized sequence
-                - best_score: Best specificity score
+                - best_score: Best specificity/objective score
                 - history: DataFrame with iteration history
                 - num_iterations: Number of iterations run
+                - temporal_diagnostics: (if temporal_pattern set) Detailed temporal breakdown
         """
         self._load_model()
         from grelu.sequence.mutate import mutate
 
-        # Get task filters
-        target_tasks, background_tasks = self.filter_celltypes(
-            target_celltype, timepoint
-        )
+        # Determine if using temporal objective
+        use_temporal = temporal_pattern is not None
 
-        if len(target_tasks) == 0:
-            raise ValueError(
-                f"No tasks found for {target_celltype} at {timepoint}"
+        if use_temporal:
+            # Validate temporal parameters
+            if timepoints is None or len(timepoints) < 2:
+                raise ValueError(
+                    "timepoints must be provided with at least 2 timepoints when using temporal_pattern. "
+                    f"Got: {timepoints}"
+                )
+            if temporal_pattern == "pulse" and peak_timepoint is None:
+                raise ValueError(
+                    "peak_timepoint must be specified for 'pulse' pattern"
+                )
+
+            # Create temporal objective
+            TemporalSpecificityObjective = _get_temporal_objective_class()
+            temporal_objective = TemporalSpecificityObjective(
+                target_celltype=target_celltype,
+                timepoints=timepoints,
+                pattern=temporal_pattern,
+                lambda_offtarget=lambda_offtarget,
+                lambda_pattern=lambda_pattern,
+                lambda_smooth=lambda_smooth,
+                lambda_magnitude=lambda_magnitude,
+                project_root=Path(__file__).resolve().parent.parent.parent.parent,
+            )
+            # Set peak_timepoint if pulse pattern
+            if temporal_pattern == "pulse":
+                temporal_objective.pattern_config.peak_timepoint = peak_timepoint
+
+            if verbose:
+                print(f"Using temporal objective: {temporal_pattern}")
+                print(f"  Timepoints: {' → '.join(timepoints)}")
+                temporal_objective.summary()
+
+            # For temporal mode, we don't use single-timepoint filtering
+            target_indices = None
+            background_indices = None
+        else:
+            # Standard single-timepoint mode
+            temporal_objective = None
+
+            # Get task filters
+            target_tasks, background_tasks = self.filter_celltypes(
+                target_celltype, timepoint
             )
 
-        # Get indices
-        target_indices = target_tasks.index.values
-        background_indices = background_tasks.index.values
+            if len(target_tasks) == 0:
+                raise ValueError(
+                    f"No tasks found for {target_celltype} at {timepoint}"
+                )
+
+            # Get indices
+            target_indices = target_tasks.index.values
+            background_indices = background_tasks.index.values
 
         # Place initial sequence
         full_inserted = self._place_sequence(
@@ -353,17 +431,25 @@ class ZebrafishDecimaTools:
                         cargo_seq=cargo_seq
                     )
 
-                    # Calculate specificity
-                    target_mean = predictions[target_indices].mean()
-                    background_mean = predictions[background_indices].mean()
-                    specificity = target_mean - background_mean
+                    # Calculate score based on objective type
+                    if use_temporal:
+                        # Use temporal objective
+                        score = temporal_objective(predictions)
+                        diag = temporal_objective.get_diagnostics(predictions)
+                        target_mean = diag['mean_expression']
+                        background_mean = 0.0  # Not applicable for temporal
+                    else:
+                        # Simple single-timepoint specificity
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        score = target_mean - background_mean
 
                     # Track best
-                    if specificity > best_mutation['specificity']:
+                    if score > best_mutation['specificity']:
                         best_mutation.update({
                             'position': position,
                             'base': base,
-                            'specificity': specificity,
+                            'specificity': score,
                             'target_mean': target_mean,
                             'background_mean': background_mean
                         })
@@ -425,10 +511,11 @@ class ZebrafishDecimaTools:
         final_time = time.time() - start_time
         if verbose:
             print(f"✓ Optimization complete in {final_time:.1f}s")
-            print(f"  Final specificity: {best_mutation['specificity']:.4f}")
+            print(f"  Final score: {best_mutation['specificity']:.4f}")
             print(f"  Iterations: {len(results)}")
 
-        return {
+        # Build result dict
+        result = {
             'best_sequence': current_element,
             'best_score': best_mutation['specificity'],
             'history': history_df,
@@ -436,6 +523,19 @@ class ZebrafishDecimaTools:
             'target_mean': best_mutation['target_mean'],
             'background_mean': best_mutation['background_mean']
         }
+
+        # Add temporal diagnostics if using temporal objective
+        if use_temporal:
+            final_predictions = self.predict_activity(current_element, cargo_seq)
+            result['temporal_diagnostics'] = temporal_objective.get_diagnostics(final_predictions)
+            result['temporal_pattern'] = temporal_pattern
+            result['timepoints'] = timepoints
+            if verbose:
+                diag = result['temporal_diagnostics']
+                print(f"  Temporal trajectory: {[f'{x:.3f}' for x in diag['trajectory']]}")
+                print(f"  Pattern penalty: {diag['pattern_penalty']:.4f}")
+
+        return result
 
 
 # Example usage

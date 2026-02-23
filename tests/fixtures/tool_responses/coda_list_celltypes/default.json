@@ -1,0 +1,12 @@
+{
+  "celltypes": ["K562", "HepG2", "SKNSH"],
+  "count": 3,
+  "descriptions": {
+    "K562": "Human erythroleukemia (blood/myeloid)",
+    "HepG2": "Human hepatocellular carcinoma (liver)",
+    "SKNSH": "Human neuroblastoma (neural)"
+  },
+  "model": "Malinois (CODA)",
+  "species": "human",
+  "data_source": "MPRA (Massively Parallel Reporter Assay)"
+}

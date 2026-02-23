@@ -7,7 +7,7 @@ This file provides context for AI assistants working on this codebase.
 AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using Claude AI. It provides:
 - **SDK** (`src/agenticcre/sdk/`): Python client for programmatic access
 - **Skills** (`src/agenticcre/skills/`): Claude Code slash commands for interactive use
-- **Tools**: Decima predictions, motif analysis, sequence optimization
+- **Tools**: Decima predictions (zebrafish), CODA/Malinois predictions (human), motif analysis, sequence optimization
 
 ## Key Architecture
 
@@ -40,18 +40,45 @@ Base: /hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_
 └── reference.json        # Metadata
 ```
 
-**DanioDecima Model Checkpoint:**
+**DanioDecima Model Checkpoint (Zebrafish):**
 ```
 /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
 ```
 
+**CODA/Malinois Model (Human MPRA):**
+```
+Artifact: /hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz
+Source: gs://tewhey-public-data/CODA_resources/malinois_artifacts__20211113_021200__287348.tar.gz
+```
+
+**CODA Environment Variables:**
+```bash
+export CODA_ARTIFACT_PATH="/hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz"
+export CODA_CACHE_DIR="/hpc/scratch/group.data.science/yang-joon.kim/coda/"
+export BODA_PATH="/path/to/boda2"  # Optional: path to boda2 repository if not installed
+```
+
 ## Running Tests
 
+Multi-level testing framework with mock infrastructure:
+
 ```bash
-python -m pytest tests/ -v
-# Or directly:
-python tests/test_reasoning.py
+# Fast feedback loop (< 1 sec) - during development
+TEST_MODE=fast pytest tests/unit -x -q
+
+# Before committing (< 2 min)
+pytest tests/ -m "not e2e and not slow" -v
+
+# Full E2E on GPU (submit as SLURM job)
+sbatch tests/run_e2e_slurm.sh
 ```
+
+Test modes (set via `TEST_MODE` env var):
+- **fast**: Mock everything (default)
+- **standard**: Mock GPU tools only, run real CPU tools
+- **full**: Run everything real (requires GPU + API key)
+
+See `tests/README.md` for full documentation.
 
 ---
 
@@ -61,7 +88,7 @@ python tests/test_reasoning.py
 
 Implemented guided autonomy, better tool selection, and transparent reasoning for reproducibility and paper-ready audit trails.
 
-**Documentation**: `docs/design/ORCHESTRATION_IMPLEMENTATION.md`
+**Documentation**: `docs/design/orchestration/ORCHESTRATION_IMPLEMENTATION.md`
 
 **Key additions**:
 - `ReasoningStep` / `ReasoningTrace` dataclasses in `result.py`
@@ -75,8 +102,8 @@ Implemented guided autonomy, better tool selection, and transparent reasoning fo
 Compared agenticCRE with protein-design-skills framework to identify improvement opportunities.
 
 **Documentation**:
-- `docs/claude-designs-proteins-agent-architecture.md` - Comprehensive architecture comparison
-- `docs/P0_improvelment_plan_claude_designs_proteins.md` - Prioritized improvement roadmap
+- `docs/architecture/FRAMEWORK_COMPARISON.md` - Comprehensive architecture comparison
+- `docs/design/P0_IMPROVEMENT_PLAN.md` - Prioritized improvement roadmap
 
 **Key insights**:
 - protein-design-skills uses documentation-driven orchestration (no central agent code)
@@ -164,6 +191,69 @@ See `configs/hpc_models.yaml` for available HPC models.
 
 ---
 
+## CODA/Malinois Tools (Human MPRA Model)
+
+### Overview
+
+CODA/Malinois is a human MPRA-trained model that predicts regulatory activity in K562 (blood), HepG2 (liver), and SKNSH (neural) cell lines. It complements the zebrafish-focused Decima tools.
+
+**Reference:**
+> Gosai, S.J., Castro, R.I., Fuentes, N. et al. "Machine-guided design of cell-type-targeting cis-regulatory elements." Nature 634, 1211-1220 (2024).
+
+### Available Tools
+
+| Tool | Description |
+|------|-------------|
+| `coda_predict` | Predict activity for 200bp sequence in K562, HepG2, SKNSH |
+| `coda_list_celltypes` | List available cell types with descriptions |
+| `coda_optimize` | Optimize sequence for cell-type specificity using FastSeqProp |
+
+### Usage Examples
+
+```python
+from agenticcre.sdk.tools.coda_tools import coda_predict, coda_optimize, coda_list_celltypes
+
+# List cell types
+celltypes = coda_list_celltypes()
+print(celltypes['descriptions'])
+
+# Predict activity
+result = coda_predict("ATCG" * 50)
+print(f"K562: {result['K562']:.3f}")
+print(f"HepG2: {result['HepG2']:.3f}")
+print(f"SKNSH: {result['SKNSH']:.3f}")
+print(f"Most active: {result['most_active_celltype']}")
+
+# Optimize for liver specificity
+result = coda_optimize(target_celltype="HepG2", n_steps=100)
+print(f"Best sequence: {result['best_sequence'][:50]}...")
+print(f"Specificity gap: {result['specificity_gap']:.3f}")
+```
+
+### Cross-Species Validation Workflow
+
+Test whether human-optimized sequences transfer to zebrafish:
+
+```bash
+# Run cross-species transfer test
+python scripts/test_cross_species_transfer.py --celltype HepG2
+
+# Quick test with fewer iterations
+python scripts/test_cross_species_transfer.py --celltype SKNSH --quick
+
+# Test all cell types
+python scripts/test_cross_species_transfer.py --all
+```
+
+**Cell Type Mappings:**
+| CODA (Human) | Decima (Zebrafish) | Conserved TFs |
+|--------------|-------------------|---------------|
+| HepG2 (liver) | hepatocyte, liver | HNF4A, FOXA2, CEBPA |
+| SKNSH (neural) | neural, neural_crest | NEUROD1, SOX2, ASCL1 |
+| K562 (blood) | erythrocyte, hematopoietic | GATA1, TAL1, KLF1 |
+
+---
+
 ## Session Learnings (Jan 2025)
 
 ### 1. Genomepy Cache Directory
@@ -181,3 +271,64 @@ Agentic runs need **6+ hours** (not 2). The agent may try multiple tools, retry 
 
 ### 4. Optimization History Logging
 All optimization tools auto-generate CSV logs (`optimization_history_{tool}_{celltype}_{timestamp}.csv`). Always log intermediate results - essential for debugging and trajectory analysis.
+
+---
+
+## Git Worktree Workflow
+
+This project uses git worktrees for parallel development on multiple branches.
+
+### Branch Update Strategy
+
+**Don't rebase constantly** - only rebase a feature branch when:
+- You're about to open a PR
+- You need changes from `main` (new features, bug fixes)
+- There are conflicts you want to resolve early
+
+```bash
+# In your feature branch worktree
+git fetch origin
+git rebase origin/main
+```
+
+### Keeping Worktrees in Sync
+
+```bash
+# In main worktree - update regularly
+cd /path/to/main-worktree
+git pull origin main
+
+# In feature worktrees - only update when needed
+cd /path/to/feature-worktree
+git fetch origin
+# Check how far behind you are:
+git log --oneline HEAD..origin/main
+# Rebase only if needed:
+git rebase origin/main
+```
+
+### Best Practices
+
+- **Main worktree**: Pull frequently (stays current)
+- **Feature worktrees**: Fetch often, rebase only before PR or when needed
+- **Don't** rebase after every PR merge (too much churn)
+- **Don't** merge `main` into feature branches (creates messy history)
+
+### After PR is Merged
+
+```bash
+# Option 1: Remove worktree if done
+git worktree remove /path/to/feature-worktree
+
+# Option 2: Rebase to continue work on that branch
+cd /path/to/feature-worktree
+git fetch origin
+git rebase origin/main
+```
+
+### Claude's Role
+
+When working in a feature branch worktree, Claude should:
+1. Check if branch is significantly behind `main` before major work
+2. Suggest rebasing if there might be conflicts with recent `main` changes
+3. Before creating a PR, remind to rebase onto `origin/main`
