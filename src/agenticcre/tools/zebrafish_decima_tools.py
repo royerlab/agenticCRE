@@ -107,6 +107,11 @@ class ZebrafishDecimaTools:
             train_params = ckpt['hyper_parameters']['train_params']
             self.data_params = ckpt['hyper_parameters'].get('data_params', {})
 
+            # Override init_mode to skip WandB loading - we'll load state_dict directly
+            # This fixes the "Invalid pretrained source" error for V1 tissue-level checkpoints
+            model_params = model_params.copy()  # Don't modify original
+            model_params['init_mode'] = 'random'
+
             # Add decima source to path
             decima_src = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
             if decima_src not in sys.path:
@@ -115,10 +120,17 @@ class ZebrafishDecimaTools:
             # Import after adding to path
             from lightning import LightningModel
 
-            # Initialize and load model
+            # Initialize and load model (init_mode=random skips pretrained weight download)
             self.model = LightningModel(model_params, train_params, self.data_params)
-            self.model.load_state_dict(state_dict)
+
+            # Move model to device FIRST, then load state_dict
+            # This ensures proper device placement for all parameters
             self.model = self.model.to(self.device)
+
+            # Move state_dict tensors to target device before loading
+            state_dict = {k: v.to(self.device) if isinstance(v, torch.Tensor) else v
+                         for k, v in state_dict.items()}
+            self.model.load_state_dict(state_dict)
             self.model.eval()
 
             # Freeze parameters
@@ -243,15 +255,23 @@ class ZebrafishDecimaTools:
         """
         self._load_model()
 
+        # Support both V1 (cell_type) and V2 (zebrafish_anatomy_ontology_class_fine) column names
+        if 'zebrafish_anatomy_ontology_class_fine' in self.task_df.columns:
+            celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+        elif 'cell_type' in self.task_df.columns:
+            celltype_col = 'cell_type'
+        else:
+            raise ValueError(f"No cell type column found. Available: {list(self.task_df.columns)}")
+
         # Filter for target
         target_mask = (
-            (self.task_df['zebrafish_anatomy_ontology_class_fine'] == target_celltype) &
+            (self.task_df[celltype_col] == target_celltype) &
             (self.task_df['timepoint'] == timepoint)
         )
 
         # Filter for background (all other celltypes at same timepoint)
         background_mask = (
-            (self.task_df['zebrafish_anatomy_ontology_class_fine'] != target_celltype) &
+            (self.task_df[celltype_col] != target_celltype) &
             (self.task_df['timepoint'] == timepoint)
         )
 
