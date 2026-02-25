@@ -1,13 +1,164 @@
 # Orchestration Agent Improvement - Implementation Summary
 
-**Date:** 2025-01-28
+**Date:** 2025-01-28 (implementation), 2025-02-25 (current-state review)
 **Related:** [ORCHESTRATION_IMPROVEMENT_PLAN.md](./ORCHESTRATION_IMPROVEMENT_PLAN.md)
 
 ---
 
-## Overview
+## Current-State Architecture (Feb 2025)
 
-This document summarizes the implementation of the orchestration agent improvements for AgenticCRE. The changes add **guided autonomy**, **better tool selection**, and **transparent reasoning** to enable reproducibility and paper-ready audit trails.
+### How It Works: End-to-End
+
+```
+User Goal → System Prompt (with reasoning rules) → Claude → [REASONING] blocks → Parser → ReasoningTrace → Logger → Files
+```
+
+The reasoning is **prompt-driven**: Claude is instructed to emit structured `[REASONING]` blocks before every tool call. The `ReasoningParser` extracts them post-hoc from response text. The infrastructure doesn't control Claude's tool choices — it captures and audits them for reproducibility and publication.
+
+### Component Relationships
+
+```
+AgenticCREClient (orchestrator)
+│
+├── System Prompt (prompts.py)
+│   ├── TOOL_SELECTION_DECISION_TREE   # Heuristics guiding tool choice
+│   ├── REASONING_REQUIREMENTS         # Required [REASONING] block format
+│   ├── DEVIATION_GUARDRAILS           # What's allowed without user approval
+│   └── ERROR_RECOVERY_PATTERNS        # How to handle failures
+│
+├── ReasoningParser (client.py)        # Regex extraction of [REASONING] blocks
+│   ├── REASONING_PATTERN              # [REASONING] → task_category, goal
+│   ├── TOOL_SELECTION_PATTERN         # [TOOL SELECTION] → tool, rationale, alternatives
+│   ├── EXPECTED_PATTERN               # [EXPECTED] → success_criteria, fallback
+│   └── DEVIATION_PATTERN              # [DEVIATION] → justification, risk
+│
+├── ToolCallHooks (client.py)          # Callbacks at key execution points
+│   ├── pre_tool_use                   # Before tool execution (with reasoning step)
+│   ├── post_tool_use                  # After execution (with timing/success)
+│   ├── on_reasoning_parsed            # When reasoning extracted from text
+│   ├── on_deviation_detected          # When non-standard workflow detected
+│   └── on_slurm_status               # SLURM job progress updates
+│
+├── ReasoningLogger (client.py)        # File-based audit trail
+│   └── logs/session_{timestamp}_{id}/
+│       ├── metadata.json              # Session info
+│       ├── tool_calls.jsonl           # Every tool call + result
+│       ├── reasoning_trace.json       # Structured ReasoningSteps
+│       ├── transcript.md              # Human-readable narrative
+│       └── methods_summary.md         # Publication-ready text
+│
+├── Agent Coordination (agent_definitions.py)
+│   ├── DESIGN_AGENT                   # Optimization specialist
+│   ├── ANALYSIS_AGENT                 # Motif interpretation specialist
+│   ├── VALIDATION_AGENT               # QC specialist
+│   └── Delegation helpers
+│       ├── should_delegate()          # Delegate vs call directly?
+│       ├── select_agent_for_task()    # Which specialist?
+│       └── create_handoff()           # Structured handoff template
+│
+└── Data Model (result.py)
+    ├── ReasoningTrace                 # Session-level trace
+    │   └── List[ReasoningStep]        # Per-tool-call reasoning
+    │       ├── task_category          # DESIGN | ANALYSIS | VALIDATION | ...
+    │       ├── chosen_tool + rationale
+    │       ├── alternatives_considered
+    │       ├── confidence             # HIGH | MEDIUM | LOW
+    │       ├── success_criteria / fallback_plan
+    │       ├── is_deviation → DeviationRecord
+    │       └── outcome                # success | failure | partial
+    └── DesignResult
+        ├── designed_sequence, scores, metadata
+        └── reasoning: ReasoningTrace  # Attached to final result
+```
+
+### The Design Loop (simplified `client.design()`)
+
+```python
+def design(self, goal, max_turns=20):
+    trace = ReasoningTrace(session_id, goal)
+    logger.start_session(session_id, goal)
+    messages = [{"role": "user", "content": goal}]
+
+    while turn < max_turns:
+        # 1. Call Claude with system prompt containing reasoning requirements
+        response = backend.chat(messages, system=system_prompt, tools=tool_defs)
+
+        # 2. Parse [REASONING] blocks from response text
+        steps = ReasoningParser.extract_all_reasoning_blocks(response.text)
+
+        # 3. Execute each tool call with hooks and logging
+        for tool_block in response.tool_calls:
+            step = find_matching_step(steps, tool_block.name)
+            hooks.trigger_pre_tool_use(tool_block.name, tool_block.input, step)
+
+            output = execute_tool(tool_block.name, tool_block.input)
+            step.outcome = "success" if ok else "failure"
+
+            hooks.trigger_post_tool_use(tool_block.name, output, ok, duration)
+            logger.log_tool_call(tool_block.name, input, output, ok, duration, step)
+            trace.add_step(step)
+
+        # 4. Feed tool results back to Claude for next turn
+
+    trace.complete()
+    result.reasoning = trace
+    logger.save_reasoning_trace(trace)
+    return result
+```
+
+### What Claude Is Asked to Produce
+
+Before every tool call, the system prompt requires:
+
+```
+[REASONING]
+Task Category: DESIGN
+Specific Goal: Optimize sequence for muscle specificity
+
+[TOOL SELECTION]
+Chosen Tool: decima_optimize
+Why This Tool: Starting sequence exists, single init, no similarity constraint
+Alternatives Considered:
+  - similarity_optimize: Not needed, no reference sequence to preserve
+  - multi_init_optimize: Only one starting sequence available
+Confidence: HIGH
+
+[EXPECTED]
+Success Criteria: Muscle score > 0.8, background < 0.2
+Fallback Plan: Try multi_init_optimize with random seeds
+```
+
+The decision tree guides selection (e.g., "Has starting sequence? → YES → Want similarity? → NO → `decima_optimize`"), but Claude can deviate with documented justification.
+
+### Delegation Logic
+
+| Situation | Action |
+|-----------|--------|
+| User named a specific tool | Call directly |
+| Simple lookup (list celltypes, filter) | Call directly |
+| Multi-tool workflow needed | Delegate to specialist agent |
+| Needs biological interpretation | Delegate to ANALYSIS_AGENT |
+
+### Key Design Principles
+
+1. **Guided Autonomy** — Decision trees suggest tools but don't mandate; Claude can deviate with justification
+2. **Transparency by Default** — Every tool call requires structured reasoning in parseable format
+3. **Reproducibility** — File-based logging creates complete audit trails for publication
+4. **Publication Ready** — Auto-generate methods summaries from structured traces
+5. **Non-Breaking** — All infrastructure is additive; existing code works without it
+
+### Status & Known Gaps
+
+- Hooks infrastructure exists but **not fully wired into `design()` loop** (P0 task)
+- ReasoningParser only tested with **synthetic examples**, not real Claude responses (P1)
+- No **interactive deviation approval** — deviations are logged but don't pause for user confirmation (P1)
+- No **reasoning quality scoring** — no automated check that reasoning is complete/sensible
+
+---
+
+## Implementation Details (Jan 2025)
+
+Below is the original implementation summary from when the reasoning infrastructure was built.
 
 ---
 
@@ -243,7 +394,7 @@ New initialization options:
 ```python
 client = AgenticCREClient(
     organism="zebrafish",
-    model="claude-sonnet-4-5-20250929",
+    model="claude-opus-4-6",
     hooks=ToolCallHooks(
         pre_tool_use=my_pre_hook,
         post_tool_use=my_post_hook,
