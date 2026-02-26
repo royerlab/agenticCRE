@@ -856,10 +856,13 @@ class AgenticCREClient:
                     tool_input = tool_block.input
 
                     # Find or create corresponding reasoning step
+                    # Use pop() so each parsed block is consumed once — prevents
+                    # double-matching when Claude calls the same tool twice or
+                    # emits separate [REASONING] blocks for parallel tool calls.
                     reasoning_step = None
-                    for step in parsed_steps:
+                    for j, step in enumerate(parsed_steps):
                         if step.chosen_tool == tool_name:
-                            reasoning_step = step
+                            reasoning_step = parsed_steps.pop(j)
                             break
 
                     # If no parsed step found, create a minimal one

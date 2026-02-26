@@ -107,10 +107,36 @@ Success Criteria: {What does success look like? Be measurable if possible}
 Fallback Plan: {If this tool fails, what's the backup approach?}
 ```
 
+### Parallel Tool Calls
+When calling MULTIPLE tools in the same turn, emit a SEPARATE
+[REASONING] / [TOOL SELECTION] / [EXPECTED] block for EACH tool call,
+in the same order you will call them. Example for two parallel calls:
+
+```
+[REASONING]
+Task Category: VALIDATION
+Specific Goal: Predict activity of optimized sequence
+[TOOL SELECTION]
+Chosen Tool: decima_predict
+...
+[EXPECTED]
+...
+
+[REASONING]
+Task Category: VALIDATION
+Specific Goal: Check sequence naturalness
+[TOOL SELECTION]
+Chosen Tool: polygraph_score
+...
+[EXPECTED]
+...
+```
+
 ### Minimum Requirements
 - At least 1 alternative must be considered for each tool selection
 - Confidence level must be explicit (HIGH/MEDIUM/LOW)
 - Success criteria must be stated before calling the tool
+- One [REASONING] block per tool call (see Parallel Tool Calls above)
 
 ### When to Use Each Confidence Level
 - **HIGH**: Standard workflow, tool is clearly the right choice, have all required data
