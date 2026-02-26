@@ -1,0 +1,42 @@
+{
+  "celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "source": "de_analysis",
+  "genes_queried": [
+    "mbd3b",
+    "si:ch211-212k18.5",
+    "sox19a"
+  ],
+  "upstream_bp": 200,
+  "downstream_bp": 0,
+  "n_sequences": 3,
+  "sequences": [
+    {
+      "gene": "mbd3b",
+      "gene_id": "ENSDARG00000061810",
+      "sequence": "AAAAAGCAAAACAGTGCATCGTATTGTTATCATGTGGTTTATGGTTACCCGACTACCGCGGGCTTTGTCTCGTTAAGTCAACCCTAATCGGGCATAATGTCTTTCATTTGTCTCATTGAAGGGGGAGGGGAGTGAAAGTATAGAGGAAGAGAGGGGGATTTAACATTCACAAAAAAGGCGACACCAACAGAGAATGCGAG",
+      "chrom": "22",
+      "tss": 20309283,
+      "strand": "-",
+      "length": 200
+    },
+    {
+      "gene": "si:ch211-212k18.5",
+      "gene_id": "ENSDARG00000103316",
+      "sequence": "AAAAAAGAGACGGTGTTCCGCGCCATTGAAATGCAAATGTTAGAACAAGGAGAGATTGTATTTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTGTCTTTGGGAAGGAGGGGAGGAGGGGGGTACGCAGAGTGGACAAGTTTGAGAAAGAGGGGACTTGTTGAGGAAAAACAGCCACACACGCACTC",
+      "chrom": "7",
+      "tss": 19552381,
+      "strand": "+",
+      "length": 200
+    },
+    {
+      "gene": "sox19a",
+      "gene_id": "ENSDARG00000010770",
+      "sequence": "ACTGTAAAACAAAGCGTTATATTGTAAAGTCCGTTTAAAGAGTTGCAGGTGACGACAGAAACTCTTCTCCCCAAAACCGAGTCCTCCTCCTGCTCTTGGCCTCTCCACATTCACCGCACCCCTTCTTTAGTGATGCTAATATGCAGAGAAAGAAAGCAGCTGGAGGCGGACAGTGATGAAATTCTATTATCACTCAACCA",
+      "chrom": "5",
+      "tss": 24201432,
+      "strand": "-",
+      "length": 200
+    }
+  ]
+}
