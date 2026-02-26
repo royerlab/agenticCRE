@@ -29,7 +29,7 @@ Usage:
 
 import json
 import os
-import random
+
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
@@ -38,18 +38,31 @@ import numpy as np
 _tools_instance: Optional[Any] = None
 
 
-def generate_random_sequence(length: int = 200) -> str:
+def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
     """
-    Generate random DNA sequence with balanced nucleotide distribution.
+    Generate random DNA sequence using grelu's sequence generator.
+
+    Uses the same RNG as Mathias' optimization scripts to ensure
+    starting sequences land in favorable regions of the fitness landscape.
+    See docs/design/muscle-enhancer-diagnosis.md for why this matters.
 
     Args:
         length: Length of sequence to generate (default: 200)
+        seed: Random seed for reproducibility (default: 42)
 
     Returns:
         Random DNA sequence string
     """
-    bases = ['A', 'T', 'G', 'C']
-    return ''.join(random.choices(bases, k=length))
+    try:
+        from grelu.sequence.utils import generate_random_sequences
+        return generate_random_sequences(length, seed=seed, output_format='strings')[0]
+    except ImportError:
+        # Fallback matching grelu's implementation: randint(0,4) → ACGT mapping
+        import numpy as np
+        rng = np.random.RandomState(seed)
+        indices = rng.randint(0, 4, length)
+        alphabet = 'ACGT'
+        return ''.join(alphabet[i] for i in indices)
 
 
 def get_tools_instance(
@@ -206,9 +219,9 @@ def decima_optimize(
     start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
     element_length: int = 200,
-    max_iterations: int = 10,  # Reduced from 50 for faster testing
+    max_iterations: int = 100,
     cargo_seq: str = "",
-    early_stopping_patience: int = 10,
+    early_stopping_patience: int = 50,
     min_improvement: float = 0.001,
     verbose: bool = True,  # Enable progress output
     output_csv: Optional[str] = None,
@@ -234,7 +247,7 @@ def decima_optimize(
         timepoint: Developmental timepoint (e.g., '16hpf') - used when temporal_pattern is None
         element_length: Length of sequence to generate if no start_sequence
                        provided (default: 200)
-        max_iterations: Maximum optimization rounds (default: 50)
+        max_iterations: Maximum optimization rounds (default: 100)
         cargo_seq: Optional cargo sequence for predictions
         early_stopping_patience: Rounds without improvement before stopping
         min_improvement: Minimum improvement threshold
@@ -501,8 +514,8 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "max_iterations": {
                     "type": "integer",
-                    "description": "Maximum optimization rounds (default: 50)",
-                    "default": 50
+                    "description": "Maximum optimization rounds (default: 100)",
+                    "default": 100
                 },
                 "cargo_seq": {
                     "type": "string",
