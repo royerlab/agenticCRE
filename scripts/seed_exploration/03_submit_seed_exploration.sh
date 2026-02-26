@@ -48,10 +48,10 @@ export PYTHONNOUSERSITE=1
 export CUDA_VISIBLE_DEVICES=0
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
-# --- Paths ---
+# --- Paths (absolute to avoid SLURM BASH_SOURCE issues) ---
 
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
+REPO_ROOT="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+SCRIPT_DIR="${REPO_ROOT}/scripts/seed_exploration"
 
 # Mathias' verified evolution script (local copy)
 EVOLVE_SCRIPT="/hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/00_evolve_combined.py"
