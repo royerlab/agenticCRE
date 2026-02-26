@@ -174,3 +174,10 @@ PR_MESSAGE.md
 
 # Worktree-specific context (local to each worktree directory)
 WORKTREE_CONTEXT.md
+
+# Old optimization run artifacts (superseded by reproduce/ scripts)
+cns_optimization_run*.csv
+cns_enhancer_optimization*.csv
+
+# V1 tissue-level scripts (exploratory, not production)
+scripts/cns_v1_tissue/
