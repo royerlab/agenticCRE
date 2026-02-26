@@ -393,7 +393,7 @@ class ReasoningLogger:
         self.session_dir: Optional[Path] = None
         self.tool_calls_file: Optional[Path] = None
 
-    def start_session(self, session_id: str, goal: str) -> None:
+    def start_session(self, session_id: str, goal: str, model: Optional[str] = None) -> None:
         """Start a new logging session."""
         if not self.log_dir:
             return
@@ -409,6 +409,7 @@ class ReasoningLogger:
         metadata = {
             "session_id": session_id,
             "goal": goal,
+            "model": model,
             "start_time": datetime.now().isoformat(),
         }
         with open(self.session_dir / "metadata.json", "w") as f:
@@ -758,7 +759,7 @@ class AgenticCREClient:
         )
 
         # Start logging session
-        self.logger.start_session(session.session_id, goal)
+        self.logger.start_session(session.session_id, goal, model=self.model)
 
         if self.verbose:
             print("\n" + "=" * 70)
