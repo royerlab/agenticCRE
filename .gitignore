@@ -95,6 +95,9 @@ instance/
 # Sphinx documentation
 docs/_build/
 
+# Weekly review reports (auto-generated, local only)
+docs/weekly/
+
 # PyBuilder
 target/
 
