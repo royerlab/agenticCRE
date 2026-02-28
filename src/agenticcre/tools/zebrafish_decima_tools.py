@@ -39,6 +39,21 @@ def _get_temporal_objective_class():
         _TemporalSpecificityObjective = TemporalSpecificityObjective
     return _TemporalSpecificityObjective
 
+# Import similarity-weighted loss (lazy to avoid circular imports)
+_SimilarityWeightedLoss = None
+_load_similarity_data_fn = None
+
+def _get_similarity_loss_class():
+    """Lazy import of SimilarityWeightedLoss and load_similarity_data."""
+    global _SimilarityWeightedLoss, _load_similarity_data_fn
+    if _SimilarityWeightedLoss is None:
+        from agenticcre.design.similarity_weighted_loss import (
+            SimilarityWeightedLoss, load_similarity_data
+        )
+        _SimilarityWeightedLoss = SimilarityWeightedLoss
+        _load_similarity_data_fn = load_similarity_data
+    return _SimilarityWeightedLoss, _load_similarity_data_fn
+
 
 class ZebrafishDecimaTools:
     """
@@ -303,6 +318,16 @@ class ZebrafishDecimaTools:
         lambda_smooth: float = 0.1,
         lambda_magnitude: float = 0.1,
         peak_timepoint: Optional[str] = None,
+        # Similarity-weighted objective parameters (optional)
+        objective_mode: str = "simple",
+        similarity_power: float = 2.0,
+        # Min-gap objective parameters (Schema 3)
+        min_gap_top_k: int = 1,
+        # Hybrid weighted ratio parameters (Schema 5)
+        similarity_floor: float = 0.15,
+        ratio_epsilon: float = 0.1,
+        # Two-phase parameters
+        phase_switch_round: int = 50,
     ) -> Dict[str, Any]:
         """
         Optimize sequence using ISM with genomic context.
@@ -332,6 +357,29 @@ class ZebrafishDecimaTools:
             lambda_smooth: Temporal smoothness penalty (default: 0.1)
             lambda_magnitude: Expression magnitude bonus (default: 0.1)
             peak_timepoint: For "pulse" pattern, the timepoint at which expression peaks
+
+            # Similarity-weighted objective parameters
+            objective_mode: Objective mode. Options:
+                           - "simple" (default): Equal off-target penalties (target_mean - background_mean)
+                           - "similarity_weighted": Weight off-target penalties by celltype dissimilarity
+                           - "min_gap": Optimize against worst-case off-target (Schema 3)
+                                       score = target_mean - λ * mean(top_K_background)
+                           - "hybrid_weighted_ratio": Ratio-based with similarity floor (Schema 5)
+                                       score = target_mean / (weighted_bg + ε)
+                                       weights = max(dissimilarity^power, floor)
+                           - "two_phase": Simple gap for first N rounds, then hybrid ratio
+                                       Phase 1: target_mean - background_mean (build expression)
+                                       Phase 2: target_mean / (weighted_bg + ε) (refine specificity)
+            similarity_power: Exponent for dissimilarity weighting (default: 2.0)
+                            Higher values amplify differences between similar/dissimilar celltypes
+                            Only used when objective_mode="similarity_weighted" or "hybrid_weighted_ratio"
+            min_gap_top_k: Number of top off-targets for min-gap objective (default: 1 = pure max)
+                          Use K=3 or K=5 to smooth out instability. Only used with objective_mode="min_gap"
+            similarity_floor: Minimum weight for any off-target in hybrid_weighted_ratio mode (default: 0.15)
+                            Prevents similar celltypes from being "free" of penalty
+            ratio_epsilon: Epsilon for numerical stability in ratio scoring (default: 0.1)
+            phase_switch_round: Round at which to switch from simple to hybrid ratio in "two_phase" mode
+                              (default: 50). Only used when objective_mode="two_phase"
 
         Returns:
             Dict with:
@@ -401,6 +449,72 @@ class ZebrafishDecimaTools:
             target_indices = target_tasks.index.values
             background_indices = background_tasks.index.values
 
+        # Determine if using similarity-weighted objective
+        use_similarity_weighted = (objective_mode == "similarity_weighted") and not use_temporal
+        similarity_loss = None
+
+        if use_similarity_weighted:
+            SWLoss, load_sim = _get_similarity_loss_class()
+            sim_matrix, task_map = load_sim(
+                project_root=Path(__file__).resolve().parent.parent.parent.parent
+            )
+            similarity_loss = SWLoss(
+                target_task_indices=target_indices.tolist(),
+                offtarget_task_indices=background_indices.tolist(),
+                similarity_matrix=sim_matrix,
+                task_to_celltype=task_map,
+                lambda_offtarget=lambda_offtarget,
+                similarity_power=similarity_power,
+            )
+            if verbose:
+                print(f"Using similarity-weighted objective:")
+                print(f"  similarity_power={similarity_power}, lambda_offtarget={lambda_offtarget}")
+                similarity_loss.summary(top_k=5)
+
+        # Determine if using min-gap objective (Schema 3)
+        use_min_gap = (objective_mode == "min_gap") and not use_temporal
+
+        if use_min_gap:
+            if verbose:
+                print(f"Using min-gap objective (Schema 3):")
+                print(f"  top_k={min_gap_top_k}, lambda_offtarget={lambda_offtarget}")
+                print(f"  Optimizing against top-{min_gap_top_k} worst off-targets")
+
+        # Determine if using hybrid weighted ratio (Schema 5) or two-phase
+        use_hybrid_ratio = (objective_mode == "hybrid_weighted_ratio") and not use_temporal
+        use_two_phase = (objective_mode == "two_phase") and not use_temporal
+        hybrid_weights = None
+
+        if use_hybrid_ratio or use_two_phase:
+            SWLoss, load_sim = _get_similarity_loss_class()
+            sim_matrix, task_map = load_sim(
+                project_root=Path(__file__).resolve().parent.parent.parent.parent
+            )
+            # Create base SWLoss to compute dissimilarity weights
+            base_loss = SWLoss(
+                target_task_indices=target_indices.tolist(),
+                offtarget_task_indices=background_indices.tolist(),
+                similarity_matrix=sim_matrix,
+                task_to_celltype=task_map,
+                lambda_offtarget=lambda_offtarget,
+                similarity_power=similarity_power,
+            )
+            # Apply floor to weights — prevents any off-target from being "free"
+            raw_weights = base_loss.offtarget_weights
+            hybrid_weights = np.maximum(raw_weights, similarity_floor)
+            if verbose:
+                n_clamped = np.sum(raw_weights < similarity_floor)
+                if use_two_phase:
+                    print(f"Using two-phase objective:")
+                    print(f"  Phase 1 (rounds 1-{phase_switch_round}): simple (target - bg_mean)")
+                    print(f"  Phase 2 (rounds {phase_switch_round+1}-{max_iterations}): hybrid ratio")
+                else:
+                    print(f"Using hybrid weighted ratio objective (Schema 5):")
+                print(f"  similarity_power={similarity_power}, floor={similarity_floor}, epsilon={ratio_epsilon}")
+                print(f"  Weights before floor: [{raw_weights.min():.4f}, {raw_weights.max():.4f}]")
+                print(f"  Weights after floor:  [{hybrid_weights.min():.4f}, {hybrid_weights.max():.4f}]")
+                print(f"  {n_clamped}/{len(raw_weights)} weights clamped to floor")
+
         # Place initial sequence
         full_inserted = self._place_sequence(
             start_sequence + cargo_seq,
@@ -458,8 +572,45 @@ class ZebrafishDecimaTools:
                         diag = temporal_objective.get_diagnostics(predictions)
                         target_mean = diag['mean_expression']
                         background_mean = 0.0  # Not applicable for temporal
+                    elif use_similarity_weighted:
+                        # Similarity-weighted off-target penalization
+                        score = similarity_loss(predictions)
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                    elif use_min_gap:
+                        # Schema 3: Min-gap (worst-case specificity)
+                        target_mean = predictions[target_indices].mean()
+                        bg_activities = predictions[background_indices]
+                        background_mean = bg_activities.mean()
+                        if min_gap_top_k >= len(background_indices):
+                            background_worst = bg_activities.mean()
+                        else:
+                            # Top-K highest background activities
+                            top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
+                            background_worst = bg_activities[top_k_idx].mean()
+                        score = target_mean - lambda_offtarget * background_worst
+                    elif use_hybrid_ratio:
+                        # Schema 5: Hybrid weighted ratio with similarity floor
+                        target_mean = predictions[target_indices].mean()
+                        bg_activities = predictions[background_indices]
+                        background_mean = bg_activities.mean()
+                        # Weighted background with floor-clamped weights
+                        weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
+                        score = target_mean / (weighted_bg + ratio_epsilon)
+                    elif use_two_phase:
+                        # Two-phase: simple gap first, then hybrid ratio
+                        target_mean = predictions[target_indices].mean()
+                        bg_activities = predictions[background_indices]
+                        background_mean = bg_activities.mean()
+                        if round_num < phase_switch_round:
+                            # Phase 1: simple gap (build expression)
+                            score = target_mean - background_mean
+                        else:
+                            # Phase 2: hybrid ratio (refine specificity)
+                            weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
+                            score = target_mean / (weighted_bg + ratio_epsilon)
                     else:
-                        # Simple single-timepoint specificity
+                        # Simple single-timepoint specificity (default)
                         target_mean = predictions[target_indices].mean()
                         background_mean = predictions[background_indices].mean()
                         score = target_mean - background_mean
@@ -495,7 +646,7 @@ class ZebrafishDecimaTools:
 
             # Record results
             round_time = time.time() - round_start
-            results.append({
+            record = {
                 'round': round_num + 1,
                 'position': best_mutation['position'] - self.tss_offset,
                 'base': best_mutation['base'],
@@ -505,7 +656,24 @@ class ZebrafishDecimaTools:
                 'sequence': current_element,
                 'time_elapsed': time.time() - start_time,
                 'converged': converged
-            })
+            }
+            if use_two_phase:
+                record['phase'] = 'simple' if round_num < phase_switch_round else 'hybrid_ratio'
+            results.append(record)
+
+            # Log phase switch and reset convergence history
+            if use_two_phase and round_num == phase_switch_round:
+                specificity_history.clear()
+                if verbose:
+                    print(f"\n>>> Phase switch at round {round_num + 1}: simple -> hybrid_ratio")
+                    print(f"    Current target={best_mutation['target_mean']:.4f}, "
+                          f"bg={best_mutation['background_mean']:.4f}, "
+                          f"gap={best_mutation['target_mean'] - best_mutation['background_mean']:.4f}")
+                    print()
+
+            # Incremental CSV save (every round) for live monitoring
+            if output_csv:
+                pd.DataFrame(results).to_csv(output_csv, index=False)
 
             # Progress reporting
             if verbose and (round_num % 10 == 0 or round_num < 5):
@@ -523,7 +691,7 @@ class ZebrafishDecimaTools:
         # Create history DataFrame
         history_df = pd.DataFrame(results)
 
-        # Save to CSV if requested
+        # Final CSV save
         if output_csv:
             history_df.to_csv(output_csv, index=False)
             print(f"✓ Results saved to {output_csv}")
@@ -554,6 +722,29 @@ class ZebrafishDecimaTools:
                 diag = result['temporal_diagnostics']
                 print(f"  Temporal trajectory: {[f'{x:.3f}' for x in diag['trajectory']]}")
                 print(f"  Pattern penalty: {diag['pattern_penalty']:.4f}")
+
+        # Add objective-specific metadata
+        if use_similarity_weighted:
+            result['objective_mode'] = 'similarity_weighted'
+            result['similarity_power'] = similarity_power
+            result['lambda_offtarget'] = lambda_offtarget
+        elif use_min_gap:
+            result['objective_mode'] = 'min_gap'
+            result['min_gap_top_k'] = min_gap_top_k
+            result['lambda_offtarget'] = lambda_offtarget
+        elif use_hybrid_ratio:
+            result['objective_mode'] = 'hybrid_weighted_ratio'
+            result['similarity_power'] = similarity_power
+            result['similarity_floor'] = similarity_floor
+            result['ratio_epsilon'] = ratio_epsilon
+            result['lambda_offtarget'] = lambda_offtarget
+        elif use_two_phase:
+            result['objective_mode'] = 'two_phase'
+            result['phase_switch_round'] = phase_switch_round
+            result['similarity_power'] = similarity_power
+            result['similarity_floor'] = similarity_floor
+            result['ratio_epsilon'] = ratio_epsilon
+            result['lambda_offtarget'] = lambda_offtarget
 
         return result
 
