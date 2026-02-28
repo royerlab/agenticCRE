@@ -1,0 +1,58 @@
+#!/bin/bash
+#SBATCH --job-name=mhb_hybrid
+#SBATCH --output=reports/mhb_hybrid_ratio/slurm_%j.out
+#SBATCH --error=reports/mhb_hybrid_ratio/slurm_%j.err
+#SBATCH --time=08:00:00
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=64G
+
+# ============================================================
+# MHB Enhancer Design: Hybrid Weighted Ratio (Schema 5)
+# ============================================================
+# score = target_mean / (weighted_bg + epsilon)
+# weights = max(dissimilarity^power, floor)
+# Same starting sequence (grelu seed=42), same iterations (100)
+# ============================================================
+
+echo "=============================================="
+echo "MHB Hybrid Weighted Ratio Design (Schema 5)"
+echo "=============================================="
+echo "Job ID: $SLURM_JOB_ID"
+echo "Node: $SLURM_NODELIST"
+echo "Start Time: $(date)"
+echo "=============================================="
+echo ""
+
+PROJECT_DIR=/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-obj-functions
+
+# Create directories
+mkdir -p $PROJECT_DIR/reports/mhb_hybrid_ratio
+mkdir -p $PROJECT_DIR/results/mhb_hybrid_ratio
+
+# Environment setup
+source /etc/profile.d/modules.sh
+module load anaconda
+module load data.science
+eval "$(conda shell.bash hook)"
+conda activate gReLu
+
+echo "Environment check:"
+python --version
+nvidia-smi --query-gpu=name,memory.total --format=csv
+echo ""
+
+cd $PROJECT_DIR
+
+python scripts/run-ISM/run_mhb_hybrid_ratio.py
+
+exit_code=$?
+
+echo ""
+echo "=============================================="
+echo "Job completed with exit code: $exit_code"
+echo "End Time: $(date)"
+echo "=============================================="
+
+exit $exit_code

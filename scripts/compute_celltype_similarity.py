@@ -665,7 +665,7 @@ def main():
     print("-" * 70)
     
     try:
-        embedding, cell_ids = extract_dimensionality_reduction(
+        embedding, cell_ids = extract_dim_reduction(
             adata,
             method=args.method,
             n_components=args.n_components
@@ -793,11 +793,11 @@ def main():
         print()
         
         # Show detected groups
-        if validation["auto_detected"]:
-            print("  Auto-detected celltype groups:")
-            for group in validation["auto_detected"]:
-                print(f"    {group['group']}: {group['n_celltypes']} celltypes, "
-                      f"mean within-similarity: {group['mean_within_similarity']:.3f}")
+        if validation.get("within_group_stats"):
+            print("  Detected celltype groups:")
+            for stats in validation["within_group_stats"]:
+                print(f"    {stats['group']}: {stats['n_celltypes']} celltypes, "
+                      f"mean within-similarity: {stats['mean_similarity']:.3f}")
     else:
         print("  No validation checks could be performed")
     print()
@@ -821,6 +821,70 @@ def main():
     print()
     
     # ===========================================================================
+    # Step 7b: Cross-validate with task_to_celltype_mapping.json
+    # ===========================================================================
+
+    print("Step 7b: Cross-validating with Decima task mapping...")
+    print("-" * 70)
+
+    task_mapping_path = DATA_DIR / "task_to_celltype_mapping.json"
+    if task_mapping_path.exists():
+        with open(task_mapping_path) as f:
+            task_mapping = json.load(f)
+
+        # Extract unique celltype names from task mapping
+        task_celltypes = set()
+        for task_info in task_mapping.values():
+            task_celltypes.add(task_info["celltype"])
+
+        # Extract celltype names from similarity matrix
+        sim_celltypes = set(similarity_df.index)
+
+        # Report matches and mismatches
+        matched = task_celltypes & sim_celltypes
+        in_tasks_not_sim = task_celltypes - sim_celltypes
+        in_sim_not_tasks = sim_celltypes - task_celltypes
+
+        print(f"  Task mapping celltypes: {len(task_celltypes)}")
+        print(f"  Similarity matrix celltypes: {len(sim_celltypes)}")
+        print(f"  Matched: {len(matched)}")
+        print()
+
+        if in_tasks_not_sim:
+            print(f"  WARNING: {len(in_tasks_not_sim)} celltypes in task mapping but NOT in similarity matrix:")
+            for ct in sorted(in_tasks_not_sim):
+                print(f"    - {ct}")
+            print()
+            print("  These celltypes will use default similarity (0.5) in SimilarityWeightedLoss.")
+            print("  Consider adding them to the atlas or adjusting the celltype column.")
+            print()
+
+        if in_sim_not_tasks:
+            print(f"  INFO: {len(in_sim_not_tasks)} celltypes in similarity matrix but not in task mapping")
+            print(f"    (This is expected if the atlas has more celltypes than the model)")
+            print()
+
+        if not in_tasks_not_sim:
+            print(f"  All {len(task_celltypes)} Decima task celltypes found in similarity matrix")
+            print()
+
+        # Save cross-validation results
+        cross_validation = {
+            "task_mapping_path": str(task_mapping_path),
+            "n_task_celltypes": len(task_celltypes),
+            "n_sim_celltypes": len(sim_celltypes),
+            "n_matched": len(matched),
+            "in_tasks_not_sim": sorted(list(in_tasks_not_sim)),
+            "in_sim_not_tasks": sorted(list(in_sim_not_tasks)),
+            "all_tasks_covered": len(in_tasks_not_sim) == 0,
+        }
+    else:
+        print(f"  WARNING: Task mapping not found at {task_mapping_path}")
+        print(f"  Skipping cross-validation.")
+        cross_validation = {"skipped": True, "reason": "task_mapping_not_found"}
+    print()
+
+    # ===========================================================================
     # Step 8: Save Metadata
     # ===========================================================================
     
@@ -841,6 +905,7 @@ def main():
         "similarity_method": "cosine",
         "statistics": stats,
         "validation": validation,
+        "cross_validation": cross_validation,
         "output_files": {
             "centroids": str(centroids_path),
             "similarity_matrix": str(similarity_path),
