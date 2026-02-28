@@ -1,0 +1,42 @@
+{
+  "celltype": "adaxial cell",
+  "timepoint": "16hpf",
+  "source": "de_analysis",
+  "genes_queried": [
+    "acta1a",
+    "apobec2a",
+    "txlnba"
+  ],
+  "upstream_bp": 200,
+  "downstream_bp": 0,
+  "n_sequences": 3,
+  "sequences": [
+    {
+      "gene": "acta1a",
+      "gene_id": "ENSDARG00000036371",
+      "sequence": "CGTGCTTTGGGGTCCATATATGGAGCGTCCCGCGCGCCCGGAACTCGACCCACCAACACCCAAATATGGACGAGGATCGGCAGGAATTCCGTTTGAATGCATTGACATTCCTTAATGGTTGTCCGAAGAGCAATAAAAGCAGAGGACGGGTTTGTGTATATATATATGTGATGAAGGTTTAAGCAGGTCACTGTGTGTAG",
+      "chrom": "1",
+      "tss": 53946000,
+      "strand": "+",
+      "length": 200
+    },
+    {
+      "gene": "apobec2a",
+      "gene_id": "ENSDARG00000018881",
+      "sequence": "TTAGTTTGGAAGTGACGTTAAACTAGTAAAGCAGAGATGTTTTATTTCATAAGCTGCGATAAACATATTTCAGCATTTAAAAGAGAAGCGCGCAAGACCTTTGTCTGTGTAAGATTTCATTTATCTATCATCTCGAAGGCCAGAAGGTCTTTTAATAGAACTGACCGACAGCTGCACACACACACACACACACACACTCT",
+      "chrom": "22",
+      "tss": 651719,
+      "strand": "-",
+      "length": 200
+    },
+    {
+      "gene": "txlnba",
+      "gene_id": "ENSDARG00000020594",
+      "sequence": "GATTTTGAGCAAGAGAATTTGAAGAGACTTTTGCTGGTAATCCATGGTGTTTTGCAATTTGTACAAGTTGTTTTGATAAATGCATTGACGGTTTTGCAAATTTCAAGGATGTTTCGAGAAATGTACCAAAGTGACTGAGAAAAACTGTAATAAATAAATAATGTCAAAAAAATGTCATAAACGTACAAAAATGTACTATT",
+      "chrom": "20",
+      "tss": 36887516,
+      "strand": "-",
+      "length": 200
+    }
+  ]
+}

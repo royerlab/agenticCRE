@@ -1,7 +1,36 @@
 #!/bin/bash
-#SBATCH --job-name=seed_explore_mhb
-#SBATCH --output=results/seed-exploration-mhb/logs/seed_explore_%A_%a.out
-#SBATCH --error=results/seed-exploration-mhb/logs/seed_explore_%A_%a.err
+# ---------------------------------------------------------------------------
+# Seed Sequence Exploration — Parameterized SLURM Array Job
+#
+# Usage:
+#   sbatch 03_submit_seed_exploration.sh <celltype> <seeds_csv> [endogenous_json] [output_suffix]
+#
+# Examples:
+#   # MHB round 1: 5 random seeds + 3 endogenous
+#   sbatch 03_submit_seed_exploration.sh "midbrain hindbrain boundary" \
+#       "42,0,1,123,999" endogenous_sequences_midbrain_hindbrain_boundary.json
+#
+#   # MHB round 2: 8 more random seeds only
+#   sbatch 03_submit_seed_exploration.sh "midbrain hindbrain boundary" \
+#       "7,13,37,77,256,512,777,2024" "" "extended-seeds"
+#
+#   # Adaxial cell: 5 random seeds + 3 endogenous
+#   sbatch 03_submit_seed_exploration.sh "adaxial cell" \
+#       "42,0,1,123,999" endogenous_sequences_adaxial_cell.json
+#
+# Arguments:
+#   celltype         Target cell type (required)
+#   seeds_csv        Comma-separated random seeds (required)
+#   endogenous_json  Path to endogenous sequences JSON (optional, skip if "")
+#   output_suffix    Optional suffix for output dir (e.g., "extended-seeds")
+#
+# The script auto-computes SLURM array size from seed count + endogenous count.
+# ---------------------------------------------------------------------------
+
+# --- Parse arguments (before SBATCH, these are handled at sbatch time) ---
+# SBATCH directives are set dynamically via --export and --array below.
+# We use a wrapper approach: this script is called by sbatch with args.
+
 #SBATCH --time=04:00:00
 #SBATCH --partition=gpu
 #SBATCH --ntasks=1
@@ -9,25 +38,78 @@
 #SBATCH --mem=100G
 #SBATCH --gres=gpu:1
 #SBATCH --constraint="h100|h200"
-#SBATCH --array=0-7
-
-# ---------------------------------------------------------------------------
-# Seed Sequence Exploration for midbrain_hindbrain_boundary
-#
-# Array jobs:
-#   0: seed_42   (random, grelu seed=42 — baseline control)
-#   1: seed_0    (random, grelu seed=0)
-#   2: seed_1    (random, grelu seed=1)
-#   3: seed_123  (random, grelu seed=123)
-#   4: seed_999  (random, grelu seed=999)
-#   5: endogenous gene 0 (from endogenous_sequences.json)
-#   6: endogenous gene 1 (from endogenous_sequences.json)
-#   7: endogenous gene 2 (from endogenous_sequences.json)
-#
-# All use Human_Decima_0 checkpoint, 100 rounds, patience=50
-# ---------------------------------------------------------------------------
 
 set -euo pipefail
+
+# --- Argument parsing ---
+
+TARGET="${1:?Usage: $0 <celltype> <seeds_csv> [endogenous_json] [output_suffix]}"
+SEEDS_CSV="${2:?Usage: $0 <celltype> <seeds_csv> [endogenous_json] [output_suffix]}"
+ENDOGENOUS_JSON="${3:-}"
+OUTPUT_SUFFIX="${4:-}"
+
+# Parse seeds
+IFS=',' read -ra SEEDS <<< "$SEEDS_CSV"
+NUM_SEEDS=${#SEEDS[@]}
+
+# Clean celltype for directory/job names
+CELLTYPE_CLEAN=$(echo "$TARGET" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/_/g' | sed 's/__*/_/g' | sed 's/^_//;s/_$//')
+
+# Count endogenous sequences
+NUM_ENDOGENOUS=0
+if [ -n "$ENDOGENOUS_JSON" ] && [ -f "$ENDOGENOUS_JSON" ]; then
+    NUM_ENDOGENOUS=$(python3 -c "import json; print(json.load(open('${ENDOGENOUS_JSON}'))['n_sequences'])")
+elif [ -n "$ENDOGENOUS_JSON" ] && [ ! -f "$ENDOGENOUS_JSON" ]; then
+    echo "WARNING: Endogenous JSON '$ENDOGENOUS_JSON' not found, running random seeds only"
+    ENDOGENOUS_JSON=""
+fi
+
+TOTAL_JOBS=$((NUM_SEEDS + NUM_ENDOGENOUS))
+ARRAY_MAX=$((TOTAL_JOBS - 1))
+
+# Determine output directory name
+if [ -n "$OUTPUT_SUFFIX" ]; then
+    DIR_NAME="seed-exploration-${CELLTYPE_CLEAN}-${OUTPUT_SUFFIX}"
+else
+    DIR_NAME="seed-exploration-${CELLTYPE_CLEAN}"
+fi
+
+echo "========================================"
+echo "SEED EXPLORATION: ${TARGET}"
+echo "========================================"
+echo "  Seeds: ${SEEDS[*]} (${NUM_SEEDS} random)"
+echo "  Endogenous: ${NUM_ENDOGENOUS} sequences"
+echo "  Total jobs: ${TOTAL_JOBS} (array 0-${ARRAY_MAX})"
+echo "  Output dir: results/${DIR_NAME}/"
+echo "  Job name: seed_exp_${CELLTYPE_CLEAN}"
+echo "========================================"
+
+# Validate we're running under SLURM or in array mode
+if [ -z "${SLURM_ARRAY_TASK_ID:-}" ]; then
+    echo ""
+    echo "Not running as SLURM array job. Re-submitting via sbatch..."
+    echo ""
+
+    # Use worktree if available (has 02_evolve_with_start_sequence.py), otherwise main repo
+    REPO_ROOT_WORKTREE="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration"
+    REPO_ROOT_MAIN="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+    if [ -d "$REPO_ROOT_WORKTREE" ]; then
+        REPO_ROOT="$REPO_ROOT_WORKTREE"
+    else
+        REPO_ROOT="$REPO_ROOT_MAIN"
+    fi
+    BASE_OUTPUT="${REPO_ROOT}/results/${DIR_NAME}"
+    mkdir -p "${BASE_OUTPUT}/logs"
+
+    exec sbatch \
+        --job-name="seed_exp_${CELLTYPE_CLEAN}" \
+        --output="${BASE_OUTPUT}/logs/seed_explore_%A_%a.out" \
+        --error="${BASE_OUTPUT}/logs/seed_explore_%A_%a.err" \
+        --array="0-${ARRAY_MAX}" \
+        "$0" "$@"
+fi
+
+# --- Below here runs inside each SLURM array task ---
 
 # --- Environment setup ---
 
@@ -50,7 +132,14 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 # --- Paths (absolute to avoid SLURM BASH_SOURCE issues) ---
 
-REPO_ROOT="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+# Use worktree if available (has 02_evolve_with_start_sequence.py), otherwise main repo
+REPO_ROOT_WORKTREE="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration"
+REPO_ROOT_MAIN="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+if [ -d "$REPO_ROOT_WORKTREE" ]; then
+    REPO_ROOT="$REPO_ROOT_WORKTREE"
+else
+    REPO_ROOT="$REPO_ROOT_MAIN"
+fi
 SCRIPT_DIR="${REPO_ROOT}/scripts/seed_exploration"
 
 # Mathias' verified evolution script (local copy)
@@ -59,18 +148,14 @@ EVOLVE_SCRIPT="/hpc/projects/data.science/yangjoon.kim/step/decima-applications-
 # Our fork with --start_sequence support
 EVOLVE_CUSTOM="${SCRIPT_DIR}/02_evolve_with_start_sequence.py"
 
-# Endogenous sequences JSON
-ENDOGENOUS_JSON="${SCRIPT_DIR}/endogenous_sequences.json"
-
 # Model + data
 MODEL_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 DATA_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1"
 
 # Base output
-BASE_OUTPUT="${REPO_ROOT}/results/seed-exploration-mhb"
+BASE_OUTPUT="${REPO_ROOT}/results/${DIR_NAME}"
 
 # Common parameters
-TARGET="midbrain hindbrain boundary"
 TIMEPOINT="16hpf"
 ROUNDS=100
 PATIENCE=50
@@ -84,7 +169,7 @@ mkdir -p "${BASE_OUTPUT}/logs"
 TASK_ID=${SLURM_ARRAY_TASK_ID}
 
 echo "========================================"
-echo "SEED EXPLORATION: midbrain_hindbrain_boundary"
+echo "SEED EXPLORATION: ${TARGET}"
 echo "Array Task ID: $TASK_ID"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
@@ -92,9 +177,8 @@ echo "GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || ec
 echo "Start time: $(date)"
 echo "========================================"
 
-if [ $TASK_ID -lt 5 ]; then
-    # --- Random seed conditions (0-4) ---
-    SEEDS=(42 0 1 123 999)
+if [ $TASK_ID -lt $NUM_SEEDS ]; then
+    # --- Random seed conditions ---
     SEED=${SEEDS[$TASK_ID]}
     CONDITION="random_seed${SEED}"
     OUTPUT_DIR="${BASE_OUTPUT}/${CONDITION}"
@@ -117,12 +201,12 @@ if [ $TASK_ID -lt 5 ]; then
         --early_stopping_patience "$PATIENCE" \
         --min_improvement "$MIN_IMPROVEMENT"
 else
-    # --- Endogenous sequence conditions (5-7) ---
-    ENDO_IDX=$((TASK_ID - 5))
+    # --- Endogenous sequence conditions ---
+    ENDO_IDX=$((TASK_ID - NUM_SEEDS))
 
-    if [ ! -f "$ENDOGENOUS_JSON" ]; then
-        echo "ERROR: $ENDOGENOUS_JSON not found."
-        echo "Run 01_prepare_endogenous_sequences.py first."
+    if [ -z "$ENDOGENOUS_JSON" ] || [ ! -f "$ENDOGENOUS_JSON" ]; then
+        echo "ERROR: Endogenous JSON not found for task $TASK_ID (endo index $ENDO_IDX)"
+        echo "Expected: $ENDOGENOUS_JSON"
         exit 1
     fi
 

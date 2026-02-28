@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """
-Prepare endogenous promoter sequences for MHB seed exploration.
+Prepare endogenous promoter sequences for seed exploration.
 
-Extracts 200bp upstream of TSS for top DE genes in midbrain_hindbrain_boundary
-at 16hpf. Falls back to known MHB marker genes (pax2a, fgf8a, en2a) if DE
-analysis fails.
-
-Output: scripts/seed_exploration/endogenous_sequences.json
+Extracts 200bp upstream of TSS for top DE genes in a given cell type.
+Falls back to known marker genes if DE analysis fails.
 
 Usage:
+    # MHB (default)
     python scripts/seed_exploration/01_prepare_endogenous_sequences.py
+
+    # Adaxial cell
+    python scripts/seed_exploration/01_prepare_endogenous_sequences.py \
+        --celltype "adaxial cell" --timepoint "16hpf" --top-n 3
+
+    # Custom output path
+    python scripts/seed_exploration/01_prepare_endogenous_sequences.py \
+        --celltype "adaxial cell" --output endogenous_sequences_adaxial_cell.json
 """
 
+import argparse
 import json
 import os
 import re
@@ -23,28 +30,72 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 
-# Known MHB marker genes (fallback if DE fails)
-MHB_MARKERS = ["pax2a", "fgf8a", "en2a"]
+# Known marker genes per cell type (fallback if DE fails)
+KNOWN_MARKERS = {
+    "midbrain hindbrain boundary": ["pax2a", "fgf8a", "en2a"],
+    "adaxial cell": ["myod1", "myf5", "smyhc1"],
+    "notochord": ["shha", "noto", "tbxta"],
+    "neural crest": ["sox10", "foxd3", "crestin"],
+    "erythrocyte": ["gata1a", "alas2", "hbbe1.1"],
+}
 
-# Parameters
-CELLTYPE = "midbrain hindbrain boundary"
-TIMEPOINT = "16hpf"
-DE_TOP_N = 5
+# Default parameters
+DEFAULT_CELLTYPE = "midbrain hindbrain boundary"
+DEFAULT_TIMEPOINT = "16hpf"
+DEFAULT_TOP_N = 3
 PROMOTER_UPSTREAM = 200
 PROMOTER_DOWNSTREAM = 0
 SPECIES = "zebrafish"
-N_ENDOGENOUS = 3  # Top 3 genes to use
 
 
-def run_de_analysis():
-    """Run differential expression analysis for MHB."""
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Prepare endogenous promoter sequences for seed exploration"
+    )
+    parser.add_argument(
+        "--celltype",
+        default=DEFAULT_CELLTYPE,
+        help=f"Target cell type (default: '{DEFAULT_CELLTYPE}')",
+    )
+    parser.add_argument(
+        "--timepoint",
+        default=DEFAULT_TIMEPOINT,
+        help=f"Timepoint for DE analysis (default: '{DEFAULT_TIMEPOINT}')",
+    )
+    parser.add_argument(
+        "--top-n",
+        type=int,
+        default=DEFAULT_TOP_N,
+        help=f"Number of top DE genes to use (default: {DEFAULT_TOP_N})",
+    )
+    parser.add_argument(
+        "--de-top-n",
+        type=int,
+        default=5,
+        help="Number of DE genes to query (default: 5, top --top-n are used)",
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Output JSON path (default: endogenous_sequences_{celltype_clean}.json)",
+    )
+    return parser.parse_args()
+
+
+def clean_celltype_name(celltype):
+    """Convert cell type name to filesystem-safe string."""
+    return re.sub(r"[^a-z0-9]+", "_", celltype.lower()).strip("_")
+
+
+def run_de_analysis(celltype, timepoint, de_top_n):
+    """Run differential expression analysis for given cell type."""
     from agenticcre.sdk.tools.de_tools import de_analysis
 
-    print(f"Running DE analysis for '{CELLTYPE}' at {TIMEPOINT}...")
+    print(f"Running DE analysis for '{celltype}' at {timepoint}...")
     result = de_analysis(
-        celltype=CELLTYPE,
-        timepoint=TIMEPOINT,
-        top_n=DE_TOP_N,
+        celltype=celltype,
+        timepoint=timepoint,
+        top_n=de_top_n,
     )
 
     if "error" in result:
@@ -58,7 +109,7 @@ def run_de_analysis():
     ):
         print(f"    {i+1}. {gene} (log2FC={lfc:.2f})")
 
-    return result["genes"][:N_ENDOGENOUS]
+    return result["genes"]
 
 
 def extract_promoter_sequences(genes):
@@ -95,21 +146,52 @@ def validate_sequence(seq, expected_length=200):
 
 
 def main():
-    output_path = Path(__file__).parent / "endogenous_sequences.json"
+    args = parse_args()
+
+    celltype = args.celltype
+    timepoint = args.timepoint
+    top_n = args.top_n
+    de_top_n = args.de_top_n
+    celltype_clean = clean_celltype_name(celltype)
+
+    # Determine output path
+    if args.output:
+        output_path = Path(args.output)
+        if not output_path.is_absolute():
+            output_path = Path(__file__).parent / output_path
+    else:
+        output_path = Path(__file__).parent / f"endogenous_sequences_{celltype_clean}.json"
+
+    # Get fallback markers for this cell type
+    fallback_markers = KNOWN_MARKERS.get(celltype.lower(), None)
+    if fallback_markers is None:
+        # Try partial match
+        for key, markers in KNOWN_MARKERS.items():
+            if celltype.lower() in key or key in celltype.lower():
+                fallback_markers = markers
+                break
+    if fallback_markers is None:
+        print(f"WARNING: No known fallback markers for '{celltype}'")
+        print(f"  Known cell types: {list(KNOWN_MARKERS.keys())}")
+        print(f"  DE analysis must succeed for this cell type.")
 
     # Step 1: Try DE analysis
     print("=" * 60)
-    print("Step 1: Differential expression analysis")
+    print(f"Step 1: Differential expression analysis for '{celltype}'")
     print("=" * 60)
 
-    de_genes = run_de_analysis()
+    de_genes = run_de_analysis(celltype, timepoint, de_top_n)
 
     if de_genes is None or len(de_genes) == 0:
-        print(f"\nFalling back to known MHB markers: {MHB_MARKERS}")
-        genes_to_use = MHB_MARKERS
-        source = "fallback_markers"
+        if fallback_markers:
+            print(f"\nFalling back to known markers: {fallback_markers}")
+            genes_to_use = fallback_markers
+            source = "fallback_markers"
+        else:
+            print("\nFATAL: DE analysis failed and no fallback markers available.")
+            sys.exit(1)
     else:
-        genes_to_use = de_genes
+        genes_to_use = de_genes[:top_n]
         source = "de_analysis"
 
     # Step 2: Extract promoter sequences
@@ -121,10 +203,10 @@ def main():
 
     if promoters is None or len(promoters) == 0:
         # If DE genes failed, try fallback markers
-        if source == "de_analysis":
-            print(f"\nDE gene promoters failed. Trying fallback markers: {MHB_MARKERS}")
-            promoters = extract_promoter_sequences(MHB_MARKERS)
-            genes_to_use = MHB_MARKERS
+        if source == "de_analysis" and fallback_markers:
+            print(f"\nDE gene promoters failed. Trying fallback markers: {fallback_markers}")
+            promoters = extract_promoter_sequences(fallback_markers)
+            genes_to_use = fallback_markers
             source = "fallback_markers"
 
     if promoters is None or len(promoters) == 0:
@@ -173,8 +255,8 @@ def main():
         else:
             print(f"  {p['gene']}: INVALID - {msg}")
 
-    if len(valid_sequences) < N_ENDOGENOUS:
-        print(f"\nWARNING: Only {len(valid_sequences)} valid sequences (wanted {N_ENDOGENOUS})")
+    if len(valid_sequences) < top_n:
+        print(f"\nWARNING: Only {len(valid_sequences)} valid sequences (wanted {top_n})")
 
     # Step 4: Save output
     print("\n" + "=" * 60)
@@ -182,8 +264,8 @@ def main():
     print("=" * 60)
 
     output = {
-        "celltype": CELLTYPE,
-        "timepoint": TIMEPOINT,
+        "celltype": celltype,
+        "timepoint": timepoint,
         "source": source,
         "genes_queried": genes_to_use,
         "upstream_bp": PROMOTER_UPSTREAM,
@@ -201,10 +283,13 @@ def main():
     print("\n" + "=" * 60)
     print("Summary")
     print("=" * 60)
+    print(f"  Cell type: {celltype}")
+    print(f"  Source: {source}")
     for i, s in enumerate(valid_sequences):
         print(f"  [{i}] {s['gene']}: {s['sequence'][:50]}... ({s['length']}bp)")
 
-    print(f"\nReady for 03_submit_seed_exploration.sh (jobs 5-{4+len(valid_sequences)})")
+    print(f"\nOutput: {output_path}")
+    print(f"Ready for use with 03_submit_seed_exploration.sh")
 
 
 if __name__ == "__main__":
