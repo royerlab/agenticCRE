@@ -375,6 +375,92 @@ The pattern holds: endogenous sequences (acta1a, apobec2a) have a blazing start 
 
 5. **Multi-start ensemble** — Run top 3 seeds and take the best final sequence as a practical strategy for maximizing specificity. The data strongly supports this: for MHB, top-3 average is 2.52 vs all-seed average of 2.12.
 
-6. **Two-phase optimization** — Test whether perturbing a converged endogenous sequence (e.g., random mutagenesis of 10-20% of positions) can escape the local optimum while retaining the endogenous advantage.
+6. ~~**Two-phase optimization**~~ — See dedicated section below.
 
 7. **Sequence length exploration** — Test whether longer promoter elements (400bp, 600bp) give more dynamic range. The `02_evolve_with_start_sequence.py` already supports `--sequence_length`. Would require a separate parameter sweep.
+
+---
+
+## Proposed Experiment: Two-Phase Optimization
+
+### Motivation
+
+The central finding from the seed exploration is an exploitation-exploration tradeoff:
+- **Endogenous sequences** reach ~70% of final specificity in ~30 rounds (fast exploitation of nearby regulatory grammar), but plateau in shallow local optima.
+- **Random sequences** start slowly but find deeper basins — gaining 3.5x more in rounds 50-100.
+
+This suggests a hybrid strategy: **use an endogenous sequence to quickly reach a good region of the landscape, then perturb it to escape the local optimum before continuing optimization.** If it works, this combines the fast early gains of endogenous seeds with the deep-basin discovery of random seeds.
+
+### Hypothesis
+
+A single perturbation event (random mutagenesis of 10-20% of positions) applied at the point where endogenous trajectories begin to plateau (~round 30-40) will:
+1. Displace the sequence out of its current basin of attraction
+2. Allow the optimizer to discover a new, potentially deeper basin
+3. Achieve final specificity competitive with or exceeding the best random seeds
+
+### Experimental Design
+
+**Cell type**: MHB (moderate difficulty, well-characterized from rounds 1+2)
+
+**Conditions** (9 total):
+
+| # | Condition | Description |
+|---|-----------|-------------|
+| 0 | endo_acta1a_1phase | Baseline: endogenous acta1a, 100 rounds (existing data) |
+| 1 | endo_acta1a_perturb_r30_10pct | Perturb 10% of positions at round 30 |
+| 2 | endo_acta1a_perturb_r30_15pct | Perturb 15% of positions at round 30 |
+| 3 | endo_acta1a_perturb_r30_20pct | Perturb 20% of positions at round 30 |
+| 4 | endo_acta1a_perturb_r40_10pct | Perturb 10% at round 40 (later, closer to plateau) |
+| 5 | endo_acta1a_perturb_r40_20pct | Perturb 20% at round 40 |
+| 6 | endo_acta1a_perturb_r20_10pct | Perturb 10% at round 20 (earlier, before plateau) |
+| 7 | random_seed42_perturb_r50_10pct | Control: perturb best random seed at round 50 |
+| 8 | random_seed42_1phase | Control: unperturbed random seed=42, 100 rounds (existing data) |
+
+For MHB, use the endogenous conditions (mbd3b, sox19a). For adaxial, use acta1a (strongest endogenous performer).
+
+**Parameters**: Same as base experiments (100 rounds total, patience=50, 200bp).
+
+### Implementation
+
+Modify `02_evolve_with_start_sequence.py` to support perturbation:
+
+```python
+# New arguments
+parser.add_argument("--perturb_at_round", type=int, default=None,
+                    help="Round at which to apply random mutagenesis")
+parser.add_argument("--perturb_fraction", type=float, default=0.1,
+                    help="Fraction of positions to randomly mutate (0.0-1.0)")
+parser.add_argument("--perturb_seed", type=int, default=42,
+                    help="Random seed for perturbation (reproducibility)")
+```
+
+At the designated round, replace `perturb_fraction` of positions with random bases:
+```python
+if round_num == args.perturb_at_round:
+    n_mutate = int(len(sequence) * args.perturb_fraction)
+    positions = rng.choice(len(sequence), size=n_mutate, replace=False)
+    bases = list("ATGC")
+    for pos in positions:
+        current = sequence[pos]
+        sequence[pos] = rng.choice([b for b in bases if b != current])
+    # Log the perturbation event
+    log_perturbation(round_num, n_mutate, specificity_before, sequence)
+```
+
+### Key questions to answer
+
+1. **Does perturbation help at all?** Compare perturbed endogenous final specificity vs unperturbed baseline.
+2. **What fraction is optimal?** 10% might be too gentle (stays in same basin), 20% might be too aggressive (loses all accumulated motifs). Plot final specificity vs perturbation fraction.
+3. **When to perturb?** Round 20 (before plateau), 30 (at plateau onset), or 40 (deep in plateau). Earlier perturbation preserves less of the endogenous advantage; later perturbation may not escape.
+4. **Does perturbing random seeds help?** If yes, the plateau problem isn't specific to endogenous sequences — all trajectories get trapped, and periodic perturbation is a general strategy.
+5. **Is the post-perturbation trajectory qualitatively different?** Does the optimizer find the same basin again, or a genuinely new one? Check Hamming distance between pre-perturbation and final sequences.
+
+### Expected outcomes
+
+- **Best case**: Perturbed endogenous matches or exceeds best random seed. This would establish a practical protocol: "start from endogenous, perturb at round 30, continue for 70 more rounds."
+- **Neutral case**: Perturbation resets progress and the optimizer converges to a similar specificity as random seeds starting from scratch. This would mean the endogenous advantage is entirely in early rounds and perturbation destroys it.
+- **Worst case**: Perturbed sequences perform worse than both baselines. This would suggest the basins near endogenous sequences are uniquely fragile — small perturbations push into barren landscape regions.
+
+### Connection to simulated annealing
+
+This is conceptually similar to **simulated annealing**: the current greedy ISM optimizer has no mechanism to accept worse mutations. A perturbation event is equivalent to a single high-temperature step in an annealing schedule. If effective, this motivates implementing a proper annealing schedule in the evolution loop (gradually decreasing perturbation frequency/magnitude over rounds) as a longer-term improvement to the optimization algorithm.
