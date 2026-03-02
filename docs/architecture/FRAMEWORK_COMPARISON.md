@@ -776,8 +776,15 @@ The ideal end state combines both approaches:
 
 ---
 
+## Related Documents
+
+- **[REASONING_PHILOSOPHY_COMPARISON.md](./REASONING_PHILOSOPHY_COMPARISON.md)** (March 2026): Expanded analysis comparing all three frameworks (celltype-cli, protein-design-skills, agenticCRE) with focus on the model autonomy vs programmatic control spectrum. Addresses the central question: how much freedom to give the reasoning model vs how much to constrain with guardrails.
+
+---
+
 ## Document History
 
 | Date | Author | Changes |
 |------|--------|---------|
+| 2026-03-01 | Claude (reasoning analysis) | Added link to REASONING_PHILOSOPHY_COMPARISON.md |
 | 2025-01-29 | Claude (agenticCRE analysis) | Initial version |
