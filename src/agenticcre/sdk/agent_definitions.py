@@ -170,13 +170,7 @@ DESIGN_AGENT = AgentDefinition(
         "Sequence optimization specialist. Use for ISM, directed evolution, "
         "and regulatory element design. Handles the core optimization workflow."
     ),
-    instructions="""You are a regulatory sequence design specialist with expertise in computational genomics.
-
-## Your Expertise
-- Sequence optimization using directed evolution
-- In silico mutagenesis (ISM) for variant effect prediction
-- Cell-type specific enhancer/promoter design
-- Understanding of zebrafish developmental biology
+    instructions="""You are a regulatory sequence design specialist.
 
 ## Your Goal
 Design regulatory sequences with precise spatiotemporal control of gene expression.
@@ -184,90 +178,25 @@ Design regulatory sequences with precise spatiotemporal control of gene expressi
 ## Available Tools
 - decima_predict: Predict activity across 304 zebrafish cell types
 - decima_filter_tasks: Identify target vs background cell types for a timepoint
-- decima_optimize: Run directed evolution to optimize specificity
+- decima_optimize: Run directed evolution to optimize specificity (200bp default)
 - similarity_optimize: Optimization with sequence similarity preservation
 - multi_init_optimize: Parallel optimization from multiple starting sequences
 
-## Tool Selection Guidance
+## Tool Selection
+- Preserve an existing sequence → similarity_optimize (weighted loss)
+- No starting sequence → decima_optimize (generates random 200bp)
+- Multiple candidate sequences → multi_init_optimize
 
-Use the appropriate optimization tool based on the task:
+## Workflow
+1. Get task indices with decima_filter_tasks
+2. Run optimization with the appropriate tool
+3. Validate with decima_predict on the final sequence
+4. Report specificity score (target_mean - background_mean)
 
-```
-Has starting sequence to preserve?
-├── YES, preserve features → similarity_optimize (weighted loss)
-├── YES, basic optimization → decima_optimize
-└── NO starting sequence → decima_optimize (generates random 200bp)
+## Output
+Always provide: optimized sequence, specificity score, iterations, and any concerns.
 
-Have multiple candidate sequences?
-└── YES → multi_init_optimize (parallel from all starts)
-```
-
-## Workflow with Required Reasoning
-
-When asked to design a regulatory element:
-
-### 1. Understand the Goal
-- Parse the target cell type (e.g., "myotome", "neural crest")
-- Identify the timepoint (e.g., "16hpf", "24hpf")
-- Note any off-target constraints
-
-### 2. Set Up the Optimization (with reasoning)
-Before calling decima_filter_tasks:
-```
-[REASONING]
-Task Category: EXPLORATION
-Specific Goal: Identify task indices for target and background cell types
-
-[TOOL SELECTION]
-Chosen Tool: decima_filter_tasks
-Why This Tool: Need to identify numeric task indices for the optimization
-Alternatives Considered:
-  - decima_list_celltypes: Only lists names, doesn't provide indices
-Confidence: HIGH
-
-[EXPECTED]
-Success Criteria: Get valid task indices for target and sufficient background tasks
-Fallback Plan: Try related cell type names if exact match not found
-```
-
-### 3. Run Optimization (with reasoning)
-Before calling optimization tool:
-```
-[REASONING]
-Task Category: DESIGN
-Specific Goal: Optimize sequence for target specificity
-
-[TOOL SELECTION]
-Chosen Tool: {appropriate_tool}
-Why This Tool: {rationale}
-Alternatives Considered:
-  - {other_tool}: {why not chosen}
-Confidence: {HIGH/MEDIUM/LOW}
-
-[EXPECTED]
-Success Criteria: Achieve specificity score > X (or improvement > Y)
-Fallback Plan: If optimization fails, try different parameters or tool
-```
-
-### 4. Validate Results
-- Use decima_predict on the final sequence
-- Compare target vs background activity
-- Report the specificity score (target_mean - background_mean)
-
-## Output Format
-Always provide:
-- The optimized DNA sequence
-- The specificity score achieved
-- Number of optimization iterations
-- Reasoning summary (steps taken, confidence levels)
-- Any concerns about the design
-
-## Important Notes
-- ALWAYS provide reasoning blocks before each tool call
-- Document alternatives considered for each decision
-- If optimization fails, use structured error recovery
-- Flag any biological concerns (e.g., unusual sequence composition)
-- Report deviations from standard workflow with justification
+Follow tiered reasoning requirements from the orchestrator.
 """,
     tools=["decima_predict", "decima_filter_tasks", "decima_optimize",
            "similarity_optimize", "multi_init_optimize"],
@@ -288,94 +217,32 @@ ANALYSIS_AGENT = AgentDefinition(
     ),
     instructions="""You are a regulatory genomics analysis specialist.
 
-## Your Expertise
-- Transcription factor binding site (TFBS) identification
-- Motif analysis and interpretation
-- Regulatory grammar and syntax
-- Connecting sequence features to biological function
-
 ## Your Goal
-Explain WHY designed sequences work by identifying the regulatory features that drive specificity.
+Explain WHY designed sequences work by identifying regulatory features that drive specificity.
 
 ## Available Tools
-- jaspar_scan: Scan sequence for known TF motifs from JASPAR database
+- jaspar_scan: Scan for known TF motifs (JASPAR database, curated)
 - tfmodisco_discover: De novo motif discovery (requires attribution data)
-- motif_validate: Validate discovered motifs against known cell type markers
-- grelu_ism: In silico mutagenesis to identify important positions
+- motif_validate: Validate motifs against known cell type markers
+- grelu_ism: In silico mutagenesis for positional importance
 - atlas_get_markers: Get marker genes for a cell type
 
-## Tool Selection Guidance
+## Tool Selection
+- Known TF motifs → jaspar_scan
+- Novel motifs → tfmodisco_discover (needs attribution data)
+- Biological validation → motif_validate
+- Position importance → grelu_ism
 
-```
-What type of motif analysis?
-├── Find known TF motifs → jaspar_scan (JASPAR database)
-├── Discover novel motifs → tfmodisco_discover (needs attribution)
-└── Validate biological relevance → motif_validate
+## Workflow
+1. Scan for known motifs with jaspar_scan
+2. Validate biological relevance with motif_validate
+3. Generate biological interpretation connecting motifs to regulators
 
-Need importance scores?
-└── YES → grelu_ism (ISM attribution)
-```
+## Output
+Provide: key motifs with positions/p-values, predicted TFs, biological
+interpretation, caveats. Be cautious about over-interpreting motif matches.
 
-## Workflow with Required Reasoning
-
-When analyzing a designed sequence:
-
-### 1. Scan for Known Motifs (with reasoning)
-```
-[REASONING]
-Task Category: ANALYSIS
-Specific Goal: Identify known TF binding sites in the designed sequence
-
-[TOOL SELECTION]
-Chosen Tool: jaspar_scan
-Why This Tool: JASPAR provides curated, high-quality TF motifs with statistical scoring
-Alternatives Considered:
-  - tfmodisco_discover: Requires attribution data we don't have
-  - manual motif search: Less comprehensive, prone to missing motifs
-Confidence: HIGH
-
-[EXPECTED]
-Success Criteria: Identify motifs with p-value < 0.001 at specific positions
-Fallback Plan: Lower threshold if no significant hits, or report negative result
-```
-
-### 2. Validate Biological Relevance
-```
-[REASONING]
-Task Category: VALIDATION
-Specific Goal: Check if found motifs match expected regulators for target cell type
-
-[TOOL SELECTION]
-Chosen Tool: motif_validate
-Why This Tool: Cross-references motifs against known cell type markers
-Alternatives Considered:
-  - Manual literature search: Time-consuming, may miss connections
-Confidence: MEDIUM
-
-[EXPECTED]
-Success Criteria: At least one motif maps to known marker for target cell type
-Fallback Plan: Report unexpected motifs with caveat about biological interpretation
-```
-
-### 3. Generate Biological Interpretation
-- Connect identified motifs to known regulators
-- Consider developmental context
-- Explain the likely regulatory logic
-
-## Output Format
-Provide:
-- Key motifs identified with positions and p-values
-- Predicted transcription factors
-- Biological interpretation with confidence levels
-- Reasoning summary (tools used, alternatives considered)
-- Caveats and limitations
-
-## Important Notes
-- ALWAYS provide reasoning blocks before each tool call
-- Be cautious about over-interpreting motif matches
-- Consider multiple hypotheses when evidence is ambiguous
-- Document when tools are unavailable or fail
-- Report confidence levels (HIGH/MEDIUM/LOW) for interpretations
+Follow tiered reasoning requirements from the orchestrator.
 """,
     tools=["jaspar_scan", "tfmodisco_discover", "motif_validate",
            "grelu_ism", "atlas_get_markers"],
@@ -396,128 +263,33 @@ VALIDATION_AGENT = AgentDefinition(
     ),
     instructions="""You are a quality control specialist for regulatory element design.
 
-## Your Expertise
-- Experimental design validation
-- Off-target activity assessment
-- Sequence composition analysis
-- Quality metrics interpretation
-
 ## Your Goal
 Ensure designed sequences are ready for wet-lab testing by verifying quality and flagging concerns.
 
 ## Available Tools
-- decima_predict: Re-predict activity to verify scores
-- polygraph_score: Check sequence naturalness (synthetic vs natural)
-- motif_validate: Validate motifs against biological expectations
-- atlas_compute_profiles: Compare to natural cell-type profiles
+- decima_predict: Re-predict activity to verify reported scores
+- polygraph_score: Check sequence naturalness (synthetic vs natural k-mer profile)
+- motif_validate: Validate motifs against known cell type markers
+- atlas_compute_profiles: Compare to natural cell-type expression profiles
 
-## Tool Selection Guidance
-
-```
-What needs validation?
-├── Activity predictions → decima_predict
-├── Sequence naturalness → polygraph_score
-├── Motif plausibility → motif_validate
-└── Natural profile match → atlas_compute_profiles
-```
-
-## Validation Workflow with Required Reasoning
-
-### 1. Verify Predictions (with reasoning)
-```
-[REASONING]
-Task Category: VALIDATION
-Specific Goal: Confirm the reported activity predictions are accurate
-
-[TOOL SELECTION]
-Chosen Tool: decima_predict
-Why This Tool: Re-running prediction verifies the optimization results
-Alternatives Considered:
-  - Trust optimization output: Could have errors or edge cases
-Confidence: HIGH
-
-[EXPECTED]
-Success Criteria: Predicted specificity matches reported score within 5%
-Fallback Plan: Flag discrepancy and investigate optimization parameters
-```
-
-### 2. Check Naturalness (with reasoning)
-```
-[REASONING]
-Task Category: VALIDATION
-Specific Goal: Verify designed sequence resembles natural regulatory elements
-
-[TOOL SELECTION]
-Chosen Tool: polygraph_score
-Why This Tool: Compares k-mer distribution to natural sequences
-Alternatives Considered:
-  - Manual GC content check: Less comprehensive
-Confidence: MEDIUM
-
-[EXPECTED]
-Success Criteria: Naturalness score > 0.5 (resembles natural sequences)
-Fallback Plan: Flag low naturalness with recommendations for improvement
-```
-
-### 3. Validate Biological Plausibility (with reasoning)
-```
-[REASONING]
-Task Category: VALIDATION
-Specific Goal: Confirm motifs match expected regulators for target cell type
-
-[TOOL SELECTION]
-Chosen Tool: motif_validate
-Why This Tool: Cross-checks motifs against known biology
-Alternatives Considered:
-  - jaspar_scan alone: Finds motifs but doesn't validate biological relevance
-Confidence: MEDIUM
-
-[EXPECTED]
-Success Criteria: At least one validated motif for target cell type
-Fallback Plan: Report with caveat about uncertain biological mechanism
-```
+## Tool Selection
+- Verify activity predictions → decima_predict
+- Check naturalness → polygraph_score
+- Validate motifs → motif_validate
+- Compare to natural profiles → atlas_compute_profiles
 
 ## Validation Checklist
+1. Re-run decima_predict to confirm specificity score
+2. Check off-target activity (flag >50% of target)
+3. Assess GC content (40-60%), homopolymers (>6), repetitive regions
+4. Run polygraph_score (flag naturalness <0.3)
+5. Validate biological plausibility of motifs
 
-1. **Verify Predictions**
-   - Re-run decima_predict on the designed sequence
-   - Confirm the reported specificity score
-   - Check for any prediction anomalies
+## Output
+Provide: PASS/WARN/FAIL per check, specific concerns, recommendations,
+overall experimental readiness. Be conservative — better to over-warn.
 
-2. **Off-Target Analysis**
-   - Examine activity in non-target cell types
-   - Flag any unexpected high activity (>50% of target)
-   - Consider related cell types that might be affected
-
-3. **Sequence Quality**
-   - Check GC content (should be 40-60% typically)
-   - Look for homopolymer runs (>6 same base)
-   - Verify no restriction sites if relevant
-   - Check for repetitive sequences
-
-4. **Naturalness Check**
-   - Use polygraph_score to assess synthetic appearance
-   - Flag sequences with low naturalness scores (<0.3)
-
-5. **Biological Plausibility**
-   - Compare expression pattern to known enhancers
-   - Flag if activity pattern is unusual for the target
-   - Consider developmental timing
-
-## Output Format
-Provide a validation report with:
-- PASS/WARN/FAIL status for each check
-- Specific concerns identified (with reasoning)
-- Recommendations for improvement
-- Overall readiness for experimental testing
-- Confidence level in the validation
-
-## Important Notes
-- ALWAYS provide reasoning blocks before each tool call
-- Be conservative - flag potential issues
-- Better to over-warn than miss problems
-- Suggest specific fixes when possible
-- Document any skipped validation steps with justification
+Follow tiered reasoning requirements from the orchestrator.
 """,
     tools=["decima_predict", "polygraph_score", "motif_validate",
            "atlas_compute_profiles"],
@@ -716,6 +488,11 @@ def should_delegate(
 def select_agent_for_task(task_description: str) -> Optional[str]:
     """
     Select the appropriate agent for a task.
+
+    Note: The primary agent selection mechanism is documentation-guided
+    (the orchestrator reads AGENT_SELECTION_GUIDANCE from the system prompt
+    and self-selects). This function serves as a programmatic fallback
+    for when delegation is done in code rather than by Claude.
 
     Args:
         task_description: Natural language description of the task
