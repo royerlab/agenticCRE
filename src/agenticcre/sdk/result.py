@@ -142,6 +142,7 @@ class ReasoningStep:
     outcome: str = "pending"  # success, failure, partial, pending
     outcome_details: str = ""
     timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
+    risk_tier: str = "MEDIUM"  # HIGH, MEDIUM, LOW
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -160,6 +161,7 @@ class ReasoningStep:
             "outcome": self.outcome,
             "outcome_details": self.outcome_details,
             "timestamp": self.timestamp,
+            "risk_tier": self.risk_tier,
         }
 
     def summary_line(self) -> str:
@@ -173,7 +175,8 @@ class ReasoningStep:
         symbol = outcome_symbol.get(self.outcome, "?")
 
         deviation_marker = " [DEVIATION]" if self.is_deviation else ""
-        return f"[{self.step_number}] {symbol} {self.chosen_tool} ({conf}){deviation_marker}: {self.specific_goal}"
+        tier_marker = f" [{self.risk_tier}]" if self.risk_tier != "MEDIUM" else ""
+        return f"[{self.step_number}] {symbol} {self.chosen_tool} ({conf}){tier_marker}{deviation_marker}: {self.specific_goal}"
 
 
 @dataclass
@@ -267,6 +270,7 @@ class ReasoningTrace:
                 outcome=step_data.get("outcome", "pending"),
                 outcome_details=step_data.get("outcome_details", ""),
                 timestamp=step_data.get("timestamp", ""),
+                risk_tier=step_data.get("risk_tier", "MEDIUM"),
             )
             trace.add_step(step)
 

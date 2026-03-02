@@ -50,7 +50,7 @@ from agenticcre.llm import (
 
 # Local imports
 from agenticcre.sdk.agent_definitions import get_all_agents, AgentDefinition
-from agenticcre.sdk.prompts import get_orchestrator_prompt
+from agenticcre.sdk.prompts import get_orchestrator_prompt, TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.tools import get_all_tool_schemas, handle_tool_call, get_available_tools
 from agenticcre.sdk.result import (
     DesignResult, ToolCallRecord, AgentSession,
@@ -369,6 +369,133 @@ class ReasoningParser:
                 step_number += 1
 
         return steps
+
+    @classmethod
+    def parse_tiered(
+        cls,
+        text: str,
+        tool_name: str,
+        step_number: int,
+        risk_classification: Optional[Dict[str, str]] = None,
+    ) -> ReasoningStep:
+        """
+        Parse reasoning with tier-appropriate expectations.
+
+        HIGH-risk tools: Try structured block parsing first, then scan for
+        natural language reasoning (goal, rationale, alternatives).
+        MEDIUM-risk tools: Extract tool name + brief rationale from context.
+        LOW-risk tools: Create minimal step — no reasoning expected.
+
+        Args:
+            text: Text preceding the tool call
+            tool_name: Name of the tool being called
+            step_number: Sequential step number
+            risk_classification: Tool risk mapping (defaults to TOOL_RISK_CLASSIFICATION)
+
+        Returns:
+            ReasoningStep with appropriate detail level and risk_tier set
+        """
+        if risk_classification is None:
+            risk_classification = TOOL_RISK_CLASSIFICATION
+
+        risk_tier = risk_classification.get(tool_name, "MEDIUM")
+
+        if risk_tier == "LOW":
+            # LOW: minimal step, no reasoning expected
+            return ReasoningStep(
+                step_number=step_number,
+                task_category=TaskCategory.EXPLORATION,
+                specific_goal=f"Look up {tool_name}",
+                chosen_tool=tool_name,
+                tool_rationale="Low-risk lookup",
+                confidence=Confidence.HIGH,
+                risk_tier="LOW",
+            )
+
+        # Try structured block parsing first (works for any tier)
+        step = cls.parse_reasoning_block(text, step_number)
+        if step and step.chosen_tool == tool_name:
+            step.risk_tier = risk_tier
+            return step
+
+        if risk_tier == "HIGH":
+            # HIGH: scan natural language for reasoning elements
+            goal = ""
+            rationale = ""
+            alternatives = []
+
+            # Look for goal-like sentences near the tool name
+            # Use [^.!?\n]{5,} to capture multi-word phrases (not just to next period)
+            goal_patterns = [
+                rf"I'll use {re.escape(tool_name)} to ([^.!?\n]{{5,}})",
+                r"I'll use \w+ to ([^.!?\n]{5,})",
+                r"(?:goal|objective|aim)(?:\s*:|\s+is)\s*([^.!?\n]{5,})",
+                r"[Tt]argeting ([^.!?\n]{5,})",
+            ]
+            for pattern in goal_patterns:
+                m = re.search(pattern, text, re.IGNORECASE)
+                if m:
+                    goal = m.group(1).strip()
+                    break
+
+            # Look for rationale — capture until sentence end (period + space/newline)
+            rationale_patterns = [
+                r"[Tt]his is the right tool because (.+?)(?:\.\s|\.\n|$)",
+                r"(?:because|since) we (.+?)(?:\.\s|\.\n|$)",
+                r"(?:I chose|I'm using|I'll use) \w+ (?:because|since|as) (.+?)(?:\.\s|\.\n|$)",
+            ]
+            for pattern in rationale_patterns:
+                m = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
+                if m:
+                    rationale = m.group(1).strip()
+                    break
+
+            # Look for alternatives mentioned
+            alt_patterns = [
+                r"(?:instead of|rather than|not using)\s+(\w+)",
+                r"(\w+)\s+(?:isn't needed|wouldn't work|not appropriate|is not needed)",
+            ]
+            for pattern in alt_patterns:
+                for m in re.finditer(pattern, text, re.IGNORECASE):
+                    alt_name = m.group(1).strip()
+                    if alt_name != tool_name and alt_name.lower() not in ("so", "and", "the", "this"):
+                        alternatives.append(AlternativeConsidered(
+                            tool_name=alt_name,
+                            reason_not_chosen="(extracted from natural language)",
+                        ))
+
+            return ReasoningStep(
+                step_number=step_number,
+                task_category=TaskCategory.DESIGN,
+                specific_goal=goal or f"Execute {tool_name}",
+                chosen_tool=tool_name,
+                tool_rationale=rationale or "(reasoning in natural language)",
+                alternatives_considered=alternatives,
+                confidence=Confidence.MEDIUM,
+                risk_tier="HIGH",
+            )
+
+        # MEDIUM: extract brief rationale
+        rationale = ""
+        rationale_patterns = [
+            rf"(?:I'll|I will|Let me) (?:use |run |call )?{re.escape(tool_name)}\s+(?:to|for|because)\s+([^.!?\n]{{5,}})",
+            r"(?:I'll|I will|Let me) (?:use|run|call|verify|check) (?:the |with )?\w+ (?:to|for) ([^.!?\n]{5,})",
+        ]
+        for pattern in rationale_patterns:
+            m = re.search(pattern, text, re.IGNORECASE)
+            if m:
+                rationale = m.group(1).strip()
+                break
+
+        return ReasoningStep(
+            step_number=step_number,
+            task_category=TaskCategory.DESIGN,
+            specific_goal=rationale or f"Execute {tool_name}",
+            chosen_tool=tool_name,
+            tool_rationale=rationale or "(brief rationale not parsed)",
+            confidence=Confidence.MEDIUM,
+            risk_tier="MEDIUM",
+        )
 
 
 # =============================================================================
@@ -866,15 +993,17 @@ class AgenticCREClient:
                             reasoning_step = parsed_steps.pop(j)
                             break
 
-                    # If no parsed step found, create a minimal one
+                    # If no structured block found, use tiered parsing
+                    # For LOW-risk tools this is the expected path (no reasoning needed).
+                    # For HIGH-risk tools it extracts natural language reasoning.
                     if not reasoning_step:
-                        reasoning_step = ReasoningStep(
-                            step_number=step_number,
-                            task_category=TaskCategory.DESIGN,
-                            specific_goal=f"Execute {tool_name}",
-                            chosen_tool=tool_name,
-                            tool_rationale="(reasoning not parsed from response)",
-                            confidence=Confidence.MEDIUM,
+                        reasoning_step = ReasoningParser.parse_tiered(
+                            current_text, tool_name, step_number,
+                        )
+                    else:
+                        # Set risk_tier on structured-block steps too
+                        reasoning_step.risk_tier = TOOL_RISK_CLASSIFICATION.get(
+                            tool_name, "MEDIUM"
                         )
 
                     # Trigger pre-tool-use hook
