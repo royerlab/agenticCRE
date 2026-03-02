@@ -738,5 +738,289 @@ class TestReasoningIntegration:
         assert "Deviation from Standard Workflow" in md
 
 
+# ============================================================================
+# Tiered Reasoning Tests
+# ============================================================================
+
+class TestTieredReasoning:
+    """Tests for tiered reasoning (parse_tiered, risk classification)."""
+
+    def test_parse_tiered_high_risk_structured(self):
+        """HIGH-risk tool with structured [REASONING] block."""
+        text = """
+[REASONING]
+Task Category: DESIGN
+Specific Goal: Optimize sequence for myotome specificity
+
+[TOOL SELECTION]
+Chosen Tool: decima_optimize
+Why This Tool: Run directed evolution with identified task indices
+Alternatives Considered:
+  - similarity_optimize: No starting sequence to preserve
+Confidence: HIGH
+
+[EXPECTED]
+Success Criteria: Achieve specificity score > 0.5
+Fallback Plan: Try more iterations if score is low
+"""
+        step = ReasoningParser.parse_tiered(text, "decima_optimize", 1)
+        assert step.chosen_tool == "decima_optimize"
+        assert step.risk_tier == "HIGH"
+        assert step.confidence == Confidence.HIGH
+        assert len(step.alternatives_considered) >= 1
+
+    def test_parse_tiered_high_risk_natural_language(self):
+        """HIGH-risk tool with natural language reasoning (no [REASONING] tags)."""
+        text = """I'll use decima_optimize to run directed evolution targeting myotome
+specificity. This is the right tool because we have no starting sequence,
+so similarity_optimize isn't needed."""
+        step = ReasoningParser.parse_tiered(text, "decima_optimize", 1)
+        assert step.chosen_tool == "decima_optimize"
+        assert step.risk_tier == "HIGH"
+        # Should extract natural language rationale
+        assert step.tool_rationale != ""
+        assert step.tool_rationale != "(reasoning not parsed from response)"
+
+    def test_parse_tiered_medium_risk(self):
+        """MEDIUM-risk tool extracts brief rationale."""
+        text = "I'll use decima_predict to check the optimized sequence's activity across cell types."
+        step = ReasoningParser.parse_tiered(text, "decima_predict", 2)
+        assert step.chosen_tool == "decima_predict"
+        assert step.risk_tier == "MEDIUM"
+
+    def test_parse_tiered_low_risk(self):
+        """LOW-risk tool creates minimal step with no reasoning needed."""
+        text = "Let me look up the available cell types."
+        step = ReasoningParser.parse_tiered(text, "decima_list_celltypes", 1)
+        assert step.chosen_tool == "decima_list_celltypes"
+        assert step.risk_tier == "LOW"
+        assert step.confidence == Confidence.HIGH  # LOW-risk = HIGH confidence
+
+    def test_risk_tier_in_step_dict(self):
+        """Verify risk_tier is serialized in to_dict()."""
+        step = ReasoningStep(
+            step_number=1,
+            task_category=TaskCategory.DESIGN,
+            specific_goal="Test",
+            chosen_tool="decima_optimize",
+            tool_rationale="Test",
+            risk_tier="HIGH",
+        )
+        d = step.to_dict()
+        assert d["risk_tier"] == "HIGH"
+
+    def test_risk_tier_default(self):
+        """Verify default risk_tier is MEDIUM."""
+        step = ReasoningStep(
+            step_number=1,
+            task_category=TaskCategory.DESIGN,
+            specific_goal="Test",
+            chosen_tool="test_tool",
+            tool_rationale="Test",
+        )
+        assert step.risk_tier == "MEDIUM"
+
+    def test_risk_tier_in_summary_line(self):
+        """Verify risk_tier shows in summary_line for non-MEDIUM tiers."""
+        step_high = ReasoningStep(
+            step_number=1,
+            task_category=TaskCategory.DESIGN,
+            specific_goal="Optimize",
+            chosen_tool="decima_optimize",
+            tool_rationale="Test",
+            risk_tier="HIGH",
+            outcome="success",
+        )
+        assert "[HIGH]" in step_high.summary_line()
+
+        step_low = ReasoningStep(
+            step_number=2,
+            task_category=TaskCategory.EXPLORATION,
+            specific_goal="Lookup",
+            chosen_tool="decima_list_celltypes",
+            tool_rationale="Test",
+            risk_tier="LOW",
+            outcome="success",
+        )
+        assert "[LOW]" in step_low.summary_line()
+
+        step_medium = ReasoningStep(
+            step_number=3,
+            task_category=TaskCategory.DESIGN,
+            specific_goal="Predict",
+            chosen_tool="decima_predict",
+            tool_rationale="Test",
+            risk_tier="MEDIUM",
+            outcome="success",
+        )
+        # MEDIUM is default, should NOT show tier marker
+        assert "[MEDIUM]" not in step_medium.summary_line()
+
+    def test_risk_classification_coverage(self):
+        """All tools in agent definitions should appear in TOOL_RISK_CLASSIFICATION."""
+        from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
+        from agenticcre.sdk.agent_definitions import get_all_agents
+
+        all_agent_tools = set()
+        for agent in get_all_agents().values():
+            all_agent_tools.update(agent.tools)
+
+        missing = all_agent_tools - set(TOOL_RISK_CLASSIFICATION.keys())
+        assert missing == set(), f"Tools missing from TOOL_RISK_CLASSIFICATION: {missing}"
+
+    def test_risk_tier_save_load(self):
+        """Verify risk_tier survives save/load round-trip."""
+        trace = ReasoningTrace(
+            session_id="tier_test",
+            goal="Test risk tier persistence",
+        )
+        step = ReasoningStep(
+            step_number=1,
+            task_category=TaskCategory.DESIGN,
+            specific_goal="Optimize",
+            chosen_tool="decima_optimize",
+            tool_rationale="Test",
+            risk_tier="HIGH",
+            outcome="success",
+        )
+        trace.add_step(step)
+        trace.complete()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "trace.json"
+            trace.save(path)
+            loaded = ReasoningTrace.load(path)
+            assert loaded.steps[0].risk_tier == "HIGH"
+
+    def test_risk_tier_default_on_load(self):
+        """Verify missing risk_tier defaults to MEDIUM on load."""
+        # Simulate old-format trace without risk_tier
+        trace_data = {
+            "session_id": "old_test",
+            "goal": "Old trace",
+            "steps": [{
+                "step_number": 1,
+                "task_category": "DESIGN",
+                "specific_goal": "Test",
+                "chosen_tool": "decima_optimize",
+                "tool_rationale": "Test",
+                "alternatives_considered": [],
+                "confidence": "HIGH",
+                "outcome": "success",
+                # No risk_tier field
+            }],
+            "start_time": "2024-01-01T00:00:00",
+            "end_time": "2024-01-01T00:01:00",
+            "metadata": {},
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "old_trace.json"
+            with open(path, "w") as f:
+                json.dump(trace_data, f)
+            loaded = ReasoningTrace.load(path)
+            assert loaded.steps[0].risk_tier == "MEDIUM"
+
+
+# ============================================================================
+# Prompt Assembly Tests
+# ============================================================================
+
+class TestPromptAssembly:
+    """Tests for prompt assembly with new constants."""
+
+    def test_output_quality_included(self):
+        """Verify OUTPUT_QUALITY_REQUIREMENTS is in the assembled prompt."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+        prompt = get_orchestrator_prompt(organism="zebrafish")
+        assert "Output Quality Requirements" in prompt
+        assert "Banned Patterns" in prompt
+
+    def test_output_quality_excluded(self):
+        """Verify OUTPUT_QUALITY_REQUIREMENTS can be excluded."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+        prompt = get_orchestrator_prompt(organism="zebrafish", include_output_quality=False)
+        assert "Banned Patterns" not in prompt
+
+    def test_reasoning_patterns_replaces_decision_tree(self):
+        """Verify REASONING_PATTERNS replaces the old decision tree."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+        prompt = get_orchestrator_prompt(organism="zebrafish")
+        # New content
+        assert "Reasoning Patterns for Tool Selection" in prompt
+        assert "Starting Point" in prompt
+        assert "Task Complexity" in prompt
+        # Old content should NOT be present
+        assert "Has starting sequence?" not in prompt
+        assert "├── YES → Has multiple starting sequences?" not in prompt
+
+    def test_tiered_reasoning_in_prompt(self):
+        """Verify tiered reasoning requirements are included."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+        prompt = get_orchestrator_prompt(organism="zebrafish")
+        assert "Tiered Reasoning Requirements" in prompt
+        assert "HIGH-risk tools" in prompt
+        assert "MEDIUM-risk tools" in prompt
+        assert "LOW-risk tools" in prompt
+
+    def test_error_recovery_philosophy(self):
+        """Verify error recovery philosophy replaces old patterns."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+        prompt = get_orchestrator_prompt(organism="zebrafish")
+        assert "Error Recovery Philosophy" in prompt
+        # Old format mandates should NOT be present
+        assert "[ERROR ANALYSIS]" not in prompt
+        assert "[RECOVERY ATTEMPT]" not in prompt
+
+    def test_agent_selection_guidance_in_prompt(self):
+        """Verify AGENT_SELECTION_GUIDANCE is in the prompt."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+        prompt = get_orchestrator_prompt(organism="zebrafish")
+        assert "Agent Selection" in prompt
+        assert "design-agent" in prompt
+
+    def test_backward_compat_params(self):
+        """Old parameter names still work in get_orchestrator_prompt()."""
+        from agenticcre.sdk.prompts import get_orchestrator_prompt
+
+        # Using new alias names should work
+        prompt = get_orchestrator_prompt(
+            organism="zebrafish",
+            include_reasoning_patterns=True,
+            include_tiered_reasoning=True,
+            include_error_philosophy=True,
+        )
+        assert "Reasoning Patterns" in prompt
+        assert "Tiered Reasoning" in prompt
+        assert "Error Recovery Philosophy" in prompt
+
+    def test_backward_compat_constants(self):
+        """Old constant names are still importable."""
+        from agenticcre.sdk.prompts import (
+            TOOL_SELECTION_DECISION_TREE,
+            REASONING_REQUIREMENTS,
+            ERROR_RECOVERY_PATTERNS,
+            REASONING_PATTERNS,
+            TIERED_REASONING_REQUIREMENTS,
+            ERROR_RECOVERY_PHILOSOPHY,
+        )
+        # Old names should point to new content
+        assert TOOL_SELECTION_DECISION_TREE is REASONING_PATTERNS
+        assert REASONING_REQUIREMENTS is TIERED_REASONING_REQUIREMENTS
+        assert ERROR_RECOVERY_PATTERNS is ERROR_RECOVERY_PHILOSOPHY
+
+    def test_no_mandatory_reasoning_blocks_in_orchestrator(self):
+        """Verify orchestrator prompt doesn't mandate [REASONING] blocks."""
+        from agenticcre.sdk.prompts import ORCHESTRATOR_SYSTEM_PROMPT
+        assert "CRITICAL: You must provide EXPLICIT REASONING" not in ORCHESTRATOR_SYSTEM_PROMPT
+        assert "State the reasoning block (required!)" not in ORCHESTRATOR_SYSTEM_PROMPT
+        assert "Always Provide Reasoning" not in ORCHESTRATOR_SYSTEM_PROMPT
+
+    def test_no_mandatory_reasoning_in_deviation(self):
+        """Verify deviation guardrails don't mandate [DEVIATION] block format."""
+        from agenticcre.sdk.prompts import DEVIATION_GUARDRAILS
+        assert "[DEVIATION]" not in DEVIATION_GUARDRAILS
+        assert "Standard Workflow Step:" not in DEVIATION_GUARDRAILS
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
