@@ -1,22 +1,29 @@
-# MHB Objective Function Benchmark: 4-Way Comparison
+# MHB Objective Function Benchmark: 8-Way Comparison
 
-**Date**: 2026-02-27
+**Date**: 2026-02-27 (initial), **Updated**: 2026-03-03 (Round 2: CODA-inspired + log-gap)
 **Branch**: `obj-functions`
 **Target**: midbrain hindbrain boundary (MHB) at 16hpf
 
 ## Summary
 
-We benchmarked 5 objective functions for ISM-based enhancer design on MHB, a "hard" neural celltype with low baseline specificity. All runs used identical starting conditions (grelu seed=42, 200bp, 100 iterations) to enable fair comparison.
+We benchmarked 8 objective functions for ISM-based enhancer design on MHB, a "hard" neural celltype with low baseline specificity. All runs used identical starting conditions (grelu seed=42, 200bp, 100 iterations) to enable fair comparison.
 
-**Result**: The simple baseline (`target - bg_mean`) achieves the best raw specificity gap. The two-phase approach (simple for 50 rounds, then hybrid ratio for 50 rounds) achieves the best balance of expression magnitude and specificity ratio, avoiding the low-expression trap that plagues pure ratio-based optimization.
+**Result (Round 2 update)**: **Log-gap** (`log(T+ε) - log(B+ε)`) is the best overall objective for lightsheet imaging. It achieves the best specificity ratio (3.74x) with only 4/24 off-targets above 50% of target — the cleanest per-celltype profile of any objective. CODA-style bending functions **do not transfer** to the many-off-target setting (24 off-targets vs CODA's 2).
 
-| Objective | Target | Background | Gap | Ratio | Verdict |
-|-----------|--------|-----------|-----|-------|---------|
-| Simple | **4.94** | 2.34 | **2.60** | 2.11x | Best raw gap, high bg |
-| Similarity-weighted | 4.34 | 2.63 | 1.72 | 1.65x | Neural neighbors rise freely |
-| Min-gap (Schema 3) | 0.43 | 0.29 | 0.14 | 1.49x | Collapsed to low expression |
-| Hybrid ratio (Schema 5) | 1.72 | **0.47** | 1.26 | 3.69x | Best ratio, low magnitude |
-| **Two-phase** | 2.24 | 0.87 | 1.37 | **2.59x** | **Best balance of magnitude + ratio** |
+| Objective | Target | Background | Gap | Ratio | >50% T | >25% T | Verdict |
+|-----------|--------|-----------|-----|-------|--------|--------|---------|
+| Simple | **4.94** | 2.34 | **2.60** | 2.11x | 8/24 | 24/24 | Best raw gap, high bg |
+| Similarity-weighted | 4.34 | 2.63 | 1.72 | 1.65x | 16/24 | 24/24 | Neural neighbors rise freely |
+| Min-gap (Schema 3) | 0.43 | 0.29 | 0.14 | 1.49x | 24/24 | 24/24 | Collapsed to low expression |
+| Hybrid ratio (Schema 5) | 1.72 | 0.47 | 1.26 | 3.69x | — | — | Best ratio, low magnitude |
+| Two-phase | 2.24 | 0.87 | 1.37 | 2.59x | 6/24 | 16/24 | Good balance |
+| Bent min-gap (CODA) | 0.007 | 0.006 | 0.001 | — | — | — | **Collapsed** (worse than min-gap) |
+| Bent mean-gap | 3.97 | 2.04 | 1.93 | 1.94x | 10/24 | 24/24 | High expression, poor specificity |
+| **Log-gap** | **1.68** | **0.44** | 1.24 | **3.74x** | **4/24** | **7/24** | **Best for imaging** |
+
+### Per-celltype profile analysis (critical)
+
+The aggregate metrics (gap, ratio) are **insufficient** — you must examine the per-celltype prediction distribution. See [Per-Celltype Profile Analysis](#per-celltype-profile-analysis) below.
 
 ---
 
@@ -253,6 +260,90 @@ Once we have even a rough calibration (e.g., "Decima > 2.0 is reliably visible, 
 
 ---
 
+## Round 2: CODA-Inspired + Log-Gap (2026-03-03)
+
+### Motivation
+
+The literature review (`objective-function-lit-search.md`) identified CODA's bent-MinGap (Gosai et al., Nature 2024) as the most experimentally validated objective (94.1% success rate). We also identified log-gap (Castillo-Hair et al., 2025) as a simple candidate. We implemented and tested 4 new modes.
+
+### New objectives tested
+
+| Objective | Formula | Rationale |
+|-----------|---------|-----------|
+| `bent_min_gap` | `α*g(T) - g(max(BG))`, g(x)=x-e^(-x)+1 | Direct CODA port, bending on both sides, strict max |
+| `bent_mean_gap` | `α*g(T) - g(BG_mean)` | Adapted for 24 off-targets: bending on mean bg |
+| `bent_offtarget_gap` | `α*T - g(top3_BG)` | One-sided bending: linear target, bent off-target |
+| `log_gap` | `log(T+ε) - log(BG_mean+ε)` | Log fold-change, compresses extremes |
+
+### Results
+
+**Bending functions do NOT transfer from CODA's 2-offtarget setting to our 24-offtarget setting.**
+
+- `bent_min_gap` (CODA direct port): Collapsed **worse than unbent min_gap** — target=0.007 by round 28. Cancelled early. The bending function's steep gradient near zero (`g'(0)≈2`) accelerates the collapse because both target and worst off-target are pushed toward zero.
+- `bent_offtarget_gap` (one-sided bending): Also collapsed to target=0.002 by round 20. Even with the target term linear, the worst-case formulation with 24 off-targets makes global suppression the easiest path. Cancelled early.
+- `bent_mean_gap`: Did NOT collapse (target=3.97, bg=2.04, gap=1.93). Using mean background avoids the noisy strict-max, but the gap (1.93) doesn't translate to specificity — 10/24 off-targets above 50% of target, and neural tube actually exceeded MHB (4.23 vs 3.97).
+
+**Log-gap is the clear winner.**
+
+- `log_gap`: target=1.68, bg=0.44, gap=1.24, ratio=3.74x. Only 4/24 off-targets above 50% of target. Healthy expression that plateaus stably around round 50 with no oscillation.
+
+### Why bending collapsed: the CODA mismatch
+
+CODA had **3 cell types** (1 target + 2 off-targets). With 2 off-targets, `max(off-targets)` is a meaningful signal — it tracks one specific competitor. With **24 off-targets**, the max is dominated by whichever off-target is highest, and that identity changes from round to round. The bending function makes this worse because `g'(x) = 1 + e^{-x}` ≈ 2 near zero — so driving everything to zero is doubly rewarded.
+
+### Why log-gap works
+
+`score = log(T+ε) - log(B+ε) = log((T+ε)/(B+ε))` is mathematically equivalent to log fold-change. Key properties:
+- At low expression, differences are amplified (log is steep near zero) → strong signal to create separation
+- At high expression, log compresses extremes → no incentive to push target past the point of diminishing returns
+- Uses mean background → stable, not noisy like worst-case
+- The ε=0.1 prevents the log singularity without creating the ratio objective's low-expression trap
+
+---
+
+## Per-Celltype Profile Analysis
+
+**This analysis is essential for evaluating any objective function.** Aggregate metrics (gap, ratio) can be misleading — an objective can have a great ratio while having specific off-targets that are brighter than the target.
+
+### Method
+
+For each optimized sequence, we ran a single forward pass through Decima and extracted predictions for all 25 celltypes at 16hpf.
+
+### Key findings
+
+**Log-gap off-target distribution (the 4 stubborn ones are all neural):**
+
+| Cell type | Log-gap pred | % of target | Simple pred |
+|-----------|-------------|-------------|-------------|
+| **MHB (target)** | **1.68** | **100%** | **4.94** |
+| telencephalon | 1.48 | 88% | 3.12 |
+| neural tube | 1.09 | 65% | 4.87 |
+| spinal cord neural tube | 1.06 | 63% | 3.71 |
+| floor plate | 0.72 | 43% | 2.45 |
+| trigeminal placode | 0.90 | 53% | 4.85 |
+| *All other 19 celltypes* | *< 0.44* | *< 26%* | *1.3–2.7* |
+
+The neural off-targets are biologically expected — MHB shares regulatory grammar with other brain regions. Log-gap suppressed all non-neural tissues to near-background while maintaining the biological reality that neural tissues are harder to separate.
+
+**Bent mean-gap has a fatal flaw**: neural tube (4.23) exceeded MHB (3.97). The optimizer built a general neural enhancer, not an MHB-specific one.
+
+**Simple baseline**: 8/24 off-targets above 50% of target, ALL 24 above 25%. Under the microscope, the whole embryo would glow.
+
+### The critical lesson
+
+> **Evaluating an objective function requires per-celltype profile analysis, not just aggregate metrics.** An objective with gap=1.93 (bent_mean_gap) is worse than one with gap=1.24 (log_gap) because the distribution matters: 10/24 off-targets bright vs 4/24.
+
+### File references for this analysis
+
+| File | Description |
+|------|-------------|
+| `results/celltype_profile_comparison/summary.json` | Per-objective summary statistics |
+| `results/celltype_profile_comparison/per_celltype_predictions.csv` | Full prediction table |
+| `results/celltype_profile_comparison/per_task_predictions.csv` | Per-task (raw) predictions |
+| `scripts/run-ISM/analyze_celltype_profiles.py` | Analysis script |
+
+---
+
 ## Proposed Next Steps
 
 ### Optimization experiments
@@ -293,4 +384,8 @@ Once we have even a rough calibration (e.g., "Decima > 2.0 is reliably visible, 
 | `docs/design/obj-function-variant-ideas-Feb2026.md` | Original 5 schema proposals |
 | `scripts/run-ISM/plot_mhb_trajectory_comparison.py` | Plotting script |
 | `scripts/run-ISM/` | All MHB run scripts and SLURM submissions |
-| `src/agenticcre/tools/zebrafish_decima_tools.py` | `optimize_sequence()` with all 5 modes |
+| `results/mhb_log_gap/trajectory.csv` | Log-gap trajectory (100 rounds) |
+| `results/mhb_bent_mean_gap/trajectory.csv` | Bent mean-gap trajectory (100 rounds) |
+| `results/mhb_bent_min_gap/trajectory.csv` | Bent min-gap trajectory (28 rounds, cancelled) |
+| `results/celltype_profile_comparison/` | Per-celltype prediction profiles for all objectives |
+| `src/agenticcre/tools/zebrafish_decima_tools.py` | `optimize_sequence()` with all 8 modes |
