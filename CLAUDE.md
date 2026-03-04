@@ -82,7 +82,20 @@ See `tests/README.md` for full documentation.
 
 ---
 
-## Current Focus (Jan 2025)
+## Current Focus (Mar 2026)
+
+### Recently Completed: Objective Function Benchmark (Mar 2026)
+
+8-way comparison of ISM objective functions for MHB @ 16hpf (25 celltypes). Key result: **log_gap is the best objective for lightsheet imaging** — only 4/24 off-targets >50% of target, stable convergence, no off-target exceeds target.
+
+**Documentation**:
+- `docs/design/MHB_objective_function_benchmark.md` - Full 8-way comparison with trajectories
+- `docs/lessons/objective-function-evaluation-protocol.md` - **MANDATORY** per-celltype analysis protocol
+- `docs/design/objective-function-lit-search.md` - Literature review (13 papers)
+
+**Objective modes in `optimize_sequence()`**: simple, similarity_weighted, min_gap, hybrid_ratio, two_phase, bent_min_gap, bent_mean_gap, bent_offtarget_gap, log_gap
+
+**Critical lesson**: Never evaluate objectives using only aggregate metrics. Always run per-celltype profile analysis — aggregate gap/ratio can be deeply misleading (see bent_mean_gap failure case).
 
 ### Recently Completed: Orchestration Improvements
 
@@ -146,24 +159,27 @@ See `configs/hpc_models.yaml` for available HPC models.
 
 ### Priority Tasks (P0)
 
-1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
-2. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
-3. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
-4. **Wire hooks into design() loop** - Infrastructure exists but needs integration in the main agent loop
+1. **Per-celltype profile analysis for ALL objective evaluations** - Aggregate metrics are insufficient. See `docs/lessons/objective-function-evaluation-protocol.md`
+2. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
+3. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
+4. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
+5. **Wire hooks into design() loop** - Infrastructure exists but needs integration in the main agent loop
 
 ### Next Up (P1)
 
-1. **Integration tests for ReasoningParser** - Test with actual Claude responses, not just synthetic examples
-2. **End-to-end reasoning trace test** - Run full design workflow and verify reasoning trace captures all steps
-3. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
-4. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations
-5. **Test HPC open-source models** - Validate tool calling works with Llama/Qwen models on sam.clusternet
+1. **Multi-celltype benchmark** - Extend 8-way comparison to other targets (adaxial cell, neural crest, etc.) to validate log_gap ranking generalizes
+2. **Constrained RL / beam search** - Move beyond greedy ISM to explore sequence space more efficiently
+3. **Model prediction calibration** - Validate Decima predictions correlate with actual fluorescence intensity
+4. **Integration tests for ReasoningParser** - Test with actual Claude responses, not just synthetic examples
+5. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
+6. **Test HPC open-source models** - Validate tool calling works with Llama/Qwen models on sam.clusternet
 
 ### Future Work (P2)
 
-1. **Additional LLM backends** - AWS Bedrock, Azure OpenAI, Google Vertex AI
-2. **Model-specific prompt optimization** - Adapt prompts for open-source models with different capabilities
-3. **Streaming support** - Add streaming responses for long-running generation
+1. **Threshold-aware objective** - Incorporate microscope detection threshold into objective function
+2. **Temporal multi-timepoint optimization** - Optimize for specificity across developmental timepoints
+3. **Additional LLM backends** - AWS Bedrock, Azure OpenAI, Google Vertex AI
+4. **Model-specific prompt optimization** - Adapt prompts for open-source models with different capabilities
 
 ### Key Files to Know
 
@@ -182,6 +198,11 @@ See `configs/hpc_models.yaml` for available HPC models.
 | `tests/test_llm_backends.py` | Tests for LLM backend abstraction |
 | `tests/test_llm_config.py` | Tests for LLM configuration |
 | `docs/design/LLM_BACKEND_ABSTRACTION.md` | Design doc for multi-provider support |
+| `src/agenticcre/tools/zebrafish_decima_tools.py` | ISM optimization with 9 objective modes (optimize_sequence method) |
+| `scripts/run-ISM/analyze_celltype_profiles.py` | Per-celltype prediction analysis (MANDATORY protocol) |
+| `scripts/run-ISM/run_mhb_*.py` | MHB benchmark runs for each objective mode |
+| `docs/design/MHB_objective_function_benchmark.md` | 8-way MHB comparison with trajectories and per-celltype analysis |
+| `docs/lessons/objective-function-evaluation-protocol.md` | MANDATORY evaluation protocol for all objective function work |
 
 ### Development Notes
 
