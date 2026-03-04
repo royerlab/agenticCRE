@@ -9,7 +9,13 @@ Public API:
     plot_activity_profile  - Bar chart of per-task predictions (lazy import)
 """
 
-from agenticcre.utils.explore import ExplorationResult, GeneTarget, explore_target
+from agenticcre.utils.explore import (
+    ExplorationResult,
+    GeneTarget,
+    Seed,
+    explore_target,
+    generate_seeds,
+)
 from agenticcre.utils.gene_lookup import lookup_target_celltype
 
 
@@ -24,7 +30,9 @@ def __getattr__(name: str):
 __all__ = [
     "GeneTarget",
     "ExplorationResult",
+    "Seed",
     "explore_target",
+    "generate_seeds",
     "lookup_target_celltype",
     "plot_activity_profile",
 ]
