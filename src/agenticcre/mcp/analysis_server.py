@@ -1,0 +1,528 @@
+"""
+MCP server for analysis tools.
+
+Wraps motif scanning, de novo discovery, motif validation, sequence
+naturalness scoring, and placeholder motif tools as MCP tools.
+
+Tools (12):
+- jaspar_scan: Scan for known TF binding motifs
+- get_jaspar_motif_info: Get details for a specific JASPAR motif
+- summarize_motif_hits: Summarize motif hits by TF family
+- tfmodisco_discover: De novo motif discovery
+- interpret_tfmodisco_results: Interpret discovered patterns
+- validate_motifs: Cross-reference motifs with known markers
+- get_known_markers: Get known TF markers for a cell type
+- compare_to_literature: Compare TF list to published markers
+- polygraph_score: Score sequence naturalness
+- compare_naturalness: Compare naturalness of two sets
+- motif_scan: [Placeholder] Motif scanning
+- motif_interpret: [Placeholder] Motif interpretation
+"""
+
+import asyncio
+import json
+from typing import Any, Dict
+
+from claude_agent_sdk import tool, create_sdk_mcp_server
+
+from agenticcre.mcp.schema_utils import enrich_description
+
+# Lazy imports
+_jaspar = None
+_tfmodisco = None
+_motif_validate = None
+_polygraph = None
+_motif = None
+
+
+def _get_jaspar():
+    global _jaspar
+    if _jaspar is None:
+        from agenticcre.sdk.tools import jaspar_tools as _jaspar
+    return _jaspar
+
+
+def _get_tfmodisco():
+    global _tfmodisco
+    if _tfmodisco is None:
+        from agenticcre.sdk.tools import tfmodisco_tools as _tfmodisco
+    return _tfmodisco
+
+
+def _get_motif_validate():
+    global _motif_validate
+    if _motif_validate is None:
+        from agenticcre.sdk.tools import motif_validate_tools as _motif_validate
+    return _motif_validate
+
+
+def _get_polygraph():
+    global _polygraph
+    if _polygraph is None:
+        from agenticcre.sdk.tools import polygraph_tools as _polygraph
+    return _polygraph
+
+
+def _get_motif():
+    global _motif
+    if _motif is None:
+        from agenticcre.sdk.tools import motif_tools as _motif
+    return _motif
+
+
+# ---------------------------------------------------------------------------
+# JASPAR tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "jaspar_scan",
+    enrich_description(
+        "Scan a DNA sequence for transcription factor binding motifs using the "
+        "JASPAR database. Returns motif hits with TF names, scores, p-values, "
+        "and positions",
+        "jaspar_scan",
+        when_to_use="Use after optimization to identify TF binding sites in designed sequences",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence to scan for motifs",
+            },
+            "database": {
+                "type": "string",
+                "enum": ["JASPAR2024_CORE_vertebrates", "JASPAR2024_CORE_all", "JASPAR2022_CORE_vertebrates"],
+                "description": "JASPAR database to use",
+                "default": "JASPAR2024_CORE_vertebrates",
+            },
+            "pval_threshold": {
+                "type": "number",
+                "description": "P-value threshold for motif hits (default: 0.0001)",
+                "default": 0.0001,
+            },
+            "top_n": {
+                "type": "integer",
+                "description": "Maximum number of hits to return (default: 50)",
+                "default": 50,
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def jaspar_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_jaspar()
+    result = await asyncio.to_thread(mod.jaspar_scan, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "get_jaspar_motif_info",
+    enrich_description(
+        "Get detailed information about a specific JASPAR motif by its ID. "
+        "Returns the position frequency matrix, consensus sequence, and metadata",
+        "get_jaspar_motif_info",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "motif_id": {
+                "type": "string",
+                "description": "JASPAR motif ID (e.g., 'MA0004.1')",
+            },
+        },
+        "required": ["motif_id"],
+    },
+)
+async def get_jaspar_motif_info_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_jaspar()
+    result = await asyncio.to_thread(mod.get_jaspar_motif_info, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "summarize_motif_hits",
+    enrich_description(
+        "Summarize motif hits by transcription factor and family. "
+        "Shows distribution of TF binding sites in a sequence",
+        "summarize_motif_hits",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "motifs": {
+                "type": "array",
+                "description": "List of motif dicts from jaspar_scan",
+            },
+        },
+        "required": ["motifs"],
+    },
+)
+async def summarize_motif_hits_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_jaspar()
+    result = await asyncio.to_thread(mod.summarize_motif_hits, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# TFmodisco tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "tfmodisco_discover",
+    enrich_description(
+        "De novo motif discovery using TFmodisco. Analyzes importance scores "
+        "to find recurring sequence patterns. Can discover both known TF "
+        "binding sites and novel regulatory motifs",
+        "tfmodisco_discover",
+        prerequisites="Requires ISM or gradient importance scores",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequences": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of DNA sequences that were analyzed",
+            },
+            "ism_scores": {
+                "type": "array",
+                "description": "ISM importance scores, shape (n_seqs, seq_len, 4)",
+            },
+            "top_n_patterns": {
+                "type": "integer",
+                "description": "Maximum patterns to discover (default: 20)",
+                "default": 20,
+            },
+            "min_seqlets": {
+                "type": "integer",
+                "description": "Minimum seqlets to support a pattern (default: 10)",
+                "default": 10,
+            },
+        },
+        "required": ["sequences"],
+    },
+)
+async def tfmodisco_discover_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_tfmodisco()
+    result = await asyncio.to_thread(mod.tfmodisco_discover, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "interpret_tfmodisco_results",
+    enrich_description(
+        "Interpret TFmodisco patterns by comparing to known JASPAR motifs. "
+        "Identifies potential TF matches for discovered patterns",
+        "interpret_tfmodisco_results",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "patterns": {
+                "type": "array",
+                "description": "List of pattern dicts from tfmodisco_discover",
+            },
+            "compare_to_jaspar": {
+                "type": "boolean",
+                "description": "Whether to compare to JASPAR database (default: True)",
+                "default": True,
+            },
+        },
+        "required": ["patterns"],
+    },
+)
+async def interpret_tfmodisco_results_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_tfmodisco()
+    result = await asyncio.to_thread(mod.interpret_tfmodisco_results, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Motif validation tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "validate_motifs",
+    enrich_description(
+        "Validate discovered TF motifs by cross-referencing with known cell-type "
+        "marker databases (ZFIN for zebrafish). Returns validation status and "
+        "relevance scores for each motif",
+        "motif_validate",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "motifs": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tf_name": {"type": "string"},
+                        "tf_family": {"type": "string"},
+                    },
+                    "required": ["tf_name"],
+                },
+                "description": "List of motifs with tf_name (and optional tf_family)",
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type to validate against",
+            },
+            "species": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Species for marker database lookup (default: zebrafish)",
+                "default": "zebrafish",
+            },
+        },
+        "required": ["motifs", "target_celltype"],
+    },
+)
+async def validate_motifs_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_motif_validate()
+    result = await asyncio.to_thread(mod.validate_motifs, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "get_known_markers",
+    enrich_description(
+        "Get list of known marker transcription factors for a cell type. "
+        "Returns TF names and families known to be active in the target cell type",
+        "get_known_markers",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type (e.g., 'myotome', 'neural_crest')",
+            },
+            "species": {
+                "type": "string",
+                "description": "Species (default: zebrafish)",
+                "default": "zebrafish",
+            },
+        },
+        "required": ["target_celltype"],
+    },
+)
+async def get_known_markers_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_motif_validate()
+    result = await asyncio.to_thread(mod.get_known_markers, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "compare_to_literature",
+    enrich_description(
+        "Compare a list of TFs to published literature markers for a cell type. "
+        "Cross-references with known regulatory networks",
+        "compare_to_literature",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "tf_list": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of TF names to validate",
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type to compare against",
+            },
+        },
+        "required": ["tf_list", "target_celltype"],
+    },
+)
+async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_motif_validate()
+    result = await asyncio.to_thread(mod.compare_to_literature, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Polygraph tools (sequence naturalness)
+# ---------------------------------------------------------------------------
+
+@tool(
+    "polygraph_score",
+    enrich_description(
+        "Score the naturalness of designed DNA sequences by comparing to "
+        "embeddings of natural regulatory elements. Returns 0-1 naturalness "
+        "score (higher = more natural-like)",
+        "polygraph_score",
+        when_to_use="Use for QC of designed sequences",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequences": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of DNA sequences to score",
+            },
+            "reference_set": {
+                "type": "string",
+                "enum": ["zebrafish_promoters", "zebrafish_enhancers"],
+                "description": "Reference set for comparison (default: zebrafish_promoters)",
+                "default": "zebrafish_promoters",
+            },
+            "embedding_model": {
+                "type": "string",
+                "enum": ["kmer", "dnabert"],
+                "description": "Embedding model to use (default: kmer)",
+                "default": "kmer",
+            },
+        },
+        "required": ["sequences"],
+    },
+)
+async def polygraph_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_polygraph()
+    result = await asyncio.to_thread(mod.polygraph_score, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "compare_naturalness",
+    enrich_description(
+        "Compare the naturalness distribution of designed sequences against "
+        "known natural sequences",
+        "compare_naturalness",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "designed_sequences": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of designed DNA sequences",
+            },
+            "reference_sequences": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of natural reference DNA sequences",
+            },
+            "embedding_model": {
+                "type": "string",
+                "description": "Embedding model (default: kmer)",
+                "default": "kmer",
+            },
+        },
+        "required": ["designed_sequences", "reference_sequences"],
+    },
+)
+async def compare_naturalness_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_polygraph()
+    result = await asyncio.to_thread(mod.compare_naturalness, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Placeholder motif tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "motif_scan",
+    enrich_description(
+        "[Placeholder] Scan a DNA sequence for TF binding motifs. "
+        "Not yet fully implemented — use jaspar_scan instead",
+        "motif_scan",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence to scan",
+            },
+            "motif_db": {
+                "type": "string",
+                "description": "Motif database (default: JASPAR2024_CORE_vertebrates)",
+                "default": "JASPAR2024_CORE_vertebrates",
+            },
+            "pval_threshold": {
+                "type": "number",
+                "description": "P-value threshold (default: 0.0001)",
+                "default": 0.0001,
+            },
+            "top_n": {
+                "type": "integer",
+                "description": "Max hits to return (default: 20)",
+                "default": 20,
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def motif_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_motif()
+    result = await asyncio.to_thread(mod.motif_scan, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "motif_interpret",
+    enrich_description(
+        "[Placeholder] Interpret a designed sequence by identifying TF binding "
+        "sites and cross-referencing with known regulators. Not yet fully implemented",
+        "motif_interpret",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence to interpret",
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type for context",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint",
+                "default": "16hpf",
+            },
+        },
+        "required": ["sequence", "target_celltype"],
+    },
+)
+async def motif_interpret_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_motif()
+    result = await asyncio.to_thread(mod.motif_interpret, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Server factory
+# ---------------------------------------------------------------------------
+
+def create_analysis_server():
+    """Create the analysis MCP server with all 12 analysis tools."""
+    return create_sdk_mcp_server(
+        "analysis",
+        version="1.0.0",
+        tools=[
+            jaspar_scan_mcp,
+            get_jaspar_motif_info_mcp,
+            summarize_motif_hits_mcp,
+            tfmodisco_discover_mcp,
+            interpret_tfmodisco_results_mcp,
+            validate_motifs_mcp,
+            get_known_markers_mcp,
+            compare_to_literature_mcp,
+            polygraph_score_mcp,
+            compare_naturalness_mcp,
+            motif_scan_mcp,
+            motif_interpret_mcp,
+        ],
+    )

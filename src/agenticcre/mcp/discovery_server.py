@@ -1,0 +1,498 @@
+"""
+MCP server for discovery and data access tools.
+
+Wraps atlas data, ATAC-seq, differential expression, and promoter
+extraction tools as MCP tools for upstream analysis and sequence sourcing.
+
+Tools (12):
+- atlas_search: Search for available atlases
+- atlas_info: Get detailed atlas information
+- atlas_check_local: Check local atlas availability
+- atlas_download: Download atlas data
+- list_available_species: List supported species
+- atac_check_availability: Check ATAC-seq data availability
+- atac_peaks_near_tss: Find ATAC peaks near gene TSS
+- refine_promoter_boundaries: Refine promoter bounds with ATAC data
+- de_analysis: Differential expression analysis
+- list_available_celltypes: List cell types in an atlas
+- extract_promoters: Extract promoter sequences for genes
+- get_tss_coordinates: Get TSS coordinates for genes
+"""
+
+import asyncio
+import json
+from typing import Any, Dict
+
+from claude_agent_sdk import tool, create_sdk_mcp_server
+
+from agenticcre.mcp.schema_utils import enrich_description
+
+# Lazy imports
+_atlas = None
+_atac = None
+_de = None
+_promoter = None
+
+
+def _get_atlas():
+    global _atlas
+    if _atlas is None:
+        from agenticcre.sdk.tools import atlas_tools as _atlas
+    return _atlas
+
+
+def _get_atac():
+    global _atac
+    if _atac is None:
+        from agenticcre.sdk.tools import atac_tools as _atac
+    return _atac
+
+
+def _get_de():
+    global _de
+    if _de is None:
+        from agenticcre.sdk.tools import de_tools as _de
+    return _de
+
+
+def _get_promoter():
+    global _promoter
+    if _promoter is None:
+        from agenticcre.sdk.tools import promoter_tools as _promoter
+    return _promoter
+
+
+# ---------------------------------------------------------------------------
+# Atlas tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "atlas_search",
+    enrich_description(
+        "Search for available single-cell atlases by species and timepoint. "
+        "Returns information about atlas data sources for DE analysis and "
+        "cell-type similarity computation",
+        "atlas_search",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "species": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Species to search (default: zebrafish)",
+                "default": "zebrafish",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Filter by developmental timepoint",
+            },
+            "modality": {
+                "type": "string",
+                "enum": ["RNA", "ATAC", "multiome"],
+                "description": "Data modality to filter by",
+            },
+        },
+        "required": [],
+    },
+)
+async def atlas_search_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atlas()
+    result = await asyncio.to_thread(mod.atlas_search, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "atlas_info",
+    enrich_description(
+        "Get detailed information about a specific atlas including available "
+        "timepoints, modalities, and local data availability",
+        "atlas_info",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "atlas_id": {
+                "type": "string",
+                "description": "Atlas identifier (e.g., 'zebrahub')",
+            },
+            "species": {
+                "type": "string",
+                "description": "Species (default: zebrafish)",
+                "default": "zebrafish",
+            },
+        },
+        "required": ["atlas_id"],
+    },
+)
+async def atlas_info_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atlas()
+    result = await asyncio.to_thread(mod.atlas_info, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "atlas_check_local",
+    enrich_description(
+        "Check if atlas data is available locally for immediate use",
+        "atlas_check_local",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "atlas_id": {
+                "type": "string",
+                "description": "Atlas identifier",
+            },
+            "species": {
+                "type": "string",
+                "description": "Species (default: zebrafish)",
+                "default": "zebrafish",
+            },
+            "modality": {
+                "type": "string",
+                "description": "Data modality (default: RNA)",
+                "default": "RNA",
+            },
+        },
+        "required": ["atlas_id"],
+    },
+)
+async def atlas_check_local_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atlas()
+    result = await asyncio.to_thread(mod.atlas_check_local, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "atlas_download",
+    enrich_description(
+        "Download atlas data for local use. May take several minutes for large datasets",
+        "atlas_download",
+        risk_tier="MEDIUM",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "atlas_name": {
+                "type": "string",
+                "description": "Atlas name to download",
+            },
+            "target_dir": {
+                "type": "string",
+                "description": "Target directory for download",
+            },
+        },
+        "required": ["atlas_name"],
+    },
+)
+async def atlas_download_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atlas()
+    result = await asyncio.to_thread(mod.atlas_download, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "list_available_species",
+    enrich_description(
+        "List all species with available atlas data",
+        "list_available_species",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {},
+        "required": [],
+    },
+)
+async def list_available_species_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atlas()
+    result = await asyncio.to_thread(mod.list_available_species)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# ATAC tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "atac_check_availability",
+    enrich_description(
+        "Check if ATAC-seq (chromatin accessibility) data is available for an "
+        "atlas and timepoint. ATAC data is optional for the workflow",
+        "atac_check_availability",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "atlas_id": {
+                "type": "string",
+                "description": "Atlas identifier (default: zebrahub)",
+                "default": "zebrahub",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint to check",
+            },
+        },
+        "required": [],
+    },
+)
+async def atac_check_availability_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atac()
+    result = await asyncio.to_thread(mod.atac_check_availability, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "atac_peaks_near_tss",
+    enrich_description(
+        "Find ATAC-seq peaks near gene TSS to identify accessible promoter regions. "
+        "Can refine promoter boundaries for optimization",
+        "atac_peaks_near_tss",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "genes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of gene names to search near",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint (default: 16hpf)",
+                "default": "16hpf",
+            },
+            "atlas_id": {
+                "type": "string",
+                "description": "Atlas identifier (default: zebrahub)",
+                "default": "zebrahub",
+            },
+            "window": {
+                "type": "integer",
+                "description": "Window size around TSS in bp (default: 2000)",
+                "default": 2000,
+            },
+        },
+        "required": ["genes"],
+    },
+)
+async def atac_peaks_near_tss_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atac()
+    result = await asyncio.to_thread(mod.atac_peaks_near_tss, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "refine_promoter_boundaries",
+    enrich_description(
+        "Refine promoter sequence boundaries using ATAC peak information. "
+        "Extends boundaries to include accessible chromatin regions",
+        "refine_promoter_boundaries",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "promoters": {
+                "type": "array",
+                "description": "List of promoter dicts from extract_promoters",
+            },
+            "atac_peaks": {
+                "type": "array",
+                "description": "List of ATAC peak dicts from atac_peaks_near_tss",
+            },
+            "extend_to_peak": {
+                "type": "boolean",
+                "description": "Whether to extend boundaries to peak edges (default: True)",
+                "default": True,
+            },
+        },
+        "required": ["promoters", "atac_peaks"],
+    },
+)
+async def refine_promoter_boundaries_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_atac()
+    result = await asyncio.to_thread(mod.refine_promoter_boundaries, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Differential expression tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "de_analysis",
+    enrich_description(
+        "Compute differentially expressed genes for a target cell type compared "
+        "to all other cell types. Returns top genes with log fold changes and p-values",
+        "de_analysis",
+        when_to_use="Use to find marker genes whose promoters can seed optimization",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "celltype": {
+                "type": "string",
+                "description": "Target cell type for DE analysis",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint (default: 16hpf)",
+                "default": "16hpf",
+            },
+            "top_n": {
+                "type": "integer",
+                "description": "Number of top genes to return (default: 10)",
+                "default": 10,
+            },
+            "method": {
+                "type": "string",
+                "enum": ["wilcoxon", "t-test", "logreg"],
+                "description": "Statistical method (default: wilcoxon)",
+                "default": "wilcoxon",
+            },
+            "min_fold_change": {
+                "type": "number",
+                "description": "Minimum log fold change (default: 1.5)",
+                "default": 1.5,
+            },
+        },
+        "required": ["celltype"],
+    },
+)
+async def de_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_de()
+    result = await asyncio.to_thread(mod.de_analysis, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "list_available_celltypes",
+    enrich_description(
+        "List all available cell types at a developmental timepoint in the "
+        "single-cell atlas. Useful for discovering queryable cell types",
+        "list_available_celltypes",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint (default: 16hpf)",
+                "default": "16hpf",
+            },
+        },
+        "required": [],
+    },
+)
+async def list_available_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_de()
+    result = await asyncio.to_thread(mod.list_available_celltypes, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Promoter extraction tools
+# ---------------------------------------------------------------------------
+
+@tool(
+    "extract_promoters",
+    enrich_description(
+        "Extract promoter DNA sequences for a list of genes. Uses gene "
+        "annotations to find TSS and extracts upstream/downstream sequences. "
+        "Useful for initializing optimization from natural promoters of DE genes",
+        "extract_promoters",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "genes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of gene names to extract promoters for",
+            },
+            "species": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Species (default: zebrafish)",
+                "default": "zebrafish",
+            },
+            "upstream": {
+                "type": "integer",
+                "description": "Bases upstream of TSS (default: 500)",
+                "default": 500,
+            },
+            "downstream": {
+                "type": "integer",
+                "description": "Bases downstream of TSS (default: 100)",
+                "default": 100,
+            },
+        },
+        "required": ["genes"],
+    },
+)
+async def extract_promoters_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_promoter()
+    result = await asyncio.to_thread(mod.extract_promoters, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "get_tss_coordinates",
+    enrich_description(
+        "Get TSS (Transcription Start Site) coordinates for a list of genes. "
+        "Returns chromosome, position, and strand information",
+        "get_tss_coordinates",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "genes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of gene names",
+            },
+            "species": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Species (default: zebrafish)",
+                "default": "zebrafish",
+            },
+        },
+        "required": ["genes"],
+    },
+)
+async def get_tss_coordinates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_promoter()
+    result = await asyncio.to_thread(mod.get_tss_coordinates, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Server factory
+# ---------------------------------------------------------------------------
+
+def create_discovery_server():
+    """Create the discovery MCP server with all 12 discovery/data tools."""
+    return create_sdk_mcp_server(
+        "discovery",
+        version="1.0.0",
+        tools=[
+            atlas_search_mcp,
+            atlas_info_mcp,
+            atlas_check_local_mcp,
+            atlas_download_mcp,
+            list_available_species_mcp,
+            atac_check_availability_mcp,
+            atac_peaks_near_tss_mcp,
+            refine_promoter_boundaries_mcp,
+            de_analysis_mcp,
+            list_available_celltypes_mcp,
+            extract_promoters_mcp,
+            get_tss_coordinates_mcp,
+        ],
+    )

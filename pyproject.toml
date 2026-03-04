@@ -38,6 +38,7 @@ dependencies = [
     "scipy>=1.9",
     "anthropic>=0.39.0",
     "openai>=1.0",
+    "claude-agent-sdk>=0.1.45",
     "jupytext>=1.14",
     "h5py>=3.7",
     "tqdm>=4.65",
@@ -57,6 +58,7 @@ dev = [
     "pre-commit~=2.19",
     "pylint~=2.14",
     "pytest~=7.1",
+    "pytest-asyncio>=0.21",
 ]
 notebook = [
     "jupyterlab",

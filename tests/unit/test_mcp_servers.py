@@ -1,0 +1,426 @@
+"""
+Unit tests for MCP server wrappers.
+
+Tests that:
+1. Each server creates the correct number of tools
+2. Tool functions handle arguments and return proper MCP content format
+3. Error propagation works correctly
+4. SLURM-routed tools use the async wrapper
+"""
+
+import asyncio
+import json
+import pytest
+from unittest.mock import patch, MagicMock, AsyncMock
+
+
+# ---------------------------------------------------------------------------
+# Schema utils tests
+# ---------------------------------------------------------------------------
+
+class TestSchemaUtils:
+    """Tests for schema_utils.py."""
+
+    def test_get_risk_tier_known_tool(self):
+        from agenticcre.mcp.schema_utils import get_risk_tier
+        assert get_risk_tier("decima_optimize") == "HIGH"
+        assert get_risk_tier("decima_predict") == "MEDIUM"
+        assert get_risk_tier("decima_list_celltypes") == "LOW"
+
+    def test_get_risk_tier_unknown_tool(self):
+        from agenticcre.mcp.schema_utils import get_risk_tier
+        assert get_risk_tier("unknown_tool") == "MEDIUM"
+
+    def test_enrich_description_basic(self):
+        from agenticcre.mcp.schema_utils import enrich_description
+        result = enrich_description(
+            "Predict activity",
+            "decima_predict",
+        )
+        assert "Predict activity" in result
+        assert "Risk: MEDIUM" in result
+
+    def test_enrich_description_with_guidance(self):
+        from agenticcre.mcp.schema_utils import enrich_description
+        result = enrich_description(
+            "Predict activity",
+            "decima_predict",
+            when_to_use="Use FIRST to assess baseline",
+            prerequisites="none",
+        )
+        assert "Use FIRST" in result
+        assert "Prerequisites: none" in result
+        assert "Risk: MEDIUM" in result
+
+    def test_enrich_description_risk_override(self):
+        from agenticcre.mcp.schema_utils import enrich_description
+        result = enrich_description(
+            "Some tool",
+            "some_tool",
+            risk_tier="HIGH",
+        )
+        assert "Risk: HIGH" in result
+
+
+# ---------------------------------------------------------------------------
+# SLURM wrapper tests
+# ---------------------------------------------------------------------------
+
+class TestSlurmWrapper:
+    """Tests for slurm_wrapper.py."""
+
+    def test_get_router_returns_router(self):
+        with patch("agenticcre.mcp.slurm_wrapper.ExecutionRouter") as MockRouter:
+            MockRouter.return_value = MagicMock()
+            # Reset the module-level singleton
+            import agenticcre.mcp.slurm_wrapper as sw
+            sw._router = None
+            router = sw.get_router()
+            assert router is not None
+            MockRouter.assert_called_once()
+            # Clean up
+            sw._router = None
+
+    @pytest.mark.asyncio
+    async def test_execute_with_slurm(self):
+        mock_router = MagicMock()
+        mock_router.execute.return_value = {"best_sequence": "ATCG", "best_score": 0.5}
+
+        with patch("agenticcre.mcp.slurm_wrapper.get_router", return_value=mock_router):
+            from agenticcre.mcp.slurm_wrapper import execute_with_slurm
+            result = await execute_with_slurm("decima_optimize", {"target_celltype": "myotome"})
+            assert result["best_sequence"] == "ATCG"
+            mock_router.execute.assert_called_once_with(
+                "decima_optimize", {"target_celltype": "myotome"}
+            )
+
+    @pytest.mark.asyncio
+    async def test_execute_direct(self):
+        def mock_func(sequence="ATCG"):
+            return {"mean": 0.5, "sequence": sequence}
+
+        from agenticcre.mcp.slurm_wrapper import execute_direct
+        result = await execute_direct(mock_func, sequence="GCTA")
+        assert result["mean"] == 0.5
+        assert result["sequence"] == "GCTA"
+
+
+# ---------------------------------------------------------------------------
+# Prediction server tests
+# ---------------------------------------------------------------------------
+
+class TestPredictionServer:
+    """Tests for prediction_server.py."""
+
+    @pytest.mark.asyncio
+    async def test_decima_predict_mcp(self):
+        mock_result = {"mean": 0.5, "max": 0.8, "min": 0.1, "std": 0.2}
+
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_predict.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import decima_predict_mcp
+            result = await decima_predict_mcp.handler({"sequence": "ATCG" * 50})
+
+            assert "content" in result
+            assert result["content"][0]["type"] == "text"
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["mean"] == 0.5
+
+    @pytest.mark.asyncio
+    async def test_decima_filter_tasks_mcp(self):
+        mock_result = {"target_count": 5, "background_count": 299}
+
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_filter_tasks.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import decima_filter_tasks_mcp
+            result = await decima_filter_tasks_mcp.handler({"target_celltype": "myotome"})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["target_count"] == 5
+
+    @pytest.mark.asyncio
+    async def test_decima_list_celltypes_mcp(self):
+        mock_result = {"celltypes": ["myotome", "neural_crest"], "count": 2}
+
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_list_celltypes.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import decima_list_celltypes_mcp
+            result = await decima_list_celltypes_mcp.handler({})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["count"] == 2
+
+    @pytest.mark.asyncio
+    async def test_coda_predict_mcp(self):
+        mock_result = {"K562": 0.5, "HepG2": 0.3, "SKNSH": 0.1}
+
+        with patch("agenticcre.mcp.prediction_server._get_coda") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.coda_predict.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import coda_predict_mcp
+            result = await coda_predict_mcp.handler({"sequence": "ATCG" * 50})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["K562"] == 0.5
+
+    @pytest.mark.asyncio
+    async def test_coda_list_celltypes_mcp(self):
+        mock_result = {"celltypes": ["K562", "HepG2", "SKNSH"], "count": 3}
+
+        with patch("agenticcre.mcp.prediction_server._get_coda") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.coda_list_celltypes.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import coda_list_celltypes_mcp
+            result = await coda_list_celltypes_mcp.handler({})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["count"] == 3
+
+    def test_prediction_server_tool_count(self):
+        """Verify the server creates with 5 tools."""
+        with patch("agenticcre.mcp.prediction_server.create_sdk_mcp_server") as mock_create:
+            mock_create.return_value = MagicMock()
+            from agenticcre.mcp.prediction_server import create_prediction_server
+            create_prediction_server()
+            args = mock_create.call_args
+            assert args[0][0] == "prediction"
+            assert len(args[1]["tools"]) == 5
+
+
+# ---------------------------------------------------------------------------
+# Optimization server tests
+# ---------------------------------------------------------------------------
+
+class TestOptimizationServer:
+    """Tests for optimization_server.py."""
+
+    @pytest.mark.asyncio
+    async def test_decima_optimize_mcp_uses_slurm(self):
+        mock_result = {"best_sequence": "GCTA" * 50, "best_score": 0.7}
+
+        with patch("agenticcre.mcp.optimization_server.execute_with_slurm", new_callable=AsyncMock) as mock_slurm:
+            mock_slurm.return_value = mock_result
+
+            from agenticcre.mcp.optimization_server import decima_optimize_mcp
+            result = await decima_optimize_mcp.handler({"target_celltype": "myotome"})
+
+            mock_slurm.assert_called_once_with("decima_optimize", {"target_celltype": "myotome"})
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["best_score"] == 0.7
+
+    @pytest.mark.asyncio
+    async def test_coda_optimize_mcp_uses_slurm(self):
+        mock_result = {"best_sequence": "ATCG" * 50, "best_score": 0.6}
+
+        with patch("agenticcre.mcp.optimization_server.execute_with_slurm", new_callable=AsyncMock) as mock_slurm:
+            mock_slurm.return_value = mock_result
+
+            from agenticcre.mcp.optimization_server import coda_optimize_mcp
+            result = await coda_optimize_mcp.handler({"target_celltype": "K562"})
+
+            mock_slurm.assert_called_once_with("coda_optimize", {"target_celltype": "K562"})
+
+    @pytest.mark.asyncio
+    async def test_ledidi_edit_mcp_uses_slurm(self):
+        mock_result = {"edited_sequence": "ATCG" * 50, "num_edits": 5}
+
+        with patch("agenticcre.mcp.optimization_server.execute_with_slurm", new_callable=AsyncMock) as mock_slurm:
+            mock_slurm.return_value = mock_result
+
+            from agenticcre.mcp.optimization_server import ledidi_edit_mcp
+            result = await ledidi_edit_mcp.handler({"sequence": "GCTA" * 50, "target_celltype": "myotome"})
+
+            mock_slurm.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_get_similarity_weights_mcp_direct(self):
+        """get_similarity_weights is CPU-only, should use execute_direct."""
+        mock_result = {"weights": {"neural_crest": 0.8, "notochord": 0.5}}
+
+        with patch("agenticcre.mcp.optimization_server._get_similarity") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.get_similarity_weights.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.optimization_server import get_similarity_weights_mcp
+            result = await get_similarity_weights_mcp.handler({"target_celltype": "myotome"})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert "weights" in parsed
+
+    def test_optimization_server_tool_count(self):
+        """Verify the server creates with 10 tools."""
+        with patch("agenticcre.mcp.optimization_server.create_sdk_mcp_server") as mock_create:
+            mock_create.return_value = MagicMock()
+            from agenticcre.mcp.optimization_server import create_optimization_server
+            create_optimization_server()
+            args = mock_create.call_args
+            assert args[0][0] == "optimization"
+            assert len(args[1]["tools"]) == 10
+
+
+# ---------------------------------------------------------------------------
+# Analysis server tests
+# ---------------------------------------------------------------------------
+
+class TestAnalysisServer:
+    """Tests for analysis_server.py."""
+
+    @pytest.mark.asyncio
+    async def test_jaspar_scan_mcp(self):
+        mock_result = {"motifs": [{"tf_name": "SOX2"}], "n_motifs": 1}
+
+        with patch("agenticcre.mcp.analysis_server._get_jaspar") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.jaspar_scan.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.analysis_server import jaspar_scan_mcp
+            result = await jaspar_scan_mcp.handler({"sequence": "ATCG" * 50})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["n_motifs"] == 1
+
+    @pytest.mark.asyncio
+    async def test_polygraph_score_mcp(self):
+        mock_result = {"scores": [{"naturalness": 0.7}], "mean_naturalness": 0.7}
+
+        with patch("agenticcre.mcp.analysis_server._get_polygraph") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.polygraph_score.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.analysis_server import polygraph_score_mcp
+            result = await polygraph_score_mcp.handler({"sequences": ["ATCG" * 50]})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["mean_naturalness"] == 0.7
+
+    def test_analysis_server_tool_count(self):
+        """Verify the server creates with 12 tools."""
+        with patch("agenticcre.mcp.analysis_server.create_sdk_mcp_server") as mock_create:
+            mock_create.return_value = MagicMock()
+            from agenticcre.mcp.analysis_server import create_analysis_server
+            create_analysis_server()
+            args = mock_create.call_args
+            assert args[0][0] == "analysis"
+            assert len(args[1]["tools"]) == 12
+
+
+# ---------------------------------------------------------------------------
+# Discovery server tests
+# ---------------------------------------------------------------------------
+
+class TestDiscoveryServer:
+    """Tests for discovery_server.py."""
+
+    @pytest.mark.asyncio
+    async def test_de_analysis_mcp(self):
+        mock_result = {"de_genes": [{"gene": "myod1", "logfc": 3.2}]}
+
+        with patch("agenticcre.mcp.discovery_server._get_de") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.de_analysis.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.discovery_server import de_analysis_mcp
+            result = await de_analysis_mcp.handler({"celltype": "myotome"})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["de_genes"][0]["gene"] == "myod1"
+
+    @pytest.mark.asyncio
+    async def test_extract_promoters_mcp(self):
+        mock_result = {"promoters": [{"gene": "myod1", "sequence": "ATCG" * 50}]}
+
+        with patch("agenticcre.mcp.discovery_server._get_promoter") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.extract_promoters.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.discovery_server import extract_promoters_mcp
+            result = await extract_promoters_mcp.handler({"genes": ["myod1"]})
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert len(parsed["promoters"]) == 1
+
+    def test_discovery_server_tool_count(self):
+        """Verify the server creates with 12 tools."""
+        with patch("agenticcre.mcp.discovery_server.create_sdk_mcp_server") as mock_create:
+            mock_create.return_value = MagicMock()
+            from agenticcre.mcp.discovery_server import create_discovery_server
+            create_discovery_server()
+            args = mock_create.call_args
+            assert args[0][0] == "discovery"
+            assert len(args[1]["tools"]) == 12
+
+
+# ---------------------------------------------------------------------------
+# MCP package init tests
+# ---------------------------------------------------------------------------
+
+class TestMCPInit:
+    """Tests for mcp/__init__.py."""
+
+    def test_create_all_servers(self):
+        with patch("agenticcre.mcp.create_prediction_server") as mock_pred, \
+             patch("agenticcre.mcp.create_optimization_server") as mock_opt, \
+             patch("agenticcre.mcp.create_analysis_server") as mock_ana, \
+             patch("agenticcre.mcp.create_discovery_server") as mock_disc:
+
+            mock_pred.return_value = MagicMock()
+            mock_opt.return_value = MagicMock()
+            mock_ana.return_value = MagicMock()
+            mock_disc.return_value = MagicMock()
+
+            from agenticcre.mcp import create_all_servers
+            servers = create_all_servers()
+
+            assert len(servers) == 4
+            assert "prediction" in servers
+            assert "optimization" in servers
+            assert "analysis" in servers
+            assert "discovery" in servers
+
+
+# ---------------------------------------------------------------------------
+# Error propagation tests
+# ---------------------------------------------------------------------------
+
+class TestErrorPropagation:
+    """Tests that tool errors propagate correctly through MCP wrappers."""
+
+    @pytest.mark.asyncio
+    async def test_tool_error_propagates(self):
+        """Tool errors should propagate as exceptions, not be silently swallowed."""
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_predict.side_effect = ValueError("Invalid sequence")
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import decima_predict_mcp
+            with pytest.raises(ValueError, match="Invalid sequence"):
+                await decima_predict_mcp.handler({"sequence": "INVALID"})
+
+    @pytest.mark.asyncio
+    async def test_slurm_error_propagates(self):
+        """SLURM execution errors should propagate."""
+        with patch("agenticcre.mcp.optimization_server.execute_with_slurm", new_callable=AsyncMock) as mock_slurm:
+            mock_slurm.side_effect = RuntimeError("SLURM timeout")
+
+            from agenticcre.mcp.optimization_server import decima_optimize_mcp
+            with pytest.raises(RuntimeError, match="SLURM timeout"):
+                await decima_optimize_mcp.handler({"target_celltype": "myotome"})
