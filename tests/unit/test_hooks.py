@@ -1,0 +1,286 @@
+"""
+Unit tests for SDK hooks (reasoning capture and file logging).
+
+Tests that:
+1. ReasoningCaptureHooks creates correct ReasoningSteps
+2. MCP prefix stripping works correctly
+3. Tool categorization is accurate
+4. FileLoggingHooks writes expected files
+5. Hooks handle edge cases (missing IDs, errors)
+"""
+
+import asyncio
+import json
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from agenticcre.hooks import (
+    FileLoggingHooks,
+    ReasoningCaptureHooks,
+    _categorize_tool,
+    _strip_mcp_prefix,
+)
+from agenticcre.sdk.result import TaskCategory
+
+
+class TestStripMCPPrefix:
+    """Tests for _strip_mcp_prefix()."""
+
+    def test_strips_standard_prefix(self):
+        assert _strip_mcp_prefix("mcp__prediction__decima_predict") == "decima_predict"
+        assert _strip_mcp_prefix("mcp__optimization__decima_optimize") == "decima_optimize"
+        assert _strip_mcp_prefix("mcp__analysis__jaspar_scan") == "jaspar_scan"
+        assert _strip_mcp_prefix("mcp__discovery__de_analysis") == "de_analysis"
+
+    def test_leaves_non_mcp_names(self):
+        assert _strip_mcp_prefix("decima_predict") == "decima_predict"
+        assert _strip_mcp_prefix("Read") == "Read"
+        assert _strip_mcp_prefix("Task") == "Task"
+
+    def test_handles_empty_string(self):
+        assert _strip_mcp_prefix("") == ""
+
+    def test_handles_single_prefix(self):
+        assert _strip_mcp_prefix("mcp__only") == "mcp__only"
+
+
+class TestCategorizeTool:
+    """Tests for _categorize_tool()."""
+
+    def test_optimization_tools(self):
+        assert _categorize_tool("mcp__optimization__decima_optimize") == TaskCategory.DESIGN
+        assert _categorize_tool("mcp__optimization__similarity_optimize") == TaskCategory.DESIGN
+        assert _categorize_tool("mcp__optimization__ledidi_edit") == TaskCategory.DESIGN
+
+    def test_prediction_tools(self):
+        assert _categorize_tool("mcp__prediction__decima_predict") == TaskCategory.VALIDATION
+        assert _categorize_tool("mcp__prediction__coda_predict") == TaskCategory.VALIDATION
+
+    def test_analysis_tools(self):
+        assert _categorize_tool("mcp__analysis__jaspar_scan") == TaskCategory.ANALYSIS
+        assert _categorize_tool("mcp__analysis__polygraph_score") == TaskCategory.ANALYSIS
+
+    def test_discovery_tools(self):
+        assert _categorize_tool("mcp__discovery__de_analysis") == TaskCategory.DISCOVERY
+        assert _categorize_tool("mcp__discovery__extract_promoters") == TaskCategory.DISCOVERY
+
+    def test_lookup_tools(self):
+        assert _categorize_tool("mcp__prediction__decima_list_celltypes") == TaskCategory.EXPLORATION
+        assert _categorize_tool("mcp__prediction__decima_filter_tasks") == TaskCategory.EXPLORATION
+
+    def test_unknown_tools(self):
+        assert _categorize_tool("unknown_tool") == TaskCategory.EXPLORATION
+
+
+class TestReasoningCaptureHooks:
+    """Tests for ReasoningCaptureHooks."""
+
+    @pytest.fixture
+    def hooks(self):
+        return ReasoningCaptureHooks(session_id="test-session", goal="Test goal")
+
+    @pytest.mark.asyncio
+    async def test_pre_tool_use_creates_step(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__prediction__decima_predict", "tool_input": {"sequence": "ATCG"}},
+            "tool-1",
+            {},
+        )
+
+        trace = hooks.get_trace()
+        assert len(trace.steps) == 1
+        step = trace.steps[0]
+        assert step.chosen_tool == "decima_predict"
+        assert step.risk_tier == "MEDIUM"
+        assert step.outcome == "pending"
+        assert step.step_number == 1
+
+    @pytest.mark.asyncio
+    async def test_post_tool_use_updates_step(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__prediction__decima_predict"},
+            "tool-1",
+            {},
+        )
+        await hooks.post_tool_use(
+            {"tool_name": "mcp__prediction__decima_predict", "is_error": False, "tool_result": "OK"},
+            "tool-1",
+            {},
+        )
+
+        step = hooks.trace.steps[0]
+        assert step.outcome == "success"
+
+    @pytest.mark.asyncio
+    async def test_post_tool_use_failure(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__optimization__decima_optimize"},
+            "tool-2",
+            {},
+        )
+        await hooks.post_tool_use(
+            {"tool_name": "mcp__optimization__decima_optimize", "is_error": True},
+            "tool-2",
+            {},
+        )
+
+        step = hooks.trace.steps[0]
+        assert step.outcome == "failure"
+
+    @pytest.mark.asyncio
+    async def test_high_risk_tool_has_high_tier(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__optimization__decima_optimize"},
+            "tool-3",
+            {},
+        )
+
+        step = hooks.trace.steps[0]
+        assert step.risk_tier == "HIGH"
+
+    @pytest.mark.asyncio
+    async def test_low_risk_tool_has_low_tier(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__prediction__decima_list_celltypes"},
+            "tool-4",
+            {},
+        )
+
+        step = hooks.trace.steps[0]
+        assert step.risk_tier == "LOW"
+
+    @pytest.mark.asyncio
+    async def test_multiple_steps_increment(self, hooks):
+        for i in range(3):
+            await hooks.pre_tool_use(
+                {"tool_name": f"mcp__prediction__decima_predict"},
+                f"tool-{i}",
+                {},
+            )
+
+        assert len(hooks.trace.steps) == 3
+        assert hooks.trace.steps[0].step_number == 1
+        assert hooks.trace.steps[1].step_number == 2
+        assert hooks.trace.steps[2].step_number == 3
+
+    @pytest.mark.asyncio
+    async def test_subagent_start_records_delegation(self, hooks):
+        await hooks.on_subagent_start(
+            {"description": "design-specialist"},
+            "agent-1",
+            {},
+        )
+
+        delegations = hooks.trace.metadata.get("delegations", [])
+        assert len(delegations) == 1
+        assert delegations[0]["agent"] == "design-specialist"
+
+    @pytest.mark.asyncio
+    async def test_subagent_stop_records_completion(self, hooks):
+        await hooks.on_subagent_start(
+            {"description": "design-specialist"},
+            "agent-1",
+            {},
+        )
+        await hooks.on_subagent_stop(
+            {},
+            "agent-1",
+            {},
+        )
+
+        delegations = hooks.trace.metadata.get("delegations", [])
+        assert "completed_at" in delegations[0]
+
+    @pytest.mark.asyncio
+    async def test_post_with_missing_pre(self, hooks):
+        """Post without matching pre should not crash."""
+        result = await hooks.post_tool_use(
+            {"tool_name": "unknown", "is_error": False},
+            "nonexistent-id",
+            {},
+        )
+        assert result == {}
+
+
+class TestFileLoggingHooks:
+    """Tests for FileLoggingHooks."""
+
+    @pytest.fixture
+    def log_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            yield d
+
+    @pytest.fixture
+    def hooks(self, log_dir):
+        h = FileLoggingHooks(log_dir=log_dir, session_id="test", goal="Test")
+        h.start_session("test", "Test goal", "claude-sonnet-4-5")
+        return h
+
+    def test_start_session_creates_directory(self, hooks, log_dir):
+        assert hooks.session_dir is not None
+        assert hooks.session_dir.exists()
+
+    def test_start_session_creates_metadata(self, hooks):
+        metadata_file = hooks.session_dir / "metadata.json"
+        assert metadata_file.exists()
+        with open(metadata_file) as f:
+            data = json.load(f)
+        assert data["goal"] == "Test goal"
+        assert data["session_id"] == "test"
+
+    @pytest.mark.asyncio
+    async def test_pre_tool_use_logs_to_jsonl(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__prediction__decima_predict"},
+            "tool-1",
+            {},
+        )
+
+        assert hooks.tool_calls_file.exists()
+        with open(hooks.tool_calls_file) as f:
+            lines = f.readlines()
+        assert len(lines) == 1
+        record = json.loads(lines[0])
+        assert record["event"] == "tool_start"
+
+    @pytest.mark.asyncio
+    async def test_post_tool_use_logs_to_jsonl(self, hooks):
+        await hooks.pre_tool_use(
+            {"tool_name": "mcp__prediction__decima_predict"},
+            "tool-1",
+            {},
+        )
+        await hooks.post_tool_use(
+            {"tool_name": "mcp__prediction__decima_predict", "is_error": False},
+            "tool-1",
+            {},
+        )
+
+        with open(hooks.tool_calls_file) as f:
+            lines = f.readlines()
+        assert len(lines) == 2
+        assert json.loads(lines[1])["event"] == "tool_end"
+
+    def test_save_trace_creates_files(self, hooks):
+        hooks.save_trace()
+
+        assert (hooks.session_dir / "reasoning_trace.json").exists()
+        assert (hooks.session_dir / "transcript.md").exists()
+        assert (hooks.session_dir / "methods_summary.md").exists()
+
+    def test_end_session_updates_metadata(self, hooks):
+        hooks.end_session()
+
+        with open(hooks.session_dir / "metadata.json") as f:
+            data = json.load(f)
+        assert "end_time" in data
+
+    def test_disabled_logging(self):
+        """Hooks with no log_dir should not crash."""
+        h = FileLoggingHooks(log_dir=None)
+        h.start_session("test", "Test")
+        h.save_trace()
+        h.end_session()
+        # Should complete without errors

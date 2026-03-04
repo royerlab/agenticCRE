@@ -1,0 +1,395 @@
+"""
+SDK hook implementations for reasoning capture and file logging.
+
+Provides two hook classes that integrate with the Claude Agent SDK's
+hook system (PreToolUse, PostToolUse, SubagentStart, SubagentStop):
+
+- ReasoningCaptureHooks: Builds a ReasoningTrace from tool use events
+- FileLoggingHooks: Wraps ReasoningCaptureHooks + writes to disk
+
+Usage:
+    from agenticcre.hooks import FileLoggingHooks
+
+    hooks = FileLoggingHooks(log_dir="logs/")
+    # Pass hooks dict to ClaudeAgentOptions
+    options = ClaudeAgentOptions(hooks=hooks.as_sdk_hooks())
+"""
+
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
+from agenticcre.sdk.result import (
+    Confidence,
+    DesignResult,
+    ReasoningStep,
+    ReasoningTrace,
+    TaskCategory,
+)
+
+
+def _strip_mcp_prefix(tool_name: str) -> str:
+    """
+    Strip the MCP server prefix from a tool name.
+
+    Converts 'mcp__prediction__decima_predict' → 'decima_predict'.
+    Leaves non-MCP names unchanged.
+    """
+    if tool_name.startswith("mcp__"):
+        parts = tool_name.split("__", 2)
+        if len(parts) == 3:
+            return parts[2]
+    return tool_name
+
+
+def _categorize_tool(tool_name: str) -> TaskCategory:
+    """Infer task category from tool name."""
+    name = _strip_mcp_prefix(tool_name)
+
+    optimization_tools = {
+        "decima_optimize", "similarity_optimize", "multi_init_optimize",
+        "coda_optimize", "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
+    }
+    prediction_tools = {
+        "decima_predict", "coda_predict",
+    }
+    analysis_tools = {
+        "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
+        "tfmodisco_discover", "interpret_tfmodisco_results",
+        "validate_motifs", "get_known_markers", "compare_to_literature",
+        "polygraph_score", "compare_naturalness",
+        "motif_scan", "motif_interpret",
+    }
+    discovery_tools = {
+        "atlas_search", "atlas_info", "atlas_check_local", "atlas_download",
+        "list_available_species", "atac_check_availability", "atac_peaks_near_tss",
+        "refine_promoter_boundaries", "de_analysis", "list_available_celltypes",
+        "extract_promoters", "get_tss_coordinates",
+    }
+    lookup_tools = {
+        "decima_list_celltypes", "decima_filter_tasks", "coda_list_celltypes",
+        "get_similarity_weights", "compare_candidates", "rank_candidates",
+    }
+
+    if name in optimization_tools:
+        return TaskCategory.DESIGN
+    elif name in prediction_tools:
+        return TaskCategory.VALIDATION
+    elif name in analysis_tools:
+        return TaskCategory.ANALYSIS
+    elif name in discovery_tools:
+        return TaskCategory.DISCOVERY
+    elif name in lookup_tools:
+        return TaskCategory.EXPLORATION
+    else:
+        return TaskCategory.EXPLORATION
+
+
+class ReasoningCaptureHooks:
+    """
+    Captures reasoning information from SDK hook events into a ReasoningTrace.
+
+    Implements SDK hook callbacks for PreToolUse, PostToolUse, SubagentStart,
+    and SubagentStop events. Each tool use creates a ReasoningStep with
+    risk tier, timing, and outcome information.
+    """
+
+    def __init__(self, session_id: str = "", goal: str = ""):
+        self._trace = ReasoningTrace(session_id=session_id, goal=goal)
+        self._step_counter = 0
+        self._pending_steps: Dict[str, ReasoningStep] = {}  # tool_use_id → step
+        self._start_times: Dict[str, float] = {}  # tool_use_id → time
+
+    @property
+    def trace(self) -> ReasoningTrace:
+        """Get the current reasoning trace."""
+        return self._trace
+
+    def get_trace(self) -> ReasoningTrace:
+        """Get the current reasoning trace (alias)."""
+        return self._trace
+
+    async def pre_tool_use(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        SDK hook: called before a tool is executed.
+
+        Creates a ReasoningStep with risk tier and records start time.
+        """
+        tool_name = input_data.get("tool_name", "unknown")
+        tool_input = input_data.get("tool_input", {})
+        bare_name = _strip_mcp_prefix(tool_name)
+        risk_tier = TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM")
+
+        self._step_counter += 1
+        step = ReasoningStep(
+            step_number=self._step_counter,
+            task_category=_categorize_tool(tool_name),
+            specific_goal=f"Call {bare_name}",
+            chosen_tool=bare_name,
+            tool_rationale=f"Tool call via SDK (risk: {risk_tier})",
+            risk_tier=risk_tier,
+            outcome="pending",
+        )
+
+        uid = tool_use_id or str(self._step_counter)
+        self._pending_steps[uid] = step
+        self._start_times[uid] = time.monotonic()
+
+        self._trace.add_step(step)
+
+        # Return empty dict — no modifications to the tool call
+        return {}
+
+    async def post_tool_use(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        SDK hook: called after a tool finishes.
+
+        Updates the ReasoningStep with outcome and duration.
+        """
+        uid = tool_use_id or ""
+        step = self._pending_steps.pop(uid, None)
+        start_time = self._start_times.pop(uid, None)
+
+        if step is not None:
+            is_error = input_data.get("is_error", False)
+            step.outcome = "failure" if is_error else "success"
+
+            # Extract brief outcome details
+            tool_result = input_data.get("tool_result", "")
+            if isinstance(tool_result, str) and len(tool_result) > 200:
+                step.outcome_details = tool_result[:200] + "..."
+            elif isinstance(tool_result, str):
+                step.outcome_details = tool_result
+
+            if start_time is not None:
+                duration_s = time.monotonic() - start_time
+                step.outcome_details = (
+                    f"[{duration_s:.1f}s] {step.outcome_details}"
+                )
+
+        return {}
+
+    async def on_subagent_start(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """SDK hook: called when a subagent Task is started."""
+        agent_name = input_data.get("description", "unknown")
+        self._trace.metadata.setdefault("delegations", []).append({
+            "agent": agent_name,
+            "tool_use_id": tool_use_id,
+            "started_at": datetime.now().isoformat(),
+        })
+        return {}
+
+    async def on_subagent_stop(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """SDK hook: called when a subagent Task completes."""
+        delegations = self._trace.metadata.get("delegations", [])
+        for d in delegations:
+            if d.get("tool_use_id") == tool_use_id and "completed_at" not in d:
+                d["completed_at"] = datetime.now().isoformat()
+                break
+        return {}
+
+    def as_sdk_hooks(self) -> Dict[str, list]:
+        """
+        Convert to SDK hooks dict format for ClaudeAgentOptions.
+
+        Returns:
+            Dict mapping HookEvent strings to lists of HookMatcher-like dicts
+        """
+        from claude_agent_sdk import HookMatcher
+
+        return {
+            "PreToolUse": [HookMatcher(hooks=[self.pre_tool_use])],
+            "PostToolUse": [HookMatcher(hooks=[self.post_tool_use])],
+            "SubagentStart": [HookMatcher(hooks=[self.on_subagent_start])],
+            "SubagentStop": [HookMatcher(hooks=[self.on_subagent_stop])],
+        }
+
+
+class FileLoggingHooks:
+    """
+    File-based logging hooks that wrap ReasoningCaptureHooks.
+
+    Creates a session directory with structured log files:
+    - metadata.json: Session metadata
+    - tool_calls.jsonl: Streaming tool call log
+    - reasoning_trace.json: Complete reasoning trace
+    - transcript.md: Human-readable transcript
+    - methods_summary.md: Publication-ready methods section
+    """
+
+    def __init__(
+        self,
+        log_dir: Optional[str] = None,
+        session_id: str = "",
+        goal: str = "",
+    ):
+        self.log_dir = Path(log_dir) if log_dir else None
+        self.session_dir: Optional[Path] = None
+        self.tool_calls_file: Optional[Path] = None
+
+        # Delegate reasoning capture
+        self._reasoning = ReasoningCaptureHooks(session_id=session_id, goal=goal)
+
+    @property
+    def trace(self) -> ReasoningTrace:
+        return self._reasoning.trace
+
+    def get_trace(self) -> ReasoningTrace:
+        return self._reasoning.get_trace()
+
+    def start_session(self, session_id: str, goal: str, model: Optional[str] = None):
+        """Initialize session directory and metadata."""
+        self._reasoning._trace.session_id = session_id
+        self._reasoning._trace.goal = goal
+
+        if not self.log_dir:
+            return
+
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.session_dir = self.log_dir / f"session_{timestamp}_{session_id}"
+        self.session_dir.mkdir(parents=True, exist_ok=True)
+        self.tool_calls_file = self.session_dir / "tool_calls.jsonl"
+
+        metadata = {
+            "session_id": session_id,
+            "goal": goal,
+            "model": model,
+            "start_time": datetime.now().isoformat(),
+        }
+        with open(self.session_dir / "metadata.json", "w") as f:
+            json.dump(metadata, f, indent=2)
+
+    async def pre_tool_use(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Delegate to reasoning capture, then log."""
+        result = await self._reasoning.pre_tool_use(input_data, tool_use_id, context)
+
+        # Stream tool call start to JSONL
+        if self.tool_calls_file:
+            record = {
+                "event": "tool_start",
+                "timestamp": datetime.now().isoformat(),
+                "tool_name": input_data.get("tool_name", "unknown"),
+                "tool_use_id": tool_use_id,
+            }
+            with open(self.tool_calls_file, "a") as f:
+                f.write(json.dumps(record) + "\n")
+
+        return result
+
+    async def post_tool_use(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Delegate to reasoning capture, then log."""
+        result = await self._reasoning.post_tool_use(input_data, tool_use_id, context)
+
+        # Stream tool call result to JSONL
+        if self.tool_calls_file:
+            record = {
+                "event": "tool_end",
+                "timestamp": datetime.now().isoformat(),
+                "tool_name": input_data.get("tool_name", "unknown"),
+                "tool_use_id": tool_use_id,
+                "is_error": input_data.get("is_error", False),
+            }
+            with open(self.tool_calls_file, "a") as f:
+                f.write(json.dumps(record) + "\n")
+
+        return result
+
+    async def on_subagent_start(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return await self._reasoning.on_subagent_start(input_data, tool_use_id, context)
+
+    async def on_subagent_stop(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return await self._reasoning.on_subagent_stop(input_data, tool_use_id, context)
+
+    def save_trace(self):
+        """Save reasoning trace and summaries to session directory."""
+        if not self.session_dir:
+            return
+
+        trace = self._reasoning.trace
+        trace.complete()
+
+        trace.save(self.session_dir / "reasoning_trace.json")
+
+        with open(self.session_dir / "transcript.md", "w") as f:
+            f.write(trace.to_transcript_markdown())
+
+        with open(self.session_dir / "methods_summary.md", "w") as f:
+            f.write("# Methods Summary\n\n")
+            f.write(trace.generate_methods_summary())
+
+    def end_session(self, result: Optional[DesignResult] = None):
+        """End the logging session and save all files."""
+        self.save_trace()
+
+        if not self.session_dir:
+            return
+
+        # Update metadata
+        metadata_file = self.session_dir / "metadata.json"
+        if metadata_file.exists():
+            with open(metadata_file) as f:
+                metadata = json.load(f)
+            metadata["end_time"] = datetime.now().isoformat()
+            if result:
+                metadata["status"] = result.status
+            with open(metadata_file, "w") as f:
+                json.dump(metadata, f, indent=2)
+
+        # Save result summary
+        if result:
+            with open(self.session_dir / "result_summary.txt", "w") as f:
+                f.write(result.summary())
+
+    def as_sdk_hooks(self) -> Dict[str, list]:
+        """Convert to SDK hooks dict format for ClaudeAgentOptions."""
+        from claude_agent_sdk import HookMatcher
+
+        return {
+            "PreToolUse": [HookMatcher(hooks=[self.pre_tool_use])],
+            "PostToolUse": [HookMatcher(hooks=[self.post_tool_use])],
+            "SubagentStart": [HookMatcher(hooks=[self.on_subagent_start])],
+            "SubagentStop": [HookMatcher(hooks=[self.on_subagent_stop])],
+        }
