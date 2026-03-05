@@ -284,3 +284,118 @@ def explore_target(target: GeneTarget) -> ExplorationResult:
         marker_genes=markers,
         summary=summary,
     )
+
+
+# ---------------------------------------------------------------------------
+# Seed generation
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Seed:
+    """A named seed sequence for optimization."""
+
+    name: str                       # e.g. "endogenous_tbxta", "marker_noto", "random_0"
+    sequence: str                   # DNA sequence (typically 200bp)
+    source: str                     # "endogenous" | "marker_promoter" | "random"
+    gene: Optional[str] = None      # source gene name (if from a promoter)
+
+
+def _make_random_seed(length: int, index: int, rng: np.random.RandomState) -> Seed:
+    """Generate a single random DNA seed."""
+    seq = "".join(rng.choice(list("ACGT"), size=length))
+    return Seed(name=f"random_{index}", sequence=seq, source="random")
+
+
+def generate_seeds(
+    target: GeneTarget,
+    strategy: str = "marker_promoters",
+    n_markers: int = 5,
+    n_random: int = 1,
+    random_seed: int = 42,
+) -> List[Seed]:
+    """
+    Generate seed sequences for optimization.
+
+    Strategies:
+        "endogenous"      — target gene's own promoter only
+        "marker_promoters" — endogenous + top N co-marker promoters + random controls
+        "random"           — only random sequences
+
+    Args:
+        target: GeneTarget with gene_name, upstream, downstream, species.
+        strategy: Seed generation strategy.
+        n_markers: Number of marker-gene promoters (for "marker_promoters").
+        n_random: Number of random seeds to append.
+        random_seed: RNG seed for reproducibility.
+
+    Returns:
+        List of Seed objects, ready to pass to decima_optimize().
+    """
+    # Validate strategy early (before any I/O)
+    valid_strategies = ("endogenous", "marker_promoters", "random", "atac_peaks")
+    if strategy not in valid_strategies:
+        raise ValueError(f"Unknown strategy: {strategy!r}. "
+                         f"Choose from: {valid_strategies}")
+
+    if strategy == "atac_peaks":
+        raise NotImplementedError(
+            "scATAC-seq peak lookup is not yet implemented. "
+            "See docs/design/gene-initialize/seed-strategy-design.md"
+        )
+
+    rng = np.random.RandomState(random_seed)
+    seq_len = target.upstream + target.downstream
+
+    if strategy == "random":
+        return [_make_random_seed(seq_len, i, rng) for i in range(n_random)]
+
+    # --- Endogenous seed (shared by "endogenous" and "marker_promoters") ---
+    promoter = _extract_sequence(
+        target.gene_name, target.upstream, target.downstream, target.species,
+    )
+    seeds: List[Seed] = [
+        Seed(
+            name=f"endogenous_{target.gene_name}",
+            sequence=promoter["sequence"],
+            source="endogenous",
+            gene=target.gene_name,
+        )
+    ]
+
+    if strategy == "endogenous":
+        return seeds
+
+    # strategy == "marker_promoters"
+    celltype = _resolve_gene_info(target)
+    markers = get_marker_genes(celltype)
+
+    # Remove the target gene itself to avoid duplication
+    gene_lower = target.gene_name.lower()
+    markers = [m for m in markers if m.lower() != gene_lower]
+    markers = markers[:n_markers]
+
+    if markers:
+        from agenticcre.sdk.tools.promoter_tools import extract_promoters
+
+        result = extract_promoters(
+            genes=markers,
+            species=target.species,
+            upstream=target.upstream,
+            downstream=target.downstream,
+        )
+        if "error" not in result:
+            for p in result["promoters"]:
+                seeds.append(
+                    Seed(
+                        name=f"marker_{p['gene']}",
+                        sequence=p["sequence"],
+                        source="marker_promoter",
+                        gene=p["gene"],
+                    )
+                )
+
+    # Append random controls
+    for i in range(n_random):
+        seeds.append(_make_random_seed(seq_len, i, rng))
+
+    return seeds
