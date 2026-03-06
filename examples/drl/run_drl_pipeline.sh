@@ -38,7 +38,8 @@ module load data.science 2>/dev/null || true
 conda activate gReLu
 
 # --- Paths ---
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# SLURM_SUBMIT_DIR is the directory where sbatch was called
+SCRIPT_DIR="${SLURM_SUBMIT_DIR}"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 cd "${SCRIPT_DIR}"
