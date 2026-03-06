@@ -1,0 +1,47 @@
+"""
+Construct registry for fluorescent proteins, insertion sites, and UTR sequences.
+
+Provides a central registry replacing hardcoded EBFP sequences and insertion
+coordinates scattered across scripts.
+
+Usage:
+    from agenticcre.construct import build_construct, get_fp_sequence, list_fps
+
+    # Simple cargo lookup
+    cargo = get_fp_sequence("EBFP")
+
+    # Full construct
+    construct = build_construct(fp_name="eGFP", insertion_site="pIGLET14a", include_utr=True)
+    construct.cargo_sequence  # eGFP + SV40 polyA
+    construct.tss_location    # ("14", 32826253)
+"""
+
+from agenticcre.construct.registry import (
+    Construct,
+    ConstructRegistry,
+    FluorescentProtein,
+    InsertionSite,
+    UTRSequence,
+    build_construct,
+    get_fp,
+    get_fp_sequence,
+    get_insertion_site,
+    list_fps,
+    list_insertion_sites,
+    reset_registry,
+)
+
+__all__ = [
+    "Construct",
+    "ConstructRegistry",
+    "FluorescentProtein",
+    "InsertionSite",
+    "UTRSequence",
+    "build_construct",
+    "get_fp",
+    "get_fp_sequence",
+    "get_insertion_site",
+    "list_fps",
+    "list_insertion_sites",
+    "reset_registry",
+]
