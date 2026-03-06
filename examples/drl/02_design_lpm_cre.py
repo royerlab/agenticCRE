@@ -82,10 +82,16 @@ baseline = explore_target(target)
 # %% [markdown]
 # ## 2. Generate Seeds
 #
-# Using "marker_promoters" strategy with LPM co-markers:
-# hand2, tbx5a, foxf1, eomesa, foxh1 (upstream regulators from Prummel 2019)
+# Three seed sources:
+# - Endogenous drl promoter + LPM co-marker promoters (hand2, tbx5a, foxf1, eomesa, foxh1)
+# - Top tiles from the 6.35 kb specificity landscape (from `01b_tile_6kb_region.py`)
+# - Random control
 
 # %%
+import json
+from pathlib import Path
+from agenticcre.utils.explore import Seed
+
 seeds = generate_seeds(
     target,
     strategy="marker_promoters",
@@ -93,7 +99,24 @@ seeds = generate_seeds(
     n_random=N_RANDOM,
 )
 
-print(f"Generated {len(seeds)} seeds:\n")
+# Load top tiles from 01b (if available)
+tile_seeds_path = Path("top_tile_seeds.json")
+if tile_seeds_path.exists():
+    with open(tile_seeds_path) as f:
+        tile_data = json.load(f)
+    for td in tile_data:
+        seeds.append(Seed(
+            name=td["name"],
+            sequence=td["sequence"],
+            source="tile_6kb",
+            gene=None,
+        ))
+    print(f"Loaded {len(tile_data)} tile seeds from {tile_seeds_path}")
+else:
+    print(f"Note: {tile_seeds_path} not found — run 01b_tile_6kb_region.py first "
+          "to add tile seeds. Continuing with marker + random seeds only.")
+
+print(f"\nTotal seeds: {len(seeds)}\n")
 for s in seeds:
     gene_str = f" ({s.gene})" if s.gene else ""
     print(f"  {s.name:25s}  source={s.source:18s}{gene_str}")

@@ -13,8 +13,12 @@ from agenticcre.utils.explore import (
     ExplorationResult,
     GeneTarget,
     Seed,
+    TileResult,
+    TilingResult,
     explore_target,
     generate_seeds,
+    tile_and_score,
+    tile_sequence,
 )
 from agenticcre.utils.gene_lookup import lookup_target_celltype
 
@@ -31,8 +35,12 @@ __all__ = [
     "GeneTarget",
     "ExplorationResult",
     "Seed",
+    "TileResult",
+    "TilingResult",
     "explore_target",
     "generate_seeds",
+    "tile_and_score",
+    "tile_sequence",
     "lookup_target_celltype",
     "plot_activity_profile",
 ]
