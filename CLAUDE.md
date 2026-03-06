@@ -13,6 +13,9 @@ AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using C
 
 ```
 src/agenticcre/
+├── construct/
+│   ├── __init__.py        # Public API: build_construct, get_fp_sequence, etc.
+│   └── registry.py        # ConstructRegistry, dataclasses, FASTA parsing
 ├── sdk/
 │   ├── client.py          # AgenticCREClient - main entry point
 │   ├── result.py          # DesignResult, ReasoningStep, ReasoningTrace
@@ -57,6 +60,42 @@ export CODA_ARTIFACT_PATH="/hpc/scratch/group.data.science/yang-joon.kim/coda/ma
 export CODA_CACHE_DIR="/hpc/scratch/group.data.science/yang-joon.kim/coda/"
 export BODA_PATH="/path/to/boda2"  # Optional: path to boda2 repository if not installed
 ```
+
+## Construct Registry (Fluorescent Proteins & Insertion Sites)
+
+Central registry replacing hardcoded EBFP sequences and insertion site coordinates. Sequences stored in FASTA files, metadata in YAML.
+
+**Available Fluorescent Proteins (11):**
+EBFP, GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato, iRFP670
+
+**Insertion Sites:**
+| Name | Location | Description |
+|------|----------|-------------|
+| `MHB_default` | chr4:29480218 | Default MHB locus (original Decima optimization) |
+| `pIGLET14a` | chr14:32826253 | Safe harbor attP site |
+| `pIGLET24b` | chr24:26386749 | Safe harbor attP site |
+
+**Usage:**
+```python
+from agenticcre.construct import build_construct, get_fp_sequence, list_fps
+
+# Simple cargo lookup (replaces hardcoded EBFP_seq constants)
+cargo = get_fp_sequence("EBFP")  # 717bp string
+
+# Full construct with UTR at pIGLET site
+construct = build_construct(fp_name="eGFP", insertion_site="pIGLET14a", include_utr=True)
+construct.cargo_sequence  # eGFP + SV40 polyA (852bp)
+construct.tss_location    # ("14", 32826253)
+
+# In SDK tools — fp_name replaces cargo_seq
+result = decima_optimize(target_celltype="MHB", fp_name="EBFP", insertion_site="pIGLET14a")
+result = decima_predict(sequence, fp_name="mCherry")
+```
+
+**Data files:**
+- `data/fluorescent_proteins.fa` — 11 FP sequences (source: lab ref + EBFP from codebase)
+- `data/utr_sequences.fa` — SV40 polyA signal (135bp)
+- `configs/constructs.yaml` — Metadata, insertion sites, defaults
 
 ## Running Tests
 
@@ -182,6 +221,11 @@ See `configs/hpc_models.yaml` for available HPC models.
 | `tests/test_llm_backends.py` | Tests for LLM backend abstraction |
 | `tests/test_llm_config.py` | Tests for LLM configuration |
 | `docs/design/LLM_BACKEND_ABSTRACTION.md` | Design doc for multi-provider support |
+| `src/agenticcre/construct/registry.py` | Construct registry: FP sequences, insertion sites, UTRs |
+| `configs/constructs.yaml` | Construct metadata: FP properties, insertion site coords |
+| `data/fluorescent_proteins.fa` | 11 fluorescent protein DNA sequences |
+| `data/utr_sequences.fa` | SV40 polyA UTR sequence (135bp) |
+| `tests/unit/test_construct_registry.py` | Unit tests for construct registry |
 
 ### Development Notes
 
