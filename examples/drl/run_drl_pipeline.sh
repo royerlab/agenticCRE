@@ -57,7 +57,7 @@ echo "[Step 1b] Tiling 6.35 kb drl region"
 echo "Started: $(date)"
 echo "============================================"
 
-jupytext --to notebook --execute 01b_tile_6kb_region.py -o 01b_tile_6kb_region.ipynb
+python -m jupytext --to notebook --set-kernel python3 --execute 01b_tile_6kb_region.py -o 01b_tile_6kb_region.ipynb
 
 echo ""
 echo "[Step 1b] Done: $(date)"
@@ -71,7 +71,7 @@ echo "[Step 2] Multi-seed optimization"
 echo "Started: $(date)"
 echo "============================================"
 
-jupytext --to notebook --execute 02_design_lpm_cre.py -o 02_design_lpm_cre.ipynb
+python -m jupytext --to notebook --set-kernel python3 --execute 02_design_lpm_cre.py -o 02_design_lpm_cre.ipynb
 
 echo ""
 echo "[Step 2] Done: $(date)"
@@ -85,7 +85,7 @@ echo "[Step 3] Motif analysis"
 echo "Started: $(date)"
 echo "============================================"
 
-jupytext --to notebook --execute 03_motif_analysis.py -o 03_motif_analysis.ipynb
+python -m jupytext --to notebook --set-kernel python3 --execute 03_motif_analysis.py -o 03_motif_analysis.ipynb
 
 echo ""
 echo "[Step 3] Done: $(date)"
