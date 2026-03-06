@@ -107,6 +107,25 @@ class ZebrafishDecimaTools:
         self.task_df = None
         self.full_sequence = None
 
+    @classmethod
+    def from_construct(cls, construct, checkpoint_dir: str, **kwargs):
+        """
+        Create a ZebrafishDecimaTools instance from a Construct object.
+
+        Args:
+            construct: A Construct object from agenticcre.construct
+            checkpoint_dir: Path to Decima checkpoint directory
+            **kwargs: Additional keyword arguments passed to __init__
+
+        Returns:
+            ZebrafishDecimaTools instance configured for the construct's insertion site
+        """
+        return cls(
+            checkpoint_dir=checkpoint_dir,
+            tss_location=construct.tss_location,
+            **kwargs,
+        )
+
     def _load_model(self):
         """Lazy load the zebrafish Decima model from checkpoint."""
         if self.model is None:
