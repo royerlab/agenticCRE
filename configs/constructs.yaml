@@ -1,0 +1,72 @@
+fluorescent_proteins:
+  fasta_file: "data/fluorescent_proteins.fa"
+  entries:
+    EBFP:
+      full_name: "Enhanced Blue Fluorescent Protein"
+      excitation_nm: 383
+      emission_nm: 448
+    GFP:
+      full_name: "Green Fluorescent Protein (wild-type)"
+      excitation_nm: 395
+      emission_nm: 509
+    eGFP:
+      full_name: "Enhanced Green Fluorescent Protein"
+      excitation_nm: 488
+      emission_nm: 507
+    sfGFP:
+      full_name: "Superfolder GFP"
+      excitation_nm: 485
+      emission_nm: 510
+    mStayGold:
+      full_name: "mStayGold Fluorescent Protein"
+      excitation_nm: 496
+      emission_nm: 519
+    mNeonGreen:
+      full_name: "mNeonGreen Fluorescent Protein"
+      excitation_nm: 506
+      emission_nm: 517
+    mCherry:
+      full_name: "mCherry Red Fluorescent Protein"
+      excitation_nm: 587
+      emission_nm: 610
+    mKate2:
+      full_name: "mKate2 Far-Red Fluorescent Protein"
+      excitation_nm: 588
+      emission_nm: 633
+    mScarlet3:
+      full_name: "mScarlet3 Red Fluorescent Protein"
+      excitation_nm: 569
+      emission_nm: 593
+    tdTomato:
+      full_name: "tdTomato (tandem dimer)"
+      excitation_nm: 554
+      emission_nm: 581
+    iRFP670:
+      full_name: "iRFP670 Near-Infrared Fluorescent Protein"
+      excitation_nm: 643
+      emission_nm: 670
+
+utr_sequences:
+  fasta_file: "data/utr_sequences.fa"
+  entries:
+    SV40_polyA:
+      full_name: "SV40 Late Polyadenylation Signal (135bp)"
+
+insertion_sites:
+  MHB_default:
+    chromosome: "4"
+    position: 29480218
+    description: "Default MHB locus used in original Decima optimization"
+  pIGLET14a:
+    chromosome: "14"
+    position: 32826253
+    description: "Safe harbor attP site (doi:10.1126/sciadv.adn6603)"
+  pIGLET24b:
+    chromosome: "24"
+    position: 26386749
+    description: "Safe harbor attP site (doi:10.1126/sciadv.adn6603)"
+
+defaults:
+  fluorescent_protein: "EBFP"
+  insertion_site: "MHB_default"
+  include_utr: false
