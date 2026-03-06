@@ -51,7 +51,7 @@ sys.path.insert(0, "../../src")
 from agenticcre.utils.explore import tile_and_score, tile_sequence, TilingResult
 
 # -- Config --
-FASTA_PATH = "../../prediction/input_data/tbxta_elavl3_drl_promotors.fasta"
+FASTA_PATH = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/prediction/input_data/tbxta_elavl3_drl_promotors.fasta"
 SEQUENCE_HEADER = "-6.3drl_promotor"
 TARGET_CELLTYPE = "lateral_plate_mesoderm"
 TIMEPOINT = "16hpf"
