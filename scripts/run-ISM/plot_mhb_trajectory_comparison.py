@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Plot ISM trajectory comparisons for MHB enhancer design across 4 objective functions.
+Plot ISM trajectory comparisons for MHB enhancer design across 7 objective functions.
 
 Generates two figures:
-1. 2x2 comparison of all 4 objectives (target, background, gap, ratio)
+1. 2x2 comparison of all objectives (target, background, gap, ratio)
 2. Focused view of hybrid ratio trajectory showing phase transition and oscillation
 """
 
@@ -22,6 +22,8 @@ SIMILARITY_PATH = os.path.join(BASE_DIR, "results/mhb_similarity_weighted/trajec
 MINGAP_PATH = os.path.join(BASE_DIR, "results/mhb_min_gap/trajectory.csv")
 HYBRID_PATH = os.path.join(BASE_DIR, "results/mhb_hybrid_ratio/trajectory.csv")
 TWOPHASE_PATH = os.path.join(BASE_DIR, "results/mhb_two_phase/trajectory.csv")
+BENT_MINGAP_PATH = os.path.join(BASE_DIR, "results/mhb_bent_min_gap/trajectory.csv")
+LOGGAP_PATH = os.path.join(BASE_DIR, "results/mhb_log_gap/trajectory.csv")
 
 OUT_COMPARISON = os.path.join(BASE_DIR, "results/mhb_trajectory_comparison.png")
 OUT_HYBRID = os.path.join(BASE_DIR, "results/mhb_hybrid_ratio_trajectory.png")
@@ -44,6 +46,8 @@ def main():
     mingap = load_trajectory(MINGAP_PATH, "Min-gap")
     hybrid = load_trajectory(HYBRID_PATH, "Hybrid ratio")
     twophase = load_trajectory(TWOPHASE_PATH, "Two-phase")
+    bent_mingap = load_trajectory(BENT_MINGAP_PATH, "Bent min-gap (CODA)")
+    loggap = load_trajectory(LOGGAP_PATH, "Log-gap")
 
     trajectories = [
         ("Simple baseline", simple, "black", "-"),
@@ -51,6 +55,8 @@ def main():
         ("Min-gap (Schema 3)", mingap, "#d62728", ":"),
         ("Hybrid ratio (Schema 5)", hybrid, "#2ca02c", "-."),
         ("Two-phase (simple\u2192ratio)", twophase, "#ff7f0e", "-"),
+        ("Bent min-gap (CODA)", bent_mingap, "#9467bd", "-"),
+        ("Log-gap", loggap, "#8c564b", "--"),
     ]
 
     # ── Style ───────────────────────────────────────────────────────────────
@@ -113,9 +119,9 @@ def main():
 
     # Shared legend
     handles, labels_leg = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels_leg, loc="lower center", ncol=3, fontsize=10,
+    fig.legend(handles, labels_leg, loc="lower center", ncol=4, fontsize=9,
                frameon=True, fancybox=True, shadow=False,
-               bbox_to_anchor=(0.5, -0.04))
+               bbox_to_anchor=(0.5, -0.06))
 
     fig.tight_layout(rect=[0, 0.04, 1, 0.96])
     fig.savefig(OUT_COMPARISON, dpi=200, bbox_inches="tight", facecolor="white")
@@ -176,7 +182,7 @@ def main():
 
     # ── Figure 3: Target vs Background overlay ─────────────────────────────
     # Single panel: solid = target, dotted = background, 4 colors
-    fig3, ax3 = plt.subplots(1, 1, figsize=(10, 6))
+    fig3, ax3 = plt.subplots(1, 1, figsize=(12, 7))
     ax3.set_title("MHB Enhancer Design: Target vs Background Activity",
                   fontsize=14, fontweight="bold")
 
@@ -185,6 +191,9 @@ def main():
         "Similarity-weighted": "#1f77b4",
         "Min-gap (Schema 3)": "#d62728",
         "Hybrid ratio (Schema 5)": "#2ca02c",
+        "Two-phase (simple\u2192ratio)": "#ff7f0e",
+        "Bent min-gap (CODA)": "#9467bd",
+        "Log-gap": "#8c564b",
     }
 
     for label, df, color, _ in trajectories:
@@ -201,7 +210,7 @@ def main():
 
     ax3.set_xlabel("ISM Round", fontsize=12)
     ax3.set_ylabel("Predicted Activity", fontsize=12)
-    ax3.legend(fontsize=9, loc="upper left", ncol=2, frameon=True,
+    ax3.legend(fontsize=8, loc="upper left", ncol=2, frameon=True,
                fancybox=True, columnspacing=1.0)
 
     fig3.tight_layout()

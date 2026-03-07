@@ -70,6 +70,7 @@ def get_tools_instance(
     genome: str = "GRCz11",
     tss_location: Tuple[str, int] = ("4", 29480218),
     device: str = "cuda",
+    insertion_site: Optional[str] = None,
     **kwargs
 ) -> Any:
     """
@@ -79,13 +80,28 @@ def get_tools_instance(
         checkpoint_dir: Path to Decima checkpoint directory.
                        Defaults to DECIMA_CHECKPOINT_DIR env var.
         genome: Genome assembly (default: GRCz11)
-        tss_location: TSS location tuple (chrom, position)
+        tss_location: TSS location tuple (chrom, position). Ignored if
+                      insertion_site is provided.
         device: Device to use ('cuda' or 'cpu')
+        insertion_site: Optional preset insertion site name from construct
+                       registry (e.g., 'pIGLET14a'). Overrides tss_location.
 
     Returns:
         ZebrafishDecimaTools instance
     """
     global _tools_instance
+
+    # Resolve insertion site from registry if provided
+    if insertion_site is not None:
+        from agenticcre.construct import get_insertion_site
+        site = get_insertion_site(insertion_site)
+        tss_location = site.tss_location
+
+    # Invalidate singleton if tss_location changed
+    if _tools_instance is not None:
+        current_tss = (_tools_instance.chrom, _tools_instance.tss_start)
+        if current_tss != tss_location:
+            _tools_instance = None
 
     if _tools_instance is None:
         from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
@@ -121,6 +137,9 @@ def reset_tools_instance():
 def decima_predict(
     sequence: str,
     cargo_seq: str = "",
+    fp_name: Optional[str] = None,
+    insertion_site: Optional[str] = None,
+    include_utr: bool = False,
     return_full: bool = False
 ) -> Dict[str, Any]:
     """
@@ -131,7 +150,14 @@ def decima_predict(
 
     Args:
         sequence: DNA sequence (e.g., 200bp enhancer element)
-        cargo_seq: Optional cargo sequence (e.g., EBFP for validation)
+        cargo_seq: Optional raw cargo sequence (e.g., EBFP for validation).
+                  Cannot be used together with fp_name.
+        fp_name: Optional fluorescent protein name from construct registry
+                (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
+        insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
+                       Overrides the default MHB locus.
+        include_utr: Whether to append SV40 polyA UTR after the FP cargo.
+                    Only used when fp_name is provided.
         return_full: If True, include full predictions array (large!)
 
     Returns:
@@ -146,8 +172,18 @@ def decima_predict(
     Example:
         >>> result = decima_predict("ATCGATCG" * 25)
         >>> print(f"Mean activity: {result['mean']:.4f}")
+        >>> # Using construct registry
+        >>> result = decima_predict("ATCGATCG" * 25, fp_name="EBFP")
     """
-    tools = get_tools_instance()
+    # Resolve cargo from construct registry if fp_name provided
+    if fp_name is not None and cargo_seq:
+        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
+    if fp_name is not None:
+        from agenticcre.construct import build_construct
+        construct = build_construct(fp_name=fp_name, include_utr=include_utr)
+        cargo_seq = construct.cargo_sequence
+
+    tools = get_tools_instance(insertion_site=insertion_site)
     predictions = tools.predict_activity(
         element_sequence=sequence,
         cargo_seq=cargo_seq
@@ -221,6 +257,9 @@ def decima_optimize(
     element_length: int = 200,
     max_iterations: int = 100,
     cargo_seq: str = "",
+    fp_name: Optional[str] = None,
+    insertion_site: Optional[str] = None,
+    include_utr: bool = False,
     early_stopping_patience: int = 50,
     min_improvement: float = 0.001,
     verbose: bool = True,  # Enable progress output
@@ -248,7 +287,14 @@ def decima_optimize(
         element_length: Length of sequence to generate if no start_sequence
                        provided (default: 200)
         max_iterations: Maximum optimization rounds (default: 100)
-        cargo_seq: Optional cargo sequence for predictions
+        cargo_seq: Optional raw cargo sequence for predictions. Cannot be
+                  used together with fp_name.
+        fp_name: Optional fluorescent protein name from construct registry
+                (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
+        insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
+                       Overrides the default MHB locus.
+        include_utr: Whether to append SV40 polyA UTR after the FP cargo.
+                    Only used when fp_name is provided.
         early_stopping_patience: Rounds without improvement before stopping
         min_improvement: Minimum improvement threshold
         verbose: Print progress during optimization
@@ -311,7 +357,17 @@ def decima_optimize(
         ...     max_iterations=30
         ... )
     """
-    tools = get_tools_instance()
+    # Resolve cargo from construct registry if fp_name provided
+    if fp_name is not None and cargo_seq:
+        raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")
+    if fp_name is not None:
+        from agenticcre.construct import build_construct
+        construct = build_construct(fp_name=fp_name, include_utr=include_utr)
+        cargo_seq = construct.cargo_sequence
+        if verbose:
+            print(f"Using {fp_name} cargo from construct registry ({len(cargo_seq)} bp)")
+
+    tools = get_tools_instance(insertion_site=insertion_site)
 
     # Generate random sequence if not provided
     if start_sequence is None:
@@ -451,8 +507,21 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "cargo_seq": {
                     "type": "string",
-                    "description": "Optional cargo sequence (e.g., EBFP reporter) to append after the element.",
+                    "description": "Optional raw cargo sequence to append after the element. Cannot be used with fp_name.",
                     "default": ""
+                },
+                "fp_name": {
+                    "type": "string",
+                    "description": "Fluorescent protein name from construct registry (e.g., 'EBFP', 'eGFP', 'mCherry'). Alternative to cargo_seq."
+                },
+                "insertion_site": {
+                    "type": "string",
+                    "description": "Preset insertion site name (e.g., 'MHB_default', 'pIGLET14a', 'pIGLET24b'). Overrides default MHB locus."
+                },
+                "include_utr": {
+                    "type": "boolean",
+                    "description": "Whether to append SV40 polyA UTR after the FP cargo. Only used with fp_name.",
+                    "default": False
                 }
             },
             "required": ["sequence"]
@@ -519,8 +588,21 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "cargo_seq": {
                     "type": "string",
-                    "description": "Optional cargo sequence for predictions",
+                    "description": "Optional raw cargo sequence for predictions. Cannot be used with fp_name.",
                     "default": ""
+                },
+                "fp_name": {
+                    "type": "string",
+                    "description": "Fluorescent protein name from construct registry (e.g., 'EBFP', 'eGFP', 'mCherry'). Alternative to cargo_seq."
+                },
+                "insertion_site": {
+                    "type": "string",
+                    "description": "Preset insertion site name (e.g., 'MHB_default', 'pIGLET14a', 'pIGLET24b'). Overrides default MHB locus."
+                },
+                "include_utr": {
+                    "type": "boolean",
+                    "description": "Whether to append SV40 polyA UTR after the FP cargo. Only used with fp_name.",
+                    "default": False
                 },
                 "output_csv": {
                     "type": "string",

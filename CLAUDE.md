@@ -68,6 +68,42 @@ export CODA_CACHE_DIR="/hpc/scratch/group.data.science/yang-joon.kim/coda/"
 export BODA_PATH="/path/to/boda2"  # Optional: path to boda2 repository if not installed
 ```
 
+## Construct Registry (Fluorescent Proteins & Insertion Sites)
+
+Central registry replacing hardcoded EBFP sequences and insertion site coordinates. Sequences stored in FASTA files, metadata in YAML.
+
+**Available Fluorescent Proteins (11):**
+EBFP, GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato, iRFP670
+
+**Insertion Sites:**
+| Name | Location | Description |
+|------|----------|-------------|
+| `MHB_default` | chr4:29480218 | Default MHB locus (original Decima optimization) |
+| `pIGLET14a` | chr14:32826253 | Safe harbor attP site |
+| `pIGLET24b` | chr24:26386749 | Safe harbor attP site |
+
+**Usage:**
+```python
+from agenticcre.construct import build_construct, get_fp_sequence, list_fps
+
+# Simple cargo lookup (replaces hardcoded EBFP_seq constants)
+cargo = get_fp_sequence("EBFP")  # 717bp string
+
+# Full construct with UTR at pIGLET site
+construct = build_construct(fp_name="eGFP", insertion_site="pIGLET14a", include_utr=True)
+construct.cargo_sequence  # eGFP + SV40 polyA (852bp)
+construct.tss_location    # ("14", 32826253)
+
+# In SDK tools — fp_name replaces cargo_seq
+result = decima_optimize(target_celltype="MHB", fp_name="EBFP", insertion_site="pIGLET14a")
+result = decima_predict(sequence, fp_name="mCherry")
+```
+
+**Data files:**
+- `data/fluorescent_proteins.fa` — 11 FP sequences (source: lab ref + EBFP from codebase)
+- `data/utr_sequences.fa` — SV40 polyA signal (135bp)
+- `configs/constructs.yaml` — Metadata, insertion sites, defaults
+
 ## Running Tests
 
 Multi-level testing framework with mock infrastructure:
@@ -92,7 +128,20 @@ See `tests/README.md` for full documentation.
 
 ---
 
-## Current Focus (Jan 2025)
+## Current Focus (Mar 2026)
+
+### Recently Completed: Objective Function Benchmark (Mar 2026)
+
+8-way comparison of ISM objective functions for MHB @ 16hpf (25 celltypes). Key result: **log_gap is the best objective for lightsheet imaging** — only 4/24 off-targets >50% of target, stable convergence, no off-target exceeds target.
+
+**Documentation**:
+- `docs/design/MHB_objective_function_benchmark.md` - Full 8-way comparison with trajectories
+- `docs/lessons/objective-function-evaluation-protocol.md` - **MANDATORY** per-celltype analysis protocol
+- `docs/design/objective-function-lit-search.md` - Literature review (13 papers)
+
+**Objective modes in `optimize_sequence()`**: simple, similarity_weighted, min_gap, hybrid_ratio, two_phase, bent_min_gap, bent_mean_gap, bent_offtarget_gap, log_gap
+
+**Critical lesson**: Never evaluate objectives using only aggregate metrics. Always run per-celltype profile analysis — aggregate gap/ratio can be deeply misleading (see bent_mean_gap failure case).
 
 ### Recently Completed: Orchestration Improvements
 
@@ -199,9 +248,10 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 
 ### Future Work (P2)
 
-1. **Additional LLM backends** - AWS Bedrock, Azure OpenAI, Google Vertex AI
-2. **Model-specific prompt optimization** - Adapt prompts for open-source models with different capabilities
-3. **Streaming support** - Add streaming responses for long-running generation
+1. **Threshold-aware objective** - Incorporate microscope detection threshold into objective function
+2. **Temporal multi-timepoint optimization** - Optimize for specificity across developmental timepoints
+3. **Additional LLM backends** - AWS Bedrock, Azure OpenAI, Google Vertex AI
+4. **Model-specific prompt optimization** - Adapt prompts for open-source models with different capabilities
 
 ### Key Files to Know
 

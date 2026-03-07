@@ -107,6 +107,25 @@ class ZebrafishDecimaTools:
         self.task_df = None
         self.full_sequence = None
 
+    @classmethod
+    def from_construct(cls, construct, checkpoint_dir: str, **kwargs):
+        """
+        Create a ZebrafishDecimaTools instance from a Construct object.
+
+        Args:
+            construct: A Construct object from agenticcre.construct
+            checkpoint_dir: Path to Decima checkpoint directory
+            **kwargs: Additional keyword arguments passed to __init__
+
+        Returns:
+            ZebrafishDecimaTools instance configured for the construct's insertion site
+        """
+        return cls(
+            checkpoint_dir=checkpoint_dir,
+            tss_location=construct.tss_location,
+            **kwargs,
+        )
+
     def _load_model(self):
         """Lazy load the zebrafish Decima model from checkpoint."""
         if self.model is None:
@@ -328,6 +347,12 @@ class ZebrafishDecimaTools:
         ratio_epsilon: float = 0.1,
         # Two-phase parameters
         phase_switch_round: int = 50,
+        # Bent min-gap parameters (CODA-style, Gosai et al. Nature 2024)
+        bending_factor: float = 1.0,
+        target_alpha: float = 1.0,
+        # Prediction clamping (general — defaults activate only for bent_min_gap)
+        pred_clip_min: Optional[float] = None,
+        pred_clip_max: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Optimize sequence using ISM with genomic context.
@@ -370,6 +395,18 @@ class ZebrafishDecimaTools:
                            - "two_phase": Simple gap for first N rounds, then hybrid ratio
                                        Phase 1: target_mean - background_mean (build expression)
                                        Phase 2: target_mean / (weighted_bg + ε) (refine specificity)
+                           - "bent_min_gap": CODA-style bent min-gap (Gosai et al. Nature 2024)
+                                       score = α * g(target) - g(max_offtarget)
+                                       g(x) = x - factor * (exp(-x) - 1)
+                                       Asymmetrically rewards suppressing off-targets
+                           - "bent_mean_gap": Bent mean-gap (bending on both sides)
+                                       score = α * g(target_mean) - g(background_mean)
+                                       Adapts CODA bending to mean background (many off-targets)
+                           - "bent_offtarget_gap": One-sided bending (target linear, off-target bent)
+                                       score = α * target_mean - g(worst_offtarget_top_k)
+                                       Prevents target collapse by keeping target term linear
+                           - "log_gap": Log-space gap objective
+                                       score = log(target + ε) - log(background + ε)
             similarity_power: Exponent for dissimilarity weighting (default: 2.0)
                             Higher values amplify differences between similar/dissimilar celltypes
                             Only used when objective_mode="similarity_weighted" or "hybrid_weighted_ratio"
@@ -380,6 +417,12 @@ class ZebrafishDecimaTools:
             ratio_epsilon: Epsilon for numerical stability in ratio scoring (default: 0.1)
             phase_switch_round: Round at which to switch from simple to hybrid ratio in "two_phase" mode
                               (default: 50). Only used when objective_mode="two_phase"
+            bending_factor: Controls bending curvature in bent_min_gap: g(x) = x - factor*(exp(-x) - 1).
+                          0.0 = linear (equivalent to min_gap). Default: 1.0 (CODA paper value).
+            target_alpha: Scales the target term in bent_min_gap. >1.0 biases toward higher target
+                        expression. Default: 1.0.
+            pred_clip_min: Minimum prediction clamp. None = no lower clamp. bent_min_gap defaults to 0.0.
+            pred_clip_max: Maximum prediction clamp. None = no upper clamp. bent_min_gap defaults to 10.0.
 
         Returns:
             Dict with:
@@ -515,6 +558,66 @@ class ZebrafishDecimaTools:
                 print(f"  Weights after floor:  [{hybrid_weights.min():.4f}, {hybrid_weights.max():.4f}]")
                 print(f"  {n_clamped}/{len(raw_weights)} weights clamped to floor")
 
+        # Bent min-gap (CODA-style, Gosai et al. Nature 2024)
+        use_bent_min_gap = (objective_mode == "bent_min_gap") and not use_temporal
+
+        if use_bent_min_gap:
+            if pred_clip_min is None:
+                pred_clip_min = 0.0
+            if pred_clip_max is None:
+                pred_clip_max = 10.0
+            # Define bending function once (not inside inner loop)
+            def _bend(x):
+                return x - bending_factor * (np.exp(-x) - 1)
+            if verbose:
+                print(f"Using bent min-gap objective (CODA-style):")
+                print(f"  bending_factor={bending_factor}, target_alpha={target_alpha}")
+                print(f"  min_gap_top_k={min_gap_top_k}")
+                print(f"  pred_clip=[{pred_clip_min}, {pred_clip_max}]")
+
+        # Bent mean-gap: bending on both target and mean background (Option 1)
+        use_bent_mean_gap = (objective_mode == "bent_mean_gap") and not use_temporal
+
+        if use_bent_mean_gap:
+            if pred_clip_min is None:
+                pred_clip_min = 0.0
+            if pred_clip_max is None:
+                pred_clip_max = 10.0
+            if not use_bent_min_gap:
+                # Define bending function if not already defined by bent_min_gap
+                def _bend(x):
+                    return x - bending_factor * (np.exp(-x) - 1)
+            if verbose:
+                print(f"Using bent mean-gap objective:")
+                print(f"  score = α * g(target_mean) - g(background_mean)")
+                print(f"  bending_factor={bending_factor}, target_alpha={target_alpha}")
+                print(f"  pred_clip=[{pred_clip_min}, {pred_clip_max}]")
+
+        # Bent offtarget-gap: bending only on off-target, target stays linear (Option 4)
+        use_bent_offtarget_gap = (objective_mode == "bent_offtarget_gap") and not use_temporal
+
+        if use_bent_offtarget_gap:
+            if pred_clip_min is None:
+                pred_clip_min = 0.0
+            if pred_clip_max is None:
+                pred_clip_max = 10.0
+            if not use_bent_min_gap and not use_bent_mean_gap:
+                def _bend(x):
+                    return x - bending_factor * (np.exp(-x) - 1)
+            if verbose:
+                print(f"Using bent offtarget-gap objective (one-sided bending):")
+                print(f"  score = α * target_mean - g(worst_offtarget_top_k)")
+                print(f"  bending_factor={bending_factor}, target_alpha={target_alpha}")
+                print(f"  min_gap_top_k={min_gap_top_k}")
+                print(f"  pred_clip=[{pred_clip_min}, {pred_clip_max}]")
+
+        # Log-gap objective
+        use_log_gap = (objective_mode == "log_gap") and not use_temporal
+
+        if use_log_gap and verbose:
+            print(f"Using log-gap objective:")
+            print(f"  epsilon={ratio_epsilon}")
+
         # Place initial sequence
         full_inserted = self._place_sequence(
             start_sequence + cargo_seq,
@@ -565,6 +668,14 @@ class ZebrafishDecimaTools:
                         cargo_seq=cargo_seq
                     )
 
+                    # Apply prediction clamping if specified
+                    if pred_clip_min is not None or pred_clip_max is not None:
+                        predictions = np.clip(
+                            predictions,
+                            a_min=pred_clip_min if pred_clip_min is not None else -np.inf,
+                            a_max=pred_clip_max if pred_clip_max is not None else np.inf,
+                        )
+
                     # Calculate score based on objective type
                     if use_temporal:
                         # Use temporal objective
@@ -609,6 +720,39 @@ class ZebrafishDecimaTools:
                             # Phase 2: hybrid ratio (refine specificity)
                             weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
                             score = target_mean / (weighted_bg + ratio_epsilon)
+                    elif use_bent_min_gap:
+                        # CODA-style bent min-gap (Gosai et al. Nature 2024)
+                        # g(x) = x - factor*(exp(-x) - 1); score = α*g(target) - g(worst_offtarget)
+                        target_mean = predictions[target_indices].mean()
+                        bg_activities = predictions[background_indices]
+                        background_mean = bg_activities.mean()
+                        if min_gap_top_k >= len(background_indices):
+                            bg_worst = bg_activities.mean()
+                        else:
+                            top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
+                            bg_worst = bg_activities[top_k_idx].mean()
+                        score = target_alpha * _bend(target_mean) - _bend(bg_worst)
+                    elif use_bent_mean_gap:
+                        # Bent mean-gap: bending on both target and mean background
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        score = target_alpha * _bend(target_mean) - _bend(background_mean)
+                    elif use_bent_offtarget_gap:
+                        # One-sided bending: linear target, bent worst-case off-target
+                        target_mean = predictions[target_indices].mean()
+                        bg_activities = predictions[background_indices]
+                        background_mean = bg_activities.mean()
+                        if min_gap_top_k >= len(background_indices):
+                            bg_worst = bg_activities.mean()
+                        else:
+                            top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
+                            bg_worst = bg_activities[top_k_idx].mean()
+                        score = target_alpha * target_mean - _bend(bg_worst)
+                    elif use_log_gap:
+                        # Log-space gap objective
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
                     else:
                         # Simple single-timepoint specificity (default)
                         target_mean = predictions[target_indices].mean()
@@ -745,6 +889,29 @@ class ZebrafishDecimaTools:
             result['similarity_floor'] = similarity_floor
             result['ratio_epsilon'] = ratio_epsilon
             result['lambda_offtarget'] = lambda_offtarget
+        elif use_bent_min_gap:
+            result['objective_mode'] = 'bent_min_gap'
+            result['bending_factor'] = bending_factor
+            result['target_alpha'] = target_alpha
+            result['min_gap_top_k'] = min_gap_top_k
+            result['pred_clip_min'] = pred_clip_min
+            result['pred_clip_max'] = pred_clip_max
+        elif use_bent_mean_gap:
+            result['objective_mode'] = 'bent_mean_gap'
+            result['bending_factor'] = bending_factor
+            result['target_alpha'] = target_alpha
+            result['pred_clip_min'] = pred_clip_min
+            result['pred_clip_max'] = pred_clip_max
+        elif use_bent_offtarget_gap:
+            result['objective_mode'] = 'bent_offtarget_gap'
+            result['bending_factor'] = bending_factor
+            result['target_alpha'] = target_alpha
+            result['min_gap_top_k'] = min_gap_top_k
+            result['pred_clip_min'] = pred_clip_min
+            result['pred_clip_max'] = pred_clip_max
+        elif use_log_gap:
+            result['objective_mode'] = 'log_gap'
+            result['ratio_epsilon'] = ratio_epsilon
 
         return result
 
