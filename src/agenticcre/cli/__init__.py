@@ -94,4 +94,7 @@ __all__ = [
     "app",
     # Convenience
     "run_interactive_design",
+    # New: ISM viewer and streaming UI
+    "ISMViewer",
+    "StreamingUI",
 ]
