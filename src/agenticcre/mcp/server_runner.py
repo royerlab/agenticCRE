@@ -1,0 +1,101 @@
+#!/usr/bin/env python
+"""
+Standalone MCP server runner for stdio transport.
+
+The Claude Agent SDK's in-process MCP servers have a known race condition
+(GitHub issue #176, #266). This module provides a workaround by running
+MCP servers as external stdio processes that the CLI spawns.
+
+Usage (from ClaudeAgentOptions):
+    options = ClaudeAgentOptions(
+        mcp_servers=get_stdio_mcp_configs()
+    )
+
+Each server is launched as:
+    python -m agenticcre.mcp.server_runner <server_name>
+
+where server_name is one of: prediction, optimization, analysis, discovery
+"""
+
+import sys
+import os
+
+# Ensure the src directory is importable
+_src_dir = os.path.join(os.path.dirname(__file__), "..", "..")
+if _src_dir not in sys.path:
+    sys.path.insert(0, _src_dir)
+
+
+def get_stdio_mcp_configs(python_path: str = None) -> dict:
+    """
+    Get MCP server configs as stdio processes for ClaudeAgentOptions.
+
+    Returns dict of server configs in the format:
+    {
+        "prediction": {"command": "python", "args": ["-m", "agenticcre.mcp.server_runner", "prediction"]},
+        ...
+    }
+
+    Args:
+        python_path: Path to python executable. Defaults to sys.executable.
+
+    Returns:
+        Dict of server name -> stdio MCP config
+    """
+    python = python_path or sys.executable
+    module = "agenticcre.mcp.server_runner"
+
+    # Get the src directory for PYTHONPATH
+    src_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+    servers = {}
+    for name in ["prediction", "optimization", "analysis", "discovery"]:
+        servers[name] = {
+            "command": python,
+            "args": ["-m", module, name],
+            "env": {
+                "PYTHONPATH": src_dir,
+            },
+        }
+
+    return servers
+
+
+def run_server(server_name: str):
+    """Run a specific MCP server on stdio."""
+    import asyncio
+    from mcp.server.stdio import stdio_server
+
+    if server_name == "prediction":
+        from agenticcre.mcp.prediction_server import create_prediction_server
+        config = create_prediction_server()
+    elif server_name == "optimization":
+        from agenticcre.mcp.optimization_server import create_optimization_server
+        config = create_optimization_server()
+    elif server_name == "analysis":
+        from agenticcre.mcp.analysis_server import create_analysis_server
+        config = create_analysis_server()
+    elif server_name == "discovery":
+        from agenticcre.mcp.discovery_server import create_discovery_server
+        config = create_discovery_server()
+    else:
+        print(f"Unknown server: {server_name}", file=sys.stderr)
+        sys.exit(1)
+
+    # The config is a dict with 'instance' being the mcp.Server object
+    server = config["instance"]
+
+    async def main():
+        async with stdio_server() as (read_stream, write_stream):
+            await server.run(read_stream, write_stream, server.create_initialization_options())
+
+    asyncio.run(main())
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        print(f"Usage: python -m agenticcre.mcp.server_runner <server_name>", file=sys.stderr)
+        print(f"  server_name: prediction | optimization | analysis | discovery", file=sys.stderr)
+        sys.exit(1)
+
+    run_server(sys.argv[1])

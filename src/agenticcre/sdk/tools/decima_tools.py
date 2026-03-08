@@ -17,8 +17,8 @@ Usage:
         handle_tool_call
     )
 
-    # Direct function call
-    result = decima_predict("ATCGATCG...", cargo_seq="")
+    # Direct function call (EBFP cargo is used by default)
+    result = decima_predict("ATCGATCG...")
 
     # Via dispatcher (for API integration)
     result = handle_tool_call("decima_predict", {"sequence": "ATCGATCG..."})
@@ -33,6 +33,29 @@ import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
+
+
+# =============================================================================
+# EBFP CARGO SEQUENCE (717bp)
+# =============================================================================
+# Enhanced Blue Fluorescent Protein coding sequence used in zebrafish reporter
+# constructs. The Decima model was trained on constructs with this cargo downstream
+# of the enhancer element. Predictions without EBFP cargo yield different per-celltype
+# scores and ISM trajectories, leading to non-reproducible results vs baseline.
+#
+# Source: 02_evolve_with_start_sequence.py (Mathias Voges baseline scripts)
+EBFP_CARGO_SEQ = (
+    'ATGGCTAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGCGACGTAAAC'
+    'GGCCACAAGTTCAGCGTGTCCGGCGAGGGCGAGGGCGATGCCACCTACGGCAAGCTGACCCTGAAGTTCATCT'
+    'GCACCACCGGCAAGCTGCCCGTGCCCTGGCCCACACTAGTGACCACCCTGTCCCACGGCGTGCAGTGCTTCAG'
+    'CCGCTACCCCGACCACATGAAGCAGCACGACTTCTTCAAGTCCGCCATGCCCGAAGGCTACGTCCAGGAGCGC'
+    'ACCATCTTCTTCAAGGACGACGGCAACTACAAGACCCGCGCCGAGGTGAAGTTCGAGGGCGACACCCTGGTGA'
+    'ACCGCATCGAGCTGAAGGGCATCGACTTCAAGGAGGACGGCAACATCCTGGGGCACAAGCTCGAGTACAACTT'
+    'CAACAGCCACAACGTCTATATCATGGCCGACAAGCAGAAGAACGGCATCAAGGCCAACTTCAAGATCCGCCACA'
+    'ATATTGAGGACGGCAGCGTGCAGCTCGCCGACCACTACCAGCAGAACACCCCCATCGGCGACGGCCCCGTGCTG'
+    'CTGCCCGACAACCACTACCTGAGCACCCAGTCCGCCCTGAGCAAAGACCCCAACGAGAAGCGCGATCACATGGT'
+    'CCTGCTGGAGTTCGTGACCGCCGCCGGCATCACTCACGGCATGGACGAGCTGTACAAG'
+)
 
 # Lazy import to avoid loading heavy dependencies at module import
 _tools_instance: Optional[Any] = None
@@ -104,6 +127,13 @@ def get_tools_instance(
             _tools_instance = None
 
     if _tools_instance is None:
+        import torch
+        # Match baseline torch optimizations for ~3.5x speedup
+        # (see 02_evolve_with_start_sequence.py lines 402-407)
+        torch.set_float32_matmul_precision("medium")
+        torch.backends.cudnn.benchmark = True
+        torch.backends.cuda.matmul.allow_tf32 = True
+
         from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
         # Get checkpoint dir from env var if not provided
@@ -136,7 +166,7 @@ def reset_tools_instance():
 
 def decima_predict(
     sequence: str,
-    cargo_seq: str = "",
+    cargo_seq: str = EBFP_CARGO_SEQ,
     fp_name: Optional[str] = None,
     insertion_site: Optional[str] = None,
     include_utr: bool = False,
@@ -150,7 +180,8 @@ def decima_predict(
 
     Args:
         sequence: DNA sequence (e.g., 200bp enhancer element)
-        cargo_seq: Optional raw cargo sequence (e.g., EBFP for validation).
+        cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
+                  to match training constructs. Pass "" for no cargo.
                   Cannot be used together with fp_name.
         fp_name: Optional fluorescent protein name from construct registry
                 (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
@@ -256,7 +287,7 @@ def decima_optimize(
     timepoint: str = "16hpf",
     element_length: int = 200,
     max_iterations: int = 100,
-    cargo_seq: str = "",
+    cargo_seq: str = EBFP_CARGO_SEQ,
     fp_name: Optional[str] = None,
     insertion_site: Optional[str] = None,
     include_utr: bool = False,
@@ -287,8 +318,9 @@ def decima_optimize(
         element_length: Length of sequence to generate if no start_sequence
                        provided (default: 200)
         max_iterations: Maximum optimization rounds (default: 100)
-        cargo_seq: Optional raw cargo sequence for predictions. Cannot be
-                  used together with fp_name.
+        cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
+                  to match training constructs. Pass "" for no cargo.
+                  Cannot be used together with fp_name.
         fp_name: Optional fluorescent protein name from construct registry
                 (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
         insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
@@ -507,8 +539,7 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "cargo_seq": {
                     "type": "string",
-                    "description": "Optional raw cargo sequence to append after the element. Cannot be used with fp_name.",
-                    "default": ""
+                    "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo. Cannot be used with fp_name.",
                 },
                 "fp_name": {
                     "type": "string",
@@ -588,8 +619,7 @@ DECIMA_TOOL_SCHEMAS = [
                 },
                 "cargo_seq": {
                     "type": "string",
-                    "description": "Optional raw cargo sequence for predictions. Cannot be used with fp_name.",
-                    "default": ""
+                    "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo. Cannot be used with fp_name.",
                 },
                 "fp_name": {
                     "type": "string",

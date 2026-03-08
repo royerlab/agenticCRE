@@ -50,7 +50,7 @@ class MetaAgentCompat:
         self,
         organism: str = "zebrafish",
         model: str = "claude-opus-4-6",
-        use_sdk: bool = True,
+        use_sdk: str = "new",
         verbose: bool = True,
         **kwargs
     ):
@@ -60,16 +60,35 @@ class MetaAgentCompat:
         Args:
             organism: Target organism (zebrafish, human, mouse)
             model: Claude model ID
-            use_sdk: If True, use new SDK implementation; if False, use legacy
+            use_sdk: Implementation to use:
+                - "new": AgenticCREAgent (Claude Agent SDK, default)
+                - "legacy": AgenticCREClient (custom agent loop)
+                - True: Same as "new" (backward compat)
+                - False: Same as "legacy" (backward compat)
             verbose: Print progress messages
             **kwargs: Additional arguments passed to underlying implementation
         """
         self.organism = organism
         self.model = model
-        self.use_sdk = use_sdk
         self.verbose = verbose
 
-        if use_sdk:
+        # Normalize use_sdk to string
+        if use_sdk is True:
+            use_sdk = "new"
+        elif use_sdk is False:
+            use_sdk = "legacy"
+        self.use_sdk = use_sdk
+
+        if use_sdk == "new":
+            from agenticcre.agent import AgenticCREAgent
+            self._agent = AgenticCREAgent(
+                organism=organism,
+                model=model,
+                verbose=verbose,
+                **kwargs
+            )
+            self._client = None
+        elif use_sdk == "legacy":
             from agenticcre.sdk.client import AgenticCREClient
             self._client = AgenticCREClient(
                 organism=organism,
@@ -77,21 +96,9 @@ class MetaAgentCompat:
                 verbose=verbose,
                 **kwargs
             )
+            self._agent = None
         else:
-            # Import legacy MetaAgent
-            try:
-                from agenticcre.agents.meta_agent import MetaAgent
-                self._client = MetaAgent(
-                    organism=organism,
-                    model=model,
-                    verbose=verbose,
-                    **kwargs
-                )
-            except ImportError as e:
-                raise ImportError(
-                    f"Legacy MetaAgent not available: {e}. "
-                    "Use use_sdk=True to use the new SDK implementation."
-                )
+            raise ValueError(f"use_sdk must be 'new', 'legacy', True, or False, got: {use_sdk}")
 
     def design(
         self,
@@ -110,27 +117,26 @@ class MetaAgentCompat:
             **kwargs: Additional arguments
 
         Returns:
-            DesignResult (SDK) or legacy result object
+            DesignResult
         """
-        if self.use_sdk:
-            # SDK implementation
-            if not isinstance(goal_or_text, str):
-                # Convert DesignGoal to string
-                goal_str = self._goal_to_string(goal_or_text)
-            else:
-                goal_str = goal_or_text
+        if not isinstance(goal_or_text, str):
+            goal_str = self._goal_to_string(goal_or_text)
+        else:
+            goal_str = goal_or_text
 
-            # Map max_replanning_attempts to max_turns
-            max_turns = kwargs.pop("max_turns", 20)
-
-            return self._client.design(goal_str, max_turns=max_turns, **kwargs)
+        if self.use_sdk == "new":
+            import asyncio
+            return asyncio.run(self._agent.run(
+                goal_str,
+                organism=self.organism,
+                model=self._agent.model,
+                verbose=self.verbose,
+                **kwargs
+            ))
         else:
             # Legacy implementation
-            return self._client.design(
-                goal_or_text,
-                max_replanning_attempts=max_replanning_attempts,
-                **kwargs
-            )
+            max_turns = kwargs.pop("max_turns", 20)
+            return self._client.design(goal_str, max_turns=max_turns, **kwargs)
 
     def _goal_to_string(self, goal: Any) -> str:
         """Convert a DesignGoal object to natural language string."""

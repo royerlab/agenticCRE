@@ -13,15 +13,22 @@ AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using C
 
 ```
 src/agenticcre/
-├── construct/
-│   ├── __init__.py        # Public API: build_construct, get_fp_sequence, etc.
-│   └── registry.py        # ConstructRegistry, dataclasses, FASTA parsing
+├── agent.py               # AgenticCREAgent - primary entry point (SDK-native)
+├── agents.py              # SDK AgentDefinition specialists (design/analysis/validation)
+├── hooks.py               # ReasoningCaptureHooks, FileLoggingHooks
+├── mcp/                   # MCP server wrappers for all tools
+│   ├── prediction_server.py   # 5 tools: decima/coda predict + lookups
+│   ├── optimization_server.py # 10 tools: all optimizers (SLURM-routed)
+│   ├── analysis_server.py     # 12 tools: motif/polygraph/tfmodisco
+│   └── discovery_server.py    # 12 tools: atlas/atac/de/promoter
 ├── sdk/
-│   ├── client.py          # AgenticCREClient - main entry point
+│   ├── client.py          # AgenticCREClient (legacy, still functional)
 │   ├── result.py          # DesignResult, ReasoningStep, ReasoningTrace
 │   ├── prompts.py         # System prompts, decision trees, guardrails
-│   ├── agent_definitions.py  # Agent configs, coordination patterns
-│   └── tools/             # Tool implementations
+│   ├── agent_definitions.py  # Legacy agent configs
+│   ├── execution.py       # SLURM execution routing
+│   └── tools/             # Tool implementations (unchanged)
+├── _retired/              # Superseded infrastructure (reference only)
 └── skills/                # Claude Code skills (slash commands)
 ```
 
@@ -196,22 +203,48 @@ backend = create_backend(
 
 See `configs/hpc_models.yaml` for available HPC models.
 
+### Recently Completed: Claude Agent SDK Migration (Mar 2026)
+
+Replaced the custom 1300-line agent loop with the Claude Agent SDK (`claude-agent-sdk>=0.1.45`).
+
+**Key changes**:
+- `src/agenticcre/agent.py` — `AgenticCREAgent`, the new primary entry point
+- `src/agenticcre/agents.py` — 3 specialist `AgentDefinition`s (design/analysis/validation)
+- `src/agenticcre/hooks.py` — `ReasoningCaptureHooks` + `FileLoggingHooks` for SDK hooks
+- `src/agenticcre/mcp/` — 4 in-process MCP servers wrapping all 39 tool functions
+- `src/agenticcre/_retired/` — old `client.py`, `registry.py`, `llm/` preserved for reference
+
+**Usage (new)**:
+```python
+from agenticcre.agent import AgenticCREAgent
+
+# Batch mode
+result = await AgenticCREAgent.run("Design a muscle-specific enhancer at 16hpf")
+
+# Interactive mode
+async with AgenticCREAgent(organism="zebrafish") as agent:
+    await agent.start("Design a muscle-specific enhancer at 16hpf")
+    async for msg in agent.stream():
+        print(msg)
+```
+
+**What we gain**: Native sub-agents (Task tool), interactive UX (AskUserQuestion), session persistence, model switching, and ~3300 lines of retired infrastructure.
+
+**Backward compat**: `AgenticCREClient` still importable from `agenticcre.sdk.client`. `MetaAgentCompat(use_sdk="legacy")` routes to old client.
+
 ### Priority Tasks (P0)
 
-1. **Per-celltype profile analysis for ALL objective evaluations** - Aggregate metrics are insufficient. See `docs/lessons/objective-function-evaluation-protocol.md`
-2. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
-3. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
-4. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
-5. **Wire hooks into design() loop** - Infrastructure exists but needs integration in the main agent loop
+1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
+2. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
+3. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
+4. **E2E test with real Claude** - Run AgenticCREAgent.run() end-to-end on a GPU node to validate MCP server → SLURM routing
 
 ### Next Up (P1)
 
-1. **Multi-celltype benchmark** - Extend 8-way comparison to other targets (adaxial cell, neural crest, etc.) to validate log_gap ranking generalizes
-2. **Constrained RL / beam search** - Move beyond greedy ISM to explore sequence space more efficiently
-3. **Model prediction calibration** - Validate Decima predictions correlate with actual fluorescence intensity
-4. **Integration tests for ReasoningParser** - Test with actual Claude responses, not just synthetic examples
-5. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
-6. **Test HPC open-source models** - Validate tool calling works with Llama/Qwen models on sam.clusternet
+1. **Install `claude-agent-sdk`** - `pip install claude-agent-sdk` in the gReLu conda env
+2. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
+3. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations via AskUserQuestion
+4. **Test HPC open-source models** - Validate tool calling works with Llama/Qwen models on sam.clusternet
 
 ### Future Work (P2)
 
@@ -224,29 +257,26 @@ See `configs/hpc_models.yaml` for available HPC models.
 
 | File | Purpose |
 |------|---------|
-| `src/agenticcre/sdk/result.py` | ReasoningStep, ReasoningTrace, TaskCategory, Confidence enums |
-| `src/agenticcre/sdk/client.py` | ToolCallHooks, ReasoningParser, ReasoningLogger |
-| `src/agenticcre/sdk/prompts.py` | TOOL_SELECTION_DECISION_TREE, REASONING_REQUIREMENTS |
-| `src/agenticcre/sdk/agent_definitions.py` | should_delegate(), select_agent_for_task(), create_handoff() |
-| `src/agenticcre/llm/` | LLM backend abstraction layer |
-| `src/agenticcre/llm/config.py` | Configuration from env vars and YAML files |
-| `src/agenticcre/llm/backends/` | Claude, OpenAI, Ollama backend implementations |
-| `configs/llm.yaml.example` | Sample LLM configuration (copy to llm.yaml) |
-| `configs/hpc_models.yaml` | Available models on HPC vLLM endpoint |
-| `tests/test_reasoning.py` | Comprehensive test suite for reasoning infrastructure |
-| `tests/test_llm_backends.py` | Tests for LLM backend abstraction |
-| `tests/test_llm_config.py` | Tests for LLM configuration |
-| `docs/design/LLM_BACKEND_ABSTRACTION.md` | Design doc for multi-provider support |
-| `src/agenticcre/construct/registry.py` | Construct registry: FP sequences, insertion sites, UTRs |
-| `configs/constructs.yaml` | Construct metadata: FP properties, insertion site coords |
-| `data/fluorescent_proteins.fa` | 11 fluorescent protein DNA sequences |
-| `data/utr_sequences.fa` | SV40 polyA UTR sequence (135bp) |
-| `tests/unit/test_construct_registry.py` | Unit tests for construct registry |
+| `src/agenticcre/agent.py` | **AgenticCREAgent** — primary SDK-native entry point |
+| `src/agenticcre/agents.py` | SDK AgentDefinition specialists (design/analysis/validation) |
+| `src/agenticcre/hooks.py` | ReasoningCaptureHooks, FileLoggingHooks for SDK hooks |
+| `src/agenticcre/mcp/` | 4 MCP servers wrapping all tool functions |
+| `src/agenticcre/sdk/result.py` | ReasoningStep, ReasoningTrace, DesignResult, enums |
+| `src/agenticcre/sdk/prompts.py` | TOOL_RISK_CLASSIFICATION, ORGANISM_CONTEXT, prompt components |
+| `src/agenticcre/sdk/execution.py` | ExecutionRouter for SLURM routing |
+| `src/agenticcre/sdk/tools/` | All 14 tool modules (functions called unchanged) |
+| `src/agenticcre/sdk/client.py` | Legacy AgenticCREClient (still works, superseded by agent.py) |
+| `src/agenticcre/sdk/agent_definitions.py` | Legacy agent configs (superseded by agents.py) |
+| `tests/unit/test_mcp_servers.py` | MCP server wrapper tests |
+| `tests/unit/test_hooks.py` | SDK hooks tests |
+| `tests/unit/test_agent.py` | AgenticCREAgent construction + result extraction tests |
+| `tests/integration/test_sdk_full_workflow.py` | Full workflow integration tests |
 
 ### Development Notes
 
-- Pattern matching in `select_agent_for_task()` is order-sensitive - check validation patterns before design patterns
-- ReasoningParser uses regex to extract `[REASONING]`, `[TOOL SELECTION]`, `[EXPECTED]`, `[DEVIATION]` blocks
+- MCP tool names use `mcp__<server>__<tool>` format (e.g., `mcp__prediction__decima_predict`)
+- `_strip_mcp_prefix()` in hooks.py converts MCP names back to bare tool names for risk lookup
+- Pattern matching in legacy `select_agent_for_task()` is order-sensitive
 - File-based logging creates session directories under `logs/session_YYYYMMDD_HHMMSS_{id}/`
 
 ---

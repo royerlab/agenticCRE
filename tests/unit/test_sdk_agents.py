@@ -1,0 +1,219 @@
+"""
+Unit tests for SDK-native agent definitions.
+
+Tests that:
+1. AgentDefinition objects have correct structure
+2. Tool lists reference valid MCP tools
+3. Prompts contain required content
+4. Organism context is injected correctly
+"""
+
+import pytest
+
+from agenticcre.sdk_agents import (
+    get_design_specialist,
+    get_analysis_specialist,
+    get_validation_specialist,
+    get_orchestrator_prompt_for_sdk,
+    get_all_specialists,
+    DESIGN_SPECIALIST_TOOLS,
+    ANALYSIS_SPECIALIST_TOOLS,
+    VALIDATION_SPECIALIST_TOOLS,
+)
+
+
+class TestDesignSpecialist:
+    """Tests for the design specialist agent."""
+
+    def test_has_required_fields(self):
+        agent = get_design_specialist("zebrafish")
+        assert agent.description
+        assert agent.prompt
+        assert agent.tools
+        assert agent.model == "sonnet"
+
+    def test_tool_list_has_mcp_prefix(self):
+        agent = get_design_specialist("zebrafish")
+        for tool_name in agent.tools:
+            assert tool_name.startswith("mcp__"), f"Tool {tool_name} missing mcp__ prefix"
+
+    def test_has_optimization_tools(self):
+        agent = get_design_specialist("zebrafish")
+        opt_tools = [t for t in agent.tools if "optimization" in t]
+        assert len(opt_tools) >= 7, "Should have at least 7 optimization tools"
+
+    def test_has_prediction_tools(self):
+        agent = get_design_specialist("zebrafish")
+        pred_tools = [t for t in agent.tools if "prediction" in t]
+        assert len(pred_tools) >= 3, "Should have prediction tools for validation"
+
+    def test_includes_decima_optimize(self):
+        agent = get_design_specialist("zebrafish")
+        assert "mcp__optimization__decima_optimize" in agent.tools
+
+    def test_includes_organism_context(self):
+        agent = get_design_specialist("zebrafish")
+        assert "zebrafish" in agent.prompt.lower() or "GRCz11" in agent.prompt
+
+    def test_human_organism_context(self):
+        agent = get_design_specialist("human")
+        assert "human" in agent.prompt.lower() or "hg38" in agent.prompt
+
+
+class TestAnalysisSpecialist:
+    """Tests for the analysis specialist agent."""
+
+    def test_has_required_fields(self):
+        agent = get_analysis_specialist("zebrafish")
+        assert agent.description
+        assert agent.prompt
+        assert agent.tools
+        assert agent.model == "sonnet"
+
+    def test_has_analysis_tools(self):
+        agent = get_analysis_specialist("zebrafish")
+        analysis_tools = [t for t in agent.tools if "analysis" in t]
+        assert len(analysis_tools) >= 10, "Should have analysis tools"
+
+    def test_has_jaspar_scan(self):
+        agent = get_analysis_specialist("zebrafish")
+        assert "mcp__analysis__jaspar_scan" in agent.tools
+
+    def test_has_prediction_for_context(self):
+        agent = get_analysis_specialist("zebrafish")
+        assert "mcp__prediction__decima_predict" in agent.tools
+
+    def test_no_optimization_tools(self):
+        """Analysis specialist should not have optimization tools."""
+        agent = get_analysis_specialist("zebrafish")
+        opt_tools = [t for t in agent.tools if "optimization" in t]
+        assert len(opt_tools) == 0, "Analysis specialist should not have optimization tools"
+
+
+class TestValidationSpecialist:
+    """Tests for the validation specialist agent."""
+
+    def test_has_required_fields(self):
+        agent = get_validation_specialist("zebrafish")
+        assert agent.description
+        assert agent.prompt
+        assert agent.tools
+        assert agent.model == "sonnet"
+
+    def test_has_prediction_tools(self):
+        agent = get_validation_specialist("zebrafish")
+        pred_tools = [t for t in agent.tools if "prediction" in t]
+        assert len(pred_tools) >= 2, "Should have prediction tools for verification"
+
+    def test_has_polygraph_score(self):
+        agent = get_validation_specialist("zebrafish")
+        assert "mcp__analysis__polygraph_score" in agent.tools
+
+    def test_has_validate_motifs(self):
+        agent = get_validation_specialist("zebrafish")
+        assert "mcp__analysis__validate_motifs" in agent.tools
+
+    def test_no_optimization_tools(self):
+        """Validation specialist should not have optimization tools."""
+        agent = get_validation_specialist("zebrafish")
+        opt_tools = [t for t in agent.tools if "optimization" in t]
+        assert len(opt_tools) == 0, "Validation specialist should not have optimization tools"
+
+    def test_scoped_analysis_tools(self):
+        """Validation should have fewer analysis tools than the analysis specialist."""
+        val_agent = get_validation_specialist("zebrafish")
+        ana_agent = get_analysis_specialist("zebrafish")
+        val_analysis = [t for t in val_agent.tools if "analysis" in t]
+        ana_analysis = [t for t in ana_agent.tools if "analysis" in t]
+        assert len(val_analysis) < len(ana_analysis)
+
+
+class TestOrchestratorPrompt:
+    """Tests for the orchestrator system prompt."""
+
+    def test_contains_specialist_descriptions(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "design-specialist" in prompt
+        assert "analysis-specialist" in prompt
+        assert "validation-specialist" in prompt
+
+    def test_contains_ask_user_instruction(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "AskUserQuestion" in prompt
+
+    def test_contains_tiered_reasoning(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "HIGH-risk" in prompt
+        assert "MEDIUM-risk" in prompt
+        assert "LOW-risk" in prompt
+
+    def test_contains_output_format(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "DESIGNED SEQUENCE" in prompt
+        assert "Specificity score" in prompt
+
+    def test_contains_organism_context(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "zebrafish" in prompt.lower() or "GRCz11" in prompt
+
+    def test_human_context(self):
+        prompt = get_orchestrator_prompt_for_sdk("human")
+        assert "human" in prompt.lower() or "hg38" in prompt
+
+    def test_contains_deviation_guardrails(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "Deviation" in prompt
+
+    def test_contains_error_recovery(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "Error Recovery" in prompt or "error" in prompt.lower()
+
+
+class TestGetAllSpecialists:
+    """Tests for get_all_specialists()."""
+
+    def test_returns_three_specialists(self):
+        specs = get_all_specialists("zebrafish")
+        assert len(specs) == 3
+
+    def test_specialist_names(self):
+        specs = get_all_specialists("zebrafish")
+        assert "design-specialist" in specs
+        assert "analysis-specialist" in specs
+        assert "validation-specialist" in specs
+
+    def test_no_tool_overlap_between_opt_and_analysis(self):
+        """Optimization tools should only be on design specialist."""
+        specs = get_all_specialists("zebrafish")
+        design_tools = set(specs["design-specialist"].tools)
+        analysis_tools = set(specs["analysis-specialist"].tools)
+        validation_tools = set(specs["validation-specialist"].tools)
+
+        # Only design should have optimization tools
+        opt_in_analysis = [t for t in analysis_tools if "optimization" in t]
+        opt_in_validation = [t for t in validation_tools if "optimization" in t]
+        assert len(opt_in_analysis) == 0
+        assert len(opt_in_validation) == 0
+
+
+class TestToolNameFormat:
+    """Tests that MCP tool names follow the correct format."""
+
+    def test_design_tools_format(self):
+        for tool_name in DESIGN_SPECIALIST_TOOLS:
+            parts = tool_name.split("__")
+            assert len(parts) == 3, f"Tool {tool_name} should have format mcp__server__name"
+            assert parts[0] == "mcp"
+            assert parts[1] in ("prediction", "optimization", "analysis", "discovery")
+
+    def test_analysis_tools_format(self):
+        for tool_name in ANALYSIS_SPECIALIST_TOOLS:
+            parts = tool_name.split("__")
+            assert len(parts) == 3
+            assert parts[0] == "mcp"
+
+    def test_validation_tools_format(self):
+        for tool_name in VALIDATION_SPECIALIST_TOOLS:
+            parts = tool_name.split("__")
+            assert len(parts) == 3
+            assert parts[0] == "mcp"
