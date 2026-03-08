@@ -1,0 +1,607 @@
+"""
+ISM (In Silico Mutagenesis) optimization viewer.
+
+Polls an ISM optimization CSV file and renders a live terminal display
+showing the 200bp DNA sequence evolving base-by-base with color-coded
+mutations, specificity trends, and convergence indicators.
+
+Usage (standalone):
+    python -m agenticcre.cli watch results/optimization_history.csv
+
+Usage (programmatic):
+    viewer = ISMViewer("path/to/optimization.csv")
+    viewer.run_standalone()
+"""
+
+import csv
+import io
+import math
+import os
+import time
+from dataclasses import dataclass, field
+from typing import List, Optional, Tuple
+
+from rich.console import Console, Group
+from rich.live import Live
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+from rich.rule import Rule
+
+
+# DNA base colors (user preference)
+BASE_COLORS = {
+    "A": "dark_red",
+    "T": "dark_green",
+    "G": "dark_yellow",
+    "C": "dark_blue",
+}
+
+# Highlighted mutation style: bold + reverse video
+MUTATION_STYLE = "bold reverse"
+
+# Supported metric modes
+METRIC_MODES = ("simple", "log_gap", "ratio")
+
+
+@dataclass
+class ISMRound:
+    """A single round of ISM optimization."""
+    round_num: int
+    position: int
+    base: str  # New base at this position
+    old_base: str  # Previous base at this position
+    specificity: float
+    target_mean: float
+    background_mean: float
+    sequence: str  # Full 200bp element after mutation
+    time_elapsed: str
+    convergence_status: str
+    delta_specificity: float = 0.0  # Change from previous round
+
+
+@dataclass
+class ISMState:
+    """Accumulated ISM optimization state."""
+    rounds: List[ISMRound] = field(default_factory=list)
+    initial_sequence: Optional[str] = None
+    # Set of positions that have been mutated across all rounds so far
+    mutated_positions: set = field(default_factory=set)
+
+    @property
+    def current_sequence(self) -> Optional[str]:
+        if self.rounds:
+            return self.rounds[-1].sequence
+        return self.initial_sequence
+
+    @property
+    def current_round(self) -> int:
+        return len(self.rounds)
+
+    @property
+    def latest_specificity(self) -> float:
+        if self.rounds:
+            return self.rounds[-1].specificity
+        return 0.0
+
+    @property
+    def specificity_trend(self) -> str:
+        """Compute trend over last 5 rounds."""
+        if len(self.rounds) < 2:
+            return "—"
+        window = self.rounds[-5:]
+        if len(window) < 2:
+            return "—"
+        first = window[0].specificity
+        last = window[-1].specificity
+        diff = last - first
+        if diff > 0.001:
+            return "↑"
+        elif diff < -0.001:
+            return "↓"
+        return "→"
+
+    @property
+    def is_converged(self) -> bool:
+        """Check if optimization appears converged."""
+        if len(self.rounds) < 10:
+            return False
+        last_10 = [r.specificity for r in self.rounds[-10:]]
+        spread = max(last_10) - min(last_10)
+        return spread < 0.005
+
+
+class ISMViewer:
+    """
+    Live terminal viewer for ISM optimization CSV files.
+
+    Polls the CSV file and renders a Rich display with:
+    - Color-coded 200bp DNA sequence with mutation highlights
+    - Per-round mutation annotations
+    - Specificity/target/background metrics with trend indicators
+    """
+
+    def __init__(
+        self,
+        csv_path: str,
+        poll_interval: float = 1.5,
+        console: Optional[Console] = None,
+        metric: str = "simple",
+    ):
+        self.csv_path = csv_path
+        self.poll_interval = poll_interval
+        self.console = console or Console()
+        self.state = ISMState()
+        self._last_byte_offset = 0
+        self._header_parsed = False
+        self._done = False
+
+        if metric not in METRIC_MODES:
+            raise ValueError(f"Unknown metric {metric!r}; choose from {METRIC_MODES}")
+        self.metric = metric
+
+    def _compute_metric(self, target: float, bg: float) -> float:
+        """Compute specificity metric from target and background values."""
+        if self.metric == "log_gap":
+            return math.log(target + 0.01) - math.log(bg + 0.01)
+        elif self.metric == "ratio":
+            return target / (bg + 0.01)
+        else:  # simple
+            return target - bg
+
+    @property
+    def _metric_label(self) -> str:
+        """Human-readable label for the current metric."""
+        if self.metric == "simple":
+            return "Specificity"
+        return f"Specificity ({self.metric})"
+
+    def poll_once(self) -> List[ISMRound]:
+        """Read new rows from the CSV since last poll. Returns new rounds."""
+        if not os.path.exists(self.csv_path):
+            return []
+
+        new_rounds = []
+
+        try:
+            file_size = os.path.getsize(self.csv_path)
+            if file_size <= self._last_byte_offset:
+                return []
+
+            with open(self.csv_path, "r") as f:
+                if self._last_byte_offset == 0:
+                    # First read: parse everything
+                    reader = csv.DictReader(f)
+                    rows = list(reader)
+                    self._last_byte_offset = f.tell()
+                    self._header_parsed = True
+                else:
+                    # Incremental: seek to last position, read new lines
+                    f.seek(self._last_byte_offset)
+                    new_text = f.read()
+                    self._last_byte_offset = f.tell()
+
+                    if not new_text.strip():
+                        return []
+
+                    # Parse new lines with known header
+                    header = "Round,Position,Base,Specificity,Target_Mean,Background_Mean,Current_Element,Time_Elapsed,Convergence_Status"
+                    reader = csv.DictReader(
+                        io.StringIO(header + "\n" + new_text)
+                    )
+                    rows = list(reader)
+
+                for row in rows:
+                    try:
+                        round_num = int(row["Round"])
+                        position = int(row["Position"])
+                        base = row["Base"]
+                        specificity = float(row["Specificity"])
+                        target_mean = float(row["Target_Mean"])
+                        background_mean = float(row["Background_Mean"])
+                        sequence = row["Current_Element"]
+                        time_elapsed = row["Time_Elapsed"]
+                        convergence_status = row.get("Convergence_Status", "continuing")
+
+                        # Derive old_base from previous round's sequence
+                        if self.state.rounds:
+                            prev_seq = self.state.rounds[-1].sequence
+                            old_base = prev_seq[position] if position < len(prev_seq) else "N"
+                            prev_spec = self.state.rounds[-1].specificity
+                        elif self.state.initial_sequence:
+                            old_base = self.state.initial_sequence[position] if position < len(self.state.initial_sequence) else "N"
+                            prev_spec = 0.0
+                        else:
+                            # First round: we don't have the pre-mutation sequence
+                            # but we know the new base replaced something at this position
+                            old_base = "N"
+                            prev_spec = 0.0
+
+                        delta = specificity - prev_spec
+
+                        ism_round = ISMRound(
+                            round_num=round_num,
+                            position=position,
+                            base=base,
+                            old_base=old_base,
+                            specificity=specificity,
+                            target_mean=target_mean,
+                            background_mean=background_mean,
+                            sequence=sequence,
+                            time_elapsed=time_elapsed,
+                            convergence_status=convergence_status,
+                            delta_specificity=delta,
+                        )
+                        # Derive initial_sequence from round 1 by reverting its mutation
+                        if round_num == 1 and self.state.initial_sequence is None and old_base == "N":
+                            self.state.initial_sequence = sequence  # close enough
+
+                        self.state.rounds.append(ism_round)
+                        self.state.mutated_positions.add(position)
+                        new_rounds.append(ism_round)
+
+                        # Check for completion
+                        if convergence_status != "continuing":
+                            self._done = True
+
+                    except (ValueError, KeyError):
+                        continue
+
+        except (IOError, OSError):
+            pass
+
+        return new_rounds
+
+    def render_sequence(
+        self,
+        sequence: str,
+        highlight_pos: Optional[int] = None,
+        old_base: Optional[str] = None,
+        new_base: Optional[str] = None,
+        mutated_positions: Optional[set] = None,
+    ) -> Text:
+        """
+        Render a DNA sequence with selective base coloring.
+
+        Unmutated bases are shown in dim white (default terminal color).
+        Bases at positions that have been mutated in any prior round are
+        shown in their nucleotide color (A=dark_red, T=dark_green,
+        G=dark_yellow, C=dark_blue). The current round's mutation is
+        additionally highlighted with bold reverse.
+
+        Displays as 4 lines of 50bp with a position ruler above each line.
+        """
+        if mutated_positions is None:
+            mutated_positions = set()
+
+        result = Text()
+        bp_per_line = 50
+        seq_len = len(sequence)
+
+        for line_idx in range(0, seq_len, bp_per_line):
+            chunk = sequence[line_idx : line_idx + bp_per_line]
+            chunk_end = min(line_idx + bp_per_line, seq_len)
+
+            # Position ruler
+            ruler = Text()
+            ruler_str = ""
+            for i in range(0, len(chunk), 10):
+                pos = line_idx + i
+                label = str(pos)
+                ruler_str += label + " " * (10 - len(label))
+            ruler.append(ruler_str[:len(chunk)], style="dim")
+            result.append_text(ruler)
+            result.append("\n")
+
+            # DNA bases
+            for i, base in enumerate(chunk):
+                abs_pos = line_idx + i
+
+                if highlight_pos is not None and abs_pos == highlight_pos:
+                    # Current round's mutation: bold reverse + nucleotide color
+                    color = BASE_COLORS.get(base.upper(), "white")
+                    style = f"{MUTATION_STYLE} {color}"
+                elif abs_pos in mutated_positions:
+                    # Previously mutated position: nucleotide color
+                    style = BASE_COLORS.get(base.upper(), "white")
+                else:
+                    # Unmutated: dim white (default terminal text)
+                    style = "dim"
+
+                result.append(base, style=style)
+
+            result.append("\n")
+
+            # Mutation marker line (carets under mutated position)
+            if highlight_pos is not None and line_idx <= highlight_pos < chunk_end:
+                marker_offset = highlight_pos - line_idx
+                marker_line = " " * marker_offset + "▲"
+                if old_base and new_base:
+                    marker_line += f" {old_base}→{new_base}"
+                result.append(marker_line, style="bold white")
+                result.append("\n")
+
+            result.append("\n")
+
+        return result
+
+    def render_metrics(self) -> Panel:
+        """Render specificity, target, and background metrics with trend."""
+        if not self.state.rounds:
+            return Panel("[dim]Waiting for data...[/dim]", title="[bold]Metrics[/bold]")
+
+        latest = self.state.rounds[-1]
+        trend = self.state.specificity_trend
+        trend_color = {"↑": "green", "↓": "red", "→": "yellow", "—": "dim"}.get(trend, "dim")
+
+        lines = []
+
+        # Round info
+        lines.append(Text(f"Round {latest.round_num}  ({latest.time_elapsed})", style="bold white"))
+        lines.append(Text(""))
+
+        # Target vs Background bars
+        max_val = max(latest.target_mean, latest.background_mean, 0.01)
+        bar_width = 30
+
+        target_filled = int(bar_width * latest.target_mean / (max_val * 1.2))
+        bg_filled = int(bar_width * latest.background_mean / (max_val * 1.2))
+
+        target_text = Text()
+        target_text.append("Target:     ", style="white")
+        target_text.append("█" * target_filled, style="green")
+        target_text.append("░" * (bar_width - target_filled), style="dim")
+        target_text.append(f" {latest.target_mean:.3f}", style="green")
+        lines.append(target_text)
+
+        bg_text = Text()
+        bg_text.append("Background: ", style="white")
+        bg_text.append("█" * bg_filled, style="red")
+        bg_text.append("░" * (bar_width - bg_filled), style="dim")
+        bg_text.append(f" {latest.background_mean:.3f}", style="red")
+        lines.append(bg_text)
+
+        lines.append(Text(""))
+
+        # Gap with trend arrow
+        metric_val = self._compute_metric(latest.target_mean, latest.background_mean)
+        gap_text = Text()
+        gap_text.append(f"{self._metric_label}: ", style="white")
+        gap_color = "green" if metric_val > 0 else "red"
+        gap_text.append(f"{metric_val:.4f} ", style=f"bold {gap_color}")
+        gap_text.append(trend, style=f"bold {trend_color}")
+        lines.append(gap_text)
+
+        # Sparkline below the gap
+        sparkline = self.render_specificity_sparkline()
+        if sparkline.plain:
+            lines.append(Text(""))
+            lines.append(sparkline)
+
+        # Convergence assessment
+        if self.state.is_converged:
+            lines.append(Text(""))
+            lines.append(Text("Status: converged (plateau)", style="bold yellow"))
+        elif latest.convergence_status != "continuing":
+            lines.append(Text(""))
+            lines.append(Text(f"Status: {latest.convergence_status}", style="bold green"))
+
+        return Panel(
+            Group(*lines),
+            title="[bold]Metrics[/bold]",
+            border_style="cyan",
+            padding=(0, 1),
+        )
+
+    def render_round_log(self, max_entries: int = 8) -> Panel:
+        """Render a scrolling log of recent mutations."""
+        if not self.state.rounds:
+            return Panel("[dim]No rounds yet...[/dim]", title="[bold]Mutation Log[/bold]")
+
+        recent = self.state.rounds[-max_entries:]
+
+        table = Table.grid(padding=(0, 2))
+        table.add_column("round", width=8, justify="right")
+        table.add_column("mutation", width=18)
+        table.add_column("delta", width=14)
+        table.add_column("specificity", width=10)
+
+        for r in recent:
+            # Round number
+            round_str = f"R{r.round_num:3d}"
+
+            # Mutation description
+            old_color = BASE_COLORS.get(r.old_base.upper(), "white")
+            new_color = BASE_COLORS.get(r.base.upper(), "white")
+            mutation = Text()
+            mutation.append(f"pos {r.position:3d} ", style="dim")
+            mutation.append(r.old_base, style=old_color)
+            mutation.append("→", style="white")
+            mutation.append(r.base, style=new_color)
+
+            # Delta in the selected metric
+            metric_val = self._compute_metric(r.target_mean, r.background_mean)
+            # Find previous round's metric to compute delta
+            idx = self.state.rounds.index(r)
+            if idx > 0:
+                prev = self.state.rounds[idx - 1]
+                prev_metric = self._compute_metric(prev.target_mean, prev.background_mean)
+                delta_metric = metric_val - prev_metric
+            else:
+                delta_metric = metric_val  # first round: delta from 0
+
+            delta = Text()
+            if delta_metric >= 0:
+                delta.append(f"+{delta_metric:.4f}", style="green")
+            else:
+                delta.append(f"{delta_metric:.4f}", style="red")
+
+            # Specificity value in selected metric
+            spec = Text(f"{metric_val:.4f}", style="cyan")
+
+            table.add_row(round_str, mutation, delta, spec)
+
+        return Panel(
+            table,
+            title="[bold]Mutation Log[/bold]",
+            border_style="blue",
+            padding=(0, 1),
+        )
+
+    def render_specificity_sparkline(self, width: int = 50) -> Text:
+        """Render a mini sparkline of specificity over all rounds."""
+        if len(self.state.rounds) < 2:
+            return Text("")
+
+        # Recompute metric values from target/background
+        specs = [
+            self._compute_metric(r.target_mean, r.background_mean)
+            for r in self.state.rounds
+        ]
+        min_s = min(specs)
+        max_s = max(specs)
+        spread = max_s - min_s if max_s > min_s else 1.0
+
+        # Sparkline characters (8 levels)
+        chars = "▁▂▃▄▅▆▇█"
+
+        # Sample or compress to fit width
+        if len(specs) <= width:
+            sampled = specs
+        else:
+            step = len(specs) / width
+            sampled = [specs[int(i * step)] for i in range(width)]
+
+        spark = Text()
+        spark.append(f"{self._metric_label}: ", style="dim")
+        for val in sampled:
+            level = int((val - min_s) / spread * 7)
+            level = max(0, min(7, level))
+            spark.append(chars[level], style="cyan")
+
+        spark.append(f" ({min_s:.3f}→{max_s:.3f})", style="dim")
+        return spark
+
+    def render(self) -> Group:
+        """Render the complete ISM visualization."""
+        components = []
+
+        # Header
+        header = Text()
+        header.append("ISM Optimization Viewer", style="bold cyan")
+        header.append(f"  {self.csv_path}", style="dim")
+        if self.metric != "simple":
+            header.append(f"  metric: {self.metric}", style="dim italic")
+        components.append(Panel(header, border_style="cyan", padding=(0, 1)))
+
+        if not self.state.rounds:
+            components.append(Panel("[dim]Waiting for optimization data...[/dim]", border_style="dim"))
+            return Group(*components)
+
+        latest = self.state.rounds[-1]
+
+        # DNA Sequence with mutation highlight
+        seq_panel = Panel(
+            self.render_sequence(
+                latest.sequence,
+                highlight_pos=latest.position,
+                old_base=latest.old_base,
+                new_base=latest.base,
+                mutated_positions=self.state.mutated_positions,
+            ),
+            title=f"[bold]Sequence (200bp) — Round {latest.round_num}[/bold]",
+            border_style="green",
+            padding=(0, 1),
+        )
+        components.append(seq_panel)
+
+        # Metrics panel (now includes sparkline inside)
+        metrics = self.render_metrics()
+        mutation_log = self.render_round_log()
+        components.append(metrics)
+        components.append(mutation_log)
+
+        # Completion notice
+        if self._done:
+            final = self.state.rounds[-1]
+            final_metric = self._compute_metric(final.target_mean, final.background_mean)
+            components.append(
+                Panel(
+                    Text(
+                        f"Optimization complete! Final {self._metric_label.lower()}: {final_metric:.4f} "
+                        f"(Target: {final.target_mean:.3f}, Background: {final.background_mean:.3f})",
+                        style="bold green",
+                    ),
+                    border_style="green",
+                    padding=(0, 1),
+                )
+            )
+
+        return Group(*components)
+
+    def run_standalone(self):
+        """Run the ISM viewer as a standalone Rich Live display."""
+        self.console.print(f"[cyan]Watching:[/cyan] {self.csv_path}")
+        self.console.print(f"[dim]Poll interval: {self.poll_interval}s — Press Ctrl+C to stop[/dim]")
+        self.console.print()
+
+        # Do an initial poll
+        self.poll_once()
+
+        no_change_count = 0
+        max_no_change = int(60 / self.poll_interval)  # 60 seconds of no change
+
+        with Live(
+            self.render(),
+            console=self.console,
+            refresh_per_second=4,
+            transient=False,
+        ) as live:
+            try:
+                while not self._done:
+                    time.sleep(self.poll_interval)
+                    new_rounds = self.poll_once()
+
+                    if new_rounds:
+                        no_change_count = 0
+                        live.update(self.render())
+                    else:
+                        no_change_count += 1
+                        if no_change_count >= max_no_change:
+                            self._done = True
+                            live.update(self.render())
+
+                # Final render
+                live.update(self.render())
+
+            except KeyboardInterrupt:
+                self.console.print("\n[yellow]Viewer stopped.[/yellow]")
+
+        # Print final summary
+        if self.state.rounds:
+            self._print_summary()
+
+    def _print_summary(self):
+        """Print a final summary after optimization completes."""
+        if not self.state.rounds:
+            return
+
+        first = self.state.rounds[0]
+        last = self.state.rounds[-1]
+
+        first_metric = self._compute_metric(first.target_mean, first.background_mean)
+        last_metric = self._compute_metric(last.target_mean, last.background_mean)
+
+        self.console.print()
+        self.console.print(Rule("[bold]Optimization Summary[/bold]", style="cyan"))
+        self.console.print(f"  Rounds:      {len(self.state.rounds)}")
+        self.console.print(f"  {self._metric_label}: {first_metric:.4f} → [bold cyan]{last_metric:.4f}[/bold cyan]")
+        self.console.print(f"  Target:      {first.target_mean:.4f} → [green]{last.target_mean:.4f}[/green]")
+        self.console.print(f"  Background:  {first.background_mean:.4f} → [red]{last.background_mean:.4f}[/red]")
+        self.console.print(f"  Time:        {last.time_elapsed}")
+        self.console.print()
+
+        # Final sequence
+        self.console.print("[bold]Final optimized sequence:[/bold]")
+        self.console.print_json(data={"sequence": last.sequence, "length": len(last.sequence)})
+        self.console.print()

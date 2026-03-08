@@ -582,6 +582,125 @@ def list_celltypes(
 
 
 @app.command()
+def watch(
+    csv_path: str = typer.Argument(
+        ...,
+        help="Path to ISM optimization CSV file"
+    ),
+    poll_interval: float = typer.Option(
+        1.5,
+        "--poll-interval", "-p",
+        help="Poll interval in seconds"
+    ),
+    metric: str = typer.Option(
+        "simple",
+        "--metric",
+        help="Specificity metric to display: simple, log_gap, ratio"
+    ),
+):
+    """
+    Watch an ISM optimization CSV file with live visualization.
+
+    Shows a color-coded 200bp DNA sequence that evolves in real-time,
+    with per-round mutation tracking, specificity trends, and convergence
+    indicators.
+
+    Examples:
+        agenticcre watch results/optimization_history.csv
+        agenticcre watch results/evolved_promoter.csv --metric log_gap
+    """
+    from .ism_viewer import ISMViewer
+
+    print_banner()
+    viewer = ISMViewer(csv_path, poll_interval=poll_interval, console=console, metric=metric)
+    viewer.run_standalone()
+
+
+@app.command("ism-demo")
+def ism_demo(
+    csv_path: Optional[str] = typer.Option(
+        None,
+        "--csv",
+        help="Path to ISM CSV for demo playback"
+    ),
+    speed: float = typer.Option(
+        1.0,
+        "--speed", "-s",
+        help="Playback speed multiplier (2 = 2x faster, 0.5 = half speed)"
+    ),
+    metric: str = typer.Option(
+        "simple",
+        "--metric",
+        help="Specificity metric to display: simple, log_gap, ratio"
+    ),
+):
+    """
+    Demo mode: replay an ISM optimization CSV with simulated streaming.
+
+    Plays back optimization rounds one by one showing the DNA sequence
+    evolving with color-coded mutations. Unmutated bases are dim white;
+    mutated positions light up in their nucleotide color as the
+    optimization progresses.
+
+    Examples:
+        agenticcre ism-demo --csv results/evolved_promoter.csv
+        agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5 --metric log_gap
+    """
+    import time as _time
+    import glob
+
+    from rich.live import Live
+
+    from .ism_viewer import ISMViewer
+
+    print_banner()
+
+    if csv_path is None:
+        candidates = glob.glob("results/**/evolved_promoter_*.csv", recursive=True)
+        if candidates:
+            csv_path = candidates[0]
+            console.print(f"[dim]Using: {csv_path}[/dim]")
+        else:
+            console.print("[red]No CSV file found. Provide --csv path.[/red]")
+            raise typer.Exit(1)
+
+    viewer = ISMViewer(csv_path, console=console, metric=metric)
+
+    # Read all data at once
+    viewer.poll_once()
+    all_rounds = list(viewer.state.rounds)
+
+    if not all_rounds:
+        console.print("[red]No data found in CSV.[/red]")
+        raise typer.Exit(1)
+
+    # Base delay per round: 0.5s at speed=1, scaled inversely
+    base_delay = 0.5
+    delay_per_round = base_delay / max(speed, 0.01)
+    total_time = len(all_rounds) * delay_per_round
+
+    console.print(f"[cyan]Replaying {len(all_rounds)} rounds[/cyan] "
+                  f"[dim](speed: {speed}x, ~{total_time:.0f}s total)[/dim]")
+    console.print("[dim]Press Ctrl+C to stop[/dim]\n")
+
+    # Reset state and replay round by round, rebuilding mutated_positions
+    viewer.state.rounds = []
+    viewer.state.mutated_positions = set()
+
+    with Live(viewer.render(), console=console, refresh_per_second=10) as live:
+        try:
+            for rnd in all_rounds:
+                viewer.state.rounds.append(rnd)
+                viewer.state.mutated_positions.add(rnd.position)
+                live.update(viewer.render())
+                _time.sleep(delay_per_round)
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Demo stopped.[/yellow]")
+
+    viewer._print_summary()
+
+
+@app.command()
 def version():
     """Show version information."""
     console.print("[bold]AgenticCRE[/bold] v0.1.0")
