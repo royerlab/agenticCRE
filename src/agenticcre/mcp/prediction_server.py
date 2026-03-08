@@ -61,8 +61,7 @@ def _get_coda():
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Optional cargo sequence (e.g., EBFP reporter) to append after the element.",
-                "default": "",
+                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
             },
         },
         "required": ["sequence"],

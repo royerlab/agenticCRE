@@ -5,10 +5,15 @@ Wraps the existing synchronous ExecutionRouter in asyncio.to_thread()
 so MCP tool handlers can await GPU-bound tool calls without blocking
 the event loop.
 
+All GPU optimization tools are always submitted as SLURM jobs, even from
+compute nodes. This ensures a clean single-process, single-model environment
+matching baseline behavior — no competition for GPU memory between the MCP
+server subprocess and the optimization process.
+
 Usage:
     from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 
-    # GPU tools: route through SLURM on login nodes
+    # GPU tools: always submit as SLURM job
     result = await execute_with_slurm("decima_optimize", {"target_celltype": "myotome"})
 
     # CPU tools: always run directly
@@ -20,24 +25,27 @@ from typing import Any, Callable, Dict, Optional
 
 from agenticcre.sdk.execution import ExecutionMode, ExecutionRouter
 
-# Lazily initialized singleton router
+# Lazily initialized singleton router — SLURM mode ensures optimization tools
+# always get submitted as SLURM jobs, producing a clean single-process environment
+# with only one model copy (matching baseline speed of ~50s/iter).
 _router: Optional[ExecutionRouter] = None
 
 
 def get_router() -> ExecutionRouter:
-    """Get or create the global ExecutionRouter singleton."""
+    """Get or create the global ExecutionRouter singleton (SLURM mode)."""
     global _router
     if _router is None:
-        _router = ExecutionRouter(mode=ExecutionMode.AUTO)
+        _router = ExecutionRouter(mode=ExecutionMode.SLURM)
     return _router
 
 
 async def execute_with_slurm(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Execute a tool call through the ExecutionRouter (SLURM-aware).
+    Execute a tool call through the ExecutionRouter (always SLURM).
 
-    On login nodes, GPU-eligible tools are submitted as SLURM jobs.
-    On compute nodes (or for CPU-only tools), runs directly.
+    GPU-eligible tools are always submitted as SLURM jobs, even from compute
+    nodes. This avoids loading the model in the MCP server subprocess and
+    ensures single-process, single-model execution for baseline-equivalent speed.
 
     Args:
         tool_name: Name of the tool to execute

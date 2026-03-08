@@ -44,6 +44,7 @@ async def main():
         f"- output_csv: '{csv_path}'\n"
         f"\n"
         f"Do NOT provide a start_sequence (let it generate a random 200bp sequence). "
+        f"Do NOT provide a cargo_seq (the EBFP default matches the training constructs). "
         f"After optimization completes, report the final specificity score, "
         f"target_mean, background_mean, and the full designed sequence."
     )

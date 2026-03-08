@@ -48,12 +48,16 @@ class ExecutionMode(Enum):
     DIRECT = "direct"   # Always run directly (may fail without GPU)
 
 
-# Tools that require GPU and should be offloaded to SLURM on login nodes
+# Tools that require GPU and should be offloaded to SLURM
 SLURM_ELIGIBLE_TOOLS: Set[str] = {
     "decima_optimize",
     "decima_predict",
     "multi_init_optimize",
     "similarity_optimize",
+    "coda_optimize",
+    "ledidi_edit",
+    "ledidi_optimize",
+    "ledidi_compare_to_ism",
 }
 
 # Tools that are CPU-only and should always run locally
@@ -95,6 +99,34 @@ SLURM_TOOL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "cpus_per_task": 4,
     },
     "similarity_optimize": {
+        "partition": "gpu",
+        "gpus": 1,
+        "memory": "32G",
+        "time": "2:00:00",
+        "cpus_per_task": 4,
+    },
+    "coda_optimize": {
+        "partition": "gpu",
+        "gpus": 1,
+        "memory": "16G",
+        "time": "1:00:00",
+        "cpus_per_task": 2,
+    },
+    "ledidi_edit": {
+        "partition": "gpu",
+        "gpus": 1,
+        "memory": "32G",
+        "time": "1:00:00",
+        "cpus_per_task": 4,
+    },
+    "ledidi_optimize": {
+        "partition": "gpu",
+        "gpus": 1,
+        "memory": "32G",
+        "time": "2:00:00",
+        "cpus_per_task": 4,
+    },
+    "ledidi_compare_to_ism": {
         "partition": "gpu",
         "gpus": 1,
         "memory": "32G",

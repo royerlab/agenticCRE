@@ -17,7 +17,6 @@ Tools (10):
 - ledidi_compare_to_ism: Compare Ledidi vs ISM approaches
 """
 
-import asyncio
 import json
 from typing import Any, Dict
 
@@ -27,39 +26,9 @@ from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 
 
-async def _run_gpu_tool_direct(module_getter, func_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Run a GPU tool directly in-process (bypassing SLURM routing).
-
-    When running inside a stdio MCP server subprocess on a compute node,
-    the GPU is already available — no need for SLURM. This avoids the ~8x
-    serialization overhead of routing through execute_with_slurm.
-
-    Falls back to execute_with_slurm on login nodes (no GPU).
-    """
-    import torch
-    if torch.cuda.is_available():
-        # GPU available: call directly in-process
-        mod = module_getter()
-        func = getattr(mod, func_name)
-        return await asyncio.to_thread(func, **args)
-    else:
-        # No GPU (login node): route through SLURM
-        return await execute_with_slurm(func_name, args)
-
-# Lazy imports
-_decima = None
+# Lazy imports for CPU-only tools that run in-process
 _similarity = None
 _multi_init = None
-_coda = None
-_ledidi = None
-
-
-def _get_decima():
-    global _decima
-    if _decima is None:
-        from agenticcre.sdk.tools import decima_tools as _decima
-    return _decima
 
 
 def _get_similarity():
@@ -74,20 +43,6 @@ def _get_multi_init():
     if _multi_init is None:
         from agenticcre.sdk.tools import multi_init_tools as _multi_init
     return _multi_init
-
-
-def _get_coda():
-    global _coda
-    if _coda is None:
-        from agenticcre.sdk.tools import coda_tools as _coda
-    return _coda
-
-
-def _get_ledidi():
-    global _ledidi
-    if _ledidi is None:
-        from agenticcre.sdk.tools import ledidi_tools as _ledidi
-    return _ledidi
 
 
 # ---------------------------------------------------------------------------
@@ -134,8 +89,7 @@ def _get_ledidi():
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Optional cargo sequence for predictions",
-                "default": "",
+                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
             },
             "output_csv": {
                 "type": "string",
@@ -165,7 +119,7 @@ def _get_ledidi():
     },
 )
 async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_decima, "decima_optimize", args)
+    result = await execute_with_slurm("decima_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -227,7 +181,7 @@ async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def similarity_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_similarity, "similarity_optimize", args)
+    result = await execute_with_slurm("similarity_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -332,7 +286,7 @@ async def get_similarity_weights_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def multi_init_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_multi_init, "multi_init_optimize", args)
+    result = await execute_with_slurm("multi_init_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -444,7 +398,7 @@ async def rank_candidates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def coda_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_coda, "coda_optimize", args)
+    result = await execute_with_slurm("coda_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -516,7 +470,7 @@ async def coda_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_ledidi, "ledidi_edit", args)
+    result = await execute_with_slurm("ledidi_edit", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -574,7 +528,7 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_ledidi, "ledidi_optimize", args)
+    result = await execute_with_slurm("ledidi_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -618,7 +572,7 @@ async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await _run_gpu_tool_direct(_get_ledidi, "ledidi_compare_to_ism", args)
+    result = await execute_with_slurm("ledidi_compare_to_ism", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
