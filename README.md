@@ -104,7 +104,58 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
     result = agent.get_design_result()
 ```
 
-### 5. Claude Code Skills
+### 5. Terminal UI & ISM Viewer
+
+AgenticCRE includes a Rich-based terminal UI for streaming agent reasoning, tool calls, and — most importantly — live ISM optimization visualization.
+
+#### Watch a Running ISM Optimization
+
+Monitor an ISM optimization CSV in real-time (polls the file as the SLURM job writes it):
+
+```bash
+agenticcre watch results/optimization_history_decima_MHB_16hpf.csv
+agenticcre watch results/optimization_history.csv --poll-interval 2.0
+```
+
+#### Replay an ISM Optimization (Demo Mode)
+
+Replay a completed optimization round-by-round with animated visualization:
+
+```bash
+# Normal speed (0.5s/round)
+agenticcre ism-demo --csv results/evolved_promoter.csv
+
+# 5x faster
+agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5
+
+# Slow walkthrough
+agenticcre ism-demo --csv results/evolved_promoter.csv --speed 0.5
+```
+
+The viewer shows:
+- **Color-coded DNA sequence** (200bp): unmutated bases in dim grey, mutated positions light up in nucleotide colors (A=red, T=green, G=yellow, C=blue) as the optimization progresses
+- **Mutation highlight**: current round's edit shown with bold reverse + ▲ marker (e.g., `▲ T→G`)
+- **Specificity sparkline**: mini chart across all rounds showing convergence trajectory
+- **Metrics panel**: target vs background activity bars, gap, convergence status
+- **Mutation log**: scrolling table of recent rounds with position, base change, and Δspecificity
+
+#### Stream Agent with Full UI
+
+Run the agent with real-time reasoning, tool call visualization, and auto-detected ISM streaming:
+
+```bash
+agenticcre stream "Design a muscle-specific enhancer at 16hpf"
+agenticcre stream "Design eye enhancer" --no-reasoning
+agenticcre stream --batch "List zebrafish cell types"
+```
+
+Features:
+- Extended thinking streamed in real-time (`--show-reasoning`, on by default)
+- Tool calls shown with risk tier coloring (HIGH=red, MEDIUM=yellow, LOW=green)
+- Interactive mode: agent can ask clarifying questions via AskUserQuestion
+- Auto-detects ISM optimization and activates the live viewer
+
+### 6. Claude Code Skills
 
 ```bash
 # Run Claude Code with AgenticCRE skills
@@ -166,6 +217,12 @@ src/agenticcre/
 +-- agent.py               # AgenticCREAgent (primary entry point)
 +-- sdk_agents.py           # SDK AgentDefinition specialists
 +-- hooks.py                # ReasoningCaptureHooks, FileLoggingHooks
++-- cli/                    # Terminal UI
+|   +-- main.py             # Typer CLI (design, watch, ism-demo, stream)
+|   +-- display.py          # Rich display components
+|   +-- ism_viewer.py       # ISM optimization viewer (DNA coloring, metrics)
+|   +-- stream.py           # Agent streaming bridge (reasoning + tool events)
+|   +-- orchestrator.py     # CLI orchestrator (legacy client integration)
 +-- mcp/                    # 4 MCP servers (39 tools)
 |   +-- prediction_server.py
 |   +-- optimization_server.py
