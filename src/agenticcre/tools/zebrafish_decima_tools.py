@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 import torch
+import torch.nn.functional as F
 import sys
 import os
 import csv
@@ -914,6 +915,481 @@ class ZebrafishDecimaTools:
             result['ratio_epsilon'] = ratio_epsilon
 
         return result
+
+    # ========================================================================
+    # Gradient-based optimization (FastSeqProp)
+    # ========================================================================
+
+    def _precompute_background(self, cargo_seq: str = ''):
+        """
+        Precompute and cache the frozen genomic background tensors.
+
+        Splits the one-hot encoded genomic sequence into left/right flanking
+        regions around the element+cargo insertion site. These are frozen
+        (no grad) and reused across all gradient steps.
+
+        Args:
+            cargo_seq: Cargo sequence (e.g., EBFP) to include after the element.
+        """
+        if hasattr(self, '_bg_left') and self._bg_cargo_seq == cargo_seq:
+            return  # Already cached for this cargo
+
+        from grelu.sequence.format import strings_to_one_hot
+
+        full_seq = self._get_full_sequence()
+
+        # One-hot encode the full genomic background
+        # strings_to_one_hot returns (4, L) without batch axis
+        bg_onehot = strings_to_one_hot(full_seq, add_batch_axis=False).float()
+        bg_onehot = bg_onehot.to(self.device)
+
+        # Element is placed at tss_offset; cargo follows immediately
+        cargo_len = len(cargo_seq)
+        insert_end = self.tss_offset + cargo_len  # element will be variable-length
+
+        # Store left context (upstream of element)
+        self._bg_left = bg_onehot[:, :self.tss_offset].detach()
+
+        # If cargo_seq is provided, one-hot encode it (frozen)
+        if cargo_seq:
+            self._bg_cargo = strings_to_one_hot(
+                cargo_seq, add_batch_axis=False
+            ).float().to(self.device).detach()
+        else:
+            self._bg_cargo = None
+
+        # Right context starts after element+cargo
+        # (will be set dynamically based on element length in _build_gradient_input)
+        self._bg_right_full = bg_onehot.detach()
+        self._bg_cargo_seq = cargo_seq
+
+    def _build_gradient_input(
+        self,
+        soft_element: torch.Tensor,
+        cargo_seq: str = '',
+    ) -> torch.Tensor:
+        """
+        Build full 524kb model input with differentiable element region.
+
+        Concatenates [bg_left | soft_element | cargo | bg_right] along the
+        position dimension, then appends a mask channel (1 where element+cargo,
+        0 elsewhere).
+
+        Args:
+            soft_element: (batch, 4, element_length) - soft one-hot from STE
+            cargo_seq: Cargo sequence string
+
+        Returns:
+            (batch, 5, 524288) - ready for model.forward()
+        """
+        self._precompute_background(cargo_seq)
+
+        batch_size = soft_element.shape[0]
+        elem_len = soft_element.shape[2]
+        cargo_len = len(cargo_seq)
+        total_insert = elem_len + cargo_len
+
+        # Expand left background to batch size
+        bg_left = self._bg_left.unsqueeze(0).expand(batch_size, -1, -1)
+
+        # Build the insertion region
+        parts = [bg_left, soft_element]
+
+        if self._bg_cargo is not None:
+            cargo_expanded = self._bg_cargo.unsqueeze(0).expand(batch_size, -1, -1)
+            parts.append(cargo_expanded)
+
+        # Right background: everything after element+cargo
+        right_start = self.tss_offset + total_insert
+        bg_right = self._bg_right_full[:, right_start:].unsqueeze(0).expand(
+            batch_size, -1, -1
+        )
+        parts.append(bg_right)
+
+        # Concatenate along position dimension
+        seq_tensor = torch.cat(parts, dim=2)  # (batch, 4, L)
+
+        # Ensure correct total length (trim or pad if needed)
+        current_len = seq_tensor.shape[2]
+        if current_len > self.window_size:
+            seq_tensor = seq_tensor[:, :, :self.window_size]
+        elif current_len < self.window_size:
+            pad_len = self.window_size - current_len
+            seq_tensor = F.pad(seq_tensor, (0, pad_len), value=0.0)
+
+        # Build mask channel: 1 where element+cargo, 0 elsewhere
+        mask = torch.zeros(
+            batch_size, 1, self.window_size,
+            device=soft_element.device, dtype=soft_element.dtype
+        )
+        mask[:, :, self.tss_offset:self.tss_offset + total_insert] = 1.0
+
+        # Concatenate sequence + mask → (batch, 5, 524288)
+        full_input = torch.cat([seq_tensor, mask], dim=1)
+
+        return full_input
+
+    def _compute_gradient_objective(
+        self,
+        predictions: torch.Tensor,
+        target_indices: np.ndarray,
+        background_indices: np.ndarray,
+        mode: str,
+        **kwargs,
+    ) -> torch.Tensor:
+        """
+        Compute differentiable objective (returns loss to MINIMIZE).
+
+        Args:
+            predictions: (n_tasks,) tensor of predicted activities
+            target_indices: Indices of target celltype tasks
+            background_indices: Indices of background celltype tasks
+            mode: Objective function mode ('simple', 'log_gap', 'min_gap')
+            **kwargs: Objective-specific parameters
+
+        Returns:
+            Scalar loss tensor (minimize this)
+        """
+        target_preds = predictions[target_indices]
+        bg_preds = predictions[background_indices]
+        target_mean = target_preds.mean()
+        bg_mean = bg_preds.mean()
+
+        if mode == "simple":
+            # Maximize target - background → minimize -(target - background)
+            return -(target_mean - bg_mean)
+
+        elif mode == "log_gap":
+            eps = kwargs.get('ratio_epsilon', 0.01)
+            # log(target + eps) - log(bg + eps), maximize → minimize negative
+            return -(torch.log(target_mean + eps) - torch.log(bg_mean + eps))
+
+        elif mode == "min_gap":
+            top_k = kwargs.get('min_gap_top_k', 3)
+            lam = kwargs.get('lambda_offtarget', 1.0)
+            # Top-K worst off-targets (differentiable via topk)
+            k = min(top_k, len(bg_preds))
+            bg_worst = bg_preds.topk(k).values.mean()
+            return -(target_mean - lam * bg_worst)
+
+        else:
+            raise ValueError(
+                f"Unsupported gradient objective mode: {mode}. "
+                f"Supported: simple, log_gap, min_gap"
+            )
+
+    def optimize_sequence_gradient(
+        self,
+        start_sequence: str,
+        target_celltype: str,
+        timepoint: str = '16hpf',
+        cargo_seq: str = '',
+        max_iterations: int = 500,
+        learning_rate: float = 0.01,
+        objective_mode: str = "log_gap",
+        # FastSeqProp-specific params
+        temperature: float = 1.0,
+        temperature_anneal: float = 0.995,
+        logit_normalization: bool = True,
+        entropy_weight: float = 0.01,
+        use_gumbel: bool = False,
+        batch_size: int = 1,
+        eval_every: int = 10,
+        early_stopping_patience: int = 50,
+        # Shared params
+        output_csv: Optional[str] = None,
+        verbose: bool = True,
+        # Objective kwargs
+        ratio_epsilon: float = 0.01,
+        min_gap_top_k: int = 3,
+        lambda_offtarget: float = 1.0,
+    ) -> Dict[str, Any]:
+        """
+        Optimize sequence using FastSeqProp gradient-based optimization.
+
+        Uses straight-through gradient estimation on a soft sequence
+        representation, requiring only 1 forward + 1 backward pass per step
+        (vs. ISM's O(3L) forward passes per iteration).
+
+        Only the ~200bp element region is parameterized; the 524kb genomic
+        background is frozen.
+
+        Args:
+            start_sequence: Starting element sequence (e.g., 200bp)
+            target_celltype: Target cell type name (e.g., 'midbrain hindbrain boundary')
+            timepoint: Developmental timepoint (e.g., '16hpf')
+            cargo_seq: Cargo sequence (e.g., EBFP)
+            max_iterations: Maximum optimization steps
+            learning_rate: Adam learning rate
+            objective_mode: Objective function ('simple', 'log_gap', 'min_gap')
+            temperature: Initial softmax temperature
+            temperature_anneal: Multiply temperature by this each step
+            logit_normalization: Per-position centering/scaling of logits
+            entropy_weight: Regularization weight encouraging sequence diversity
+            use_gumbel: Use Gumbel-softmax instead of deterministic STE.
+                Adds stochastic noise to gradient estimation, enabling
+                exploration of multiple sequence variants per step.
+            batch_size: Number of parallel samples (currently unused, reserved)
+            eval_every: Steps between hard-sequence evaluations
+            early_stopping_patience: Stop if no improvement for this many evals
+            output_csv: Path to save trajectory CSV
+            verbose: Print progress
+            ratio_epsilon: Epsilon for log_gap objective
+            min_gap_top_k: K for min_gap objective
+            lambda_offtarget: Off-target penalty weight for min_gap
+
+        Returns:
+            Dict with:
+                - best_sequence: Best optimized element sequence
+                - best_score: Best specificity score (from hard eval)
+                - best_step: Step at which best was found
+                - final_sequence: Sequence at last step
+                - history: DataFrame with per-eval-step metrics
+                - num_iterations: Total steps run
+                - target_mean: Target activity at best step
+                - background_mean: Background activity at best step
+                - objective_mode: Objective used
+                - method: 'fastseqprop' or 'fastseqprop_gumbel'
+                - wall_time: Total wall clock time (seconds)
+        """
+        self._load_model()
+
+        from grelu.sequence.format import strings_to_one_hot
+
+        # Get task filters
+        target_tasks, background_tasks = self.filter_celltypes(
+            target_celltype, timepoint
+        )
+
+        if len(target_tasks) == 0:
+            raise ValueError(
+                f"No tasks found for {target_celltype} at {timepoint}"
+            )
+
+        target_indices = target_tasks.index.values
+        background_indices = background_tasks.index.values
+
+        element_length = len(start_sequence)
+
+        # 1. Initialize element logits from start_sequence
+        element_onehot = strings_to_one_hot(
+            start_sequence, add_batch_axis=False
+        ).float().to(self.device)  # (4, L)
+
+        # Scale up for peaked initialization (softmax(5*onehot) ≈ 0.99 at correct base)
+        logits = torch.nn.Parameter(element_onehot.clone() * 5.0)
+
+        # 2. Precompute genomic background (fixed, detached)
+        self._precompute_background(cargo_seq)
+
+        # 3. Set model to train mode for gradient flow, but freeze its params
+        # We need train mode so batch norm / dropout behave consistently,
+        # but model params stay frozen — only logits are learnable.
+        self.model.train()
+        for param in self.model.parameters():
+            param.requires_grad = False
+
+        optimizer = torch.optim.Adam([logits], lr=learning_rate)
+
+        # Objective kwargs to pass through
+        obj_kwargs = {
+            'ratio_epsilon': ratio_epsilon,
+            'min_gap_top_k': min_gap_top_k,
+            'lambda_offtarget': lambda_offtarget,
+        }
+
+        # Tracking
+        results = []
+        best_result = {
+            'score': float('-inf'),
+            'sequence': start_sequence,
+            'step': 0,
+            'target_mean': 0.0,
+            'background_mean': 0.0,
+        }
+        no_improvement_count = 0
+        current_temp = temperature
+        start_time = time.time()
+
+        if verbose:
+            print(f"Starting FastSeqProp optimization:")
+            print(f"  Element length: {element_length} bp")
+            print(f"  Target: {target_celltype} at {timepoint}")
+            print(f"  Objective: {objective_mode}")
+            print(f"  Max iterations: {max_iterations}")
+            print(f"  Learning rate: {learning_rate}")
+            print(f"  Temperature: {temperature} (anneal={temperature_anneal})")
+            print(f"  Logit normalization: {logit_normalization}")
+            print(f"  Entropy weight: {entropy_weight}")
+            print(f"  Gumbel-softmax: {use_gumbel}")
+            print(f"  Eval every: {eval_every} steps")
+
+        for step in range(max_iterations):
+            optimizer.zero_grad()
+
+            # --- Logit normalization (FastSeqProp key innovation) ---
+            if logit_normalization:
+                # Per-position centering and scaling across the 4 bases
+                normed = (logits - logits.mean(dim=0, keepdim=True)) / (
+                    logits.std(dim=0, keepdim=True) + 1e-8
+                )
+            else:
+                normed = logits
+
+            # --- Sequence sampling ---
+            soft = torch.softmax(normed / current_temp, dim=0)  # (4, L) for entropy
+
+            if use_gumbel:
+                # Gumbel-softmax: stochastic sampling with STE gradients
+                element_ste = F.gumbel_softmax(normed, tau=current_temp, hard=True, dim=0)
+            else:
+                # Deterministic STE (original FastSeqProp)
+                hard = F.one_hot(soft.argmax(dim=0), 4).T.float()  # (4, L) discrete
+                element_ste = hard.detach() + soft - soft.detach()  # STE trick
+
+            # --- Build full 524kb input ---
+            full_input = self._build_gradient_input(
+                element_ste.unsqueeze(0), cargo_seq
+            )  # (1, 5, 524288)
+
+            # --- Forward pass through Decima ---
+            predictions = self.model.forward(full_input).squeeze()  # (n_tasks,)
+
+            # --- Compute differentiable objective ---
+            loss = self._compute_gradient_objective(
+                predictions, target_indices, background_indices,
+                objective_mode, **obj_kwargs
+            )
+
+            # --- Optional entropy regularization ---
+            if entropy_weight > 0:
+                entropy = -(soft * torch.log(soft + 1e-10)).sum()
+                loss = loss - entropy_weight * entropy  # encourage exploration
+
+            # --- Backward + update ---
+            loss.backward()
+            optimizer.step()
+
+            # --- Temperature annealing ---
+            current_temp *= temperature_anneal
+
+            # --- Periodic hard-sequence evaluation ---
+            if step % eval_every == 0 or step == max_iterations - 1:
+                with torch.no_grad():
+                    # Decode argmax sequence
+                    hard_indices = logits.argmax(dim=0)  # (L,)
+                    bases = ['A', 'C', 'G', 'T']
+                    hard_seq = ''.join(bases[idx.item()] for idx in hard_indices)
+
+                    # Proper hard-sequence evaluation (matches ISM scoring)
+                    hard_preds = self.predict_activity(hard_seq, cargo_seq)
+
+                    target_mean = float(hard_preds[target_indices].mean())
+                    bg_mean = float(hard_preds[background_indices].mean())
+
+                    # Compute hard-eval score using the same objective logic
+                    if objective_mode == "simple":
+                        hard_score = target_mean - bg_mean
+                    elif objective_mode == "log_gap":
+                        hard_score = (
+                            np.log(target_mean + ratio_epsilon) -
+                            np.log(bg_mean + ratio_epsilon)
+                        )
+                    elif objective_mode == "min_gap":
+                        bg_acts = hard_preds[background_indices]
+                        k = min(min_gap_top_k, len(bg_acts))
+                        bg_worst = np.partition(bg_acts, -k)[-k:].mean()
+                        hard_score = target_mean - lambda_offtarget * bg_worst
+                    else:
+                        hard_score = target_mean - bg_mean
+
+                    # Count edits from start
+                    n_edits = sum(
+                        1 for a, b in zip(start_sequence, hard_seq) if a != b
+                    )
+
+                    record = {
+                        'step': step,
+                        'loss': float(loss.item()),
+                        'hard_score': hard_score,
+                        'target_mean': target_mean,
+                        'background_mean': bg_mean,
+                        'temperature': current_temp,
+                        'n_edits': n_edits,
+                        'sequence': hard_seq,
+                        'time_elapsed': time.time() - start_time,
+                    }
+                    results.append(record)
+
+                    # Incremental CSV save
+                    if output_csv:
+                        pd.DataFrame(results).to_csv(output_csv, index=False)
+
+                    # Update best
+                    if hard_score > best_result['score']:
+                        best_result = {
+                            'score': hard_score,
+                            'sequence': hard_seq,
+                            'step': step,
+                            'target_mean': target_mean,
+                            'background_mean': bg_mean,
+                        }
+                        no_improvement_count = 0
+                    else:
+                        no_improvement_count += 1
+
+                    # Progress reporting
+                    if verbose:
+                        print(
+                            f"Step {step:4d}: "
+                            f"loss={loss.item():.4f}, "
+                            f"score={hard_score:.4f}, "
+                            f"target={target_mean:.4f}, "
+                            f"bg={bg_mean:.4f}, "
+                            f"edits={n_edits}, "
+                            f"temp={current_temp:.4f}"
+                        )
+
+                    # Early stopping
+                    if no_improvement_count >= early_stopping_patience:
+                        if verbose:
+                            print(
+                                f"Early stopping at step {step} "
+                                f"({early_stopping_patience} evals without improvement)"
+                            )
+                        break
+
+        # Restore model to eval mode
+        self.model.eval()
+
+        # Final results
+        history_df = pd.DataFrame(results)
+        wall_time = time.time() - start_time
+
+        if output_csv:
+            history_df.to_csv(output_csv, index=False)
+            if verbose:
+                print(f"Results saved to {output_csv}")
+
+        if verbose:
+            print(f"Optimization complete in {wall_time:.1f}s")
+            print(f"  Best score: {best_result['score']:.4f} at step {best_result['step']}")
+            print(f"  Target mean: {best_result['target_mean']:.4f}")
+            print(f"  Background mean: {best_result['background_mean']:.4f}")
+
+        return {
+            'best_sequence': best_result['sequence'],
+            'best_score': best_result['score'],
+            'best_step': best_result['step'],
+            'final_sequence': results[-1]['sequence'] if results else start_sequence,
+            'history': history_df,
+            'num_iterations': len(results),
+            'target_mean': best_result['target_mean'],
+            'background_mean': best_result['background_mean'],
+            'objective_mode': objective_mode,
+            'method': 'fastseqprop_gumbel' if use_gumbel else 'fastseqprop',
+            'wall_time': wall_time,
+        }
 
 
 # Example usage
