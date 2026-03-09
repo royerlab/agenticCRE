@@ -1,12 +1,13 @@
 """Tests for ISM optimization viewer."""
 
 import csv
+import math
 import os
 import tempfile
 
 import pytest
 
-from agenticcre.cli.ism_viewer import BASE_COLORS, ISMRound, ISMState, ISMViewer
+from agenticcre.cli.ism_viewer import BASE_COLORS, ISMRound, ISMState, ISMViewer, METRIC_MODES
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────
@@ -203,3 +204,91 @@ class TestISMViewerRendering:
         """All 4 DNA bases have colors defined."""
         for base in "ATGC":
             assert base in BASE_COLORS
+
+
+# ── _compute_metric tests ────────────────────────────────────────────
+
+class TestComputeMetric:
+    def test_simple_metric(self, tmp_path):
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(1))
+        viewer = ISMViewer(csv_path, metric="simple")
+        assert viewer._compute_metric(0.8, 0.3) == pytest.approx(0.5)
+
+    def test_log_gap_metric(self, tmp_path):
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(1))
+        viewer = ISMViewer(csv_path, metric="log_gap")
+        expected = math.log(0.8 + 0.01) - math.log(0.3 + 0.01)
+        assert viewer._compute_metric(0.8, 0.3) == pytest.approx(expected)
+
+    def test_ratio_metric(self, tmp_path):
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(1))
+        viewer = ISMViewer(csv_path, metric="ratio")
+        expected = 0.8 / (0.3 + 0.01)
+        assert viewer._compute_metric(0.8, 0.3) == pytest.approx(expected)
+
+    def test_log_gap_with_zero_bg(self, tmp_path):
+        """log_gap handles zero background via epsilon."""
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(1))
+        viewer = ISMViewer(csv_path, metric="log_gap")
+        result = viewer._compute_metric(0.5, 0.0)
+        expected = math.log(0.51) - math.log(0.01)
+        assert result == pytest.approx(expected)
+
+    def test_ratio_with_zero_bg(self, tmp_path):
+        """ratio handles zero background via epsilon."""
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(1))
+        viewer = ISMViewer(csv_path, metric="ratio")
+        result = viewer._compute_metric(0.5, 0.0)
+        assert result == pytest.approx(0.5 / 0.01)
+
+    def test_invalid_metric_raises(self, tmp_path):
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(1))
+        with pytest.raises(ValueError, match="Unknown metric"):
+            ISMViewer(csv_path, metric="bogus")
+
+    def test_metric_label_simple(self):
+        viewer = ISMViewer("/nonexistent.csv", metric="simple")
+        assert viewer._metric_label == "Specificity"
+
+    def test_metric_label_log_gap(self):
+        viewer = ISMViewer("/nonexistent.csv", metric="log_gap")
+        assert viewer._metric_label == "Specificity (log_gap)"
+
+    def test_metric_label_ratio(self):
+        viewer = ISMViewer("/nonexistent.csv", metric="ratio")
+        assert viewer._metric_label == "Specificity (ratio)"
+
+
+# ── Sparkline uses selected metric ───────────────────────────────────
+
+class TestSparklineMetric:
+    def test_sparkline_label_reflects_metric(self, tmp_path):
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(5))
+
+        viewer = ISMViewer(csv_path, metric="log_gap")
+        viewer.poll_once()
+
+        sparkline = viewer.render_specificity_sparkline()
+        assert "log_gap" in sparkline.plain
+
+    def test_sparkline_values_differ_by_metric(self, tmp_path):
+        csv_path = str(tmp_path / "test.csv")
+        _write_csv(csv_path, _make_rows(5))
+
+        viewer_simple = ISMViewer(csv_path, metric="simple")
+        viewer_simple.poll_once()
+        spark_simple = viewer_simple.render_specificity_sparkline().plain
+
+        viewer_log = ISMViewer(csv_path, metric="log_gap")
+        viewer_log.poll_once()
+        spark_log = viewer_log.render_specificity_sparkline().plain
+
+        # The range annotations should differ
+        assert spark_simple != spark_log
