@@ -131,6 +131,37 @@ class ISMViewer:
         self._header_parsed = False
         self._done = False
 
+    # Column name mapping: lowercase CSV → PascalCase expected by viewer
+    _COLUMN_MAP = {
+        "round": "Round",
+        "position": "Position",
+        "base": "Base",
+        "specificity": "Specificity",
+        "target_mean": "Target_Mean",
+        "background_mean": "Background_Mean",
+        "sequence": "Current_Element",
+        "time_elapsed": "Time_Elapsed",
+        "converged": "Convergence_Status",
+    }
+
+    # Canonical PascalCase header for incremental reads
+    _CANONICAL_HEADER = "Round,Position,Base,Specificity,Target_Mean,Background_Mean,Current_Element,Time_Elapsed,Convergence_Status"
+
+    @staticmethod
+    def _normalize_row(row: dict) -> dict:
+        """Normalize a CSV row to PascalCase column names."""
+        normalized = {}
+        for key, value in row.items():
+            mapped = ISMViewer._COLUMN_MAP.get(key, key)
+            normalized[mapped] = value
+        # Normalize converged column: "True"/"False" → "converged"/"continuing"
+        conv = normalized.get("Convergence_Status", "continuing")
+        if conv in ("True", "true", "TRUE"):
+            normalized["Convergence_Status"] = "converged"
+        elif conv in ("False", "false", "FALSE"):
+            normalized["Convergence_Status"] = "continuing"
+        return normalized
+
     def poll_once(self) -> List[ISMRound]:
         """Read new rows from the CSV since last poll. Returns new rounds."""
         if not os.path.exists(self.csv_path):
@@ -147,7 +178,17 @@ class ISMViewer:
                 if self._last_byte_offset == 0:
                     # First read: parse everything
                     reader = csv.DictReader(f)
-                    rows = list(reader)
+                    raw_rows = list(reader)
+                    # Detect if we need to store the actual header for incremental
+                    if raw_rows and any(k in raw_rows[0] for k in self._COLUMN_MAP):
+                        self._needs_normalization = True
+                        # Store actual header from file for incremental reads
+                        f.seek(0)
+                        self._actual_header = f.readline().strip()
+                    else:
+                        self._needs_normalization = False
+                        self._actual_header = self._CANONICAL_HEADER
+                    rows = [self._normalize_row(r) if self._needs_normalization else r for r in raw_rows]
                     self._last_byte_offset = f.tell()
                     self._header_parsed = True
                 else:
@@ -159,12 +200,14 @@ class ISMViewer:
                     if not new_text.strip():
                         return []
 
-                    # Parse new lines with known header
-                    header = "Round,Position,Base,Specificity,Target_Mean,Background_Mean,Current_Element,Time_Elapsed,Convergence_Status"
+                    # Parse new lines with the header detected on first read
+                    header = getattr(self, '_actual_header', self._CANONICAL_HEADER)
                     reader = csv.DictReader(
                         io.StringIO(header + "\n" + new_text)
                     )
-                    rows = list(reader)
+                    raw_rows = list(reader)
+                    needs_norm = getattr(self, '_needs_normalization', False)
+                    rows = [self._normalize_row(r) if needs_norm else r for r in raw_rows]
 
                 for row in rows:
                     try:
@@ -317,8 +360,18 @@ class ISMViewer:
 
         lines = []
 
-        # Round info
-        lines.append(Text(f"Round {latest.round_num}  ({latest.time_elapsed})", style="bold white"))
+        # Round info — format elapsed time nicely
+        try:
+            elapsed_sec = float(latest.time_elapsed)
+            if elapsed_sec < 60:
+                elapsed_str = f"{elapsed_sec:.0f}s"
+            elif elapsed_sec < 3600:
+                elapsed_str = f"{int(elapsed_sec // 60)}m {int(elapsed_sec % 60)}s"
+            else:
+                elapsed_str = f"{int(elapsed_sec // 3600)}h {int((elapsed_sec % 3600) // 60)}m"
+        except (ValueError, TypeError):
+            elapsed_str = str(latest.time_elapsed)
+        lines.append(Text(f"Round {latest.round_num}  ({elapsed_str})", style="bold white"))
         lines.append(Text(""))
 
         # Specificity with trend
