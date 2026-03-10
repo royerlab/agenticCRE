@@ -592,6 +592,11 @@ def watch(
         "--poll-interval", "-p",
         help="Poll interval in seconds"
     ),
+    metric: str = typer.Option(
+        "simple",
+        "--metric",
+        help="Specificity metric to display: simple, log_gap, ratio"
+    ),
 ):
     """
     Watch an ISM optimization CSV file with live visualization.
@@ -602,12 +607,12 @@ def watch(
 
     Examples:
         agenticcre watch results/optimization_history.csv
-        agenticcre watch results/evolved_promoter.csv --poll-interval 2.0
+        agenticcre watch results/evolved_promoter.csv --metric log_gap
     """
     from .ism_viewer import ISMViewer
 
     print_banner()
-    viewer = ISMViewer(csv_path, poll_interval=poll_interval, console=console)
+    viewer = ISMViewer(csv_path, poll_interval=poll_interval, console=console, metric=metric)
     viewer.run_standalone()
 
 
@@ -623,6 +628,11 @@ def ism_demo(
         "--speed", "-s",
         help="Playback speed multiplier (2 = 2x faster, 0.5 = half speed)"
     ),
+    metric: str = typer.Option(
+        "simple",
+        "--metric",
+        help="Specificity metric to display: simple, log_gap, ratio"
+    ),
 ):
     """
     Demo mode: replay an ISM optimization CSV with simulated streaming.
@@ -634,8 +644,7 @@ def ism_demo(
 
     Examples:
         agenticcre ism-demo --csv results/evolved_promoter.csv
-        agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5
-        agenticcre ism-demo --csv results/evolved_promoter.csv --speed 0.5
+        agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5 --metric log_gap
     """
     import time as _time
     import glob
@@ -655,7 +664,7 @@ def ism_demo(
             console.print("[red]No CSV file found. Provide --csv path.[/red]")
             raise typer.Exit(1)
 
-    viewer = ISMViewer(csv_path, console=console)
+    viewer = ISMViewer(csv_path, console=console, metric=metric)
 
     # Read all data at once
     viewer.poll_once()

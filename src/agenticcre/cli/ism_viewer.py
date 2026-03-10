@@ -15,6 +15,7 @@ Usage (programmatic):
 
 import csv
 import io
+import math
 import os
 import time
 from dataclasses import dataclass, field
@@ -38,6 +39,9 @@ BASE_COLORS = {
 
 # Highlighted mutation style: bold + reverse video
 MUTATION_STYLE = "bold reverse"
+
+# Supported metric modes
+METRIC_MODES = ("simple", "log_gap", "ratio")
 
 
 @dataclass
@@ -122,6 +126,7 @@ class ISMViewer:
         csv_path: str,
         poll_interval: float = 1.5,
         console: Optional[Console] = None,
+        metric: str = "simple",
     ):
         self.csv_path = csv_path
         self.poll_interval = poll_interval
@@ -130,6 +135,10 @@ class ISMViewer:
         self._last_byte_offset = 0
         self._header_parsed = False
         self._done = False
+
+        if metric not in METRIC_MODES:
+            raise ValueError(f"Unknown metric {metric!r}; choose from {METRIC_MODES}")
+        self.metric = metric
 
     # Column name mapping: lowercase CSV → PascalCase expected by viewer
     _COLUMN_MAP = {
@@ -161,6 +170,22 @@ class ISMViewer:
         elif conv in ("False", "false", "FALSE"):
             normalized["Convergence_Status"] = "continuing"
         return normalized
+
+    def _compute_metric(self, target: float, bg: float) -> float:
+        """Compute specificity metric from target and background values."""
+        if self.metric == "log_gap":
+            return math.log(target + 0.01) - math.log(bg + 0.01)
+        elif self.metric == "ratio":
+            return target / (bg + 0.01)
+        else:  # simple
+            return target - bg
+
+    @property
+    def _metric_label(self) -> str:
+        """Human-readable label for the current metric."""
+        if self.metric == "simple":
+            return "Specificity"
+        return f"Specificity ({self.metric})"
 
     def poll_once(self) -> List[ISMRound]:
         """Read new rows from the CSV since last poll. Returns new rounds."""
@@ -374,14 +399,6 @@ class ISMViewer:
         lines.append(Text(f"Round {latest.round_num}  ({elapsed_str})", style="bold white"))
         lines.append(Text(""))
 
-        # Specificity with trend
-        spec_text = Text()
-        spec_text.append("Specificity: ", style="white")
-        spec_text.append(f"{latest.specificity:.4f} ", style="bold cyan")
-        spec_text.append(trend, style=f"bold {trend_color}")
-        lines.append(spec_text)
-        lines.append(Text(""))
-
         # Target vs Background bars
         max_val = max(latest.target_mean, latest.background_mean, 0.01)
         bar_width = 30
@@ -405,12 +422,20 @@ class ISMViewer:
 
         lines.append(Text(""))
 
+        # Gap with trend arrow (recomputed using selected metric)
+        metric_val = self._compute_metric(latest.target_mean, latest.background_mean)
         gap_text = Text()
-        gap_text.append("Gap:        ", style="white")
-        gap = latest.target_mean - latest.background_mean
-        gap_color = "green" if gap > 0 else "red"
-        gap_text.append(f"{gap:.4f}", style=f"bold {gap_color}")
+        gap_text.append(f"{self._metric_label}: ", style="white")
+        gap_color = "green" if metric_val > 0 else "red"
+        gap_text.append(f"{metric_val:.4f} ", style=f"bold {gap_color}")
+        gap_text.append(trend, style=f"bold {trend_color}")
         lines.append(gap_text)
+
+        # Sparkline below the gap
+        sparkline = self.render_specificity_sparkline()
+        if sparkline.plain:
+            lines.append(Text(""))
+            lines.append(sparkline)
 
         # Convergence assessment
         if self.state.is_converged:
@@ -453,15 +478,24 @@ class ISMViewer:
             mutation.append("→", style="white")
             mutation.append(r.base, style=new_color)
 
-            # Delta specificity
-            delta = Text()
-            if r.delta_specificity >= 0:
-                delta.append(f"+{r.delta_specificity:.4f}", style="green")
+            # Delta in the selected metric
+            metric_val = self._compute_metric(r.target_mean, r.background_mean)
+            idx = self.state.rounds.index(r)
+            if idx > 0:
+                prev = self.state.rounds[idx - 1]
+                prev_metric = self._compute_metric(prev.target_mean, prev.background_mean)
+                delta_metric = metric_val - prev_metric
             else:
-                delta.append(f"{r.delta_specificity:.4f}", style="red")
+                delta_metric = metric_val
 
-            # Specificity
-            spec = Text(f"{r.specificity:.4f}", style="cyan")
+            delta = Text()
+            if delta_metric >= 0:
+                delta.append(f"+{delta_metric:.4f}", style="green")
+            else:
+                delta.append(f"{delta_metric:.4f}", style="red")
+
+            # Specificity value in selected metric
+            spec = Text(f"{metric_val:.4f}", style="cyan")
 
             table.add_row(round_str, mutation, delta, spec)
 
@@ -477,7 +511,10 @@ class ISMViewer:
         if len(self.state.rounds) < 2:
             return Text("")
 
-        specs = [r.specificity for r in self.state.rounds]
+        specs = [
+            self._compute_metric(r.target_mean, r.background_mean)
+            for r in self.state.rounds
+        ]
         min_s = min(specs)
         max_s = max(specs)
         spread = max_s - min_s if max_s > min_s else 1.0
@@ -493,7 +530,7 @@ class ISMViewer:
             sampled = [specs[int(i * step)] for i in range(width)]
 
         spark = Text()
-        spark.append("Specificity: ", style="dim")
+        spark.append(f"{self._metric_label}: ", style="dim")
         for val in sampled:
             level = int((val - min_s) / spread * 7)
             level = max(0, min(7, level))
@@ -510,6 +547,8 @@ class ISMViewer:
         header = Text()
         header.append("ISM Optimization Viewer", style="bold cyan")
         header.append(f"  {self.csv_path}", style="dim")
+        if self.metric != "simple":
+            header.append(f"  metric: {self.metric}", style="dim italic")
         components.append(Panel(header, border_style="cyan", padding=(0, 1)))
 
         if not self.state.rounds:
@@ -533,12 +572,7 @@ class ISMViewer:
         )
         components.append(seq_panel)
 
-        # Sparkline
-        sparkline = self.render_specificity_sparkline()
-        if sparkline.plain:
-            components.append(sparkline)
-
-        # Metrics and mutation log side by side (using table grid)
+        # Metrics panel (includes sparkline inside)
         metrics = self.render_metrics()
         mutation_log = self.render_round_log()
         components.append(metrics)
@@ -547,10 +581,11 @@ class ISMViewer:
         # Completion notice
         if self._done:
             final = self.state.rounds[-1]
+            final_metric = self._compute_metric(final.target_mean, final.background_mean)
             components.append(
                 Panel(
                     Text(
-                        f"Optimization complete! Final specificity: {final.specificity:.4f} "
+                        f"Optimization complete! Final {self._metric_label.lower()}: {final_metric:.4f} "
                         f"(Target: {final.target_mean:.3f}, Background: {final.background_mean:.3f})",
                         style="bold green",
                     ),
@@ -611,10 +646,13 @@ class ISMViewer:
         first = self.state.rounds[0]
         last = self.state.rounds[-1]
 
+        first_metric = self._compute_metric(first.target_mean, first.background_mean)
+        last_metric = self._compute_metric(last.target_mean, last.background_mean)
+
         self.console.print()
         self.console.print(Rule("[bold]Optimization Summary[/bold]", style="cyan"))
         self.console.print(f"  Rounds:      {len(self.state.rounds)}")
-        self.console.print(f"  Specificity: {first.specificity:.4f} → [bold cyan]{last.specificity:.4f}[/bold cyan]")
+        self.console.print(f"  {self._metric_label}: {first_metric:.4f} → [bold cyan]{last_metric:.4f}[/bold cyan]")
         self.console.print(f"  Target:      {first.target_mean:.4f} → [green]{last.target_mean:.4f}[/green]")
         self.console.print(f"  Background:  {first.background_mean:.4f} → [red]{last.background_mean:.4f}[/red]")
         self.console.print(f"  Time:        {last.time_elapsed}")
