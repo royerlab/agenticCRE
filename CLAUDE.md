@@ -326,13 +326,13 @@ Test whether human-optimized sequences transfer to zebrafish:
 
 ```bash
 # Run cross-species transfer test
-python scripts/test_cross_species_transfer.py --celltype HepG2
+python scripts/cross-species/test_cross_species_transfer.py --celltype HepG2
 
 # Quick test with fewer iterations
-python scripts/test_cross_species_transfer.py --celltype SKNSH --quick
+python scripts/cross-species/test_cross_species_transfer.py --celltype SKNSH --quick
 
 # Test all cell types
-python scripts/test_cross_species_transfer.py --all
+python scripts/cross-species/test_cross_species_transfer.py --all
 ```
 
 **Cell Type Mappings:**
