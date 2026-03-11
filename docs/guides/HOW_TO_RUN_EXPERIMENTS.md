@@ -8,7 +8,7 @@ This guide shows you how to run the agent to design a synthetic muscle enhancer 
 
 ```bash
 cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
-./run_muscle_design.sh
+bash scripts/design/run_muscle_design.sh
 ```
 
 **Expected runtime:** 5-10 minutes
@@ -22,9 +22,9 @@ AgenticCRE provides **two methods** for designing zebrafish regulatory sequences
 ### Approach 1: gReLU (Fast, General Purpose) ⚡
 
 ```bash
-./run_muscle_design.sh
+bash scripts/design/run_muscle_design.sh
 # or
-python scripts/design_muscle_enhancer.py
+python scripts/design/design_muscle_enhancer.py
 ```
 
 **Best for:**
@@ -40,7 +40,7 @@ python scripts/design_muscle_enhancer.py
 ### Approach 2: Zebrafish-Specific (Experimental Validation) 🔬
 
 ```bash
-python scripts/design_muscle_enhancer_zebrafish.py
+python scripts/design/design_muscle_enhancer_zebrafish.py
 ```
 
 **Best for:**
@@ -430,7 +430,7 @@ device = 'cpu'
 ```bash
 srun --gres=gpu:1 --pty bash
 cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
-./run_muscle_design.sh
+bash scripts/design/run_muscle_design.sh
 ```
 
 ### Poor results (no improvement)
@@ -505,7 +505,7 @@ Common cell type names: `'myotome'`, `'brain'`, `'heart'`, `'neural_tube'`, `'so
 
 Use the inspection script:
 ```bash
-python scripts/find_muscle_tasks.py
+python scripts/inspection/find_muscle_tasks.py
 ```
 
 Then check:

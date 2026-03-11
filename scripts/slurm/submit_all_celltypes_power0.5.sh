@@ -14,7 +14,7 @@
 # ==============================================================================
 #
 # Usage:
-#   sbatch scripts/slurm_scripts/submit_all_celltypes_power0.5.sh
+#   sbatch scripts/slurm/submit_all_celltypes_power0.5.sh
 #
 # Job mapping:
 #   Jobs 0-24: Weighted approach with power=0.5 (square root weighting)
@@ -143,7 +143,7 @@ echo ""
 # Run design with power=0.5 and _power_0.5 suffix
 # ==============================================================================
 
-python scripts/design_all_celltypes.py \
+python scripts/design/design_all_celltypes.py \
     --celltype "${CELLTYPE}" \
     --approach "${APPROACH}" \
     --similarity-power 0.5 \

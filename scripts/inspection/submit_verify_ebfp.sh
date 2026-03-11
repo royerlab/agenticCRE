@@ -20,7 +20,7 @@
 set -euo pipefail
 
 N_ITERS=${1:-5}
-REPO_DIR="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-sdk-migrate"
+REPO_DIR="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
 
 echo "============================================"
 echo "EBFP Cargo Fix Verification"

@@ -792,7 +792,7 @@ python scripts/generate_final_report.py
 
 **Jobs keep failing?**
 1. Check error log for specific error
-2. Test locally: `python scripts/design_all_celltypes.py --celltype myotome --approach simple`
+2. Test locally: `python scripts/design/design_all_celltypes.py --celltype myotome --approach simple`
 3. Check EXPERIMENT_LOG.md for previous bug patterns
 
 **Analysis scripts fail?**

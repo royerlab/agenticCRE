@@ -135,7 +135,7 @@ echo ""
 # Run design
 # ==============================================================================
 
-python scripts/design_all_celltypes.py \
+python scripts/design/design_all_celltypes.py \
     --celltype "${CELLTYPE}" \
     --approach "${APPROACH}" \
     --job-id ${SLURM_ARRAY_TASK_ID}

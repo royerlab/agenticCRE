@@ -69,7 +69,7 @@ AgenticCRE is an autonomous agent system for designing regulatory sequences (enh
 
 ```bash
 cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
-./run_muscle_design.sh
+bash scripts/design/run_muscle_design.sh
 ```
 
 **What this does:**
@@ -1797,13 +1797,13 @@ module load anaconda data.science
 conda activate sc_rapids
 
 # Design muscle enhancer
-./run_muscle_design.sh
+bash scripts/design/run_muscle_design.sh
 
 # Inspect tasks
 python scripts/inspect_decima_tasks.py
 
 # Find specific tissue
-python scripts/find_muscle_tasks.py
+python scripts/inspection/find_muscle_tasks.py
 
 # Check GPU
 nvidia-smi

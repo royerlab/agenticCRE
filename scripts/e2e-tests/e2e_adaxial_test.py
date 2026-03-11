@@ -19,7 +19,7 @@ Baseline (from seed-exploration):
 Usage:
     srun --partition=gpu --gres=gpu:1 --mem=32G --time=2:00:00 --pty bash
     module load anaconda && module load data.science && conda activate gReLu
-    cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-sdk-migrate
+    cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
     python scripts/e2e_adaxial_test.py
 """
 
@@ -31,7 +31,7 @@ import time
 os.environ.pop("CLAUDECODE", None)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-RESULTS_DIR = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-sdk-migrate/results/e2e_sdk_test"
+RESULTS_DIR = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/e2e_sdk_test"
 
 
 async def main():

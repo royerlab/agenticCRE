@@ -40,7 +40,7 @@ echo "STARTING SIMILARITY-WEIGHTED DESIGN"
 echo "=========================================="
 echo ""
 
-python scripts/design_muscle_enhancer_similarity_weighted.py
+python scripts/design/design_muscle_enhancer_similarity_weighted.py
 
 exit_code=$?
 

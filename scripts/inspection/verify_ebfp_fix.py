@@ -29,7 +29,7 @@ BASELINE_CSV = (
 )
 
 RESULTS_DIR = (
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-sdk-migrate/"
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/"
     "results/verify_ebfp_fix"
 )
 

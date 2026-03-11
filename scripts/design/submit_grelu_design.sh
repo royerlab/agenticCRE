@@ -39,7 +39,7 @@ echo "RUNNING gReLU APPROACH"
 echo "=========================================="
 echo ""
 
-python scripts/design_muscle_enhancer.py
+python scripts/design/design_muscle_enhancer.py
 
 exit_code=$?
 

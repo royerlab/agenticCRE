@@ -66,8 +66,8 @@ module load anaconda && module load data.science && conda activate gReLu
 ### 3. Run the Demo
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-sdk-migrate
-python scripts/demo_sdk_agent.py
+cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
+python scripts/e2e-tests/demo_sdk_agent.py
 ```
 
 This runs 3 tests:
@@ -159,7 +159,7 @@ Features:
 
 ```bash
 # Run Claude Code with AgenticCRE skills
-claude --plugin-dir /path/to/agenticCRE-sdk-migrate
+claude --plugin-dir /path/to/agenticCRE
 
 # Available skills
 /agenticcre:cre-design
