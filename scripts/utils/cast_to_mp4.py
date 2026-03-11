@@ -65,6 +65,16 @@ def get_color(color_name: str, default: Tuple[int, int, int]) -> Tuple[int, int,
     if not color_name or color_name == 'default':
         return default
 
+    # Handle hex RGB strings from pyte (e.g. "870000" for 256-color dark_red)
+    if isinstance(color_name, str) and len(color_name) == 6:
+        try:
+            r = int(color_name[0:2], 16)
+            g = int(color_name[2:4], 16)
+            b = int(color_name[4:6], 16)
+            return (r, g, b)
+        except ValueError:
+            pass
+
     # Handle indexed colors
     if isinstance(color_name, int) or (isinstance(color_name, str) and color_name.isdigit()):
         idx = int(color_name)
@@ -136,6 +146,10 @@ def render_screen_to_image(
             # Get colors
             fg = get_color(char.fg, COLORS['default'])
             bg = get_color(char.bg, BG_COLOR)
+
+            # Handle reverse video (swap fg/bg)
+            if char.reverse:
+                fg, bg = bg, fg
 
             # Calculate position
             px = padding_x + x * char_width
@@ -253,8 +267,9 @@ def cast_to_mp4(
 
     print(f"Rendering {len(frame_times)} frames at {fps} FPS")
 
-    # Create temporary directory for frames
-    with tempfile.TemporaryDirectory() as tmpdir:
+    # Create temporary directory for frames (use TMPDIR env var if /tmp is full)
+    tmpdir_base = os.environ.get("TMPDIR", None)
+    with tempfile.TemporaryDirectory(dir=tmpdir_base) as tmpdir:
         frame_paths = []
 
         # Find the right event for each frame time
@@ -329,7 +344,7 @@ def main():
 
     # Parse optional args - better defaults for presentations
     fps = 15
-    font_size = 16  # Larger font for better readability
+    font_size = 20  # Large font to fill 1920x1080 with minimal margins
     max_frames = 0
     resolution = '1080p'
 

@@ -21,9 +21,9 @@ SPEED_VAL="${3:-3}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# Conference-quality terminal size: 120x36 (16:9-ish for projection)
-export COLUMNS=120
-export LINES=36
+# Conference-quality terminal size: 150x38 (fills 1920x1080 at font 20)
+export COLUMNS=150
+export LINES=38
 
 # Output directory
 mkdir -p "$PROJECT_ROOT/videos"

@@ -301,17 +301,83 @@ def phase_reasoning(console: Console, config: dict, speed: float):
 # ---------------------------------------------------------------------------
 
 
-def phase_ism(console: Console, config: dict, speed: float):
-    """Replay ISM optimization from trajectory CSV."""
-    console.print(Rule("[bold cyan]Phase 3: ISM Optimization[/bold cyan]", style="cyan"))
-    console.print()
+def _render_compact(viewer: ISMViewer, terminal_rows: int = 38) -> Group:
+    """Render ISM viewer with compact mutation log to fit terminal height.
 
+    The full render is ~41 lines; we trim the mutation log to 5 entries
+    to keep it within the terminal height for clean asciinema capture.
+    """
+    from rich.console import Group as RichGroup
+
+    components = []
+
+    # Header
+    header = Text()
+    header.append("ISM Optimization Viewer", style="bold cyan")
+    header.append(f"  {viewer.csv_path}", style="dim")
+    if viewer.metric != "simple":
+        header.append(f"  metric: {viewer.metric}", style="dim italic")
+    components.append(Panel(header, border_style="cyan", padding=(0, 1)))
+
+    if not viewer.state.rounds:
+        components.append(Panel("[dim]Waiting for optimization data...[/dim]", border_style="dim"))
+        return RichGroup(*components)
+
+    latest = viewer.state.rounds[-1]
+
+    # Sequence panel
+    seq_panel = Panel(
+        viewer.render_sequence(
+            latest.sequence,
+            highlight_pos=latest.position,
+            old_base=latest.old_base,
+            new_base=latest.base,
+            mutated_positions=viewer.state.mutated_positions,
+        ),
+        title=f"[bold]Sequence (200bp) — Round {latest.round_num}[/bold]",
+        border_style="green",
+        padding=(0, 1),
+    )
+    components.append(seq_panel)
+
+    # Metrics (includes sparkline)
+    components.append(viewer.render_metrics())
+
+    # Compact mutation log (5 entries instead of 8 to fit terminal)
+    components.append(viewer.render_round_log(max_entries=5))
+
+    # Completion notice
+    if viewer._done:
+        import math
+        final = viewer.state.rounds[-1]
+        final_metric = viewer._compute_metric(final.target_mean, final.background_mean)
+        components.append(
+            Panel(
+                Text(
+                    f"Optimization complete! Final {viewer._metric_label.lower()}: {final_metric:.4f} "
+                    f"(Target: {final.target_mean:.3f}, Background: {final.background_mean:.3f})",
+                    style="bold green",
+                ),
+                border_style="green",
+                padding=(0, 1),
+            )
+        )
+
+    return RichGroup(*components)
+
+
+def phase_ism(console: Console, config: dict, speed: float):
+    """Replay ISM optimization from trajectory CSV.
+
+    Uses ANSI cursor-home + full reprint for clean asciinema/pyte capture.
+    Rich Live's cursor tricks produce incomplete buffers in terminal emulators.
+    """
     csv_path = os.path.join(PROJECT_ROOT, config["csv_path"])
     if not os.path.exists(csv_path):
         console.print(f"[red]ERROR: Trajectory CSV not found: {csv_path}[/red]")
         return
 
-    viewer = ISMViewer(csv_path, console=console)
+    viewer = ISMViewer(csv_path, console=console, metric="log_gap")
 
     # Pre-load all rows so we can replay at controlled speed
     viewer.poll_once()
@@ -325,36 +391,37 @@ def phase_ism(console: Console, config: dict, speed: float):
     all_rounds = list(viewer.state.rounds)
     viewer.state.rounds = []
     viewer.state.mutated_positions = set()
-    viewer.state.initial_sequence = all_rounds[0].sequence  # close enough
+    viewer.state.initial_sequence = all_rounds[0].sequence
 
-    # Compute replay delay: target ~60-90s for 100 rounds at speed=1
-    # At speed=3, that's ~20-30s total
+    # Replay delay
     base_delay = 0.7  # seconds per round at speed=1
     round_delay = base_delay / speed
 
-    with Live(
-        viewer.render(),
-        console=console,
-        refresh_per_second=10,
-        transient=False,
-    ) as live:
-        for rnd in all_rounds:
-            viewer.state.rounds.append(rnd)
-            viewer.state.mutated_positions.add(rnd.position)
+    for rnd in all_rounds:
+        viewer.state.rounds.append(rnd)
+        viewer.state.mutated_positions.add(rnd.position)
 
-            # Check convergence
-            if rnd.convergence_status not in ("continuing", "False", "false"):
-                viewer._done = True
+        if rnd.convergence_status not in ("continuing", "False", "false"):
+            viewer._done = True
 
-            live.update(viewer.render())
-            time.sleep(round_delay)
+        # Cursor to home position, then print compact render.
+        # Use \033[H (home) + \033[J (erase below) to redraw full screen.
+        console.file.write("\033[H")
+        console.file.flush()
+        console.print(_render_compact(viewer))
+        # Erase any leftover lines below our content
+        console.file.write("\033[J")
+        console.file.flush()
+        time.sleep(round_delay)
 
-        # Mark done
-        viewer._done = True
-        live.update(viewer.render())
-        time.sleep(1.0 / speed)
-
-    console.print()
+    # Final frame
+    viewer._done = True
+    console.file.write("\033[H")
+    console.file.flush()
+    console.print(_render_compact(viewer))
+    console.file.write("\033[J")
+    console.file.flush()
+    time.sleep(1.0 / speed)
 
 
 # ---------------------------------------------------------------------------
@@ -470,7 +537,7 @@ def main():
     args = parser.parse_args()
 
     config = CELLTYPE_CONFIG[args.celltype]
-    console = Console(width=120)
+    console = Console(width=150)
 
     # Title
     console.print()
