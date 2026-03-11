@@ -168,9 +168,13 @@ slurm_logs/
 # Generated output directories
 agent_test/
 figures/
+lightning_logs/
 logs/
 prediction/
 reports/
+
+# Retired code (preserved locally, in git history if needed)
+src/agenticcre/_retired/
 
 # Temporary PR message file
 PR_MESSAGE.md
