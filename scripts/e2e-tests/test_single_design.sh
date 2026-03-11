@@ -59,7 +59,7 @@ echo "Output will be saved to:"
 echo "  results/directed_evo_celltypes_16hpf/designs/myotome_simple/"
 echo ""
 
-time python scripts/design_all_celltypes.py \
+time python scripts/design/design_all_celltypes.py \
     --celltype myotome \
     --approach simple
 

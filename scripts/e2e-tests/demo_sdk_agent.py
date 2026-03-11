@@ -5,7 +5,7 @@ Demo script for AgenticCREAgent (Claude Agent SDK migration).
 Run this on a GPU node (interactive or SLURM) to test the full pipeline:
 
     srun --partition=gpu --gres=gpu:1 --mem=32G --time=1:00:00 --pty bash
-    cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-sdk-migrate
+    cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
     module load anaconda && module load data.science && conda activate gReLu
     python scripts/demo_sdk_agent.py
 

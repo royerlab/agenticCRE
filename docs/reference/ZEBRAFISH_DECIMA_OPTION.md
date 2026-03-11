@@ -64,7 +64,7 @@ Both approaches use the same Decima checkpoint (zebrafish-fine-tuned), but diffe
 
 ```bash
 # Run the gReLU approach
-python scripts/design_muscle_enhancer.py
+python scripts/design/design_muscle_enhancer.py
 ```
 
 ### Code Example
@@ -124,7 +124,7 @@ print(f"Score improvement: {result['best_score'] - baseline_score:.4f}")
 
 ```bash
 # Run the zebrafish-specific approach
-python scripts/design_muscle_enhancer_zebrafish.py
+python scripts/design/design_muscle_enhancer_zebrafish.py
 ```
 
 ### Code Example
@@ -354,7 +354,7 @@ print(f"Total length: {len(full_construct)} bp")
 
 **1. Design element with cargo:**
 ```bash
-python scripts/design_muscle_enhancer_zebrafish.py
+python scripts/design/design_muscle_enhancer_zebrafish.py
 ```
 
 **Output files:**

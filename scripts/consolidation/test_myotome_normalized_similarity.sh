@@ -86,7 +86,7 @@ echo ""
 # Run design with NORMALIZED similarity
 # ==============================================================================
 
-python scripts/design_all_celltypes.py \
+python scripts/design/design_all_celltypes.py \
     --celltype "myotome" \
     --approach "weighted"
 

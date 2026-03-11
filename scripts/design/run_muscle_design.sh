@@ -12,7 +12,7 @@ conda activate sc_rapids
 echo "Running muscle enhancer design..."
 echo ""
 
-python scripts/design_muscle_enhancer.py
+python scripts/design/design_muscle_enhancer.py
 
 echo ""
 echo "Done!"

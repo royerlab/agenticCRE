@@ -34,7 +34,7 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 echo ""
 
 # Run design
-python scripts/design_all_celltypes.py \
+python scripts/design/design_all_celltypes.py \
     --celltype myotome \
     --approach simple \
     --job-id ${SLURM_JOB_ID}

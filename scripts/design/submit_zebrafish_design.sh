@@ -39,7 +39,7 @@ echo "RUNNING ZEBRAFISH-SPECIFIC APPROACH"
 echo "=========================================="
 echo ""
 
-python scripts/design_muscle_enhancer_zebrafish.py
+python scripts/design/design_muscle_enhancer_zebrafish.py
 
 exit_code=$?
 
