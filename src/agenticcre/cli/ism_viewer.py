@@ -33,7 +33,7 @@ from rich.rule import Rule
 BASE_COLORS = {
     "A": "dark_red",
     "T": "dark_green",
-    "G": "dark_yellow",
+    "G": "dark_goldenrod",
     "C": "dark_blue",
 }
 
