@@ -20,6 +20,65 @@ We tested whether concatenating multiple optimized 200bp MHB enhancers (→ 400,
 
 ---
 
+## Conclusions
+
+### 1. Log-gap objective produces dramatically cleaner designs than simple-gap
+
+| Metric (at 200bp) | Simple-gap | Log-gap |
+|---|---|---|
+| Target expression | 4.60 (high) | 1.62 (moderate) |
+| Target/Background ratio | 2.1x | **3.0x** |
+| Off-targets >50% of target | 6.6/24 | **3.6/24** |
+| Off-targets >25% of target | 21.8/24 | **7.4/24** |
+
+Simple-gap pushes absolute expression ~3x higher but drags background up proportionally. Log-gap sacrifices raw brightness for a much cleaner on/off ratio — what actually matters for lightsheet imaging.
+
+### 2. Concatenation increases absolute gap but does NOT improve specificity ratio
+
+For log-gap sequences, the T/B ratio stays remarkably flat at ~3.0x from 200bp through 800bp. The absolute gap grows (1.18 at 200bp → 1.87 at reverse 800bp) because both target and background scale up proportionally.
+
+**Longer constructs are brighter but not more specific.** If the 200bp construct is bright enough for the microscope, there is no specificity benefit to going longer.
+
+### 3. Sequence order matters — strongest element must be at the 3' end
+
+At 1000bp forward concatenation, the weakest sequence (rank5) at the 3' end (closest to promoter) suppresses the entire construct — target drops 40% below the 200bp baseline. Reverse concatenation (strongest at 3' end) avoids this crash entirely. This is consistent with proximal enhancer elements having dominant influence on transcription.
+
+### Practical recommendations
+
+- **200bp is sufficient** for cell-type-specific designs when using the log-gap objective (3.0x ratio, only 3–4 off-targets >50%)
+- If more absolute expression is needed: **600bp forward-concat** (best ratio: 3.06x, fewest off-targets) or **800bp reverse-concat** (best absolute gap: 1.87)
+- **Avoid 1000bp** without careful ordering — position effects dominate
+- The persistent telencephalon off-target (~87–111% of target) is likely biological (shared TF programs with MHB), not an optimization failure
+
+### Two orthogonal tuning knobs for CRE design
+
+The central insight is that specificity and brightness are controlled by **two independent knobs**:
+
+| Knob | Controls | Range tested |
+|------|----------|-------------|
+| **Objective function** (per 200bp element) | Specificity — ratio, off-target profile | simple-gap (2.1x ratio) → log-gap (3.0x ratio) |
+| **Copy number** (n-mer concatenation) | Brightness — absolute expression level | 1x 200bp (target=1.65) → 3x 600bp (target=2.44) → 4x 800bp (target=2.68) |
+
+The log-gap objective maximizes the T/B ratio and suppresses off-target cell types at the single-element level. Concatenation then scales up absolute expression while preserving that ratio. Critically, turning the brightness knob does not degrade what the specificity knob achieved — the two are orthogonal (at least up to 800bp, and provided the strongest element is placed at the 3' end).
+
+**Design workflow:**
+1. Optimize individual 200bp elements using the **log-gap objective** to maximize specificity
+2. If the single 200bp element is bright enough for imaging, stop — you already have 3.0x ratio
+3. If more brightness is needed, **concatenate 2–4 copies** (400–800bp) to scale expression ~1.5–1.6x without losing specificity
+4. Always place the **strongest element at the 3' end** (closest to promoter) to avoid the position-dependent suppression effect
+
+### Caveat
+
+These results are *in silico* predictions from the DanioDecima model. The ratio stability across lengths is a model prediction — whether concatenated constructs actually express proportionally brighter in zebrafish embryos would need experimental validation (e.g., lightsheet imaging of reporter constructs at different lengths).
+
+### Key figures for presentation
+
+1. `offtarget_fraction_heatmap.png` — side-by-side simple-gap vs log-gap is the most visually compelling
+2. `log_gap_and_ratio_vs_length.png` (log-gap) — the flat ratio line is the punchline: concatenation doesn't degrade specificity
+3. `specificity_vs_length.png` — shows the 1000bp forward crash and reverse stability
+
+---
+
 ## Experimental Design
 
 21 conditions per experiment:
