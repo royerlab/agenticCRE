@@ -71,15 +71,15 @@ async def main():
     print(f"Node: {os.environ.get('SLURMD_NODENAME', 'unknown')}")
     print()
 
-    # Verify GPU
+    # No GPU needed on coordinator — ISM seeds run as child SLURM GPU jobs
     try:
         import torch
-        if not torch.cuda.is_available():
-            print("ERROR: No GPU available — aborting")
-            sys.exit(1)
-        print(f"GPU: {torch.cuda.get_device_name(0)}")
+        if torch.cuda.is_available():
+            print(f"GPU: {torch.cuda.get_device_name(0)} (coordinator has GPU — direct mode)")
+        else:
+            print("GPU: none on coordinator (expected — seeds will be submitted as SLURM jobs)")
     except ImportError:
-        print("WARNING: torch not importable — continuing anyway")
+        print("WARNING: torch not importable")
 
     # Verify API key
     if not os.environ.get("ANTHROPIC_API_KEY"):
