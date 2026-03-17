@@ -50,6 +50,7 @@ class JobState:
     end_time: Optional[datetime] = None
     exit_code: Optional[int] = None
     error_message: Optional[str] = None
+    job_dir: Optional[Path] = None  # Set by _submit_job; used to avoid mtime race
 
     @property
     def elapsed_seconds(self) -> float:
@@ -279,6 +280,7 @@ class SLURMToolExecutor:
             job_id=job_id,
             tool_name=tool_name,
             status=JobStatus.PENDING,
+            job_dir=job_dir,
         )
 
         # Store job metadata for result retrieval
@@ -491,19 +493,9 @@ class SLURMToolExecutor:
 
         # Submit job
         job_state = self._submit_job(tool_name, tool_input, config)
-        job_dir = self.output_dir / self._generate_job_name(tool_name).rsplit("_", 2)[0] + f"_{tool_name}_{job_state.job_id}"
-
-        # Actually, job_dir was created in _submit_job, we need to find it
-        # Look for the most recent job directory for this tool
-        job_dirs = sorted(
-            self.output_dir.glob(f"agenticcre_{tool_name}_*"),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        )
-        if job_dirs:
-            job_dir = job_dirs[0]
-        else:
-            return {"error": f"Could not find job directory for {job_state.job_id}"}
+        job_dir = job_state.job_dir
+        if job_dir is None:
+            return {"error": f"Could not determine job directory for {job_state.job_id}"}
 
         # Wait for completion
         job_state = self._wait_for_completion(job_state, job_dir)
