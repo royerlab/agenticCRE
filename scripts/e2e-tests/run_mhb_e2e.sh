@@ -48,6 +48,13 @@ echo "[setup] ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:+set (${#ANTHROPIC_API_KEY}
 export AGENTICCRE_EXECUTION_MODE=slurm
 echo "[setup] AGENTICCRE_EXECUTION_MODE=$AGENTICCRE_EXECUTION_MODE"
 
+# Shared NFS path for SLURM job I/O (input.json, output.json).
+# Required because /tmp is node-local: GPU seed jobs on other nodes can't
+# read input files written to /tmp on the coordinator node.
+export AGENTICCRE_SLURM_OUTPUT_DIR="$REPO_ROOT/logs/slurm_jobs"
+mkdir -p "$AGENTICCRE_SLURM_OUTPUT_DIR"
+echo "[setup] AGENTICCRE_SLURM_OUTPUT_DIR=$AGENTICCRE_SLURM_OUTPUT_DIR"
+
 # Create log dirs on shared FS
 mkdir -p "$REPO_ROOT/logs/agent_sessions"
 
