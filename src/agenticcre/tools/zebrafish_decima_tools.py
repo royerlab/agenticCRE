@@ -339,7 +339,7 @@ class ZebrafishDecimaTools:
         lambda_magnitude: float = 0.1,
         peak_timepoint: Optional[str] = None,
         # Similarity-weighted objective parameters (optional)
-        objective_mode: str = "simple",
+        objective_mode: str = "log_gap",
         similarity_power: float = 2.0,
         # Min-gap objective parameters (Schema 3)
         min_gap_top_k: int = 1,
@@ -386,7 +386,10 @@ class ZebrafishDecimaTools:
 
             # Similarity-weighted objective parameters
             objective_mode: Objective mode. Options:
-                           - "simple" (default): Equal off-target penalties (target_mean - background_mean)
+                           - "log_gap" (default): Log-space gap objective
+                                       score = log(target + ε) - log(background + ε)
+                                       Best for specificity — only 4/24 off-targets >50% target in MHB benchmark
+                           - "simple": Equal off-target penalties (target_mean - background_mean)
                            - "similarity_weighted": Weight off-target penalties by celltype dissimilarity
                            - "min_gap": Optimize against worst-case off-target (Schema 3)
                                        score = target_mean - λ * mean(top_K_background)
@@ -406,8 +409,6 @@ class ZebrafishDecimaTools:
                            - "bent_offtarget_gap": One-sided bending (target linear, off-target bent)
                                        score = α * target_mean - g(worst_offtarget_top_k)
                                        Prevents target collapse by keeping target term linear
-                           - "log_gap": Log-space gap objective
-                                       score = log(target + ε) - log(background + ε)
             similarity_power: Exponent for dissimilarity weighting (default: 2.0)
                             Higher values amplify differences between similar/dissimilar celltypes
                             Only used when objective_mode="similarity_weighted" or "hybrid_weighted_ratio"
