@@ -181,6 +181,7 @@ PR_MESSAGE.md
 
 # Worktree-specific context (local to each worktree directory)
 WORKTREE_CONTEXT.md
+.worktree-context.md
 
 # Old optimization run artifacts (superseded by reproduce/ scripts)
 cns_optimization_run*.csv
