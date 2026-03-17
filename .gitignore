@@ -5,6 +5,9 @@ cache/
 results/
 videos/
 
+# Agent session logs (shared FS, not committed)
+logs/agent_sessions/
+
 # Data directories (may contain sensitive info)
 data/raw/
 data/processed/
