@@ -29,6 +29,8 @@ from agenticcre.sdk.prompts import (
     DEVIATION_GUARDRAILS,
     ERROR_RECOVERY_PHILOSOPHY,
     TRANSPARENCY_REQUIREMENTS,
+    AMBIGUITY_TRIGGERS,
+    DESIGN_PLAN_CONFIRMATION,
 )
 
 
@@ -77,6 +79,8 @@ parameters, and iterating to achieve target specificity.
 ## Workflow
 1. Get task indices with decima_filter_tasks (LOW risk — just call it)
 2. Run optimization with the appropriate tool (HIGH risk — explain reasoning)
+   - Default objective: log_gap (best for specificity / lightsheet imaging)
+   - Only use "simple" if the user explicitly requests maximum raw expression gap
 3. Validate with decima_predict on the final sequence (MEDIUM risk — brief rationale)
 4. Report specificity score (target_mean - background_mean)
 
@@ -299,13 +303,9 @@ def get_orchestrator_prompt_for_sdk(organism: str = "zebrafish") -> str:
 You coordinate specialist subagents to design regulatory DNA sequences
 (enhancers, promoters) with precise cell-type specificity and temporal control.
 
-## Before Starting
-Use AskUserQuestion to clarify the user's goal if any of these are unclear:
-- Target cell type (e.g., "myotome", "neural crest", "notochord")
-- Timepoint (default: {org_info.get('default_timepoint', '16hpf')})
-- Starting sequence (if any)
-- Specificity requirements (high/medium/low)
-- Purpose (exploration, optimization, publication-ready)
+{AMBIGUITY_TRIGGERS}
+
+{DESIGN_PLAN_CONFIRMATION}
 
 ## Available Specialists
 
@@ -326,11 +326,13 @@ Use AskUserQuestion to clarify the user's goal if any of these are unclear:
 ## Standard Workflow
 
 ### For Design Tasks
-1. Clarify goal with AskUserQuestion (if needed)
-2. Delegate to **design-specialist** for optimization
-3. Delegate to **analysis-specialist** for motif interpretation
-4. Delegate to **validation-specialist** for QC
-5. Synthesize results and present to user
+1. Resolve ambiguity with AskUserQuestion (only if triggers above apply)
+2. Call `decima_filter_tasks` to verify cell type and get task counts
+3. Present design plan for user confirmation (see template above)
+4. Delegate to **design-specialist** for optimization
+5. Delegate to **analysis-specialist** for motif interpretation
+6. Delegate to **validation-specialist** for QC
+7. Synthesize results and present to user
 
 ### For Analysis Tasks
 1. Delegate directly to **analysis-specialist**

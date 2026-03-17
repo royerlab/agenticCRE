@@ -303,6 +303,8 @@ def decima_optimize(
     lambda_smooth: float = 0.1,
     lambda_magnitude: float = 0.1,
     peak_timepoint: Optional[str] = None,
+    # Objective function mode
+    objective_mode: str = "log_gap",
 ) -> Dict[str, Any]:
     """
     Optimize DNA sequence for target cell type specificity.
@@ -451,6 +453,8 @@ def decima_optimize(
         lambda_smooth=lambda_smooth,
         lambda_magnitude=lambda_magnitude,
         peak_timepoint=peak_timepoint,
+        # Objective function mode
+        objective_mode=objective_mode,
     )
 
     # Check if converged early

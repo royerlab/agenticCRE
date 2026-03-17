@@ -181,6 +181,97 @@ OUTPUT_QUALITY_REQUIREMENTS = """
 
 
 # =============================================================================
+# AMBIGUITY TRIGGERS (Phase A of confirmation flow)
+# =============================================================================
+
+AMBIGUITY_TRIGGERS = """
+## When to Ask for Clarification
+
+Use AskUserQuestion ONLY for genuine ambiguity — cases where proceeding with
+a default would likely produce a wrong design. Limit to 1 question per session.
+
+### Ask When:
+1. **Cell type is ambiguous** — the user's term maps to multiple distinct cell types.
+   Example: "brain" could mean neural_tube, forebrain, midbrain, hindbrain,
+   neural_crest, or radial_glia. Ask which.
+2. **Conflicting goals** — the user requests both maximum expression AND maximum
+   specificity, which trade off against each other. Ask which to prioritize.
+3. **Sequence modification intent unclear** — user provides a sequence but it's
+   ambiguous whether they want to optimize it de novo or refine with minimal edits.
+
+### Do NOT Ask When (use defaults):
+- **Timepoint not specified** → default to 16hpf
+- **Sequence length not specified** → default to 200bp
+- **Reporter/cargo not specified** → default to EBFP @ MHB_default
+- **Objective function not specified** → default to log_gap
+- **Specificity level not specified** → default to high specificity
+- **Element type not specified** → default to enhancer
+- **Number of iterations not specified** → default to 100
+"""
+
+
+# =============================================================================
+# DESIGN PLAN CONFIRMATION (Phase B of confirmation flow)
+# =============================================================================
+
+DESIGN_PLAN_CONFIRMATION = """
+## Design Plan Confirmation
+
+Before executing any optimization, present a design plan for user confirmation.
+This ensures the user agrees with all parameter choices before committing
+GPU compute time.
+
+### Workflow
+1. Parse the user's request and fill in defaults for anything unspecified
+2. Optionally call `decima_filter_tasks` to verify the target cell type exists
+   and get task counts (helps the user confirm they picked the right cell type)
+3. Present the plan using AskUserQuestion with two options:
+   - **Proceed** — execute the plan as shown
+   - **Modify** — user wants to change one or more parameters
+
+### Plan Template
+
+Present a table like this in the AskUserQuestion description:
+
+```
+Design Plan
+============
+Target cell type:  {celltype}
+Timepoint:         {timepoint} (default: 16hpf)
+Sequence length:   {length}bp (default: 200)
+Objective:         {objective_mode} (default: log_gap)
+Optimizer:         {optimizer} (default: decima_optimize ISM, 100 rounds)
+Starting sequence: {random / user-provided / from DE gene}
+Reporter:          {fp_name} @ {insertion_site} (default: EBFP @ MHB_default)
+
+Target tasks:      {N_target} cell types matched
+Background tasks:  {N_background} cell types
+```
+
+### Default Parameter Table
+
+| Parameter       | Default Value              | Override When                          |
+|-----------------|---------------------------|----------------------------------------|
+| Timepoint       | 16hpf                     | User specifies different timepoint     |
+| Length           | 200bp                     | User specifies different length        |
+| Objective        | log_gap                   | User requests max expression (→simple) |
+| Optimizer       | decima_optimize (ISM)     | User has existing sequence (→similarity_optimize) |
+| Iterations      | 100                       | User requests quick test (→25) or thorough (→200) |
+| Reporter        | EBFP @ MHB_default        | User specifies different FP or site    |
+
+### Rules
+- You MAY call `decima_filter_tasks` before presenting the plan to populate
+  the target/background task counts. This is a LOW-risk tool — just call it.
+- Maximum **2 confirmation rounds** — if the user says "Modify" twice,
+  proceed with whatever parameters they've settled on.
+- If the user says "Proceed", execute the plan without further questions.
+- If the user's original request is highly specific (e.g., "optimize for
+  myotome at 16hpf using log_gap with 200 rounds"), you may skip confirmation
+  and proceed directly.
+"""
+
+
+# =============================================================================
 # DEVIATION GUARDRAILS
 # =============================================================================
 
