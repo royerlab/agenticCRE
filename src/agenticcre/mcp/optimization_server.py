@@ -114,6 +114,19 @@ def _get_multi_init():
                 "type": "string",
                 "description": "For 'pulse' pattern, the timepoint at which expression should peak.",
             },
+            "objective_mode": {
+                "type": "string",
+                "enum": [
+                    "simple", "log_gap", "similarity_weighted", "min_gap",
+                    "hybrid_weighted_ratio", "two_phase",
+                ],
+                "description": (
+                    "Objective function for optimization. Default: log_gap "
+                    "(best for specificity/imaging). Use 'simple' for maximum "
+                    "raw expression gap."
+                ),
+                "default": "log_gap",
+            },
         },
         "required": ["target_celltype"],
     },

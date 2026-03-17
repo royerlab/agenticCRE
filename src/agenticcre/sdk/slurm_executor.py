@@ -138,18 +138,23 @@ class SLURMToolExecutor:
         """Find the SLURM runner script."""
         # Try relative to package
         package_dir = Path(__file__).parent.parent.parent.parent  # agenticcre root
-        script_path = package_dir / "scripts" / "slurm_tool_runner.sh"
+        script_path = package_dir / "scripts" / "slurm" / "slurm_tool_runner.sh"
 
         if script_path.exists():
             return script_path
 
+        # Legacy flat path (pre-reorganization)
+        legacy_path = package_dir / "scripts" / "slurm_tool_runner.sh"
+        if legacy_path.exists():
+            return legacy_path
+
         # Try current working directory
-        cwd_path = Path.cwd() / "scripts" / "slurm_tool_runner.sh"
+        cwd_path = Path.cwd() / "scripts" / "slurm" / "slurm_tool_runner.sh"
         if cwd_path.exists():
             return cwd_path
 
         # Fallback: will error on submit if not found
-        return Path("scripts/slurm_tool_runner.sh")
+        return Path("scripts/slurm/slurm_tool_runner.sh")
 
     def _generate_job_name(self, tool_name: str) -> str:
         """Generate a unique job name."""

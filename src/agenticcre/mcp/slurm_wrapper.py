@@ -21,6 +21,7 @@ Usage:
 """
 
 import asyncio
+import os
 from typing import Any, Callable, Dict, Optional
 
 from agenticcre.sdk.execution import ExecutionMode, ExecutionRouter
@@ -28,14 +29,23 @@ from agenticcre.sdk.execution import ExecutionMode, ExecutionRouter
 # Lazily initialized singleton router — SLURM mode ensures optimization tools
 # always get submitted as SLURM jobs, producing a clean single-process environment
 # with only one model copy (matching baseline speed of ~50s/iter).
+#
+# Override with AGENTICCRE_EXECUTION_MODE=direct to run GPU tools in-process
+# (useful when the MCP server is already running on a GPU compute node).
 _router: Optional[ExecutionRouter] = None
 
 
 def get_router() -> ExecutionRouter:
-    """Get or create the global ExecutionRouter singleton (SLURM mode)."""
+    """Get or create the global ExecutionRouter singleton.
+
+    Default mode is SLURM. Override via AGENTICCRE_EXECUTION_MODE env var
+    ("slurm", "direct", "auto").
+    """
     global _router
     if _router is None:
-        _router = ExecutionRouter(mode=ExecutionMode.SLURM)
+        mode_str = os.environ.get("AGENTICCRE_EXECUTION_MODE", "slurm").lower()
+        mode = ExecutionMode(mode_str)
+        _router = ExecutionRouter(mode=mode)
     return _router
 
 
