@@ -4,9 +4,10 @@ MCP server for optimization tools.
 Wraps sequence optimization functions as MCP tools. All optimization tools
 route through the SLURM-aware execution wrapper for GPU resource management.
 
-Tools (11):
+Tools (12):
 - decima_optimize: Directed evolution optimization (zebrafish)
-- decima_optimize_seeds: Parallel ISM from N seeds (CPU coordinator, N SLURM jobs)
+- decima_optimize_seeds: Submit N parallel seeds; returns csv_paths immediately
+- decima_optimize_seeds_wait: Wait for submitted seeds; returns final scores
 - similarity_optimize: Similarity-weighted optimization
 - get_similarity_weights: Preview similarity weights for a target
 - multi_init_optimize: Parallel optimization from multiple starts
@@ -21,8 +22,16 @@ Tools (11):
 import asyncio
 import json
 import os
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List
+
+# Store for in-flight seed tasks: run_id -> List[asyncio.Task]
+# Persists for the lifetime of the MCP server process so that
+# decima_optimize_seeds_wait can retrieve tasks started by
+# decima_optimize_seeds in a prior tool call.
+_pending_seed_tasks: Dict[str, List[asyncio.Task]] = {}
+_pending_seed_meta: Dict[str, Dict[str, Any]] = {}  # run_id -> metadata
 
 from claude_agent_sdk import tool, create_sdk_mcp_server
 
@@ -141,112 +150,48 @@ async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @tool(
-    "decima_optimize_seeds",
+    "decima_optimize_seeds_wait",
     enrich_description(
-        "Run ISM optimization from N independent random seeds in parallel. "
-        "Submits N separate SLURM GPU jobs simultaneously, each optimizing the "
-        "same target cell type from a different starting sequence. Returns all "
-        "seed results plus the best-performing seed. CSV paths are deterministic "
-        "and returned in csv_paths for live ISM viewer integration",
-        "decima_optimize_seeds",
+        "Wait for parallel seeds submitted by decima_optimize_seeds to finish "
+        "and return their final scores. Blocks until all SLURM jobs complete. "
+        "Returns per-seed results and the best-performing seed",
+        "decima_optimize_seeds_wait",
         when_to_use=(
-            "Use to escape local optima — parallel seeds explore the sequence "
-            "space simultaneously, then pick the best result. Recommended over "
-            "single-seed optimization for important designs"
+            "Call this after decima_optimize_seeds once you are ready to use "
+            "the final results. The ISM viewer will have been running live "
+            "during the wait — use the best_seed result to proceed."
         ),
-        prerequisites="Run decima_filter_tasks first to verify cell type exists",
     ),
     {
         "type": "object",
         "properties": {
-            "target_celltype": {
+            "run_id": {
                 "type": "string",
-                "description": "Target cell type to optimize for (e.g., 'myotome')",
-            },
-            "n_seeds": {
-                "type": "integer",
-                "description": "Number of parallel seeds to run (default: 3)",
-                "default": 3,
-            },
-            "seeds": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "start_sequence": {"type": "string"},
-                        "output_csv": {"type": "string"},
-                    },
-                },
-                "description": (
-                    "Optional per-seed overrides. If not provided, generates "
-                    "n_seeds random starts. Each item may specify start_sequence "
-                    "and/or output_csv."
-                ),
-            },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
-            "element_length": {
-                "type": "integer",
-                "description": "Length of random sequence if no start_sequence (default: 200)",
-                "default": 200,
-            },
-            "max_iterations": {
-                "type": "integer",
-                "description": "Maximum optimization rounds per seed (default: 100)",
-                "default": 100,
-            },
-            "output_dir": {
-                "type": "string",
-                "description": "Directory for CSV outputs. Defaults to AGENTICCRE_SLURM_OUTPUT_DIR or '.'",
+                "description": "run_id returned by decima_optimize_seeds",
             },
         },
-        "required": ["target_celltype"],
+        "required": ["run_id"],
     },
 )
-async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    target_celltype = args["target_celltype"]
-    timepoint = args.get("timepoint", "16hpf")
-    max_iterations = args.get("max_iterations", 100)
-    element_length = args.get("element_length", 200)
-    n_seeds = args.get("n_seeds", 3)
-    seed_overrides: List[Dict[str, Any]] = args.get("seeds", [])
+async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    run_id = args["run_id"]
+    tasks = _pending_seed_tasks.get(run_id)
+    meta = _pending_seed_meta.get(run_id, {})
 
-    # Resolve output directory
-    output_dir = args.get("output_dir") or os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR", ".")
+    if tasks is None:
+        return {"content": [{"type": "text", "text": json.dumps({
+            "error": f"Unknown run_id {run_id!r}. Was decima_optimize_seeds called first?",
+        })}]}
 
-    # Generate deterministic timestamp shared across all seeds
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    csv_paths: List[str] = meta.get("csv_paths", [])
+    n_seeds: int = meta.get("n_seeds", len(tasks))
 
-    # Build per-seed argument dicts with predictable CSV paths
-    seed_args_list: List[Dict[str, Any]] = []
-    csv_paths: List[str] = []
-    for i in range(n_seeds):
-        override = seed_overrides[i] if i < len(seed_overrides) else {}
-
-        csv_path = override.get(
-            "output_csv",
-            os.path.join(output_dir, f"seed_{i}_{target_celltype}_{timestamp}_optimization.csv"),
-        )
-        csv_paths.append(csv_path)
-
-        seed_arg: Dict[str, Any] = {
-            "target_celltype": target_celltype,
-            "timepoint": timepoint,
-            "max_iterations": max_iterations,
-            "element_length": element_length,
-            "output_csv": csv_path,
-        }
-        if "start_sequence" in override:
-            seed_arg["start_sequence"] = override["start_sequence"]
-
-        seed_args_list.append(seed_arg)
-
-    # Submit all seeds simultaneously as parallel SLURM jobs
-    tasks = [execute_with_slurm("decima_optimize", seed_arg) for seed_arg in seed_args_list]
+    # Wait for all background tasks
     raw_results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    # Clean up
+    del _pending_seed_tasks[run_id]
+    del _pending_seed_meta[run_id]
 
     # Collect per-seed results
     seed_results = []
@@ -259,7 +204,6 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 entry.update({k: v for k, v in raw.items() if k != "output_csv"})
             seed_results.append(entry)
 
-    # Pick best seed by final_score
     successful = [r for r in seed_results if "error" not in r]
     best_seed = (
         max(successful, key=lambda r: r.get("final_score", 0))
@@ -267,14 +211,14 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         else None
     )
 
-    summary = {
+    return {"content": [{"type": "text", "text": json.dumps({
+        "run_id": run_id,
         "n_seeds": n_seeds,
-        "target_celltype": target_celltype,
+        "target_celltype": meta.get("target_celltype"),
         "csv_paths": csv_paths,
         "seeds": seed_results,
         "best_seed": best_seed,
-    }
-    return {"content": [{"type": "text", "text": json.dumps(summary, indent=2, default=str)}]}
+    }, indent=2, default=str)}]}
 
 
 # ---------------------------------------------------------------------------
@@ -356,11 +300,15 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    """Submit N decima_optimize SLURM jobs in parallel and wait for all to finish."""
+    """Submit N parallel SLURM jobs and return csv_paths IMMEDIATELY (non-blocking).
+
+    Jobs fire off as background asyncio tasks. The StreamingUI picks up
+    csv_paths and starts live ISM viewers before any job finishes.
+    Call decima_optimize_seeds_wait(run_id) to collect final scores.
+    """
     target_celltype = args["target_celltype"]
     seeds = args["seeds"]
 
-    # Build shared base arguments
     base_args: Dict[str, Any] = {
         "target_celltype": target_celltype,
         "timepoint": args.get("timepoint", "16hpf"),
@@ -370,70 +318,51 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     if "cargo_seq" in args:
         base_args["cargo_seq"] = args["cargo_seq"]
 
-    # Build per-seed coroutines
-    seed_coroutines = []
-    for seed in seeds:
+    # Generate deterministic CSV paths for seeds that don't specify one
+    output_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR", ".")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_id = f"{target_celltype}_{timestamp}_{uuid.uuid4().hex[:8]}"
+
+    seed_args_list: List[Dict[str, Any]] = []
+    csv_paths: List[str] = []
+    for i, seed in enumerate(seeds):
         seed_args = dict(base_args)
         seed_args["max_iterations"] = seed.get("max_iterations", 100)
         if "start_sequence" in seed:
             seed_args["start_sequence"] = seed["start_sequence"]
-        if "output_csv" in seed:
-            seed_args["output_csv"] = seed["output_csv"]
-        seed_coroutines.append(execute_with_slurm("decima_optimize", seed_args))
+        csv_path = seed.get(
+            "output_csv",
+            os.path.join(output_dir, f"seed_{i}_{target_celltype}_{timestamp}_optimization.csv"),
+        )
+        seed_args["output_csv"] = csv_path
+        csv_paths.append(csv_path)
+        seed_args_list.append(seed_args)
 
-    # Submit all seeds in parallel, wait for all
-    raw_results = await asyncio.gather(*seed_coroutines, return_exceptions=True)
-
-    # Process and rank results
-    seed_results = []
-    for i, result in enumerate(raw_results):
-        seed_cfg = seeds[i]
-        if isinstance(result, Exception):
-            seed_results.append({
-                "seed_index": i,
-                "max_iterations": seed_cfg.get("max_iterations", 100),
-                "status": "failed",
-                "error": str(result),
-            })
-        elif isinstance(result, dict) and "error" in result:
-            seed_results.append({
-                "seed_index": i,
-                "max_iterations": seed_cfg.get("max_iterations", 100),
-                "status": "failed",
-                "error": result["error"],
-                "slurm_job_id": result.get("_slurm_job_id"),
-            })
-        else:
-            seed_results.append({
-                "seed_index": i,
-                "max_iterations": seed_cfg.get("max_iterations", 100),
-                "status": "completed",
-                "best_sequence": result.get("best_sequence"),
-                "final_score": result.get("final_score"),
-                "initial_score": result.get("initial_score"),
-                "improvement": result.get("improvement"),
-                "iterations_completed": result.get("iterations_completed"),
-                "slurm_job_id": result.get("_slurm_job_id"),
-                "elapsed_seconds": result.get("_slurm_elapsed_seconds"),
-            })
-
-    # Rank completed seeds by final_score descending
-    completed = [r for r in seed_results if r["status"] == "completed"
-                 and r.get("final_score") is not None]
-    completed.sort(key=lambda r: r["final_score"], reverse=True)
-
-    summary = {
-        "total_seeds": len(seeds),
-        "completed": len(completed),
-        "failed": sum(1 for r in seed_results if r["status"] == "failed"),
-        "best_sequence": completed[0]["best_sequence"] if completed else None,
-        "best_score": completed[0]["final_score"] if completed else None,
-        "seed_index_of_best": completed[0]["seed_index"] if completed else None,
-        "results_ranked_by_score": completed,
-        "all_results": seed_results,
+    # Fire off as background asyncio tasks — returns immediately
+    tasks = [
+        asyncio.create_task(execute_with_slurm("decima_optimize", seed_args))
+        for seed_args in seed_args_list
+    ]
+    _pending_seed_tasks[run_id] = tasks
+    _pending_seed_meta[run_id] = {
+        "n_seeds": len(seeds),
+        "target_celltype": target_celltype,
+        "csv_paths": csv_paths,
+        "seeds": seeds,
     }
 
-    return {"content": [{"type": "text", "text": json.dumps(summary, indent=2, default=str)}]}
+    return {"content": [{"type": "text", "text": json.dumps({
+        "run_id": run_id,
+        "status": "submitted",
+        "n_seeds": len(seeds),
+        "target_celltype": target_celltype,
+        "csv_paths": csv_paths,
+        "message": (
+            f"Submitted {len(seeds)} parallel seeds. "
+            "ISM viewer is now watching the CSV files. "
+            f"Call decima_optimize_seeds_wait(run_id={run_id!r}) to collect final results."
+        ),
+    }, indent=2, default=str)}]}
 
 
 # ---------------------------------------------------------------------------
@@ -894,13 +823,14 @@ async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_optimization_server():
-    """Create the optimization MCP server with all 11 optimization tools."""
+    """Create the optimization MCP server with all 12 optimization tools."""
     return create_sdk_mcp_server(
         "optimization",
         version="1.0.0",
         tools=[
             decima_optimize_mcp,
             decima_optimize_seeds_mcp,
+            decima_optimize_seeds_wait_mcp,
             similarity_optimize_mcp,
             get_similarity_weights_mcp,
             multi_init_optimize_mcp,

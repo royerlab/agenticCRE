@@ -139,6 +139,40 @@ The viewer shows:
 - **Metrics panel**: target vs background activity bars, gap, convergence status
 - **Mutation log**: scrolling table of recent rounds with position, base change, and Δspecificity
 
+#### Watch N Parallel Seeds Simultaneously (Multi-Seed Demo)
+
+Replay several ISM optimization runs side-by-side to compare seed trajectories.
+All seeds start in compact 3-line panels; once the best seed reaches `--lock-round`
+(default 10) it is expanded to the full viewer and stays locked for the remainder
+of the replay.
+
+```bash
+# Auto-discover trajectory.csv in sub-directories
+agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell/
+
+# 5x faster playback, log_gap metric
+agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell/ --speed 5 --metric log_gap
+
+# Explicit CSV paths (any number of seeds)
+agenticcre seeds-demo --csv seed0/trajectory.csv --csv seed1/trajectory.csv --csv seed2/trajectory.csv
+
+# Change the lock-in round
+agenticcre seeds-demo results/ --lock-round 15 --speed 10
+```
+
+The sub-directory name (e.g. `random_seed0`, `endogenous_acta1a`) is used as the
+seed label automatically.
+
+After playback a ranked summary is printed:
+
+```
+Final specificity per seed:
+  1. random_seed123  spec=5.2725  ← LEAD
+  2. random_seed999  spec=4.5748
+  3. random_seed1    spec=4.2228
+  ...
+```
+
 #### Stream Agent with Full UI
 
 Run the agent with real-time reasoning, tool call visualization, and auto-detected ISM streaming:
@@ -172,7 +206,7 @@ claude --plugin-dir /path/to/agenticCRE
 | Server | Tools | Description |
 |--------|-------|-------------|
 | **prediction** (5) | `decima_predict`, `decima_filter_tasks`, `decima_list_celltypes`, `coda_predict`, `coda_list_celltypes` | Predict activity, list cell types |
-| **optimization** (10) | `decima_optimize`, `similarity_optimize`, `multi_init_optimize`, `coda_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`, `get_similarity_weights`, `compare_candidates`, `rank_candidates` | Sequence optimization (SLURM-routed on login nodes) |
+| **optimization** (12) | `decima_optimize`, `decima_optimize_seeds`, `decima_optimize_seeds_wait`, `similarity_optimize`, `multi_init_optimize`, `coda_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`, `get_similarity_weights`, `compare_candidates`, `rank_candidates` | Sequence optimization (SLURM-routed on login nodes); `decima_optimize_seeds` submits N parallel seeds non-blocking, `decima_optimize_seeds_wait` collects results |
 | **analysis** (12) | `jaspar_scan`, `get_jaspar_motif_info`, `summarize_motif_hits`, `tfmodisco_discover`, `interpret_tfmodisco_results`, `validate_motifs`, `get_known_markers`, `compare_to_literature`, `polygraph_score`, `compare_naturalness`, `motif_scan`, `motif_interpret` | Motif analysis, naturalness scoring |
 | **discovery** (12) | `atlas_search`, `atlas_info`, `atlas_check_local`, `atlas_download`, `list_available_species`, `atac_check_availability`, `atac_peaks_near_tss`, `refine_promoter_boundaries`, `de_analysis`, `list_available_celltypes`, `extract_promoters`, `get_tss_coordinates` | Data discovery, DE analysis, promoter extraction |
 
@@ -218,7 +252,7 @@ src/agenticcre/
 +-- sdk_agents.py           # SDK AgentDefinition specialists
 +-- hooks.py                # ReasoningCaptureHooks, FileLoggingHooks
 +-- cli/                    # Terminal UI
-|   +-- main.py             # Typer CLI (design, watch, ism-demo, stream)
+|   +-- main.py             # Typer CLI (design, watch, ism-demo, seeds-demo, stream)
 |   +-- display.py          # Rich display components
 |   +-- ism_viewer.py       # ISM optimization viewer (DNA coloring, metrics)
 |   +-- stream.py           # Agent streaming bridge (reasoning + tool events)

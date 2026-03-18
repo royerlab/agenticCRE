@@ -15,9 +15,18 @@ Usage:
 
 import asyncio
 import json
+import math
 import threading
 import time
 from typing import Any, Dict, List, Optional
+
+# Lock in the "lead" seed (full render) once it reaches this many rounds.
+# Before this threshold all seeds show compact; after it the best at that
+# point is expanded and the choice is permanent for the rest of the run.
+LEAD_LOCK_ROUND = 10
+
+# Background polling interval for ISM viewers (seconds).
+_VIEWER_POLL_INTERVAL = 2.0
 
 from rich.console import Console, Group
 from rich.live import Live
@@ -143,6 +152,10 @@ class StreamingUI:
             refresh_per_second=4,
             transient=False,
         ) as live:
+            # Background task: polls ISM viewers every 2s even when the agent
+            # is blocked waiting for a long-running SLURM job.
+            poll_task = asyncio.create_task(self._poll_viewers_background(live))
+
             try:
                 async for msg in query(prompt=prompt, options=options):
                     agent._messages.append(msg)
@@ -159,21 +172,40 @@ class StreamingUI:
                         live.stop()
                         answer = self._handle_question(msg)
                         live.start()
-                        # The SDK handles the answer routing
-
-                    # Poll all active ISM viewers
-                    for viewer in self._ism_viewers.values():
-                        viewer.poll_once()
 
                     with self._lock:
                         live.update(self._render())
 
             except KeyboardInterrupt:
                 self.console.print("\n[yellow]Agent stopped by user.[/yellow]")
+            finally:
+                poll_task.cancel()
+                try:
+                    await poll_task
+                except asyncio.CancelledError:
+                    pass
 
         # Final result
         result = agent.get_design_result()
         self._print_final_result(result)
+
+    async def _poll_viewers_background(self, live) -> None:
+        """Background task: polls all ISM viewers every 2s regardless of SDK messages.
+
+        This is what makes the ISM viewer show live progress while a long-running
+        SLURM job is executing — the SDK produces no messages during that time,
+        so without this task the viewer would never update.
+        """
+        while not self._done:
+            await asyncio.sleep(_VIEWER_POLL_INTERVAL)
+            any_new = False
+            for viewer in self._ism_viewers.values():
+                new_rounds = viewer.poll_once()
+                if new_rounds:
+                    any_new = True
+            if any_new:
+                with self._lock:
+                    live.update(self._render())
 
     def _process_ui_message(self, msg: Any) -> None:
         """Process a message for UI display."""
@@ -388,28 +420,23 @@ class StreamingUI:
     def _render_ism_viewers(self) -> List[Any]:
         """Render ISM viewer(s): best seed in full, others compact.
 
-        For a single viewer: return full render (unchanged behavior).
-        For multiple viewers: pick the highest-specificity seed as lead (shown full),
-        render all others with render_compact().
+        Single viewer: always full render.
+        Multiple viewers:
+          - Before any seed reaches LEAD_LOCK_ROUND (10): all compact.
+          - Once a seed hits round 10, lock in the best-scoring seed at that
+            moment as the permanent lead (full render). This prevents the
+            display from jumping between seeds as scores fluctuate.
         """
-        from rich.console import Group as RichGroup
-
         viewers = self._ism_viewers
 
         if len(viewers) == 1:
-            # Single viewer — return full render regardless of compact setting
             only = next(iter(viewers.values()))
-            if only.state.rounds:
-                return [only.render()]
-            else:
-                return []
+            return [only.render()] if only.state.rounds else []
 
-        # Multi-viewer: pick lead = highest current specificity
-        def _current_spec(v) -> float:
+        def _spec(v) -> float:
             if not v.state.rounds:
                 return -999.0
             r = v.state.rounds[-1]
-            import math
             try:
                 if v.metric == "log_gap":
                     return math.log(r.target_mean + 0.01) - math.log(r.background_mean + 0.01)
@@ -419,19 +446,24 @@ class StreamingUI:
             except Exception:
                 return -999.0
 
-        # Recompute lead each render cycle
-        labels_with_data = [lbl for lbl, v in viewers.items() if v.state.rounds]
-        if labels_with_data:
-            self._ism_lead_label = max(labels_with_data, key=lambda lbl: _current_spec(viewers[lbl]))
+        # Lock in lead once any seed reaches LEAD_LOCK_ROUND
+        if self._ism_lead_label is None:
+            mature = [(lbl, v) for lbl, v in viewers.items()
+                      if len(v.state.rounds) >= LEAD_LOCK_ROUND]
+            if mature:
+                self._ism_lead_label = max(mature, key=lambda lv: _spec(lv[1]))[0]
 
+        # Before lock-in: all compact (not enough data to judge)
+        if self._ism_lead_label is None:
+            return [v.render_compact() for v in viewers.values()]
+
+        # After lock-in: lead in full, others compact
         components: List[Any] = []
         for label, viewer in viewers.items():
             if label == self._ism_lead_label:
-                if viewer.state.rounds:
-                    components.append(viewer.render())
+                components.append(viewer.render())
             else:
                 components.append(viewer.render_compact())
-
         return components
 
     def _render_tool_stream(self) -> Panel:

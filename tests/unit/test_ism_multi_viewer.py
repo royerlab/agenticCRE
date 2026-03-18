@@ -288,8 +288,9 @@ def test_render_ism_viewers_single():
         os.unlink(path)
 
 
-def test_render_ism_viewers_multi_best_seed_is_full():
-    """With multiple viewers, best-scoring seed gets full render; others get compact panels."""
+def test_render_ism_viewers_multi_before_lock_all_compact():
+    """Before any seed reaches LEAD_LOCK_ROUND, all viewers show compact."""
+    from agenticcre.cli.stream import LEAD_LOCK_ROUND
     ui = _make_streaming_ui()
 
     paths = []
@@ -297,12 +298,40 @@ def test_render_ism_viewers_multi_best_seed_is_full():
         for i in range(3):
             with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as f:
                 paths.append(f.name)
-            _write_csv(paths[-1], n=5)
+            # Write fewer rows than LEAD_LOCK_ROUND
+            _write_csv(paths[-1], n=LEAD_LOCK_ROUND - 1)
 
             from agenticcre.cli.ism_viewer import ISMViewer
             viewer = ISMViewer(paths[-1], label=f"Seed {i}", compact=True)
             viewer.poll_once()
-            # Inflate score of seed 1 to make it the best
+            ui._ism_viewers[f"Seed {i}"] = viewer
+
+        components = ui._render_ism_viewers()
+        assert len(components) == 3
+        # No lead locked in yet
+        assert ui._ism_lead_label is None
+    finally:
+        for p in paths:
+            os.unlink(p)
+
+
+def test_render_ism_viewers_multi_locks_best_at_round_10():
+    """Once a seed reaches LEAD_LOCK_ROUND, best seed is locked as lead."""
+    from agenticcre.cli.stream import LEAD_LOCK_ROUND
+    ui = _make_streaming_ui()
+
+    paths = []
+    try:
+        for i in range(3):
+            with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as f:
+                paths.append(f.name)
+            # Write >= LEAD_LOCK_ROUND rows so lock-in triggers
+            _write_csv(paths[-1], n=LEAD_LOCK_ROUND + 2)
+
+            from agenticcre.cli.ism_viewer import ISMViewer
+            viewer = ISMViewer(paths[-1], label=f"Seed {i}", compact=True)
+            viewer.poll_once()
+            # Inflate score of seed 1 to make it the best at round 10
             if i == 1 and viewer.state.rounds:
                 for r in viewer.state.rounds:
                     r.target_mean = 0.99
@@ -310,10 +339,48 @@ def test_render_ism_viewers_multi_best_seed_is_full():
             ui._ism_viewers[f"Seed {i}"] = viewer
 
         components = ui._render_ism_viewers()
-        # Should have 3 components
+        # Should have 3 components (all 3 seeds shown)
         assert len(components) == 3
-        # Lead label should be Seed 1 (highest target_mean)
+        # Lead should be locked in as Seed 1 (highest target_mean)
         assert ui._ism_lead_label == "Seed 1"
+    finally:
+        for p in paths:
+            os.unlink(p)
+
+
+def test_lead_stays_locked_after_other_seed_improves():
+    """Lead label does not change once locked in, even if another seed overtakes."""
+    from agenticcre.cli.stream import LEAD_LOCK_ROUND
+    ui = _make_streaming_ui()
+
+    paths = []
+    try:
+        for i in range(2):
+            with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as f:
+                paths.append(f.name)
+            _write_csv(paths[-1], n=LEAD_LOCK_ROUND + 2)
+
+            from agenticcre.cli.ism_viewer import ISMViewer
+            viewer = ISMViewer(paths[-1], label=f"Seed {i}", compact=True)
+            viewer.poll_once()
+            if i == 0 and viewer.state.rounds:
+                for r in viewer.state.rounds:
+                    r.target_mean = 0.9
+                    r.background_mean = 0.01
+            ui._ism_viewers[f"Seed {i}"] = viewer
+
+        # First render: Seed 0 is better → locked in
+        ui._render_ism_viewers()
+        assert ui._ism_lead_label == "Seed 0"
+
+        # Now boost Seed 1 scores
+        for r in ui._ism_viewers["Seed 1"].state.rounds:
+            r.target_mean = 0.99
+            r.background_mean = 0.001
+
+        # Second render: lead should still be Seed 0 (locked)
+        ui._render_ism_viewers()
+        assert ui._ism_lead_label == "Seed 0"
     finally:
         for p in paths:
             os.unlink(p)

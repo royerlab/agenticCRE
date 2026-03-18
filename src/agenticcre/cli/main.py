@@ -14,7 +14,7 @@ Usage:
 import sys
 import json
 from pathlib import Path
-from typing import Optional
+from typing import Dict, List, Optional
 
 try:
     import typer
@@ -763,6 +763,166 @@ def stream_design(
             max_turns=max_turns,
         )
     )
+
+
+@app.command("seeds-demo")
+def seeds_demo(
+    results_dir: Optional[str] = typer.Argument(
+        None,
+        help="Directory containing seed subdirs with trajectory.csv (auto-discovers)",
+    ),
+    csv_paths: Optional[List[str]] = typer.Option(
+        None,
+        "--csv",
+        help="Explicit CSV path (repeat for multiple seeds)",
+    ),
+    speed: float = typer.Option(
+        5.0,
+        "--speed", "-s",
+        help="Playback speed multiplier (2 = 2x faster, 0.5 = half speed)",
+    ),
+    metric: str = typer.Option(
+        "simple",
+        "--metric",
+        help="Specificity metric: simple, log_gap, ratio",
+    ),
+    lock_round: int = typer.Option(
+        10,
+        "--lock-round",
+        help="Round at which best seed is locked in as full-render lead",
+    ),
+):
+    """
+    Multi-seed ISM demo: replay N parallel seed trajectories simultaneously.
+
+    Shows all seeds in compact mode until one reaches --lock-round, then
+    expands the best-scoring seed to full render while others stay compact.
+    Demonstrates the lead-lock-at-round-N behaviour.
+
+    Examples:
+        # Auto-discover trajectory.csv in subdirs
+        agenticcre seeds-demo results/seed-exploration-log-gap-adaxial_cell/
+
+        # Explicit paths
+        agenticcre seeds-demo --csv seed0.csv --csv seed1.csv --csv seed2.csv
+
+        # Faster playback
+        agenticcre seeds-demo results/ --speed 20 --metric log_gap
+    """
+    import glob as _glob
+    import time as _time
+
+    from rich.live import Live
+    from rich.console import Group
+
+    from .ism_viewer import ISMViewer
+    from .stream import LEAD_LOCK_ROUND
+
+    print_banner()
+
+    # --- Collect CSV paths ---
+    paths: List[str] = list(csv_paths or [])
+
+    if results_dir and not paths:
+        # Walk one level of subdirectories, collect trajectory.csv
+        base = Path(results_dir)
+        found = sorted(base.glob("*/trajectory.csv"))
+        if not found:
+            # Try two levels deep
+            found = sorted(base.glob("**/trajectory.csv"))
+        paths = [str(p) for p in found]
+
+    if not paths:
+        console.print("[red]No CSV files found. Provide a directory or --csv paths.[/red]")
+        raise typer.Exit(1)
+
+    console.print(f"[cyan]Found {len(paths)} seed CSV(s)[/cyan]\n")
+
+    # --- Build ISMViewer per seed ---
+    viewers: Dict[str, ISMViewer] = {}
+    for i, p in enumerate(paths):
+        # Use the parent dir name (e.g. "random_seed0") as label
+        label = Path(p).parent.name or f"Seed {i}"
+        v = ISMViewer(p, console=console, metric=metric,
+                      label=label, compact=True)
+        v.poll_once()
+        viewers[label] = v
+
+    if not any(len(v.state.rounds) > 0 for v in viewers.values()):
+        console.print("[red]No data found in any CSV file.[/red]")
+        raise typer.Exit(1)
+
+    # --- Collect max rounds across all seeds ---
+    max_rounds = max(len(v.state.rounds) for v in viewers.values())
+
+    # Save full state then reset for replay
+    all_rounds: Dict[str, list] = {}
+    all_positions: Dict[str, list] = {}
+    for label, v in viewers.items():
+        all_rounds[label] = list(v.state.rounds)
+        all_positions[label] = [r.position for r in v.state.rounds]
+        v.state.rounds = []
+        v.state.mutated_positions = set()
+
+    base_delay = 0.3  # seconds per round at speed=1
+    delay = base_delay / max(speed, 0.01)
+    _lock_round = lock_round  # allow CLI override independent of module constant
+
+    console.print(
+        f"[dim]Replaying {max_rounds} rounds across {len(viewers)} seeds | "
+        f"speed {speed}x | lock-in at round {_lock_round} | Ctrl+C to stop[/dim]\n"
+    )
+
+    # Lead tracking (mirrors StreamingUI._render_ism_viewers logic)
+    lead_label: Optional[str] = None
+
+    def _spec(v: ISMViewer) -> float:
+        if not v.state.rounds:
+            return -999.0
+        try:
+            return float(v.state.rounds[-1].specificity)
+        except Exception:
+            return -999.0
+
+    def _render_all() -> Group:
+        nonlocal lead_label
+        # Lock-in logic
+        if lead_label is None:
+            mature = [(lbl, v) for lbl, v in viewers.items()
+                      if len(v.state.rounds) >= _lock_round]
+            if mature:
+                lead_label = max(mature, key=lambda lv: _spec(lv[1]))[0]
+                console.log(f"[bold green]Lead locked: {lead_label}[/bold green]")
+
+        parts = []
+        for lbl, v in viewers.items():
+            if lead_label is None or lbl != lead_label:
+                parts.append(v.render_compact())
+            else:
+                parts.append(v.render())
+        return Group(*parts)
+
+    with Live(_render_all(), console=console, refresh_per_second=10) as live:
+        try:
+            for round_idx in range(max_rounds):
+                # Advance each seed one round (if it has that round)
+                for label, v in viewers.items():
+                    if round_idx < len(all_rounds[label]):
+                        rnd = all_rounds[label][round_idx]
+                        v.state.rounds.append(rnd)
+                        v.state.mutated_positions.add(rnd.position)
+                live.update(_render_all())
+                _time.sleep(delay)
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Demo stopped.[/yellow]")
+
+    # Final summary per seed
+    console.print("\n[bold]Final specificity per seed:[/bold]")
+    scored = [(lbl, _spec(v)) for lbl, v in viewers.items()]
+    scored.sort(key=lambda x: x[1], reverse=True)
+    for rank, (lbl, spec) in enumerate(scored, 1):
+        star = " [bold green]← LEAD[/bold green]" if lbl == lead_label else ""
+        console.print(f"  {rank}. [cyan]{lbl}[/cyan]  spec={spec:.4f}{star}")
 
 
 @app.command()
