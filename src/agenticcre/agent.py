@@ -370,7 +370,25 @@ class AgenticCREAgent:
             })
 
         elif isinstance(msg, UserMessage):
-            # Tool results arrive as UserMessage.tool_use_result in the SDK
+            # Primary path: SDK delivers tool results as ToolResultBlock inside
+            # UserMessage.content (confirmed behaviour in claude-agent-sdk >= 0.1.x).
+            for block in (getattr(msg, "content", None) or []):
+                if isinstance(block, ToolResultBlock):
+                    tool_use_id = getattr(block, "tool_use_id", None)
+                    content = getattr(block, "content", None)
+                    is_error = getattr(block, "is_error", False)
+                    for call in self._result.tool_calls:
+                        if call.get("tool_use_id") == tool_use_id:
+                            call["tool_output"] = content
+                            break
+                    self._direct_log({
+                        "event": "tool_end",
+                        "timestamp": datetime.now().isoformat(),
+                        "tool_use_id": tool_use_id,
+                        "is_error": is_error,
+                    })
+
+            # Fallback: older SDK format with tool_use_result dict attribute
             result_data = getattr(msg, "tool_use_result", None)
             if result_data and isinstance(result_data, dict):
                 tool_use_id = result_data.get("tool_use_id")
@@ -378,7 +396,9 @@ class AgenticCREAgent:
                 is_error = result_data.get("is_error", False)
                 for call in self._result.tool_calls:
                     if call.get("tool_use_id") == tool_use_id:
-                        call["tool_output"] = content
+                        # Don't overwrite if already captured via content blocks above
+                        if "tool_output" not in call:
+                            call["tool_output"] = content
                         break
                 self._direct_log({
                     "event": "tool_end",
@@ -393,12 +413,50 @@ class AgenticCREAgent:
             self._result.metadata["duration_ms"] = getattr(msg, "duration_ms", None)
             self._result.metadata["session_id"] = getattr(msg, "session_id", None)
 
+    def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
+        """Parse raw tool output into a dict.
+
+        The SDK delivers MCP tool results in three forms depending on version:
+        - dict  — already parsed (used in unit tests / older SDK versions)
+        - str   — JSON string (most common in real query() runs)
+        - list  — content blocks [{"type": "text", "text": "...JSON..."}]
+                  or [TextBlock(text="...JSON...")]
+        """
+        if isinstance(raw, dict):
+            return raw
+        if isinstance(raw, str):
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    return parsed
+            except (json.JSONDecodeError, ValueError):
+                pass
+            return None
+        if isinstance(raw, list):
+            for item in raw:
+                text = None
+                if isinstance(item, dict):
+                    text = item.get("text")
+                elif hasattr(item, "text"):
+                    text = item.text
+                if text and isinstance(text, str):
+                    try:
+                        parsed = json.loads(text)
+                        if isinstance(parsed, dict):
+                            return parsed
+                    except (json.JSONDecodeError, ValueError):
+                        pass
+        return None
+
     def _extract_results_from_tool_calls(self) -> None:
         """Extract key results from recorded tool calls into DesignResult."""
         for call in self._result.tool_calls:
             tool_name = _strip_mcp_prefix(call.get("tool_name", ""))
-            tool_output = call.get("tool_output", {})
-            if not isinstance(tool_output, dict):
+            raw_output = call.get("tool_output")
+            if raw_output is None:
+                continue
+            tool_output = self._parse_tool_output(raw_output)
+            if tool_output is None:
                 continue
             if "error" in tool_output:
                 continue
