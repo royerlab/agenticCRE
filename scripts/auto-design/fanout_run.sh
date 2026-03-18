@@ -63,18 +63,31 @@ echo "[fanout_run] celltype=$CELLTYPE rounds=$ROUNDS agents=$N_AGENTS model=$MOD
 echo "[fanout_run] Launching fanout..."
 
 # ── Run fanout ────────────────────────────────────────────────────────────────
-# -s pareto: preserve Pareto front across (specificity, expression) — two objectives
+# Optimization objective: 0.7 × sigmoid(log_gap) + 0.3 × sigmoid(target_mean − 1.0)
+#   - log_gap = specificity = log(T+ε) − log(B_mean+ε)  [main objective]
+#   - target_mean = absolute expression in target cell type [secondary]
+#
+# Selection: darwinian — sigmoid-scaled scoring + novelty bonus to prevent
+#   winner-take-all (one strategy dominating all rounds). Better than top-k for
+#   a single-score objective. Pareto (true multi-objective) needs 2 eval scripts
+#   — deferred to Phase 2.
+#
 # --reflection: LLM analyzes failures between rounds to guide next round
 # --materializer file: strategy JSON written to temp file, path passed to eval script
-# -p 1: one eval at a time (avoid SLURM queue pile-up)
+# -p 1: one eval at a time (avoid SLURM / GPU queue pile-up)
+# --eval-timeout: 7200s (2h) — ISM on GPU can take up to 30 min per strategy
 
 fanout run "$(cat "$TASK_FILE")" \
     -m "$MODEL" \
     -n "$N_AGENTS" \
-    -s pareto \
+    -s darwinian \
+    --k 2 \
     -r "$ROUNDS" \
     --eval-script "${SCRIPT_DIR}/eval_strategy.sh" \
     --materializer file \
+    --file-ext .json \
+    --solution-format raw \
     --reflection \
     -p 1 \
+    --eval-timeout 7200 \
     -v
