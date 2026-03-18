@@ -14,11 +14,11 @@ AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using C
 ```
 src/agenticcre/
 ├── agent.py               # AgenticCREAgent - primary entry point (SDK-native)
-├── agents.py              # SDK AgentDefinition specialists (design/analysis/validation)
+├── sdk_agents.py          # SDK AgentDefinition specialists (design/analysis/validation)
 ├── hooks.py               # ReasoningCaptureHooks, FileLoggingHooks
 ├── mcp/                   # MCP server wrappers for all tools
 │   ├── prediction_server.py   # 5 tools: decima/coda predict + lookups
-│   ├── optimization_server.py # 10 tools: all optimizers (SLURM-routed)
+│   ├── optimization_server.py # 12 tools: all optimizers (SLURM-routed)
 │   ├── analysis_server.py     # 12 tools: motif/polygraph/tfmodisco
 │   └── discovery_server.py    # 12 tools: atlas/atac/de/promoter
 ├── sdk/
@@ -130,6 +130,31 @@ See `tests/README.md` for full documentation.
 
 ## Current Focus (Mar 2026)
 
+### Recently Completed: Multi-Seed ISM Viewer (Mar 2026)
+
+PR #48 (`ism-multi-viewer`) added parallel seed submission and live multi-viewer terminal UI.
+
+**New MCP tools** (`optimization_server.py`):
+- `decima_optimize_seeds` — non-blocking: fires `asyncio.create_task()` per seed, returns `{run_id, csv_paths}` immediately so the terminal UI can start polling before jobs finish
+- `decima_optimize_seeds_wait(run_id)` — awaits stored tasks, returns ranked `{seeds, best_seed}`
+
+**New CLI** (`cli/main.py`):
+- `agenticcre seeds-demo <results_dir>` — replay N parallel trajectory CSVs simultaneously; all compact until `LEAD_LOCK_ROUND=10`, then best seed expands to full render (permanently)
+
+**`StreamingUI` upgrades** (`cli/stream.py`):
+- `_ism_viewers: Dict[str, ISMViewer]` replaces single `_ism_viewer`
+- Background `asyncio.create_task(_poll_viewers_background())` wakes every 2 s independently of SDK messages (fixes zero-polling during SLURM blocking)
+- `_render_ism_viewers()` — lead locked at round 10, full render for lead, compact for others
+
+**`ISMViewer` compact mode** (`cli/ism_viewer.py`):
+- `label`, `compact`, `initial_timeout=300s`, `stale_timeout=60s` params
+- `render_compact()` — 3-line panel: label, round #, specificity + arrow, sparkline
+
+**Documentation**: `docs/architecture/execution-model.md` (login-node vs SLURM routing, `AGENTICCRE_SLURM_OUTPUT_DIR`)
+**Tests**: `tests/unit/test_ism_multi_viewer.py` — 16 tests
+
+**Key env var**: `AGENTICCRE_SLURM_OUTPUT_DIR` must point to shared NFS path so login node (polling) and GPU nodes (writing) access the same CSVs. Defaults to `.` (may fail silently if unset).
+
 ### Recently Completed: Objective Function Benchmark (Mar 2026)
 
 8-way comparison of ISM objective functions for MHB @ 16hpf (25 celltypes). Key result: **log_gap is the best objective for lightsheet imaging** — only 4/24 off-targets >50% of target, stable convergence, no off-target exceeds target.
@@ -209,7 +234,7 @@ Replaced the custom 1300-line agent loop with the Claude Agent SDK (`claude-agen
 
 **Key changes**:
 - `src/agenticcre/agent.py` — `AgenticCREAgent`, the new primary entry point
-- `src/agenticcre/agents.py` — 3 specialist `AgentDefinition`s (design/analysis/validation)
+- `src/agenticcre/sdk_agents.py` — 3 specialist `AgentDefinition`s (design/analysis/validation)
 - `src/agenticcre/hooks.py` — `ReasoningCaptureHooks` + `FileLoggingHooks` for SDK hooks
 - `src/agenticcre/mcp/` — 4 in-process MCP servers wrapping all 39 tool functions
 - `src/agenticcre/_retired/` — old `client.py`, `registry.py`, `llm/` preserved for reference
@@ -237,7 +262,7 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
 2. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
 3. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
-4. **E2E test with real Claude** - Run AgenticCREAgent.run() end-to-end on a GPU node to validate MCP server → SLURM routing
+4. **E2E test with real Claude** (in progress, branch `agent-ux`) - First successful run: MHB enhancer, specificity 0.0024→0.1512 in 10 ISM rounds on H200. Open blockers: hooks "Stream closed" (empty tool_calls.jsonl), DesignResult.scores all zeros, AskUserQuestion skipped. See MEMORY.md "Agent UX E2E Testing" for details.
 
 ### Next Up (P1)
 
@@ -258,7 +283,7 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 | File | Purpose |
 |------|---------|
 | `src/agenticcre/agent.py` | **AgenticCREAgent** — primary SDK-native entry point |
-| `src/agenticcre/agents.py` | SDK AgentDefinition specialists (design/analysis/validation) |
+| `src/agenticcre/sdk_agents.py` | SDK AgentDefinition specialists (design/analysis/validation) |
 | `src/agenticcre/hooks.py` | ReasoningCaptureHooks, FileLoggingHooks for SDK hooks |
 | `src/agenticcre/mcp/` | 4 MCP servers wrapping all tool functions |
 | `src/agenticcre/sdk/result.py` | ReasoningStep, ReasoningTrace, DesignResult, enums |
@@ -266,11 +291,15 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 | `src/agenticcre/sdk/execution.py` | ExecutionRouter for SLURM routing |
 | `src/agenticcre/sdk/tools/` | All 14 tool modules (functions called unchanged) |
 | `src/agenticcre/sdk/client.py` | Legacy AgenticCREClient (still works, superseded by agent.py) |
-| `src/agenticcre/sdk/agent_definitions.py` | Legacy agent configs (superseded by agents.py) |
+| `src/agenticcre/sdk/agent_definitions.py` | Legacy agent configs (superseded by sdk_agents.py) |
 | `tests/unit/test_mcp_servers.py` | MCP server wrapper tests |
 | `tests/unit/test_hooks.py` | SDK hooks tests |
 | `tests/unit/test_agent.py` | AgenticCREAgent construction + result extraction tests |
 | `tests/integration/test_sdk_full_workflow.py` | Full workflow integration tests |
+| `src/agenticcre/cli/stream.py` | StreamingUI — multi-viewer dict, background polling, lead-lock logic |
+| `src/agenticcre/cli/ism_viewer.py` | ISMViewer — compact mode, label/timeout params, `_COLUMN_MAP` normalization |
+| `docs/architecture/execution-model.md` | Login-node vs SLURM routing diagram and `ExecutionRouter` behaviour |
+| `tests/unit/test_ism_multi_viewer.py` | 16 tests for compact render, multi-viewer state, lead-lock |
 
 ### Development Notes
 
@@ -278,6 +307,11 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 - `_strip_mcp_prefix()` in hooks.py converts MCP names back to bare tool names for risk lookup
 - Pattern matching in legacy `select_agent_for_task()` is order-sensitive
 - File-based logging creates session directories under `logs/session_YYYYMMDD_HHMMSS_{id}/`
+- `AGENTICCRE_EXECUTION_MODE` env var controls `ExecutionRouter` mode in `slurm_wrapper.py`. Values: `slurm` (default), `direct`, `auto`. Set to `direct` when the MCP server already runs on a GPU node to bypass inner SLURM job submission (inner jobs fail because `/tmp` job dirs are node-local).
+- SLURM scripts must use `SLURM_SUBMIT_DIR` (not `BASH_SOURCE[0]`) to detect repo root — SLURM copies scripts to `/var/spool`.
+- `asyncio` polling inside `async for msg in query(...)` is effectively dead during long blocking tool calls (e.g., 30-min SLURM jobs yield zero messages). Use `asyncio.create_task()` for any timed side-effect concurrent with the SDK stream.
+- Python silently uses the **last** definition when a function is defined twice in the same module (no error). After any rebase that touches large files, check for duplicates: `grep -n "^async def\|^def " <file> | awk '{print $2}' | sort | uniq -d`.
+- `decima_optimize_seeds` manages its own SLURM submission and is intentionally **absent** from `SLURM_ELIGIBLE_TOOLS` in `execution.py`. Follow with `decima_optimize_seeds_wait(run_id)` to collect final scores.
 
 ---
 
