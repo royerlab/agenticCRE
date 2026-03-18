@@ -4,8 +4,9 @@ MCP server for optimization tools.
 Wraps sequence optimization functions as MCP tools. All optimization tools
 route through the SLURM-aware execution wrapper for GPU resource management.
 
-Tools (10):
+Tools (11):
 - decima_optimize: Directed evolution optimization (zebrafish)
+- decima_optimize_seeds: Parallel multi-seed optimization (submits N SLURM jobs simultaneously)
 - similarity_optimize: Similarity-weighted optimization
 - get_similarity_weights: Preview similarity weights for a target
 - multi_init_optimize: Parallel optimization from multiple starts
@@ -17,6 +18,7 @@ Tools (10):
 - ledidi_compare_to_ism: Compare Ledidi vs ISM approaches
 """
 
+import asyncio
 import json
 from typing import Any, Dict
 
@@ -134,6 +136,165 @@ def _get_multi_init():
 async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     result = await execute_with_slurm("decima_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
+# Multi-seed parallel optimization
+# ---------------------------------------------------------------------------
+
+@tool(
+    "decima_optimize_seeds",
+    enrich_description(
+        "Run ISM optimization from multiple random seeds in parallel by submitting "
+        "one SLURM GPU job per seed simultaneously. All seeds share the same target "
+        "cell type, timepoint, and objective. Results are ranked by final specificity "
+        "score so the best sequence is immediately identifiable",
+        "decima_optimize_seeds",
+        when_to_use=(
+            "Use when you want to compare multiple seeds or need robustness evidence. "
+            "Seeds run in parallel (not sequentially) — wall time equals the slowest seed"
+        ),
+        prerequisites="Run decima_filter_tasks first to verify cell type exists",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type (e.g., 'midbrain-hindbrain boundary')",
+            },
+            "seeds": {
+                "type": "array",
+                "description": (
+                    "List of seed configurations. Each seed can override max_iterations "
+                    "and optionally provide a start_sequence (omit for random seed)."
+                ),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "max_iterations": {
+                            "type": "integer",
+                            "description": "Optimization rounds for this seed (default: 100)",
+                            "default": 100,
+                        },
+                        "start_sequence": {
+                            "type": "string",
+                            "description": "Starting sequence for this seed. Omit for random.",
+                        },
+                        "output_csv": {
+                            "type": "string",
+                            "description": "Path to save this seed's optimization history CSV.",
+                        },
+                    },
+                },
+                "minItems": 1,
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint",
+                "default": "16hpf",
+            },
+            "element_length": {
+                "type": "integer",
+                "description": "Sequence length for random seeds (default: 200)",
+                "default": 200,
+            },
+            "objective_mode": {
+                "type": "string",
+                "enum": [
+                    "simple", "log_gap", "similarity_weighted", "min_gap",
+                    "hybrid_weighted_ratio", "two_phase",
+                ],
+                "description": "Objective function shared across all seeds (default: log_gap)",
+                "default": "log_gap",
+            },
+            "cargo_seq": {
+                "type": "string",
+                "description": "Cargo sequence appended after element. Defaults to EBFP.",
+            },
+        },
+        "required": ["target_celltype", "seeds"],
+    },
+)
+async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Submit N decima_optimize SLURM jobs in parallel and wait for all to finish."""
+    target_celltype = args["target_celltype"]
+    seeds = args["seeds"]
+
+    # Build shared base arguments
+    base_args: Dict[str, Any] = {
+        "target_celltype": target_celltype,
+        "timepoint": args.get("timepoint", "16hpf"),
+        "objective_mode": args.get("objective_mode", "log_gap"),
+        "element_length": args.get("element_length", 200),
+    }
+    if "cargo_seq" in args:
+        base_args["cargo_seq"] = args["cargo_seq"]
+
+    # Build per-seed coroutines
+    seed_coroutines = []
+    for seed in seeds:
+        seed_args = dict(base_args)
+        seed_args["max_iterations"] = seed.get("max_iterations", 100)
+        if "start_sequence" in seed:
+            seed_args["start_sequence"] = seed["start_sequence"]
+        if "output_csv" in seed:
+            seed_args["output_csv"] = seed["output_csv"]
+        seed_coroutines.append(execute_with_slurm("decima_optimize", seed_args))
+
+    # Submit all seeds in parallel, wait for all
+    raw_results = await asyncio.gather(*seed_coroutines, return_exceptions=True)
+
+    # Process and rank results
+    seed_results = []
+    for i, result in enumerate(raw_results):
+        seed_cfg = seeds[i]
+        if isinstance(result, Exception):
+            seed_results.append({
+                "seed_index": i,
+                "max_iterations": seed_cfg.get("max_iterations", 100),
+                "status": "failed",
+                "error": str(result),
+            })
+        elif isinstance(result, dict) and "error" in result:
+            seed_results.append({
+                "seed_index": i,
+                "max_iterations": seed_cfg.get("max_iterations", 100),
+                "status": "failed",
+                "error": result["error"],
+                "slurm_job_id": result.get("_slurm_job_id"),
+            })
+        else:
+            seed_results.append({
+                "seed_index": i,
+                "max_iterations": seed_cfg.get("max_iterations", 100),
+                "status": "completed",
+                "best_sequence": result.get("best_sequence"),
+                "final_score": result.get("final_score"),
+                "initial_score": result.get("initial_score"),
+                "improvement": result.get("improvement"),
+                "iterations_completed": result.get("iterations_completed"),
+                "slurm_job_id": result.get("_slurm_job_id"),
+                "elapsed_seconds": result.get("_slurm_elapsed_seconds"),
+            })
+
+    # Rank completed seeds by final_score descending
+    completed = [r for r in seed_results if r["status"] == "completed"
+                 and r.get("final_score") is not None]
+    completed.sort(key=lambda r: r["final_score"], reverse=True)
+
+    summary = {
+        "total_seeds": len(seeds),
+        "completed": len(completed),
+        "failed": sum(1 for r in seed_results if r["status"] == "failed"),
+        "best_sequence": completed[0]["best_sequence"] if completed else None,
+        "best_score": completed[0]["final_score"] if completed else None,
+        "seed_index_of_best": completed[0]["seed_index"] if completed else None,
+        "results_ranked_by_score": completed,
+        "all_results": seed_results,
+    }
+
+    return {"content": [{"type": "text", "text": json.dumps(summary, indent=2, default=str)}]}
 
 
 # ---------------------------------------------------------------------------
@@ -594,12 +755,13 @@ async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_optimization_server():
-    """Create the optimization MCP server with all 10 optimization tools."""
+    """Create the optimization MCP server with all 11 optimization tools."""
     return create_sdk_mcp_server(
         "optimization",
         version="1.0.0",
         tools=[
             decima_optimize_mcp,
+            decima_optimize_seeds_mcp,
             similarity_optimize_mcp,
             get_similarity_weights_mcp,
             multi_init_optimize_mcp,

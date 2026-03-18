@@ -48,14 +48,19 @@ def get_stdio_mcp_configs(python_path: str = None) -> dict:
     # Get the src directory for PYTHONPATH
     src_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
+    # Build env: start from full parent env so PATH, ANTHROPIC_API_KEY,
+    # AGENTICCRE_EXECUTION_MODE, AGENTICCRE_SLURM_OUTPUT_DIR, etc. are all
+    # inherited.  Then override PYTHONPATH so the subprocess uses this
+    # worktree's source, not a stale installed copy.
+    env = dict(os.environ)
+    env["PYTHONPATH"] = src_dir
+
     servers = {}
     for name in ["prediction", "optimization", "analysis", "discovery"]:
         servers[name] = {
             "command": python,
             "args": ["-m", module, name],
-            "env": {
-                "PYTHONPATH": src_dir,
-            },
+            "env": env,
         }
 
     return servers
