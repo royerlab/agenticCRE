@@ -98,14 +98,16 @@ fanout --help
 fanout's `providers/openrouter.py` hardcodes `https://openrouter.ai/api/v1/chat/completions`
 and reads only `OPENROUTER_API_KEY`. We have two paths:
 
-**Option A (recommended): Patch fanout to use Anthropic/OpenAI directly**
+**Option A (implemented ✅): Patch fanout to use Anthropic/OpenAI directly**
 
-Patch `providers/openrouter.py` to support a `FANOUT_API_BACKEND` env var:
-- `anthropic` → `https://api.anthropic.com/v1/messages`, reads `ANTHROPIC_API_KEY`
-- `openai` → `https://api.openai.com/v1/chat/completions`, reads `OPENAI_API_KEY`
+`../fanout/src/fanout/providers/openrouter.py` was patched to support a `FANOUT_API_BACKEND` env var:
+- `anthropic` → `https://api.anthropic.com/v1/messages`, reads `ANTHROPIC_API_KEY`, uses Anthropic messages format (`x-api-key` header, `system` field, `input_tokens`/`output_tokens` usage)
+- `openai` → `https://api.openai.com/v1/chat/completions`, reads `OPENAI_API_KEY`, standard OpenAI-compatible format
 - `openrouter` (default) → current behavior, reads `OPENROUTER_API_KEY`
 
-Both `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are already in `.bashrc`.
+Model prefix stripping: `anthropic/claude-sonnet-4-6` → `claude-sonnet-4-6` for direct backends.
+
+Both `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` are already in `.bashrc` — no new keys needed.
 
 **Option B: Get a free OpenRouter key**
 
