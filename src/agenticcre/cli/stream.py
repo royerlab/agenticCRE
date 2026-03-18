@@ -93,8 +93,9 @@ class StreamingUI:
         self._pending_tools: Dict[str, ToolEvent] = {}  # tool_use_id -> ToolEvent
         self._cost_usd: float = 0.0
         self._num_turns: int = 0
-        self._ism_csv_path: Optional[str] = None
-        self._ism_viewer = None
+        # Multi-viewer support: label -> ISMViewer
+        self._ism_viewers: Dict[str, Any] = {}
+        self._ism_lead_label: Optional[str] = None  # label of seed shown in full render
         self._done = False
         self._lock = threading.Lock()
 
@@ -160,9 +161,9 @@ class StreamingUI:
                         live.start()
                         # The SDK handles the answer routing
 
-                    # Poll ISM viewer if active
-                    if self._ism_viewer:
-                        self._ism_viewer.poll_once()
+                    # Poll all active ISM viewers
+                    for viewer in self._ism_viewers.values():
+                        viewer.poll_once()
 
                     with self._lock:
                         live.update(self._render())
@@ -224,7 +225,12 @@ class StreamingUI:
                 self._done = True
 
     def _check_for_ism_csv(self, msg: Any) -> None:
-        """Check tool results for ISM optimization CSV paths."""
+        """Check tool results for ISM optimization CSV paths.
+
+        Handles two cases:
+        - Single tool (decima_optimize): result has "output_csv" string → one viewer labelled "ISM"
+        - Multi-seed tool (decima_optimize_seeds): result has "csv_paths" list → N viewers labelled "Seed 0", "Seed 1", ...
+        """
         from claude_agent_sdk import AssistantMessage, ToolResultBlock
 
         if not isinstance(msg, AssistantMessage):
@@ -238,17 +244,49 @@ class StreamingUI:
             if not isinstance(content, str):
                 continue
 
-            # Try to parse as JSON and look for output_csv
             try:
                 data = json.loads(content)
-                if isinstance(data, dict) and "output_csv" in data:
-                    csv_path = data["output_csv"]
-                    if csv_path and not self._ism_viewer:
-                        from agenticcre.cli.ism_viewer import ISMViewer
-                        self._ism_viewer = ISMViewer(csv_path, poll_interval=2.0)
-                        self._ism_csv_path = csv_path
             except (json.JSONDecodeError, TypeError):
-                pass
+                continue
+
+            if not isinstance(data, dict):
+                continue
+
+            from agenticcre.cli.ism_viewer import ISMViewer
+
+            # Case 1: multi-seed result with csv_paths list
+            if "csv_paths" in data:
+                csv_paths = data["csv_paths"]
+                if isinstance(csv_paths, list):
+                    for i, csv_path in enumerate(csv_paths):
+                        if not csv_path:
+                            continue
+                        label = f"Seed {i}"
+                        if label not in self._ism_viewers:
+                            self._ism_viewers[label] = ISMViewer(
+                                csv_path,
+                                poll_interval=2.0,
+                                label=label,
+                                compact=True,
+                                initial_timeout=300.0,
+                                stale_timeout=60.0,
+                            )
+                    # Reset lead label so best seed is recomputed each render cycle
+                    self._ism_lead_label = None
+
+            # Case 2: single-seed result with output_csv string
+            elif "output_csv" in data:
+                csv_path = data["output_csv"]
+                if csv_path and "ISM" not in self._ism_viewers:
+                    self._ism_viewers["ISM"] = ISMViewer(
+                        csv_path,
+                        poll_interval=2.0,
+                        label="",
+                        compact=False,
+                        initial_timeout=300.0,
+                        stale_timeout=60.0,
+                    )
+                    self._ism_lead_label = "ISM"
 
     def _should_handle_question(self, msg: Any) -> bool:
         """Check if message contains an AskUserQuestion tool use."""
@@ -309,9 +347,9 @@ class StreamingUI:
             if self._tool_events:
                 components.append(self._render_tool_stream())
 
-            # ISM viewer
-            if self._ism_viewer and self._ism_viewer.state.rounds:
-                components.append(self._ism_viewer.render())
+            # ISM viewer(s)
+            if self._ism_viewers:
+                components.extend(self._render_ism_viewers())
 
             # Agent text output
             if self._agent_text:
@@ -346,6 +384,55 @@ class StreamingUI:
             components.append(Text("[dim]Waiting for agent response...[/dim]"))
 
         return Group(*components)
+
+    def _render_ism_viewers(self) -> List[Any]:
+        """Render ISM viewer(s): best seed in full, others compact.
+
+        For a single viewer: return full render (unchanged behavior).
+        For multiple viewers: pick the highest-specificity seed as lead (shown full),
+        render all others with render_compact().
+        """
+        from rich.console import Group as RichGroup
+
+        viewers = self._ism_viewers
+
+        if len(viewers) == 1:
+            # Single viewer — return full render regardless of compact setting
+            only = next(iter(viewers.values()))
+            if only.state.rounds:
+                return [only.render()]
+            else:
+                return []
+
+        # Multi-viewer: pick lead = highest current specificity
+        def _current_spec(v) -> float:
+            if not v.state.rounds:
+                return -999.0
+            r = v.state.rounds[-1]
+            import math
+            try:
+                if v.metric == "log_gap":
+                    return math.log(r.target_mean + 0.01) - math.log(r.background_mean + 0.01)
+                elif v.metric == "ratio":
+                    return r.target_mean / (r.background_mean + 0.01)
+                return r.target_mean - r.background_mean
+            except Exception:
+                return -999.0
+
+        # Recompute lead each render cycle
+        labels_with_data = [lbl for lbl, v in viewers.items() if v.state.rounds]
+        if labels_with_data:
+            self._ism_lead_label = max(labels_with_data, key=lambda lbl: _current_spec(viewers[lbl]))
+
+        components: List[Any] = []
+        for label, viewer in viewers.items():
+            if label == self._ism_lead_label:
+                if viewer.state.rounds:
+                    components.append(viewer.render())
+            else:
+                components.append(viewer.render_compact())
+
+        return components
 
     def _render_tool_stream(self) -> Panel:
         """Render the tool call event stream."""
@@ -383,6 +470,10 @@ class StreamingUI:
             if event.bare_name in ("decima_optimize", "similarity_optimize"):
                 target = event.tool_input.get("target_celltype", "?")
                 detail.append(f"target={target}", style="dim")
+            elif event.bare_name == "decima_optimize_seeds":
+                n_seeds = event.tool_input.get("n_seeds", len(event.tool_input.get("seeds", [])) or 3)
+                target = event.tool_input.get("target_celltype", "?")
+                detail.append(f"{n_seeds} seeds, target={target}", style="dim")
             elif event.bare_name == "decima_predict":
                 seq = event.tool_input.get("sequence", "")
                 detail.append(f"seq={seq[:20]}...", style="dim") if seq else None

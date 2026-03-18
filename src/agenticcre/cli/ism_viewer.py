@@ -127,6 +127,10 @@ class ISMViewer:
         poll_interval: float = 1.5,
         console: Optional[Console] = None,
         metric: str = "simple",
+        label: str = "",
+        compact: bool = False,
+        initial_timeout: float = 300.0,
+        stale_timeout: float = 60.0,
     ):
         self.csv_path = csv_path
         self.poll_interval = poll_interval
@@ -139,6 +143,13 @@ class ISMViewer:
         if metric not in METRIC_MODES:
             raise ValueError(f"Unknown metric {metric!r}; choose from {METRIC_MODES}")
         self.metric = metric
+
+        # Multi-viewer support
+        self.label = label
+        self.compact = compact
+        # Timeout (seconds): initial wait before any data, then stale timeout after first round
+        self.initial_timeout = initial_timeout
+        self.stale_timeout = stale_timeout
 
     # Column name mapping: lowercase CSV → PascalCase expected by viewer
     _COLUMN_MAP = {
@@ -539,12 +550,64 @@ class ISMViewer:
         spark.append(f" ({min_s:.3f}→{max_s:.3f})", style="dim")
         return spark
 
+    def render_compact(self) -> Panel:
+        """
+        Render a compact single-panel summary (~3 lines).
+
+        Shows: label, round, current specificity, trend arrow, sparkline.
+        Used when N seeds are displayed simultaneously and only the lead seed
+        gets the full render.
+        """
+        title_parts = []
+        if self.label:
+            title_parts.append(f"[bold cyan]{self.label}[/bold cyan]")
+        else:
+            title_parts.append("[bold cyan]ISM[/bold cyan]")
+
+        if not self.state.rounds:
+            return Panel(
+                Text("Waiting for data...", style="dim"),
+                title=" ".join(title_parts),
+                border_style="dim",
+                padding=(0, 1),
+            )
+
+        latest = self.state.rounds[-1]
+        metric_val = self._compute_metric(latest.target_mean, latest.background_mean)
+        trend = self.state.specificity_trend
+        trend_color = {"↑": "green", "↓": "red", "→": "yellow", "—": "dim"}.get(trend, "dim")
+
+        title_parts.append(f"  R{latest.round_num}")
+        if self._done:
+            title_parts.append("  [bold green]✓ done[/bold green]")
+
+        body = Text()
+        gap_color = "green" if metric_val > 0 else "red"
+        body.append(f"{self._metric_label}: ", style="white")
+        body.append(f"{metric_val:.4f} ", style=f"bold {gap_color}")
+        body.append(trend, style=f"bold {trend_color}")
+        body.append(f"  T:{latest.target_mean:.3f} B:{latest.background_mean:.3f}", style="dim")
+
+        sparkline = self.render_specificity_sparkline(width=40)
+        if sparkline.plain:
+            body.append("\n")
+            body.append_text(sparkline)
+
+        return Panel(
+            body,
+            title=" ".join(title_parts),
+            border_style="cyan" if not self._done else "green",
+            padding=(0, 1),
+        )
+
     def render(self) -> Group:
         """Render the complete ISM visualization."""
         components = []
 
         # Header
         header = Text()
+        if self.label:
+            header.append(f"{self.label} — ", style="bold cyan")
         header.append("ISM Optimization Viewer", style="bold cyan")
         header.append(f"  {self.csv_path}", style="dim")
         if self.metric != "simple":
@@ -606,7 +669,11 @@ class ISMViewer:
         self.poll_once()
 
         no_change_count = 0
-        max_no_change = int(60 / self.poll_interval)  # 60 seconds of no change
+        # Two-phase timeout: initial_timeout before any data (SLURM queue wait),
+        # then stale_timeout after the first round arrives.
+        _initial_polls = int(self.initial_timeout / self.poll_interval)
+        _stale_polls = int(self.stale_timeout / self.poll_interval)
+        _got_first_round = bool(self.state.rounds)
 
         with Live(
             self.render(),
@@ -621,9 +688,11 @@ class ISMViewer:
 
                     if new_rounds:
                         no_change_count = 0
+                        _got_first_round = True
                         live.update(self.render())
                     else:
                         no_change_count += 1
+                        max_no_change = _stale_polls if _got_first_round else _initial_polls
                         if no_change_count >= max_no_change:
                             self._done = True
                             live.update(self.render())
