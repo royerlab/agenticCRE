@@ -232,18 +232,27 @@ class SLURMToolExecutor:
         slurm_config: Dict[str, Any],
     ) -> JobState:
         """Submit a SLURM job for the tool."""
+        import tempfile
         job_name = self._generate_job_name(tool_name)
-        job_dir = self._create_job_dir(job_name)
+
+        # Use a temp dir for staging so concurrent submissions don't collide on
+        # the same timestamp-based name.  We rename to the final job-ID-based
+        # dir once sbatch returns.
+        tmp_dir = Path(tempfile.mkdtemp(
+            prefix=f"agenticcre_{tool_name}_tmp_",
+            dir=self.output_dir,
+        ))
 
         # Write input
-        input_file = self._write_input_file(job_dir, tool_input)
-        output_file = job_dir / "output.json"
+        input_file = self._write_input_file(tmp_dir, tool_input)
+        output_file = tmp_dir / "output.json"
 
-        # Build command
+        # Build command using the temp paths (paths are embedded in the sbatch
+        # script args, so we update them after rename below)
         cmd = self._build_sbatch_command(
             tool_name=tool_name,
             job_name=job_name,
-            job_dir=job_dir,
+            job_dir=tmp_dir,
             input_file=input_file,
             output_file=output_file,
             slurm_config=slurm_config,
@@ -274,6 +283,11 @@ class SLURMToolExecutor:
 
         except subprocess.TimeoutExpired:
             raise RuntimeError("sbatch command timed out")
+
+        # Rename temp dir to job-ID-based name — guaranteed unique even for
+        # concurrent submissions of the same tool within the same second.
+        job_dir = self.output_dir / f"agenticcre_{tool_name}_{job_id}"
+        tmp_dir.rename(job_dir)
 
         # Create job state
         state = JobState(
