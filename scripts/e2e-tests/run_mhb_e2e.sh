@@ -2,7 +2,7 @@
 #SBATCH --job-name=agenticcre-mhb
 #SBATCH --partition=cpu
 #SBATCH --cpus-per-task=2
-#SBATCH --mem=4G
+#SBATCH --mem=8G
 #SBATCH --time=10:00:00
 #SBATCH --output=logs/mhb_e2e_%j.out
 #SBATCH --error=logs/mhb_e2e_%j.err
