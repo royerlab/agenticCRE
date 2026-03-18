@@ -18,7 +18,21 @@ CELLTYPE="mhb"
 ROUNDS=4
 N_AGENTS=5
 DRY_RUN=0
-MODEL="anthropic/claude-sonnet-4-6"  # via OpenRouter
+
+# API backend: anthropic | openai | openrouter (default)
+# Set FANOUT_API_BACKEND in env to override.
+# Model string format varies by backend:
+#   anthropic  → "claude-sonnet-4-6"        (no prefix, uses ANTHROPIC_API_KEY)
+#   openai     → "gpt-4o-mini"              (no prefix, uses OPENAI_API_KEY)
+#   openrouter → "anthropic/claude-haiku-4" (with prefix, uses OPENROUTER_API_KEY)
+BACKEND="${FANOUT_API_BACKEND:-anthropic}"
+case "$BACKEND" in
+    anthropic)  MODEL="claude-sonnet-4-6" ;;
+    openai)     MODEL="gpt-4o-mini" ;;
+    openrouter) MODEL="anthropic/claude-sonnet-4-6" ;;
+    *)          echo "Unknown FANOUT_API_BACKEND: $BACKEND"; exit 1 ;;
+esac
+export FANOUT_API_BACKEND="$BACKEND"
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
