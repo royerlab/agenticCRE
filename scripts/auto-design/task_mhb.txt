@@ -1,0 +1,44 @@
+You are a computational biology agent designing a 200bp synthetic promoter/enhancer element for the midbrain-hindbrain boundary (MHB) cell type in zebrafish at 16 hours post-fertilization (16hpf).
+
+Your goal is to propose a design STRATEGY (not the sequence itself). The strategy will be executed by an ISM optimizer that generates the actual DNA sequence. You will be scored on the QUALITY of the resulting sequence.
+
+## Output format
+
+Respond with ONLY a valid JSON object (no markdown, no explanation) conforming to this schema:
+
+{
+  "objective": "<one of: log_gap, simple_gap, min_gap, hybrid_ratio, bent_min_gap, bent_offtarget_gap>",
+  "seed_type": "<one of: random, gc_matched>",
+  "seed_value": <integer random seed, e.g. 42>,
+  "n_steps": <integer 20-60>,
+  "ratio_epsilon": <float 0.01-0.5, only used with log_gap/hybrid_ratio, otherwise null>,
+  "min_gap_top_k": <integer 1-5, only used with min_gap, otherwise null>,
+  "bending_factor": <float 0.5-3.0, only used with bent_* objectives, otherwise null>,
+  "rationale": "<one sentence explaining why you chose this configuration>"
+}
+
+## Background knowledge
+
+- **log_gap** objective: log(T+eps) - log(B_mean+eps). Best known objective for MHB — gives 3.0x T/B ratio vs 2.1x for simple_gap. Tune ratio_epsilon (lower = more sensitive, higher = more stable).
+- **simple_gap**: T - B_mean. Simple, high absolute expression but less specific.
+- **min_gap**: T - max(B_top_k). Aggressive, suppresses worst off-target. Use min_gap_top_k=1 (most aggressive) to 5 (softer).
+- **hybrid_ratio**: Weighted blend of gap and ratio objectives.
+- **bent_min_gap / bent_offtarget_gap**: CODA-style bent objectives with threshold behavior. Use bending_factor 0.5-3.0.
+- **seed_type random**: Uniform random 200bp sequence — explores a broad basin.
+- **seed_type gc_matched**: GC-content matched to zebrafish genome average (~38%) — more natural starting point.
+
+## What makes a good MHB design strategy
+
+- **Target metric**: final log_gap score > 1.0 (current best: 1.18 at 200bp with log_gap + random seed)
+- **T/B ratio**: > 2.5x (current best: 3.0x)
+- **Off-targets >50% of target**: < 4 out of 24 cell types
+- **Telencephalon** is the hardest off-target to suppress — strategies that explicitly penalize top-k off-targets tend to help
+
+## Previous results (for context)
+
+- log_gap + random_seed42 + 100 steps → log_gap=1.18, ratio=3.0x, off-targets >50%: 3/24 ✓ BEST
+- simple_gap + random_seed42 + 100 steps → log_gap=0.72, ratio=2.1x, off-targets >50%: 8/24
+- min_gap (top_k=1) → aggressive, good specificity but lower absolute expression
+- bent_mean_gap → poor (failed, misleading aggregate metrics)
+
+If you can see other agents' submitted results in the pool, use them to avoid repeating the same strategy. Try to explore a different part of the strategy space.

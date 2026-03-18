@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# eval_strategy.sh — fanout evaluator for CRE design strategies
+#
+# fanout passes the strategy JSON as a file path (--materializer file).
+# This script runs the optimization and returns a score in [0.0, 1.0].
+#
+# Usage (by fanout):
+#   eval_strategy.sh <strategy_config_file>
+#
+# Returns: single float on stdout (the score)
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+CONFIG_FILE="${1:?Usage: eval_strategy.sh <config_file>}"
+
+# ── Output directory: unique per eval run ─────────────────────────────────────
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)_$$"
+OUTPUT_DIR="${REPO_ROOT}/results/auto-design/run_${TIMESTAMP}"
+mkdir -p "$OUTPUT_DIR"
+
+# Copy config for auditability
+cp "$CONFIG_FILE" "$OUTPUT_DIR/strategy.json"
+
+# ── Detect execution environment ──────────────────────────────────────────────
+DRY_RUN="${AUTODESIGN_DRY_RUN:-0}"
+ON_GPU_NODE=0
+if nvidia-smi &>/dev/null; then
+    ON_GPU_NODE=1
+fi
+
+echo "[eval] Config: $CONFIG_FILE" >&2
+echo "[eval] Output: $OUTPUT_DIR" >&2
+echo "[eval] GPU node: $ON_GPU_NODE, dry_run: $DRY_RUN" >&2
+
+# ── Run optimization ──────────────────────────────────────────────────────────
+RUN_CMD="python ${SCRIPT_DIR}/run_strategy.py \
+    --config $CONFIG_FILE \
+    --output $OUTPUT_DIR \
+    --celltype 'midbrain hindbrain boundary' \
+    --timepoint 16hpf"
+
+if [[ "$DRY_RUN" == "1" ]]; then
+    RUN_CMD="$RUN_CMD --dry-run"
+fi
+
+if [[ "$ON_GPU_NODE" == "1" || "$DRY_RUN" == "1" ]]; then
+    # Already on GPU (or dry run) — run directly
+    eval "$RUN_CMD"
+else
+    # Submit to SLURM GPU queue and wait for completion
+    JOB_SCRIPT=$(mktemp /tmp/autodesign_XXXXXX.sh)
+    cat > "$JOB_SCRIPT" << SLURM
+#!/usr/bin/env bash
+#SBATCH --job-name=autodesign_eval
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:h200:1
+#SBATCH --mem=64G
+#SBATCH --cpus-per-task=4
+#SBATCH --time=2:00:00
+#SBATCH --output=${OUTPUT_DIR}/slurm_%j.log
+
+module load anaconda
+module load data.science
+conda activate gReLu
+
+cd ${REPO_ROOT}
+$RUN_CMD
+SLURM
+
+    JOB_ID=$(sbatch --parsable "$JOB_SCRIPT")
+    rm "$JOB_SCRIPT"
+    echo "[eval] Submitted SLURM job $JOB_ID" >&2
+
+    # Poll until done (max 2h)
+    MAX_WAIT=7200
+    ELAPSED=0
+    while true; do
+        STATUS=$(squeue -j "$JOB_ID" -h -o "%T" 2>/dev/null || echo "DONE")
+        if [[ "$STATUS" == "DONE" || -z "$STATUS" ]]; then
+            break
+        fi
+        echo "[eval] Job $JOB_ID status: $STATUS (${ELAPSED}s elapsed)" >&2
+        sleep 30
+        ELAPSED=$((ELAPSED + 30))
+        if [[ $ELAPSED -ge $MAX_WAIT ]]; then
+            echo "[eval] TIMEOUT waiting for job $JOB_ID" >&2
+            echo "0.0"
+            exit 0
+        fi
+    done
+    echo "[eval] Job $JOB_ID complete" >&2
+fi
+
+# ── Score the result ──────────────────────────────────────────────────────────
+TRAJECTORY="${OUTPUT_DIR}/trajectory.csv"
+if [[ ! -f "$TRAJECTORY" ]]; then
+    echo "[eval] ERROR: trajectory.csv not found at $TRAJECTORY" >&2
+    echo "0.0"
+    exit 0
+fi
+
+python "${SCRIPT_DIR}/score_trajectory.py" "$TRAJECTORY"
