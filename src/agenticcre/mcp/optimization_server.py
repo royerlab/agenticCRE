@@ -6,7 +6,7 @@ route through the SLURM-aware execution wrapper for GPU resource management.
 
 Tools (11):
 - decima_optimize: Directed evolution optimization (zebrafish)
-- decima_optimize_seeds: Parallel multi-seed optimization (submits N SLURM jobs simultaneously)
+- decima_optimize_seeds: Parallel ISM from N seeds (CPU coordinator, N SLURM jobs)
 - similarity_optimize: Similarity-weighted optimization
 - get_similarity_weights: Preview similarity weights for a target
 - multi_init_optimize: Parallel optimization from multiple starts
@@ -20,7 +20,9 @@ Tools (11):
 
 import asyncio
 import json
-from typing import Any, Dict
+import os
+from datetime import datetime
+from typing import Any, Dict, List
 
 from claude_agent_sdk import tool, create_sdk_mcp_server
 
@@ -136,6 +138,143 @@ def _get_multi_init():
 async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     result = await execute_with_slurm("decima_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "decima_optimize_seeds",
+    enrich_description(
+        "Run ISM optimization from N independent random seeds in parallel. "
+        "Submits N separate SLURM GPU jobs simultaneously, each optimizing the "
+        "same target cell type from a different starting sequence. Returns all "
+        "seed results plus the best-performing seed. CSV paths are deterministic "
+        "and returned in csv_paths for live ISM viewer integration",
+        "decima_optimize_seeds",
+        when_to_use=(
+            "Use to escape local optima — parallel seeds explore the sequence "
+            "space simultaneously, then pick the best result. Recommended over "
+            "single-seed optimization for important designs"
+        ),
+        prerequisites="Run decima_filter_tasks first to verify cell type exists",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "target_celltype": {
+                "type": "string",
+                "description": "Target cell type to optimize for (e.g., 'myotome')",
+            },
+            "n_seeds": {
+                "type": "integer",
+                "description": "Number of parallel seeds to run (default: 3)",
+                "default": 3,
+            },
+            "seeds": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "start_sequence": {"type": "string"},
+                        "output_csv": {"type": "string"},
+                    },
+                },
+                "description": (
+                    "Optional per-seed overrides. If not provided, generates "
+                    "n_seeds random starts. Each item may specify start_sequence "
+                    "and/or output_csv."
+                ),
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint",
+                "default": "16hpf",
+            },
+            "element_length": {
+                "type": "integer",
+                "description": "Length of random sequence if no start_sequence (default: 200)",
+                "default": 200,
+            },
+            "max_iterations": {
+                "type": "integer",
+                "description": "Maximum optimization rounds per seed (default: 100)",
+                "default": 100,
+            },
+            "output_dir": {
+                "type": "string",
+                "description": "Directory for CSV outputs. Defaults to AGENTICCRE_SLURM_OUTPUT_DIR or '.'",
+            },
+        },
+        "required": ["target_celltype"],
+    },
+)
+async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    target_celltype = args["target_celltype"]
+    timepoint = args.get("timepoint", "16hpf")
+    max_iterations = args.get("max_iterations", 100)
+    element_length = args.get("element_length", 200)
+    n_seeds = args.get("n_seeds", 3)
+    seed_overrides: List[Dict[str, Any]] = args.get("seeds", [])
+
+    # Resolve output directory
+    output_dir = args.get("output_dir") or os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR", ".")
+
+    # Generate deterministic timestamp shared across all seeds
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    # Build per-seed argument dicts with predictable CSV paths
+    seed_args_list: List[Dict[str, Any]] = []
+    csv_paths: List[str] = []
+    for i in range(n_seeds):
+        override = seed_overrides[i] if i < len(seed_overrides) else {}
+
+        csv_path = override.get(
+            "output_csv",
+            os.path.join(output_dir, f"seed_{i}_{target_celltype}_{timestamp}_optimization.csv"),
+        )
+        csv_paths.append(csv_path)
+
+        seed_arg: Dict[str, Any] = {
+            "target_celltype": target_celltype,
+            "timepoint": timepoint,
+            "max_iterations": max_iterations,
+            "element_length": element_length,
+            "output_csv": csv_path,
+        }
+        if "start_sequence" in override:
+            seed_arg["start_sequence"] = override["start_sequence"]
+
+        seed_args_list.append(seed_arg)
+
+    # Submit all seeds simultaneously as parallel SLURM jobs
+    tasks = [execute_with_slurm("decima_optimize", seed_arg) for seed_arg in seed_args_list]
+    raw_results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    # Collect per-seed results
+    seed_results = []
+    for i, (raw, csv_path) in enumerate(zip(raw_results, csv_paths)):
+        if isinstance(raw, Exception):
+            seed_results.append({"seed": i, "output_csv": csv_path, "error": str(raw)})
+        else:
+            entry: Dict[str, Any] = {"seed": i, "output_csv": csv_path}
+            if isinstance(raw, dict):
+                entry.update({k: v for k, v in raw.items() if k != "output_csv"})
+            seed_results.append(entry)
+
+    # Pick best seed by final_score
+    successful = [r for r in seed_results if "error" not in r]
+    best_seed = (
+        max(successful, key=lambda r: r.get("final_score", 0))
+        if successful
+        else None
+    )
+
+    summary = {
+        "n_seeds": n_seeds,
+        "target_celltype": target_celltype,
+        "csv_paths": csv_paths,
+        "seeds": seed_results,
+        "best_seed": best_seed,
+    }
+    return {"content": [{"type": "text", "text": json.dumps(summary, indent=2, default=str)}]}
 
 
 # ---------------------------------------------------------------------------
