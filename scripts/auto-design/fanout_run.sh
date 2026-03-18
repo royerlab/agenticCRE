@@ -63,27 +63,35 @@ echo "[fanout_run] celltype=$CELLTYPE rounds=$ROUNDS agents=$N_AGENTS model=$MOD
 echo "[fanout_run] Launching fanout..."
 
 # ── Run fanout ────────────────────────────────────────────────────────────────
-# Optimization objective: 0.7 × sigmoid(log_gap) + 0.3 × sigmoid(target_mean − 1.0)
-#   - log_gap = specificity = log(T+ε) − log(B_mean+ε)  [main objective]
-#   - target_mean = absolute expression in target cell type [secondary]
+# TRUE PARETO optimization across two independent objectives:
 #
-# Selection: darwinian — sigmoid-scaled scoring + novelty bonus to prevent
-#   winner-take-all (one strategy dominating all rounds). Better than top-k for
-#   a single-score objective. Pareto (true multi-objective) needs 2 eval scripts
-#   — deferred to Phase 2.
+#   Objective 1 (eval_strategy.sh):   sigmoid(log_gap)
+#     log_gap = log(T+ε) − log(B_mean+ε)  →  SPECIFICITY
+#     Favours strategies that cleanly distinguish MHB from all 24 other cell types.
 #
-# --reflection: LLM analyzes failures between rounds to guide next round
-# --materializer file: strategy JSON written to temp file, path passed to eval script
-# -p 1: one eval at a time (avoid SLURM / GPU queue pile-up)
-# --eval-timeout: 7200s (2h) — ISM on GPU can take up to 30 min per strategy
+#   Objective 2 (eval_expression.sh): sigmoid(target_mean − 1.0)
+#     target_mean = absolute predicted expression  →  BRIGHTNESS
+#     Favours strategies that produce high absolute signal for lightsheet imaging.
+#
+# The two objectives trade off: very high specificity often comes at lower absolute
+# expression. Pareto selection preserves BOTH ends of the trade-off frontier instead
+# of collapsing to a single weighted score.
+#
+# Selection: pareto — non-dominated front across (specificity, expression).
+#   eval_strategy.sh runs ISM and writes trajectory.csv to the fanout workspace.
+#   eval_expression.sh reads the same trajectory (no second GPU run needed).
+#
+# -p 1: sequential evals per solution (eval_strategy must finish before eval_expression reads the CSV)
+# --eval-timeout: 7200s (2h) per evaluator call (ISM takes 5–30 min on GPU)
 
-fanout run "$(cat "$TASK_FILE")" \
+/home/yang-joon.kim/.conda/envs/gReLu/bin/fanout run "$(cat "$TASK_FILE")" \
     -m "$MODEL" \
     -n "$N_AGENTS" \
-    -s darwinian \
+    -s pareto \
     --k 2 \
     -r "$ROUNDS" \
     --eval-script "${SCRIPT_DIR}/eval_strategy.sh" \
+    --eval-script2 "${SCRIPT_DIR}/eval_expression.sh" \
     --materializer file \
     --file-ext .json \
     --solution-format raw \

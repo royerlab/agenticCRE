@@ -1,20 +1,31 @@
 #!/usr/bin/env bash
-# eval_strategy.sh — fanout evaluator for CRE design strategies
+# eval_strategy.sh — fanout evaluator 1 of 2: SPECIFICITY score
 #
-# fanout passes the strategy JSON as a file path (--materializer file).
-# This script runs the optimization and returns a score in [0.0, 1.0].
+# fanout passes two arguments:
+#   $1  strategy config JSON file (materialised by fanout)
+#   $2  workspace dir (shared with eval_expression.sh for the same solution)
+#
+# This script:
+#   1. Runs ISM optimization using the strategy config
+#   2. Saves trajectory CSV to $WORKSPACE/trajectory.csv (for eval_expression.sh)
+#   3. Returns sigmoid(log_gap_final) — the SPECIFICITY score [0.0, 1.0]
+#
+# eval_expression.sh reads $WORKSPACE/trajectory.csv and returns the EXPRESSION score.
+# Together they enable true Pareto selection across both objectives.
 #
 # Usage (by fanout):
-#   eval_strategy.sh <strategy_config_file>
+#   eval_strategy.sh <strategy_config_file> <workspace_dir>
 #
-# Returns: single float on stdout (the score)
+# Returns: single float on stdout (specificity score)
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-CONFIG_FILE="${1:?Usage: eval_strategy.sh <config_file>}"
+CONFIG_FILE="${1:?Usage: eval_strategy.sh <config_file> [workspace_dir]}"
+# $2 = fanout workspace dir (shared with eval_expression.sh for same solution)
+WORKSPACE_DIR="${2:-}"
 
 # ── Output directory: unique per eval run ─────────────────────────────────────
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)_$$"
@@ -102,4 +113,12 @@ if [[ ! -f "$TRAJECTORY" ]]; then
     exit 0
 fi
 
-python "${SCRIPT_DIR}/score_trajectory.py" "$TRAJECTORY"
+# Copy trajectory to fanout workspace so eval_expression.sh can read it
+# without re-running ISM (workspace is shared for the same solution).
+if [[ -n "$WORKSPACE_DIR" ]]; then
+    cp "$TRAJECTORY" "${WORKSPACE_DIR}/trajectory.csv"
+    echo "[eval] Trajectory copied to workspace: ${WORKSPACE_DIR}/trajectory.csv" >&2
+fi
+
+# Return SPECIFICITY score: sigmoid(log_gap)
+python "${SCRIPT_DIR}/score_trajectory.py" --metric specificity "$TRAJECTORY"
