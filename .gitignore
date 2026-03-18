@@ -5,6 +5,9 @@ cache/
 results/
 videos/
 
+# Agent session logs (shared FS, not committed)
+logs/agent_sessions/
+
 # Data directories (may contain sensitive info)
 data/raw/
 data/processed/
@@ -181,6 +184,7 @@ PR_MESSAGE.md
 
 # Worktree-specific context (local to each worktree directory)
 WORKTREE_CONTEXT.md
+.worktree-context.md
 
 # Old optimization run artifacts (superseded by reproduce/ scripts)
 cns_optimization_run*.csv

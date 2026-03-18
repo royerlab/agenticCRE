@@ -28,6 +28,10 @@ if "CLAUDECODE" in os.environ:
 # Ensure we're using the worktree version
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
+# Log dir on shared filesystem so results survive the job
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+LOG_DIR = os.path.join(_REPO_ROOT, "logs", "agent_sessions")
+
 
 def test_cli_health():
     """Test 0: Check that the Claude CLI can actually run."""
@@ -102,7 +106,7 @@ def test_construction():
     agent = AgenticCREAgent(
         organism="zebrafish",
         model="claude-sonnet-4-5",
-        log_dir="/tmp/agenticcre_demo_logs",
+        log_dir=LOG_DIR,
     )
 
     options = agent._build_options("Demo test goal")
@@ -136,7 +140,7 @@ async def test_simple_query():
             organism="zebrafish",
             model="claude-sonnet-4-5",
             max_turns=5,
-            log_dir="/tmp/agenticcre_demo_logs",
+            log_dir=LOG_DIR,
         )
 
         print(f"  Status: {result.status}")
@@ -180,7 +184,7 @@ async def test_design_workflow():
             organism="zebrafish",
             model="claude-sonnet-4-5",
             max_turns=15,
-            log_dir="/tmp/agenticcre_demo_logs",
+            log_dir=LOG_DIR,
         )
 
         print(f"  Status: {result.status}")
@@ -234,7 +238,7 @@ async def main():
     print()
 
     # Check log output
-    log_dir = "/tmp/agenticcre_demo_logs"
+    log_dir = LOG_DIR
     if os.path.exists(log_dir):
         sessions = [d for d in os.listdir(log_dir) if d.startswith("session_")]
         if sessions:

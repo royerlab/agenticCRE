@@ -155,24 +155,55 @@ class ReasoningCaptureHooks:
         context: Optional[Dict[str, Any]],
     ) -> Dict[str, Any]:
         """
-        SDK hook: called after a tool finishes.
+        SDK hook: called after a tool finishes successfully.
 
-        Updates the ReasoningStep with outcome and duration.
+        PostToolUseHookInput fields: tool_name, tool_input, tool_response, tool_use_id.
+        Note: PostToolUse is only called on success; failures go to PostToolUseFailure.
         """
-        uid = tool_use_id or ""
+        uid = input_data.get("tool_use_id", "") or tool_use_id or ""
         step = self._pending_steps.pop(uid, None)
         start_time = self._start_times.pop(uid, None)
 
         if step is not None:
-            is_error = input_data.get("is_error", False)
-            step.outcome = "failure" if is_error else "success"
+            step.outcome = "success"
 
-            # Extract brief outcome details
-            tool_result = input_data.get("tool_result", "")
-            if isinstance(tool_result, str) and len(tool_result) > 200:
-                step.outcome_details = tool_result[:200] + "..."
-            elif isinstance(tool_result, str):
-                step.outcome_details = tool_result
+            # Extract brief outcome details from tool_response (SDK v0.1.45 field name)
+            tool_response = input_data.get("tool_response", "")
+            if isinstance(tool_response, str) and len(tool_response) > 200:
+                step.outcome_details = tool_response[:200] + "..."
+            elif isinstance(tool_response, str):
+                step.outcome_details = tool_response
+
+            if start_time is not None:
+                duration_s = time.monotonic() - start_time
+                step.outcome_details = (
+                    f"[{duration_s:.1f}s] {step.outcome_details}"
+                )
+
+        return {}
+
+    async def post_tool_use_failure(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        SDK hook: called when a tool fails.
+
+        PostToolUseFailureHookInput fields: tool_name, tool_input, tool_use_id, error.
+        """
+        uid = input_data.get("tool_use_id", "") or tool_use_id or ""
+        step = self._pending_steps.pop(uid, None)
+        start_time = self._start_times.pop(uid, None)
+
+        if step is not None:
+            step.outcome = "failure"
+            error_msg = input_data.get("error", "unknown error")
+            if isinstance(error_msg, str) and len(error_msg) > 200:
+                step.outcome_details = error_msg[:200] + "..."
+            else:
+                step.outcome_details = str(error_msg)
 
             if start_time is not None:
                 duration_s = time.monotonic() - start_time
@@ -188,11 +219,15 @@ class ReasoningCaptureHooks:
         tool_use_id: Optional[str],
         context: Optional[Dict[str, Any]],
     ) -> Dict[str, Any]:
-        """SDK hook: called when a subagent Task is started."""
-        agent_name = input_data.get("description", "unknown")
+        """SDK hook: called when a subagent Task is started.
+
+        SubagentStartHookInput fields: agent_id, agent_type.
+        """
+        agent_type = input_data.get("agent_type", "unknown")
+        agent_id = input_data.get("agent_id", tool_use_id or "unknown")
         self._trace.metadata.setdefault("delegations", []).append({
-            "agent": agent_name,
-            "tool_use_id": tool_use_id,
+            "agent_type": agent_type,
+            "agent_id": agent_id,
             "started_at": datetime.now().isoformat(),
         })
         return {}
@@ -203,10 +238,14 @@ class ReasoningCaptureHooks:
         tool_use_id: Optional[str],
         context: Optional[Dict[str, Any]],
     ) -> Dict[str, Any]:
-        """SDK hook: called when a subagent Task completes."""
+        """SDK hook: called when a subagent Task completes.
+
+        SubagentStopHookInput fields: agent_id, agent_type, agent_transcript_path.
+        """
+        agent_id = input_data.get("agent_id", tool_use_id or "")
         delegations = self._trace.metadata.get("delegations", [])
         for d in delegations:
-            if d.get("tool_use_id") == tool_use_id and "completed_at" not in d:
+            if d.get("agent_id") == agent_id and "completed_at" not in d:
                 d["completed_at"] = datetime.now().isoformat()
                 break
         return {}
@@ -223,6 +262,7 @@ class ReasoningCaptureHooks:
         return {
             "PreToolUse": [HookMatcher(hooks=[self.pre_tool_use])],
             "PostToolUse": [HookMatcher(hooks=[self.post_tool_use])],
+            "PostToolUseFailure": [HookMatcher(hooks=[self.post_tool_use_failure])],
             "SubagentStart": [HookMatcher(hooks=[self.on_subagent_start])],
             "SubagentStop": [HookMatcher(hooks=[self.on_subagent_stop])],
         }
@@ -319,8 +359,32 @@ class FileLoggingHooks:
                 "event": "tool_end",
                 "timestamp": datetime.now().isoformat(),
                 "tool_name": input_data.get("tool_name", "unknown"),
-                "tool_use_id": tool_use_id,
-                "is_error": input_data.get("is_error", False),
+                "tool_use_id": input_data.get("tool_use_id", tool_use_id),
+                "is_error": False,
+            }
+            with open(self.tool_calls_file, "a") as f:
+                f.write(json.dumps(record) + "\n")
+
+        return result
+
+    async def post_tool_use_failure(
+        self,
+        input_data: Dict[str, Any],
+        tool_use_id: Optional[str],
+        context: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Delegate to reasoning capture, then log failure."""
+        result = await self._reasoning.post_tool_use_failure(input_data, tool_use_id, context)
+
+        # Stream tool call failure to JSONL
+        if self.tool_calls_file:
+            record = {
+                "event": "tool_failure",
+                "timestamp": datetime.now().isoformat(),
+                "tool_name": input_data.get("tool_name", "unknown"),
+                "tool_use_id": input_data.get("tool_use_id", tool_use_id),
+                "is_error": True,
+                "error": input_data.get("error", "unknown"),
             }
             with open(self.tool_calls_file, "a") as f:
                 f.write(json.dumps(record) + "\n")
@@ -383,6 +447,20 @@ class FileLoggingHooks:
             with open(self.session_dir / "result_summary.txt", "w") as f:
                 f.write(result.summary())
 
+            # Fallback: write tool_calls.jsonl from result if hook IPC failed to populate it
+            # (IPC hooks fire "Stream closed" errors when running as subprocess)
+            jsonl_path = self.session_dir / "tool_calls.jsonl"
+            if not jsonl_path.exists() and result.tool_calls:
+                with open(jsonl_path, "w") as f:
+                    for call in result.tool_calls:
+                        record = {
+                            "event": "tool_call",
+                            "tool_name": call.get("tool_name", "unknown"),
+                            "tool_use_id": call.get("tool_use_id"),
+                            "has_output": call.get("tool_output") is not None,
+                        }
+                        f.write(json.dumps(record, default=str) + "\n")
+
     def as_sdk_hooks(self) -> Dict[str, list]:
         """Convert to SDK hooks dict format for ClaudeAgentOptions."""
         from claude_agent_sdk import HookMatcher
@@ -390,6 +468,7 @@ class FileLoggingHooks:
         return {
             "PreToolUse": [HookMatcher(hooks=[self.pre_tool_use])],
             "PostToolUse": [HookMatcher(hooks=[self.post_tool_use])],
+            "PostToolUseFailure": [HookMatcher(hooks=[self.post_tool_use_failure])],
             "SubagentStart": [HookMatcher(hooks=[self.on_subagent_start])],
             "SubagentStop": [HookMatcher(hooks=[self.on_subagent_stop])],
         }
