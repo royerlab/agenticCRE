@@ -77,28 +77,38 @@ class MetaAgentCompat:
             use_sdk = "new"
         elif use_sdk is False:
             use_sdk = "legacy"
-        self.use_sdk = use_sdk
 
-        if use_sdk == "new":
+        if use_sdk not in ("new", "legacy"):
+            raise ValueError(f"use_sdk must be 'new', 'legacy', True, or False, got: {use_sdk}")
+
+        self.use_sdk = use_sdk
+        self._kwargs = kwargs
+
+        # Lazy initialization: agent/client are created on first use by
+        # _ensure_ready(). This keeps __init__ lightweight (no CLI launch,
+        # no MCP server connections) and makes the class fully testable
+        # without mocking heavyweight dependencies.
+        self._agent = None
+        self._client = None
+
+    def _ensure_ready(self):
+        """Lazily initialize the underlying agent or client on first use."""
+        if self.use_sdk == "new" and self._agent is None:
             from agenticcre.agent import AgenticCREAgent
             self._agent = AgenticCREAgent(
-                organism=organism,
-                model=model,
-                verbose=verbose,
-                **kwargs
+                organism=self.organism,
+                model=self.model,
+                verbose=self.verbose,
+                **self._kwargs,
             )
-            self._client = None
-        elif use_sdk == "legacy":
+        elif self.use_sdk == "legacy" and self._client is None:
             from agenticcre.sdk.client import AgenticCREClient
             self._client = AgenticCREClient(
-                organism=organism,
-                model=model,
-                verbose=verbose,
-                **kwargs
+                organism=self.organism,
+                model=self.model,
+                verbose=self.verbose,
+                **self._kwargs,
             )
-            self._agent = None
-        else:
-            raise ValueError(f"use_sdk must be 'new', 'legacy', True, or False, got: {use_sdk}")
 
     def design(
         self,
@@ -119,6 +129,8 @@ class MetaAgentCompat:
         Returns:
             DesignResult
         """
+        self._ensure_ready()
+
         if not isinstance(goal_or_text, str):
             goal_str = self._goal_to_string(goal_or_text)
         else:
@@ -180,7 +192,7 @@ class MetaAgentCompat:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        if self.use_sdk:
+        if self.use_sdk == "new":
             # SDK export implementation
             if isinstance(result, DesignResult):
                 # FASTA
@@ -228,7 +240,7 @@ class MetaAgentCompat:
         Returns:
             Prediction results
         """
-        if self.use_sdk:
+        if self.use_sdk == "new":
             return self._client.predict(sequence, cargo_seq)
         else:
             # Legacy doesn't have this method directly
@@ -248,7 +260,7 @@ class MetaAgentCompat:
         Returns:
             List of cell type names
         """
-        if self.use_sdk:
+        if self.use_sdk == "new":
             return self._client.list_celltypes(timepoint)
         else:
             warnings.warn(
@@ -259,7 +271,7 @@ class MetaAgentCompat:
     @property
     def available_tools(self) -> List[str]:
         """Get available tools."""
-        if self.use_sdk:
+        if self.use_sdk == "new":
             return self._client.available_tools
         else:
             return []

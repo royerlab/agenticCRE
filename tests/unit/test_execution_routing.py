@@ -52,15 +52,19 @@ class TestToolClassification:
     """Tests for tool classification (GPU vs CPU)."""
 
     @pytest.mark.unit
-    def test_slurm_eligible_tools_are_gpu(self):
-        """SLURM-eligible tools are the GPU-requiring ones."""
-        expected_gpu_tools = {
-            "decima_optimize",
-            "decima_predict",
-            "multi_init_optimize",
-            "similarity_optimize",
-        }
-        assert SLURM_ELIGIBLE_TOOLS == expected_gpu_tools
+    def test_slurm_eligible_tools_require_gpu(self):
+        """Every SLURM-eligible tool must declare GPU resources in its config.
+
+        This invariant holds regardless of how many tools are added — it
+        replaces the old exact-membership assertion that went stale whenever
+        a new GPU tool was added to SLURM_ELIGIBLE_TOOLS.
+        """
+        for tool in SLURM_ELIGIBLE_TOOLS:
+            config = SLURM_TOOL_CONFIGS.get(tool, {})
+            assert config.get("gpus", 0) >= 1, (
+                f"Tool '{tool}' is SLURM-eligible but has no GPU config. "
+                f"Add it to SLURM_TOOL_CONFIGS with gpus >= 1."
+            )
 
     @pytest.mark.unit
     def test_local_only_tools_are_cpu(self):
