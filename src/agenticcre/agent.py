@@ -551,7 +551,12 @@ class AgenticCREAgent:
             self._result.designed_sequence = longest
 
     def get_reasoning_trace(self) -> ReasoningTrace:
-        """Get the structured reasoning trace from hooks."""
+        """Get the structured reasoning trace from hooks.
+
+        If IPC hooks didn't fire (query() one-shot mode), reconstructs the
+        trace from the tool call records captured directly from SDK messages.
+        """
+        self._hooks.rebuild_from_tool_calls(self._result.tool_calls)
         return self._hooks.get_trace()
 
     def get_design_result(self) -> DesignResult:
