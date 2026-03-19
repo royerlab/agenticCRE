@@ -250,6 +250,46 @@ class ReasoningCaptureHooks:
                 break
         return {}
 
+    def rebuild_from_tool_calls(self, tool_calls: list) -> None:
+        """Rebuild ReasoningTrace from recorded tool calls (IPC-free fallback).
+
+        Called when hook IPC callbacks didn't fire (query() one-shot mode).
+        Reconstructs ReasoningStep entries from tool call records captured
+        directly from SDK AssistantMessage / UserMessage parsing.
+
+        If the trace already has steps (IPC hooks fired successfully), this
+        method is a no-op — it never overwrites live hook data.
+        """
+        if self._trace.steps:
+            return  # IPC hooks populated the trace — nothing to do
+
+        for i, call in enumerate(tool_calls, start=1):
+            tool_name = call.get("tool_name", "unknown")
+            bare_name = _strip_mcp_prefix(tool_name)
+            risk_tier = TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM")
+
+            raw_output = call.get("tool_output")
+            if isinstance(raw_output, dict) and "error" in raw_output:
+                outcome = "failure"
+            elif raw_output is not None:
+                outcome = "success"
+            else:
+                outcome = "pending"
+
+            step = ReasoningStep(
+                step_number=i,
+                task_category=_categorize_tool(tool_name),
+                specific_goal=f"Call {bare_name}",
+                chosen_tool=bare_name,
+                tool_rationale=(
+                    f"Reconstructed from message stream "
+                    f"(IPC hooks inactive, risk: {risk_tier})"
+                ),
+                risk_tier=risk_tier,
+                outcome=outcome,
+            )
+            self._trace.add_step(step)
+
     def as_sdk_hooks(self) -> Dict[str, list]:
         """
         Convert to SDK hooks dict format for ClaudeAgentOptions.
@@ -460,6 +500,10 @@ class FileLoggingHooks:
                             "has_output": call.get("tool_output") is not None,
                         }
                         f.write(json.dumps(record, default=str) + "\n")
+
+    def rebuild_from_tool_calls(self, tool_calls: list) -> None:
+        """Delegate to inner ReasoningCaptureHooks (IPC-free fallback)."""
+        self._reasoning.rebuild_from_tool_calls(tool_calls)
 
     def as_sdk_hooks(self) -> Dict[str, list]:
         """Convert to SDK hooks dict format for ClaudeAgentOptions."""

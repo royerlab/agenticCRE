@@ -257,17 +257,39 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 
 **Backward compat**: `AgenticCREClient` still importable from `agenticcre.sdk.client`. `MetaAgentCompat(use_sdk="legacy")` routes to old client.
 
+### Recently Completed: Bug Fixes — DesignResult Scores, Hook IPC, AskUserQuestion (Mar 2026)
+
+PR #50 (`fix/design-result-scores`) resolved the remaining E2E blockers from the SDK migration.
+
+**Bug 1 — `DesignResult.scores` always zero (commit b21769a)**:
+- `_process_message()` was not handling `ToolResultBlock` inside `UserMessage.content` — the primary SDK delivery path for tool results
+- `_extract_results_from_tool_calls()` used `isinstance(tool_output, dict)` but the SDK delivers results as JSON strings or content block lists
+- Fix: added `UserMessage` branch to `_process_message()` and new `_parse_tool_output()` helper in `agent.py` that normalizes dict / JSON string / content-block-list forms
+
+**Bug 2 — Hook IPC "Stream closed" (commit a741958)**:
+- `query()` one-shot mode closes the IPC socket before hook callbacks fire, leaving `tool_calls.jsonl` empty and `ReasoningTrace` unpopulated
+- Fix: `rebuild_from_tool_calls()` method added to both `ReasoningCaptureHooks` and `FileLoggingHooks`; `AgenticCREAgent.get_reasoning_trace()` calls it after each run — no-op if IPC hooks already populated the trace
+- Documented in `docs/architecture/hook-ipc-modes.md` (3 options: bidirectional `ClaudeSDKClient`, post-hoc rebuild [chosen], local socket)
+
+**Bug 3 — `AskUserQuestion` always sees empty response (commit af9ef59)**:
+- `query()` one-shot mode cannot inject answers back into the Claude subprocess stdin (stream-JSON protocol pipe, not a terminal)
+- Fix: `StreamingUI.run_agent()` switched to `ClaudeSDKClient` bidirectional mode with a turn-loop; detects `AskUserQuestion` via `_should_handle_question()`, prompts user, injects answer via `client.query()` as the next turn
+
+**Test debt fixed (commits 9b66429, 6b8aabf)**:
+- 6 `TestBuildOptions` tests patched `create_all_servers` (renamed to `get_stdio_mcp_configs` in SDK migration) — all fixed
+- `test_hooks.py::test_post_tool_use_failure` called wrong method; `test_subagent_start_records_delegation` used wrong input/assertion keys
+- `test_mcp_servers.py::test_optimization_server_tool_count` expected 10 tools (now 12 after PR #46)
+
 ### Priority Tasks (P0)
 
 1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
 2. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
 3. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
-4. **E2E test with real Claude** (in progress, branch `agent-ux`) - First successful run: MHB enhancer, specificity 0.0024→0.1512 in 10 ISM rounds on H200. Open blockers: hooks "Stream closed" (empty tool_calls.jsonl), DesignResult.scores all zeros, AskUserQuestion skipped. See MEMORY.md "Agent UX E2E Testing" for details.
+4. **E2E test with real Claude** — First successful run: MHB enhancer, specificity 0.0024→0.1512 in 10 ISM rounds on H200. All three original blockers resolved in PR #50: hooks `rebuild_from_tool_calls()` fallback, `DesignResult.scores` extraction via `_parse_tool_output()`, and `AskUserQuestion` turn-loop in `StreamingUI`. Remaining: first clean GPU E2E run to confirm fixes hold under real conditions.
 
 ### Next Up (P1)
 
-1. **Install `claude-agent-sdk`** - `pip install claude-agent-sdk` in the gReLu conda env
-2. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
+1. **Create qc-evaluate skill** - Expose QC framework to Claude for interactive use
 3. **Interactive deviation approval** - Pause for user confirmation on high-risk deviations via AskUserQuestion
 4. **Test HPC open-source models** - Validate tool calling works with Llama/Qwen models on sam.clusternet
 
@@ -282,9 +304,9 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 
 | File | Purpose |
 |------|---------|
-| `src/agenticcre/agent.py` | **AgenticCREAgent** — primary SDK-native entry point |
+| `src/agenticcre/agent.py` | **AgenticCREAgent** — primary SDK-native entry point; `_parse_tool_output()` normalizes SDK tool result formats; `_process_message()` captures `ToolResultBlock` from `UserMessage.content` |
 | `src/agenticcre/sdk_agents.py` | SDK AgentDefinition specialists (design/analysis/validation) |
-| `src/agenticcre/hooks.py` | ReasoningCaptureHooks, FileLoggingHooks for SDK hooks |
+| `src/agenticcre/hooks.py` | ReasoningCaptureHooks, FileLoggingHooks — SDK hooks + `rebuild_from_tool_calls()` IPC-free fallback |
 | `src/agenticcre/mcp/` | 4 MCP servers wrapping all tool functions |
 | `src/agenticcre/sdk/result.py` | ReasoningStep, ReasoningTrace, DesignResult, enums |
 | `src/agenticcre/sdk/prompts.py` | TOOL_RISK_CLASSIFICATION, ORGANISM_CONTEXT, prompt components |
@@ -296,9 +318,10 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 | `tests/unit/test_hooks.py` | SDK hooks tests |
 | `tests/unit/test_agent.py` | AgenticCREAgent construction + result extraction tests |
 | `tests/integration/test_sdk_full_workflow.py` | Full workflow integration tests |
-| `src/agenticcre/cli/stream.py` | StreamingUI — multi-viewer dict, background polling, lead-lock logic |
+| `src/agenticcre/cli/stream.py` | StreamingUI — multi-viewer dict, background polling, lead-lock logic, `ClaudeSDKClient` turn-loop for `AskUserQuestion` |
 | `src/agenticcre/cli/ism_viewer.py` | ISMViewer — compact mode, label/timeout params, `_COLUMN_MAP` normalization |
 | `docs/architecture/execution-model.md` | Login-node vs SLURM routing diagram and `ExecutionRouter` behaviour |
+| `docs/architecture/hook-ipc-modes.md` | Hook IPC options: why `query()` causes "Stream closed" and how `rebuild_from_tool_calls()` works around it |
 | `tests/unit/test_ism_multi_viewer.py` | 16 tests for compact render, multi-viewer state, lead-lock |
 
 ### Development Notes
@@ -312,6 +335,9 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 - `asyncio` polling inside `async for msg in query(...)` is effectively dead during long blocking tool calls (e.g., 30-min SLURM jobs yield zero messages). Use `asyncio.create_task()` for any timed side-effect concurrent with the SDK stream.
 - Python silently uses the **last** definition when a function is defined twice in the same module (no error). After any rebase that touches large files, check for duplicates: `grep -n "^async def\|^def " <file> | awk '{print $2}' | sort | uniq -d`.
 - `decima_optimize_seeds` manages its own SLURM submission and is intentionally **absent** from `SLURM_ELIGIBLE_TOOLS` in `execution.py`. Follow with `decima_optimize_seeds_wait(run_id)` to collect final scores.
+- The Claude Agent SDK delivers MCP tool results in **three formats** depending on SDK version and run mode: `dict` (unit tests / old SDK), `str` (JSON string, most common in real `query()` runs), or `list` of content blocks `[{"type": "text", "text": "...JSON..."}]`. Always use `_parse_tool_output()` in `agent.py` to normalize — never use `isinstance(tool_output, dict)` alone.
+- **`ToolResultBlock` appears inside `UserMessage.content`**, not as a top-level message. `_process_message()` must handle the `UserMessage` branch to capture tool outputs — checking only `AssistantMessage` misses all tool results in `query()` mode.
+- **`AskUserQuestion` in `query()` / one-shot mode always receives an empty answer** — the Claude subprocess stdin is the stream-JSON protocol pipe, not a terminal. Use `ClaudeSDKClient` bidirectional mode with a turn-loop (see `StreamingUI.run_agent()`) to inject user answers via `client.query()` as the next conversation turn.
 
 ---
 

@@ -14,6 +14,12 @@ from unittest.mock import patch, MagicMock
 from agenticcre.agent import AgenticCREAgent
 from agenticcre.sdk.result import DesignResult
 
+try:
+    from claude_agent_sdk import ToolResultBlock, UserMessage
+except ImportError:
+    ToolResultBlock = None
+    UserMessage = None
+
 
 class TestAgentConstruction:
     """Tests for AgenticCREAgent initialization."""
@@ -54,7 +60,7 @@ class TestBuildOptions:
 
     def test_options_have_system_prompt(self):
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.system_prompt is not None
@@ -63,7 +69,7 @@ class TestBuildOptions:
     def test_options_have_mcp_servers(self):
         mock_servers = {"prediction": MagicMock(), "optimization": MagicMock()}
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value=mock_servers), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value=mock_servers), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.mcp_servers == mock_servers
@@ -71,14 +77,14 @@ class TestBuildOptions:
     def test_options_have_agents(self):
         mock_agents = {"design-specialist": MagicMock()}
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value=mock_agents):
             options = agent._build_options("Test goal")
             assert options.agents == mock_agents
 
     def test_options_have_hooks(self):
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.hooks is not None
@@ -86,7 +92,7 @@ class TestBuildOptions:
 
     def test_options_have_allowed_tools(self):
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert "Task" in options.allowed_tools
@@ -94,7 +100,7 @@ class TestBuildOptions:
 
     def test_options_with_cli_path(self):
         agent = AgenticCREAgent(cli_path="/custom/path/claude")
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.cli_path == "/custom/path/claude"
@@ -195,6 +201,152 @@ class TestResultExtraction:
         agent._extract_sequence_from_text()
         assert agent._result.designed_sequence is not None
         assert len(agent._result.designed_sequence) >= 100
+
+
+class TestParseToolOutput:
+    """Tests for _parse_tool_output() — the JSON parsing helper."""
+
+    def test_dict_passthrough(self):
+        agent = AgenticCREAgent()
+        data = {"best_sequence": "ATCG", "best_score": 0.5}
+        assert agent._parse_tool_output(data) == data
+
+    def test_json_string(self):
+        """Real SDK runs deliver content as a JSON string, not a dict."""
+        import json
+        agent = AgenticCREAgent()
+        data = {"best_sequence": "ATCG" * 50, "best_score": 0.72}
+        result = agent._parse_tool_output(json.dumps(data))
+        assert result == data
+
+    def test_content_block_list_dict_form(self):
+        """SDK may wrap the JSON string in [{"type": "text", "text": "..."}]."""
+        import json
+        agent = AgenticCREAgent()
+        data = {"best_sequence": "GCTA" * 50, "best_score": 0.65}
+        raw = [{"type": "text", "text": json.dumps(data)}]
+        assert agent._parse_tool_output(raw) == data
+
+    def test_content_block_list_object_form(self):
+        """SDK may use TextBlock objects instead of dicts."""
+        import json
+        agent = AgenticCREAgent()
+        data = {"best_sequence": "TTAA" * 50, "best_score": 0.88}
+
+        class FakeTextBlock:
+            def __init__(self, text):
+                self.text = text
+
+        raw = [FakeTextBlock(json.dumps(data))]
+        assert agent._parse_tool_output(raw) == data
+
+    def test_invalid_json_string_returns_none(self):
+        agent = AgenticCREAgent()
+        assert agent._parse_tool_output("not json") is None
+
+    def test_none_returns_none(self):
+        agent = AgenticCREAgent()
+        assert agent._parse_tool_output(None) is None
+
+    def test_empty_list_returns_none(self):
+        agent = AgenticCREAgent()
+        assert agent._parse_tool_output([]) is None
+
+
+class TestResultExtractionRealSDKForms:
+    """Tests for the actual forms the SDK delivers tool outputs in."""
+
+    def test_extract_from_json_string_output(self):
+        """Regression: tool_output is a JSON string, not a dict."""
+        import json
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append({
+            "tool_name": "mcp__optimization__decima_optimize",
+            "tool_input": {"target_celltype": "myotome"},
+            "tool_output": json.dumps({
+                "best_sequence": "ATCG" * 50,
+                "best_score": 0.72,
+                "start_score": 0.05,
+                "improvement": 0.67,
+                "target_mean": 0.85,
+                "background_mean": 0.13,
+                "target_celltype": "myotome",
+                "timepoint": "16hpf",
+            }),
+        })
+        agent._extract_results_from_tool_calls()
+        assert agent._result.designed_sequence == "ATCG" * 50
+        assert agent._result.scores["specificity"] == 0.72
+        assert agent._result.scores["target_mean"] == 0.85
+        assert agent._result.status == "designed"
+
+    def test_extract_from_content_block_list_output(self):
+        """Regression: tool_output is [{"type": "text", "text": "{...}"}]."""
+        import json
+        agent = AgenticCREAgent()
+        payload = {
+            "best_sequence": "GCTA" * 50,
+            "best_score": 0.65,
+            "start_score": 0.02,
+            "improvement": 0.63,
+            "target_mean": 0.78,
+            "background_mean": 0.13,
+            "target_celltype": "adaxial_cell",
+            "timepoint": "16hpf",
+        }
+        agent._result.tool_calls.append({
+            "tool_name": "mcp__optimization__decima_optimize",
+            "tool_input": {},
+            "tool_output": [{"type": "text", "text": json.dumps(payload)}],
+        })
+        agent._extract_results_from_tool_calls()
+        assert agent._result.designed_sequence == "GCTA" * 50
+        assert agent._result.scores["specificity"] == 0.65
+        assert agent._result.status == "designed"
+
+    @pytest.mark.skipif(ToolResultBlock is None, reason="claude_agent_sdk not installed")
+    def test_process_usermessage_toolresultblock_in_content(self):
+        """Regression: SDK delivers tool results in UserMessage.content as ToolResultBlock."""
+        import json
+        from unittest.mock import MagicMock
+
+        agent = AgenticCREAgent()
+        # Simulate a prior ToolUseBlock establishing the tool_use_id
+        agent._result.tool_calls.append({
+            "tool_name": "mcp__optimization__decima_optimize",
+            "tool_input": {},
+            "tool_use_id": "tid_123",
+        })
+
+        payload = json.dumps({
+            "best_sequence": "TTAA" * 50,
+            "best_score": 0.88,
+            "start_score": 0.10,
+            "improvement": 0.78,
+            "target_mean": 0.92,
+            "background_mean": 0.04,
+        })
+
+        # Simulate UserMessage with ToolResultBlock in .content
+        mock_block = MagicMock(spec=ToolResultBlock)
+        mock_block.tool_use_id = "tid_123"
+        mock_block.content = payload
+        mock_block.is_error = False
+
+        mock_msg = MagicMock()
+        mock_msg.__class__ = UserMessage
+        mock_msg.content = [mock_block]
+        mock_msg.tool_use_result = None  # primary path, not fallback
+
+        agent._process_message(mock_msg)
+
+        # tool_output should be populated from UserMessage.content
+        assert agent._result.tool_calls[0]["tool_output"] == payload
+
+        # Now extract results
+        agent._extract_results_from_tool_calls()
+        assert agent._result.scores["specificity"] == 0.88
+        assert agent._result.designed_sequence == "TTAA" * 50
 
 
 class TestGetDesignResult:

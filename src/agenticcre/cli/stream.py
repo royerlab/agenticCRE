@@ -115,8 +115,22 @@ class StreamingUI:
         model: Optional[str] = None,
         max_turns: int = 50,
     ):
-        """Run the agent with streaming UI."""
+        """Run the agent with streaming UI.
+
+        Uses ClaudeSDKClient (bidirectional) so that AskUserQuestion answers
+        can be injected back into the conversation via client.query().
+
+        AskUserQuestion limitations in this SDK version:
+        - The CLI subprocess has stdin=PIPE (stream-JSON protocol), so it cannot
+          read raw terminal input for AskUserQuestion.
+        - There is no control-protocol subtype for ask_user_question.
+        - Result: the subprocess always sees an empty AskUserQuestion response.
+        - Workaround: detect the question in the AssistantMessage stream, prompt
+          the user, and send the answer as the NEXT user turn via client.query().
+          The agent sees the user's response in its next reasoning step.
+        """
         from agenticcre.agent import AgenticCREAgent
+        from claude_agent_sdk import ClaudeSDKClient
 
         self.console.print(
             Panel(
@@ -135,17 +149,6 @@ class StreamingUI:
 
         options = agent._build_options(prompt)
 
-        # Import SDK query
-        from claude_agent_sdk import (
-            AssistantMessage,
-            ResultMessage,
-            TextBlock,
-            ThinkingBlock,
-            ToolResultBlock,
-            ToolUseBlock,
-            query,
-        )
-
         with Live(
             self._render(),
             console=self.console,
@@ -157,24 +160,36 @@ class StreamingUI:
             poll_task = asyncio.create_task(self._poll_viewers_background(live))
 
             try:
-                async for msg in query(prompt=prompt, options=options):
-                    agent._messages.append(msg)
-                    agent._process_message(msg)
+                async with ClaudeSDKClient(options=options) as client:
+                    # Send initial prompt (connect() via __aenter__ uses empty stream)
+                    await client.query(prompt)
 
-                    # Process for UI display
-                    self._process_ui_message(msg)
+                    # Loop: one iteration per agent turn.  If the agent asks a
+                    # question and the user answers, we inject the answer as the
+                    # next turn and loop again.  Limit to avoid infinite loops.
+                    for _turn in range(max_turns + 5):
+                        _pending_answer: Optional[str] = None
 
-                    # Check for ISM CSV in tool results
-                    self._check_for_ism_csv(msg)
+                        async for msg in client.receive_response():
+                            agent._messages.append(msg)
+                            agent._process_message(msg)
+                            self._process_ui_message(msg)
+                            self._check_for_ism_csv(msg)
 
-                    # Handle AskUserQuestion
-                    if self._should_handle_question(msg):
-                        live.stop()
-                        answer = self._handle_question(msg)
-                        live.start()
+                            if self._should_handle_question(msg):
+                                live.stop()
+                                _pending_answer = self._handle_question(msg)
+                                live.start()
 
-                    with self._lock:
-                        live.update(self._render())
+                            with self._lock:
+                                live.update(self._render())
+
+                        # After each full turn: decide whether to continue
+                        if _pending_answer and _pending_answer.strip():
+                            # User answered a question — inject as next user turn
+                            await client.query(_pending_answer)
+                        else:
+                            break  # No question or empty answer — we're done
 
             except KeyboardInterrupt:
                 self.console.print("\n[yellow]Agent stopped by user.[/yellow]")
