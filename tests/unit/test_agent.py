@@ -60,7 +60,7 @@ class TestBuildOptions:
 
     def test_options_have_system_prompt(self):
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.system_prompt is not None
@@ -69,7 +69,7 @@ class TestBuildOptions:
     def test_options_have_mcp_servers(self):
         mock_servers = {"prediction": MagicMock(), "optimization": MagicMock()}
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value=mock_servers), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value=mock_servers), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.mcp_servers == mock_servers
@@ -77,14 +77,14 @@ class TestBuildOptions:
     def test_options_have_agents(self):
         mock_agents = {"design-specialist": MagicMock()}
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value=mock_agents):
             options = agent._build_options("Test goal")
             assert options.agents == mock_agents
 
     def test_options_have_hooks(self):
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.hooks is not None
@@ -92,7 +92,7 @@ class TestBuildOptions:
 
     def test_options_have_allowed_tools(self):
         agent = AgenticCREAgent()
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert "Task" in options.allowed_tools
@@ -100,7 +100,7 @@ class TestBuildOptions:
 
     def test_options_with_cli_path(self):
         agent = AgenticCREAgent(cli_path="/custom/path/claude")
-        with patch("agenticcre.agent.create_all_servers", return_value={}), \
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_specialists", return_value={}):
             options = agent._build_options("Test goal")
             assert options.cli_path == "/custom/path/claude"
