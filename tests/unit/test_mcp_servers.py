@@ -262,14 +262,14 @@ class TestOptimizationServer:
             assert "weights" in parsed
 
     def test_optimization_server_tool_count(self):
-        """Verify the server creates with 10 tools."""
+        """Verify the server creates with 12 tools (includes decima_optimize_seeds + _wait)."""
         with patch("agenticcre.mcp.optimization_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.optimization_server import create_optimization_server
             create_optimization_server()
             args = mock_create.call_args
             assert args[0][0] == "optimization"
-            assert len(args[1]["tools"]) == 10
+            assert len(args[1]["tools"]) == 12
 
 
 # ---------------------------------------------------------------------------

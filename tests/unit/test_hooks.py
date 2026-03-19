@@ -120,8 +120,11 @@ class TestReasoningCaptureHooks:
             "tool-2",
             {},
         )
-        await hooks.post_tool_use(
-            {"tool_name": "mcp__optimization__decima_optimize", "is_error": True},
+        # Failures go to post_tool_use_failure, not post_tool_use
+        await hooks.post_tool_use_failure(
+            {"tool_name": "mcp__optimization__decima_optimize",
+             "tool_use_id": "tool-2",
+             "error": "GPU timeout"},
             "tool-2",
             {},
         )
@@ -168,14 +171,14 @@ class TestReasoningCaptureHooks:
     @pytest.mark.asyncio
     async def test_subagent_start_records_delegation(self, hooks):
         await hooks.on_subagent_start(
-            {"description": "design-specialist"},
+            {"agent_type": "design-specialist"},
             "agent-1",
             {},
         )
 
         delegations = hooks.trace.metadata.get("delegations", [])
         assert len(delegations) == 1
-        assert delegations[0]["agent"] == "design-specialist"
+        assert delegations[0]["agent_type"] == "design-specialist"
 
     @pytest.mark.asyncio
     async def test_subagent_stop_records_completion(self, hooks):
