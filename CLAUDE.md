@@ -286,6 +286,7 @@ PR #50 (`fix/design-result-scores`) resolved the remaining E2E blockers from the
 2. **Add Sample Outputs to Skills** - Enhance all SKILL.md files with example outputs and interpretation guides
 3. **Cross-Skill References** - Add `related_skills` and `next_steps` to SKILL.md frontmatter for workflow awareness
 4. **E2E test with real Claude** — First successful run: MHB enhancer, specificity 0.0024→0.1512 in 10 ISM rounds on H200. All three original blockers resolved in PR #50: hooks `rebuild_from_tool_calls()` fallback, `DesignResult.scores` extraction via `_parse_tool_output()`, and `AskUserQuestion` turn-loop in `StreamingUI`. Remaining: first clean GPU E2E run to confirm fixes hold under real conditions.
+5. **Merge PR #51** (`fix/test-debt-cleanup`) — open, 0 commits ahead of main, zero-risk merge. Fixes lazy init in `MetaAgentCompat` + structural test invariants from PR #50 test debt.
 
 ### Next Up (P1)
 
@@ -338,6 +339,7 @@ PR #50 (`fix/design-result-scores`) resolved the remaining E2E blockers from the
 - The Claude Agent SDK delivers MCP tool results in **three formats** depending on SDK version and run mode: `dict` (unit tests / old SDK), `str` (JSON string, most common in real `query()` runs), or `list` of content blocks `[{"type": "text", "text": "...JSON..."}]`. Always use `_parse_tool_output()` in `agent.py` to normalize — never use `isinstance(tool_output, dict)` alone.
 - **`ToolResultBlock` appears inside `UserMessage.content`**, not as a top-level message. `_process_message()` must handle the `UserMessage` branch to capture tool outputs — checking only `AssistantMessage` misses all tool results in `query()` mode.
 - **`AskUserQuestion` in `query()` / one-shot mode always receives an empty answer** — the Claude subprocess stdin is the stream-JSON protocol pipe, not a terminal. Use `ClaudeSDKClient` bidirectional mode with a turn-loop (see `StreamingUI.run_agent()`) to inject user answers via `client.query()` as the next conversation turn.
+- Claude Code skill `.md` files with `` !`command` `` pre-fetch patterns run via a **separate `bwrap` sandbox** that ignores `sandbox.enabled: false` in `~/.claude/settings.json`. On RHEL8 HPC (Linux 4.18.x, no user namespaces), these fail silently with `pivot_root: Invalid argument`. Fix: replace all `` !`backtick` `` patterns with explicit Bash tool calls in a Step 0 "Gather Context" instructions block. Skill files exist in **3 locations** — all must be updated: `~/.claude/commands/`, `~/.claude/plugins/cache/`, `~/.claude/plugins/marketplaces/`.
 
 ---
 
@@ -453,6 +455,10 @@ cd /path/to/feature-worktree
 git fetch origin
 # Check how far behind you are:
 git log --oneline HEAD..origin/main
+# Check commits unique to your branch (truly ahead — not just merge topology):
+git log origin/main..HEAD
+# Note: `git rev-list --left-right --count origin/main...HEAD` can show misleading
+# "N ahead" for branches merged via merge commits (not rebase). Use the above instead.
 # Rebase only if needed:
 git rebase origin/main
 ```
