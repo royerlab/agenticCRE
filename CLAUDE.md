@@ -280,6 +280,41 @@ PR #50 (`fix/design-result-scores`) resolved the remaining E2E blockers from the
 - `test_hooks.py::test_post_tool_use_failure` called wrong method; `test_subagent_start_records_delegation` used wrong input/assertion keys
 - `test_mcp_servers.py::test_optimization_server_tool_count` expected 10 tools (now 12 after PR #46)
 
+### Recently Completed: AutoDesign Pipeline — V3 Results (Mar 2026)
+
+Branch/worktree: `auto-design` at `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design`
+
+AutoDesign is a two-level optimization system: LLM fanout agents propose ISM strategy configs;
+ISM evaluates each strategy on DanioDecima. V3 ran 8 agents with externally-assigned diverse
+seeds and achieved 73% of the hand-tuned ISM baseline.
+
+**V3 result**: seed=73, log_gap ε=0.1, 100 steps → log_gap=0.972 (baseline: 1.324)
+
+**Key findings from V1–V3**:
+- Seed basin is the dominant variable — 4× spread in log_gap from seed alone, larger than
+  the spread across different objective functions
+- ε=0.01 vs ε=0.1 for log_gap produces 5× difference in final quality (same seed)
+- LLM objective convergence cannot be fixed by prompting — agents always choose log_gap ε=0.1
+- External seed assignment via `flock` counter successfully creates basin diversity
+
+**Bug fixes this session**:
+- `score_trajectory.py`: now computes log_gap from raw `target_mean`/`background_mean` columns,
+  not the `specificity` CSV column (which stores raw objective value for non-log_gap objectives)
+- `report_run.py`: seed display now reads `strategy.json` (actual seed), not `strategy_original.json`
+  (always shows seed=0, the LLM's unoverwritten placeholder)
+
+**Infrastructure (working)**:
+- `scripts/auto-design/submit_fanout_eval.sh` — 8 agents, 1 round, 100 steps, 14h SLURM job
+- `scripts/auto-design/report_run.py` — auto-generates `report.md` at run completion
+
+**Documentation**:
+- `docs/auto-design/STATUS.md` — single entry point for resuming (start here)
+- `docs/auto-design/v2_v3_conclusions.md` — detailed V2/V3 findings
+- `docs/auto-design/v4_design.md` — Phase 1/2 pipeline design (not yet implemented)
+
+**Next experiment**: Run seed=73 with ε=0.01 (100 steps). Given the 5× ε effect, this
+could plausibly reach log_gap ~1.1–1.3, matching or beating the baseline.
+
 ### Priority Tasks (P0)
 
 1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
