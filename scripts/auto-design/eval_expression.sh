@@ -47,5 +47,4 @@ while [[ ! -f "$TRAJECTORY" ]]; do
 done
 
 # Return EXPRESSION score: sigmoid(target_mean - 1.0)
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python \
-    "${SCRIPT_DIR}/score_trajectory.py" --metric expression "$TRAJECTORY"
+python "${SCRIPT_DIR}/score_trajectory.py" --metric expression "$TRAJECTORY"

@@ -91,7 +91,7 @@ def run_optimization(config: dict, celltype: str, timepoint: str,
                      seq_len: int, output_dir: Path) -> Path:
     """Run ISM optimization using agenticcre tools."""
     # Import here so the script can be tested without the full env
-    from agenticcre.tools.zebrafish_decima_tools import DecimaOptimizer
+    from agenticcre.sdk.tools.decima_tools import get_tools_instance
 
     output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = output_dir / "trajectory.csv"
@@ -119,10 +119,12 @@ def run_optimization(config: dict, celltype: str, timepoint: str,
     if config.get("bending_factor") is not None:
         kwargs["bending_factor"] = config["bending_factor"]
 
-    optimizer = DecimaOptimizer()
-    result = optimizer.optimize_sequence(**kwargs)
+    tools = get_tools_instance()
+    result = tools.optimize_sequence(**kwargs)
 
-    print(f"[run_strategy] Final log_gap: {result.get('log_gap', 'n/a'):.4f}", flush=True)
+    best_score = result.get("best_score", float("nan"))
+    print(f"[run_strategy] Final best_score: {best_score:.4f}", flush=True)
+    print(f"[run_strategy] target_mean: {result.get('target_mean', 'n/a')}", flush=True)
     print(f"[run_strategy] Trajectory saved to {csv_path}", flush=True)
     return csv_path
 

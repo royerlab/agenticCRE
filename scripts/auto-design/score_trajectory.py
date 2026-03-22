@@ -68,12 +68,20 @@ def _get_col(row: Dict, *candidates) -> float:
 
 
 def get_final_metrics(rows: List[Dict]):
-    """Return (log_gap, target_mean) from last row of trajectory."""
+    """Return (log_gap, target_mean) from last row of trajectory.
+
+    log_gap is always recomputed from target_mean and background_mean columns,
+    NOT from the 'specificity' column. For min_gap/bent objectives the
+    'specificity' column stores the raw objective value (e.g. T - max(B_top_k)),
+    not the log-ratio. Computing from raw means ensures all strategies are
+    scored on the same T/B ratio scale regardless of which ISM objective was used.
+    """
     if not rows:
         return 0.0, 0.0
     last = rows[-1]
-    log_gap = _get_col(last, "specificity", "Specificity", "log_gap", "Log_Gap")
     target_mean = _get_col(last, "target_mean", "Target_Mean", "target", "Target")
+    background_mean = _get_col(last, "background_mean", "Background_Mean", "background", "Background")
+    log_gap = math.log(target_mean + 0.01) - math.log(background_mean + 0.01)
     return log_gap, target_mean
 
 

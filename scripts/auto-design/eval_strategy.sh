@@ -32,7 +32,44 @@ TIMESTAMP="$(date +%Y%m%d_%H%M%S)_$$"
 OUTPUT_DIR="${REPO_ROOT}/results/auto-design/run_${TIMESTAMP}"
 mkdir -p "$OUTPUT_DIR"
 
-# Copy config for auditability
+# Copy original LLM-proposed config for audit
+cp "$CONFIG_FILE" "$OUTPUT_DIR/strategy_original.json"
+
+# ── External seed assignment (enforces diversity across concurrent evals) ──────
+# AUTODESIGN_SEED_COUNTER_DIR must point to the SLURM job's log dir (set by
+# submit_fanout_eval.sh). Each eval atomically claims the next slot in
+# ASSIGNED_SEEDS, overriding whatever seed the LLM proposed.
+# Falls back gracefully (no override) if the env var is not set.
+ASSIGNED_SEEDS=(7 42 73 108 256 314 512 999)
+if [[ -n "${AUTODESIGN_SEED_COUNTER_DIR:-}" ]]; then
+    COUNTER_FILE="${AUTODESIGN_SEED_COUNTER_DIR}/seed_counter.txt"
+    LOCK_FILE="${AUTODESIGN_SEED_COUNTER_DIR}/seed_counter.lock"
+    touch "$LOCK_FILE"
+
+    # Atomically read-and-increment the counter
+    COUNTER=$(
+        flock -x "$LOCK_FILE" bash -c "
+            val=\$(cat '$COUNTER_FILE' 2>/dev/null || echo 0)
+            echo \$((val + 1)) > '$COUNTER_FILE'
+            echo \$val
+        "
+    )
+    SEED_IDX=$((COUNTER % ${#ASSIGNED_SEEDS[@]}))
+    OVERRIDE_SEED="${ASSIGNED_SEEDS[$SEED_IDX]}"
+
+    echo "[eval] Seed override: eval#${COUNTER} → slot ${SEED_IDX} → seed_value=${OVERRIDE_SEED}" >&2
+
+    # Write seeded config (replaces LLM seed choice with the assigned one)
+    python3 -c "
+import json
+c = json.load(open('${CONFIG_FILE}'))
+c['seed_value'] = ${OVERRIDE_SEED}
+print(json.dumps(c, indent=2))
+" > "${OUTPUT_DIR}/strategy_seeded.json"
+    CONFIG_FILE="${OUTPUT_DIR}/strategy_seeded.json"
+fi
+
+# Canonical audit copy (seeded if override applied, original otherwise)
 cp "$CONFIG_FILE" "$OUTPUT_DIR/strategy.json"
 
 # ── Detect execution environment ──────────────────────────────────────────────
@@ -113,11 +150,13 @@ if [[ ! -f "$TRAJECTORY" ]]; then
     exit 0
 fi
 
-# Copy trajectory to fanout workspace so eval_expression.sh can read it
-# without re-running ISM (workspace is shared for the same solution).
+# Copy trajectory and seeded strategy to fanout workspace.
+# eval_expression.sh reads trajectory.csv; report_run.py reads strategy.json
+# to show the actual assigned seed (not the LLM's placeholder).
 if [[ -n "$WORKSPACE_DIR" ]]; then
     cp "$TRAJECTORY" "${WORKSPACE_DIR}/trajectory.csv"
-    echo "[eval] Trajectory copied to workspace: ${WORKSPACE_DIR}/trajectory.csv" >&2
+    cp "$OUTPUT_DIR/strategy.json" "${WORKSPACE_DIR}/strategy.json"
+    echo "[eval] Trajectory + strategy copied to workspace: ${WORKSPACE_DIR}/" >&2
 fi
 
 # Return SPECIFICITY score: sigmoid(log_gap)

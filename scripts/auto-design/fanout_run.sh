@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # ── Defaults ──────────────────────────────────────────────────────────────────
 CELLTYPE="mhb"
 ROUNDS=4
-N_AGENTS=5
+N_AGENTS=8
 DRY_RUN=0
 
 # API backend: anthropic | openai | openrouter (default)
@@ -81,10 +81,14 @@ echo "[fanout_run] Launching fanout..."
 #   eval_strategy.sh runs ISM and writes trajectory.csv to the fanout workspace.
 #   eval_expression.sh reads the same trajectory (no second GPU run needed).
 #
-# -p 1: sequential evals per solution (eval_strategy must finish before eval_expression reads the CSV)
-# --eval-timeout: 7200s (2h) per evaluator call (ISM takes 5–30 min on GPU)
+# -p 1: sequential evals — one ISM job at a time, one GPU per eval.
+#        GPU contention at -p 4 serializes anyway (4 jobs fight for one H200).
+#        eval_strategy.sh runs ISM and writes trajectory.csv; eval_expression.sh reads it (no
+#        second GPU run). Both evaluators share the same fanout workspace dir per solution.
+# --eval-timeout: 7200s (2h) per evaluator call
+# No --reflection: keeps agent strategies independent across rounds for better diversity.
 
-/home/yang-joon.kim/.conda/envs/gReLu/bin/fanout run "$(cat "$TASK_FILE")" \
+fanout run "$(cat "$TASK_FILE")" \
     -m "$MODEL" \
     -n "$N_AGENTS" \
     -s pareto \
@@ -95,7 +99,6 @@ echo "[fanout_run] Launching fanout..."
     --materializer file \
     --file-ext .json \
     --solution-format raw \
-    --reflection \
     -p 1 \
     --eval-timeout 7200 \
     -v

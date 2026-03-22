@@ -15,13 +15,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ── Defaults ──────────────────────────────────────────────────────────────────
-ROUNDS=2
-N_AGENTS=3
+# 1 round × 8 agents × 100 steps × ~50s/step ≈ 11h → 14h SLURM limit
+ROUNDS=1
+N_AGENTS=8
 DRY_RUN=0
 PARTITION="gpu"
 GRES="gpu:h200:1"
 MEM="64G"
-TIME="4:00:00"
+TIME="14:00:00"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -54,7 +55,10 @@ cat > "$JOB_SCRIPT" << SLURM
 #SBATCH --output=${LOG_DIR}/stdout.log
 #SBATCH --error=${LOG_DIR}/stderr.log
 
-set -euo pipefail
+# NOTE: do NOT use set -euo pipefail here — it propagates into `source .bashrc`
+# and causes immediate exit when conda/other init commands return non-zero.
+set -e
+
 echo "=== AutoDesign fanout run ===" | tee -a ${LOG_DIR}/stdout.log
 echo "Job ID:    \$SLURM_JOB_ID"    | tee -a ${LOG_DIR}/stdout.log
 echo "Node:      \$SLURMD_NODENAME" | tee -a ${LOG_DIR}/stdout.log
@@ -62,15 +66,17 @@ echo "Started:   \$(date)"          | tee -a ${LOG_DIR}/stdout.log
 echo "Rounds:    ${ROUNDS}"         | tee -a ${LOG_DIR}/stdout.log
 echo "Agents:    ${N_AGENTS}"       | tee -a ${LOG_DIR}/stdout.log
 echo "Log dir:   ${LOG_DIR}"        | tee -a ${LOG_DIR}/stdout.log
-echo ""
 
 # ── Environment ───────────────────────────────────────────────────────────────
-module load anaconda
-module load data.science
-conda activate gReLu
+# conda activate doesn't work in non-interactive SLURM shells.
+# Prepend gReLu bin directly so fanout, python etc. are on PATH.
+export PATH="/home/yang-joon.kim/.conda/envs/gReLu/bin:\$PATH"
 
-# API key (sourced from .bashrc via conda activate)
-source /home/yang-joon.kim/.bashrc 2>/dev/null || true
+# Load API keys from .bashrc — temporarily disable set -e so conda init
+# commands (which return non-zero) don't kill the job.
+set +e
+source /home/yang-joon.kim/.bashrc 2>/dev/null
+set -e
 
 # Run ISM in-process (we're ON the GPU node)
 export AGENTICCRE_EXECUTION_MODE=direct
@@ -79,6 +85,10 @@ export FANOUT_API_BACKEND=anthropic
 # Output CSVs to a shared path visible from both login and compute nodes
 export AGENTICCRE_SLURM_OUTPUT_DIR="${LOG_DIR}/ism_runs"
 mkdir -p "\${AGENTICCRE_SLURM_OUTPUT_DIR}"
+
+# Seed diversity: each eval_strategy.sh call atomically claims the next seed
+# from the ASSIGNED_SEEDS list in eval_strategy.sh, overriding the LLM's choice.
+export AUTODESIGN_SEED_COUNTER_DIR="${LOG_DIR}"
 
 export AUTODESIGN_DRY_RUN=${DRY_RUN}
 export PYTHONUNBUFFERED=1
@@ -95,6 +105,14 @@ ${SCRIPT_DIR}/fanout_run.sh \
     --rounds ${ROUNDS} \
     --agents ${N_AGENTS} \
     2>&1 | tee -a ${LOG_DIR}/stdout.log
+
+echo "" | tee -a ${LOG_DIR}/stdout.log
+echo "=== post-run report ===" | tee -a ${LOG_DIR}/stdout.log
+python ${SCRIPT_DIR}/report_run.py \
+    --log-dir ${LOG_DIR} \
+    --output ${LOG_DIR}/report.md \
+    2>&1 | tee -a ${LOG_DIR}/stdout.log
+echo "Report: ${LOG_DIR}/report.md" | tee -a ${LOG_DIR}/stdout.log
 
 echo "" | tee -a ${LOG_DIR}/stdout.log
 echo "=== Done: \$(date) ===" | tee -a ${LOG_DIR}/stdout.log
