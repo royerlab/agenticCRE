@@ -482,3 +482,81 @@ When working in a feature branch worktree, Claude should:
 1. Check if branch is significantly behind `main` before major work
 2. Suggest rebasing if there might be conflicts with recent `main` changes
 3. Before creating a PR, remind to rebase onto `origin/main`
+
+---
+
+## AutoDesign Pipeline (this worktree)
+
+This worktree (`auto-design` branch) contains the AutoDesign pipeline: a two-level
+optimization system where LLM agents propose ISM strategy configs and ISM evaluates them.
+
+> **Resuming work?** Read `docs/auto-design/STATUS.md` first — it is the single entry point.
+
+### Quick Start
+
+```bash
+# Submit a new run (8 agents, 1 round, 100 steps, 14h SLURM job)
+./scripts/auto-design/submit_fanout_eval.sh
+
+# Re-generate report for a completed run
+python scripts/auto-design/report_run.py \
+    --log-dir logs/auto-design/run_YYYYMMDD_HHMMSS
+```
+
+### Key Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `scripts/auto-design/submit_fanout_eval.sh` | SLURM job wrapper (14h, H200) |
+| `scripts/auto-design/fanout_run.sh` | fanout invocation (-p 1, Pareto, 2 evaluators) |
+| `scripts/auto-design/eval_strategy.sh` | Evaluator 1: runs ISM, assigns seed via flock counter |
+| `scripts/auto-design/eval_expression.sh` | Evaluator 2: reads same trajectory, scores expression |
+| `scripts/auto-design/run_strategy.py` | Calls `get_tools_instance().optimize_sequence()` |
+| `scripts/auto-design/score_trajectory.py` | Computes log_gap from raw T/B columns |
+| `scripts/auto-design/report_run.py` | Auto-generates markdown report with baseline comparison |
+| `scripts/auto-design/task_mhb.txt` | MHB @ 16hpf task prompt (seeds externally assigned) |
+
+### Run History Summary (as of 2026-03-22)
+
+| Run | SLURM Job | Best log_gap | vs baseline (1.324) |
+|-----|-----------|-------------|---------------------|
+| V1 | 28679196 | 0.288 | 22% |
+| V2 | 28684762 | 0.339 | 26% |
+| V3 | 28696842 | **0.972** | **73%** |
+
+Best known: seed=73, log_gap ε=0.1, 100 steps. **Next experiment: seed=73 + ε=0.01.**
+
+### Critical Implementation Notes
+
+- **Seed assignment:** External via `flock` counter (`AUTODESIGN_SEED_COUNTER_DIR=${LOG_DIR}`).
+  The LLM's `seed_value` in strategy JSON is **overridden** before ISM runs. The LLM's original
+  proposal is saved as `strategy_original.json` and always shows `seed=0` — this is expected.
+  The actual seed used is in `strategy.json`.
+
+- **Scoring:** `score_trajectory.py` always computes `log_gap` from raw `target_mean` and
+  `background_mean` columns — **never** from the `specificity` column. For non-log_gap
+  objectives (min_gap, bent_*) the `specificity` column stores the raw objective value, not a
+  T/B log-ratio. Using the `specificity` column directly was the V1/V2 scoring bug.
+
+- **Baseline comparison:** `report_run.py` reads ISM baseline trajectories from
+  `../agenticCRE-obj-functions/results/` (sibling worktree). Baselines must exist there.
+
+- **AGENTICCRE_EXECUTION_MODE:** Set to `direct` in eval_strategy.sh — the eval already runs
+  on the GPU node, so no inner SLURM job should be submitted.
+
+- **SLURM job template:** The working pattern (`set -e`, PATH prepend, `set +e` around
+  `.bashrc` source) is in `logs/auto-design/run_20260319_160254/job.sh`. Do NOT use
+  `set -euo pipefail` or `conda activate` in batch scripts — both fail silently.
+
+### Key Findings
+
+1. Seed basin is the dominant variable — 4× log_gap spread from seed alone (V3: 0.25→0.97)
+2. ε=0.01 vs ε=0.1 gives 5× difference in log_gap for the same seed (seed=42 benchmark)
+3. LLM objective convergence cannot be fixed by prompting — agents always choose log_gap ε=0.1
+4. External seed enforcement (flock counter) successfully creates diversity
+
+### V4 Direction
+
+Data-driven 2-phase pipeline: Phase 1 screens 16 seeds for 20 steps each; Phase 2 runs
+8 seeds for 100 steps with LLM agents reasoning from Phase 1 trajectory data.
+See `docs/auto-design/v4_design.md` for full design and `docs/auto-design/STATUS.md` for status.

@@ -197,3 +197,4 @@ scripts/cns_v1_tissue/
 knowledge_graph.html
 knowledge_graph_summary.md
 knowledge_graph.json
+.fanout/

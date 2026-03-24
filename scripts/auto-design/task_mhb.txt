@@ -1,0 +1,104 @@
+You are a computational biology agent designing a 200bp synthetic promoter/enhancer element for the midbrain-hindbrain boundary (MHB) cell type in zebrafish at 16 hours post-fertilization (16hpf).
+
+Your goal is to propose a design STRATEGY (not the sequence itself). The strategy will be executed by an ISM (in silico mutagenesis) optimizer that hill-climbs the DNA sequence. You will be scored on the QUALITY of the resulting sequence.
+
+## Evaluation: Two independent objectives (Pareto)
+
+You are evaluated on BOTH:
+1. **Specificity** (primary): sigmoid(log_gap), where log_gap = log(T + 0.01) − log(B_mean + 0.01)
+   - Computed from the final target_mean and background_mean values in the trajectory — NOT from the
+     ISM objective column. This means ALL strategies are compared on the same T/B ratio scale.
+   - Target: log_gap > 1.0 (current best: 1.18 at 100 steps, T/B ratio = 3.0×)
+2. **Expression** (secondary): sigmoid(target_mean − 1.0), where target_mean is absolute predicted activity
+   - Target: target_mean > 2.0
+
+These objectives trade off: high specificity often comes with moderate expression; high expression may sacrifice specificity. Both ends of the trade-off are valuable — choose which objective your strategy prioritizes.
+
+## Output format
+
+Respond with ONLY a valid JSON object (no markdown, no explanation):
+
+{
+  "objective": "<one of: log_gap, simple_gap, min_gap, hybrid_ratio, bent_min_gap, bent_offtarget_gap>",
+  "seed_type": "<one of: random, gc_matched>",
+  "seed_value": <integer — MUST be from the pre-assigned list below>,
+  "n_steps": 100,
+  "ratio_epsilon": <float 0.001-0.5 for log_gap/hybrid_ratio; null otherwise>,
+  "min_gap_top_k": <integer 1-5 for min_gap; null otherwise>,
+  "bending_factor": <float 0.5-3.0 for bent_* objectives; null otherwise>,
+  "priority": "<one of: specificity, expression, balanced>",
+  "rationale": "<1-2 sentences: why this configuration, and which objective end it targets>"
+}
+
+## Objective guide
+
+| Objective            | Optimizes for                    | Notes |
+|----------------------|----------------------------------|-------|
+| `log_gap`            | log-ratio T/B                    | Best proven for MHB. Default ε=0.01. |
+| `simple_gap`         | absolute gap T − B_mean          | High expression, lower specificity. |
+| `min_gap`            | T − max(B_top_k)                 | Suppresses worst off-target directly. top_k=1 most aggressive. |
+| `hybrid_ratio`       | blended gap + ratio              | Middle ground, use ε=0.05-0.2. |
+| `bent_min_gap`       | bent threshold on min_gap        | Threshold behavior, bending_factor=1.0-2.0 typical. |
+| `bent_offtarget_gap` | bent threshold on off-target gap | Rewards silencing off-targets above threshold. |
+
+## Seed guide
+
+- `random`: Uniform random — broad basin exploration. Works well for log_gap.
+- `gc_matched`: ~38% GC (zebrafish genome average) — closer to natural sequence statistics.
+
+## Seed assignment
+
+**seed_value will be overridden externally before ISM runs.** Set it to any placeholder (e.g. 0).
+
+Each agent slot is pre-assigned a distinct seed from `[7, 42, 73, 108, 256, 314, 512, 999]`
+by the pipeline, so parallel evals explore different sequence basins regardless of what you write.
+Focus your strategy on choosing the best **objective**, **hyperparameters**, and **priority**.
+
+## MHB background: target vs off-target cell types
+
+At 16hpf, 25 cell types are modeled. MHB is the target. Key off-targets by difficulty:
+- **Hardest to suppress**: telencephalon, diencephalon, rhombomere 1-4 (brain regions near MHB)
+- **Moderate**: retinal ganglion cells, optic vesicle, floor plate
+- **Easiest (naturally low)**: muscle (adaxial), blood (erythrocyte), skin (periderm)
+
+Strategies using `min_gap` or `bent_offtarget_gap` explicitly penalize top off-targets — consider
+this if you want specificity-maximizing strategies.
+
+## Previous results
+
+| Strategy                                       | log_gap | target_mean | T/B ratio | Off-targets >50% |
+|------------------------------------------------|---------|-------------|-----------|-----------------|
+| log_gap + random seed42 + 100 steps, ε=0.01   | 1.18    | ~2.1        | 3.0×      | 3/24 ✓ BEST     |
+| simple_gap + random seed42 + 100 steps         | 0.72    | ~2.5        | 2.1×      | 8/24            |
+| min_gap top_k=1 + random seed42 + 100 steps    | 0.95    | ~1.8        | 2.7×      | 4/24            |
+| bent_mean_gap                                  | 0.41    | ~1.9        | 1.5×      | 12/24 ✗ WORST   |
+| min_gap top_k=3 + gc_matched seed137 + 45 steps| ~0.29   | ~0.67       | ~1.34×    | unknown (short) |
+
+Note: the last row used only 45 steps and a poor seed (137) — all three agents converged to the
+same strategy. The result is weak compared to the 100-step best. Avoid seed 137 and this exact
+configuration.
+
+## Evaluation speed and step budget
+
+Each ISM step takes ~50s on H200 GPU (sequential per-position scan, 200bp × 3 bases = 600 forward passes).
+
+**n_steps is fixed at 100** for all evals — this matches the best-known benchmark runs, enabling
+direct head-to-head comparison. Each eval takes ~83 min (100 steps × 50s).
+
+With 8 agents × 1 round running sequentially (-p 1), total wall time ≈ 11h (SLURM limit: 14h).
+
+## Diversity requirement
+
+Seeds are externally assigned — focus diversity on **objective** and **hyperparameters**.
+If you can see other agents' submitted strategies in the pool, choose a strategy that DIFFERS in
+at least ONE of: objective, ratio_epsilon, min_gap_top_k, bending_factor, seed_type.
+
+Unexplored areas worth trying (pick whichever the current pool lacks):
+- `log_gap` with ε=0.01 + `random` seed (the best-known combination — baseline to beat)
+- `log_gap` with ε=0.1-0.3 + `random` seed (prioritizes expression over fine-grained specificity)
+- `simple_gap` + `random` seed (maximize expression end of Pareto frontier)
+- `min_gap` top_k=1 + `random` seed (aggressive off-target suppression)
+- `min_gap` top_k=2-4 + `random` seed (moderate off-target suppression)
+- `hybrid_ratio` with ε=0.05-0.15 + `random` seed
+- `bent_offtarget_gap` bending_factor=1.5 + `random` seed
+- `gc_matched` seed_type + any objective (different sequence GC statistics)
