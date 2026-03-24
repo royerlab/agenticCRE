@@ -198,3 +198,16 @@ knowledge_graph.html
 knowledge_graph_summary.md
 knowledge_graph.json
 .fanout/
+
+# AutoDesign generated outputs (results, loop state, per-iteration strategies)
+auto_design/results.tsv
+auto_design/loop_state.json
+auto_design/best_sequence.fasta
+auto_design/strategy.json
+auto_design/strategy_iter_*.json
+auto_design/progress.png
+auto_design/calibration_scatter.png
+auto_design/v5/results.tsv
+auto_design/v5/loop_state.json
+auto_design/v5/strategy_iter_*.json
+auto_design/v5/progress.png
