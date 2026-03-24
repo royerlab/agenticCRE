@@ -39,11 +39,19 @@ def load_config(path: str) -> dict:
         lines = raw.splitlines()
         raw = "\n".join(lines[1:-1] if lines[-1] == "```" else lines[1:])
     config = json.loads(raw)
-    # Validate required fields
-    required = ["objective", "seed_type", "seed_value", "n_steps"]
-    for key in required:
+    # Validate required fields.
+    # seed_type / seed_value are optional when start_sequence is provided directly.
+    always_required = ["objective", "n_steps"]
+    for key in always_required:
         if key not in config:
             raise ValueError(f"Missing required field: {key}")
+    if "start_sequence" not in config:
+        for key in ["seed_type", "seed_value"]:
+            if key not in config:
+                raise ValueError(
+                    f"Missing required field: {key!r} "
+                    "(required when start_sequence is not provided)"
+                )
     return config
 
 
@@ -96,11 +104,16 @@ def run_optimization(config: dict, celltype: str, timepoint: str,
     output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = output_dir / "trajectory.csv"
 
-    seed_seq = make_seed_sequence(
-        config["seed_type"],
-        config["seed_value"],
-        seq_len,
-    )
+    # Support direct start_sequence in config (used by run_experiment.py for
+    # endogenous and warm starts).  Fall back to make_seed_sequence otherwise.
+    if "start_sequence" in config:
+        seed_seq = config["start_sequence"]
+    else:
+        seed_seq = make_seed_sequence(
+            config["seed_type"],
+            config["seed_value"],
+            seq_len,
+        )
 
     # Build kwargs — only pass non-null optional params
     kwargs = dict(

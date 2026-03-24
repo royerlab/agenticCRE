@@ -1,0 +1,15 @@
+{
+  "_comment": "AutoDesign V4 strategy template. Copy to strategy.json, fill all fields, delete _comment.",
+  "hypothesis": "<REQUIRED: 1-2 sentences — what gap in results.tsv this fills and why it might work>",
+
+  "start_type": "random",
+  "start_seed": 73,
+  "start_gene": null,
+
+  "objective_mode": "log_gap",
+  "epsilon": 0.01,
+  "n_steps": 100,
+
+  "_comment_early_stop": "Early-stop checkpoints: [[round, min_T], ...]. Run is killed if T < min_T at that round.",
+  "early_stop_checkpoints": [[20, 0.1], [40, 0.3]]
+}

@@ -1,0 +1,20 @@
+{
+  "alpha": 0.5461,
+  "beta": 0.4539,
+  "k_importance_ratio": 2.0,
+  "calibration": {
+    "n_experiments": 39,
+    "mu_spec": 0.6255,
+    "mu_expr": 0.3843,
+    "sigma_spec": 0.0843,
+    "sigma_expr": 0.1401,
+    "log_gap_range": [
+      -0.0113,
+      1.3088
+    ],
+    "T_range": [
+      0.0416,
+      1.8688
+    ]
+  }
+}
