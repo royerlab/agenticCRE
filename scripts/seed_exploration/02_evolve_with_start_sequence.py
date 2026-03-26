@@ -107,6 +107,13 @@ def parse_args():
         help="Epsilon for log_gap objective: log(T+eps) - log(B+eps). Default 0.1.",
     )
 
+    # Resume support (for preemptible jobs)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from existing CSV if present (for preemptible SLURM jobs).",
+    )
+
     return parser.parse_args()
 
 
@@ -273,7 +280,8 @@ def compute_score(target_mean, background_mean, objective="simple", ratio_epsilo
 def directed_evolution_single(model, full_sequence, promoter_element, tss_offset, rounds,
                              target_celltypes, background_celltypes, output_csv, cargo_seq,
                              early_stopping_patience=15, min_improvement=0.001,
-                             checkpoint_interval=10, objective="simple", ratio_epsilon=0.1):
+                             checkpoint_interval=10, objective="simple", ratio_epsilon=0.1,
+                             resume=False):
     """Simple directed evolution without batching - processes one sequence at a time"""
     from grelu.sequence.mutate import mutate
 
@@ -289,21 +297,50 @@ def directed_evolution_single(model, full_sequence, promoter_element, tss_offset
     specificity_history = deque(maxlen=early_stopping_patience * 2)
     start_time = time.time()
 
+    # Resume support: check for existing CSV and pick up where we left off
+    start_round = 0
+    if resume and os.path.exists(output_csv):
+        try:
+            existing = pd.read_csv(output_csv)
+            if len(existing) > 0:
+                start_round = int(existing["Round"].iloc[-1])
+                last_element = existing["Current_Element"].iloc[-1]
+                # Reconstruct full sequence with the last optimized element
+                current_sequence = (
+                    current_sequence[:tss_offset]
+                    + last_element
+                    + cargo_seq
+                    + current_sequence[tss_offset + len(last_element) + len(cargo_seq):]
+                )
+                promoter_element = last_element
+                print(f"  RESUMING from round {start_round} (loaded {len(existing)} rows)")
+                print(f"  Last element: {last_element[:60]}...")
+        except Exception as e:
+            print(f"  WARNING: Could not resume from {output_csv}: {e}")
+            start_round = 0
+
+    if start_round >= rounds:
+        print(f"  Already completed {start_round} rounds, nothing to do.")
+        current_element = current_sequence[tss_offset:tss_offset + element_length]
+        return current_element, 0.0, start_round
+
     print(f"Starting directed evolution:")
-    print(f"  Rounds: {rounds}")
+    print(f"  Rounds: {start_round + 1} to {rounds}")
     print(f"  Element length: {element_length}")
     print(f"  Objective: {objective}" + (f" (epsilon={ratio_epsilon})" if objective == "log_gap" else ""))
     print(f"  Early stopping patience: {early_stopping_patience}")
     print(f"  Output file: {output_csv}")
 
-    # Initialize CSV file
-    with open(output_csv, 'w', newline='') as csvfile:
+    # Open CSV: append if resuming, write fresh otherwise
+    csv_mode = 'a' if (resume and start_round > 0) else 'w'
+    with open(output_csv, csv_mode, newline='') as csvfile:
         csvwriter = csv.writer(csvfile)
-        csvwriter.writerow(['Round', 'Position', 'Base', 'Specificity',
-                           'Target_Mean', 'Background_Mean', 'Objective_Score',
-                           'Current_Element', 'Time_Elapsed', 'Convergence_Status'])
+        if csv_mode == 'w':
+            csvwriter.writerow(['Round', 'Position', 'Base', 'Specificity',
+                               'Target_Mean', 'Background_Mean', 'Objective_Score',
+                               'Current_Element', 'Time_Elapsed', 'Convergence_Status'])
 
-        for round_num in tqdm(range(rounds), desc="Evolution rounds"):
+        for round_num in tqdm(range(start_round, rounds), desc="Evolution rounds"):
             round_start_time = time.time()
 
             best_mutation = {
@@ -539,6 +576,7 @@ def main():
         min_improvement=args.min_improvement,
         objective=args.objective,
         ratio_epsilon=args.ratio_epsilon,
+        resume=args.resume,
     )
 
     print(f"\nEvolution completed!")
