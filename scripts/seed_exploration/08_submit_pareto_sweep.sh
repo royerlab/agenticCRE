@@ -182,9 +182,9 @@ export GENOMEPY_CONFIG_DIR="$TMPDIR/genomepy_config_${SLURM_JOB_ID}_${SLURM_ARRA
 rm -rf "$GENOMEPY_CACHE_DIR" "$GENOMEPY_CONFIG_DIR"
 mkdir -p "$GENOMEPY_CACHE_DIR" "$GENOMEPY_CONFIG_DIR"
 
-# Pre-cleanup to avoid corruption
-rm -rf ~/.local/share/genomepy
-rm -rf ~/.cache/genomepy
+# Pre-cleanup to avoid corruption (non-fatal — NFS locks from concurrent tasks)
+rm -rf ~/.local/share/genomepy || true
+rm -rf ~/.cache/genomepy || true
 
 module load anaconda
 module load data.science
