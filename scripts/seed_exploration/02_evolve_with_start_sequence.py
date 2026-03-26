@@ -92,6 +92,28 @@ def parse_args():
         help="Condition name for output filename (e.g., 'endogenous_pax2a').",
     )
 
+    # Objective function parameters
+    parser.add_argument(
+        "--objective",
+        type=str,
+        default="simple",
+        choices=["simple", "log_gap", "target_only"],
+        help="Objective function: simple (T-B), log_gap (log(T/B)), target_only (T only)",
+    )
+    parser.add_argument(
+        "--ratio_epsilon",
+        type=float,
+        default=0.1,
+        help="Epsilon for log_gap objective: log(T+eps) - log(B+eps). Default 0.1.",
+    )
+
+    # Resume support (for preemptible jobs)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume from existing CSV if present (for preemptible SLURM jobs).",
+    )
+
     return parser.parse_args()
 
 
@@ -233,10 +255,33 @@ def filter_celltypes(task_df, target_celltype, timepoint):
     return target_celltypes, background_celltypes
 
 
+def compute_score(target_mean, background_mean, objective="simple", ratio_epsilon=0.1):
+    """Compute objective score for ISM mutation selection.
+
+    Args:
+        target_mean: Mean prediction for target cell type(s)
+        background_mean: Mean prediction for background cell type(s)
+        objective: "simple" (T-B), "log_gap" (log(T/B)), "target_only" (T)
+        ratio_epsilon: Epsilon for log_gap to avoid log(0)
+
+    Returns:
+        Score (higher is better)
+    """
+    if objective == "simple":
+        return target_mean - background_mean
+    elif objective == "log_gap":
+        return np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+    elif objective == "target_only":
+        return target_mean
+    else:
+        raise ValueError(f"Unknown objective: {objective}")
+
+
 def directed_evolution_single(model, full_sequence, promoter_element, tss_offset, rounds,
                              target_celltypes, background_celltypes, output_csv, cargo_seq,
                              early_stopping_patience=15, min_improvement=0.001,
-                             checkpoint_interval=10):
+                             checkpoint_interval=10, objective="simple", ratio_epsilon=0.1,
+                             resume=False):
     """Simple directed evolution without batching - processes one sequence at a time"""
     from grelu.sequence.mutate import mutate
 
@@ -252,20 +297,50 @@ def directed_evolution_single(model, full_sequence, promoter_element, tss_offset
     specificity_history = deque(maxlen=early_stopping_patience * 2)
     start_time = time.time()
 
-    print(f"Starting simple directed evolution:")
-    print(f"  Rounds: {rounds}")
+    # Resume support: check for existing CSV and pick up where we left off
+    start_round = 0
+    if resume and os.path.exists(output_csv):
+        try:
+            existing = pd.read_csv(output_csv)
+            if len(existing) > 0:
+                start_round = int(existing["Round"].iloc[-1])
+                last_element = existing["Current_Element"].iloc[-1]
+                # Reconstruct full sequence with the last optimized element
+                current_sequence = (
+                    current_sequence[:tss_offset]
+                    + last_element
+                    + cargo_seq
+                    + current_sequence[tss_offset + len(last_element) + len(cargo_seq):]
+                )
+                promoter_element = last_element
+                print(f"  RESUMING from round {start_round} (loaded {len(existing)} rows)")
+                print(f"  Last element: {last_element[:60]}...")
+        except Exception as e:
+            print(f"  WARNING: Could not resume from {output_csv}: {e}")
+            start_round = 0
+
+    if start_round >= rounds:
+        print(f"  Already completed {start_round} rounds, nothing to do.")
+        current_element = current_sequence[tss_offset:tss_offset + element_length]
+        return current_element, 0.0, start_round
+
+    print(f"Starting directed evolution:")
+    print(f"  Rounds: {start_round + 1} to {rounds}")
     print(f"  Element length: {element_length}")
+    print(f"  Objective: {objective}" + (f" (epsilon={ratio_epsilon})" if objective == "log_gap" else ""))
     print(f"  Early stopping patience: {early_stopping_patience}")
     print(f"  Output file: {output_csv}")
 
-    # Initialize CSV file
-    with open(output_csv, 'w', newline='') as csvfile:
+    # Open CSV: append if resuming, write fresh otherwise
+    csv_mode = 'a' if (resume and start_round > 0) else 'w'
+    with open(output_csv, csv_mode, newline='') as csvfile:
         csvwriter = csv.writer(csvfile)
-        csvwriter.writerow(['Round', 'Position', 'Base', 'Specificity',
-                           'Target_Mean', 'Background_Mean', 'Current_Element',
-                           'Time_Elapsed', 'Convergence_Status'])
+        if csv_mode == 'w':
+            csvwriter.writerow(['Round', 'Position', 'Base', 'Specificity',
+                               'Target_Mean', 'Background_Mean', 'Objective_Score',
+                               'Current_Element', 'Time_Elapsed', 'Convergence_Status'])
 
-        for round_num in tqdm(range(rounds), desc="Evolution rounds"):
+        for round_num in tqdm(range(start_round, rounds), desc="Evolution rounds"):
             round_start_time = time.time()
 
             best_mutation = {
@@ -293,10 +368,11 @@ def directed_evolution_single(model, full_sequence, promoter_element, tss_offset
                     predictions = make_prediction(model, mutated_sequence, full_element,
                                                 window_size, tss_offset)
 
-                    # Calculate specificity
+                    # Calculate score using selected objective
                     target_mean = predictions[target_indices].mean()
                     background_mean = predictions[background_indices].mean()
-                    specificity = target_mean - background_mean
+                    specificity = compute_score(target_mean, background_mean,
+                                               objective, ratio_epsilon)
 
                     # Track best mutation
                     if specificity > best_mutation['specificity']:
@@ -333,14 +409,18 @@ def directed_evolution_single(model, full_sequence, promoter_element, tss_offset
             round_time = time.time() - round_start_time
             total_time = time.time() - start_time
 
+            # Always compute gap for backward-compatible Specificity column
+            gap = best_mutation['target_mean'] - best_mutation['background_mean']
+
             # Save results
             csvwriter.writerow([
                 round_num + 1,
                 best_mutation['position'] - tss_offset,  # Relative position
                 best_mutation['base'],
-                best_mutation['specificity'],
+                gap,  # Specificity column = gap (T-B) for backward compat
                 best_mutation['target_mean'],
                 best_mutation['background_mean'],
+                best_mutation['specificity'],  # Objective_Score = actual objective used
                 current_element,
                 f"{total_time:.1f}s",
                 "converged" if converged else "continuing"
@@ -477,6 +557,7 @@ def main():
     print(f"\nEvolution setup:")
     print(f"  Model: {model_info}")
     print(f"  Target: {args.target_celltype}")
+    print(f"  Objective: {args.objective}" + (f" (eps={args.ratio_epsilon})" if args.objective == "log_gap" else ""))
     print(f"  Condition: {args.condition_name or f'random_seed{args.seed}'}")
     print(f"  Output: {output_path}")
 
@@ -492,7 +573,10 @@ def main():
         output_csv=output_path,
         cargo_seq=EBFP_SEQ,
         early_stopping_patience=args.early_stopping_patience,
-        min_improvement=args.min_improvement
+        min_improvement=args.min_improvement,
+        objective=args.objective,
+        ratio_epsilon=args.ratio_epsilon,
+        resume=args.resume,
     )
 
     print(f"\nEvolution completed!")
