@@ -183,6 +183,51 @@ def resolve_start_sequence(strategy: dict, seq_len: int) -> tuple:
         return gene, seq
 
     if start_type == "warm":
+        # If warm_start_id is specified, load best sequence from that experiment's trajectory.
+        warm_start_id = strategy.get("warm_start_id") or strategy.get("start_gene")
+        if warm_start_id and warm_start_id.startswith("exp_"):
+            # Strip round suffix (e.g. "exp_20260324_142255_r59" → "exp_20260324_142255"), capture round
+            import re as _re
+            _m = _re.search(r"_r(\d+)$", warm_start_id)
+            target_round = int(_m.group(1)) if _m else None
+            base_id = _re.sub(r"_r\d+$", "", warm_start_id)
+            traj_csv = REPO_ROOT / "results" / "auto-design" / "experiments" / base_id / "trajectory.csv"
+            if traj_csv.exists():
+                best_seq, best_spec = None, -1e9
+                with open(traj_csv, newline="") as fh:
+                    reader = csv.DictReader(fh)
+                    for row in reader:
+                        # If a specific round was requested, use that row
+                        if target_round is not None:
+                            if str(row.get("round", "")).strip() == str(target_round):
+                                best_seq = row.get("sequence", row.get("Current_Element", ""))
+                                best_spec = float(row.get("specificity", row.get("log_specificity", -1e9)))
+                            continue
+                        try:
+                            spec = float(row.get("specificity", row.get("log_specificity", -1e9)))
+                        except (TypeError, ValueError):
+                            continue
+                        if spec > best_spec:
+                            best_spec = spec
+                            best_seq = row.get("sequence", row.get("Current_Element", ""))
+                if best_seq:
+                    print(
+                        f"[run_experiment] warm_start_id={warm_start_id} → "
+                        f"loaded best seq (spec={best_spec:.4f}) from trajectory",
+                        file=sys.stderr,
+                    )
+                    return warm_start_id, best_seq.upper()
+                print(
+                    f"[run_experiment] WARNING: no valid sequence in {traj_csv} — "
+                    "falling back to best_sequence.fasta",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    f"[run_experiment] WARNING: trajectory not found for warm_start_id={warm_start_id} "
+                    f"({traj_csv}) — falling back to best_sequence.fasta",
+                    file=sys.stderr,
+                )
         if not BEST_FASTA.exists():
             print(
                 f"[run_experiment] WARNING: {BEST_FASTA} not found — "
