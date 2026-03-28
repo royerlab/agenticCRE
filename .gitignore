@@ -211,3 +211,23 @@ auto_design/v5/results.tsv
 auto_design/v5/loop_state.json
 auto_design/v5/strategy_iter_*.json
 auto_design/v5/progress.png
+
+# V6/V7/V8 generated outputs
+auto_design/v6/results.tsv
+auto_design/v6/loop_state.json
+auto_design/v6/strategy_iter_*.json
+auto_design/v6/progress.png
+auto_design/v7/results.tsv
+auto_design/v7/loop_state.json
+auto_design/v7/strategy_iter_*.json
+auto_design/v7/progress.png
+auto_design/v8/results.tsv
+auto_design/v8/loop_state.json
+auto_design/v8/strategy_iter_*.json
+auto_design/v8/progress.png
+
+# Generated slides (binary, not tracked)
+docs/slides/*.pptx
+
+# SLURM output files
+slurm-*.out

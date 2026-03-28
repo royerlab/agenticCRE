@@ -40,11 +40,12 @@ SCRIPT_DIR      = Path(__file__).parent
 REPO_ROOT       = SCRIPT_DIR.parent.parent
 AUTO_DESIGN_DIR = REPO_ROOT / "auto_design"
 
-PROGRAM_MD   = AUTO_DESIGN_DIR / "program_mhb.md"
-RESULTS_TSV  = AUTO_DESIGN_DIR / "results.tsv"
-LOOP_STATE   = AUTO_DESIGN_DIR / "loop_state.json"
-STOP_FILE    = AUTO_DESIGN_DIR / ".stop"
-PROGRESS_PNG = AUTO_DESIGN_DIR / "progress.png"
+PROGRAM_MD     = AUTO_DESIGN_DIR / "program_mhb.md"
+RESULTS_TSV    = AUTO_DESIGN_DIR / "results.tsv"
+LOOP_STATE     = AUTO_DESIGN_DIR / "loop_state.json"
+STOP_FILE      = AUTO_DESIGN_DIR / ".stop"
+PROGRESS_PNG   = AUTO_DESIGN_DIR / "progress.png"
+SUBMIT_SCRIPT  = SCRIPT_DIR / "submit_experiment.sh"  # overrideable via --submit-script
 
 # ── Score helpers ─────────────────────────────────────────────────────────────
 def sigmoid(x: float) -> float:
@@ -239,9 +240,7 @@ def validate_strategy(strategy: dict) -> str | None:
 # ── SLURM submission ──────────────────────────────────────────────────────────
 def submit_and_wait(strategy_path: Path, run_id: str, work_dir: Path | None = None) -> bool:
     """Submit experiment to SLURM and block until completion. Returns True on success."""
-    submit_script = SCRIPT_DIR / "submit_experiment.sh"
-
-    cmd = [str(submit_script), "--strategy", str(strategy_path), "--run-id", run_id]
+    cmd = [str(SUBMIT_SCRIPT), "--strategy", str(strategy_path), "--run-id", run_id]
     if work_dir is not None:
         cmd += ["--work-dir", str(work_dir)]
 
@@ -321,11 +320,17 @@ def main():
     p.add_argument("--work-dir",        type=Path, default=None,
                    help="Working directory for results.tsv, best_sequence.fasta, strategy files "
                         "(default: auto_design/)")
+    p.add_argument("--submit-script",   type=Path, default=None,
+                   help="SLURM submission script to use (default: submit_experiment.sh). "
+                        "Use submit_experiment_v6.sh for V6 motif-injection runs.")
     args = p.parse_args()
 
     # Override work-dir globals before any path-dependent functions are called
     # IMPORTANT: must use globals() — 'import agent_loop as _self' creates a second
     # module instance and does NOT modify the running __main__ module's namespace.
+    if args.submit_script is not None:
+        globals()["SUBMIT_SCRIPT"] = args.submit_script.resolve()
+
     if args.work_dir is not None:
         work_dir = args.work_dir.resolve()
         work_dir.mkdir(parents=True, exist_ok=True)
