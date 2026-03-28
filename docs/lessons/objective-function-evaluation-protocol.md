@@ -113,7 +113,7 @@ For lightsheet microscopy (DaXi):
 
 ## Cross-References
 
-- Full benchmark: `docs/design/MHB_objective_function_benchmark.md`
-- Literature review: `docs/design/objective-function-lit-search.md`
+- Full benchmark: `docs/research/MHB-benchmark.md`
+- Literature review: `docs/research/objective-function-lit-search.md`
 - Analysis script: `scripts/run-ISM/analyze_celltype_profiles.py`
 - Profile data: `results/celltype_profile_comparison/`

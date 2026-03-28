@@ -167,7 +167,7 @@ The field is mature enough for rigorous ML contributions but retains significant
 ### ISM (Current Approach)
 - Greedy single-nucleotide ISM in `src/agenticcre/tools/zebrafish_decima_tools.py`
 - 9 objective modes benchmarked; **log_gap** is best for specificity
-- See `docs/design/MHB_objective_function_benchmark.md`
+- See `docs/research/MHB-benchmark.md`
 
 ### Ledidi (Attempted, Feb 2026)
 - Implemented in `tools-expand` branch (`src/agenticcre/sdk/tools/ledidi_tools.py`)

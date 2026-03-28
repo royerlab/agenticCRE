@@ -354,16 +354,11 @@ Analysis script: `scripts/run-ISM/analyze_celltype_profiles.py`
 
 | Document | Content |
 |----------|---------|
-| `docs/design/MHB_objective_function_benchmark.md` | Full 8-way MHB comparison with trajectory plots and per-celltype analysis |
+| `docs/research/MHB-benchmark.md` | Full 8-way MHB comparison with trajectory plots and per-celltype analysis |
 | `docs/lessons/objective-function-evaluation-protocol.md` | Mandatory per-celltype evaluation protocol |
-| `docs/design/objective-function-lit-search.md` | Literature review (13 papers) on objective function design |
-| `docs/design/obj-function-variant-ideas-Feb2026.md` | Design brainstorming that led to the 8 variants |
-| `docs/design/objective-functions/OBJECTIVE_FUNCTIONS.md` | Earlier objective function reference (subset) |
-| `docs/design/objective-functions/ISM_OPTIMIZATION_CAVEATS.md` | ISM-specific pitfalls |
-| `docs/design/REWARD_FUNCTION_DESIGN_DEEP_DIVE.md` | Deep dive on reward shaping tradeoffs |
-| `docs/reference/SIMILARITY_WEIGHTED_PENALIZATION_EXPLAINED.md` | Similarity-weighted objective details and weight computation |
-| `docs/design/TIERED_OPTIMIZATION_STRATEGY.md` | Two-phase / tiered optimization approaches |
-| `docs/design/objective-functions/TEMPORAL_OBJECTIVE_STRATEGIES.md` | Temporal multi-timepoint objective extensions |
+| `docs/research/objective-function-lit-search.md` | Literature review (13 papers) on objective function design |
+| `docs/research/objective-functions/MATHEMATICAL_RATIONALE.md` | Gradient analysis: why log-gap wins |
+| `docs/research/objective-functions/TEMPORAL_OBJECTIVE_IMPLEMENTATION.md` | Temporal multi-timepoint objective extensions |
 | `scripts/plotting/` | Publication figures visualizing the benchmark results |
 | `src/agenticcre/tools/zebrafish_decima_tools.py` | Canonical implementation of all 9 modes |
 

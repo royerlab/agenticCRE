@@ -160,9 +160,9 @@ PR #48 (`ism-multi-viewer`) added parallel seed submission and live multi-viewer
 8-way comparison of ISM objective functions for MHB @ 16hpf (25 celltypes). Key result: **log_gap is the best objective for lightsheet imaging** — only 4/24 off-targets >50% of target, stable convergence, no off-target exceeds target.
 
 **Documentation**:
-- `docs/design/MHB_objective_function_benchmark.md` - Full 8-way comparison with trajectories
+- `docs/research/MHB-benchmark.md` - Full 8-way comparison with trajectories
 - `docs/lessons/objective-function-evaluation-protocol.md` - **MANDATORY** per-celltype analysis protocol
-- `docs/design/objective-function-lit-search.md` - Literature review (13 papers)
+- `docs/research/objective-function-lit-search.md` - Literature review (13 papers)
 
 **Objective modes in `optimize_sequence()`**: simple, similarity_weighted, min_gap, hybrid_ratio, two_phase, bent_min_gap, bent_mean_gap, bent_offtarget_gap, log_gap
 
@@ -172,7 +172,7 @@ PR #48 (`ism-multi-viewer`) added parallel seed submission and live multi-viewer
 
 Implemented guided autonomy, better tool selection, and transparent reasoning for reproducibility and paper-ready audit trails.
 
-**Documentation**: `docs/design/orchestration/ORCHESTRATION_IMPLEMENTATION.md`
+**Documentation**: `docs/archive/pre-sdk-migration/ORCHESTRATION_IMPLEMENTATION.md` (archived; current architecture: `docs/architecture/sdk-architecture.md`)
 
 **Key additions**:
 - `ReasoningStep` / `ReasoningTrace` dataclasses in `result.py`
@@ -186,7 +186,7 @@ Implemented guided autonomy, better tool selection, and transparent reasoning fo
 Compared agenticCRE with protein-design-skills framework to identify improvement opportunities.
 
 **Documentation**:
-- `docs/architecture/FRAMEWORK_COMPARISON.md` - Comprehensive architecture comparison
+- `docs/archive/pre-sdk-migration/FRAMEWORK_COMPARISON.md` - Comprehensive architecture comparison (archived)
 - `docs/design/P0_IMPROVEMENT_PLAN.md` - Prioritized improvement roadmap
 
 **Key insights**:
