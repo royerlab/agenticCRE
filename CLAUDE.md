@@ -50,6 +50,16 @@ Base: /hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_
 └── reference.json        # Metadata
 ```
 
+**Zebrahub Multiome ATAC Data:**
+```
+Base: /hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/data/annotated_data/objects_v2/
+├── all_peaks_annotated.csv          # 640K ATAC peaks with per-celltype accessibility (28 ct, 6 tp)
+├── all_peaks_leiden_clusters.csv    # Peak cluster assignments (leiden_coarse_renumbered)
+├── leiden_by_pseudobulk.csv         # Cluster × celltype_timepoint pseudobulk matrix (243 features)
+├── leiden_by_motifs_maelstrom.csv   # TF motif enrichment z-scores per cluster (~150 motifs × 36 clusters)
+└── info_cisBP_v2_danio_rerio_motif_factors_consensus.csv  # CisBP motif-to-TF mapping
+```
+
 **DanioDecima Model Checkpoint (Zebrafish):**
 ```
 /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
@@ -314,6 +324,25 @@ seeds and achieved 73% of the hand-tuned ISM baseline.
 
 **Next experiment**: Run seed=73 with ε=0.01 (100 steps). Given the 5× ε effect, this
 could plausibly reach log_gap ~1.1–1.3, matching or beating the baseline.
+
+### Recently Completed: ATAC Peak Seeds — Negative Result (Mar 2026)
+
+Branch/worktree: `ATAC-peak-seeds` at `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ATAC-peak-seeds`. PR #75.
+
+Scored 640K zebrahub ATAC peaks for cell-type accessibility specificity across 5 tissue types. Extracted 250 seed sequences (top 50/tissue). Ran DanioDecima validation on top 10 seeds for MHB and adaxial.
+
+**Key negative result**: ATAC accessibility specificity does NOT predict DanioDecima expression specificity.
+- MHB: ATAC log-gap 2.2–3.2 → DanioDecima log-gap **-0.06** (worse than random seed r0)
+- Adaxial: ATAC log-gap 3.6–4.0 → DanioDecima log-gap **0.19** (vs ISM final ~3.3)
+- Compared against seed exploration baselines (5 random + 3 endogenous seeds, 100 rounds ISM)
+
+**Why the disconnect**: 524kb Decima window makes 200bp element a tiny fraction; ATAC measures chromatin openness ≠ transcriptional output; insertion site (chr4) ≠ native peak locus.
+
+**Paper value**: Important negative result — motivates expression-model-guided optimization (ISM) over naive ATAC seed transfer. Include as negative control / baseline.
+
+**Pipeline** (`scripts/peak_seeds/`): `01` peak specificity scoring, `02` sequence extraction, `03` DanioDecima validation, `04` ISM polishing, `05` analysis, `ga/` genetic algorithm module. Config: `configs/celltype_mapping_atac_to_decima.yaml`.
+
+**Documentation**: `docs/design/peak-seed-analysis.md`
 
 ### Priority Tasks (P0)
 
