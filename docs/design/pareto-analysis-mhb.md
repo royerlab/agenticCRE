@@ -181,10 +181,60 @@ Power law exponent = -0.44 — the Pareto front keeps growing but slowly. **20 s
 
 Six tasks completed their SLURM allocation but reached only 93–98 rounds (not 100). Root cause: these resumed from partial CSVs (11 rounds from the earlier 45-min run) and the total ISM time for ~90 rounds at ~3 min/round on slower GPUs (gpu-sm01/sm02 nodes) was ~4.5 hours, slightly exceeding the effective compute time. Not preempted — just ran out of rounds-per-hour. Resubmitted (job 29494885, 1hr) to finish the remaining 2–7 rounds each.
 
+## Sweep Results: Objective Function Comparison (80 conditions, all complete)
+
+Per-celltype DanioDecima predictions on all 80 final sequences (20 seeds × 4 objectives).
+
+### Quantitative summary
+
+| Objective | Target Expr | Gap (T−B) | Log-gap | % Leaky off-targets | Max off-target |
+|-----------|------------|-----------|---------|---------------------|----------------|
+| **Gap (T−B)** | 4.15 ± 0.51 | **2.11 ± 0.48** | 0.69 ± 0.13 | 37% ± 19% | 4.21 ± 0.53 |
+| **Log-gap (ε=0.1)** | 1.57 ± 0.34 | 1.13 ± 0.26 | **1.11 ± 0.09** | **18% ± 3%** | 1.38 ± 0.24 |
+| **Log-gap (ε=0.01)** | 0.75 ± 0.32 | 0.53 ± 0.24 | 0.96 ± 0.21 | 22% ± 19% | 0.70 ± 0.28 |
+| **Target only** | **5.81 ± 0.53** | 0.50 ± 0.21 | 0.09 ± 0.04 | 100% ± 1% | 6.11 ± 0.51 |
+
+### Key conclusions
+
+1. **The four objectives land in completely separate regions of the Pareto landscape.** This confirms that objective function choice, not just seed, is the primary determinant of where a design lands in (Target, Specificity) space.
+
+2. **Target-only is a strong positive control for "bright but leaky."** It achieves the highest target expression (5.81) but essentially zero specificity — 100% of off-target cell types exceed 50% of target activity. The max off-target (6.11) actually exceeds the target, confirming that maximizing target expression alone drives up everything.
+
+3. **Simple gap (T−B) produces the highest absolute specificity (gap=2.11) but with significant leakage.** On average, 37% of off-target cell types still exceed 50% of target expression. The gap objective tolerates high off-target expression as long as the target is even higher — a "rising tide lifts all boats" strategy.
+
+4. **Log-gap ε=0.1 is the best objective for clean, specific expression.** It achieves the highest log-gap (1.11) with the tightest variance (±0.09), only 18% leaky off-targets (±3%), and the lowest max off-target relative to target. The trade-off: target expression is ~2.5× lower than gap-optimized sequences (1.57 vs 4.15).
+
+5. **Log-gap ε=0.01 is too conservative.** It pushes target expression down to 0.75 — likely below the detection threshold for lightsheet imaging — without meaningfully improving specificity over ε=0.1.
+
+6. **The Pareto front is real but negatively sloped.** In the Target × Gap plot (r=0.189), the front runs from high-target/low-gap (target-only) to low-target/high-gap (gap-optimized). In Target × Log-gap (r negative), the trade-off is even clearer: you cannot simultaneously maximize target expression and log-gap specificity.
+
+7. **Main off-target leakers** (from per-celltype heatmap): neural crest, somite, spinal cord neural tube. These are the cell types that consistently have high predicted expression in MHB-optimized sequences across all objectives.
+
+### Recommendation for wet-lab validation
+
+For Vera's constructs targeting MHB:
+- **Use log-gap ε=0.1 objective** — best balance of specificity and expression
+- **Select top 3–5 seeds by log-gap** from the 20 log-gap ε=0.1 runs
+- **Report per-celltype profiles** alongside each candidate to flag expected off-target leakers (neural crest, somite)
+- **Include 1 gap-optimized and 1 target-only sequence** as controls for the specificity–expression trade-off
+
+### Diagnosis figures
+
+All in `results/pareto-sweep-midbrain_hindbrain_boundary/figures/`:
+
+| Figure | Description |
+|--------|-------------|
+| `diag_01_pareto_gap_vs_target_leakage.png` | Gap vs Target, colored by % off-targets >50% of target — shows leakage gradient |
+| `diag_02_pareto_by_objective.png` | Gap & Log-gap vs Target, colored by objective — shows objective separation |
+| `diag_03_celltype_heatmap_top20.png` | Top 20 sequences × 25 cell types — identifies neural crest/somite as main leakers |
+| `diag_04_offtarget_leakage.png` | % leaky and max off-target by objective — log-gap ε=0.1 cleanest |
+| `diag_05_target_vs_background.png` | Background vs Target scatter by objective |
+| `diag_06_objective_summary.png` | 4-panel comparison: target, gap, log-gap, % leaky |
+| `sweep_predictions_percelltype.csv` | Raw data: 80 rows × 36 columns (all per-celltype predictions) |
+
 ## Next Steps
 
-1. **Finish last 6 tasks** — job 29494885 resubmitted for 2–7 remaining rounds each
-2. **Run `09_analyze_pareto_sweep.py`** — generate definitive Pareto front figure
-3. **Install MOODS/pyjaspar** — full JASPAR PWM scanning (not just consensus)
-4. **Cross-model investigation** — why do AlphaGenome-ft and DanioDecima disagree? Check if the genomic context/cargo setup matches.
-5. **Paper figure** — overlay DanioDecima ISM + AlphaGenome-ft + endogenous sequences on same Pareto plot
+1. **Install MOODS/pyjaspar** — full JASPAR PWM scanning (not just consensus)
+2. **Cross-model investigation** — why do AlphaGenome-ft and DanioDecima disagree? Check if the genomic context/cargo setup matches.
+3. **Paper figure** — overlay DanioDecima ISM + AlphaGenome-ft + endogenous sequences on same Pareto plot
+4. **Wet-lab candidate selection** — pick top log-gap ε=0.1 sequences + controls for Vera
