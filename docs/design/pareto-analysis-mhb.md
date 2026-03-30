@@ -146,9 +146,44 @@ All in `results/` (gitignored, local only):
 | ISM evolution (100 rounds) | ~1.3 GB RAM, ~1.5hr (H100) or ~9hr (A6000) | `--mem=4G --time=10:00:00` for preempted |
 | Motif analysis (CPU) | <1 GB, <1 min | No SLURM needed |
 
+## Sampling Exhaustiveness
+
+### Total ISM-optimized sequences
+
+| Dataset | Cell type | Sequences | Objective(s) | Status |
+|---------|-----------|-----------|--------------|--------|
+| Seed exploration (original) | MHB | 16 (13 random + 3 endogenous) | simple (gap) | Complete |
+| Seed exploration | Adaxial | 8 (5 random + 3 endogenous) | simple (gap) | Complete |
+| **Pareto sweep** | **MHB** | **80** (20 seeds × 4 obj) | simple, log_gap×2, target_only | **74/80 at 100 rounds, 6 at 93–98** |
+| AlphaGenome-ft (cross-model) | MHB | 50 | Evaluated by DanioDecima only (no ISM) | Complete |
+
+**Total unique ISM-optimized sequences: ~98** (MHB: 16 + 74 = 90, Adaxial: 8)
+**Total DanioDecima forward passes: ~5.9M** (98 runs × 60K evaluations/run)
+
+### How well have we sampled the landscape?
+
+- **Sequence space**: 4^200 ≈ 10^120 — impossibly large. ISM is greedy hill-climbing, not exhaustive search.
+- **Per-run exploration**: 200 positions × 3 alt bases × 100 rounds ≈ 60K evaluations. Each run traces one path to one local optimum.
+- **Basin diversity**: From the 16-seed exploration, final sequences are ~54% identical (Hamming ~90/200bp), near random. This confirms ISM from different seeds finds **distinct basins**, not the same solution.
+- **Seed CV by difficulty**: MHB (hard): CV=21% — seed choice matters a lot. Adaxial (easy): CV=8.4% — most seeds converge to similar quality.
+- **Pareto sweep adds objective diversity**: 4 objectives push seeds to different regions of the (Target, Specificity) space. This is more informative than 80 runs with the same objective.
+
+### Diminishing returns?
+
+From the bootstrap extrapolation (script 07):
+- At N=16 seeds (current): ~25% are Pareto-optimal for log-gap
+- At N=50: ~16% (~8 Pareto points)
+- At N=100: ~12% (~12 Pareto points)
+
+Power law exponent = -0.44 — the Pareto front keeps growing but slowly. **20 seeds × 4 objectives likely captures the major Pareto structure**, but finer resolution would need 50–100 seeds.
+
+### Incomplete tasks (6/80)
+
+Six tasks completed their SLURM allocation but reached only 93–98 rounds (not 100). Root cause: these resumed from partial CSVs (11 rounds from the earlier 45-min run) and the total ISM time for ~90 rounds at ~3 min/round on slower GPUs (gpu-sm01/sm02 nodes) was ~4.5 hours, slightly exceeding the effective compute time. Not preempted — just ran out of rounds-per-hour. Resubmitted (job 29494885, 1hr) to finish the remaining 2–7 rounds each.
+
 ## Next Steps
 
-1. **Complete Pareto sweep** — resubmit `10_submit_pareto_preempt.sh` until 80/80 done
+1. **Finish last 6 tasks** — job 29494885 resubmitted for 2–7 remaining rounds each
 2. **Run `09_analyze_pareto_sweep.py`** — generate definitive Pareto front figure
 3. **Install MOODS/pyjaspar** — full JASPAR PWM scanning (not just consensus)
 4. **Cross-model investigation** — why do AlphaGenome-ft and DanioDecima disagree? Check if the genomic context/cargo setup matches.
