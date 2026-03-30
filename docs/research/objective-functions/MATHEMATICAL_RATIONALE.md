@@ -193,12 +193,25 @@ This explains the outcomes:
 
 ---
 
+## Appendix: Case Study — Muscle Enhancer (Simple Gap Failure)
+
+During muscle enhancer optimization (myotome @ 16hpf), both target AND background activity increased together, resulting in low absolute specificity despite 4.1x improvement from baseline:
+
+| Metric | Initial | Final | Change |
+|--------|---------|-------|--------|
+| Specificity | 0.010 | 0.040 | 4.1x |
+| Target (myotome) | 0.063 | 0.210 | 3.3x |
+| Background | 0.053 | 0.170 | 3.1x |
+
+**Root cause**: The simple `target_mean - background_mean` loss allows both values to increase as long as target increases slightly more. The optimizer finds mutations that make the sequence a generally stronger enhancer rather than a cell-type-specific one. This motivated the 8-way objective function benchmark (see `../MHB-benchmark.md`) which identified log-gap as the best alternative.
+
+---
+
 ## Related Documents
 
 | Document | Content |
 |----------|---------|
 | `OBJECTIVE_FUNCTION_REFERENCE.md` | All 9 modes: formulas, parameters, when to use |
-| `../MHB_objective_function_benchmark.md` | Full 8-way comparison with trajectory plots |
+| `../MHB-benchmark.md` | Full 8-way comparison with trajectory plots |
 | `../../lessons/objective-function-evaluation-protocol.md` | Mandatory per-celltype evaluation protocol |
 | `../objective-function-lit-search.md` | Literature review (13 papers) |
-| `../REWARD_FUNCTION_DESIGN_DEEP_DIVE.md` | Reward shaping tradeoffs |

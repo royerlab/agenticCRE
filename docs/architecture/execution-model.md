@@ -182,4 +182,4 @@ the same per-tool config above.
 - [`src/agenticcre/mcp/slurm_wrapper.py`](../../src/agenticcre/mcp/slurm_wrapper.py) — async wrapper (`execute_with_slurm`, `execute_direct`)
 - [`src/agenticcre/mcp/optimization_server.py`](../../src/agenticcre/mcp/optimization_server.py) — `decima_optimize_seeds_mcp`, non-blocking submit pattern
 - [`src/agenticcre/cli/stream.py`](../../src/agenticcre/cli/stream.py) — `StreamingUI`, background viewer polling, lead-lock logic
-- [`docs/architecture/agent_architecture.md`](agent_architecture.md) — overall agent/MCP architecture
+- [`docs/architecture/sdk-architecture.md`](sdk-architecture.md) — overall agent/MCP architecture

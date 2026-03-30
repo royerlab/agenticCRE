@@ -4,7 +4,7 @@
 **Status**: In progress
 **Running example**: tbxta → notochord
 **Depends on**: PR #22 (gene-explore-utils)
-**Related**: `docs/design/gene-initialize/seed-strategy-design.md`
+**Related**: `docs/archive/superseded-plans/seed-strategy-design.md`
 
 ---
 
