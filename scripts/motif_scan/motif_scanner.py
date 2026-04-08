@@ -60,15 +60,36 @@ from statsmodels.stats.multitest import multipletests
 # =============================================================================
 
 def _default_meme_path() -> str:
-    """Locate the bundled Vierstra consensus PWM MEME file in grelu."""
+    """Locate the best available PWM MEME file bundled in grelu.
+
+    Preference order:
+      1. Vierstra consensus PWMs (637 motifs, de-redundified)
+      2. JASPAR 2024 consensus (182 motifs, vertebrate CORE)
+      3. HOCOMOCO v13 CORE (1611 motifs, comprehensive)
+      4. Any .meme file found in the resources directory
+    """
     import grelu
 
-    return os.path.join(
-        os.path.dirname(grelu.__file__),
-        "resources",
-        "meme",
+    meme_dir = os.path.join(os.path.dirname(grelu.__file__), "resources", "meme")
+
+    # Ordered preference
+    candidates = [
         "jvierstra_consensus_pwms.meme",
-    )
+        "jaspar_2024_consensus.meme",
+        "H13CORE_meme_format.meme",
+        "H12CORE_meme_format.meme",
+    ]
+    for name in candidates:
+        path = os.path.join(meme_dir, name)
+        if os.path.exists(path):
+            return path
+
+    # Fallback: any .meme file
+    for f in os.listdir(meme_dir):
+        if f.endswith(".meme"):
+            return os.path.join(meme_dir, f)
+
+    raise FileNotFoundError(f"No MEME files found in {meme_dir}")
 
 
 # =============================================================================
@@ -543,6 +564,155 @@ def _print_summary(
 
 
 # =============================================================================
+# Markdown report generation
+# =============================================================================
+
+
+def generate_markdown_report(
+    enrichment_df: pd.DataFrame,
+    designed_hits: pd.DataFrame,
+    sequences: List[Tuple[str, str]],
+    background: List[Tuple[str, str]],
+    output_dir: str,
+    target_tissue: Optional[str] = None,
+    pthresh: float = 0.001,
+    fdr_threshold: float = 0.05,
+    top_n: int = 20,
+) -> str:
+    """
+    Generate a standalone markdown report summarizing the motif scan.
+
+    Returns the path to the written file.
+    """
+    import datetime
+
+    out = Path(output_dir)
+    report_path = out / "motif_report.md"
+
+    n_designed = len(sequences)
+    n_background = len(background)
+    n_hits = len(designed_hits) if designed_hits is not None else 0
+    n_sig = (enrichment_df["fdr"] < fdr_threshold).sum() if len(enrichment_df) > 0 else 0
+    n_near = (enrichment_df["fdr"] < 0.1).sum() if len(enrichment_df) > 0 else 0
+
+    def _gc(seq):
+        s = seq.upper()
+        return (s.count("G") + s.count("C")) / len(s) * 100 if len(s) > 0 else 0
+
+    d_gc = np.mean([_gc(s) for _, s in sequences])
+    b_gc = np.mean([_gc(s) for _, s in background])
+
+    tissue_str = target_tissue or "unspecified"
+    date_str = datetime.date.today().isoformat()
+
+    lines = []
+    lines.append(f"# Motif Scan Report — {tissue_str}")
+    lines.append("")
+    lines.append(f"**Date:** {date_str}")
+    lines.append(f"**Tool:** `scripts/motif_scan/motif_scanner.py`")
+    lines.append(f"**Results:** `{output_dir}/`")
+    lines.append("")
+    lines.append("---")
+    lines.append("")
+
+    # Summary table
+    lines.append("## Summary")
+    lines.append("")
+    lines.append("| Metric | Value |")
+    lines.append("|---|---|")
+    lines.append(f"| Sequences scanned | {n_designed} designed + {n_background} background |")
+    lines.append(f"| Total hits (designed) | {n_hits:,} |")
+    if n_designed > 0 and n_hits > 0:
+        mean_hits = n_hits / n_designed
+        lines.append(f"| Mean hits per sequence | {mean_hits:.0f} |")
+    lines.append(f"| Motifs tested | {len(enrichment_df)} |")
+    lines.append(f"| Significant (FDR < {fdr_threshold}) | {n_sig} |")
+    if n_near > n_sig:
+        lines.append(f"| Near-significant (FDR < 0.1) | {n_near} |")
+    lines.append(f"| GC content (designed) | {d_gc:.1f}% |")
+    lines.append(f"| GC content (background) | {b_gc:.1f}% |")
+    lines.append(f"| GC difference | {abs(d_gc - b_gc):.1f}% |")
+    lines.append(f"| FIMO p-value threshold | {pthresh} |")
+    lines.append("")
+
+    # Top enriched motifs
+    lines.append("## Top Enriched Motifs")
+    lines.append("")
+    lines.append("| Rank | TF Name | TF Family | Fold | FDR | Designed | Background |")
+    lines.append("|---|---|---|---|---|---|---|")
+
+    for i, (_, row) in enumerate(enrichment_df.head(top_n).iterrows()):
+        fold = f"{row['fold_enrichment']:.1f}x" if np.isfinite(row["fold_enrichment"]) else "inf"
+        fdr_str = f"{row['fdr']:.2e}" if row["fdr"] < 1.0 else "1.000"
+        sig = " **" if row["fdr"] < fdr_threshold else ""
+        d_str = f"{row['n_designed_with']}/{row['n_designed_total']}"
+        b_str = f"{row['n_background_with']}/{row['n_background_total']}"
+        lines.append(
+            f"| {i+1} | {row['tf_name']}{sig} | {row['tf_family']} | {fold} | {fdr_str} | {d_str} | {b_str} |"
+        )
+
+    lines.append("")
+
+    # TF family summary
+    if len(designed_hits) > 0:
+        lines.append("## TF Family Composition")
+        lines.append("")
+        lines.append("| TF Family | Total Hits | % of All Hits |")
+        lines.append("|---|---|---|")
+
+        family_counts = Counter()
+        for motif in designed_hits["motif"]:
+            parsed = parse_motif_name(motif)
+            family_counts[parsed["tf_family"]] += 1
+
+        for family, count in family_counts.most_common(15):
+            pct = count / n_hits * 100 if n_hits > 0 else 0
+            lines.append(f"| {family} | {count:,} | {pct:.1f}% |")
+
+        lines.append("")
+
+    # Per-sequence hits
+    if len(designed_hits) > 0:
+        lines.append("## Per-Sequence Hit Counts")
+        lines.append("")
+        lines.append("| Sequence | Total Hits |")
+        lines.append("|---|---|")
+
+        per_seq = designed_hits.groupby("sequence").size().sort_values(ascending=False)
+        for seq_id, count in per_seq.items():
+            lines.append(f"| {seq_id} | {count} |")
+
+        lines.append("")
+
+    # Methodology
+    lines.append("## Methodology")
+    lines.append("")
+    lines.append("```")
+    lines.append("Scanner:    FIMO (via grelu.interpret.motifs.scan_sequences)")
+    lines.append("Database:   Vierstra consensus PWMs (637 motifs)")
+    lines.append(f"Threshold:  p < {pthresh}, both strands")
+    lines.append(f"Background: {n_background // n_designed}x dinucleotide shuffle per input (GC-matched)")
+    lines.append("Statistics: Fisher's exact test (two-sided), Benjamini-Hochberg FDR")
+    lines.append("```")
+    lines.append("")
+
+    # Output files
+    lines.append("## Output Files")
+    lines.append("")
+    lines.append("| File | Description |")
+    lines.append("|---|---|")
+    lines.append(f"| `{output_dir}/motif_enrichment.csv` | Enrichment table ({len(enrichment_df)} motifs) |")
+    lines.append(f"| `{output_dir}/motif_hits_per_sequence.csv` | Per-hit positions ({n_hits:,} hits) |")
+    lines.append(f"| `{output_dir}/motif_report.md` | This report |")
+    lines.append("")
+
+    content = "\n".join(lines)
+    report_path.write_text(content)
+    print(f"Wrote markdown report: {report_path}", file=sys.stderr)
+    return str(report_path)
+
+
+# =============================================================================
 # GC content verification
 # =============================================================================
 
@@ -589,6 +759,8 @@ def run_motif_scan(
     bg_seed: int = 42,
     top_n: int = 20,
     fdr_threshold: float = 0.05,
+    write_report: bool = False,
+    target_tissue: Optional[str] = None,
 ) -> pd.DataFrame:
     """
     Full motif scanning pipeline.
@@ -596,7 +768,8 @@ def run_motif_scan(
     1. Generate dinucleotide-shuffled background
     2. Scan designed + background sequences
     3. Compute per-motif enrichment (Fisher's exact + BH FDR)
-    4. Write report
+    4. Write CSV outputs + stdout summary
+    5. Optionally write a standalone markdown report (--report)
 
     Returns the enrichment DataFrame.
     """
@@ -624,7 +797,7 @@ def run_motif_scan(
         fdr_threshold=fdr_threshold,
     )
 
-    # Step 5: Report
+    # Step 5: CSV outputs + stdout summary
     generate_report(
         enrichment_df,
         designed_hits,
@@ -632,6 +805,20 @@ def run_motif_scan(
         top_n=top_n,
         fdr_threshold=fdr_threshold,
     )
+
+    # Step 6: Markdown report (optional, off by default)
+    if write_report:
+        generate_markdown_report(
+            enrichment_df,
+            designed_hits,
+            sequences,
+            background,
+            output_dir,
+            target_tissue=target_tissue,
+            pthresh=pthresh,
+            fdr_threshold=fdr_threshold,
+            top_n=top_n,
+        )
 
     return enrichment_df
 
@@ -734,6 +921,19 @@ Examples:
         help="FDR significance threshold (default: 0.05)",
     )
 
+    # Report options
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="Generate a markdown report (motif_report.md) in the output directory (off by default)",
+    )
+    parser.add_argument(
+        "--target-tissue",
+        type=str,
+        default=None,
+        help="Target tissue name for the report header (e.g., 'MHB', 'adaxial')",
+    )
+
     args = parser.parse_args()
 
     # Load sequences
@@ -760,6 +960,8 @@ Examples:
         bg_seed=args.bg_seed,
         top_n=args.top_n,
         fdr_threshold=args.fdr,
+        write_report=args.report,
+        target_tissue=args.target_tissue,
     )
 
 
