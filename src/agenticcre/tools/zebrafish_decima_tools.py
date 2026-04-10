@@ -273,6 +273,69 @@ class ZebrafishDecimaTools:
 
         return predictions.squeeze()
 
+    def predict_activity_batch(
+        self,
+        element_sequences: list,
+        cargo_seq: str = '',
+        batch_size: int = 32,
+    ) -> np.ndarray:
+        """Predict activity for multiple element sequences in batched GPU forward passes.
+
+        This is ~50-100× faster than calling predict_activity() in a loop because:
+        - One-hot encoding is vectorized
+        - GPU forward pass processes batch_size sequences simultaneously
+        - Model/device transfer happens once, not per-sequence
+
+        Args:
+            element_sequences: List of element sequences (all same length).
+            cargo_seq: Cargo sequence appended to each element.
+            batch_size: GPU batch size (default: 32, tune for GPU memory).
+
+        Returns:
+            np.ndarray of shape (n_sequences, n_tasks).
+        """
+        self._load_model()
+        import torch
+        from grelu.sequence.format import strings_to_one_hot
+
+        n_seqs = len(element_sequences)
+        if n_seqs == 0:
+            return np.empty((0, 0))
+
+        # Build full genomic context strings
+        full_strings = []
+        for elem_seq in element_sequences:
+            full_element = elem_seq + cargo_seq
+            full_inserted = self._place_sequence(full_element, self.tss_offset)
+            full_strings.append(full_inserted)
+
+        # Create mask (same for all sequences — element is at same position)
+        elem_len = len(element_sequences[0]) + len(cargo_seq)
+        mask = np.zeros(self.window_size)
+        mask[self.tss_offset:self.tss_offset + elem_len] = 1
+        mask_tensor = torch.tensor(mask.reshape(1, -1)).float()
+
+        # Process in batches
+        all_predictions = []
+        for start in range(0, n_seqs, batch_size):
+            batch_strings = full_strings[start:start + batch_size]
+            bs = len(batch_strings)
+
+            # One-hot encode batch: each string → (5, L), stack → (bs, 5, L)
+            batch_onehot = []
+            for s in batch_strings:
+                oh = strings_to_one_hot(s, add_batch_axis=False).float()  # (4, L)
+                # Append mask as 5th channel
+                input_t = torch.cat((oh, mask_tensor), dim=0)  # (5, L)
+                batch_onehot.append(input_t)
+            batch_tensor = torch.stack(batch_onehot, dim=0).to(self.device)  # (bs, 5, L)
+
+            with torch.no_grad():
+                preds = self.model.forward(batch_tensor).detach().cpu().numpy()
+            all_predictions.append(preds)
+
+        return np.concatenate(all_predictions, axis=0).squeeze()
+
     def filter_celltypes(
         self,
         target_celltype: str,
@@ -916,6 +979,731 @@ class ZebrafishDecimaTools:
             result['ratio_epsilon'] = ratio_epsilon
 
         return result
+
+    # ========================================================================
+    # Shared scoring helper (used by ISM, SA, Stochastic HC)
+    # ========================================================================
+
+    def _compute_objective(
+        self,
+        predictions: 'np.ndarray',
+        target_indices: 'np.ndarray',
+        background_indices: 'np.ndarray',
+        objective_mode: str = "log_gap",
+        ratio_epsilon: float = 0.1,
+    ) -> tuple:
+        """Compute objective score from DanioDecima predictions.
+
+        Supports the two primary objectives used in AutoDesign:
+        - "log_gap": log(T+ε) - log(B+ε) — best for ISM bootstrapping
+        - "simple": T - B — ratio in normalized counts (Pareto axis 1)
+        - "hybrid_ratio": T / (B+ε) — for expression recovery
+
+        Returns:
+            (score, target_mean, background_mean)
+        """
+        target_mean = predictions[target_indices].mean()
+        background_mean = predictions[background_indices].mean()
+
+        if objective_mode == "log_gap":
+            score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+        elif objective_mode == "simple":
+            score = target_mean - background_mean
+        elif objective_mode == "hybrid_ratio" or objective_mode == "hybrid_weighted_ratio":
+            score = target_mean / (background_mean + ratio_epsilon)
+        else:
+            # Default to simple gap
+            score = target_mean - background_mean
+
+        return score, target_mean, background_mean
+
+    # ========================================================================
+    # Simulated Annealing optimizer
+    # ========================================================================
+
+    def optimize_sequence_sa(
+        self,
+        start_sequence: str,
+        target_celltype: str,
+        timepoint: str = '16hpf',
+        cargo_seq: str = '',
+        max_iterations: int = 1000,
+        mutations_per_step: int = 3,
+        proposals_per_step: int = 32,
+        objective_mode: str = "log_gap",
+        ratio_epsilon: float = 0.1,
+        temp_init: float = 1.0,
+        temp_exponent: float = 0.5,
+        output_csv: Optional[str] = None,
+        verbose: bool = True,
+        seed: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Optimize sequence using batched Simulated Annealing.
+
+        Generates `proposals_per_step` mutant proposals per step and scores
+        them all in a single batched GPU forward pass. The best proposal is
+        then subject to Metropolis-Hastings acceptance. This is ~30-50×
+        faster than sequential SA because DanioDecima's per-prediction
+        overhead (~50s) is amortized across the batch.
+
+        Effective exploration: max_iterations × proposals_per_step total
+        candidates evaluated (default: 1000 × 32 = 32,000 — comparable to
+        ISM's 60,000 per 100 rounds).
+
+        Args:
+            start_sequence: Starting 200bp element sequence.
+            target_celltype: Target cell type.
+            timepoint: Developmental timepoint (default: '16hpf').
+            cargo_seq: Reporter cargo sequence.
+            max_iterations: Number of SA steps (default: 1000).
+            mutations_per_step: Bases to mutate per proposal (default: 3).
+            proposals_per_step: Proposals to generate and batch-score per
+                               step (default: 32). Higher = more exploration
+                               per step but more GPU memory.
+            objective_mode: 'log_gap', 'simple', or 'hybrid_ratio'.
+            ratio_epsilon: Epsilon for log_gap/ratio objectives.
+            temp_init: Initial temperature (default: 1.0).
+            temp_exponent: Temperature decay exponent (default: 0.5).
+            output_csv: Path to save trajectory CSV.
+            verbose: Print progress.
+            seed: Random seed for reproducibility.
+
+        Returns:
+            Dict with best_sequence, best_score, history, num_iterations,
+            target_mean, background_mean, optimizer, accept_rate.
+        """
+        self._load_model()
+        rng = np.random.RandomState(seed)
+
+        # Filter cell types
+        target_tasks, background_tasks = self.filter_celltypes(
+            target_celltype, timepoint
+        )
+        if len(target_tasks) == 0:
+            raise ValueError(f"No tasks found for {target_celltype} at {timepoint}")
+        target_indices = target_tasks.index.values
+        background_indices = background_tasks.index.values
+
+        _SUPPORTED_OBJECTIVES = {"log_gap", "simple", "hybrid_ratio"}
+        if objective_mode not in _SUPPORTED_OBJECTIVES:
+            raise ValueError(
+                f"SA optimizer supports {_SUPPORTED_OBJECTIVES}, got '{objective_mode}'. "
+                "Use optimize_sequence() (ISM) for bent_min_gap and other modes."
+            )
+
+        element_length = len(start_sequence)
+        bases = np.array(['A', 'T', 'G', 'C'])
+
+        if mutations_per_step > element_length:
+            mutations_per_step = element_length
+
+        # Score initial sequence
+        current_seq = start_sequence.upper()
+        score, t_mean, b_mean = self._compute_objective(
+            self.predict_activity(current_seq, cargo_seq),
+            target_indices, background_indices,
+            objective_mode, ratio_epsilon,
+        )
+
+        best_seq = current_seq
+        best_score = score
+        best_t, best_b = t_mean, b_mean
+        accepts = 0
+        results = []
+        start_time = time.time()
+
+        if verbose:
+            print(f"Batched Simulated Annealing optimization:")
+            print(f"  Element length: {element_length} bp")
+            print(f"  Target: {target_celltype} at {timepoint}")
+            print(f"  Objective: {objective_mode} (ε={ratio_epsilon})")
+            print(f"  Mutations/step: {mutations_per_step}")
+            print(f"  Proposals/step: {proposals_per_step} (batched GPU)")
+            print(f"  Temp schedule: {temp_init} / (1 + step^{temp_exponent})")
+            print(f"  Max iterations: {max_iterations}")
+            print(f"  Total candidates: {max_iterations * proposals_per_step:,}")
+            print(f"  Initial score: {score:.4f}")
+
+        for step in range(max_iterations):
+            temperature = temp_init / (1.0 + step ** temp_exponent)
+
+            # Generate batch of proposals from current sequence
+            proposals = []
+            for _ in range(proposals_per_step):
+                seq_arr = np.array(list(current_seq))
+                positions = rng.choice(element_length, size=mutations_per_step, replace=False)
+                for pos in positions:
+                    current_base = seq_arr[pos]
+                    alternatives = bases[bases != current_base]
+                    seq_arr[pos] = rng.choice(alternatives)
+                proposals.append(''.join(seq_arr))
+
+            # Batch-score all proposals in one GPU forward pass
+            all_preds = self.predict_activity_batch(proposals, cargo_seq,
+                                                     batch_size=proposals_per_step)
+            # Handle shape: (n_proposals, n_tasks) or (n_tasks,) if single
+            if all_preds.ndim == 1:
+                all_preds = all_preds.reshape(1, -1)
+
+            # Score each proposal
+            prop_scores = []
+            prop_metrics = []
+            for i in range(len(proposals)):
+                s, t, b = self._compute_objective(
+                    all_preds[i], target_indices, background_indices,
+                    objective_mode, ratio_epsilon,
+                )
+                prop_scores.append(s)
+                prop_metrics.append((t, b))
+
+            # Pick the best proposal from the batch
+            best_idx = int(np.argmax(prop_scores))
+            prop_score = prop_scores[best_idx]
+            prop_t, prop_b = prop_metrics[best_idx]
+            proposal = proposals[best_idx]
+
+            # Metropolis-Hastings acceptance on the best proposal
+            delta = prop_score - score
+            if delta > 0:
+                accept = True
+            else:
+                accept_prob = np.exp(delta / max(temperature, 1e-10))
+                accept = rng.random() < accept_prob
+
+            if accept:
+                current_seq = proposal
+                score = prop_score
+                t_mean, b_mean = prop_t, prop_b
+                accepts += 1
+
+                if score > best_score:
+                    best_seq = current_seq
+                    best_score = score
+                    best_t, best_b = t_mean, b_mean
+
+            # Record (one row per step, not per proposal)
+            results.append({
+                'round': step + 1,
+                'specificity': score,
+                'target_mean': t_mean,
+                'background_mean': b_mean,
+                'temperature': temperature,
+                'accepted': accept,
+                'delta': delta,
+                'best_score': best_score,
+                'n_proposals': proposals_per_step,
+                'batch_best_score': prop_score,
+                'sequence': current_seq,
+                'time_elapsed': time.time() - start_time,
+            })
+
+            # Incremental CSV save
+            if output_csv and (step % 10 == 0 or step == max_iterations - 1):
+                pd.DataFrame(results).to_csv(output_csv, index=False)
+
+            # Progress
+            if verbose and (step % 100 == 0 or step < 5):
+                accept_rate = accepts / (step + 1)
+                elapsed = time.time() - start_time
+                rate = (step + 1) / elapsed if elapsed > 0 else 0
+                print(f"Step {step+1}: score={score:.4f} best={best_score:.4f} "
+                      f"T={temperature:.4f} accept={accept_rate:.0%} "
+                      f"({rate:.1f} steps/s)")
+
+        # Append best-ever as final row so downstream CSV readers get the right sequence.
+        # SA's random walk can end on a worse state than the global best. ISM doesn't
+        # have this problem (greedy => current IS best). Without this, run_experiment.py's
+        # score_result() would read the walk's final state, not the actual best.
+        results.append({
+            'round': len(results) + 1,
+            'specificity': best_score,
+            'target_mean': best_t,
+            'background_mean': best_b,
+            'temperature': 0.0,
+            'accepted': True,
+            'delta': 0.0,
+            'best_score': best_score,
+            'sequence': best_seq,
+            'time_elapsed': time.time() - start_time,
+        })
+
+        # Final save
+        history_df = pd.DataFrame(results)
+        if output_csv:
+            history_df.to_csv(output_csv, index=False)
+            if verbose:
+                print(f"✓ Results saved to {output_csv}")
+
+        accept_rate = accepts / max_iterations
+        if verbose:
+            print(f"✓ SA complete in {time.time() - start_time:.1f}s")
+            print(f"  Best score: {best_score:.4f}")
+            print(f"  Accept rate: {accept_rate:.2%}")
+
+        return {
+            'best_sequence': best_seq,
+            'best_score': best_score,
+            'history': history_df,
+            'num_iterations': len(results),
+            'target_mean': best_t,
+            'background_mean': best_b,
+            'optimizer': 'simulated_annealing',
+            'accept_rate': accept_rate,
+            'objective_mode': objective_mode,
+            'ratio_epsilon': ratio_epsilon,
+        }
+
+    # ========================================================================
+    # Stochastic Hill Climbing optimizer
+    # ========================================================================
+
+    def optimize_sequence_stochastic(
+        self,
+        start_sequence: str,
+        target_celltype: str,
+        timepoint: str = '16hpf',
+        cargo_seq: str = '',
+        max_iterations: int = 1000,
+        mutation_rate: float = 0.01,
+        proposals_per_step: int = 32,
+        objective_mode: str = "log_gap",
+        ratio_epsilon: float = 0.1,
+        output_csv: Optional[str] = None,
+        verbose: bool = True,
+        seed: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Optimize sequence using batched Stochastic Hill Climbing.
+
+        Generates `proposals_per_step` mutants per step (each with per-base
+        mutation probability `mutation_rate`), batch-scores them on GPU, and
+        accepts the best if it improves on the current score.
+
+        Args:
+            start_sequence: Starting 200bp element sequence.
+            target_celltype: Target cell type.
+            timepoint: Developmental timepoint.
+            cargo_seq: Reporter cargo sequence.
+            max_iterations: Number of steps (default: 1000).
+            mutation_rate: Per-base mutation probability (default: 0.01).
+            proposals_per_step: Proposals to batch-score per step (default: 32).
+            objective_mode: 'log_gap', 'simple', or 'hybrid_ratio'.
+            ratio_epsilon: Epsilon for log_gap/ratio objectives.
+            output_csv: Path to save trajectory CSV.
+            verbose: Print progress.
+            seed: Random seed.
+
+        Returns:
+            Dict with best_sequence, best_score, history, num_iterations,
+            target_mean, background_mean, optimizer, improvement_rate.
+        """
+        self._load_model()
+        rng = np.random.RandomState(seed)
+
+        target_tasks, background_tasks = self.filter_celltypes(
+            target_celltype, timepoint
+        )
+        if len(target_tasks) == 0:
+            raise ValueError(f"No tasks found for {target_celltype} at {timepoint}")
+        target_indices = target_tasks.index.values
+        background_indices = background_tasks.index.values
+
+        _SUPPORTED_OBJECTIVES = {"log_gap", "simple", "hybrid_ratio"}
+        if objective_mode not in _SUPPORTED_OBJECTIVES:
+            raise ValueError(
+                f"Stochastic HC supports {_SUPPORTED_OBJECTIVES}, got '{objective_mode}'. "
+                "Use optimize_sequence() (ISM) for bent_min_gap and other modes."
+            )
+
+        element_length = len(start_sequence)
+        bases = np.array(['A', 'T', 'G', 'C'])
+
+        current_seq = start_sequence.upper()
+        score, t_mean, b_mean = self._compute_objective(
+            self.predict_activity(current_seq, cargo_seq),
+            target_indices, background_indices,
+            objective_mode, ratio_epsilon,
+        )
+
+        best_seq = current_seq
+        best_score = score
+        best_t, best_b = t_mean, b_mean
+        improvements = 0
+        results = []
+        start_time = time.time()
+
+        if verbose:
+            print(f"Batched Stochastic Hill Climbing optimization:")
+            print(f"  Element length: {element_length} bp")
+            print(f"  Target: {target_celltype} at {timepoint}")
+            print(f"  Objective: {objective_mode} (ε={ratio_epsilon})")
+            print(f"  Mutation rate: {mutation_rate} (~{mutation_rate * element_length:.1f} bases/proposal)")
+            print(f"  Proposals/step: {proposals_per_step} (batched GPU)")
+            print(f"  Max iterations: {max_iterations}")
+            print(f"  Total candidates: {max_iterations * proposals_per_step:,}")
+            print(f"  Initial score: {score:.4f}")
+
+        for step in range(max_iterations):
+            # Generate batch of proposals
+            proposals = []
+            mutation_counts = []
+            for _ in range(proposals_per_step):
+                seq_arr = np.array(list(current_seq))
+                mask = rng.random(element_length) < mutation_rate
+                if not mask.any():
+                    mask[rng.randint(element_length)] = True
+                n_mut = mask.sum()
+                for pos in np.where(mask)[0]:
+                    alternatives = bases[bases != seq_arr[pos]]
+                    seq_arr[pos] = rng.choice(alternatives)
+                proposals.append(''.join(seq_arr))
+                mutation_counts.append(int(n_mut))
+
+            # Batch-score all proposals
+            all_preds = self.predict_activity_batch(proposals, cargo_seq,
+                                                     batch_size=proposals_per_step)
+            if all_preds.ndim == 1:
+                all_preds = all_preds.reshape(1, -1)
+
+            # Score each and find the best improving proposal
+            best_prop_score = score  # must beat current to accept
+            best_prop_idx = -1
+            best_prop_t, best_prop_b = t_mean, b_mean
+            for i in range(len(proposals)):
+                s, t, b = self._compute_objective(
+                    all_preds[i], target_indices, background_indices,
+                    objective_mode, ratio_epsilon,
+                )
+                if s > best_prop_score:
+                    best_prop_score = s
+                    best_prop_idx = i
+                    best_prop_t, best_prop_b = t, b
+
+            # Accept best if it improves
+            improved = best_prop_idx >= 0
+            n_mutations = mutation_counts[best_prop_idx] if improved else 0
+            if improved:
+                current_seq = proposals[best_prop_idx]
+                score = best_prop_score
+                t_mean, b_mean = best_prop_t, best_prop_b
+                improvements += 1
+
+                if score > best_score:
+                    best_seq = current_seq
+                    best_score = score
+                    best_t, best_b = t_mean, b_mean
+
+            results.append({
+                'round': step + 1,
+                'specificity': score,
+                'target_mean': t_mean,
+                'background_mean': b_mean,
+                'n_mutations': n_mutations,
+                'n_proposals': proposals_per_step,
+                'improved': improved,
+                'best_score': best_score,
+                'sequence': current_seq,
+                'time_elapsed': time.time() - start_time,
+            })
+
+            if output_csv and (step % 10 == 0 or step == max_iterations - 1):
+                pd.DataFrame(results).to_csv(output_csv, index=False)
+
+            if verbose and (step % 100 == 0 or step < 5):
+                imp_rate = improvements / (step + 1)
+                elapsed = time.time() - start_time
+                rate = (step + 1) / elapsed if elapsed > 0 else 0
+                print(f"Step {step+1}: score={score:.4f} best={best_score:.4f} "
+                      f"imp_rate={imp_rate:.0%} ({rate:.1f} steps/s)")
+
+        # Final save
+        history_df = pd.DataFrame(results)
+        if output_csv:
+            history_df.to_csv(output_csv, index=False)
+            if verbose:
+                print(f"✓ Results saved to {output_csv}")
+
+        improvement_rate = improvements / max_iterations
+        if verbose:
+            print(f"✓ Stochastic HC complete in {time.time() - start_time:.1f}s")
+            print(f"  Best score: {best_score:.4f}")
+            print(f"  Improvement rate: {improvement_rate:.2%}")
+
+        return {
+            'best_sequence': best_seq,
+            'best_score': best_score,
+            'history': history_df,
+            'num_iterations': len(results),
+            'target_mean': best_t,
+            'background_mean': best_b,
+            'optimizer': 'stochastic_hill_climbing',
+            'improvement_rate': improvement_rate,
+            'objective_mode': objective_mode,
+            'ratio_epsilon': ratio_epsilon,
+        }
+
+    # ========================================================================
+    # Evolutionary optimization (AdaLead)
+    # ========================================================================
+
+    def optimize_sequence_adalead(
+        self,
+        start_sequence,
+        target_celltype: str,
+        timepoint: str = '16hpf',
+        cargo_seq: str = '',
+        n_population: int = 20,
+        n_generations: int = 30,
+        mutations_per_offspring: int = 3,
+        recombination_rate: float = 0.1,
+        top_k: int = 10,
+        objective_mode: str = "log_gap",
+        ratio_epsilon: float = 0.1,
+        output_csv: Optional[str] = None,
+        verbose: bool = True,
+        seed: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Optimize sequence using AdaLead evolutionary search.
+
+        Maintains a population of N sequences. Each generation:
+          1. Select top-k by fitness score.
+          2. Generate N offspring: mutate a random top-k parent (mutations_per_offspring
+             random base changes); with probability recombination_rate, swap a random
+             segment with a second top-k parent (single-point crossover).
+          3. Batch-score all N offspring in one GPU forward pass.
+          4. Keep the best N sequences from offspring + current population (elitist).
+
+        Total GPU calls: n_generations + 1 (initial scoring).
+        Total candidates: n_population * n_generations (default: 600).
+        Wall time: ~(n_generations + 1) * ~50s ≈ 25 min on H200.
+
+        Based on: Sinai et al. "AdaLead: A simple and robust adaptive greedy
+        search algorithm for sequence design." arXiv:2010.02141 (2020).
+        Adapted for DanioDecima's batched prediction API.
+
+        Args:
+            start_sequence: Starting sequence(s). Either a single 200bp string, or a
+                list of strings to use directly as the initial population (e.g., ISM
+                final sequences from multiple seeds). When a list is provided, sequences
+                are used as-is; if len(list) < n_population, the gap is filled by
+                mutating copies of the provided sequences.
+            target_celltype: Target cell type.
+            timepoint: Developmental timepoint (default: '16hpf').
+            cargo_seq: Reporter cargo sequence.
+            n_population: Population size (default: 20).
+            n_generations: Number of generations (default: 30).
+            mutations_per_offspring: Random base changes per offspring (default: 3).
+            recombination_rate: Probability of crossover per offspring (default: 0.1).
+            top_k: Parent pool size for recombination (default: 10).
+            objective_mode: 'log_gap', 'simple', or 'hybrid_ratio'.
+            ratio_epsilon: Epsilon for log_gap/ratio objectives.
+            output_csv: Path to save per-generation trajectory CSV.
+            verbose: Print progress.
+            seed: Random seed for reproducibility.
+
+        Returns:
+            Dict with best_sequence, best_score, history, num_generations,
+            target_mean, background_mean, optimizer.
+        """
+        self._load_model()
+        rng = np.random.RandomState(seed)
+
+        target_tasks, background_tasks = self.filter_celltypes(
+            target_celltype, timepoint
+        )
+        if len(target_tasks) == 0:
+            raise ValueError(f"No tasks found for {target_celltype} at {timepoint}")
+        target_indices = target_tasks.index.values
+        background_indices = background_tasks.index.values
+
+        _SUPPORTED_OBJECTIVES = {"log_gap", "simple", "hybrid_ratio"}
+        if objective_mode not in _SUPPORTED_OBJECTIVES:
+            raise ValueError(
+                f"AdaLead supports {_SUPPORTED_OBJECTIVES}, got '{objective_mode}'."
+            )
+
+        bases = np.array(['A', 'T', 'G', 'C'])
+        top_k = min(top_k, n_population)
+
+        # ── Initialize population ─────────────────────────────────────────
+        if isinstance(start_sequence, list):
+            # Multi-seed warm start: use provided sequences directly as initial population.
+            # This is the two-step ISM→AdaLead strategy: ISM final sequences seed the
+            # population so AdaLead can recombine good motifs across different evolutionary
+            # trajectories rather than starting cold.
+            seed_seqs = [s.upper() for s in start_sequence]
+            element_length = len(seed_seqs[0])
+            if verbose:
+                print(f"AdaLead warm-start: {len(seed_seqs)} seed sequences provided "
+                      f"(n_population={n_population})")
+            population = list(seed_seqs)
+            # Pad to n_population by mutating copies of the provided seeds
+            while len(population) < n_population:
+                parent = seed_seqs[rng.randint(0, len(seed_seqs))]
+                seq_arr = np.array(list(parent))
+                positions = rng.choice(element_length, size=mutations_per_offspring,
+                                       replace=False)
+                for pos in positions:
+                    alternatives = bases[bases != seq_arr[pos]]
+                    seq_arr[pos] = rng.choice(alternatives)
+                population.append(''.join(seq_arr))
+        else:
+            # Single seed: start sequence + n_population-1 random mutants of it
+            element_length = len(start_sequence)
+            population = [start_sequence.upper()]
+            for _ in range(n_population - 1):
+                seq_arr = np.array(list(start_sequence.upper()))
+                positions = rng.choice(element_length, size=mutations_per_offspring,
+                                       replace=False)
+                for pos in positions:
+                    alternatives = bases[bases != seq_arr[pos]]
+                    seq_arr[pos] = rng.choice(alternatives)
+                population.append(''.join(seq_arr))
+
+        # Score initial population — cap batch_size to avoid OOM with large populations
+        _score_batch_size = min(n_population, 8)
+        init_preds = self.predict_activity_batch(population, cargo_seq,
+                                                  batch_size=_score_batch_size)
+        if init_preds.ndim == 1:
+            init_preds = init_preds.reshape(1, -1)
+
+        pop_scores = []
+        pop_t, pop_b = [], []
+        for i in range(n_population):
+            s, t, b = self._compute_objective(
+                init_preds[i], target_indices, background_indices,
+                objective_mode, ratio_epsilon,
+            )
+            pop_scores.append(s)
+            pop_t.append(t)
+            pop_b.append(b)
+
+        best_idx = int(np.argmax(pop_scores))
+        best_seq = population[best_idx]
+        best_score = pop_scores[best_idx]
+        best_t, best_b = pop_t[best_idx], pop_b[best_idx]
+
+        results = []
+        start_time = time.time()
+
+        if verbose:
+            print(f"AdaLead evolutionary optimization:")
+            print(f"  Element length: {element_length} bp")
+            print(f"  Target: {target_celltype} at {timepoint}")
+            print(f"  Objective: {objective_mode} (ε={ratio_epsilon})")
+            print(f"  Population: {n_population}, Generations: {n_generations}")
+            print(f"  Mutations/offspring: {mutations_per_offspring}, "
+                  f"Recomb rate: {recombination_rate}, Top-k: {top_k}")
+            print(f"  Total candidates: {n_population * n_generations:,}")
+            print(f"  Initial best: {best_score:.4f}")
+
+        # ── Evolutionary loop ─────────────────────────────────────────────
+        for gen in range(n_generations):
+            # Rank population by score and select top-k parents
+            ranked_idx = np.argsort(pop_scores)[::-1]
+            parents = [population[i] for i in ranked_idx[:top_k]]
+
+            # Generate n_population offspring
+            offspring = []
+            for _ in range(n_population):
+                # Pick random parent from top-k
+                parent = list(rng.choice(parents))
+
+                # Mutate: change mutations_per_offspring random positions
+                positions = rng.choice(element_length, size=mutations_per_offspring,
+                                       replace=False)
+                for pos in positions:
+                    parent[pos] = rng.choice(bases[bases != parent[pos]])
+
+                # Optional single-point crossover with a second parent
+                if recombination_rate > 0 and rng.random() < recombination_rate:
+                    parent2 = list(rng.choice(parents))
+                    xover_pt = rng.randint(1, element_length)
+                    parent = parent[:xover_pt] + parent2[xover_pt:]
+
+                offspring.append(''.join(parent))
+
+            # Batch-score all offspring — cap batch_size to avoid OOM with large populations
+            off_preds = self.predict_activity_batch(offspring, cargo_seq,
+                                                     batch_size=_score_batch_size)
+            if off_preds.ndim == 1:
+                off_preds = off_preds.reshape(1, -1)
+
+            off_scores, off_t, off_b = [], [], []
+            for i in range(n_population):
+                s, t, b = self._compute_objective(
+                    off_preds[i], target_indices, background_indices,
+                    objective_mode, ratio_epsilon,
+                )
+                off_scores.append(s)
+                off_t.append(t)
+                off_b.append(b)
+
+            # Elitist selection: keep best n_population from parents + offspring
+            combined_seqs = population + offspring
+            combined_scores = pop_scores + off_scores
+            combined_t = pop_t + off_t
+            combined_b = pop_b + off_b
+            top_idx = np.argsort(combined_scores)[::-1][:n_population]
+            population = [combined_seqs[i] for i in top_idx]
+            pop_scores = [combined_scores[i] for i in top_idx]
+            pop_t = [combined_t[i] for i in top_idx]
+            pop_b = [combined_b[i] for i in top_idx]
+
+            # Track global best
+            gen_best_idx = int(np.argmax(pop_scores))
+            gen_best_score = pop_scores[gen_best_idx]
+            gen_best_t = pop_t[gen_best_idx]
+            gen_best_b = pop_b[gen_best_idx]
+
+            if gen_best_score > best_score:
+                best_seq = population[gen_best_idx]
+                best_score = gen_best_score
+                best_t, best_b = gen_best_t, gen_best_b
+
+            elapsed = time.time() - start_time
+            results.append({
+                'round': gen + 1,
+                'specificity': gen_best_score,
+                'target_mean': gen_best_t,
+                'background_mean': gen_best_b,
+                'pop_mean_score': float(np.mean(pop_scores)),
+                'pop_diversity': len(set(population)),
+                'best_score': best_score,
+                'sequence': population[gen_best_idx],
+                'time_elapsed': elapsed,
+                'converged': False,
+            })
+
+            if output_csv:
+                pd.DataFrame(results).to_csv(output_csv, index=False)
+
+            if verbose:
+                print(f"Gen {gen+1:3d}: best={gen_best_score:.4f} "
+                      f"pop_mean={np.mean(pop_scores):.4f} "
+                      f"diversity={len(set(population))}/{n_population} "
+                      f"({elapsed:.0f}s)")
+
+        history_df = pd.DataFrame(results)
+        if output_csv:
+            history_df.to_csv(output_csv, index=False)
+            if verbose:
+                print(f"✓ Results saved to {output_csv}")
+
+        if verbose:
+            print(f"✓ AdaLead complete in {time.time() - start_time:.1f}s")
+            print(f"  Best score: {best_score:.4f} (T={best_t:.4f}, B={best_b:.4f})")
+
+        return {
+            'best_sequence': best_seq,
+            'best_score': best_score,
+            'history': history_df,
+            'num_generations': len(results),
+            'target_mean': best_t,
+            'background_mean': best_b,
+            'optimizer': 'adalead',
+            'objective_mode': objective_mode,
+            'ratio_epsilon': ratio_epsilon,
+        }
 
     # ========================================================================
     # Gradient-based optimization (FastSeqProp)

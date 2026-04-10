@@ -41,16 +41,21 @@ def load_config(path: str) -> dict:
     config = json.loads(raw)
     # Validate required fields.
     # seed_type / seed_value are optional when start_sequence is provided directly.
-    always_required = ["objective", "n_steps"]
+    # n_steps is not required for SA/AdaLead (they use max_iterations/n_generations).
+    optimizer = config.get("optimizer", "ism")
+    if optimizer in ("sa", "stochastic_hc", "adalead"):
+        always_required = ["objective"]
+    else:
+        always_required = ["objective", "n_steps"]
     for key in always_required:
         if key not in config:
             raise ValueError(f"Missing required field: {key}")
-    if "start_sequence" not in config:
+    if "start_sequence" not in config and "start_sequences" not in config:
         for key in ["seed_type", "seed_value"]:
             if key not in config:
                 raise ValueError(
                     f"Missing required field: {key!r} "
-                    "(required when start_sequence is not provided)"
+                    "(required when start_sequence/start_sequences is not provided)"
                 )
     return config
 
@@ -106,7 +111,13 @@ def run_optimization(config: dict, celltype: str, timepoint: str,
 
     # Support direct start_sequence in config (used by run_experiment.py for
     # endogenous and warm starts).  Fall back to make_seed_sequence otherwise.
-    if "start_sequence" in config:
+    # start_sequences (plural, list) is used for the two-step ISM→AdaLead strategy.
+    if "start_sequences" in config:
+        # List of ISM-optimized sequences used to warm-start AdaLead population
+        seed_seq = config["start_sequences"]
+        if not isinstance(seed_seq, list):
+            raise ValueError("start_sequences must be a JSON list of strings")
+    elif "start_sequence" in config:
         seed_seq = config["start_sequence"]
     else:
         seed_seq = make_seed_sequence(
@@ -116,11 +127,13 @@ def run_optimization(config: dict, celltype: str, timepoint: str,
         )
 
     # Build kwargs — only pass non-null optional params
+    # n_steps is ISM-specific; SA/AdaLead use max_iterations/n_generations in config
+    n_iter = config.get("n_steps") or config.get("max_iterations", 100)
     kwargs = dict(
         start_sequence=seed_seq,
         target_celltype=celltype,
         timepoint=timepoint,
-        max_iterations=config["n_steps"],
+        max_iterations=n_iter,
         objective_mode=config["objective"],
         output_csv=str(csv_path),
         verbose=True,
@@ -133,7 +146,57 @@ def run_optimization(config: dict, celltype: str, timepoint: str,
         kwargs["bending_factor"] = config["bending_factor"]
 
     tools = get_tools_instance()
-    result = tools.optimize_sequence(**kwargs)
+
+    # Dispatch to the requested optimizer (default: ISM)
+    optimizer = config.get("optimizer", "ism")
+    if optimizer == "sa":
+        # Simulated Annealing — map config keys to SA params
+        sa_kwargs = dict(kwargs)
+        if config.get("mutations_per_step") is not None:
+            sa_kwargs["mutations_per_step"] = config["mutations_per_step"]
+        if config.get("temp_init") is not None:
+            sa_kwargs["temp_init"] = config["temp_init"]
+        if config.get("temp_exponent") is not None:
+            sa_kwargs["temp_exponent"] = config["temp_exponent"]
+        if config.get("seed") is not None:
+            sa_kwargs["seed"] = config["seed"]
+        if config.get("proposals_per_step") is not None:
+            sa_kwargs["proposals_per_step"] = config["proposals_per_step"]
+        print(f"[run_strategy] Using Simulated Annealing optimizer (batched)", flush=True)
+        result = tools.optimize_sequence_sa(**sa_kwargs)
+    elif optimizer == "stochastic_hc":
+        # Stochastic Hill Climbing — map config keys
+        shc_kwargs = dict(kwargs)
+        if config.get("mutation_rate") is not None:
+            shc_kwargs["mutation_rate"] = config["mutation_rate"]
+        if config.get("seed") is not None:
+            shc_kwargs["seed"] = config["seed"]
+        if config.get("proposals_per_step") is not None:
+            shc_kwargs["proposals_per_step"] = config["proposals_per_step"]
+        print(f"[run_strategy] Using Stochastic Hill Climbing optimizer (batched)", flush=True)
+        result = tools.optimize_sequence_stochastic(**shc_kwargs)
+    elif optimizer == "adalead":
+        # AdaLead evolutionary search — map config keys
+        al_kwargs = dict(kwargs)
+        for key in ("n_population", "n_generations", "mutations_per_offspring",
+                    "recombination_rate", "top_k", "seed"):
+            if config.get(key) is not None:
+                al_kwargs[key] = config[key]
+        # AdaLead uses max_iterations as n_generations if present
+        if config.get("max_iterations") is not None and "n_generations" not in al_kwargs:
+            al_kwargs["n_generations"] = config["max_iterations"]
+        # Remove ISM-specific keys that don't apply to AdaLead
+        for key in ("n_steps", "max_iterations", "ratio_epsilon",
+                    "hybrid_ratio", "log_gap_epsilon", "min_gap_top_k", "bending_factor"):
+            al_kwargs.pop(key, None)
+        if config.get("ratio_epsilon") is not None:
+            al_kwargs["ratio_epsilon"] = config["ratio_epsilon"]
+        if config.get("cargo_seq") is not None:
+            al_kwargs["cargo_seq"] = config["cargo_seq"]
+        print(f"[run_strategy] Using AdaLead evolutionary optimizer", flush=True)
+        result = tools.optimize_sequence_adalead(**al_kwargs)
+    else:
+        result = tools.optimize_sequence(**kwargs)
 
     best_score = result.get("best_score", float("nan"))
     print(f"[run_strategy] Final best_score: {best_score:.4f}", flush=True)
