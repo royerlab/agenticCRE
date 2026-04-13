@@ -14,9 +14,6 @@ data/processed/
 data/profiles/
 data/similarities/
 
-# Generated reference data (rebuild via scripts/polygraph/build_reference_set.py)
-data/references/
-
 tests/output/
 client/.npm/
 client/node_modules/
