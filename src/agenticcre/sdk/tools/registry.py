@@ -268,6 +268,68 @@ class ToolRegistry:
 
         self._initialized_modules.add("polygraph")
 
+    def register_polygraph_ood_tools(self):
+        """Register Polygraph OOD analysis tools (Genentech polygraph package)."""
+        if "polygraph_ood" in self._initialized_modules:
+            return
+
+        from agenticcre.polygraph.scoring import quick_ood_score
+        from agenticcre.polygraph.analysis import batch_ood_analysis
+
+        ood_schemas = [
+            {
+                "name": "quick_ood_score",
+                "description": (
+                    "Fast per-sequence OOD scoring using k-mer embeddings. "
+                    "Returns k-mer KNN distance, nearest ref distance, GC, "
+                    "edit distance, and OOD percentile."
+                ),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "sequences": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "List of designed DNA sequences",
+                        },
+                        "reference_set": {
+                            "type": "string",
+                            "default": "zebrafish_atac",
+                        },
+                    },
+                    "required": ["sequences"],
+                },
+            },
+            {
+                "name": "batch_ood_analysis",
+                "description": (
+                    "Comprehensive batch OOD analysis via Polygraph. Runs PCA, "
+                    "UMAP, 1-NN, SVM, Hotelling T2, distance metrics."
+                ),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "designed_sequences": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "List of designed DNA sequences",
+                        },
+                        "output_dir": {"type": "string"},
+                    },
+                    "required": ["designed_sequences"],
+                },
+            },
+        ]
+        ood_functions = {
+            "quick_ood_score": quick_ood_score,
+            "batch_ood_analysis": batch_ood_analysis,
+        }
+        schema_by_name = {s["name"]: s for s in ood_schemas}
+        for name, func in ood_functions.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="polygraph_ood")
+        self._initialized_modules.add("polygraph_ood")
+
     def register_atlas_tools(self):
         """Register atlas discovery and management tools."""
         if "atlas" in self._initialized_modules:
@@ -356,6 +418,7 @@ class ToolRegistry:
         self.register_tfmodisco_tools()
         self.register_motif_validate_tools()
         self.register_polygraph_tools()
+        self.register_polygraph_ood_tools()
 
         # Phase 2 tools - Data discovery
         self.register_atlas_tools()
