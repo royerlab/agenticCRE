@@ -1,0 +1,170 @@
+"""
+Per-sequence OOD scoring for designed CRE sequences.
+
+Provides fast (CPU-only) metrics for individual sequences:
+- k-mer distance to reference
+- Edit distance to nearest reference
+- GC content
+- OOD percentile (how far from the reference distribution)
+
+These are designed to be called after each ISM optimization for quick QC,
+without needing GPU or heavy computation.
+"""
+
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+
+from agenticcre.polygraph.reference import load_reference_sequences
+
+
+# Cache for reference k-mer embeddings (loaded once per session)
+_ref_kmer_cache: Dict[str, np.ndarray] = {}
+_ref_seq_cache: Dict[str, List[str]] = {}
+
+
+def _get_cached_reference_kmers(
+    reference_set: str, k: int = 6, max_ref: int = 5000,
+) -> np.ndarray:
+    """Load and cache k-mer embeddings for the reference set."""
+    import polygraph.sequence as pgseq
+
+    cache_key = f"{reference_set}_k{k}"
+    if cache_key not in _ref_kmer_cache:
+        ref_df = load_reference_sequences(reference_set, max_sequences=max_ref)
+        _ref_seq_cache[reference_set] = ref_df["Sequence"].tolist()
+        kmer_matrix = pgseq.kmer_frequencies(ref_df, k=k, normalize=True)
+        _ref_kmer_cache[cache_key] = kmer_matrix.values
+    return _ref_kmer_cache[cache_key]
+
+
+def _get_cached_reference_seqs(reference_set: str) -> List[str]:
+    """Get cached reference sequences (must call _get_cached_reference_kmers first)."""
+    if reference_set not in _ref_seq_cache:
+        ref_df = load_reference_sequences(reference_set)
+        _ref_seq_cache[reference_set] = ref_df["Sequence"].tolist()
+    return _ref_seq_cache[reference_set]
+
+
+def quick_ood_score(
+    sequences: List[str],
+    reference_set: str = "zebrafish_atac",
+    k: int = 6,
+    n_neighbors: int = 10,
+    compute_edit_distance: bool = True,
+) -> Dict[str, Any]:
+    """
+    Fast per-sequence OOD scoring using k-mer embeddings (CPU only).
+
+    For each designed sequence, computes:
+    - kmer_distance: mean Euclidean distance to K nearest reference sequences
+    - nearest_ref_distance: distance to the single closest reference
+    - gc_content: GC fraction (zebrafish regulatory: ~0.43)
+    - edit_distance_to_nearest: Levenshtein distance to nearest ref (optional, slower)
+    - ood_percentile: percentile rank of distance among reference self-distances
+
+    Args:
+        sequences: List of designed DNA sequences
+        reference_set: Name of reference set or path to TSV
+        k: K-mer size (default 6)
+        n_neighbors: Number of neighbors for KNN distance
+        compute_edit_distance: Whether to compute edit distances (slower)
+
+    Returns:
+        Dict with:
+            - per_sequence: List of score dicts for each sequence
+            - summary: Aggregate statistics
+            - reference_set: Which reference was used
+    """
+    import polygraph.sequence as pgseq
+
+    if not sequences:
+        return {"error": "No sequences provided", "per_sequence": [], "summary": {}}
+
+    # Load reference k-mer embeddings
+    ref_kmers = _get_cached_reference_kmers(reference_set, k)
+
+    # Compute k-mer embeddings for designed sequences
+    designed_df = pd.DataFrame({"Sequence": sequences, "Group": "designed"})
+    designed_kmers = pgseq.kmer_frequencies(designed_df, k=k, normalize=True).values
+
+    # Compute reference self-distances (for percentile calculation)
+    # Use a sample for efficiency
+    n_ref_sample = min(500, len(ref_kmers))
+    rng = np.random.RandomState(42)
+    ref_sample_idx = rng.choice(len(ref_kmers), n_ref_sample, replace=False)
+    ref_self_dists = []
+    for i in ref_sample_idx:
+        dists_i = np.linalg.norm(ref_kmers - ref_kmers[i], axis=1)
+        dists_i = np.sort(dists_i)[1:n_neighbors + 1]  # exclude self
+        ref_self_dists.append(np.mean(dists_i))
+    ref_self_dists = np.array(ref_self_dists)
+
+    # Edit distance (optional)
+    ref_seqs = None
+    if compute_edit_distance:
+        try:
+            import editdistance
+            ref_seqs = _get_cached_reference_seqs(reference_set)
+        except ImportError:
+            compute_edit_distance = False
+
+    # Score each designed sequence
+    per_sequence = []
+    all_knn_dists = []
+    all_nearest_dists = []
+
+    for i, (seq, kmer_vec) in enumerate(zip(sequences, designed_kmers)):
+        # K-mer distances to all reference sequences
+        dists = np.linalg.norm(ref_kmers - kmer_vec, axis=1)
+        sorted_dists = np.sort(dists)
+
+        nearest_dist = float(sorted_dists[0])
+        knn_dist = float(np.mean(sorted_dists[:n_neighbors]))
+
+        # GC content
+        seq_upper = seq.upper()
+        gc = (seq_upper.count("G") + seq_upper.count("C")) / len(seq_upper)
+
+        # OOD percentile: what fraction of reference self-distances are smaller
+        ood_percentile = float(np.mean(ref_self_dists < knn_dist) * 100)
+
+        score = {
+            "sequence_idx": i,
+            "kmer_knn_distance": round(knn_dist, 6),
+            "nearest_ref_distance": round(nearest_dist, 6),
+            "gc_content": round(gc, 4),
+            "ood_percentile": round(ood_percentile, 1),
+        }
+
+        # Edit distance (optional)
+        if compute_edit_distance and ref_seqs:
+            # Sample 500 references for speed
+            sample_size = min(500, len(ref_seqs))
+            sample_idx = rng.choice(len(ref_seqs), sample_size, replace=False)
+            min_edit = min(editdistance.eval(seq_upper, ref_seqs[j]) for j in sample_idx)
+            score["edit_distance_to_nearest"] = min_edit
+
+        per_sequence.append(score)
+        all_knn_dists.append(knn_dist)
+        all_nearest_dists.append(nearest_dist)
+
+    # Summary statistics
+    summary = {
+        "n_sequences": len(sequences),
+        "mean_knn_distance": round(float(np.mean(all_knn_dists)), 6),
+        "std_knn_distance": round(float(np.std(all_knn_dists)), 6),
+        "mean_nearest_distance": round(float(np.mean(all_nearest_dists)), 6),
+        "mean_ood_percentile": round(float(np.mean([s["ood_percentile"] for s in per_sequence])), 1),
+        "reference_self_distance_median": round(float(np.median(ref_self_dists)), 6),
+        "reference_self_distance_95th": round(float(np.percentile(ref_self_dists, 95)), 6),
+    }
+
+    return {
+        "per_sequence": per_sequence,
+        "summary": summary,
+        "reference_set": reference_set,
+        "k": k,
+        "n_neighbors": n_neighbors,
+    }

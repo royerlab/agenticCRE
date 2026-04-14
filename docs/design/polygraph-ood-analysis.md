@@ -1,0 +1,355 @@
+# Polygraph OOD Analysis for Designed CRE Sequences
+
+## What This Module Does
+
+After ISM optimization produces designed CRE sequences, we need to know:
+**are these sequences realistic, or has optimization pushed them into degenerate territory?**
+
+This module wraps [Genentech's Polygraph](https://github.com/Genentech/polygraph) package
+(Lal et al., *Genome Biology* 2025) to quantify how similar/dissimilar designed sequences
+are from endogenous regulatory sequences — the **out-of-distribution (OOD) degree**.
+
+It complements two existing QC metrics:
+- **Specificity** (log-gap): target vs off-target expression
+- **Predicted activity**: absolute expression in target cell type
+- **OOD distance** (this module): similarity to natural regulatory elements
+
+## Conceptual Overview: Why OOD Scoring Matters
+
+### The Problem
+
+ISM optimization maximizes a model's predicted specificity (log-gap). But the model
+(DanioDecima) was trained on genomic windows — natural DNA. If ISM pushes a sequence
+into a region of sequence space that has no natural counterpart, the model's prediction
+becomes **extrapolation, not interpolation**. The designed sequence might score well
+on the model but fail in vivo because the model has never seen anything like it.
+
+This is the same logic as **applicability domain** in cheminformatics: don't trust
+a drug-property model's prediction for a molecule that looks nothing like its training
+data.
+
+### How Polygraph Works
+
+Polygraph does **not** learn a representation in the deep learning sense — there is
+no training step. Instead, it:
+
+1. **Computes a fixed embedding** for each sequence (designed or endogenous) using:
+   - **k-mer frequencies** (default, CPU): count all 6-mers to get a 4,096-dim vector.
+     Captures compositional properties — GC bias, dinucleotide patterns, short motifs.
+   - **Nucleotide Transformer** (GPU, optional): a pre-trained DNA foundation model
+     producing richer embeddings that capture longer-range sequence grammar.
+   - **HyenaDNA log-likelihood** (GPU, optional): directly scores how "natural" a
+     sequence looks to a DNA language model.
+
+2. **Places all sequences in the same embedding space** — both the 5,000 endogenous
+   ATAC peak sequences and the N designed sequences get the same transformation.
+
+3. **Compares distributions** using statistical tools: distance-to-nearest-reference,
+   KNN density, SVM classifiers, Hotelling T2 test.
+
+### The Chain of Reasoning
+
+```
+  ISM optimizes sequence          DanioDecima predicts
+  for specificity (log-gap)  -->  high target expression  -->  Good score!
+                                                                  |
+                                                           But is it trustworthy?
+                                                                  |
+                                                                  v
+                                                          Polygraph measures:
+                                                          how far is this sequence
+                                                          from natural regulatory
+                                                          elements?
+                                                                  |
+                                                         ┌────────┴────────┐
+                                                         v                 v
+                                                      CLOSE              FAR
+                                                   (in-dist)          (out-of-dist)
+                                                       |                  |
+                                                  Prediction is      Prediction is
+                                                  interpolation      extrapolation
+                                                       |                  |
+                                                  Likely reliable    May fail in vivo
+```
+
+### Embedding Space Intuition
+
+```
+   Endogenous regulatory          Designed CRE
+   sequences (ATAC peaks)         sequences (ISM-optimized)
+           |                              |
+           v                              v
+      k-mer embedding                k-mer embedding
+           |                              |
+           v                              v
+   ┌──────────────────────────────────────────────┐
+   |          Shared embedding space               |
+   |                                               |
+   |    o o o o o o          * *                   |   * close to o = in-distribution
+   |     o o o o o        * *                      |     (model predictions reliable)
+   |    o o o o o o                                |
+   |     o o o o o                  X              |   X far from o = out-of-distribution
+   |    o o o o o o                                |     (model predictions unreliable)
+   └──────────────────────────────────────────────┘
+```
+
+The k-mer approach is simple but effective — it catches the most common failure modes
+of ISM: extreme GC bias, repetitive sequences, and loss of natural sequence complexity.
+
+### What We Are NOT Doing
+
+- **Not** training a generative model of endogenous sequences
+- **Not** computing a likelihood in the probabilistic sense (except in optional
+  HyenaDNA mode, which we are not using by default)
+- **Not** using DanioDecima's training data directly as the reference set — we use
+  ATAC peaks as a biologically-grounded proxy for "natural regulatory sequences"
+
+## Key Concepts
+
+### Reference Set
+
+The reference set is 4,998 sequences extracted from zebrahub scATAC-seq peaks:
+- Source: `all_peaks_annotated.csv` (640K peaks, 28 cell types, 6 timepoints)
+- Sampling: stratified by chromosome (25 chroms), 5000 requested, 4998 valid
+- Extraction: central 200bp from each peak (matching ISM design length)
+- Genome: GRCz11 (`/hpc/reference/.../zebrafish_genome_GRCz11/fasta/genome.fa`)
+- Stats: GC = 0.431 +/- 0.065, deterministic (seed=42)
+
+These are **endogenous regulatory elements** — if a designed sequence is close to this
+distribution, it's more likely to function in vivo.
+
+### Embedding Space
+
+Polygraph computes 6-mer frequency vectors (4^6 = 4096 dimensions) for each sequence,
+then uses Euclidean distance in this space to measure similarity. This captures:
+- Dinucleotide/trinucleotide composition
+- GC content (implicitly)
+- Sequence complexity
+- Motif-like patterns (short repeated elements)
+
+Higher-dimensional embeddings (Nucleotide Transformer, Enformer) are supported but
+require GPU and are not used in the default CPU-only mode.
+
+### OOD Metrics
+
+| Metric | What it measures | Good value | Bad value |
+|--------|-----------------|------------|-----------|
+| **k-mer KNN distance** | Mean Euclidean distance to 10 nearest reference sequences | Low (near reference median) | High (>> reference 95th percentile) |
+| **OOD percentile** | Where the sequence falls in the reference self-distance distribution | < 80% | > 95% |
+| **Edit distance** | Levenshtein distance to nearest reference sequence | < 100 | > 150 (for 200bp seqs) |
+| **GC content** | GC fraction | 0.35-0.55 (zebrafish regulatory) | < 0.25 or > 0.65 |
+| **SVM AUROC** | Can a classifier distinguish designed from reference? | < 0.7 (indistinguishable) | > 0.9 (clearly different) |
+| **1-NN ref fraction** | Fraction of designed seqs whose nearest neighbor is a reference seq | > 0.8 | < 0.5 |
+| **Hotelling T2 p-value** | Statistical test for distributional shift | > 0.05 (no shift) | < 0.01 (significant shift) |
+
+**Interpreting SVM AUROC with small N**: With < 10 designed sequences, SVM AUROC is
+unreliable (overfitting). Trust distance-based metrics (KNN distance, OOD percentile)
+for small batches. SVM becomes meaningful with >= 20 designed sequences.
+
+## Reference Set Size Validation (Saturation Analysis)
+
+We validated that N=5,000 reference sequences is sufficient by running a saturation
+analysis: sampling increasing numbers of ATAC peaks (N=100 to 50,000) and tracking
+how OOD metrics change.
+
+**Query set**: 8 MHB ISM-designed sequences (pIGLET14a, 3 endogenous + 5 random seeds).
+
+### Results
+
+| N | Query KNN dist | Delta | Ref self median | Time |
+|---|---------------|-------|-----------------|------|
+| 100 | 0.0990 | — | 0.0993 | 5s |
+| 500 | 0.0979 | 0.0004 | 0.0976 | 11s |
+| 1,000 | 0.0975 | 0.0004 | 0.0971 | 19s |
+| **5,000** | **0.0966** | **0.0005** | **0.0958** | **194s** |
+| 10,000 | 0.0963 | 0.0003 | 0.0953 | 375s |
+| 50,000 | 0.0955 | 0.0005 | 0.0938 | 1684s |
+
+### Interpretation
+
+**Panel A (Query KNN distance)** — the primary metric. Drops from 0.099 (N=100) to
+0.095 (N=50K), with diminishing returns: the delta between N=5K and N=50K is only
+~0.001 (1% relative change), while compute cost increases 10x.
+
+**Panel B (OOD percentile)** — rises monotonically with N. This is a metric artifact:
+as more reference sequences are added, the internal distribution tightens, so the same
+absolute query distance falls at a higher percentile. This does not indicate inadequate
+coverage — it reflects the reference distribution becoming better-resolved.
+
+**Panels C & D (Internal distribution)** — reference self-distances decrease
+monotonically as N grows, because denser sampling means each reference peak has closer
+neighbors. The IQR (Panel C) narrows slowly, confirming the distribution shape is
+stable even as the location shifts.
+
+### Conclusion
+
+**N=5,000 is sufficient for practical OOD scoring.** Going to 50K buys 1% improvement
+in absolute distance at 10x the compute cost. The reference set's k-mer distribution
+shape stabilizes by N~2,000; beyond that, only the nearest-neighbor resolution improves
+marginally.
+
+To reproduce: `python scripts/polygraph/saturation_analysis.py --query-dir <ISM_DIR> --output-dir <OUT>`
+
+## Two Analysis Levels
+
+### 1. Quick Per-Sequence Score (CPU, ~5 seconds)
+
+For rapid QC after each ISM optimization run:
+
+```python
+from agenticcre.polygraph import quick_ood_score
+
+result = quick_ood_score(
+    sequences=["ATCGATCG..." * 25],
+    reference_set="zebrafish_atac",
+)
+# result["per_sequence"][0] = {
+#     "kmer_knn_distance": 0.096,
+#     "nearest_ref_distance": 0.095,
+#     "gc_content": 0.48,
+#     "ood_percentile": 67.0,
+#     "edit_distance_to_nearest": 45,
+# }
+```
+
+### 2. Batch Analysis (CPU, ~30 seconds)
+
+For comprehensive assessment after all designs are complete. Produces paper-quality plots:
+
+```python
+from agenticcre.polygraph import batch_ood_analysis
+
+report = batch_ood_analysis(
+    designed_sequences=["ATCG...", "GCTA...", ...],
+    reference_set="zebrafish_atac",
+    output_dir="results/polygraph/",
+    sequence_labels=["seed_42_MHB", "seed_73_MHB", ...],
+)
+# Outputs:
+#   results/polygraph/umap_designed_vs_reference.png   (paper figure)
+#   results/polygraph/pca_designed_vs_reference.png
+#   results/polygraph/distance_to_reference_boxplot.png
+#   results/polygraph/ood_per_sequence_scores.csv
+#   results/polygraph/ood_summary.json
+```
+
+### CLI Script
+
+```bash
+# From FASTA
+python scripts/polygraph/run_ood_analysis.py \
+    --fasta designed_sequences.fa \
+    --output-dir results/polygraph/ --report
+
+# From ISM trajectory directory
+python scripts/polygraph/run_ood_analysis.py \
+    --ism-dir results/seed-exploration-mhb/ \
+    --output-dir results/polygraph/ --report
+
+# Quick mode (per-sequence scores only)
+python scripts/polygraph/run_ood_analysis.py \
+    --fasta seqs.fa --output-dir results/ --quick
+```
+
+## Architecture
+
+```
+src/agenticcre/polygraph/
+├── __init__.py          # Public API: quick_ood_score, batch_ood_analysis
+├── reference.py         # Reference set loading, combined DataFrame construction
+├── scoring.py           # quick_ood_score() — k-mer KNN, edit distance, GC
+└── analysis.py          # batch_ood_analysis() — wraps polygraph.embedding.embedding_analysis()
+
+scripts/polygraph/
+├── build_reference_set.py   # One-time: extract seqs from ATAC peaks + GRCz11
+└── run_ood_analysis.py      # CLI: accepts FASTA/CSV/ISM-dir, quick or batch mode
+
+data/references/
+├── zebrafish_atac_reference.tsv          # 4998 seqs, Polygraph format (seq\tgroup)
+├── zebrafish_atac_reference.fa           # Same seqs in FASTA
+└── zebrafish_atac_reference_metadata.csv # Peak coordinates, counts
+```
+
+### MCP Integration
+
+Two new tools in the analysis MCP server (14 total, up from 12):
+- `quick_ood_score` — per-sequence fast scoring
+- `batch_ood_analysis` — comprehensive batch analysis
+
+Also registered in the SDK tool registry (`polygraph_ood` module, 42 total tools).
+
+## Dependencies
+
+Requires [Genentech/polygraph](https://github.com/Genentech/polygraph) (MIT license):
+
+```bash
+# Clone and install (editable, no-deps to avoid conflicts with gReLu)
+git clone https://github.com/Genentech/polygraph.git /path/to/polygraph
+pip install --no-deps -e /path/to/polygraph
+
+# Install missing deps
+pip install editdistance hotelling geosketch upsetplot scikit_posthocs
+```
+
+Already present in gReLu env: scanpy, anndata, torch, sklearn, pymemesuite, plotnine.
+
+## Test Results (Apr 2026)
+
+| Input | N | OOD % | KNN dist | Interpretation |
+|-------|---|-------|----------|----------------|
+| Muscle enhancer (FASTA) | 3 | 44% | 0.090 | In-distribution |
+| MHB ISM trajectories (pIGLET14a) | 8 | — | 0.019 | Below ref median (strongly in-dist) |
+| Muscle enhancer (single seq, registry) | 1 | 67% | 0.096 | Mildly above median, still in-dist |
+
+Key finding: ISM-designed sequences cluster **within** the ATAC reference cloud on UMAP,
+with distance-to-reference comparable to or lower than reference self-distances.
+
+## Paper Figure Plan
+
+- **Panel A**: UMAP of designed sequences (5 tissue types x N seeds) overlaid on reference
+- **Panel B**: Boxplot of distance-to-reference across tissue types
+- **Panel C**: ISM trajectory showing OOD distance over optimization rounds (does it diverge?)
+- **Panel D**: Per-tissue GC content and edit distance distributions
+
+## Polygraph Package Reference
+
+Key functions from Genentech's polygraph used by this module:
+
+```python
+# Sequence composition (CPU)
+polygraph.sequence.kmer_frequencies(seqs, k=6, normalize=True) -> DataFrame
+polygraph.sequence.gc(seqs) -> list
+polygraph.sequence.min_edit_distance(seqs, reference_seqs) -> list
+
+# Embedding analysis (CPU) — the main entry point
+polygraph.embedding.embedding_analysis(matrix, seqs, reference_group, ...) -> AnnData
+# Runs: PCA, UMAP, differential analysis, 1-NN, KNN diversity,
+#        distance-to-reference, Hotelling T2, SVM classifier
+
+# Individual steps (we call these directly to handle small groups)
+polygraph.embedding.embedding_pca(ad)
+polygraph.embedding.embedding_umap(ad, n_neighbors)
+polygraph.embedding.reference_1nn(ad, reference_group)
+polygraph.embedding.group_diversity(ad, n_neighbors)
+polygraph.embedding.dist_to_reference(ad, reference_group)
+polygraph.embedding.distribution_shift(ad, reference_group)
+polygraph.classifier.groupwise_svm(ad, reference_group, cv=5)
+```
+
+Full API: see research agent notes or https://genentech.github.io/polygraph
+
+## Rebuilding the Reference Set
+
+If the ATAC peak data or genome changes:
+
+```bash
+python scripts/polygraph/build_reference_set.py \
+    --n-samples 5000 \
+    --seq-length 200 \
+    --seed 42 \
+    --genome /hpc/reference/.../zebrafish_genome_GRCz11/fasta/genome.fa \
+    --peaks /hpc/projects/.../zebrahub_multiome/.../all_peaks_annotated.csv \
+    --output-dir data/references/
+```
+
+Output is deterministic — same seed produces identical files.

@@ -32,6 +32,7 @@ _jaspar = None
 _tfmodisco = None
 _motif_validate = None
 _polygraph = None
+_polygraph_new = None
 _motif = None
 
 
@@ -61,6 +62,14 @@ def _get_polygraph():
     if _polygraph is None:
         from agenticcre.sdk.tools import polygraph_tools as _polygraph
     return _polygraph
+
+
+def _get_polygraph_new():
+    global _polygraph_new
+    if _polygraph_new is None:
+        import agenticcre.polygraph
+        _polygraph_new = agenticcre.polygraph
+    return _polygraph_new
 
 
 def _get_motif():
@@ -425,6 +434,109 @@ async def compare_naturalness_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Polygraph OOD tools (new — uses Genentech polygraph package)
+# ---------------------------------------------------------------------------
+
+@tool(
+    "quick_ood_score",
+    enrich_description(
+        "Fast per-sequence OOD scoring using k-mer embeddings. For each designed "
+        "sequence, computes: k-mer KNN distance to reference, nearest reference "
+        "distance, GC content, edit distance, and OOD percentile. CPU-only, ~5s.",
+        "quick_ood_score",
+        when_to_use="Use after ISM optimization to check if designed sequences are in-distribution",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequences": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of designed DNA sequences to score",
+            },
+            "reference_set": {
+                "type": "string",
+                "description": "Reference set: 'zebrafish_atac' (default) or path to TSV",
+                "default": "zebrafish_atac",
+            },
+            "k": {
+                "type": "integer",
+                "description": "K-mer size (default: 6)",
+                "default": 6,
+            },
+        },
+        "required": ["sequences"],
+    },
+)
+async def quick_ood_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_polygraph_new()
+    result = await asyncio.to_thread(mod.quick_ood_score, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "batch_ood_analysis",
+    enrich_description(
+        "Comprehensive batch OOD analysis using Polygraph. Runs PCA, UMAP, "
+        "1-NN statistics, KNN diversity, distance-to-reference, Hotelling T2, "
+        "and SVM classification. Produces visualizations and per-sequence scores.",
+        "batch_ood_analysis",
+        when_to_use="Use after all designs are complete for paper-quality OOD assessment",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "designed_sequences": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of designed DNA sequences",
+            },
+            "reference_set": {
+                "type": "string",
+                "description": "Reference set: 'zebrafish_atac' (default) or path to TSV",
+                "default": "zebrafish_atac",
+            },
+            "output_dir": {
+                "type": "string",
+                "description": "Directory to save results, plots, and report",
+            },
+            "sequence_labels": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Optional labels for each designed sequence",
+            },
+            "k": {
+                "type": "integer",
+                "description": "K-mer size (default: 6)",
+                "default": 6,
+            },
+        },
+        "required": ["designed_sequences"],
+    },
+)
+async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_polygraph_new()
+    # batch_ood_analysis returns a dict with non-serializable objects (AnnData, DataFrame)
+    # Extract only serializable parts
+    result = await asyncio.to_thread(mod.batch_ood_analysis, **args)
+    serializable = {
+        "summary": result.get("summary", {}),
+        "interpretation": result.get("interpretation", ""),
+        "svm_performance": result.get("svm_performance", {}),
+        "one_nn_stats": result.get("one_nn_stats", {}),
+        "distribution_shift": result.get("distribution_shift", {}),
+        "output_dir": result.get("output_dir"),
+    }
+    # Include per-sequence scores as list of dicts
+    per_seq = result.get("per_sequence")
+    if per_seq is not None and hasattr(per_seq, "to_dict"):
+        serializable["per_sequence"] = per_seq.to_dict(orient="records")
+    return {"content": [{"type": "text", "text": json.dumps(serializable, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Placeholder motif tools
 # ---------------------------------------------------------------------------
 
@@ -507,7 +619,7 @@ async def motif_interpret_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_analysis_server():
-    """Create the analysis MCP server with all 12 analysis tools."""
+    """Create the analysis MCP server with all 14 analysis tools."""
     return create_sdk_mcp_server(
         "analysis",
         version="1.0.0",
@@ -522,6 +634,8 @@ def create_analysis_server():
             compare_to_literature_mcp,
             polygraph_score_mcp,
             compare_naturalness_mcp,
+            quick_ood_score_mcp,
+            batch_ood_analysis_mcp,
             motif_scan_mcp,
             motif_interpret_mcp,
         ],

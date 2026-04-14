@@ -1,0 +1,132 @@
+"""
+Reference sequence management for Polygraph OOD analysis.
+
+Handles loading precomputed reference sequence sets and their metadata.
+Reference sets are built by scripts/polygraph/build_reference_set.py.
+"""
+
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+
+
+# Path to data/references/ relative to repo root
+_DATA_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "references"
+
+# Available reference sets and their files
+REFERENCE_SETS: Dict[str, Dict[str, str]] = {
+    "zebrafish_atac": {
+        "description": "4998 sequences from zebrahub ATAC peaks (central 200bp, GRCz11)",
+        "tsv": "zebrafish_atac_reference.tsv",
+        "fasta": "zebrafish_atac_reference.fa",
+        "metadata": "zebrafish_atac_reference_metadata.csv",
+    },
+}
+
+
+def get_reference_dir() -> Path:
+    """Get the reference data directory, checking multiple locations."""
+    if _DATA_DIR.exists():
+        return _DATA_DIR
+
+    # Check if we're in a worktree — look for data/references/ relative to cwd
+    cwd_data = Path.cwd() / "data" / "references"
+    if cwd_data.exists():
+        return cwd_data
+
+    raise FileNotFoundError(
+        f"Reference data directory not found at {_DATA_DIR} or ./data/references/. "
+        "Run scripts/polygraph/build_reference_set.py first."
+    )
+
+
+def load_reference_sequences(
+    reference_set: str = "zebrafish_atac",
+    max_sequences: Optional[int] = None,
+) -> pd.DataFrame:
+    """
+    Load reference sequences as a Polygraph-compatible DataFrame.
+
+    Args:
+        reference_set: Name of reference set (key in REFERENCE_SETS)
+        max_sequences: Optional limit on number of sequences to load
+
+    Returns:
+        DataFrame with columns ['Sequence', 'Group'] where Group='reference'
+    """
+    if reference_set not in REFERENCE_SETS:
+        # Treat as a direct path to TSV
+        tsv_path = Path(reference_set)
+        if not tsv_path.exists():
+            available = ", ".join(REFERENCE_SETS.keys())
+            raise ValueError(
+                f"Unknown reference set: {reference_set}. "
+                f"Available: {available}. Or provide a path to a TSV file."
+            )
+    else:
+        ref_dir = get_reference_dir()
+        tsv_path = ref_dir / REFERENCE_SETS[reference_set]["tsv"]
+
+    if not tsv_path.exists():
+        raise FileNotFoundError(
+            f"Reference file not found: {tsv_path}. "
+            "Run scripts/polygraph/build_reference_set.py first."
+        )
+
+    df = pd.read_csv(tsv_path, sep="\t", header=None, names=["Sequence", "Group"])
+
+    if max_sequences and len(df) > max_sequences:
+        df = df.sample(n=max_sequences, random_state=42).reset_index(drop=True)
+
+    return df
+
+
+def load_reference_metadata(reference_set: str = "zebrafish_atac") -> pd.DataFrame:
+    """Load metadata for a reference set (peak coordinates, etc.)."""
+    if reference_set not in REFERENCE_SETS:
+        raise ValueError(f"Unknown reference set: {reference_set}")
+
+    ref_dir = get_reference_dir()
+    meta_path = ref_dir / REFERENCE_SETS[reference_set]["metadata"]
+
+    if not meta_path.exists():
+        raise FileNotFoundError(f"Metadata not found: {meta_path}")
+
+    return pd.read_csv(meta_path)
+
+
+def make_combined_dataframe(
+    designed_sequences: List[str],
+    reference_set: str = "zebrafish_atac",
+    designed_group: str = "designed",
+    sequence_labels: Optional[List[str]] = None,
+    max_reference: int = 5000,
+) -> pd.DataFrame:
+    """
+    Create a combined DataFrame of designed + reference sequences for Polygraph.
+
+    Args:
+        designed_sequences: List of designed DNA sequences
+        reference_set: Reference set name or path
+        designed_group: Group label for designed sequences
+        sequence_labels: Optional labels for designed sequences (e.g., seed names)
+        max_reference: Max reference sequences to include
+
+    Returns:
+        DataFrame with columns ['Sequence', 'Group'] ready for Polygraph
+    """
+    ref_df = load_reference_sequences(reference_set, max_sequences=max_reference)
+
+    designed_df = pd.DataFrame({
+        "Sequence": designed_sequences,
+        "Group": [designed_group] * len(designed_sequences),
+    })
+
+    # If labels provided, use them as sub-groups
+    if sequence_labels:
+        designed_df["Label"] = sequence_labels
+
+    combined = pd.concat([ref_df, designed_df], ignore_index=True)
+    return combined
