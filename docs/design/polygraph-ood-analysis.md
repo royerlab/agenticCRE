@@ -101,22 +101,72 @@ of ISM: extreme GC bias, repetitive sequences, and loss of natural sequence comp
 - **Not** training a generative model of endogenous sequences
 - **Not** computing a likelihood in the probabilistic sense (except in optional
   HyenaDNA mode, which we are not using by default)
-- **Not** using DanioDecima's training data directly as the reference set — we use
-  ATAC peaks as a biologically-grounded proxy for "natural regulatory sequences"
 
 ## Key Concepts
 
-### Reference Set
+### Reference Sets
 
-The reference set is 4,998 sequences extracted from zebrahub scATAC-seq peaks:
+We provide two reference sets that capture different aspects of "natural" zebrafish
+regulatory DNA:
+
+#### 1. Zebrahub ATAC Peaks (`zebrafish_atac`)
+
+4,998 sequences from zebrahub scATAC-seq peaks:
 - Source: `all_peaks_annotated.csv` (640K peaks, 28 cell types, 6 timepoints)
 - Sampling: stratified by chromosome (25 chroms), 5000 requested, 4998 valid
 - Extraction: central 200bp from each peak (matching ISM design length)
 - Genome: GRCz11 (`/hpc/reference/.../zebrafish_genome_GRCz11/fasta/genome.fa`)
 - Stats: GC = 0.431 +/- 0.065, deterministic (seed=42)
 
-These are **endogenous regulatory elements** — if a designed sequence is close to this
-distribution, it's more likely to function in vivo.
+These are **endogenous regulatory elements defined by chromatin accessibility**.
+
+#### 2. DanioDecima Training TSS Regions (`decima_train`)
+
+18,352 sequences from DanioDecima's training data:
+- Source: `celltypes_chrom_split_v1/data.h5` (31,767 genes total, train split only)
+- Extraction: 200bp at TSS offset (163,840bp into each gene's 524kb window)
+
+This is the **exact genomic position where ISM places designed elements** during
+optimization. These 200bp sequences represent what the model saw at this position
+during training — the native promoter/regulatory sequence of each zebrafish gene.
+
+```
+Gene window (524,288bp):
+|<---- 163,840bp ---->|<- 200bp ->|<---- remaining ---->|
+     upstream context   TSS region   downstream + cargo
+                         ▲
+                         └── extracted for reference set
+```
+
+Stats: GC = 0.434 +/- 0.080 (wider spread than ATAC, reflecting promoter diversity
+across all genes vs accessible peaks only).
+
+#### Important Caveat
+
+The DanioDecima reference is a **proxy** for the model's training distribution, not
+the exact training input. The model actually sees the **full 524kb window** with the
+200bp element embedded in genomic context — not the 200bp in isolation. The model's
+internal representation integrates long-range context (neighboring genes, chromatin
+state signals encoded in sequence) that our 200bp k-mer comparison cannot capture.
+
+However, for k-mer OOD scoring of the designed element, comparing 200bp-to-200bp is
+the right granularity: we are asking "does this 200bp sequence have the compositional
+properties of a natural regulatory element?" rather than "would the model's full 524kb
+context match?"
+
+#### Reference Set Comparison (Apr 2026)
+
+Running per-round OOD trajectory analysis on 8 MHB seeds (100 rounds each) with both
+reference sets revealed:
+
+- **ATAC and DanioDecima references give nearly identical OOD scores** — the two
+  distributions occupy very similar regions in k-mer space
+- **ISM does NOT systematically push sequences out of distribution** — OOD distance
+  deltas across 100 rounds are tiny (< 0.005 out of ~0.096 baseline)
+- **Endogenous seeds start slightly closer** to the reference than random seeds
+  (biologically expected — they are actual genomic sequences)
+- **Either reference set is valid** for OOD scoring; they are interchangeable
+  for practical purposes
 
 ### Embedding Space
 
