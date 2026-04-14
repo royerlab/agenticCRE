@@ -56,6 +56,50 @@ require GPU and are not used in the default CPU-only mode.
 unreliable (overfitting). Trust distance-based metrics (KNN distance, OOD percentile)
 for small batches. SVM becomes meaningful with >= 20 designed sequences.
 
+## Reference Set Size Validation (Saturation Analysis)
+
+We validated that N=5,000 reference sequences is sufficient by running a saturation
+analysis: sampling increasing numbers of ATAC peaks (N=100 to 50,000) and tracking
+how OOD metrics change.
+
+**Query set**: 8 MHB ISM-designed sequences (pIGLET14a, 3 endogenous + 5 random seeds).
+
+### Results
+
+| N | Query KNN dist | Delta | Ref self median | Time |
+|---|---------------|-------|-----------------|------|
+| 100 | 0.0990 | — | 0.0993 | 5s |
+| 500 | 0.0979 | 0.0004 | 0.0976 | 11s |
+| 1,000 | 0.0975 | 0.0004 | 0.0971 | 19s |
+| **5,000** | **0.0966** | **0.0005** | **0.0958** | **194s** |
+| 10,000 | 0.0963 | 0.0003 | 0.0953 | 375s |
+| 50,000 | 0.0955 | 0.0005 | 0.0938 | 1684s |
+
+### Interpretation
+
+**Panel A (Query KNN distance)** — the primary metric. Drops from 0.099 (N=100) to
+0.095 (N=50K), with diminishing returns: the delta between N=5K and N=50K is only
+~0.001 (1% relative change), while compute cost increases 10x.
+
+**Panel B (OOD percentile)** — rises monotonically with N. This is a metric artifact:
+as more reference sequences are added, the internal distribution tightens, so the same
+absolute query distance falls at a higher percentile. This does not indicate inadequate
+coverage — it reflects the reference distribution becoming better-resolved.
+
+**Panels C & D (Internal distribution)** — reference self-distances decrease
+monotonically as N grows, because denser sampling means each reference peak has closer
+neighbors. The IQR (Panel C) narrows slowly, confirming the distribution shape is
+stable even as the location shifts.
+
+### Conclusion
+
+**N=5,000 is sufficient for practical OOD scoring.** Going to 50K buys 1% improvement
+in absolute distance at 10x the compute cost. The reference set's k-mer distribution
+shape stabilizes by N~2,000; beyond that, only the nearest-neighbor resolution improves
+marginally.
+
+To reproduce: `python scripts/polygraph/saturation_analysis.py --query-dir <ISM_DIR> --output-dir <OUT>`
+
 ## Two Analysis Levels
 
 ### 1. Quick Per-Sequence Score (CPU, ~5 seconds)
