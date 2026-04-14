@@ -49,15 +49,43 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, "../../src")
 
 from agenticcre.utils.explore import tile_and_score, tile_sequence, TilingResult
+from agenticcre.sdk.tools.decima_tools import decima_list_celltypes, decima_filter_tasks
 
 # -- Config --
-FASTA_PATH = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/prediction/input_data/tbxta_elavl3_drl_promotors.fasta"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+FASTA_PATH = str(_REPO_ROOT / "prediction" / "input_data" / "tbxta_elavl3_drl_promotors.fasta")
 SEQUENCE_HEADER = "-6.3drl_promotor"
-TARGET_CELLTYPE = "lateral_plate_mesoderm"
 TIMEPOINT = "16hpf"
 WINDOW = 200
 STEP = 50
 N_TOP_TILES = 5
+
+# -- Discover the correct Decima cell type name for LPM --
+# "lateral plate mesoderm" may or may not exist in Decima's task list.
+# Try candidate names and pick the first that matches.
+_CANDIDATES = ["lateral plate mesoderm", "lateral mesoderm",
+               "lateral_plate_mesoderm", "lateral_mesoderm"]
+
+ct_info = decima_list_celltypes(timepoint=TIMEPOINT)
+print(f"{TIMEPOINT}: {ct_info['count']} cell types")
+
+TARGET_CELLTYPE = None
+for name in _CANDIDATES:
+    result = decima_filter_tasks(target_celltype=name, timepoint=TIMEPOINT)
+    if result["target_count"] > 0:
+        TARGET_CELLTYPE = name
+        print(f"Found LPM cell type: {name!r} ({result['target_count']} target tasks)")
+        break
+
+if TARGET_CELLTYPE is None:
+    # Show available cell types containing "lateral" or "mesoderm"
+    matches = [c for c in ct_info["celltypes"]
+               if "lateral" in c.lower() or "mesoderm" in c.lower() or "lpm" in c.lower()]
+    print(f"WARNING: No LPM cell type found. Candidates tried: {_CANDIDATES}")
+    print(f"Cell types containing 'lateral'/'mesoderm': {matches}")
+    print(f"All cell types: {ct_info['celltypes']}")
+    raise ValueError("Could not find LPM cell type in Decima. "
+                     "Update _CANDIDATES list above with the correct name.")
 
 # %% [markdown]
 # ## 1. Load the 6.35 kb Sequence
