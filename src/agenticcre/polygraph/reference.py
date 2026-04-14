@@ -23,6 +23,12 @@ REFERENCE_SETS: Dict[str, Dict[str, str]] = {
         "fasta": "zebrafish_atac_reference.fa",
         "metadata": "zebrafish_atac_reference_metadata.csv",
     },
+    "decima_train": {
+        "description": "18352 TSS-proximal 200bp sequences from DanioDecima training split",
+        "tsv": "decima_train_tss_reference.tsv",
+        "fasta": "decima_train_tss_reference.fa",
+        "metadata": "decima_train_tss_reference_metadata.csv",
+    },
 }
 
 
