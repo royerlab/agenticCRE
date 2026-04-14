@@ -14,11 +14,12 @@ for d in _helpers_dirs:
 
 from pptx_helpers import *
 
-# Figure base paths
-SWEEP = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/pareto-sweep-midbrain_hindbrain_boundary/figures"
-LANDSCAPE = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/pareto-landscape"
-PARETO_ANALYSIS = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/pareto-analysis"
-ALPHAGEN = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/alphagen-decima-predict"
+# Figure base paths — resolve relative to repo root
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+SWEEP = f"{_REPO_ROOT}/results/pareto-sweep-midbrain_hindbrain_boundary/figures"
+LANDSCAPE = f"{_REPO_ROOT}/results/pareto-landscape"
+PARETO_ANALYSIS = f"{_REPO_ROOT}/results/pareto-analysis"
+ALPHAGEN = f"{_REPO_ROOT}/results/alphagen-decima-predict"
 
 
 def fig(base, name):

@@ -33,16 +33,21 @@ import torch
 # Configuration
 # ---------------------------------------------------------------------------
 
-ALPHAGEN_CSV = (
+ALPHAGEN_CSV = os.environ.get(
+    "ALPHAGEN_CSV",
     "/hpc/projects/data.science/yangjoon.kim/github_repos/alphagenome-zebrafish/"
-    ".claude/worktrees/cre-design/outputs/pareto_mhb/all_sequences.csv"
+    ".claude/worktrees/cre-design/outputs/pareto_mhb/all_sequences.csv",
 )
 
-MODEL_DIR = (
+MODEL_DIR = os.environ.get(
+    "AGENTICCRE_DECIMA_CHECKPOINT",
     "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
-    "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+    "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
 )
-DATA_DIR = "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1"
+DATA_DIR = os.environ.get(
+    "DECIMA_DATA_DIR",
+    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1",
+)
 
 # Default insertion site: chr4 MHB locus
 CHROM = "4"

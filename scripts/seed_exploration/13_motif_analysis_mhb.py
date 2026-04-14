@@ -25,8 +25,7 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 
 # MHB seed exploration results (combined round 1 + round 2)
-# Use absolute paths since results live in the main repo, not the worktree
-_MAIN_REPO = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+_MAIN_REPO = str(Path(__file__).resolve().parents[2])
 MHB_RESULTS = [
     f"{_MAIN_REPO}/results/seed-exploration-mhb",
     f"{_MAIN_REPO}/results/seed-exploration-midbrain_hindbrain_boundary-extended-seeds",
