@@ -1,8 +1,8 @@
 """
 MCP server for analysis tools.
 
-Wraps motif scanning, de novo discovery, motif validation, sequence
-naturalness scoring, and placeholder motif tools as MCP tools.
+Wraps motif scanning, de novo discovery, motif validation, and sequence
+naturalness scoring as MCP tools.
 
 Tools (12):
 - jaspar_scan: Scan for known TF binding motifs
@@ -15,8 +15,8 @@ Tools (12):
 - compare_to_literature: Compare TF list to published markers
 - polygraph_score: Score sequence naturalness
 - compare_naturalness: Compare naturalness of two sets
-- motif_scan: [Placeholder] Motif scanning
-- motif_interpret: [Placeholder] Motif interpretation
+- quick_ood_score: Quick OOD scoring
+- batch_ood_analysis: Batch OOD analysis
 """
 
 import asyncio
@@ -537,81 +537,9 @@ async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Placeholder motif tools
+# Note: motif_scan and motif_interpret placeholders removed (Apr 2026).
+# For standalone motif scanning, use scripts/motif_scan/motif_scanner.py
 # ---------------------------------------------------------------------------
-
-@tool(
-    "motif_scan",
-    enrich_description(
-        "[Placeholder] Scan a DNA sequence for TF binding motifs. "
-        "Not yet fully implemented — use jaspar_scan instead",
-        "motif_scan",
-        risk_tier="LOW",
-    ),
-    {
-        "type": "object",
-        "properties": {
-            "sequence": {
-                "type": "string",
-                "description": "DNA sequence to scan",
-            },
-            "motif_db": {
-                "type": "string",
-                "description": "Motif database (default: JASPAR2024_CORE_vertebrates)",
-                "default": "JASPAR2024_CORE_vertebrates",
-            },
-            "pval_threshold": {
-                "type": "number",
-                "description": "P-value threshold (default: 0.0001)",
-                "default": 0.0001,
-            },
-            "top_n": {
-                "type": "integer",
-                "description": "Max hits to return (default: 20)",
-                "default": 20,
-            },
-        },
-        "required": ["sequence"],
-    },
-)
-async def motif_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    mod = _get_motif()
-    result = await asyncio.to_thread(mod.motif_scan, **args)
-    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
-
-
-@tool(
-    "motif_interpret",
-    enrich_description(
-        "[Placeholder] Interpret a designed sequence by identifying TF binding "
-        "sites and cross-referencing with known regulators. Not yet fully implemented",
-        "motif_interpret",
-        risk_tier="LOW",
-    ),
-    {
-        "type": "object",
-        "properties": {
-            "sequence": {
-                "type": "string",
-                "description": "DNA sequence to interpret",
-            },
-            "target_celltype": {
-                "type": "string",
-                "description": "Target cell type for context",
-            },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
-        },
-        "required": ["sequence", "target_celltype"],
-    },
-)
-async def motif_interpret_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    mod = _get_motif()
-    result = await asyncio.to_thread(mod.motif_interpret, **args)
-    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
 # ---------------------------------------------------------------------------
@@ -619,7 +547,7 @@ async def motif_interpret_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_analysis_server():
-    """Create the analysis MCP server with all 14 analysis tools."""
+    """Create the analysis MCP server with all 12 analysis tools."""
     return create_sdk_mcp_server(
         "analysis",
         version="1.0.0",
@@ -636,7 +564,5 @@ def create_analysis_server():
             compare_naturalness_mcp,
             quick_ood_score_mcp,
             batch_ood_analysis_mcp,
-            motif_scan_mcp,
-            motif_interpret_mcp,
         ],
     )

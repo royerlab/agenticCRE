@@ -1,4 +1,4 @@
-PACKAGE_NAME := some_package
+PACKAGE_NAME := agenticcre
 
 .PHONY: setup-develop
 setup-develop:
@@ -11,7 +11,7 @@ uninstall:
 
 .PHONY: lint
 lint:
-	flake8 . --count --statistics --exit-zero
+	flake8 src/agenticcre/ tests/ --count --statistics --max-line-length 120
 	black --check .
 	python -m pylint $(PACKAGE_NAME)
 

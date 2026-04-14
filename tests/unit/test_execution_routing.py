@@ -73,7 +73,7 @@ class TestToolClassification:
         assert "decima_list_celltypes" in LOCAL_ONLY_TOOLS
         assert "decima_filter_tasks" in LOCAL_ONLY_TOOLS
         assert "jaspar_scan" in LOCAL_ONLY_TOOLS
-        assert "motif_scan" in LOCAL_ONLY_TOOLS
+        assert "atlas_search" in LOCAL_ONLY_TOOLS
 
     @pytest.mark.unit
     def test_no_overlap_between_slurm_and_local(self):

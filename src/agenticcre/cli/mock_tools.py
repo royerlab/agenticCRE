@@ -147,7 +147,7 @@ MOCK_RESPONSES: Dict[str, Dict[str, Any]] = {
         "n_markers": 3
     },
 
-    "promoter_extract": {
+    "extract_promoters": {
         "sequence": None,  # Will be generated
         "gene": "pax6a",
         "chromosome": "chr7",
@@ -224,7 +224,7 @@ def get_mock_response(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, A
         threshold = tool_input.get("threshold", 0.8)
         response["threshold"] = threshold
 
-    elif tool_name == "promoter_extract":
+    elif tool_name == "extract_promoters":
         gene = tool_input.get("gene_name", "pax6a")
         length = tool_input.get("length", 2048)
         response["gene"] = gene

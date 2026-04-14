@@ -119,8 +119,8 @@ class CLIOrchestrator:
         "jaspar_scan": "motif|jaspar|tfbs",
         "polygraph_score": "natural|polygraph",
         "motif_validate": "valid",
-        "atlas_query": "atlas|expression",
-        "atac_score": "atac|chromatin|access",
+        "atlas_search": "atlas|expression",
+        "atac_peaks_near_tss": "atac|chromatin|access",
     }
 
     def __init__(
