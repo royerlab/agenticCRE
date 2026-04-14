@@ -14,6 +14,96 @@ It complements two existing QC metrics:
 - **Predicted activity**: absolute expression in target cell type
 - **OOD distance** (this module): similarity to natural regulatory elements
 
+## Conceptual Overview: Why OOD Scoring Matters
+
+### The Problem
+
+ISM optimization maximizes a model's predicted specificity (log-gap). But the model
+(DanioDecima) was trained on genomic windows — natural DNA. If ISM pushes a sequence
+into a region of sequence space that has no natural counterpart, the model's prediction
+becomes **extrapolation, not interpolation**. The designed sequence might score well
+on the model but fail in vivo because the model has never seen anything like it.
+
+This is the same logic as **applicability domain** in cheminformatics: don't trust
+a drug-property model's prediction for a molecule that looks nothing like its training
+data.
+
+### How Polygraph Works
+
+Polygraph does **not** learn a representation in the deep learning sense — there is
+no training step. Instead, it:
+
+1. **Computes a fixed embedding** for each sequence (designed or endogenous) using:
+   - **k-mer frequencies** (default, CPU): count all 6-mers to get a 4,096-dim vector.
+     Captures compositional properties — GC bias, dinucleotide patterns, short motifs.
+   - **Nucleotide Transformer** (GPU, optional): a pre-trained DNA foundation model
+     producing richer embeddings that capture longer-range sequence grammar.
+   - **HyenaDNA log-likelihood** (GPU, optional): directly scores how "natural" a
+     sequence looks to a DNA language model.
+
+2. **Places all sequences in the same embedding space** — both the 5,000 endogenous
+   ATAC peak sequences and the N designed sequences get the same transformation.
+
+3. **Compares distributions** using statistical tools: distance-to-nearest-reference,
+   KNN density, SVM classifiers, Hotelling T2 test.
+
+### The Chain of Reasoning
+
+```
+  ISM optimizes sequence          DanioDecima predicts
+  for specificity (log-gap)  -->  high target expression  -->  Good score!
+                                                                  |
+                                                           But is it trustworthy?
+                                                                  |
+                                                                  v
+                                                          Polygraph measures:
+                                                          how far is this sequence
+                                                          from natural regulatory
+                                                          elements?
+                                                                  |
+                                                         ┌────────┴────────┐
+                                                         v                 v
+                                                      CLOSE              FAR
+                                                   (in-dist)          (out-of-dist)
+                                                       |                  |
+                                                  Prediction is      Prediction is
+                                                  interpolation      extrapolation
+                                                       |                  |
+                                                  Likely reliable    May fail in vivo
+```
+
+### Embedding Space Intuition
+
+```
+   Endogenous regulatory          Designed CRE
+   sequences (ATAC peaks)         sequences (ISM-optimized)
+           |                              |
+           v                              v
+      k-mer embedding                k-mer embedding
+           |                              |
+           v                              v
+   ┌──────────────────────────────────────────────┐
+   |          Shared embedding space               |
+   |                                               |
+   |    o o o o o o          * *                   |   * close to o = in-distribution
+   |     o o o o o        * *                      |     (model predictions reliable)
+   |    o o o o o o                                |
+   |     o o o o o                  X              |   X far from o = out-of-distribution
+   |    o o o o o o                                |     (model predictions unreliable)
+   └──────────────────────────────────────────────┘
+```
+
+The k-mer approach is simple but effective — it catches the most common failure modes
+of ISM: extreme GC bias, repetitive sequences, and loss of natural sequence complexity.
+
+### What We Are NOT Doing
+
+- **Not** training a generative model of endogenous sequences
+- **Not** computing a likelihood in the probabilistic sense (except in optional
+  HyenaDNA mode, which we are not using by default)
+- **Not** using DanioDecima's training data directly as the reference set — we use
+  ATAC peaks as a biologically-grounded proxy for "natural regulatory sequences"
+
 ## Key Concepts
 
 ### Reference Set
