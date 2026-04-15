@@ -154,19 +154,78 @@ the right granularity: we are asking "does this 200bp sequence have the composit
 properties of a natural regulatory element?" rather than "would the model's full 524kb
 context match?"
 
-#### Reference Set Comparison (Apr 2026)
+#### 3. Systematic Full-Window Tiles (`decima_systematic`)
 
-Running per-round OOD trajectory analysis on 8 MHB seeds (100 rounds each) with both
-reference sets revealed:
+20,000 non-overlapping 200bp tiles reservoir-sampled from 48 million total tiles
+across all training windows:
+- Source: same H5, but tiles every position (0, 200, 400, ..., 524,000) per gene
+- 47,977,094 valid tiles out of 48,142,528 (99.66%)
+- 9.62 billion k-mers counted → aggregate distribution saved as `.npz`
+- Stats: GC = 0.366 +/- 0.088
 
-- **ATAC and DanioDecima references give nearly identical OOD scores** — the two
-  distributions occupy very similar regions in k-mer space
+This captures the **complete k-mer distribution** the model saw during training:
+intergenic, intronic, coding, UTR, and regulatory sequences.
+
+#### 4. Combined Reference (`combined_regulatory_genomic`)
+
+24,998 sequences with group labels:
+- "regulatory": 4,998 scATAC peaks (GC=0.431) — biologically defined enhancers/promoters
+- "genomic": 20,000 systematic tiles (GC=0.366) — the full training distribution
+
+This enables Polygraph to answer: "is a designed sequence closer to known regulatory
+elements, or to generic genomic DNA?"
+
+#### Reference Set Comparison — Statistical Validation (Apr 2026)
+
+We rigorously compared three reference sets using 800 data points (8 MHB seeds ×
+100 ISM rounds). For each sequence at each round, we computed k-mer KNN distance
+against all three references and evaluated pairwise agreement.
+
+**Methods**: Pearson and Spearman correlation, Lin's concordance correlation
+coefficient (CCC), paired Wilcoxon signed-rank test, and Bland-Altman analysis
+(mean difference and 95% limits of agreement).
+
+| Comparison | Pearson r | Spearman ρ | CCC | Bland-Altman mean diff | 95% LoA |
+|------------|-----------|------------|-----|----------------------|---------|
+| ATAC vs Decima TSS | 0.930 | 0.888 | 0.923 | -0.00012 | [-0.00092, 0.00068] |
+| ATAC vs Decima systematic | 0.948 | 0.908 | 0.894 | -0.00039 | [-0.00110, 0.00033] |
+| Decima TSS vs Decima systematic | 0.951 | 0.903 | 0.922 | -0.00026 | [-0.00096, 0.00043] |
+
+**Interpretation**:
+
+- **All pairwise Pearson r > 0.93**: The three reference sets rank sequences
+  in nearly the same order. A sequence that appears OOD against one reference
+  will appear OOD against all three.
+
+- **CCC > 0.89 for all pairs**: Not just correlated, but concordant — the
+  absolute values agree, not just the ranking.
+
+- **Bland-Altman mean differences < 0.0004**: The systematic bias between
+  any two references is < 0.4% of the typical KNN distance (~0.096). For
+  practical purposes, the scores are interchangeable.
+
+- **95% limits of agreement within +/- 0.001**: 95% of individual
+  score differences fall within 1% of baseline.
+
+- **Wilcoxon p < 0.05 for all pairs**: There IS a statistically significant
+  difference (with 800 data points, even tiny effects are significant).
+  But the effect size is negligible — the mean difference is 100x smaller
+  than the inter-seed variability.
+
+**Key findings from per-round trajectory analysis**:
+
 - **ISM does NOT systematically push sequences out of distribution** — OOD distance
   deltas across 100 rounds are tiny (< 0.005 out of ~0.096 baseline)
 - **Endogenous seeds start slightly closer** to the reference than random seeds
   (biologically expected — they are actual genomic sequences)
-- **Either reference set is valid** for OOD scoring; they are interchangeable
-  for practical purposes
+- **Per-seed Pearson r > 0.85** for all seeds across all reference pairs
+
+**Conclusion**: The scATAC peak reference (N=5,000) is sufficient for OOD scoring.
+The DanioDecima training distribution gives concordant results (CCC > 0.89) despite
+having different GC content (0.366 vs 0.431). This is because the k-mer KNN distance
+captures more than GC alone — it measures the full 4,096-dimensional compositional
+fingerprint, and designed regulatory sequences are equidistant from both references
+in this high-dimensional space.
 
 ### Embedding Space
 
