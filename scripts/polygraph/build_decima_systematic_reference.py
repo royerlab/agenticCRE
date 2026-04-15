@@ -6,11 +6,10 @@ Computes:
 1. Aggregate k-mer frequency distribution across ALL ~48M tiles (the true
    training distribution) — saved as a single vector for comparison.
 2. A stratified subsample of ~20K tiles for Polygraph compatibility
-   (uniformly sampled across genes and positions).
+   (uniformly sampled across genes and positions via reservoir sampling).
 3. Per-tile metadata: gene, position, GC content.
 
-This is the rigorous version of build_decima_fullwindow_reference.py —
-systematic tiling instead of random sampling.
+Optimized: computes k-mers per entire 524kb window (vectorized), not per tile.
 
 Usage:
     python build_decima_systematic_reference.py --output-dir data/references/
@@ -18,6 +17,8 @@ Usage:
 """
 
 import argparse
+import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -33,26 +34,35 @@ K = 6
 N_KMERS = 4 ** K  # 4096
 
 
-def sequence_to_kmer_counts(seq_ints: np.ndarray, k: int = 6) -> np.ndarray:
-    """Convert integer-encoded sequence to k-mer count vector (no Python loop)."""
+def whole_sequence_kmer_counts(seq_ints: np.ndarray, k: int = 6) -> np.ndarray:
+    """
+    Count all k-mers in a full sequence using vectorized rolling hash.
+    Marks k-mers containing N (value 4) as invalid.
+    Returns count vector of length 4^k.
+    """
     n = len(seq_ints)
+    n_kmers = 4 ** k
+    counts = np.zeros(n_kmers, dtype=np.float64)
+
     if n < k:
-        return np.zeros(4 ** k, dtype=np.float64)
+        return counts
 
-    # Compute k-mer indices using rolling hash
-    powers = 4 ** np.arange(k - 1, -1, -1)
-    # Build all k-mer windows
-    indices = np.array([
-        np.dot(seq_ints[i:i + k], powers) for i in range(n - k + 1)
-    ])
+    # Rolling hash via convolution with powers of 4
+    powers = (4 ** np.arange(k - 1, -1, -1)).astype(np.int64)
 
-    # Filter out k-mers containing N (value 4 would produce indices > 4^k)
-    valid = indices < (4 ** k)
-    indices = indices[valid]
+    # Sliding window view — zero-copy
+    windows = np.lib.stride_tricks.sliding_window_view(seq_ints.astype(np.int64), k)
+    indices = windows @ powers  # shape: (n - k + 1,)
 
-    counts = np.zeros(4 ** k, dtype=np.float64)
-    if len(indices) > 0:
-        np.add.at(counts, indices, 1)
+    # Mask positions where any base in the k-mer is N (4)
+    has_n = np.lib.stride_tricks.sliding_window_view((seq_ints == 4).astype(np.int8), k)
+    valid_mask = has_n.sum(axis=1) == 0
+
+    valid_indices = indices[valid_mask]
+    # Extra safety: filter any out-of-range indices
+    valid_indices = valid_indices[(valid_indices >= 0) & (valid_indices < n_kmers)]
+
+    np.add.at(counts, valid_indices, 1)
     return counts
 
 
@@ -72,7 +82,7 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.RandomState(args.seed)
 
-    print(f"Loading DanioDecima data from {args.h5}")
+    print(f"Loading DanioDecima data from {args.h5}", flush=True)
     with h5py.File(args.h5, "r") as f:
         genes = f["genes"][:]
         padded_seq_len = int(f["padded_seq_len"][()])
@@ -87,12 +97,16 @@ def main():
 
         n_tiles_per_gene = seq_len // TILE_LEN  # 2621
         n_total_tiles = len(indices) * n_tiles_per_gene
-        print(f"Genes: {len(indices)} ({args.split} split)")
-        print(f"Tiles per gene: {n_tiles_per_gene} (non-overlapping {TILE_LEN}bp)")
-        print(f"Total tiles: {n_total_tiles:,}")
+        print(f"Genes: {len(indices)} ({args.split} split)", flush=True)
+        print(f"Tiles per gene: {n_tiles_per_gene} (non-overlapping {TILE_LEN}bp)", flush=True)
+        print(f"Total tiles: {n_total_tiles:,}", flush=True)
 
-        # --- Phase 1: Aggregate k-mer distribution across ALL tiles ---
-        print(f"\nPhase 1: Computing aggregate {K}-mer distribution across all {n_total_tiles:,} tiles...")
+        # =====================================================================
+        # Phase 1: Aggregate k-mer distribution
+        # Strategy: compute k-mers for entire 524kb window at once (fast),
+        # then do per-tile N detection and GC only for bookkeeping.
+        # =====================================================================
+        print(f"\nPhase 1: Aggregate {K}-mer distribution...", flush=True)
 
         aggregate_kmer = np.zeros(N_KMERS, dtype=np.float64)
         tile_gc_sum = 0.0
@@ -100,61 +114,79 @@ def main():
         n_valid_tiles = 0
         n_tiles_with_n = 0
 
-        # For subsample: collect (gene_idx, tile_idx) pairs for valid tiles
-        # We'll reservoir-sample to get exactly n_subsample
-        reservoir = []  # list of (gene_idx, tile_start_in_padded, gene_name)
+        # Reservoir for subsample
+        reservoir = []  # (gene_idx, tile_offset_in_window, gene_name)
         reservoir_size = args.n_subsample
+        total_valid_seen = 0
+
+        t0 = time.time()
 
         for gene_count, gene_idx in enumerate(indices):
-            if gene_count % 2000 == 0:
-                print(f"  Gene {gene_count}/{len(indices)}... "
-                      f"(valid tiles: {n_valid_tiles:,}, skipped N: {n_tiles_with_n:,})")
+            if gene_count % 500 == 0:
+                elapsed = time.time() - t0
+                rate = gene_count / elapsed if elapsed > 0 else 0
+                eta = (len(indices) - gene_count) / rate if rate > 0 else 0
+                print(f"  Gene {gene_count}/{len(indices)} "
+                      f"(valid: {n_valid_tiles:,}, N: {n_tiles_with_n:,}, "
+                      f"{rate:.1f} genes/s, ETA: {eta/60:.1f}min)", flush=True)
 
-            # Load full sequence for this gene
-            seq_ints = f["sequences"][gene_idx, :]
+            # Load full sequence
+            full_seq = f["sequences"][gene_idx, :]
+            unpadded = full_seq[pad : pad + seq_len]
+            gene_name = genes[gene_idx][0].decode()
 
-            for tile_idx in range(n_tiles_per_gene):
-                tile_start = pad + tile_idx * TILE_LEN
-                tile_seq = seq_ints[tile_start : tile_start + TILE_LEN]
+            # K-mer counts for the entire window (vectorized, ~0.1s per gene)
+            gene_kmer = whole_sequence_kmer_counts(unpadded, k=K)
+            aggregate_kmer += gene_kmer
 
-                # Skip tiles with N
-                if 4 in tile_seq:
-                    n_tiles_with_n += 1
-                    continue
+            # Per-tile: detect N, compute GC, reservoir sample
+            # Reshape into tiles for vectorized operations
+            n_usable = n_tiles_per_gene * TILE_LEN
+            tiled = unpadded[:n_usable].reshape(n_tiles_per_gene, TILE_LEN)
 
-                # K-mer counts for this tile
-                tile_kmer = sequence_to_kmer_counts(tile_seq, k=K)
-                aggregate_kmer += tile_kmer
+            # N detection per tile (vectorized)
+            has_n_per_tile = np.any(tiled == 4, axis=1)
+            n_n_this_gene = int(has_n_per_tile.sum())
+            n_tiles_with_n += n_n_this_gene
+            valid_mask = ~has_n_per_tile
+            n_valid_this_gene = int(valid_mask.sum())
+            n_valid_tiles += n_valid_this_gene
 
-                # GC content
-                gc = (np.sum(tile_seq == 2) + np.sum(tile_seq == 1)) / TILE_LEN  # G=2, C=1
-                tile_gc_sum += gc
-                tile_gc_sq_sum += gc * gc
-                n_valid_tiles += 1
+            # GC per tile (vectorized)
+            if n_valid_this_gene > 0:
+                valid_tiles = tiled[valid_mask]
+                gc_per_tile = (np.sum(valid_tiles == 1, axis=1) + np.sum(valid_tiles == 2, axis=1)) / TILE_LEN
+                tile_gc_sum += gc_per_tile.sum()
+                tile_gc_sq_sum += (gc_per_tile ** 2).sum()
 
-                # Reservoir sampling for subsample
-                gene_name = genes[gene_idx][0].decode()
-                if len(reservoir) < reservoir_size:
-                    reservoir.append((gene_idx, tile_start, gene_name, tile_idx * TILE_LEN))
-                else:
-                    j = rng.randint(0, n_valid_tiles)
-                    if j < reservoir_size:
-                        reservoir[j] = (gene_idx, tile_start, gene_name, tile_idx * TILE_LEN)
+                # Reservoir sampling
+                valid_indices_in_gene = np.where(valid_mask)[0]
+                for local_idx in valid_indices_in_gene:
+                    total_valid_seen += 1
+                    tile_offset = int(local_idx) * TILE_LEN
+                    if len(reservoir) < reservoir_size:
+                        reservoir.append((gene_idx, tile_offset, gene_name))
+                    else:
+                        j = rng.randint(0, total_valid_seen)
+                        if j < reservoir_size:
+                            reservoir[j] = (gene_idx, tile_offset, gene_name)
 
-        print(f"\nPhase 1 complete:")
-        print(f"  Valid tiles: {n_valid_tiles:,} / {n_total_tiles:,}")
-        print(f"  Tiles with N: {n_tiles_with_n:,}")
+        elapsed = time.time() - t0
+        print(f"\nPhase 1 complete ({elapsed:.1f}s):", flush=True)
+        print(f"  Valid tiles: {n_valid_tiles:,} / {n_total_tiles:,}", flush=True)
+        print(f"  Tiles with N: {n_tiles_with_n:,}", flush=True)
 
-        # Normalize aggregate to frequency
+        # Normalize
         total_kmers = aggregate_kmer.sum()
         aggregate_kmer_freq = aggregate_kmer / total_kmers if total_kmers > 0 else aggregate_kmer
 
-        gc_mean = tile_gc_sum / n_valid_tiles
-        gc_std = np.sqrt(tile_gc_sq_sum / n_valid_tiles - gc_mean ** 2)
-        print(f"  GC content: {gc_mean:.4f} +/- {gc_std:.4f}")
-        print(f"  Total k-mers counted: {total_kmers:,.0f}")
+        gc_mean = tile_gc_sum / n_valid_tiles if n_valid_tiles > 0 else 0
+        gc_var = tile_gc_sq_sum / n_valid_tiles - gc_mean ** 2 if n_valid_tiles > 0 else 0
+        gc_std = np.sqrt(max(gc_var, 0))
+        print(f"  GC content: {gc_mean:.4f} +/- {gc_std:.4f}", flush=True)
+        print(f"  Total k-mers counted: {total_kmers:,.0f}", flush=True)
 
-        # --- Save aggregate k-mer distribution ---
+        # Save aggregate
         agg_path = output_dir / "decima_systematic_aggregate_kmer.npz"
         np.savez(
             agg_path,
@@ -167,14 +199,17 @@ def main():
             k=K,
             tile_len=TILE_LEN,
         )
-        print(f"\nSaved aggregate k-mer distribution: {agg_path}")
+        print(f"\nSaved aggregate: {agg_path}", flush=True)
 
-        # --- Phase 2: Extract subsample sequences ---
-        print(f"\nPhase 2: Extracting {len(reservoir)} subsample sequences...")
+        # =====================================================================
+        # Phase 2: Extract subsample sequences
+        # =====================================================================
+        print(f"\nPhase 2: Extracting {len(reservoir)} subsample sequences...", flush=True)
 
         subsample_seqs = []
         subsample_meta = []
-        for gene_idx, tile_start, gene_name, pos_in_window in reservoir:
+        for gene_idx, tile_offset, gene_name in reservoir:
+            tile_start = pad + tile_offset
             tile_seq = f["sequences"][gene_idx, tile_start : tile_start + TILE_LEN]
             if 4 in tile_seq:
                 continue
@@ -183,48 +218,41 @@ def main():
             subsample_seqs.append(seq_str)
             subsample_meta.append({
                 "gene_name": gene_name,
-                "position_in_window": pos_in_window,
+                "position_in_window": tile_offset,
                 "gc_content": gc,
             })
 
-    print(f"Subsample: {len(subsample_seqs)} sequences")
+    print(f"Subsample: {len(subsample_seqs)} sequences", flush=True)
 
     sub_gc = np.array([m["gc_content"] for m in subsample_meta])
-    print(f"Subsample GC: {sub_gc.mean():.4f} +/- {sub_gc.std():.4f}")
+    print(f"Subsample GC: {sub_gc.mean():.4f} +/- {sub_gc.std():.4f}", flush=True)
 
-    # Save subsample as Polygraph-format TSV
+    # Save
     suffix = f"systematic_{args.split}_{len(subsample_seqs) // 1000}k"
 
     tsv_path = output_dir / f"decima_{suffix}_reference.tsv"
     with open(tsv_path, "w") as fout:
         for seq in subsample_seqs:
             fout.write(f"{seq}\treference\n")
-    print(f"\nSaved TSV: {tsv_path}")
+    print(f"\nSaved TSV: {tsv_path}", flush=True)
 
     fasta_path = output_dir / f"decima_{suffix}_reference.fa"
     with open(fasta_path, "w") as fout:
         for i, (seq, meta) in enumerate(zip(subsample_seqs, subsample_meta)):
             fout.write(f">{meta['gene_name']}_pos{meta['position_in_window']}\n{seq}\n")
-    print(f"Saved FASTA: {fasta_path}")
+    print(f"Saved FASTA: {fasta_path}", flush=True)
 
     meta_df = pd.DataFrame(subsample_meta)
     meta_path = output_dir / f"decima_{suffix}_reference_metadata.csv"
     meta_df.to_csv(meta_path, index=False)
-    print(f"Saved metadata: {meta_path}")
+    print(f"Saved metadata: {meta_path}", flush=True)
 
-    # --- Summary ---
-    print(f"\n{'='*60}")
-    print(f"SUMMARY")
-    print(f"{'='*60}")
-    print(f"Aggregate distribution: {n_valid_tiles:,} tiles, {total_kmers:,.0f} k-mers")
-    print(f"Aggregate GC: {gc_mean:.4f} +/- {gc_std:.4f}")
-    print(f"Subsample: {len(subsample_seqs)} tiles (reservoir-sampled)")
-    print(f"Subsample GC: {sub_gc.mean():.4f} +/- {sub_gc.std():.4f}")
-    print(f"\nFiles:")
-    print(f"  Aggregate: {agg_path}")
-    print(f"  Subsample TSV: {tsv_path}")
-    print(f"  Subsample FASTA: {fasta_path}")
-    print(f"  Subsample metadata: {meta_path}")
+    print(f"\n{'='*60}", flush=True)
+    print(f"SUMMARY", flush=True)
+    print(f"{'='*60}", flush=True)
+    print(f"Aggregate: {n_valid_tiles:,} tiles, {total_kmers:,.0f} k-mers, GC={gc_mean:.4f}+/-{gc_std:.4f}")
+    print(f"Subsample: {len(subsample_seqs)} tiles, GC={sub_gc.mean():.4f}+/-{sub_gc.std():.4f}")
+    print(f"Time: {elapsed:.1f}s ({elapsed/60:.1f}min)")
 
 
 if __name__ == "__main__":

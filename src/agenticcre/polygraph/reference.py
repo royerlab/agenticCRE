@@ -35,6 +35,12 @@ REFERENCE_SETS: Dict[str, Dict[str, str]] = {
         "fasta": "decima_fullwindow_train_20k_reference.fa",
         "metadata": "decima_fullwindow_train_20k_reference_metadata.csv",
     },
+    "decima_systematic": {
+        "description": "20000 systematic non-overlapping 200bp tiles from 524kb training windows (reservoir-sampled from 48M tiles, GC=0.366)",
+        "tsv": "decima_systematic_train_20k_reference.tsv",
+        "fasta": "decima_systematic_train_20k_reference.fa",
+        "metadata": "decima_systematic_train_20k_reference_metadata.csv",
+    },
 }
 
 
