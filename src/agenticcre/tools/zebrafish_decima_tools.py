@@ -174,6 +174,9 @@ class ZebrafishDecimaTools:
 
             # Create task dataframe
             self.task_df = pd.DataFrame(self.data_params['tasks'])
+            # Strip whitespace from string columns (DanioCell stage.group has leading spaces)
+            for col in self.task_df.select_dtypes(include='object').columns:
+                self.task_df[col] = self.task_df[col].str.strip()
 
             print(f"✓ Loaded zebrafish Decima model")
             print(f"  Checkpoint: {checkpoint_path}")
@@ -353,24 +356,29 @@ class ZebrafishDecimaTools:
         """
         self._load_model()
 
-        # Support both V1 (cell_type) and V2 (zebrafish_anatomy_ontology_class_fine) column names
+        # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
         if 'zebrafish_anatomy_ontology_class_fine' in self.task_df.columns:
             celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+        elif 'identity.super' in self.task_df.columns:
+            celltype_col = 'identity.super'
         elif 'cell_type' in self.task_df.columns:
             celltype_col = 'cell_type'
         else:
             raise ValueError(f"No cell type column found. Available: {list(self.task_df.columns)}")
 
+        # Support both 'timepoint' (Zebrahub) and 'stage.group' (DanioCell) column names
+        timepoint_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+
         # Filter for target
         target_mask = (
             (self.task_df[celltype_col] == target_celltype) &
-            (self.task_df['timepoint'] == timepoint)
+            (self.task_df[timepoint_col] == timepoint)
         )
 
         # Filter for background (all other celltypes at same timepoint)
         background_mask = (
             (self.task_df[celltype_col] != target_celltype) &
-            (self.task_df['timepoint'] == timepoint)
+            (self.task_df[timepoint_col] == timepoint)
         )
 
         target_tasks = self.task_df[target_mask]
