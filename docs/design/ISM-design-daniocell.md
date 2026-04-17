@@ -113,6 +113,102 @@ objective:  log(target + ε) - log(mean(background) + ε)
 
 ---
 
+## Results
+
+### MHB Seed Exploration (DanioCell, 14-21 hpf) — Final
+
+| Seed | Log-gap | Target | Background | Rounds |
+|------|---------|--------|------------|--------|
+| endo sox19a | **1.447** | 1.453 | 0.265 | 99 |
+| random seed=123 | 1.376 | 2.061 | 0.446 | 100 |
+| random seed=0 | 1.364 | 1.576 | 0.328 | 100 |
+| endo mbd3b | 1.357 | 1.662 | 0.354 | 100 |
+| endo si:ch211 | 1.338 | 1.467 | 0.311 | 87 |
+| random seed=42 | 1.314 | 1.645 | 0.369 | 100 |
+| random seed=1 | 1.247 | 1.222 | 0.280 | 100 |
+| random seed=999 | 0.920 | 0.815 | 0.264 | 91 |
+
+**Median log-gap: 1.348** — matches Zebrahub DanioDecima baseline (~1.3).
+
+### MHB Temporal (seed=42 across developmental stages) — Final
+
+| Timepoint | Log-gap | Target | Background | BG cell types |
+|-----------|---------|--------|------------|---------------|
+| 14-21 hpf | 1.314 | 1.645 | 0.369 | 73 |
+| 24-34 hpf | 1.674 | 2.035 | 0.301 | 90 |
+| **48-58 hpf** | **2.201** | **3.621** | 0.312 | 106 |
+| 72-82 hpf | 1.795 | 2.813 | 0.384 | 110 |
+
+Later timepoints achieve much higher specificity — 48-58 hpf reached 2.2 log_gap (near auto-design V8 record of 2.184).
+
+---
+
+## Motif Enrichment Analysis
+
+### MHB Seed Exploration — Enriched TFs
+
+Motif scan on 8 ISM-designed MHB sequences vs 10× dinucleotide-shuffled background (JASPAR 2024 consensus, FIMO p<0.001):
+
+| Motif | TF Family | Fold Enrichment | FDR | Designed | Background |
+|-------|-----------|-----------------|-----|----------|------------|
+| **SOX_SRY** | Sox | **3.0×** | 0.038 | 8/8 | 27/80 |
+| **ZBED_ZBTB** | BED ZF | **20.0×** | 0.038 | 4/8 | 2/80 |
+| ZNF816 | C2H2 ZF | 3.3× | 0.070 | 7/8 | 21/80 |
+
+SOX motifs are significantly enriched in all 8/8 designed MHB sequences — consistent with known MHB biology (Sox family TFs are key regulators of MHB identity). This replicates the Zebrahub ISM motif finding.
+
+### MHB Temporal — Per-Timepoint Motif Profiles
+
+Each temporal MHB sequence was scanned individually against JASPAR 2024. **The motif composition changes dramatically across timepoints**, even though the optimization objective was identical (cell-type specificity only, no temporal penalty).
+
+#### Key temporally dynamic TF motifs
+
+| TF Motif | 14-21 | 24-34 | 48-58 | 72-82 | Trend |
+|----------|-------|-------|-------|-------|-------|
+| **FOS_JUN** (AP-1) | 0 | 2 | 0 | **4** | Late activation |
+| **MEIS_PBX** | 1 | 0 | 0 | **3** | Late activation |
+| **PAX_PHOX2** | 0 | 0 | 0 | **2** | Late-only |
+| **HOXB_LHX** | 0 | 0 | 0 | **2** | Late-only |
+| **ZIC_ZNF** | 0 | 0 | 0 | **2** | Late-only |
+| **ELK_ETV** (Ets) | 0 | 0 | **2** | 2 | Mid-late |
+| **ELF_SPI** (Ets) | 1 | 1 | **3** | 2 | Peak 48-58 |
+| **SOX_SRY** | 1 | 0 | **2** | 1 | Peak 48-58 |
+| **GSC_PITX** | 0 | 0 | **2** | 0 | 48-58 only |
+| **NR1H_RXR** (nuclear receptor) | 0 | 0 | **2** | 0 | 48-58 only |
+| **RFX** | 0 | **4** | 0 | 0 | 24-34 only |
+| **CEBP** | **3** | 0 | 0 | 0 | Early-only |
+| **SRF** (MADS box) | **2** | 0 | 0 | 0 | Early-only |
+| **PLAG_ZNF** | **5** | 2 | 0 | 1 | Decreasing |
+| **E2F_ZNF** | **3** | 1 | 0 | 0 | Decreasing |
+
+#### Biological interpretation
+
+1. **Early MHB (14-21 hpf)**: CEBP, SRF, PLAG — consistent with early patterning and mesoderm-adjacent signaling
+2. **Mid-development (24-34 hpf)**: RFX (4 hits, 24-34 only) — RFX family TFs are implicated in neural differentiation and ciliogenesis
+3. **Peak specificity (48-58 hpf)**: SOX, ELF/ELK (Ets family), GSC/PITX (homeodomain), nuclear receptors — reflects mature neural fate commitment
+4. **Late MHB (72-82 hpf)**: HOX/LHX, PAX/PHOX2, ZIC, FOS/JUN (AP-1), MEIS/PBX — HOX codes, PAX (Pax2 is the canonical MHB marker), and AP-1 suggest late differentiation and boundary maintenance
+
+**Notably: PAX motifs appear exclusively at 72-82 hpf** — the classic MHB marker Pax2 plays its major role in boundary maintenance at later stages, which the model captures despite having no explicit temporal objective.
+
+#### Sequence divergence
+
+The 4 temporal sequences diverge substantially from each other:
+
+| Pair | Hamming distance | % different |
+|------|------------------|-------------|
+| 14-21 vs 24-34 | 98/200 | 49% |
+| 14-21 vs 48-58 | 80/200 | 40% |
+| 14-21 vs 72-82 | 92/200 | 46% |
+| 24-34 vs 48-58 | 92/200 | 46% |
+| 24-34 vs 72-82 | 85/200 | 42% |
+| 48-58 vs 72-82 | 79/200 | 40% |
+
+**40-49% divergence between timepoints** — near random (50%), meaning the model converges to fundamentally different sequences at each stage, even though they all started from the same seed=42 sequence. The model implicitly learns temporal regulatory grammar.
+
+Mutations from start: 24-48% of positions changed (48/200 at 48-58 hpf to 72/200 at 24-34 hpf).
+
+---
+
 ## Code Changes
 
 ### DanioCell checkpoint compatibility (backward-compatible)
