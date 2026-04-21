@@ -691,6 +691,32 @@ class ZebrafishDecimaTools:
             print(f"Using log-gap objective:")
             print(f"  epsilon={ratio_epsilon}")
 
+        # Temporal log-gap objective: cell-type specificity + temporal penalty
+        use_temporal_log_gap = (objective_mode == "temporal_log_gap") and not use_temporal
+        temporal_offtarget_indices = None
+
+        if use_temporal_log_gap:
+            # Detect column names
+            ct_col = next(c for c in ['zebrafish_anatomy_ontology_class_fine', 'identity.super', 'cell_type']
+                          if c in self.task_df.columns)
+            tp_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+
+            # Find target cell type tracks at ALL OTHER timepoints
+            temporal_offtarget_mask = (
+                (self.task_df[ct_col] == target_celltype) &
+                (self.task_df[tp_col] != timepoint)
+            )
+            temporal_offtarget_indices = self.task_df[temporal_offtarget_mask].index.values
+
+            if verbose:
+                n_tp_off = len(temporal_offtarget_indices)
+                other_tps = sorted(self.task_df.loc[temporal_offtarget_mask, tp_col].unique())
+                print(f"Using temporal log-gap objective:")
+                print(f"  Cell-type term: log(target + ε) - log(background + ε)")
+                print(f"  Temporal penalty: -λ_temporal * log(max({target_celltype} @ other TPs) + ε)")
+                print(f"  lambda_temporal={lambda_offtarget}, epsilon={ratio_epsilon}")
+                print(f"  Temporal off-target tracks: {n_tp_off} ({', '.join(other_tps)})")
+
         # Place initial sequence
         full_inserted = self._place_sequence(
             start_sequence + cargo_seq,
@@ -821,6 +847,18 @@ class ZebrafishDecimaTools:
                             top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
                             bg_worst = bg_activities[top_k_idx].mean()
                         score = target_alpha * target_mean - _bend(bg_worst)
+                    elif use_temporal_log_gap:
+                        # Temporal log-gap: cell-type specificity + temporal penalty
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        # Penalize worst temporal off-target (max MHB expression at other timepoints)
+                        if len(temporal_offtarget_indices) > 0:
+                            temporal_max = predictions[temporal_offtarget_indices].max()
+                            temporal_penalty = np.log(temporal_max + ratio_epsilon)
+                        else:
+                            temporal_penalty = 0.0
+                        score = celltype_score - lambda_offtarget * temporal_penalty
                     elif use_log_gap:
                         # Log-space gap objective
                         target_mean = predictions[target_indices].mean()

@@ -56,6 +56,8 @@ def parse_args():
     parser.add_argument("--patience", type=int, default=50)
     parser.add_argument("--chromosome", type=str, default="4")
     parser.add_argument("--tss_start", type=int, default=29480218)
+    parser.add_argument("--lambda_temporal", type=float, default=0.3,
+                        help="Temporal penalty weight for temporal_log_gap objective")
     return parser.parse_args()
 
 
@@ -116,6 +118,7 @@ def main():
         output_csv=str(output_dir / "trajectory.csv"),
         objective_mode=args.objective,
         ratio_epsilon=args.epsilon,
+        lambda_offtarget=args.lambda_temporal,
     )
 
     with open(output_dir / "optimized_sequence.txt", 'w') as f:

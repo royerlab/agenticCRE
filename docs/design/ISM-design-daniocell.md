@@ -80,36 +80,42 @@ objective:  log(target + ε) - log(mean(background) + ε)
 
 This optimizes for **"be MHB-specific at this developmental stage"** — but does NOT penalize MHB activity at other timepoints. The CRE could be ON in MHB at all stages.
 
-### Future direction: Joint cell-type + temporal specificity
+### Design principle: Joint cell-type + temporal specificity
 
-DanioCell's dense temporal coverage (MHB spans 10 timepoints) enables a fundamentally new class of objective: designing CREs that are specific to both a cell type AND a developmental window.
+#### Why sequential optimization doesn't work
 
-**Example — "MHB-specific pulse at 48-58 hpf":**
+A sequential approach (optimize cell-type specificity first, then fine-tune for temporal specificity) risks **local trapping**. After 100 rounds of cell-type-only ISM, the sequence has settled into a basin defined by cell-type-specific motifs (SOX, ETS, etc.). Phase 2 would need to modify positions causing temporal leakage — but those positions may carry the cell-type specificity signal. With greedy ISM, each single-base change must improve the new objective without destroying the old one.
+
+Our data illustrates the problem: the 72-82 hpf sequence has 71% off-target at 14-21 hpf. That temporal leakage is baked into the regulatory grammar chosen (HOX/LHX, AP-1 motifs broadly active in early development). You can't surgically remove that leakage without disrupting the core motifs.
+
+#### Chosen approach: Two-term log-gap objective (`temporal_log_gap`)
+
+Cell-type specificity and temporal specificity are not independent — they're encoded by overlapping motifs. A joint objective explores the right region of sequence space from round 1.
 
 ```
-target:     MHB @ 48-58 hpf                    (1 track)
-background: all other cell types @ 48-58 hpf   (106 tracks)   ← cell-type penalty
-          + MHB @ all other 9 timepoints        (9 tracks)     ← temporal penalty
-objective:  log(target + ε) - log(mean(background) + ε)
+score = log(MHB@target_tp + ε) - log(mean_bg@target_tp + ε)     [cell-type term]
+      - λ * log(max(MHB@other_tps) + ε)                          [temporal penalty]
 ```
 
-**Design options (open questions):**
+- **Term 1** (existing log_gap): maximizes MHB expression relative to other cell types at the target timepoint
+- **Term 2** (new): penalizes the **worst** MHB expression at any other timepoint (uses `max`, not `mean`, to target the worst temporal leaker)
+- **λ** (lambda_temporal): controls the cell-type vs temporal specificity tradeoff
 
-1. **Simple approach — expand background set**: Include MHB tracks from other timepoints in the background. Easy to implement (just modify the index lists passed to `optimize_sequence()`). But treats temporal off-target as equivalent to cell-type off-target — may be too aggressive.
+**Why `max` and not `mean`**: The 72-82 hpf data shows the problem is specific leaky timepoints (36-46 hpf has expression 3.83, higher than the target 2.81). The mean would hide this behind quieter timepoints.
 
-2. **Weighted temporal penalty**: Separate terms for cell-type specificity and temporal specificity, with tunable weights:
-   ```
-   score = α * log_gap_celltype + β * log_gap_temporal
-   ```
-   Where `log_gap_temporal = log(MHB@target_tp + ε) - log(mean(MHB@other_tps) + ε)`.
+**Why this should work**: The 48-58 hpf sequence already achieves partial temporal specificity without a temporal penalty (drops from 3.62 to 0.86 one stage later). The model's learned grammar naturally encodes some temporal information. An explicit penalty amplifies this signal, steering toward motif combinations that are inherently stage-restricted (like GSC/PITX at 48-58 hpf, or PAX at 72-82 hpf).
 
-3. **Temporal pattern objectives**: The codebase already has a `temporal_pattern` mode in `optimize_sequence()` with patterns like `pulse`, `sustained`, `increasing`, `decreasing`. These were designed for Zebrahub's simpler timepoint structure but could be adapted for DanioCell's `stage.group` labels.
+#### Experiment B: λ sweep across developmental stages
 
-4. **Multi-objective / Pareto**: Optimize cell-type specificity and temporal specificity as separate objectives, then select from the Pareto front.
+| Array ID | Timepoint | λ | Design rationale |
+|----------|-----------|---|------------------|
+| 0-3 | 14-21 hpf (early) | 0.1, 0.3, 0.5, 1.0 | Early patterning — few off-target TPs (MHB absent before 14 hpf) |
+| 4-7 | 48-58 hpf (mid) | 0.1, 0.3, 0.5, 1.0 | Peak specificity — best cell-type specificity, 9 temporal off-targets |
+| 8-11 | 72-82 hpf (late) | 0.1, 0.3, 0.5, 1.0 | Worst temporal leaker — most to gain from temporal penalty |
 
-**Biological motivation**: Developmental enhancers are often both tissue-specific AND temporally restricted. Designing a CRE that is ON in MHB only during 48-58 hpf (but not earlier or later) would be a much stronger demonstration of the model's regulatory grammar learning than cell-type specificity alone.
+At λ=0, this reduces to the standard log_gap (cell-type only). At large λ, temporal specificity dominates. The sweep maps the Pareto frontier.
 
-**Before implementing**: We should first analyze whether the current (cell-type-only) ISM naturally produces different CREs at different timepoints. If the designed sequences from the temporal experiment already diverge significantly (Hamming distance, motif composition), that tells us the model implicitly captures temporal information — and explicit temporal penalization would sharpen it further.
+**Implementation**: `objective_mode="temporal_log_gap"` in `optimize_sequence()`, added to `zebrafish_decima_tools.py`.
 
 ---
 
