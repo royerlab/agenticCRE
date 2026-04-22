@@ -120,19 +120,28 @@ async def run_single_target(
         final_text = ""
         tool_calls = []
 
-        async for msg in sdk_query(prompt, options=options):
+        async for msg in sdk_query(prompt=prompt, options=options):
             messages.append(msg)
 
-            # Extract text and tool calls from messages
-            if hasattr(msg, "content"):
-                for block in msg.content:
-                    if hasattr(block, "text"):
-                        final_text += block.text + "\n"
-                    elif hasattr(block, "name"):
-                        tool_calls.append({
-                            "tool": getattr(block, "name", "unknown"),
-                            "input": getattr(block, "input", {}),
-                        })
+            # Extract text and tool calls — handle different message types
+            # AssistantMessage has .content list; SystemMessage/ResultMessage differ
+            content = getattr(msg, "content", None)
+            if content is None:
+                continue
+            if not isinstance(content, (list, tuple)):
+                # Some message types have content as string or other
+                if isinstance(content, str):
+                    final_text += content + "\n"
+                continue
+
+            for block in content:
+                if hasattr(block, "text") and isinstance(getattr(block, "text", None), str):
+                    final_text += block.text + "\n"
+                if hasattr(block, "name"):
+                    tool_calls.append({
+                        "tool": getattr(block, "name", "unknown"),
+                        "input": getattr(block, "input", {}),
+                    })
 
         elapsed = time.time() - t0
 
@@ -156,20 +165,29 @@ async def run_single_target(
                 }
 
         # Try rebuild from tool calls if hooks didn't capture
-        if not trace_data and hasattr(agent._hooks, "rebuild_from_tool_calls"):
-            agent._hooks.rebuild_from_tool_calls(messages)
-            if hasattr(agent._hooks, "_trace") and agent._hooks._trace.steps:
-                trace_data = {
-                    "steps": [
-                        {
-                            "step_number": s.step_number,
-                            "chosen_tool": s.chosen_tool,
-                            "specific_goal": s.specific_goal,
-                            "outcome": s.outcome,
-                        }
-                        for s in agent._hooks._trace.steps
+        if not trace_data and tool_calls:
+            # Convert our tool_calls list to the format hooks expect
+            try:
+                if hasattr(agent._hooks, "rebuild_from_tool_calls"):
+                    hook_format = [
+                        {"tool_name": tc["tool"], "tool_input": tc.get("input", {})}
+                        for tc in tool_calls
                     ]
-                }
+                    agent._hooks.rebuild_from_tool_calls(hook_format)
+                    if hasattr(agent._hooks, "_trace") and agent._hooks._trace.steps:
+                        trace_data = {
+                            "steps": [
+                                {
+                                    "step_number": s.step_number,
+                                    "chosen_tool": s.chosen_tool,
+                                    "specific_goal": s.specific_goal,
+                                    "outcome": s.outcome,
+                                }
+                                for s in agent._hooks._trace.steps
+                            ]
+                        }
+            except Exception:
+                pass  # Rebuild is best-effort
 
         result = {
             "target_id": target_id,
@@ -186,21 +204,28 @@ async def run_single_target(
         }
 
     except Exception as e:
+        import traceback
         elapsed = time.time() - t0
+        tb = traceback.format_exc()
         result = {
             "target_id": target_id,
             "prompt": prompt,
             "organism": target_organism,
             "model": model,
             "elapsed_sec": round(elapsed, 1),
+            "n_messages": len(messages),
+            "n_tool_calls": len(tool_calls),
             "status": "error",
             "error": str(e),
-            "final_text": "",
-            "tool_calls": [],
+            "traceback": tb,
+            "final_text": final_text.strip() if final_text else "",
+            "tool_calls": tool_calls,
             "reasoning_trace": {},
         }
         if verbose:
             print(f"  ERROR: {e}")
+            print(f"  Traceback:\n{tb}")
+            print(f"  (captured {len(messages)} messages, {len(tool_calls)} tool calls before error)")
 
     # Save result
     result_path = output_dir / f"target_{target_id}" / "plan_result.json"
