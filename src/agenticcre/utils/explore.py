@@ -287,6 +287,132 @@ def explore_target(target: GeneTarget) -> ExplorationResult:
 
 
 # ---------------------------------------------------------------------------
+# Tiling: slide a window across a long regulatory region
+# ---------------------------------------------------------------------------
+
+@dataclass
+class TileResult:
+    """Result for a single tile from a tiling analysis."""
+
+    index: int
+    start: int          # 0-based start position within the input sequence
+    end: int            # 0-based end position (exclusive)
+    sequence: str
+    target_activity: float
+    background_activity: float
+    specificity: float
+
+
+@dataclass
+class TilingResult:
+    """Full result of tile_and_score()."""
+
+    source_name: str
+    source_length: int
+    window: int
+    step: int
+    target_celltype: str
+    timepoint: str
+    tiles: List[TileResult]
+    best_tile: TileResult
+
+
+def tile_sequence(sequence: str, window: int = 200, step: int = 50) -> List[str]:
+    """
+    Slide a window across a long sequence, returning overlapping tiles.
+
+    Args:
+        sequence: DNA sequence (any length).
+        window: Tile width in bp.
+        step: Step size in bp.
+
+    Returns:
+        List of tile sequences, each of length *window*.
+    """
+    seq = sequence.upper()
+    if len(seq) < window:
+        return [seq]
+    return [seq[i:i + window] for i in range(0, len(seq) - window + 1, step)]
+
+
+def tile_and_score(
+    sequence: str,
+    target_celltype: str,
+    timepoint: str = "16hpf",
+    window: int = 200,
+    step: int = 50,
+    source_name: str = "unknown",
+) -> TilingResult:
+    """
+    Tile a long regulatory region and score each tile for cell-type specificity.
+
+    Runs decima_predict() on each tile and computes target vs background
+    activity. Use this to build a "specificity landscape" of a long enhancer.
+
+    Args:
+        sequence: Long DNA sequence (e.g. 6.35 kb drl promoter).
+        target_celltype: Cell type to score specificity for.
+        timepoint: Decima timepoint.
+        window: Tile width (default 200, matches Decima input).
+        step: Step size (default 50 for 75% overlap).
+        source_name: Label for the source sequence.
+
+    Returns:
+        TilingResult with per-tile scores and the best tile.
+    """
+    tiles_seq = tile_sequence(sequence, window, step)
+    tasks = _filter_tasks(target_celltype, timepoint)
+
+    if tasks["target_count"] == 0:
+        raise ValueError(
+            f"No target tasks for {target_celltype!r} at {timepoint}. "
+            "Check cell type name or timepoint."
+        )
+
+    target_idx = tasks["target_indices"]
+    bg_idx = tasks["background_indices"]
+
+    tile_results: List[TileResult] = []
+
+    for i, tile_seq in enumerate(tiles_seq):
+        start = i * step
+        end = start + window
+
+        pred = _predict_full(tile_seq)
+        preds_arr = np.array(pred["predictions"])
+
+        tgt_act = float(preds_arr[target_idx].mean())
+        bg_act = float(preds_arr[bg_idx].mean())
+
+        tile_results.append(TileResult(
+            index=i,
+            start=start,
+            end=end,
+            sequence=tile_seq,
+            target_activity=tgt_act,
+            background_activity=bg_act,
+            specificity=tgt_act - bg_act,
+        ))
+
+        if (i + 1) % 20 == 0 or i == len(tiles_seq) - 1:
+            print(f"  Scored tile {i+1}/{len(tiles_seq)}  "
+                  f"pos={start}-{end}  spec={tile_results[-1].specificity:.4f}")
+
+    best = max(tile_results, key=lambda t: t.specificity)
+
+    return TilingResult(
+        source_name=source_name,
+        source_length=len(sequence),
+        window=window,
+        step=step,
+        target_celltype=target_celltype,
+        timepoint=timepoint,
+        tiles=tile_results,
+        best_tile=best,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Seed generation
 # ---------------------------------------------------------------------------
 

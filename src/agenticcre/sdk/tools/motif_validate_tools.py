@@ -176,6 +176,13 @@ KNOWN_MARKERS = {
             "tf_families": ["Homeodomain", "bHLH", "SOX", "Runt", "Hox", "AP-2"],
             "evidence": "ZFIN expression patterns, Nusslein-Volhard/Kimmel pharyngeal arch literature"
         },
+        # ---------- Lateral plate mesoderm ----------
+        "lateral_plate_mesoderm": {
+            "markers": ["drl", "hand2", "tbx5a", "foxf1", "eomesa", "foxh1", "mixl1",
+                       "gata5", "gata6", "lmo2"],
+            "tf_families": ["Zinc finger", "T-box", "Forkhead", "Homeodomain", "GATA"],
+            "evidence": "Mosimann 2015, Prummel 2019, tissue groups JSON"
+        },
     },
     "human": {
         "muscle": {
