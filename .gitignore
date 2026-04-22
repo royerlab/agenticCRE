@@ -235,6 +235,7 @@ auto_design/v8/strategy_iter_*.json
 auto_design/v8/progress.png
 
 # Generated slides (binary, not tracked)
+*.pptx
 docs/slides/*.pptx
 
 # SLURM output files
