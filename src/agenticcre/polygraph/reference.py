@@ -23,6 +23,24 @@ REFERENCE_SETS: Dict[str, Dict[str, str]] = {
         "fasta": "zebrafish_atac_reference.fa",
         "metadata": "zebrafish_atac_reference_metadata.csv",
     },
+    "decima_train": {
+        "description": "18352 TSS-proximal 200bp sequences from DanioDecima training split",
+        "tsv": "decima_train_tss_reference.tsv",
+        "fasta": "decima_train_tss_reference.fa",
+        "metadata": "decima_train_tss_reference_metadata.csv",
+    },
+    "decima_fullwindow": {
+        "description": "19931 random 200bp from full 524kb DanioDecima training windows (GC=0.366)",
+        "tsv": "decima_fullwindow_train_20k_reference.tsv",
+        "fasta": "decima_fullwindow_train_20k_reference.fa",
+        "metadata": "decima_fullwindow_train_20k_reference_metadata.csv",
+    },
+    "decima_systematic": {
+        "description": "20000 systematic non-overlapping 200bp tiles from 524kb training windows (reservoir-sampled from 48M tiles, GC=0.366)",
+        "tsv": "decima_systematic_train_20k_reference.tsv",
+        "fasta": "decima_systematic_train_20k_reference.fa",
+        "metadata": "decima_systematic_train_20k_reference_metadata.csv",
+    },
 }
 
 
