@@ -65,14 +65,12 @@ LOCAL_ONLY_TOOLS: Set[str] = {
     "decima_list_celltypes",
     "decima_filter_tasks",
     "jaspar_scan",
-    "motif_scan",
-    "motif_interpret",
     "polygraph_score",
     "motif_validate",
-    "atlas_query",
-    "atac_score",
-    "de_analyze",
-    "promoter_extract",
+    "atlas_search",
+    "atac_peaks_near_tss",
+    "de_analysis",
+    "extract_promoters",
 }
 
 # SLURM resource configurations per tool
