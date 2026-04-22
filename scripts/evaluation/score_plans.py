@@ -106,12 +106,20 @@ def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
             if obj_val:
                 decisions["objective"] = str(obj_val)
 
-    # Seed strategy detection
-    if "random seed" in text or "random starting" in text:
+    # Seed strategy detection — match diverse phrasings
+    random_phrases = [
+        "random seed", "random starting", "random sequence",
+        "de novo", "from scratch", "random initial",
+    ]
+    endogenous_phrases = [
+        "endogenous", "promoter sequence", "native sequence",
+        "genomic seed", "known enhancer",
+    ]
+    if any(phrase in text for phrase in random_phrases):
         decisions["seed_strategy"] = "random"
-    elif "endogenous" in text or "promoter sequence" in text:
+    elif any(phrase in text for phrase in endogenous_phrases):
         decisions["seed_strategy"] = "endogenous"
-    elif "atac" in text and "seed" in text:
+    elif "atac" in text and ("seed" in text or "peak" in text):
         decisions["seed_strategy"] = "atac"
     elif "mixed" in text and "seed" in text:
         decisions["seed_strategy"] = "mixed"
@@ -225,21 +233,38 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
         )
 
         # Node F1: expected tool categories
+        # In plan-only mode, optimization and post-optimization tools are
+        # excluded from allowed_tools. Only score tools the agent CAN call:
+        # prediction tools (filter_tasks, list_celltypes, predict) and
+        # discovery tools. Exclude: optimize, motif_scan, polygraph_ood.
+        plan_only_tools = {
+            "decima_optimize", "coda_optimize", "decima_optimize_seeds",
+            "motif_scan", "polygraph_ood", "polygraph_score",
+            "quick_ood_score", "batch_ood_analysis",
+        }
         expected_tool_set = []
         if expected.get("oracle") == "decima":
-            expected_tool_set.extend(["decima_filter_tasks", "decima_predict", "decima_optimize"])
+            expected_tool_set.extend(["decima_filter_tasks", "decima_list_celltypes"])
         elif expected.get("oracle") == "coda":
-            expected_tool_set.extend(["coda_list_celltypes", "coda_predict", "coda_optimize"])
-        for qc in expected.get("qc_steps", []):
-            expected_tool_set.append(qc)
+            expected_tool_set.extend(["coda_list_celltypes"])
 
-        node_f1 = compute_node_f1(decisions["tools_used"], expected_tool_set)
+        # Filter out internal tools (ToolSearch, AskUserQuestion) from actual
+        # — they are orchestration tools, not domain tools
+        domain_tools = {t for t in decisions["tools_used"]
+                        if not t.startswith("ToolSearch") and t != "AskUserQuestion"}
 
-        # Chain completeness: fraction of expected QC steps present
+        node_f1 = compute_node_f1(domain_tools, expected_tool_set)
+
+        # Chain completeness in plan-only mode: did the agent MENTION the
+        # QC steps in its plan text (even if it can't call them)?
         qc_steps = expected.get("qc_steps", [])
         if qc_steps:
-            qc_present = sum(1 for qc in qc_steps if any(qc in t for t in decisions["tools_used"]))
-            chain_completeness = qc_present / len(qc_steps)
+            text_lower = result.get("final_text", "").lower()
+            qc_mentioned = sum(
+                1 for qc in qc_steps
+                if qc.replace("_", " ") in text_lower or qc in text_lower
+            )
+            chain_completeness = qc_mentioned / len(qc_steps)
         else:
             chain_completeness = 1.0
 
