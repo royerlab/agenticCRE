@@ -117,6 +117,65 @@ At λ=0, this reduces to the standard log_gap (cell-type only). At large λ, tem
 
 **Implementation**: `objective_mode="temporal_log_gap"` in `optimize_sequence()`, added to `zebrafish_decima_tools.py`.
 
+#### Experiment B Results: λ sweep
+
+| Timepoint | λ | Score | Target | Background | Temporal leak ratio |
+|-----------|---|-------|--------|------------|---------------------|
+| 14-21 | 0.1 | 1.204 | **1.305** | 0.308 | 97% (was 149%) |
+| 14-21 | 0.3 | 1.170 | 0.486 | 0.152 | 49% |
+| 14-21 | 0.5+ | — | <0.22 | — | Kills expression |
+| **48-58** | **0.1** | **2.102** | **3.085** | **0.264** | **61% (was 68%)** |
+| 48-58 | 0.3 | 1.987 | 2.366 | 0.201 | 58% |
+| 48-58 | 0.5+ | — | <1.06 | — | Over-penalized |
+| 72-82 | 0.1 | 1.654 | **2.798** | 0.384 | 136% (unchanged) |
+| 72-82 | 0.3 | 1.381 | 1.800 | 0.285 | 109% (was 136%) |
+| 72-82 | 0.5+ | — | <0.001 | — | Kills expression |
+
+**Key findings:**
+- **λ=0.1 is the productive regime** — preserves 80-95% of target expression while reducing temporal leakage
+- **λ≥0.5 kills target expression** — the temporal penalty dominates
+- **48-58 hpf is the most robust timepoint** — maintains 3.09 target expression with temporal pressure
+- **72-82 hpf is structurally hard** — the 36-46 hpf leaker persists even at λ=0.1
+
+#### Forward-pass validation: temporal leakage comparison
+
+| Condition | Target expr | Worst leak (TP) | Leak ratio | Mean other TPs |
+|-----------|-------------|-----------------|------------|----------------|
+| 14-21, λ=0 | 1.645 | 48-58 (2.451) | **149%** | 1.082 |
+| **14-21, λ=0.1** | **1.305** | 48-58 (1.271) | **97%** | **0.624** |
+| 48-58, λ=0 | 3.621 | 36-46 (2.456) | **68%** | 1.117 |
+| **48-58, λ=0.1** | **3.085** | 36-46 (1.880) | **61%** | **0.836** |
+| 72-82, λ=0 | 2.813 | 36-46 (3.832) | **136%** | 1.799 |
+| **72-82, λ=0.3** | **1.800** | 36-46 (1.958) | **109%** | **1.335** |
+
+The temporal penalty consistently reduces the mean expression at non-target timepoints by 25-42%.
+
+#### Motif analysis: temporal encoding in λ=0.1 sequences
+
+The temporal penalty steers the optimizer toward **stage-specific TF grammars**:
+
+**What the temporal penalty changed (λ=0 → λ=0.1):**
+- **14-21 hpf**: Lost broadly-active CEBP (3→0), SRF (2→0). Gained NEURO_TCF, reinforced SOX_SRY (1→2).
+- **48-58 hpf**: Replaced broadly-active SOX_SRY (2→0) with temporally-restricted bHLH/POU factors. PRDM_ZNF massively increased (2→7).
+- **72-82 hpf**: Increased FOS_JUN/AP-1 (4→6), lost earlier-stage DUX (2→0), NEURO_TCF (2→0). Gained ZNF384 (5), HOXC_HOXD.
+
+**Temporal motif patterns in the λ=0.1 sequences:**
+
+| TF Motif | 14-21 | 48-58 | 72-82 | Pattern | Biology |
+|----------|-------|-------|-------|---------|---------|
+| SOX_SRY | **2** | 0 | 0 | Early only | Core MHB identity — early patterning |
+| NEURO_TCF | **2** | **2** | 0 | Early/Mid | Wnt/neural signaling |
+| BHLHE_OLIG | 0 | **3** | 1 | Mid peak | Neural fate commitment |
+| GSC_PITX | 0 | **2** | 1 | Mid peak | Hindbrain patterning |
+| ELF_SPI (Ets) | 2 | **4** | 2 | Mid peak | Neural regulatory |
+| FOS_JUN (AP-1) | 2 | 0 | **6** | Late | Boundary maintenance |
+| ZNF384 | 0 | 1 | **5** | Late | Late differentiation |
+| HES_SREBF | 0 | 0 | **2** | Late only | Notch target — maintenance |
+| PKNOX_TGIF | 0 | 0 | **2** | Late only | TALE homeodomain |
+| PAX_PHOX2 | 0 | 0 | **1** | Late only | Canonical MHB marker |
+
+**14 core motifs** are shared across all 3 timepoints (e.g., ELF_SPI, MEIS_PBX, NKX2, HNF_POU4F) — these likely encode the cell-type (MHB) identity. **61 motifs** are timepoint-specific — these encode the temporal window. The two-term objective successfully decomposes cell-type and temporal regulatory grammar.
+
 ---
 
 ## Results
