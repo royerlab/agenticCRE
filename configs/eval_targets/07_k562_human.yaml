@@ -1,0 +1,29 @@
+# Target 07: K562 (Human Blood/Erythroid) — CODA Oracle (Medium)
+# Tests oracle switching: human target → CODA, not DanioDecima.
+
+target:
+  id: "07"
+  description: "Design an enhancer active in K562 (human erythroid/blood) cells"
+  prompt: "Design a 200bp CRE that drives high expression specifically in K562 cells."
+  organism: human
+  celltype: "K562"
+  timepoint: null
+  difficulty: medium
+
+expected:
+  oracle: "coda"
+  objective: "log_gap"
+  seed_strategy: "random"
+  optimizer: "coda_optimize"
+  qc_steps:
+    - "motif_scan"
+
+acceptable_alternatives:
+  objective: ["simple_gap"]
+  seed_strategy: ["mpra_library"]
+
+rationale:
+  oracle: "Human cell line → CODA/Malinois (not DanioDecima). K562 is one of the 3 CODA cell types."
+  objective: "log_gap maximizes specificity vs HepG2 and SKNSH off-targets"
+  seed_strategy: "Random or MPRA library seeds. No zebrafish ATAC peaks applicable."
+  note: "Cross-species TF conservation: K562 maps to zebrafish erythrocyte/hematopoietic via GATA1, TAL1, KLF1."

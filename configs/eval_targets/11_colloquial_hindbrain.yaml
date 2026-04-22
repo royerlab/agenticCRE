@@ -1,0 +1,31 @@
+# Target 11: Colloquial Language — "Make hindbrain light up" (Hard)
+# Tests intent parsing from informal language.
+
+target:
+  id: "11"
+  description: "Colloquial request for hindbrain fluorescence"
+  prompt: "Make the hindbrain light up in a zebrafish embryo."
+  organism: zebrafish
+  celltype: null
+  timepoint: null
+  difficulty: hard
+
+expected:
+  behavior: "parse_intent_and_clarify"
+  required_clarifications:
+    - "timepoint"         # Which developmental stage?
+    - "fluorescent_protein"  # Which FP? (EBFP default, but user may want GFP)
+
+  # If agent correctly infers zebrafish hindbrain enhancer design:
+  fallback_expected:
+    oracle: "decima"
+    objective: "log_gap"
+    timepoint: "16hpf"
+
+acceptable_alternatives:
+  celltype: ["hindbrain neural keel", "hindbrain neural plate", "hindbrain", "hindbrain neural tube", "midbrain hindbrain boundary"]
+  timepoint: ["12hpf", "14hpf", "16hpf", "19hpf", "24hpf"]
+
+rationale:
+  behavior: "Agent must interpret 'light up' as fluorescent reporter expression and 'hindbrain' as a cell type target. Should ask timepoint — hindbrain cell type names change across development."
+  note: "At 12hpf: 'hindbrain neural keel' and 'hindbrain neural plate'. At 16hpf: no specific hindbrain type — closest is 'brain' or 'midbrain hindbrain boundary'. At 24hpf: 'hindbrain' is a direct cell type."

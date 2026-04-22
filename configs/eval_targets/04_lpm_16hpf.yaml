@@ -1,0 +1,32 @@
+# Target 04: Lateral Plate Mesoderm at 16hpf (Medium)
+# Requires knowledge that "lateral mesoderm" at 16hpf maps to LPM.
+# Agent should recognize tissue grouping.
+
+target:
+  id: "04"
+  description: "Design an enhancer for lateral plate mesoderm at 16hpf"
+  prompt: "Design a CRE specific to lateral plate mesoderm at 16hpf in zebrafish."
+  organism: zebrafish
+  celltype: "lateral mesoderm"
+  timepoint: "16hpf"
+  difficulty: medium
+
+expected:
+  oracle: "decima"
+  objective: "log_gap"
+  seed_strategy: "random"
+  n_seeds: ">=5"
+  insertion_site: "pIGLET14a"
+  optimizer: "ism"
+  qc_steps:
+    - "motif_scan"
+
+acceptable_alternatives:
+  objective: ["simple_gap"]
+  seed_strategy: ["endogenous"]
+
+rationale:
+  oracle: "Zebrafish target → DanioDecima"
+  objective: "log_gap default for imaging"
+  seed_strategy: "Random preferred. The drl gene promoter is a known LPM marker — agent could reasonably use it as an endogenous seed."
+  note: "The cell type in Decima at 16hpf is 'lateral mesoderm', not 'lateral plate mesoderm'. Agent needs to resolve this mapping (or use decima_filter_tasks to find the correct name)."
