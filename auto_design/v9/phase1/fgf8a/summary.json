@@ -1,0 +1,18 @@
+{
+  "seed_id": "fgf8a",
+  "source": "endogenous",
+  "gene": "fgf8a",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.5942,
+  "T": 0.8798,
+  "B": 0.2857,
+  "best_round": 55,
+  "best_sequence": "TGGTCCATGGTGGGGGATAGGATGAGACCCCTGTTCTTTTGTGCTCTAAAAAAAGGCCCTTGTTCCTCATGGACCAACACTAGCATGTTGACCAAGGGTCTCAGAGAGTGTGGCGTTGCCATTGGAGACTTACTGAAAATGGAAGAAGAAGAGGGGGTGAGTAAGTACTACAGTATTGCATATTGACCCAAGATGATCAT",
+  "elapsed_seconds": 15895.9,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/fgf8a/trajectory.csv",
+  "timestamp": "2026-03-31T07:03:30.099695"
+}

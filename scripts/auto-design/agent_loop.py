@@ -91,37 +91,86 @@ def best_result(rows: list[dict]) -> dict | None:
 
 
 def already_tried(rows: list[dict], strategy: dict) -> bool:
-    """True if (start_type, start_ref, objective_mode, epsilon) was already run.
+    """True if (start_type, warm_start_id, objective_mode, epsilon, optimizer) was already run.
+
+    Includes optimizer in the dedup key so that ISM and SA/SHC runs with the
+    same objective/ε are NOT considered duplicates (they explore differently).
+
+    Also uses the specific warm_start_id (not just "warm") so that warm starts
+    from different basins are not conflated.
 
     Runs with status 'stopped_early' or 'failed' are NOT counted as tried —
     they may be worth retrying after bug fixes or config changes.
     Only 'ok' runs are considered as blocking duplicates.
-
-    For warm starts the strategy has no seed/gene, so we normalise to "warm".
-    The TSV stores the actual run ID, so we normalise that too.
     """
     start_type = strategy.get("start_type")
+    # Use specific warm_start_id when available, fall back to generic ref
     if start_type == "warm":
-        candidate_ref = "warm"
+        candidate_ref = str(strategy.get("warm_start_id") or strategy.get("start_gene") or "warm")
     else:
         candidate_ref = str(strategy.get("start_seed") or strategy.get("start_gene") or "")
 
-    key = (start_type, candidate_ref, strategy.get("objective_mode"), str(strategy.get("epsilon")))
+    optimizer = strategy.get("optimizer", "ism")
+    key = (start_type, candidate_ref, strategy.get("objective_mode"),
+           str(strategy.get("epsilon")), optimizer)
 
     for r in rows:
         if r.get("status") in ("stopped_early", "failed"):
             continue  # allow retrying these
-        # Normalise warm start refs in TSV too (they record the fasta run_id, not "warm")
-        tsv_ref = "warm" if r.get("start_type") == "warm" else r.get("start_ref")
-        existing = (r.get("start_type"), tsv_ref, r.get("objective"), str(r.get("epsilon")))
+        tsv_ref = r.get("start_ref", "")
+        tsv_optimizer = r.get("optimizer", "ism")  # default for pre-V9 rows
+        existing = (r.get("start_type"), tsv_ref, r.get("objective"),
+                    str(r.get("epsilon")), tsv_optimizer)
         if key == existing:
             return True
     return False
 
 
 # ── Claude proposal ───────────────────────────────────────────────────────────
+def _format_phase1_summary(phase1_path: Path | None) -> str:
+    """Format Phase 1 screening results as markdown for Claude context."""
+    if phase1_path is None or not phase1_path.exists():
+        return ""
+
+    rows = []
+    with open(phase1_path, newline="") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            rows.append(row)
+
+    if not rows:
+        return ""
+
+    # Sort by log_specificity descending
+    rows.sort(key=lambda r: float(r.get("log_specificity", -999)), reverse=True)
+
+    header = "| Rank | Seed | Source | log_spec | T | B | Rounds | Viable? |"
+    sep    = "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |"
+    lines  = [header, sep]
+    for i, r in enumerate(rows, 1):
+        T = float(r.get("T", 0))
+        viable = "YES" if T > 0.5 else "no"
+        lines.append(
+            f"| {i} | {r.get('seed_id', '')} | {r.get('source', '')} | "
+            f"{r.get('log_specificity', '')} | {r.get('T', '')} | {r.get('B', '')} | "
+            f"{r.get('n_rounds', '')} | {viable} |"
+        )
+
+    n_viable = sum(1 for r in rows if float(r.get("T", 0)) > 0.5)
+    summary_block = (
+        f"\n## Phase 1 Screening Results\n\n"
+        f"**{len(rows)} seeds screened** — {n_viable} viable (T > 0.5)\n\n"
+        + "\n".join(lines)
+        + "\n\n"
+        f"> Select top-K basins from this table for Phase 2 exploitation.\n"
+        f"> Viable seeds (T > 0.5) are candidates for warm-start chaining.\n"
+        f"> Use the seed_id as `warm_start_id` to warm from a Phase 1 trajectory.\n"
+    )
+    return summary_block
+
+
 def _build_user_message(results_rows: list[dict], best: dict | None,
-                        attempt: int, duplicate_hint: str = "") -> str:
+                        attempt: int, duplicate_hint: str = "",
+                        phase1_summary: str = "") -> str:
     """Build the user message injected alongside program_mhb.md."""
 
     # Format results.tsv as readable markdown table
@@ -161,7 +210,7 @@ def _build_user_message(results_rows: list[dict], best: dict | None,
             f"({duplicate_hint}). Please propose something different.\n"
         )
 
-    return f"""## Completed experiments
+    return f"""{phase1_summary}## Completed experiments
 
 {table}
 {best_block}{retry_block}
@@ -188,17 +237,27 @@ Output **only** a valid JSON code block. No explanation outside the block.
 
 
 def propose_strategy(results_rows: list[dict], attempt: int = 1,
-                     duplicate_hint: str = "") -> dict:
-    """Call Claude API with program_mhb.md + results.tsv → returns strategy dict."""
+                     duplicate_hint: str = "",
+                     phase1_path: Path | None = None) -> tuple:
+    """Call Claude API with program_mhb.md + results.tsv → returns (strategy, trace).
+
+    The trace dict captures (state, action, metadata) for RL dataset construction:
+      - state: system_prompt + user_message (the full input to Claude)
+      - action: raw Claude response text + parsed strategy JSON
+      - metadata: model, attempt, timestamp, token usage
+    """
     import anthropic
 
     program_text = PROGRAM_MD.read_text()
+    phase1_summary = _format_phase1_summary(phase1_path)
     user_msg     = _build_user_message(results_rows, best_result(results_rows),
-                                       attempt, duplicate_hint)
+                                       attempt, duplicate_hint,
+                                       phase1_summary=phase1_summary)
 
     client   = anthropic.Anthropic()
+    model_id = "claude-opus-4-6"
     response = client.messages.create(
-        model="claude-opus-4-6",
+        model=model_id,
         max_tokens=1024,
         system=program_text,
         messages=[{"role": "user", "content": user_msg}],
@@ -217,7 +276,50 @@ def propose_strategy(results_rows: list[dict], attempt: int = 1,
     raw = match.group(1) if match.lastindex else match.group(0)
     # Strip _comment keys (template artefacts)
     strategy = {k: v for k, v in json.loads(raw).items() if not k.startswith("_")}
-    return strategy
+
+    # Build trace record for RL dataset
+    trace = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "model": model_id,
+        "attempt": attempt,
+        "state": {
+            "system_prompt": program_text,
+            "user_message": user_msg,
+            "n_completed_experiments": len([r for r in results_rows if r.get("status") in ("ok", "stopped_early")]),
+            "current_best_log_spec": float(best_result(results_rows).get("log_specificity", 0)) if best_result(results_rows) else None,
+        },
+        "action": {
+            "raw_response": text,
+            "parsed_strategy": strategy,
+        },
+        "metadata": {
+            "input_tokens": response.usage.input_tokens,
+            "output_tokens": response.usage.output_tokens,
+            "duplicate_hint": duplicate_hint if attempt > 1 else None,
+        },
+    }
+
+    return strategy, trace
+
+
+def log_trace(trace: dict, outcome: dict | None = None) -> None:
+    """Append a trace record to the JSONL trace log.
+
+    Each line is a self-contained JSON object with:
+      - state: what the model saw (prompts, context)
+      - action: what the model proposed (strategy)
+      - outcome: what happened (log_spec, T, status) — added after experiment runs
+      - metadata: model, tokens, timing
+
+    File: auto_design/<version>/traces.jsonl
+    """
+    if outcome is not None:
+        trace["outcome"] = outcome
+
+    trace_path = AUTO_DESIGN_DIR / "traces.jsonl"
+    with open(trace_path, "a") as f:
+        f.write(json.dumps(trace, default=str) + "\n")
+    print(f"[loop] Trace logged → {trace_path}", file=sys.stderr)
 
 
 def validate_strategy(strategy: dict) -> str | None:
@@ -234,6 +336,16 @@ def validate_strategy(strategy: dict) -> str | None:
                   "bent_min_gap", "bent_mean_gap", "bent_offtarget_gap")
     if strategy["objective_mode"] not in valid_objs:
         return f"invalid objective_mode: {strategy['objective_mode']!r}"
+    # Validate optimizer if specified (V9+)
+    optimizer = strategy.get("optimizer", "ism")
+    if optimizer not in ("ism", "sa", "stochastic_hc"):
+        return f"invalid optimizer: {optimizer!r}. Use 'ism', 'sa', or 'stochastic_hc'."
+    # SA/SHC only support a subset of objectives
+    if optimizer in ("sa", "stochastic_hc"):
+        sa_objs = ("log_gap", "simple", "hybrid_ratio")
+        if strategy["objective_mode"] not in sa_objs:
+            return (f"optimizer={optimizer!r} only supports {sa_objs}, "
+                    f"got {strategy['objective_mode']!r}")
     return None
 
 
@@ -320,6 +432,10 @@ def main():
     p.add_argument("--work-dir",        type=Path, default=None,
                    help="Working directory for results.tsv, best_sequence.fasta, strategy files "
                         "(default: auto_design/)")
+    p.add_argument("--phase1-results",  type=Path, default=None,
+                   help="Path to Phase 1 screening results TSV (phase1_results.tsv). "
+                        "If provided, the LLM sees the full Phase 1 table to inform "
+                        "Phase 2 basin selection.")
     p.add_argument("--submit-script",   type=Path, default=None,
                    help="SLURM submission script to use (default: submit_experiment.sh). "
                         "Use submit_experiment_v6.sh for V6 motif-injection runs.")
@@ -347,11 +463,19 @@ def main():
         sys.exit(1)
     globals()["PROGRAM_MD"] = program_path
 
+    # Phase 1 results (optional — V9+)
+    phase1_path = args.phase1_results
+    if phase1_path is not None and not phase1_path.exists():
+        print(f"[loop] WARNING: --phase1-results file not found: {phase1_path}", file=sys.stderr)
+        phase1_path = None
+
     state = load_loop_state()
     print(f"\n[loop] ===== AutoDesign agent loop starting =====")
     print(f"[loop] Program:         {PROGRAM_MD}")
     print(f"[loop] Max experiments: {args.max_experiments}")
     print(f"[loop] Target score:    {args.target_score}")
+    if phase1_path:
+        print(f"[loop] Phase 1 results: {phase1_path}")
     print(f"[loop] Stop file:       {STOP_FILE}  (touch to stop gracefully)")
     print(f"[loop] Starting from iteration {state['iteration']}\n")
 
@@ -379,10 +503,13 @@ def main():
 
         # ── Claude proposes strategy ──────────────────────────────────────────
         strategy = None
+        accepted_trace = None
+        rejected_traces = []
         for attempt in range(1, 5):   # up to 4 tries
             try:
-                candidate = propose_strategy(rows, attempt=attempt,
-                                             duplicate_hint="" if attempt == 1 else last_hint)
+                candidate, trace = propose_strategy(rows, attempt=attempt,
+                                             duplicate_hint="" if attempt == 1 else last_hint,
+                                             phase1_path=phase1_path)
             except Exception as e:
                 print(f"[loop] Claude API error (attempt {attempt}): {e}", file=sys.stderr)
                 time.sleep(5)
@@ -394,6 +521,8 @@ def main():
             if error:
                 last_hint = f"invalid strategy: {error}"
                 print(f"[loop] Invalid strategy (attempt {attempt}): {error}", file=sys.stderr)
+                trace["rejected"] = {"reason": "validation", "detail": error}
+                rejected_traces.append(trace)
                 continue
 
             # Duplicate check
@@ -404,10 +533,17 @@ def main():
                     f"{candidate['objective_mode']} ε={candidate['epsilon']}"
                 )
                 print(f"[loop] Duplicate (attempt {attempt}): {last_hint}", file=sys.stderr)
+                trace["rejected"] = {"reason": "duplicate", "detail": last_hint}
+                rejected_traces.append(trace)
                 continue
 
             strategy = candidate
+            accepted_trace = trace
             break
+
+        # Log rejected traces (for RL: negative examples)
+        for rt in rejected_traces:
+            log_trace(rt, outcome={"status": "rejected"})
 
         if strategy is None:
             print("[loop] ERROR: could not get a valid, non-duplicate strategy after 4 attempts. "
@@ -432,6 +568,8 @@ def main():
                                   work_dir=args.work_dir)
         if not success:
             print(f"[loop] Experiment submission failed. Continuing loop.", file=sys.stderr)
+            if accepted_trace:
+                log_trace(accepted_trace, outcome={"status": "submission_failed", "run_id": run_id})
             state["iteration"] = iteration
             save_loop_state(state)
             continue
@@ -442,6 +580,19 @@ def main():
         score   = best["_score"] if best else 0.0
         ls      = float(best.get("log_specificity") or best.get("log_gap", 0)) if best else 0.0
         T       = float(best["T"]) if best else 0.0
+
+        # Find this experiment's result row for the trace
+        this_result = next((r for r in reversed(rows) if r.get("run_id") == run_id), None)
+        if accepted_trace:
+            outcome = {
+                "run_id": run_id,
+                "status": this_result.get("status", "unknown") if this_result else "not_found",
+                "log_specificity": float(this_result.get("log_specificity", 0)) if this_result else None,
+                "T": float(this_result.get("T", 0)) if this_result else None,
+                "B": float(this_result.get("B", 0)) if this_result else None,
+                "is_new_best": (this_result and this_result.get("run_id") == (best or {}).get("run_id")),
+            }
+            log_trace(accepted_trace, outcome=outcome)
 
         state["iteration"]          = iteration
         state["best_run_id"]        = best["run_id"] if best else ""

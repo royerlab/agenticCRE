@@ -1,0 +1,24 @@
+{
+  "hypothesis": "The seed_008 basin has been heavily exploited with ISM but the A\u2192C ratchet is plateauing: exp_20260331_150500 (log_gap) \u2192 exp_20260331_160429/164907 (hybrid_ratio) returned log_spec=2.0728, barely above the 2.0515 from the first hybrid_ratio cycle, and warm-starting log_gap from exp_20260331_132652 returned identical 1.1164 three times (EXHAUSTED by local optimum rule). SA can escape this ISM-greedy plateau by making multi-base jumps from the current best sequence (exp_20260331_160429, log_spec=2.0728, T=3.3254). Using SA with mutations_per_step=3 and 1000 steps from this highest-specificity point should explore neighboring basins that ISM cannot reach, potentially pushing log_spec above 2.2 while maintaining high T.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_160429",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 1000,
+  "optimizer": "sa",
+  "mutations_per_step": 3,
+  "temp_init": 1.0,
+  "temp_exponent": 0.5,
+  "early_stop_checkpoints": [
+    [
+      200,
+      0.5
+    ],
+    [
+      500,
+      1.5
+    ]
+  ]
+}

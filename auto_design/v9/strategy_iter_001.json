@@ -1,0 +1,9 @@
+{
+  "hypothesis": "seed_008 is the top Phase 1 basin (log_spec=1.038, T=1.506). Warm-starting ISM with log_gap \u03b5=0.1 for 100 steps should push specificity higher while maintaining T above the viable threshold. This follows the proven V8 A\u2192C ratchet pattern, starting with Stage A exploitation of the best available basin.",
+  "start_type": "warm",
+  "warm_start_id": "seed_008",
+  "objective_mode": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "optimizer": "ism"
+}

@@ -1,0 +1,20 @@
+{
+  "hypothesis": "seed_008 is the top Phase 1 basin (log_spec=1.0376, T=1.5058). exp_20260331_125323 warm-started from it but plateaued at nearly identical values (log_spec=1.0381), indicating ISM log_gap \u03b5=0.1 is locally exhausted. Switching to hybrid_ratio objective (Stage C of the A\u2192C ratchet) should recover T while preserving the specificity gains, pushing the Pareto front toward the V8 record. This is the proven V8 pattern: after log_gap plateaus, hybrid_ratio unlocks the next improvement cycle.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_125323",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "hybrid_ratio",
+  "epsilon": null,
+  "n_steps": 100,
+  "early_stop_checkpoints": [
+    [
+      30,
+      0.3
+    ],
+    [
+      60,
+      0.6
+    ]
+  ]
+}

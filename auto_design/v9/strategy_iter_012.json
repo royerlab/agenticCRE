@@ -1,0 +1,11 @@
+{
+  "hypothesis": "exp_115021 achieved the highest log_gap score yet (1.265, T=1.802), surpassing the previous best log_gap point (exp_150500, 1.197). Applying hybrid_ratio from this improved log_gap summit should yield log_spec > 2.07 and T > 3.45, continuing the A\u2192C ratchet pattern that has monotonically improved: cycle 1 gave log_spec=2.052/T=3.452, cycle 2 gave 2.073/T=3.325, and cycle 3 from a stronger log_gap base should push both metrics higher toward the V8 record.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260401_115021",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "hybrid_ratio",
+  "epsilon": null,
+  "n_steps": 1000,
+  "early_stop_checkpoints": []
+}

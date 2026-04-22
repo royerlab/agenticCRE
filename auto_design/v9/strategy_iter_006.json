@@ -1,0 +1,20 @@
+{
+  "hypothesis": "exp_20260331_132652 is our current best (log_spec=2.0515, T=3.4523). ISM log_gap warm starts from it collapsed T (exp_142716: T=1.57, exp_144440: T=0.56), and even 1000-step ISM (exp_150500) only reached log_spec=1.20 with T=1.69 \u2014 the log_gap objective sacrifices T to push the gap. The key V8 insight is A\u2192C cycling: after log_gap pushes specificity, hybrid_ratio recovers T while preserving most specificity gains. exp_150500 reached log_spec=1.197 with a different sequence than exp_132652, so applying hybrid_ratio to exp_150500 should recover T back above 3.0 while potentially pushing log_spec beyond 2.05. This is the proven ratchet pattern: log_gap finds a new specificity ridge, hybrid_ratio climbs T back up along that ridge.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_150500",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "hybrid_ratio",
+  "epsilon": null,
+  "n_steps": 100,
+  "early_stop_checkpoints": [
+    [
+      20,
+      0.3
+    ],
+    [
+      50,
+      1.0
+    ]
+  ]
+}

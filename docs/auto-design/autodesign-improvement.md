@@ -646,3 +646,99 @@ Stage C (hybrid):  warm from exp_170132 → ???        (NEVER RUN — top priori
 ```
 
 The en2a Stage A score (0.637) is essentially identical to pax2a Stage A (0.637). If the basins are structurally similar, Stage C should produce a similar result. The expected range is log_spec=1.5–2.0.
+
+---
+
+## Part 6: V9 Design & Running Log
+
+### Architecture: Two-Phase Pipeline (inspired by CODA, Gosai et al. Nature 2024)
+
+V9 separates basin *discovery* (Phase 1, no LLM) from basin *exploitation* (Phase 2, LLM-guided).
+This was motivated by V4-V8 spending most experiments on discovery rather than exploitation.
+
+**Phase 1 — Parallel Screening** (GPU array job, no LLM):
+- 20 diversity-checked random seeds (min pairwise Hamming=135bp) + 8 endogenous MHB markers
+- Each: ISM 100 steps, log_gap ε=0.1
+- Output: `phase1_results.tsv` ranked by log_specificity
+
+**Phase 2 — LLM-Guided Exploitation** (agent loop with Claude):
+- Claude reads Phase 1 results → selects top-K basins
+- Applies ISM multi-cycle A→C, Simulated Annealing, or Stochastic Hill Climbing
+- Strategy JSON now includes `"optimizer"` field: `"ism"`, `"sa"`, or `"stochastic_hc"`
+
+**Phase 3 — Motif Analysis** (deferred):
+- STREME on Phase 2 winners → validate TF motifs against literature
+- Motif-penalized re-optimization for diversity (CODA's key insight)
+
+### New Optimizers
+
+| Optimizer | How it works | Speed | When to use |
+|-----------|-------------|-------|-------------|
+| ISM (existing) | Test all 600 single-base edits, pick best | ~160s/round (batched) | Default; rising basins |
+| **Simulated Annealing** | Mutate k bases, accept/reject via Metropolis-Hastings | ~50s/step × 32 proposals (batched) | Escape ISM plateaus |
+| **Stochastic HC** | Mutate each base with prob p, accept only if improves | ~50s/step × 32 proposals (batched) | Multi-base exploration |
+
+**Batching was critical**: DanioDecima takes ~50s per single prediction (524kb context). Without
+batching, SA at 1000 steps = 14 hours. With `predict_activity_batch()` (32 proposals per GPU
+forward pass), SA does 32K candidates in ~30 min.
+
+### Phase 1 Results (2026-03-31)
+
+Full results: `docs/auto-design/v9_phase1_results.md`
+
+| Rank | Seed | Source | log_spec | T | Viable? |
+|------|------|--------|---------|---|---------|
+| 1 | **seed_008** | random | **1.038** | **1.506** | YES |
+| 2 | **her5** | endogenous | **0.902** | **1.360** | YES |
+| 3 | seed_000 | random | 0.781 | 1.189 | YES |
+| 4 | en2a | endogenous | 0.691 | 1.070 | YES |
+| 5 | pax2a | endogenous | 0.671 | 1.052 | YES |
+| 6 | fgf8a | endogenous | 0.594 | 0.880 | YES |
+| ... | (6 more viable) | ... | ... | ... | YES |
+
+**28 seeds screened, 12 viable (43%), 0 structural failures.**
+
+Key findings:
+- Random seeds can outperform endogenous (seed_008 > en2a > pax2a)
+- her5 (never tried in V4-V8) is rank #2 — strong MHB grammar
+- fgf8a was falsely killed at 40 steps in V7; viable at 100 steps
+- 100-step ε=0.1 protocol yields zero structural failures
+
+### Phase 2 Experiments (ongoing)
+
+**Phase 2a** (2026-03-31, job 29677718): Exploited seed_008 only.
+
+| Exp | Start | Obj | log_spec | T | Note |
+|-----|-------|-----|---------|---|------|
+| 125323 | seed_008_r97 | log_gap ε=0.1 | 1.038 | 1.507 | Phase 1 baseline |
+| **132652** | exp_125323 | **hybrid_ratio** | **2.052** | **3.452** | **Breakthrough** |
+| 150500 | exp_132652 | log_gap ε=0.1 | 1.197 | 1.694 | Re-loosen |
+| 160429 | exp_150500 | hybrid_ratio | 2.073 | 3.325 | Cycle 2 |
+| 164907 | exp_150500 | hybrid_ratio | 2.073 | 3.325 | Plateau confirmed |
+
+Then got stuck: `already_tried()` dedup didn't distinguish ISM vs SA (same objective+ε = "duplicate").
+12/20 iterations wasted on false duplicate rejection. Never reached her5/seed_000/en2a/pax2a.
+
+**Phase 2b** (2026-04-01, job 29746679): Fixed dedup to include optimizer field.
+Agent proposed SA on seed_008 plateau. But SA was unbatched → 50s/prediction → 14h runtime → cancelled.
+
+**Phase 2c** (2026-04-01, job 29746962): Batched SA/SHC + dedup fix. **Currently running.**
+
+### Bugs Found & Fixed in V9
+
+| Bug | Impact | Fix |
+|-----|--------|-----|
+| Phase 1 path mismatch | warm_start_id couldn't find Phase 1 trajectories | Symlinks: `results/.../experiments/seed_*` → `phase1/seed_*/` |
+| No `best_sequence.fasta` for V9 | Fallback to random seed 42 on first experiment | Created from seed_008 Phase 1 best |
+| `already_tried()` ignores optimizer | SA/ISM with same obj+ε treated as duplicate | Added `optimizer` + specific `warm_start_id` to dedup key |
+| SA unbatched = 14h per run | 50s per single DanioDecima prediction | `predict_activity_batch()` — 32 proposals per GPU pass |
+| Celltype "MHB" not found | DanioDecima uses "midbrain hindbrain boundary" | Fixed in `phase1_worker.py` |
+| 4h SLURM limit insufficient | seed_008 timed out at round 89/100 | Bumped to 6h |
+| `module load samtools` missing | Endogenous seeds failed on TSS extraction | Added to SLURM script |
+
+### Open Questions
+
+- Does batched SA actually escape the seed_008 plateau at log_spec=2.073?
+- Can her5 (Phase 1 rank #2) match or exceed seed_008 via A→C cycling?
+- Is the V8 record (2.184, en2a) beatable from a different basin?
+- Should we try SA on the V8 en2a record (2.184) directly?

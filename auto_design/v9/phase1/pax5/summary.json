@@ -1,0 +1,18 @@
+{
+  "seed_id": "pax5",
+  "source": "endogenous",
+  "gene": "pax5",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.1756,
+  "T": 0.3136,
+  "B": 0.138,
+  "best_round": 57,
+  "best_sequence": "TGTCCATATCTGACGCAAATTCCTGTTGGTGCTCCCCAGTGTTAGTAGTGTAAGCTCTCTCTTCTTCTTTTTGCTGATTCCCCAACCCCAACTCCACTCACACGCCTAGTGTGGACAGCTGGACAAAAAGGGACACTGGAGGCAACGGTGAGTAAGCCTTTGTGGTGCAAATGATCTGAAAATATCCAAATAGGCCATGC",
+  "elapsed_seconds": 16082.8,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/pax5/trajectory.csv",
+  "timestamp": "2026-03-31T07:07:01.858001"
+}

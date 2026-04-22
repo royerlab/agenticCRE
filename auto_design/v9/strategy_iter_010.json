@@ -1,0 +1,14 @@
+{
+  "hypothesis": "The seed_008 basin has been the sole focus so far. The ISM log_gap path from exp_20260331_132652 (our best at log_spec=2.0515, T=3.4523) plateaued: two independent warm starts returned log_spec~1.12 (exp_20260331_142716 and exp_20260331_110938), and hybrid_ratio from exp_20260331_150500 returned the same 2.0728 twice. ISM is exhausted in this basin. Simulated Annealing with multi-base mutations (3 per step) can escape the local ridge that single-base ISM cannot cross. Starting from our current best (exp_20260331_132652), SA explores a broader neighborhood while the log_gap objective with \u03b5=0.1 maintains the T-floor constraint. This is exactly the protocol prescribed for ISM plateau: Strategy B.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_132652",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 1000,
+  "optimizer": "sa",
+  "mutations_per_step": 3,
+  "temp_init": 1.0,
+  "temp_exponent": 0.5
+}

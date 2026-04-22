@@ -1,0 +1,20 @@
+{
+  "hypothesis": "exp_20260331_132652 achieved log_spec=2.0515 and T=3.4523, very close to the V8 record. The last ISM log_gap run (exp_20260331_142716) collapsed T back to 1.57, indicating the log_gap objective with \u03b5=0.1 is too aggressive and destroys the T gains from hybrid_ratio. Instead, I should warm from the best sequence (exp_20260331_132652) and use a tighter log_gap with \u03b5=0.01 to gently sharpen specificity without collapsing target activity. This should push log_spec above 2.2 while preserving T near 3.45, crossing the V8 record threshold.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_132652",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "log_gap",
+  "epsilon": 0.01,
+  "n_steps": 100,
+  "early_stop_checkpoints": [
+    [
+      20,
+      0.5
+    ],
+    [
+      50,
+      1.0
+    ]
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "seed_id": "seed_019",
+  "source": "random",
+  "gene": "",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.0699,
+  "T": 0.1712,
+  "B": 0.1013,
+  "best_round": 72,
+  "best_sequence": "GACCCTCCATAATAAAGAGCGTCGAGCAACCTCTGCATATCCTCTTCTAGCAGGCAAGTACTTCTCTGTCTGGCCTAGACACATATTAGCCCCACAGAGATGAACCAAGCCTACATCCTGGGCAACGGACCCCCATTGAGATGCACAGTGAGTGTTGAACACAAGCTTGTCTTGTGACCCCAAAACCACCCACATCCCCT",
+  "elapsed_seconds": 13983.5,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_019/trajectory.csv",
+  "timestamp": "2026-03-30T21:33:00.153427"
+}

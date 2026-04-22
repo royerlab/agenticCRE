@@ -1,0 +1,18 @@
+{
+  "seed_id": "en2a",
+  "source": "endogenous",
+  "gene": "en2a",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.6909,
+  "T": 1.0697,
+  "B": 0.3788,
+  "best_round": 55,
+  "best_sequence": "CCGGAGTGGAATGCCGATGGGGTCAAGGGTCAAAAATAGGAACAAAAAAGGGGAGCGAAAGTCTCTAAGGAGCGCTATGGGGCCCAACTTCTTTGTCTACAGAGTAGCCATTGGACCATCGCGAGATGCTGAGCGCAGCAGACCATCAGCACCGGACAGGCAAGTTACTGTTCAGCATCCTTAGACTGCAAGCATCCCCT",
+  "elapsed_seconds": 13769.1,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/en2a/trajectory.csv",
+  "timestamp": "2026-03-31T06:28:52.278297"
+}

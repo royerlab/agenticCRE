@@ -1,0 +1,29 @@
+seed_id	source	gene	optimizer	objective	epsilon	n_steps	n_rounds	log_specificity	T	B	best_round	elapsed_seconds	trajectory_csv
+seed_008	random		ism	log_gap	0.1	100	100	1.0376	1.5058	0.4683	97	10016.8	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_008/trajectory.csv
+her5	endogenous	her5	ism	log_gap	0.1	100	100	0.9024	1.3596	0.4572	65	15896.1	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/her5/trajectory.csv
+seed_000	random		ism	log_gap	0.1	100	100	0.7813	1.1892	0.4079	58	4931.2	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_000/trajectory.csv
+en2a	endogenous	en2a	ism	log_gap	0.1	100	100	0.6909	1.0697	0.3788	55	13769.1	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/en2a/trajectory.csv
+pax2a	endogenous	pax2a	ism	log_gap	0.1	100	100	0.6707	1.0517	0.3811	94	13962.8	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/pax2a/trajectory.csv
+fgf8a	endogenous	fgf8a	ism	log_gap	0.1	100	100	0.5942	0.8798	0.2857	55	15895.9	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/fgf8a/trajectory.csv
+seed_009	random		ism	log_gap	0.1	100	100	0.5594	0.8613	0.3019	68	8929.7	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_009/trajectory.csv
+seed_003	random		ism	log_gap	0.1	100	100	0.4897	0.7555	0.2658	96	5153.3	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_003/trajectory.csv
+seed_018	random		ism	log_gap	0.1	100	100	0.4789	0.7557	0.2768	100	5894.7	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_018/trajectory.csv
+seed_017	random		ism	log_gap	0.1	100	100	0.4123	0.6473	0.235	100	5700.7	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_017/trajectory.csv
+seed_013	random		ism	log_gap	0.1	100	100	0.3067	0.4936	0.1869	88	5368.0	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_013/trajectory.csv
+gbx2	endogenous	gbx2	ism	log_gap	0.1	100	100	0.2917	0.7434	0.4517	55	14027.3	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/gbx2/trajectory.csv
+seed_012	random		ism	log_gap	0.1	100	100	0.284	0.5576	0.2736	62	5388.4	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_012/trajectory.csv
+otx2b	endogenous	otx2b	ism	log_gap	0.1	100	100	0.2329	0.4545	0.2216	73	15711.2	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/otx2b/trajectory.csv
+seed_006	random		ism	log_gap	0.1	100	100	0.1853	0.3171	0.1317	75	4791.4	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_006/trajectory.csv
+pax5	endogenous	pax5	ism	log_gap	0.1	100	100	0.1756	0.3136	0.138	57	16082.8	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/pax5/trajectory.csv
+seed_004	random		ism	log_gap	0.1	100	100	0.088	0.2169	0.1288	71	5123.0	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_004/trajectory.csv
+seed_001	random		ism	log_gap	0.1	100	100	0.0789	0.2342	0.1554	54	5081.5	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_001/trajectory.csv
+seed_002	random		ism	log_gap	0.1	100	100	0.0768	0.156	0.0792	65	4998.5	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_002/trajectory.csv
+seed_019	random		ism	log_gap	0.1	100	100	0.0699	0.1712	0.1013	72	13983.5	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_019/trajectory.csv
+seed_014	random		ism	log_gap	0.1	100	100	0.0649	0.1717	0.1067	56	5690.8	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_014/trajectory.csv
+seed_010	random		ism	log_gap	0.1	100	100	0.0537	0.14	0.0863	58	5188.8	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_010/trajectory.csv
+seed_015	random		ism	log_gap	0.1	100	96	0.0503	0.1451	0.0948	50	5070.6	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_015/trajectory.csv
+seed_011	random		ism	log_gap	0.1	100	99	0.05	0.1471	0.0971	53	5505.8	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_011/trajectory.csv
+seed_007	random		ism	log_gap	0.1	100	86	0.0463	0.1265	0.0802	40	4659.5	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_007/trajectory.csv
+seed_016	random		ism	log_gap	0.1	100	99	0.0452	0.1231	0.0779	53	5693.5	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_016/trajectory.csv
+seed_005	random		ism	log_gap	0.1	100	100	0.0447	0.1145	0.0698	72	4824.1	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/seed_005/trajectory.csv
+wnt1	endogenous	wnt1	ism	log_gap	0.1	100	100	0.0376	0.1375	0.1	64	15899.5	/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/wnt1/trajectory.csv

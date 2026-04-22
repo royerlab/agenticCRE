@@ -1,0 +1,15 @@
+{
+  "hypothesis": "The current best (exp_20260331_132652, log_spec=2.0515, T=3.4523) is close to the V8 record. The A\u2192C ratchet pattern from V8 suggests cycling back to log_gap after hybrid_ratio should push specificity higher. However, both log_gap \u03b5=0.1 (exp_142716) and \u03b5=0.01 (exp_144440) from this sequence collapsed T dramatically, indicating ISM greedy single-base edits from this optimum destroy the activity. This is the classic ISM plateau signal. Switching to Simulated Annealing with multi-base mutations (mutations_per_step=3) allows temporary worsening to escape the ridge while maintaining enough exploratory power to find a nearby sequence with both higher log_spec and preserved T. SA's 1000 steps at 3 mutations/step can traverse sequence space ISM cannot reach.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_132652",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 1000,
+  "optimizer": "sa",
+  "mutations_per_step": 3,
+  "temp_init": 1.0,
+  "temp_exponent": 0.5,
+  "early_stop_checkpoints": []
+}

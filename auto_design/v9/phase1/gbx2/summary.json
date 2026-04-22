@@ -1,0 +1,18 @@
+{
+  "seed_id": "gbx2",
+  "source": "endogenous",
+  "gene": "gbx2",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.2917,
+  "T": 0.7434,
+  "B": 0.4517,
+  "best_round": 55,
+  "best_sequence": "CCGCTTGCAGGGGAAGAGGCGCAGTAGGCCGCGCCCGAGCACATGATGGAGACGGATAAACCCAACGACCGTATCACCAGCTGACTCTGCAGCTGTTGATCTGTGCTGATGCTGCGACGAGCATGCTCTTGTGAGTTTCATGTGGTTGCAATGATTCGCGGCCAAGGAGATGGGACAAGGATGCTGAAATAACGCTAGGG",
+  "elapsed_seconds": 14027.3,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/gbx2/trajectory.csv",
+  "timestamp": "2026-03-31T06:33:10.608692"
+}

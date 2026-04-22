@@ -1,0 +1,14 @@
+{
+  "hypothesis": "The seed_008 basin has plateaued under ISM: exp_20260331_150500 (log_gap) reached log_spec=1.197, and hybrid_ratio from it returned the same 2.073 as from the earlier point. ISM is stuck in a local optimum. Simulated Annealing with 3 mutations per step from the current best (exp_20260331_132652, log_spec=2.052, T=3.452) can escape this ridge by allowing temporary worsening, potentially finding a nearby sequence with both higher specificity and maintained T. SA optimizing log_gap with \u03b5=0.1 will protect T while exploring multi-base moves that ISM cannot reach.",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_132652",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 1000,
+  "optimizer": "sa",
+  "mutations_per_step": 3,
+  "temp_init": 1.0,
+  "temp_exponent": 0.5
+}

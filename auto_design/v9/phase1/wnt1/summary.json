@@ -1,0 +1,18 @@
+{
+  "seed_id": "wnt1",
+  "source": "endogenous",
+  "gene": "wnt1",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.0376,
+  "T": 0.1375,
+  "B": 0.1,
+  "best_round": 64,
+  "best_sequence": "GTTCTTCTTAATAAATAAAGTATGTTATACAATATCATTGAGGTTTATTTTGACTATCTATTAAGATGCTAAGTGGTCCACATCCAACTCTCTGTGCTATTGTGTGCATCAGATTTGAGGTTAATGGGGTAAGGGGGGCATTACACACGTCATGTGGGGTCTTGCATTGCTTCCCGCAGTGAAAGAGGCAGATGACCTAC",
+  "elapsed_seconds": 15899.5,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/wnt1/trajectory.csv",
+  "timestamp": "2026-03-31T07:03:33.995620"
+}

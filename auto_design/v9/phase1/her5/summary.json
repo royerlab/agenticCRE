@@ -1,0 +1,18 @@
+{
+  "seed_id": "her5",
+  "source": "endogenous",
+  "gene": "her5",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.9024,
+  "T": 1.3596,
+  "B": 0.4572,
+  "best_round": 65,
+  "best_sequence": "ATTGGTCAAAGGTCGCGCGCCCGGGGACCCTATCCTATTTATGTGGAATGTTGGGGCTAAGTGCTTGTATCATAGGGCACATGAGCTCTCAAGTGATGCTCAACATCCCAGTCTTGGAGGAGGGATTACCCACATTGAGCGCAGCAACTGCTGAATCAACAATGGACCCCAGAACCACGAGAACGGTAAGAACCATGCGT",
+  "elapsed_seconds": 15896.1,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/her5/trajectory.csv",
+  "timestamp": "2026-03-31T07:03:30.211946"
+}

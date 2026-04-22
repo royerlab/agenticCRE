@@ -1,0 +1,20 @@
+{
+  "hypothesis": "exp_20260331_132652 achieved log_spec=2.0515 and T=3.4523 via the A\u2192C ratchet (ISM log_gap \u2192 hybrid_ratio). Per the V8-proven pattern, cycling back to log_gap from this hybrid_ratio optimum should push log_spec higher while maintaining high T. The sequence is not yet at the \u00b10.001 plateau, so another ISM log_gap cycle should yield further gains toward the V8 record (log_spec\u22652.2, T\u22653.5).",
+  "start_type": "warm",
+  "warm_start_id": "exp_20260331_132652",
+  "start_seed": null,
+  "start_gene": null,
+  "objective_mode": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "early_stop_checkpoints": [
+    [
+      20,
+      1.5
+    ],
+    [
+      50,
+      1.8
+    ]
+  ]
+}

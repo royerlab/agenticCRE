@@ -1,0 +1,18 @@
+{
+  "seed_id": "otx2b",
+  "source": "endogenous",
+  "gene": "otx2b",
+  "optimizer": "ism",
+  "objective": "log_gap",
+  "epsilon": 0.1,
+  "n_steps": 100,
+  "n_rounds": 100,
+  "log_specificity": 0.2329,
+  "T": 0.4545,
+  "B": 0.2216,
+  "best_round": 73,
+  "best_sequence": "TCCCCATTCTGTGAGCGAGGAGGGGGCGCTATAGTAGTCCCTATCCCTAATTGGGAGAAGAGTATGCATCACAAAGGATCTGTCCACATATGGTTCCCTAAAAAGGGCCCTGCAAGAGGAAGAGGTTGCAGTCCTGTCCTCTTCATTGTCCAGTTCCCCGCACAGAGCAGCATCAGCCAACTTCGGCGGACAACAGCAGG",
+  "elapsed_seconds": 15711.2,
+  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/auto_design/v9/phase1/otx2b/trajectory.csv",
+  "timestamp": "2026-03-31T07:00:25.286559"
+}
