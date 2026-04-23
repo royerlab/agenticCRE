@@ -717,6 +717,55 @@ class ZebrafishDecimaTools:
                 print(f"  lambda_temporal={lambda_offtarget}, epsilon={ratio_epsilon}")
                 print(f"  Temporal off-target tracks: {n_tp_off} ({', '.join(other_tps)})")
 
+        # Baseline-normalized temporal log-gap objective
+        use_baseline_temporal = (objective_mode == "baseline_temporal_log_gap") and not use_temporal
+        baseline_mhb = None
+        baseline_bg = None
+        temporal_offtarget_tp_indices = None  # dict: tp -> index
+
+        if use_baseline_temporal:
+            import json as _json
+            ct_col = next(c for c in ['zebrafish_anatomy_ontology_class_fine', 'identity.super', 'cell_type']
+                          if c in self.task_df.columns)
+            tp_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+
+            # Load precomputed baseline
+            baseline_path = os.path.join(
+                os.path.dirname(os.environ.get("BASELINE_MHB_PATH",
+                    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell/baseline_mhb_temporal.json")),
+                os.path.basename(os.environ.get("BASELINE_MHB_PATH",
+                    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell/baseline_mhb_temporal.json")))
+            with open(baseline_path) as _f:
+                baseline_data = _json.load(_f)
+
+            baseline_by_tp = baseline_data['baseline_by_timepoint']
+
+            # Build index mapping: for each timepoint, store MHB index and baseline value
+            temporal_offtarget_tp_indices = {}
+            baseline_mhb_target = baseline_by_tp[timepoint]['mhb_mean']
+            baseline_bg_target = baseline_by_tp[timepoint]['bg_mean']
+
+            for tp_key, tp_data in baseline_by_tp.items():
+                if tp_key == timepoint:
+                    continue
+                mhb_mask = (self.task_df[ct_col] == target_celltype) & (self.task_df[tp_col] == tp_key)
+                mhb_idx = self.task_df[mhb_mask].index.values
+                if len(mhb_idx) > 0:
+                    temporal_offtarget_tp_indices[tp_key] = {
+                        'index': mhb_idx[0],
+                        'baseline_mhb': tp_data['mhb_mean'],
+                    }
+
+            if verbose:
+                print(f"Using baseline-normalized temporal log-gap objective:")
+                print(f"  Cell-type term: log(target + ε) - log(background + ε)")
+                print(f"  Temporal penalty: -λ * log(max(fold_change_over_baseline @ other TPs) + ε)")
+                print(f"  lambda_temporal={lambda_offtarget}, epsilon={ratio_epsilon}")
+                print(f"  Baseline MHB @ {timepoint}: {baseline_mhb_target:.4f}")
+                print(f"  Temporal off-target timepoints: {len(temporal_offtarget_tp_indices)}")
+                for tp_key, tp_info in sorted(temporal_offtarget_tp_indices.items()):
+                    print(f"    {tp_key}: baseline={tp_info['baseline_mhb']:.4f}")
+
         # Place initial sequence
         full_inserted = self._place_sequence(
             start_sequence + cargo_seq,
@@ -847,6 +896,21 @@ class ZebrafishDecimaTools:
                             top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
                             bg_worst = bg_activities[top_k_idx].mean()
                         score = target_alpha * target_mean - _bend(bg_worst)
+                    elif use_baseline_temporal:
+                        # Baseline-normalized temporal log-gap
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        # Compute fold-change over baseline at each off-target timepoint
+                        max_fold_change = 0.0
+                        for tp_key, tp_info in temporal_offtarget_tp_indices.items():
+                            pred_mhb = predictions[tp_info['index']]
+                            baseline_val = tp_info['baseline_mhb']
+                            fold_change = (pred_mhb + ratio_epsilon) / (baseline_val + ratio_epsilon)
+                            if fold_change > max_fold_change:
+                                max_fold_change = fold_change
+                        temporal_penalty = np.log(max_fold_change + ratio_epsilon)
+                        score = celltype_score - lambda_offtarget * temporal_penalty
                     elif use_temporal_log_gap:
                         # Temporal log-gap: cell-type specificity + temporal penalty
                         target_mean = predictions[target_indices].mean()
