@@ -209,6 +209,56 @@ The temporal penalty steers the optimizer toward **stage-specific TF grammars**:
 
 This confound motivates a **normalization strategy** for the temporal objective. Instead of penalizing raw MHB expression at off-target timepoints, we should penalize the **fold-change over the model's baseline prediction** at each timepoint. This would deconvolve the sequence-driven temporal signal from the model's inherent temporal bias.
 
+#### Surprise: the null baseline is nearly flat
+
+Computing the actual null baseline (20 dinucleotide-shuffled random sequences) reveals the model's inherent temporal bias is **much smaller than expected**:
+
+| Timepoint | Null MHB baseline | Designed MHB (48-58 opt) | Fold change |
+|-----------|-------------------|--------------------------|-------------|
+| 14-21 | 0.141 | 2.137 | **15×** |
+| 24-34 | 0.106 | 2.174 | **21×** |
+| 36-46 | 0.086 | 2.456 | **29×** |
+| **48-58** | **0.103** | **3.621** | **35×** |
+| 60-70 | 0.075 | 0.863 | 12× |
+| 72-82 | 0.087 | 0.628 | 7× |
+| 96-106 | 0.050 | 0.279 | 6× |
+| 120 | 0.031 | 0.461 | 15× |
+
+The null baseline ranges from 0.03-0.14 — nearly flat compared to the 0.3-3.6 range in designed sequences. **The temporal spike at 36-58 hpf is genuinely sequence-driven**, not model baseline bias. The model's "bias" is not in what it predicts for random DNA, but in how strongly it *responds* to specific regulatory motifs at data-rich timepoints — ISM finds motif combinations that the model has learned to associate with MHB activity, and these motifs happen to be more "learnable" at stages with more training data.
+
+This changes the interpretation: the temporal profiles we observed are a real property of the designed regulatory grammar, amplified (not created) by the model's training data distribution. The baseline-normalized objective (`baseline_temporal_log_gap`) penalizes fold-change over these null values, which should fairly compare amplification across timepoints.
+
+#### Toward a unified celltype × timepoint objective
+
+The fundamental question: **can we design a 200bp sequence that is specific to BOTH a cell type (MHB) AND a developmental time window (e.g., 48-58 hpf)?**
+
+Our experiments show this requires penalizing two axes simultaneously:
+1. **Cell-type axis**: MHB expression should exceed other cell types at the target timepoint
+2. **Temporal axis**: MHB expression at the target timepoint should exceed MHB expression at other timepoints
+
+These are not independent — a sequence's motif grammar determines both. The key insight from our motif analysis is that there exist TFs that are both cell-type-specific AND temporally restricted (e.g., GSC_PITX at 48-58 hpf, PAX_PHOX2 at 72-82 hpf). A good objective function should steer the optimizer toward these doubly-specific motifs.
+
+**Proposed unified objective:**
+
+```
+score = log(MHB@target_tp + ε) - log(mean_bg@target_tp + ε)       [cell-type specificity]
+      - λ_ct * log(max(other_CT@target_tp) + ε)                    [worst cell-type off-target]  
+      - λ_tp * log(max(MHB@other_tps / baseline@other_tps) + ε)    [worst temporal off-target, normalized]
+```
+
+Three terms:
+- **Term 1**: Drives MHB expression up at the target timepoint (same as standard log_gap)
+- **Term 2**: Penalizes the single worst off-target cell type (sharper than penalizing the mean — prevents any individual off-target from exceeding MHB)
+- **Term 3**: Penalizes the worst temporal leaker, normalized by the null baseline (Approach 1)
+
+The two λ weights control the tradeoff: λ_ct=0 reduces to temporal-only; λ_tp=0 reduces to cell-type-only. Both at moderate values (e.g., λ_ct=0.5, λ_tp=0.3) should find sequences encoding doubly-specific motif grammar.
+
+**Why this formulation?**
+- Uses `max` (not `mean`) for both penalties — targets the worst offender on each axis, which is what matters for experimental specificity
+- Temporal term is baseline-normalized — immune to training data abundance bias
+- All three terms are in log-space — comparable scales, stable optimization
+- Reduces to tested objectives at boundary values (backward-compatible)
+
 #### Follow-up experiment designs: true temporal specificity
 
 Given the model's temporal baseline bias, designing sequences that truly peak at different stages requires strategies that work *within* this constraint:
