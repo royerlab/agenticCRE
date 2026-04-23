@@ -176,6 +176,102 @@ The temporal penalty steers the optimizer toward **stage-specific TF grammars**:
 
 **14 core motifs** are shared across all 3 timepoints (e.g., ELF_SPI, MEIS_PBX, NKX2, HNF_POU4F) — these likely encode the cell-type (MHB) identity. **61 motifs** are timepoint-specific — these encode the temporal window. The two-term objective successfully decomposes cell-type and temporal regulatory grammar.
 
+#### Critical confound: model temporal baseline
+
+**The model has an inherent MHB temporal envelope** driven by training data cell abundance. MHB cells in DanioCell peak at 24-34 hpf (1,086 cells) and 36-46 hpf (859 cells), dropping to 32 cells at 120 hpf. This means the MHB pseudobulk tracks at mid-development have the most training signal, and the model naturally predicts higher MHB expression at those stages regardless of input sequence.
+
+**Evidence**: Averaging the predicted MHB expression across 3 differently-optimized sequences (each optimized for a different timepoint) reveals a shared temporal envelope:
+
+| Timepoint | Avg MHB expr (across 3 seqs) | MHB cell count | Interpretation |
+|-----------|------------------------------|----------------|----------------|
+| 14-21 | 1.91 | 218 | Moderate baseline |
+| 24-34 | 2.00 | 1,086 | High baseline (most cells) |
+| **36-46** | **2.82** | **859** | **Peak baseline** |
+| **48-58** | **2.89** | 575 | **Peak baseline** |
+| 60-70 | 1.14 | 146 | Sharp drop |
+| 72-82 | 1.37 | 124 | Low baseline |
+| 96-106 | 0.41 | 71 | Very low |
+| 120 | 0.90 | 32 | Minimal training data |
+
+**What this means for our temporal designs:**
+
+1. **The "spike" at 36-58 hpf is largely model baseline, not sequence-driven.** All three designed sequences peak in this window because that's where the model has the most MHB training signal.
+
+2. **The 48-58 hpf sequence's high log-gap (2.10) partly amplifies a favorable baseline.** The model already predicts high MHB expression there — the ISM optimizes cell-type specificity within a pre-existing temporal sweet spot.
+
+3. **The 72-82 hpf sequence's "leak" at 36-46 hpf (3.83) is mostly model baseline.** The temporal penalty can't fully suppress this because it's fighting the model's inherent temporal profile.
+
+4. **Relative differences between curves are genuine sequence effects.** At 72-82 hpf: red (2.81) >> blue (0.67) and green (0.63) — this ~4x difference reflects real regulatory grammar differences.
+
+**Honest interpretation**: Our designed sequences achieve **relative temporal shifts within the model's temporal envelope**, not absolute temporal pulses. This is a fundamental property of expression models trained on uneven temporal coverage — temporal CRE design must account for the model's training data distribution.
+
+**Implications for follow-up experiments:**
+
+This confound motivates a **normalization strategy** for the temporal objective. Instead of penalizing raw MHB expression at off-target timepoints, we should penalize the **fold-change over the model's baseline prediction** at each timepoint. This would deconvolve the sequence-driven temporal signal from the model's inherent temporal bias.
+
+#### Follow-up experiment designs: true temporal specificity
+
+Given the model's temporal baseline bias, designing sequences that truly peak at different stages requires strategies that work *within* this constraint:
+
+**Challenge**: The model's MHB temporal envelope peaks at 36-58 hpf and drops sharply after 60 hpf. Designing an "early peak" (14-21 hpf) or "late peak" (72-82 hpf) means fighting uphill against this baseline.
+
+**Proposed approaches:**
+
+**Approach 1: Baseline-normalized temporal objective**
+
+Instead of penalizing raw expression at off-target timepoints, penalize deviation from the model's baseline temporal ratio:
+
+```
+# For each timepoint, predict a "null" sequence (dinucleotide-shuffled)
+# to estimate the model's baseline MHB expression B(tp)
+baseline_ratio(tp) = MHB_pred(tp) / B(tp)
+
+# Objective: maximize baseline_ratio at target, minimize at others
+score = log(baseline_ratio(target_tp) + ε) 
+      - λ * log(max(baseline_ratio(other_tps)) + ε)
+```
+
+This deconvolves sequence-driven specificity from training data bias. A sequence scoring high at 72-82 hpf relative to its baseline would genuinely encode late temporal grammar, even if the absolute expression is lower than at 48-58 hpf.
+
+**How to compute the baseline**: Average predictions from 10-20 dinucleotide-shuffled random sequences at each timepoint. This captures the model's inherent temporal profile for "generic" DNA.
+
+**Approach 2: Rank-based temporal objective**
+
+Instead of penalizing expression magnitude, penalize the **rank** of the target timepoint among all MHB timepoints:
+
+```
+# Sort MHB expression across all 10 timepoints
+ranks = rankdata(MHB_expr_all_tps)
+score = ranks[target_tp_index]  # maximize rank of target
+```
+
+This is scale-invariant — it doesn't matter if the model predicts 3.0 at 48-58 and 0.5 at 120 hpf. What matters is that the target timepoint has the *highest rank*.
+
+**Advantage**: immune to baseline bias. **Disadvantage**: non-differentiable (but ISM is greedy, not gradient-based, so this is fine).
+
+**Approach 3: Multi-timepoint contrastive objective**
+
+Design three contrasting sequences simultaneously, each targeting a different temporal window, with a shared penalty:
+
+```
+# For each of 3 sequences (early, mid, late):
+score_i = log_gap_celltype(target_tp_i) 
+        + λ_self * log(MHB@target_tp_i + ε)           # boost own timepoint
+        - λ_cross * log(max(MHB@other_2_target_tps) + ε)  # suppress other targets' TPs
+```
+
+This is a competition: the early sequence is penalized for activity at the mid and late target timepoints, and vice versa. It forces the optimizer to find truly distinct temporal grammars.
+
+**Experimental design for all 3 approaches:**
+
+| Experiment | Approach | Timepoints | Seeds | Rounds | Est. GPU-hours |
+|-----------|----------|------------|-------|--------|----------------|
+| C1 | Baseline-normalized | 14-21, 48-58, 72-82 | 42 | 100 | 6 (+ baseline computation) |
+| C2 | Rank-based | 14-21, 48-58, 72-82 | 42 | 100 | 6 |
+| C3 | Multi-contrastive | 14-21 vs 48-58 vs 72-82 | 42 | 100 | 6 |
+
+**Recommended starting point**: Approach 1 (baseline-normalized) is the most principled and directly addresses the identified confound. It requires one additional step (computing the null baseline from shuffled sequences) but is otherwise identical to the current `temporal_log_gap` implementation.
+
 ---
 
 ## Results
