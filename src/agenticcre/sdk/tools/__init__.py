@@ -63,6 +63,15 @@ from agenticcre.sdk.tools.ledidi_tools import (
     LEDIDI_TOOL_SCHEMAS,
 )
 
+# Import gReLU tools (Borzoi, ATAC-CATlas, MPRA-Gosai for human + mouse)
+from agenticcre.sdk.tools.grelu_tools import (
+    grelu_predict,
+    grelu_list_celltypes,
+    grelu_optimize,
+    GRELU_TOOL_SCHEMAS,
+    get_grelu_tools_instance,
+)
+
 __all__ = [
     # Registry functions
     "get_all_tool_schemas",
@@ -88,6 +97,12 @@ __all__ = [
     "ledidi_optimize",
     "ledidi_compare_to_ism",
     "LEDIDI_TOOL_SCHEMAS",
+    # gReLU tools (human + mouse)
+    "grelu_predict",
+    "grelu_list_celltypes",
+    "grelu_optimize",
+    "GRELU_TOOL_SCHEMAS",
+    "get_grelu_tools_instance",
 ]
 
 # Version

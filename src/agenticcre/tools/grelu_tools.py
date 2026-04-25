@@ -1,347 +1,527 @@
 """
-gReLU tool wrappers for agent use.
+gReLU Tool Wrappers for Human + Mouse Sequence Predictions.
 
-This module provides a uniform interface to gReLU's sequence design and prediction tools.
-Agents can use these wrappers without needing to know gReLU's internal APIs.
+Wraps the Genentech gReLU library (https://genentech.github.io/gReLU/) for use in
+agenticCRE. Supports three HuggingFace-hosted models in this MVP:
 
-Key gReLU modules:
-- grelu.resources: Model zoo (Enformer, Borzoi, etc.)
-- grelu.design: Design algorithms (ISM, directed evolution, MCTS)
-- grelu.interpret: Interpretation tools (TF-MoDISco, saliency)
+- Borzoi (`Genentech/borzoi-model`) — human (7,611 tracks) + mouse (2,608 tracks),
+  524kb context window, RNA-seq + ATAC + CAGE + ChIP + DNase at 32bp resolution.
+- Human MPRA-Gosai-2024 (`Genentech/human-mpra-gosai-2024-model`) — K562/HepG2/
+  SKNSH MPRA log2FC, 200bp element. Replaces the earlier CODA/Malinois integration.
+- Human ATAC-CATlas (`Genentech/human-atac-catlas-model`) — 204 human cell types,
+  binary chromatin accessibility.
+
+See `docs/reference/grelu-doc.md` for the full reference.
+
+Env prep (HPC):
+    module load anaconda
+    conda activate gReLu
+    # Required — R's libstdc++ in the default LD_LIBRARY_PATH masks the conda env's:
+    export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:/usr/lib/jvm/jre/lib/amd64/server:/usr/lib/jvm/jre/amd64"
+
+Decima is **not wired** here (PyPI `decima` pins gReLU <=1.0.10 which breaks the HF
+zoo). For Decima-human use a separate conda env; Decima-zebrafish remains the
+existing `zebrafish_decima_tools.py` path.
 """
 
-from typing import Any, Callable, Dict, List, Optional
+from __future__ import annotations
+
+import csv
+import time
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
 
+# Model registry: (model_short_name, organism) -> config
+# seq_len is filled in at load time from model.data_params when None.
+MODEL_REGISTRY: Dict[Tuple[str, str], Dict[str, Any]] = {
+    ("borzoi", "human"): {
+        "repo_id": "Genentech/borzoi-model",
+        "filename": "human_rep0.ckpt",
+        "genome": "hg38",
+        "seq_len": 524288,
+        "description": "Borzoi human (hg38) - 7,611 tracks: RNA-seq, ATAC, CAGE, ChIP, DNase",
+        "needs_insertion_site": True,
+    },
+    ("borzoi", "mouse"): {
+        "repo_id": "Genentech/borzoi-model",
+        "filename": "mouse_rep0.ckpt",
+        "genome": "mm10",
+        "seq_len": 524288,
+        "description": "Borzoi mouse (mm10) - 2,608 tracks: RNA-seq, ATAC, CAGE, ChIP, DNase",
+        "needs_insertion_site": True,
+    },
+    ("catlas", "human"): {
+        "repo_id": "Genentech/human-atac-catlas-model",
+        "filename": "model.ckpt",
+        "genome": "hg38",
+        "seq_len": None,
+        "description": "Human ATAC-CATlas - 204 cell types, binary accessibility",
+        "needs_insertion_site": False,
+    },
+    ("mpra-gosai", "human"): {
+        "repo_id": "Genentech/human-mpra-gosai-2024-model",
+        "filename": "model.ckpt",
+        "genome": "hg38",
+        "seq_len": None,
+        "description": "Human MPRA (Gosai 2024) - K562, HepG2, SKNSH log2FC",
+        "needs_insertion_site": False,
+    },
+}
+
+
+def list_registered_models() -> List[Dict[str, Any]]:
+    """Return the full model registry as a list of dicts for introspection."""
+    return [
+        {"model": m, "organism": o, **cfg}
+        for (m, o), cfg in MODEL_REGISTRY.items()
+    ]
+
+
 class GReLUTools:
-    """
-    Wrapper around gReLU functions for agent use.
+    """gReLU-backed prediction + optimization for a single (model, organism) pair."""
 
-    Provides uniform interface and handles common errors.
-
-    Usage:
-        tools = GReLUTools(model_name='enformer')
-        predictions = tools.predict_activity(sequence)
-        variants = tools.ism(sequence)
-    """
-
-    def __init__(self, model_name: str = "enformer", organism: str = "human"):
-        """
-        Initialize gReLU tools.
-
-        Args:
-            model_name: Name of model from gReLU model zoo
-            organism: Organism (human, mouse, zebrafish, etc.)
-        """
-        self.model_name = model_name
+    def __init__(
+        self,
+        model: str = "mpra-gosai",
+        organism: str = "human",
+        device: Union[str, int] = 0,
+    ):
+        key = (model, organism)
+        if key not in MODEL_REGISTRY:
+            raise ValueError(
+                f"Unsupported (model={model!r}, organism={organism!r}). "
+                f"Supported combinations: {list(MODEL_REGISTRY.keys())}"
+            )
+        self.model_name = model
         self.organism = organism
-        self.model = None
+        self.config = dict(MODEL_REGISTRY[key])
+        self.device = device
+
+        self._model = None
+        self._tasks_df = None
+        self._torch = None
 
     def _load_model(self):
-        """Lazy load the Decima model from checkpoint when first needed."""
-        if self.model is None:
-            try:
-                from grelu.lightning import LightningModel
-                import torch
-                import sys
-                import os
+        if self._model is not None:
+            return
 
-                # Checkpoint paths for Decima models
-                checkpoint_paths = {
-                    'human': '/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/last.ckpt',
-                    'zebrafish': '/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/last.ckpt',  # Same model, trained for zebrafish
-                }
-
-                checkpoint_path = checkpoint_paths.get(self.organism)
-                if not checkpoint_path:
-                    raise ValueError(
-                        f"No checkpoint for organism: {self.organism}. "
-                        f"Available: {list(checkpoint_paths.keys())}"
-                    )
-
-                # Check if CUDA is available
-                device = 'cuda' if torch.cuda.is_available() else 'cpu'
-
-                # Load checkpoint manually (compatible with zebrafish checkpoint format)
-                print(f"Loading checkpoint from {checkpoint_path}...")
-                ckpt = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
-
-                # Extract model parameters
-                state_dict = ckpt['state_dict']
-                model_params = ckpt['hyper_parameters']['model_params']
-                train_params = ckpt['hyper_parameters']['train_params']
-                data_params = ckpt['hyper_parameters'].get('data_params', {})
-
-                # Add decima source to path if needed
-                decima_src = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
-                if decima_src not in sys.path:
-                    sys.path.insert(0, decima_src)
-
-                # Import after adding to path
-                from lightning import LightningModel as DecimaLightningModel
-
-                # Initialize model with parameters
-                self.model = DecimaLightningModel(model_params, train_params, data_params)
-                self.model.load_state_dict(state_dict)
-                self.model = self.model.to(device)
-                self.model.eval()
-
-                # Freeze parameters
-                for param in self.model.parameters():
-                    param.requires_grad = False
-
-                print(f"✓ Loaded Decima model for {self.organism}")
-                print(f"  Checkpoint: {checkpoint_path}")
-                print(f"  Device: {device}")
-                print(f"  Output: 304 tasks/tracks")
-
-            except ImportError as e:
-                raise ImportError(
-                    f"gReLU not installed or import failed: {e}\n"
-                    "Install from: /hpc/projects/data.science/yangjoon.kim/github_repos/gReLU"
-                )
-            except Exception as e:
-                raise RuntimeError(
-                    f"Failed to load Decima model from {checkpoint_path}: {e}"
-                )
-
-    def predict_activity(self, sequence: str, return_numpy: bool = True) -> np.ndarray:
-        """
-        Predict regulatory activity of sequence using Decima model.
-
-        Args:
-            sequence: DNA sequence string
-            return_numpy: If True, return numpy array; if False, return torch tensor
-
-        Returns:
-            Activity predictions, shape: (304,) or (304, n_bins)
-            304 = number of tasks/tracks predicted by Decima
-        """
-        self._load_model()
-
-        from grelu.data.dataset import SeqDataset
         import torch
+        import pandas as pd
+        import grelu.resources
 
-        # Create dataset with single sequence
-        ds = SeqDataset([sequence])
+        self._torch = torch
 
-        # Predict
-        # Note: devices should be [0] for first GPU, or 'cpu' for CPU
-        if torch.cuda.is_available():
-            devices = [0]  # Use GPU 0
-        else:
-            devices = 'cpu'
+        print(
+            f"Loading gReLU model {self.config['repo_id']} "
+            f"(filename={self.config['filename']}, device={self.device})..."
+        )
+        self._model = grelu.resources.load_model(
+            repo_id=self.config["repo_id"],
+            filename=self.config["filename"],
+            device=self.device,
+        )
+        self._model.eval()
 
-        predictions = self.model.predict_on_dataset(
-            dataset=ds,
-            devices=devices,
-            num_workers=1,
-            batch_size=1,
+        self._tasks_df = pd.DataFrame(self._model.data_params["tasks"])
+
+        if self.config["seq_len"] is None:
+            self.config["seq_len"] = int(
+                self._model.data_params["train"]["seq_len"]
+            )
+
+        print(
+            f"  Loaded. seq_len={self.config['seq_len']}, "
+            f"tasks={len(self._tasks_df)}, columns={list(self._tasks_df.columns)}"
         )
 
-        if return_numpy:
-            predictions = predictions.cpu().numpy()
+    def list_celltypes(
+        self,
+        contains: Optional[str] = None,
+        assay: Optional[str] = None,
+        max_rows: int = 200,
+    ) -> Dict[str, Any]:
+        """Query the tasks DataFrame. `contains` substring-matches any string column."""
+        self._load_model()
+        df = self._tasks_df
 
-        # Squeeze batch dimension: (1, 304, ...) -> (304, ...)
-        predictions = predictions.squeeze(0)
+        if contains is not None:
+            mask = np.zeros(len(df), dtype=bool)
+            for col in df.columns:
+                if df[col].dtype == object:
+                    mask |= (
+                        df[col].astype(str).str.contains(contains, case=False, na=False)
+                    ).to_numpy()
+            df = df[mask]
 
-        return predictions
+        if assay is not None and "assay" in df.columns:
+            df = df[
+                df["assay"].astype(str).str.contains(assay, case=False, na=False)
+            ]
+
+        return {
+            "model": self.model_name,
+            "organism": self.organism,
+            "description": self.config["description"],
+            "total_tracks": int(len(self._tasks_df)),
+            "columns": list(self._tasks_df.columns),
+            "filtered_count": int(len(df)),
+            "tracks": df.head(max_rows).reset_index().rename(
+                columns={"index": "track_idx"}
+            ).to_dict(orient="records"),
+        }
+
+    def _resolve_celltypes(
+        self, names_or_idx: List[Union[str, int]]
+    ) -> List[int]:
+        """Resolve a mixed list of integer indices and string substring queries
+        to a sorted, deduplicated list of track indices."""
+        if not names_or_idx:
+            return []
+        self._load_model()
+        df = self._tasks_df
+        indices: List[int] = []
+
+        for item in names_or_idx:
+            if isinstance(item, (int, np.integer)):
+                idx = int(item)
+                if idx < 0 or idx >= len(df):
+                    raise ValueError(
+                        f"Track index {idx} out of range (0..{len(df) - 1})"
+                    )
+                indices.append(idx)
+                continue
+
+            mask = np.zeros(len(df), dtype=bool)
+            for col in df.columns:
+                if df[col].dtype == object:
+                    mask |= (
+                        df[col].astype(str).str.contains(str(item), case=False, na=False)
+                    ).to_numpy()
+            found = df.index[mask].tolist()
+            if not found:
+                raise ValueError(
+                    f"No track matches celltype query {item!r} "
+                    f"(checked columns: {list(df.columns)})"
+                )
+            indices.extend(found)
+
+        return sorted(set(int(i) for i in indices))
+
+    def _validate_sequence(self, sequence: str) -> str:
+        """Validate sequence. Strict length check for context-dependent models."""
+        seq = sequence.upper().strip()
+        invalid = set(seq) - set("ACGTN")
+        if invalid:
+            raise ValueError(f"Invalid characters in sequence: {invalid}")
+
+        if self.config.get("needs_insertion_site"):
+            expected = self.config["seq_len"]
+            if len(seq) != expected:
+                raise ValueError(
+                    f"Model {self.model_name}/{self.organism} expects sequences of "
+                    f"length {expected} (524kb context). Got {len(seq)}bp. "
+                    f"Wrap your designed element in genomic flanks via the construct "
+                    f"registry (AAVS1 for human, Rosa26 for mouse) before calling this tool."
+                )
+        return seq
+
+    def predict_activity(
+        self,
+        sequence: str,
+        celltypes: Optional[List[Union[str, int]]] = None,
+        aggregate_length: str = "sum",
+    ) -> Dict[str, Any]:
+        """Predict per-track activity for one sequence."""
+        self._load_model()
+        seq = self._validate_sequence(sequence)
+
+        preds = self._model.predict_on_seqs([seq], device=self.device)
+        arr = np.asarray(preds).squeeze(0)  # (Tasks, Length)
+        if aggregate_length == "sum":
+            pooled = arr.sum(axis=-1)
+        elif aggregate_length == "mean":
+            pooled = arr.mean(axis=-1)
+        elif aggregate_length == "max":
+            pooled = arr.max(axis=-1)
+        else:
+            raise ValueError(
+                f"aggregate_length must be one of 'sum', 'mean', 'max'; got {aggregate_length!r}"
+            )
+
+        result: Dict[str, Any] = {
+            "model": self.model_name,
+            "organism": self.organism,
+            "total_tracks": int(len(pooled)),
+            "summary": {
+                "mean": float(np.mean(pooled)),
+                "max": float(np.max(pooled)),
+                "min": float(np.min(pooled)),
+                "std": float(np.std(pooled)),
+            },
+        }
+
+        if celltypes:
+            indices = self._resolve_celltypes(celltypes)
+            filtered = {}
+            for idx in indices:
+                row = self._tasks_df.iloc[idx]
+                label_parts = []
+                for col in ("sample", "name", "description", "assay"):
+                    if col in row.index:
+                        label_parts.append(str(row[col]))
+                label = " | ".join(p for p in label_parts if p and p != "nan")
+                key = f"[{idx}] {label}" if label else f"track_{idx}"
+                filtered[key] = float(pooled[idx])
+            result["filtered"] = filtered
+            result["filtered_indices"] = indices
+
+        return result
 
     def optimize_sequence(
         self,
-        start_sequence: str,
-        objective_fn: Callable,
-        max_iterations: int = 10,
-        verbose: bool = True
+        target_celltypes: List[Union[str, int]],
+        off_target_celltypes: Optional[List[Union[str, int]]] = None,
+        start_sequence: Optional[str] = None,
+        element_length: int = 200,
+        element_window: Optional[Tuple[int, int]] = None,
+        max_iterations: int = 100,
+        objective: str = "log_gap",
+        seed: Optional[int] = None,
+        output_csv: Optional[str] = None,
+        batch_size: int = 64,
+        num_workers: int = 2,
+        verbose: bool = True,
     ) -> Dict[str, Any]:
-        """
-        Optimize sequence using directed evolution via ISM.
+        """Run ISM-based directed evolution on the element window.
 
-        This wraps gReLU's evolve() function for agent use.
-
-        Args:
-            start_sequence: Starting DNA sequence
-            objective_fn: Function that takes predictions (np.ndarray) and returns score to maximize
-            max_iterations: Number of evolution iterations
-            verbose: Print progress
-
-        Returns:
-            Dict with:
-                - best_sequence: Optimized sequence
-                - best_score: Best objective score achieved
-                - history: DataFrame with evolution history
-                - num_iterations: Number of iterations run
-
-        Example:
-            >>> def loss_fn(predictions):
-            ...     return predictions[0] - predictions[1].mean()  # Maximize task 0, minimize task 1
-            >>> result = grelu.optimize_sequence('ATCG'*50, loss_fn, max_iterations=10)
+        Uses `grelu.design.evolve(method="ism")` under the hood with a
+        `Specificity` prediction transform. Post-processes the returned
+        DataFrame into a CSV matching `agenticcre/cli/ism_viewer.py` schema.
         """
         self._load_model()
-
-        from grelu.design import evolve
-        import pandas as pd
         import torch
+        import grelu.design
+        from grelu.transforms.prediction_transforms import Specificity
 
-        # Create prediction transform that applies objective function
-        class ObjectiveTransform(torch.nn.Module):
-            def __init__(self, objective_fn):
-                super().__init__()
-                self.objective_fn = objective_fn
+        if seed is not None:
+            torch.manual_seed(seed)
+            np.random.seed(seed)
 
-            def forward(self, predictions):
-                """Apply objective to each prediction."""
-                # predictions shape: (batch, n_tasks) or (batch, n_tasks, n_bins)
-                scores = []
-                for pred in predictions:
-                    # Convert to numpy for objective function
-                    pred_np = pred.cpu().numpy() if torch.is_tensor(pred) else pred
-                    score = self.objective_fn(pred_np)
-                    scores.append(score)
+        target_idx = self._resolve_celltypes(target_celltypes)
+        if not target_idx:
+            raise ValueError("At least one target celltype must resolve to a track index.")
 
-                return torch.tensor(scores, dtype=torch.float32)
+        if off_target_celltypes:
+            off_idx = self._resolve_celltypes(off_target_celltypes)
+            off_idx = [i for i in off_idx if i not in set(target_idx)]
+        else:
+            off_idx = [i for i in range(len(self._tasks_df)) if i not in set(target_idx)]
 
-        pred_transform = ObjectiveTransform(objective_fn)
+        if not off_idx:
+            raise ValueError(
+                "No off-target tracks available (all tracks are targets?). "
+                "Specify off_target_celltypes explicitly."
+            )
 
-        # Run directed evolution using ISM
-        results = evolve(
-            seqs=[start_sequence],
-            model=self.model,
-            method='ism',  # In silico mutagenesis
-            prediction_transform=pred_transform,
-            max_iter=max_iterations,
-            verbose=verbose,
-            return_seqs='all',
-            return_preds=True
+        if start_sequence is None:
+            start_sequence = "".join(
+                np.random.choice(
+                    list("ACGT"),
+                    size=self.config["seq_len"] or element_length,
+                )
+            )
+        start_sequence = self._validate_sequence(start_sequence)
+
+        if element_window is None:
+            total_len = len(start_sequence)
+            center = total_len // 2
+            element_window = (
+                max(0, center - element_length // 2),
+                min(total_len, center + element_length // 2),
+            )
+        positions = list(range(element_window[0], element_window[1]))
+
+        if objective == "log_gap":
+            compare_func = "subtract"
+        elif objective == "fold_change":
+            compare_func = "divide"
+        else:
+            raise ValueError(
+                f"objective must be 'log_gap' or 'fold_change'; got {objective!r}"
+            )
+
+        spec_transform = Specificity(
+            on_tasks=target_idx,
+            off_tasks=off_idx,
+            on_aggfunc="mean",
+            off_aggfunc="max",
+            compare_func=compare_func,
+            length_aggfunc="sum",
+            model=self._model,
         )
 
-        # Extract best sequence
-        best_idx = results['prediction_score'].idxmax()
-        best_row = results.loc[best_idx]
+        if verbose:
+            print(
+                f"Running grelu.design.evolve: model={self.model_name}/{self.organism}, "
+                f"max_iter={max_iterations}, positions={element_window}, "
+                f"target_tracks={len(target_idx)}, off_tracks={len(off_idx)}"
+            )
 
-        # Get final sequence
-        # The evolve function returns variants, we need to reconstruct the sequence
-        best_sequence = best_row.get('sequence', start_sequence)
+        start_time = time.time()
+        evolve_df = grelu.design.evolve(
+            seqs=[start_sequence],
+            model=self._model,
+            method="ism",
+            prediction_transform=spec_transform,
+            max_iter=max_iterations,
+            positions=positions,
+            devices=self.device,
+            num_workers=num_workers,
+            batch_size=batch_size,
+            for_each=True,
+            return_seqs="all",
+            return_preds=True,
+            verbose=verbose,
+        )
+        elapsed = time.time() - start_time
+
+        best_seqs_per_iter = self._extract_best_per_iter(evolve_df, start_sequence)
+
+        pred_batch = self._model.predict_on_seqs(best_seqs_per_iter, device=self.device)
+        arr = np.asarray(pred_batch)  # (N_iters, Tasks, Length)
+        pooled = arr.sum(axis=-1)  # (N_iters, Tasks)
+        tm_vals = pooled[:, target_idx].mean(axis=1)
+        bm_vals = pooled[:, off_idx].max(axis=1)
+
+        if output_csv is None:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output_csv = (
+                f"optimization_history_grelu_{self.model_name}_"
+                f"{self.organism[:4]}_{timestamp}.csv"
+            )
+        self._write_trajectory_csv(
+            output_csv,
+            evolve_df,
+            best_seqs_per_iter,
+            tm_vals,
+            bm_vals,
+            compare_func,
+            start_time,
+        )
+        if verbose:
+            print(f"  Wrote trajectory: {output_csv}")
+
+        best_row = evolve_df.loc[evolve_df["prediction_score"].idxmax()]
+        best_idx = int(best_row["iter"]) if "iter" in evolve_df.columns else 0
+        best_sequence = best_seqs_per_iter[min(best_idx, len(best_seqs_per_iter) - 1)]
+        best_score = float(best_row["prediction_score"])
 
         return {
-            'best_sequence': best_sequence,
-            'best_score': float(best_row['prediction_score']),
-            'history': results,
-            'num_iterations': max_iterations
+            "best_sequence": best_sequence,
+            "best_score": best_score,
+            "best_iteration": best_idx,
+            "target_celltypes": target_celltypes,
+            "off_target_celltypes": off_target_celltypes,
+            "target_indices": target_idx,
+            "off_target_indices": off_idx,
+            "target_mean_final": float(tm_vals[-1]),
+            "background_mean_final": float(bm_vals[-1]),
+            "num_iterations": int(max_iterations),
+            "objective": objective,
+            "output_csv": output_csv,
+            "time_elapsed": float(elapsed),
+            "model": self.model_name,
+            "organism": self.organism,
         }
 
-    def ism(
-        self, sequence: str, positions: Optional[List[int]] = None
-    ) -> Dict[str, Any]:
-        """
-        In silico mutagenesis - fast local optimization.
+    @staticmethod
+    def _extract_best_per_iter(evolve_df, start_sequence: str) -> List[str]:
+        """Keep the best-scoring sequence per iter; ensure iter=0 exists."""
+        iter_to_seq: Dict[int, str] = {}
+        if "iter" not in evolve_df.columns:
+            for i, row in evolve_df.iterrows():
+                iter_to_seq[int(i)] = row.get("seq", start_sequence)
+            return [iter_to_seq[k] for k in sorted(iter_to_seq)]
 
-        Tests all single nucleotide variants and returns their predicted effects.
+        for it, group in evolve_df.groupby("iter"):
+            top = group.loc[group["prediction_score"].idxmax()]
+            iter_to_seq[int(it)] = str(top["seq"])
 
-        Args:
-            sequence: DNA sequence to mutate
-            positions: Specific positions to mutate (default: all)
+        if 0 not in iter_to_seq:
+            iter_to_seq[0] = start_sequence
+        return [iter_to_seq[k] for k in sorted(iter_to_seq)]
 
-        Returns:
-            DataFrame with columns: position, original_nt, mutant_nt, effect_size
-        """
-        # TODO: Implement ISM using gReLU
-        # from grelu import design
-        # return design.in_silico_mutagenesis(
-        #     sequence=sequence,
-        #     model=self.model,
-        #     positions=positions
-        # )
-        raise NotImplementedError(
-            "ISM not yet implemented. "
-            "Will use grelu.design.in_silico_mutagenesis"
-        )
-
-    def directed_evolution(
+    def _write_trajectory_csv(
         self,
-        sequence: str,
-        objective_fn: Callable,
-        num_rounds: int = 5,
-        population_size: int = 100,
-    ) -> str:
-        """
-        Directed evolution - large sequence search space.
+        output_csv: str,
+        evolve_df,
+        best_seqs_per_iter: List[str],
+        tm_vals: np.ndarray,
+        bm_vals: np.ndarray,
+        compare_func: str,
+        start_time: float,
+    ) -> None:
+        """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP."""
+        import pandas as pd
 
-        Iteratively mutates and selects sequences to optimize objective.
+        per_iter: Dict[int, Dict[str, Any]] = {}
+        if "iter" in evolve_df.columns:
+            for it, group in evolve_df.groupby("iter"):
+                top = group.loc[group["prediction_score"].idxmax()]
+                per_iter[int(it)] = {
+                    "specificity": float(top["prediction_score"]),
+                    "position": (
+                        int(top["position"])
+                        if "position" in top.index and pd.notna(top.get("position"))
+                        else -1
+                    ),
+                    "base": (
+                        str(top["allele"])
+                        if "allele" in top.index and pd.notna(top.get("allele"))
+                        else "-"
+                    ),
+                }
 
-        Args:
-            sequence: Starting sequence
-            objective_fn: Function to maximize (takes sequence, returns score)
-            num_rounds: Number of evolution rounds
-            population_size: Population size per round
-
-        Returns:
-            Optimized sequence
-        """
-        # TODO: Implement directed evolution using gReLU
-        # from grelu import design
-        # return design.evolve(
-        #     sequence=sequence,
-        #     model=self.model,
-        #     objective_fn=objective_fn,
-        #     num_rounds=num_rounds,
-        #     population_size=population_size
-        # )
-        raise NotImplementedError(
-            "Directed evolution not yet implemented. " "Will use grelu.design.evolve"
-        )
-
-    def find_motifs(self, sequences: List[str]) -> Dict[str, Any]:
-        """
-        Discover motifs in sequences using TF-MoDISco.
-
-        Args:
-            sequences: List of DNA sequences
-
-        Returns:
-            Dict with discovered motifs and their properties
-        """
-        # TODO: Implement motif discovery using gReLU
-        # from grelu import interpret
-        # return interpret.tfmodisco(model=self.model, sequences=sequences)
-        raise NotImplementedError(
-            "Motif discovery not yet implemented. "
-            "Will use grelu.interpret.tfmodisco"
-        )
-
-
-# Example usage and registration with agent
-if __name__ == "__main__":
-    # Create gReLU tools
-    grelu_tools = GReLUTools(model_name="enformer")
-
-    # These tools can be registered with an agent:
-    # from agenticcre.agents.base_agent import BiologicalAgent
-    #
-    # agent = BiologicalAgent(
-    #     title="Design Specialist",
-    #     expertise="Sequence optimization",
-    #     goal="Design enhancers",
-    #     role="Apply gReLU tools"
-    # )
-    #
-    # agent.add_tool(
-    #     name='ism',
-    #     func=grelu_tools.ism,
-    #     description='Fast in silico mutagenesis for local optimization'
-    # )
-    #
-    # agent.add_tool(
-    #     name='directed_evolution',
-    #     func=grelu_tools.directed_evolution,
-    #     description='Directed evolution for large sequence search space'
-    # )
-
-    print("gReLU tools wrapper created successfully")
-    print("\nAvailable methods:")
-    print("  - predict_activity: Predict regulatory activity")
-    print("  - ism: In silico mutagenesis")
-    print("  - directed_evolution: Directed evolution")
-    print("  - find_motifs: Motif discovery")
+        with open(output_csv, "w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                [
+                    "round",
+                    "position",
+                    "base",
+                    "specificity",
+                    "target_mean",
+                    "background_mean",
+                    "sequence",
+                    "time_elapsed",
+                    "converged",
+                ]
+            )
+            n_iters = len(best_seqs_per_iter)
+            final_iter = n_iters - 1
+            for i, seq in enumerate(best_seqs_per_iter):
+                info = per_iter.get(i, {})
+                if "specificity" in info:
+                    spec_val = info["specificity"]
+                elif compare_func == "subtract":
+                    spec_val = float(
+                        np.log(tm_vals[i] + 1e-6) - np.log(bm_vals[i] + 1e-6)
+                    )
+                else:
+                    spec_val = float(tm_vals[i] / (bm_vals[i] + 1e-6))
+                writer.writerow(
+                    [
+                        i,
+                        info.get("position", -1),
+                        info.get("base", "-"),
+                        spec_val,
+                        float(tm_vals[i]),
+                        float(bm_vals[i]),
+                        seq,
+                        f"{time.time() - start_time:.1f}",
+                        "True" if i == final_iter else "False",
+                    ]
+                )
