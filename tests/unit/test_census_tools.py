@@ -1,0 +1,299 @@
+"""
+Unit tests for CZ CELLxGENE Census tool wrappers.
+
+Tests `CensusTools.browse_celltypes` and the SDK-facing `census_browse` with
+fully mocked `cellxgene_census.open_soma` and `cellxgene_census.get_obs`. Do
+not require network access.
+"""
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+import pandas as pd
+import pytest
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def _reset_census_singleton():
+    """Reset the census singleton between tests so patches in one test don't
+    leak into the next."""
+    from agenticcre.sdk.tools import census_tools as sdk_census
+    sdk_census.reset_census_tools_instance()
+    yield
+    sdk_census.reset_census_tools_instance()
+
+
+@pytest.fixture
+def mock_obs_liver():
+    """Fake obs DataFrame for tissue=liver query."""
+    # Match the columns returned by get_obs(column_names=["cell_type", "tissue_general"])
+    return pd.DataFrame({
+        "cell_type": (
+            ["hepatocyte"] * 100
+            + ["T cell"] * 80
+            + ["macrophage"] * 60
+            + ["fibroblast"] * 40
+        ),
+        "tissue_general": ["liver"] * 280,
+    })
+
+
+@pytest.fixture
+def mock_obs_hepatocyte():
+    """Fake obs DataFrame for cell_type=hepatocyte query — heavily skewed to liver."""
+    return pd.DataFrame({
+        "cell_type": ["hepatocyte"] * 200,
+        "tissue_general": (
+            ["liver"] * 184  # 92%
+            + ["adrenal gland"] * 12
+            + ["yolk sac"] * 3
+            + ["lung"] * 1
+        ),
+    })
+
+
+@pytest.fixture
+def mock_obs_joint_rare():
+    """Fake obs for a biologically rare combo (hepatocyte × lung) — 2 cells."""
+    return pd.DataFrame({
+        "cell_type": ["hepatocyte"] * 2,
+        "tissue_general": ["lung"] * 2,
+    })
+
+
+@pytest.fixture
+def mock_obs_atlas():
+    """Fake atlas-wide obs (no filter)."""
+    return pd.DataFrame({
+        "cell_type": (
+            ["neuron"] * 1000
+            + ["fibroblast"] * 500
+            + ["T cell"] * 300
+            + ["hepatocyte"] * 200
+        ),
+        "tissue_general": (
+            ["brain"] * 1000
+            + ["skin"] * 500
+            + ["blood"] * 300
+            + ["liver"] * 200
+        ),
+    })
+
+
+def _patch_census(get_obs_return):
+    """Helper: patch open_soma + get_obs to return our fake DataFrame."""
+    fake_census = MagicMock()
+    fake_census.__enter__ = MagicMock(return_value=fake_census)
+    fake_census.__exit__ = MagicMock(return_value=False)
+
+    return (
+        patch("cellxgene_census.open_soma", return_value=fake_census),
+        patch("cellxgene_census.get_obs", return_value=get_obs_return),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Organism normalization
+# ---------------------------------------------------------------------------
+
+class TestOrganismNormalization:
+    def test_human_resolves_both_forms(self):
+        from agenticcre.tools.census_tools import _normalize_organism
+        assert _normalize_organism("human") == ("homo_sapiens", "Homo sapiens")
+        assert _normalize_organism("Human") == ("homo_sapiens", "Homo sapiens")
+        assert _normalize_organism("homo_sapiens") == ("homo_sapiens", "Homo sapiens")
+
+    def test_mouse_resolves(self):
+        from agenticcre.tools.census_tools import _normalize_organism
+        assert _normalize_organism("mouse") == ("mus_musculus", "Mus musculus")
+        assert _normalize_organism("mus_musculus") == ("mus_musculus", "Mus musculus")
+
+    def test_unsupported_organism_raises(self):
+        from agenticcre.tools.census_tools import _normalize_organism
+        with pytest.raises(ValueError, match="Unsupported organism"):
+            _normalize_organism("zebrafish")
+
+
+# ---------------------------------------------------------------------------
+# browse_celltypes — four modes
+# ---------------------------------------------------------------------------
+
+class TestBrowseCelltypesModeA:
+    """Mode A: tissue only → list celltypes in that tissue."""
+
+    def test_returns_ranked_celltypes(self, mock_obs_liver):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_liver)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(organism="human", tissue="liver", top_n=10)
+        assert result["mode"] == "celltypes_in_tissue"
+        assert result["n_cells_in_tissue"] == 280
+        assert result["n_distinct_celltypes"] == 4
+        # Top should be hepatocyte (100 cells)
+        assert result["top_celltypes"][0]["cell_type"] == "hepatocyte"
+        assert result["top_celltypes"][0]["n_cells"] == 100
+
+    def test_guidance_asks_when_multiple(self, mock_obs_liver):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_liver)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(organism="human", tissue="liver")
+        assert "ask" in result["guidance"].lower()
+
+
+class TestBrowseCelltypesModeB:
+    """Mode B: cell_type only → list tissues containing it."""
+
+    def test_returns_dominant_tissue(self, mock_obs_hepatocyte):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_hepatocyte)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(organism="human", cell_type="hepatocyte")
+        assert result["mode"] == "tissues_for_celltype"
+        assert result["n_cells"] == 200
+        assert result["dominant_tissue"] == "liver"
+        assert result["dominant_fraction"] == 0.92
+
+    def test_guidance_proceeds_when_dominant(self, mock_obs_hepatocyte):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_hepatocyte)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(organism="human", cell_type="hepatocyte")
+        assert "proceed" in result["guidance"].lower()
+        assert "92" in result["guidance"]
+
+
+class TestBrowseCelltypesModeC:
+    """Mode C: both tissue + cell_type → joint count + plausibility flag."""
+
+    def test_plausible_combination(self):
+        from agenticcre.tools.census_tools import CensusTools
+        # 500 hepatocyte cells in liver — plausible (>= 100)
+        df = pd.DataFrame({
+            "cell_type": ["hepatocyte"] * 500,
+            "tissue_general": ["liver"] * 500,
+        })
+        open_soma_p, get_obs_p = _patch_census(df)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(
+                organism="human", tissue="liver", cell_type="hepatocyte"
+            )
+        assert result["mode"] == "joint"
+        assert result["n_cells"] == 500
+        assert result["biologically_plausible"] is True
+        assert "proceed" in result["guidance"].lower()
+
+    def test_rare_combination_warns(self, mock_obs_joint_rare):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_joint_rare)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(
+                organism="human", tissue="lung", cell_type="hepatocyte"
+            )
+        assert result["mode"] == "joint"
+        assert result["n_cells"] == 2
+        assert result["biologically_plausible"] is False
+        assert "rare" in result["guidance"].lower()
+
+
+class TestBrowseCelltypesModeD:
+    """Mode D: neither filter → atlas-wide top celltypes."""
+
+    def test_returns_atlas_top(self, mock_obs_atlas):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_atlas)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(organism="human", top_n=10)
+        assert result["mode"] == "atlas_wide"
+        assert result["n_cells_total"] == 2000
+        assert result["top_celltypes"][0]["cell_type"] == "neuron"
+
+    def test_contains_filter_narrows_results(self, mock_obs_atlas):
+        from agenticcre.tools.census_tools import CensusTools
+        open_soma_p, get_obs_p = _patch_census(mock_obs_atlas)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(organism="human", contains="hepato")
+        assert result["mode"] == "atlas_wide"
+        # Only "hepatocyte" matches
+        assert result["n_distinct_celltypes"] == 1
+        assert result["top_celltypes"][0]["cell_type"] == "hepatocyte"
+
+
+# ---------------------------------------------------------------------------
+# SDK wrapper — error paths and dispatch
+# ---------------------------------------------------------------------------
+
+class TestSDKWrapper:
+    def test_unsupported_organism_returns_invalid_input(self):
+        from agenticcre.sdk.tools.census_tools import census_browse
+        result = census_browse(organism="zebrafish")
+        assert "error" in result
+        assert "Invalid input" in result["error"]
+        # Should NOT echo the network-failure suggestion
+        assert "suggestion" not in result
+
+    def test_network_failure_returns_remediation_hint(self):
+        from agenticcre.sdk.tools.census_tools import census_browse
+        # Simulate Census S3 unreachable
+        with patch("cellxgene_census.open_soma", side_effect=ConnectionError("S3 timeout")):
+            result = census_browse(organism="human", cell_type="hepatocyte")
+        assert "error" in result
+        assert "suggestion" in result
+        assert "network" in result["suggestion"].lower()
+
+    def test_singleton_reuse(self, mock_obs_liver):
+        from agenticcre.sdk.tools import census_tools as sdk_census
+        from agenticcre.sdk.tools.census_tools import (
+            census_browse, get_census_tools_instance,
+        )
+        open_soma_p, get_obs_p = _patch_census(mock_obs_liver)
+        with open_soma_p, get_obs_p:
+            census_browse(organism="human", tissue="liver")
+            inst1 = get_census_tools_instance()
+            census_browse(organism="human", tissue="liver")
+            inst2 = get_census_tools_instance()
+        assert inst1 is inst2  # same singleton across calls
+
+
+# ---------------------------------------------------------------------------
+# Tool schema
+# ---------------------------------------------------------------------------
+
+class TestToolSchema:
+    def test_schema_contains_browse(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        names = {s["name"] for s in CENSUS_TOOL_SCHEMAS}
+        assert "census_browse" in names
+
+    def test_schema_has_required_fields(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        for schema in CENSUS_TOOL_SCHEMAS:
+            assert "name" in schema
+            assert "description" in schema
+            assert "input_schema" in schema
+            assert schema["input_schema"]["type"] == "object"
+
+
+# ---------------------------------------------------------------------------
+# Backwards-compat alias
+# ---------------------------------------------------------------------------
+
+class TestBackwardsCompat:
+    def test_search_celltypes_alias_resolves(self):
+        """The old name should still work — aliased to browse_celltypes."""
+        from agenticcre.tools.census_tools import CensusTools
+        # Class-level identity check — bound methods are new objects per access.
+        assert CensusTools.search_celltypes is CensusTools.browse_celltypes

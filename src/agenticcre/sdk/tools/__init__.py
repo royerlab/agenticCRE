@@ -63,6 +63,13 @@ from agenticcre.sdk.tools.ledidi_tools import (
     LEDIDI_TOOL_SCHEMAS,
 )
 
+# Import Census tools (CZ CELLxGENE atlas)
+from agenticcre.sdk.tools.census_tools import (
+    census_browse,
+    CENSUS_TOOL_SCHEMAS,
+    get_census_tools_instance,
+)
+
 __all__ = [
     # Registry functions
     "get_all_tool_schemas",
@@ -88,6 +95,10 @@ __all__ = [
     "ledidi_optimize",
     "ledidi_compare_to_ism",
     "LEDIDI_TOOL_SCHEMAS",
+    # Census tools (CZ CELLxGENE atlas)
+    "census_browse",
+    "CENSUS_TOOL_SCHEMAS",
+    "get_census_tools_instance",
 ]
 
 # Version

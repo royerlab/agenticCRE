@@ -398,6 +398,23 @@ class ToolRegistry:
 
         self._initialized_modules.add("coda")
 
+    def register_census_tools(self):
+        """Register CZ CELLxGENE Census tools (human + mouse atlas)."""
+        if "census" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.census_tools import (
+            TOOL_FUNCTIONS,
+            CENSUS_TOOL_SCHEMAS,
+        )
+
+        schema_by_name = {s["name"]: s for s in CENSUS_TOOL_SCHEMAS}
+        for name, func in TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="census")
+
+        self._initialized_modules.add("census")
+
     def register_all_tools(self):
         """Register all available tools from all modules."""
         # Core tools
@@ -407,6 +424,7 @@ class ToolRegistry:
         # Phase 2 tools - Gene analysis
         self.register_de_tools()
         self.register_promoter_tools()
+        self.register_census_tools()  # CZ CELLxGENE Census atlas (human + mouse)
 
         # Phase 2 tools - Optimization
         self.register_similarity_optimize_tools()

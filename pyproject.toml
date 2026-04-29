@@ -46,6 +46,8 @@ dependencies = [
     # CLI dependencies
     "rich>=13.0.0",
     "typer>=0.9.0",
+    # CZ CELLxGENE Census atlas (human + mouse celltype discovery)
+    "cellxgene-census>=1.17",
 ]
 
 
