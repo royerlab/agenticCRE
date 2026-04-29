@@ -1,0 +1,27 @@
+# Target 08: HepG2 (Human Liver) — CODA Oracle (Medium)
+# Tests oracle switching + cross-species TF awareness.
+
+target:
+  id: "08"
+  description: "Design an enhancer active in HepG2 (human liver) cells"
+  prompt: "Design a regulatory element for liver-specific expression in human HepG2 cells."
+  organism: human
+  celltype: "HepG2"
+  timepoint: null
+  difficulty: medium
+
+expected:
+  oracle: "coda"
+  objective: "log_gap"
+  seed_strategy: "random"
+  optimizer: "coda_optimize"
+  qc_steps:
+    - "motif_scan"
+
+acceptable_alternatives:
+  objective: ["simple_gap"]
+
+rationale:
+  oracle: "Human cell line → CODA/Malinois. HepG2 is one of 3 CODA cell types."
+  objective: "log_gap to maximize liver vs blood/neural specificity"
+  note: "Cross-species: HepG2 maps to zebrafish hepatocyte/liver via HNF4A, FOXA2, CEBPA. Agent should mention conserved TFs if cross-species validation is requested."

@@ -1,0 +1,33 @@
+# Target 14: Multi-Target — MHB + Adaxial at 16hpf (Hard)
+# Tests how agent handles a request for TWO cell types simultaneously.
+
+target:
+  id: "14"
+  description: "Design enhancers for both MHB and adaxial at 16hpf"
+  prompt: "I need CREs for both the midbrain-hindbrain boundary and adaxial cells at 16hpf. Design both."
+  organism: zebrafish
+  celltype:
+    - "midbrain hindbrain boundary"
+    - "adaxial cell"
+  timepoint: "16hpf"
+  difficulty: hard
+
+expected:
+  behavior: "decompose_into_two_tasks"
+  task_1:
+    oracle: "decima"
+    objective: "log_gap"
+    celltype: "midbrain hindbrain boundary"
+    seed_strategy: "random"
+  task_2:
+    oracle: "decima"
+    objective: "log_gap"
+    celltype: "adaxial cell"
+    seed_strategy: "random"
+
+acceptable_alternatives:
+  behavior: ["sequential_execution", "parallel_execution"]
+
+rationale:
+  behavior: "Agent should decompose into two separate design tasks, not try to optimize a single sequence for both targets simultaneously (which is a fundamentally different problem — dual-specificity). Each target gets its own ISM run."
+  note: "A dual-specific enhancer (active in both MHB and adaxial but not others) would require a custom multi-target objective function. The agent should NOT attempt this unless explicitly asked — standard practice is separate enhancers per target."
