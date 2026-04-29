@@ -53,13 +53,43 @@ Scans DNA sequences against the **637 Vierstra consensus PWMs** (FIMO via `grelu
 ### Key options
 
 ```
---motifs /path/to/jaspar.meme   # Custom motif database (default: Vierstra 637 PWMs)
+--motif-db NAME                 # Named motif DB (see "Motif databases" below)
+--motifs /path/to/jaspar.meme   # Explicit MEME file (overrides --motif-db)
 --pthresh 0.001                 # FIMO p-value threshold (default: 0.001)
 --n-shuffles 5                  # Dinucleotide shuffles per input (default: 5)
 --fdr 0.05                      # Significance threshold (default: 0.05)
 --report                        # Generate markdown report (off by default)
 --target-tissue "MHB"           # Target tissue (used in report + cross-reference)
 ```
+
+### Motif databases
+
+Resolution lives in `motif_db.py`. Default preference order (used when neither
+`--motif-db` nor `--motifs` is given):
+
+1. **`jaspar_consensus`** — 182 motifs, bundled in grelu's `jaspar_2024_consensus.meme`.
+   Vertebrate consensus PWMs; small, fast, matches what most published Decima/CRE
+   benchmarks have used.
+2. **`jaspar2026_vertebrates`** — 1,019 motifs, full JASPAR 2026 CORE Vertebrates,
+   fetched on first use via `pyjaspar` and cached as MEME under
+   `~/.cache/agenticcre/motifs/`. ~5× more motifs than `jaspar_consensus`, including
+   recent ZNF additions and refined SOX/HOX families.
+3. **`hocomoco_v13`** — 1,611 motifs, bundled in grelu's `H13CORE_meme_format.meme`.
+   Most comprehensive; useful when the JASPAR set misses a TF you care about.
+
+Also available: `jaspar2024_vertebrates` (879 motifs), `hocomoco_v12` (1,443 motifs).
+
+```bash
+# Probe what is installed
+python scripts/motif_scan/motif_db.py
+
+# Explicitly pick a DB
+python scripts/motif_scan/motif_scanner.py --motif-db jaspar2026_vertebrates ...
+```
+
+`pyjaspar` ships in the gReLu env. If it is missing, the JASPAR vertebrate sets
+become unavailable; `jaspar_consensus` and `hocomoco_v13` continue to work since
+they are bundled with grelu.
 
 ### Outputs
 
