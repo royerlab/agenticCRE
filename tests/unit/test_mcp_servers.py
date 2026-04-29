@@ -160,37 +160,54 @@ class TestPredictionServer:
             assert parsed["count"] == 2
 
     @pytest.mark.asyncio
-    async def test_coda_predict_mcp(self):
-        mock_result = {"K562": 0.5, "HepG2": 0.3, "SKNSH": 0.1}
+    async def test_grelu_predict_mcp(self):
+        mock_result = {
+            "model": "mpra-gosai",
+            "organism": "human",
+            "summary": {"mean": 0.4, "max": 0.9, "min": 0.0, "std": 0.2},
+            "total_tracks": 3,
+        }
 
-        with patch("agenticcre.mcp.prediction_server._get_coda") as mock_get:
+        with patch("agenticcre.mcp.prediction_server._get_grelu") as mock_get:
             mock_mod = MagicMock()
-            mock_mod.coda_predict.return_value = mock_result
+            mock_mod.grelu_predict.return_value = mock_result
             mock_get.return_value = mock_mod
 
-            from agenticcre.mcp.prediction_server import coda_predict_mcp
-            result = await coda_predict_mcp.handler({"sequence": "ATCG" * 50})
+            from agenticcre.mcp.prediction_server import grelu_predict_mcp
+            result = await grelu_predict_mcp.handler(
+                {"sequence": "ATCG" * 50, "organism": "human", "model": "mpra-gosai"}
+            )
 
             parsed = json.loads(result["content"][0]["text"])
-            assert parsed["K562"] == 0.5
+            assert parsed["model"] == "mpra-gosai"
+            assert parsed["organism"] == "human"
 
     @pytest.mark.asyncio
-    async def test_coda_list_celltypes_mcp(self):
-        mock_result = {"celltypes": ["K562", "HepG2", "SKNSH"], "count": 3}
+    async def test_grelu_list_celltypes_mcp(self):
+        mock_result = {
+            "model": "borzoi",
+            "organism": "mouse",
+            "total_tracks": 2608,
+            "filtered_count": 12,
+            "tracks": [{"track_idx": 0, "sample": "cardiomyocyte"}],
+        }
 
-        with patch("agenticcre.mcp.prediction_server._get_coda") as mock_get:
+        with patch("agenticcre.mcp.prediction_server._get_grelu") as mock_get:
             mock_mod = MagicMock()
-            mock_mod.coda_list_celltypes.return_value = mock_result
+            mock_mod.grelu_list_celltypes.return_value = mock_result
             mock_get.return_value = mock_mod
 
-            from agenticcre.mcp.prediction_server import coda_list_celltypes_mcp
-            result = await coda_list_celltypes_mcp.handler({})
+            from agenticcre.mcp.prediction_server import grelu_list_celltypes_mcp
+            result = await grelu_list_celltypes_mcp.handler(
+                {"organism": "mouse", "model": "borzoi", "contains": "cardio"}
+            )
 
             parsed = json.loads(result["content"][0]["text"])
-            assert parsed["count"] == 3
+            assert parsed["total_tracks"] == 2608
+            assert parsed["organism"] == "mouse"
 
     def test_prediction_server_tool_count(self):
-        """Verify the server creates with 5 tools."""
+        """Verify the server creates with 5 tools (3 Decima + 2 gReLU)."""
         with patch("agenticcre.mcp.prediction_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.prediction_server import create_prediction_server
@@ -222,16 +239,32 @@ class TestOptimizationServer:
             assert parsed["best_score"] == 0.7
 
     @pytest.mark.asyncio
-    async def test_coda_optimize_mcp_uses_slurm(self):
-        mock_result = {"best_sequence": "ATCG" * 50, "best_score": 0.6}
+    async def test_grelu_optimize_mcp_uses_slurm(self):
+        mock_result = {
+            "best_sequence": "ATCG" * 50,
+            "best_score": 0.6,
+            "target_mean_final": 0.9,
+            "background_mean_final": 0.3,
+            "objective": "log_gap",
+            "model": "mpra-gosai",
+            "organism": "human",
+        }
 
         with patch("agenticcre.mcp.optimization_server.execute_with_slurm", new_callable=AsyncMock) as mock_slurm:
             mock_slurm.return_value = mock_result
 
-            from agenticcre.mcp.optimization_server import coda_optimize_mcp
-            result = await coda_optimize_mcp.handler({"target_celltype": "K562"})
+            from agenticcre.mcp.optimization_server import grelu_optimize_mcp
+            args = {
+                "target_celltype": "HepG2",
+                "organism": "human",
+                "model": "mpra-gosai",
+                "max_iterations": 25,
+            }
+            result = await grelu_optimize_mcp.handler(args)
 
-            mock_slurm.assert_called_once_with("coda_optimize", {"target_celltype": "K562"})
+            mock_slurm.assert_called_once_with("grelu_optimize", args)
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["model"] == "mpra-gosai"
 
     @pytest.mark.asyncio
     async def test_ledidi_edit_mcp_uses_slurm(self):
@@ -262,7 +295,13 @@ class TestOptimizationServer:
             assert "weights" in parsed
 
     def test_optimization_server_tool_count(self):
-        """Verify the server creates with 12 tools (includes decima_optimize_seeds + _wait)."""
+        """Verify the server creates with 12 tools.
+
+        Breakdown: decima_optimize + decima_optimize_seeds + _wait (3) +
+        similarity_optimize + get_similarity_weights (2) +
+        multi_init_optimize + compare_candidates + rank_candidates (3) +
+        grelu_optimize (1, replaces coda_optimize) + ledidi (3) = 12.
+        """
         with patch("agenticcre.mcp.optimization_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.optimization_server import create_optimization_server

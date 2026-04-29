@@ -13,10 +13,13 @@ Tools (12):
 - multi_init_optimize: Parallel optimization from multiple starts
 - compare_candidates: Compare top optimization candidates
 - rank_candidates: Rank candidates by specificity
-- coda_optimize: Gradient-based optimization (human MPRA)
+- grelu_optimize: ISM directed evolution (human + mouse via gReLU)
 - ledidi_edit: Gradient-based sequence editing
 - ledidi_optimize: Gradient-based de novo optimization
 - ledidi_compare_to_ism: Compare Ledidi vs ISM approaches
+
+coda_optimize (CODA/Malinois) is deprecated — superseded by
+grelu_optimize with model='mpra-gosai'.
 """
 
 import asyncio
@@ -587,60 +590,85 @@ async def rank_candidates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# CODA optimization (human)
+# gReLU optimization (human + mouse via Borzoi/ATAC-CATlas/MPRA-Gosai)
 # ---------------------------------------------------------------------------
 
 @tool(
-    "coda_optimize",
+    "grelu_optimize",
     enrich_description(
-        "Optimize a DNA sequence for target cell type specificity using "
-        "gradient-based optimization (FastSeqProp + MinGapEnergy). "
-        "Maximizes activity in target human cell type while minimizing off-targets",
-        "coda_optimize",
-        when_to_use="Use for human MPRA sequence design (K562/HepG2/SKNSH)",
+        "Optimize a DNA sequence for cell-type specificity using ISM directed "
+        "evolution against a gReLU model. Supports Borzoi (human/mouse, 524kb), "
+        "ATAC-CATlas (human, 204 cell types), and MPRA-Gosai (human, "
+        "K562/HepG2/SKNSH — replaces CODA/Malinois). Default objective is log_gap "
+        "(log(mean_on) - log(max_off)). Trajectory CSV is compatible with the "
+        "agenticCRE ISM viewer. For Borzoi, pre-wrap the element in AAVS1/Rosa26 "
+        "flanks via the construct registry",
+        "grelu_optimize",
+        when_to_use="Use for human or mouse enhancer design",
+        prerequisites="Run grelu_list_celltypes first to get exact celltype names",
     ),
     {
         "type": "object",
         "properties": {
             "target_celltype": {
+                "type": ["string", "array"],
+                "items": {"type": ["string", "integer"]},
+                "description": (
+                    "Target celltype(s). String substring queries match against "
+                    "the model's tasks metadata; pass a list for multi-track targets."
+                ),
+            },
+            "organism": {
                 "type": "string",
-                "enum": ["K562", "HepG2", "SKNSH"],
-                "description": "Target cell type (K562=blood, HepG2=liver, SKNSH=neural)",
+                "enum": ["human", "mouse"],
+                "default": "human",
+            },
+            "model": {
+                "type": "string",
+                "enum": ["borzoi", "catlas", "mpra-gosai"],
+                "default": "mpra-gosai",
+            },
+            "off_target_celltypes": {
+                "type": "array",
+                "items": {"type": ["string", "integer"]},
+                "description": "Celltypes to minimize. Omit for 'all non-target tracks'.",
             },
             "start_sequence": {
                 "type": "string",
-                "description": "Starting DNA sequence. If not provided, generates random.",
+                "description": "Seed DNA sequence. Random if omitted.",
             },
             "element_length": {
                 "type": "integer",
-                "description": "Sequence length (default: 200)",
                 "default": 200,
             },
-            "n_steps": {
+            "element_window": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "description": "Explicit [start, end] mutable positions.",
+            },
+            "max_iterations": {
                 "type": "integer",
-                "description": "Optimization steps (default: 100)",
                 "default": 100,
             },
-            "learning_rate": {
-                "type": "number",
-                "description": "Learning rate (default: 0.1)",
-                "default": 0.1,
+            "objective": {
+                "type": "string",
+                "enum": ["log_gap", "fold_change"],
+                "default": "log_gap",
             },
-            "lambda_specificity": {
-                "type": "number",
-                "description": "Specificity penalty weight (default: 1.0)",
-                "default": 1.0,
+            "seed": {
+                "type": "integer",
+                "description": "Torch seed for reproducibility.",
             },
             "output_csv": {
                 "type": "string",
-                "description": "Path to save optimization history CSV.",
+                "description": "Trajectory CSV path. Auto-named if omitted.",
             },
         },
         "required": ["target_celltype"],
     },
 )
-async def coda_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await execute_with_slurm("coda_optimize", args)
+async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    result = await execute_with_slurm("grelu_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -823,7 +851,11 @@ async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_optimization_server():
-    """Create the optimization MCP server with all 12 optimization tools."""
+    """Create the optimization MCP server.
+
+    Tools: 8 Decima (zebrafish) + similarity/ledidi + 1 gReLU (human/mouse) = 12 total.
+    CODA/Malinois is deprecated — use grelu_optimize(model='mpra-gosai') instead.
+    """
     return create_sdk_mcp_server(
         "optimization",
         version="1.0.0",
@@ -836,7 +868,7 @@ def create_optimization_server():
             multi_init_optimize_mcp,
             compare_candidates_mcp,
             rank_candidates_mcp,
-            coda_optimize_mcp,
+            grelu_optimize_mcp,
             ledidi_edit_mcp,
             ledidi_optimize_mcp,
             ledidi_compare_to_ism_mcp,

@@ -1,15 +1,18 @@
 """
 MCP server for prediction and lookup tools.
 
-Wraps Decima (zebrafish) and CODA (human) prediction/lookup functions
+Wraps Decima (zebrafish) and gReLU (human + mouse) prediction/lookup functions
 as MCP tools for the Claude Agent SDK.
 
-Tools (5):
+Tools (6):
 - decima_predict: Predict activity across 304 zebrafish cell types
 - decima_filter_tasks: Get target/background task indices
-- decima_list_celltypes: List available cell types at a timepoint
-- coda_predict: Predict activity in K562/HepG2/SKNSH (human)
-- coda_list_celltypes: List available human cell types
+- decima_list_celltypes: List available zebrafish cell types at a timepoint
+- grelu_predict: Predict activity via gReLU (Borzoi/ATAC-CATlas/MPRA-Gosai)
+- grelu_list_celltypes: List / filter available tracks in a gReLU model
+
+CODA/Malinois tools are deprecated as of 2026-04-23 — superseded by
+`grelu_predict` / `grelu_optimize` with model='mpra-gosai'.
 """
 
 import asyncio
@@ -22,7 +25,7 @@ from agenticcre.mcp.schema_utils import enrich_description
 
 # Lazy imports to avoid loading heavy dependencies at module level
 _decima = None
-_coda = None
+_grelu = None
 
 
 def _get_decima():
@@ -32,11 +35,11 @@ def _get_decima():
     return _decima
 
 
-def _get_coda():
-    global _coda
-    if _coda is None:
-        from agenticcre.sdk.tools import coda_tools as _coda
-    return _coda
+def _get_grelu():
+    global _grelu
+    if _grelu is None:
+        from agenticcre.sdk.tools import grelu_tools as _grelu
+    return _grelu
 
 
 # ---------------------------------------------------------------------------
@@ -129,57 +132,114 @@ async def decima_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# CODA tools (human)
+# gReLU tools (human + mouse via Borzoi, ATAC-CATlas, MPRA-Gosai)
 # ---------------------------------------------------------------------------
 
 @tool(
-    "coda_predict",
+    "grelu_predict",
     enrich_description(
-        "Predict regulatory activity of a DNA sequence across K562, HepG2, "
-        "and SKNSH human cell types using the CODA/Malinois MPRA-trained model. "
-        "Returns activity scores (log2 fold change) and specificity metrics",
-        "coda_predict",
-        when_to_use="Use for human sequence evaluation or cross-species validation",
+        "Predict regulatory activity for a DNA sequence using a gReLU model. "
+        "Supports Borzoi (human/mouse, 524kb, 7,611/2,608 tracks), "
+        "ATAC-CATlas (human, 204 cell types, binary accessibility), and "
+        "MPRA-Gosai (human, K562/HepG2/SKNSH log2FC). For Borzoi, the input "
+        "sequence must already be 524kb — use the construct registry to wrap "
+        "a 200bp element in AAVS1/Rosa26 flanks first",
+        "grelu_predict",
+        when_to_use="Use for human OR mouse sequence evaluation",
     ),
     {
         "type": "object",
         "properties": {
             "sequence": {
                 "type": "string",
-                "description": "DNA sequence to predict (200bp). Must contain only A, T, C, G characters.",
+                "description": (
+                    "DNA sequence. For mpra-gosai/catlas, the element itself (~200bp). "
+                    "For borzoi, the full 524kb context around the element."
+                ),
             },
-            "reverse_complement": {
-                "type": "boolean",
-                "description": "Whether to also predict the reverse complement (default: True)",
-                "default": True,
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+            },
+            "model": {
+                "type": "string",
+                "enum": ["borzoi", "catlas", "mpra-gosai"],
+                "default": "mpra-gosai",
+                "description": (
+                    "catlas and mpra-gosai are human-only; borzoi supports both species."
+                ),
+            },
+            "celltypes": {
+                "type": "array",
+                "items": {"type": ["string", "integer"]},
+                "description": (
+                    "Celltype name queries (substring matched) or integer track indices. "
+                    "Omit for summary stats only."
+                ),
+            },
+            "aggregate_length": {
+                "type": "string",
+                "enum": ["sum", "mean", "max"],
+                "default": "sum",
             },
         },
         "required": ["sequence"],
     },
 )
-async def coda_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    mod = _get_coda()
-    result = await asyncio.to_thread(mod.coda_predict, **args)
+async def grelu_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_grelu()
+    result = await asyncio.to_thread(mod.grelu_predict, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
 @tool(
-    "coda_list_celltypes",
+    "grelu_list_celltypes",
     enrich_description(
-        "List all available cell types for CODA predictions. "
-        "Returns K562 (blood/myeloid), HepG2 (liver), and SKNSH (neural) "
-        "human cell lines with descriptions",
-        "coda_list_celltypes",
+        "List / filter available tracks (celltypes, assays) in a gReLU model. "
+        "Use this BEFORE grelu_optimize to discover exact celltype names — the "
+        "model's tasks metadata is authoritative. Supports substring search",
+        "grelu_list_celltypes",
+        when_to_use="Use first to discover valid target_celltype values",
     ),
     {
         "type": "object",
-        "properties": {},
+        "properties": {
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+            },
+            "model": {
+                "type": "string",
+                "enum": ["borzoi", "catlas", "mpra-gosai"],
+                "default": "mpra-gosai",
+            },
+            "contains": {
+                "type": "string",
+                "description": (
+                    "Case-insensitive substring matched across all string columns "
+                    "(e.g., 'hepato', 'T cell', 'muscle')."
+                ),
+            },
+            "assay": {
+                "type": "string",
+                "description": (
+                    "Optional filter on the 'assay' column (e.g., 'RNA', 'ATAC', "
+                    "'CAGE'). Only meaningful for Borzoi."
+                ),
+            },
+            "max_rows": {
+                "type": "integer",
+                "default": 200,
+            },
+        },
         "required": [],
     },
 )
-async def coda_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    mod = _get_coda()
-    result = await asyncio.to_thread(mod.coda_list_celltypes)
+async def grelu_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_grelu()
+    result = await asyncio.to_thread(mod.grelu_list_celltypes, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -188,7 +248,11 @@ async def coda_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_prediction_server():
-    """Create the prediction MCP server with all 5 prediction/lookup tools."""
+    """Create the prediction MCP server.
+
+    Tools: 3 Decima (zebrafish) + 2 gReLU (human + mouse) = 5 total.
+    CODA/Malinois is deprecated — use grelu_predict(model='mpra-gosai') instead.
+    """
     return create_sdk_mcp_server(
         "prediction",
         version="1.0.0",
@@ -196,7 +260,7 @@ def create_prediction_server():
             decima_predict_mcp,
             decima_filter_tasks_mcp,
             decima_list_celltypes_mcp,
-            coda_predict_mcp,
-            coda_list_celltypes_mcp,
+            grelu_predict_mcp,
+            grelu_list_celltypes_mcp,
         ],
     )

@@ -382,7 +382,12 @@ class ToolRegistry:
         self._initialized_modules.add("ledidi")
 
     def register_coda_tools(self):
-        """Register CODA/Malinois human MPRA prediction tools."""
+        """Register CODA/Malinois human MPRA prediction tools.
+
+        DEPRECATED 2026-04-23: superseded by gReLU MPRA-Gosai
+        (grelu_optimize with model='mpra-gosai'). Kept for benchmark
+        reproducibility; not auto-registered in register_all_tools().
+        """
         if "coda" in self._initialized_modules:
             return
 
@@ -397,6 +402,23 @@ class ToolRegistry:
             self.register_tool(name=name, function=func, schema=schema, module="coda")
 
         self._initialized_modules.add("coda")
+
+    def register_grelu_tools(self):
+        """Register gReLU tools (human + mouse via Borzoi / ATAC-CATlas / MPRA-Gosai)."""
+        if "grelu" in self._initialized_modules:
+            return
+
+        from agenticcre.sdk.tools.grelu_tools import (
+            TOOL_FUNCTIONS,
+            GRELU_TOOL_SCHEMAS,
+        )
+
+        schema_by_name = {s["name"]: s for s in GRELU_TOOL_SCHEMAS}
+        for name, func in TOOL_FUNCTIONS.items():
+            schema = schema_by_name.get(name, {"name": name, "description": ""})
+            self.register_tool(name=name, function=func, schema=schema, module="grelu")
+
+        self._initialized_modules.add("grelu")
 
     def register_all_tools(self):
         """Register all available tools from all modules."""
@@ -424,8 +446,14 @@ class ToolRegistry:
         self.register_atlas_tools()
         self.register_atac_tools()
 
-        # Human MPRA model (CODA/Malinois)
-        self.register_coda_tools()
+        # Human + mouse via gReLU (Borzoi, ATAC-CATlas, MPRA-Gosai)
+        # MPRA-Gosai supersedes CODA/Malinois as the 200bp human MPRA tool.
+        self.register_grelu_tools()
+
+        # CODA/Malinois is deprecated (2026-04-23) — use grelu_optimize(model="mpra-gosai").
+        # Intentionally not registered here. Call register_coda_tools() explicitly
+        # if needed for benchmark reproducibility.
+        # self.register_coda_tools()
 
     def get_tool(self, name: str) -> Optional[ToolRegistration]:
         """Get a tool by name."""
