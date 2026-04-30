@@ -38,8 +38,8 @@ module load data.science
 eval "$(conda shell.bash hook)"
 conda activate gReLu
 
-# Ensure latest code installed
-cd $PROJECT_DIR && pip install -e . -q
+# Fix libstdc++ conflict: ensure conda's lib is first on LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$(echo $LD_LIBRARY_PATH | tr ':' '\n' | grep -v '/hpc/apps/r/' | tr '\n' ':')
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 
