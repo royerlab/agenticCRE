@@ -1,4 +1,12 @@
 """
+DEPRECATED as of 2026-04-23: use `grelu_optimize(model="mpra-gosai", ...)` /
+`grelu_predict(model="mpra-gosai", ...)` / `grelu_list_celltypes(model="mpra-gosai")`
+from `agenticcre.sdk.tools.grelu_tools` instead. This module is kept on disk for
+benchmark reproducibility; it is no longer registered in the MCP servers or the
+tool registry's `register_all_tools()`. See `docs/reference/grelu-doc.md`.
+
+---
+
 CODA/Malinois Tool Wrappers for Human MPRA-Based Sequence Predictions.
 
 This module provides wrappers around the CODA/Malinois model (from boda2 repository)

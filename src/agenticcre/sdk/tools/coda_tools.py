@@ -1,4 +1,12 @@
 """
+DEPRECATED as of 2026-04-23: use `grelu_predict` / `grelu_optimize` /
+`grelu_list_celltypes` from `agenticcre.sdk.tools.grelu_tools` with
+`model="mpra-gosai"` instead. This module is kept on disk for benchmark
+reproducibility; it is NOT registered in MCP servers or the default registry
+(`register_all_tools()` skips it). See `docs/reference/grelu-doc.md`.
+
+---
+
 CODA Tool Wrappers for Claude Agent SDK Integration.
 
 This module provides simple Python function wrappers around CODATools.

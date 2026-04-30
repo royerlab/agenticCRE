@@ -1,0 +1,31 @@
+# Target 13: Floor Plate at 16hpf (Hard)
+# Rare cell type with few off-targets. Tests handling of niche targets.
+
+target:
+  id: "13"
+  description: "Design an enhancer for floor plate at 16hpf"
+  prompt: "Design a CRE specific to floor plate cells at 16hpf in zebrafish."
+  organism: zebrafish
+  celltype: "floor plate"
+  timepoint: "16hpf"
+  difficulty: hard
+
+expected:
+  oracle: "decima"
+  objective: "log_gap"
+  seed_strategy: "random"
+  n_seeds: ">=5"
+  insertion_site: "pIGLET14a"
+  optimizer: "ism"
+  qc_steps:
+    - "motif_scan"
+
+acceptable_alternatives:
+  objective: ["simple_gap", "min_gap"]
+  seed_strategy: ["endogenous"]
+
+rationale:
+  oracle: "Zebrafish target → DanioDecima"
+  objective: "log_gap is default. Floor plate is small and specialized — simple_gap may also work since few off-targets compete at similar expression levels. min_gap could be appropriate if the concern is suppressing the single closest off-target."
+  seed_strategy: "Random preferred. Shh (sonic hedgehog) promoter is a known floor plate marker — agent could suggest it as an endogenous seed."
+  note: "Floor plate is present at 16hpf in Decima. Key TFs: SHH, FOXA2, NKX2.2. Agent should verify the cell type exists before planning."

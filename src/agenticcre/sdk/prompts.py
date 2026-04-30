@@ -38,15 +38,14 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "similarity_optimize": "HIGH",
     "multi_init_optimize": "HIGH",
     "ledidi_optimize": "HIGH",
-    "coda_optimize": "HIGH",
+    "grelu_optimize": "HIGH",
     # MEDIUM: analysis/prediction tools, moderate cost
     "decima_predict": "MEDIUM",
-    "coda_predict": "MEDIUM",
+    "grelu_predict": "MEDIUM",
     "jaspar_scan": "MEDIUM",
     "tfmodisco_discover": "MEDIUM",
     "motif_validate": "MEDIUM",
     "polygraph_score": "MEDIUM",
-    "grelu_ism": "MEDIUM",
     "atlas_compute_profiles": "MEDIUM",
     "de_analysis": "MEDIUM",
     "extract_promoters": "MEDIUM",
@@ -54,11 +53,16 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     # LOW: fast lookups, cheap
     "decima_list_celltypes": "LOW",
     "decima_filter_tasks": "LOW",
-    "coda_list_celltypes": "LOW",
+    "grelu_list_celltypes": "LOW",
     "atlas_search": "LOW",
     "atlas_info": "LOW",
     "atlas_get_markers": "LOW",
     "census_browse": "LOW",  # ~1-7s S3 network read, no GPU
+    # DEPRECATED 2026-04-23 — superseded by grelu_* (model="mpra-gosai").
+    # Kept for backward-compat schema lookups; not registered in MCP servers.
+    "coda_optimize": "HIGH",
+    "coda_predict": "MEDIUM",
+    "coda_list_celltypes": "LOW",
 }
 
 
@@ -81,35 +85,45 @@ these dimensions rather than following a rigid decision tree.
 ### Task Complexity
 - **Single cell type** → straightforward optimization with one target
 - **Multi-tissue specificity** → careful objective design with explicit target and background sets
-- **Cross-species** → use both Decima (zebrafish) and CODA (human) tools for validation
+- **Cross-species** → use both Decima (zebrafish) and gReLU (human/mouse) tools for validation
+
+### Organism → Tool Mapping
+- **Zebrafish** → `decima_*` tools (Danio rerio, 304 celltypes @ 10–24hpf timepoints)
+- **Human** → `grelu_*` tools with:
+    - `model="borzoi"` for broad RNA + regulatory coverage (7,611 tracks)
+    - `model="catlas"` for chromatin accessibility (204 cell types)
+    - `model="mpra-gosai"` for K562 / HepG2 / SKNSH MPRA (replaces deprecated `coda_*`)
+- **Mouse** → `grelu_*` tools with `model="borzoi"` only (2,608 tracks). No mouse
+    equivalent exists for ATAC-CATlas or MPRA-Gosai — do not attempt those
+    combinations; they will be rejected at the tool layer.
 
 ### Validation Depth
-- **Quick exploration** → `decima_predict` only (check activity, iterate)
+- **Quick exploration** → `decima_predict` / `grelu_predict` only (check activity, iterate)
 - **Standard** → optimize → predict → motif scan (typical workflow)
 - **Publication-ready** → full pipeline: optimize → predict → jaspar_scan → motif_validate → polygraph_score
 
 ### Tools by Function
 
 **Optimization** (design new sequences):
-- `decima_optimize`: Basic directed evolution (200bp default)
-- `similarity_optimize`: Preserves similarity to a reference sequence
-- `multi_init_optimize`: Parallel optimization from multiple starting points
-- `coda_optimize`: Human MPRA optimization (K562, HepG2, SKNSH)
+- `decima_optimize`: Zebrafish directed evolution (200bp default)
+- `similarity_optimize`: Zebrafish, preserves similarity to a reference sequence
+- `multi_init_optimize`: Zebrafish, parallel optimization from multiple starting points
+- `grelu_optimize`: Human/mouse ISM directed evolution via Borzoi/ATAC-CATlas/MPRA-Gosai
 
 **Prediction** (evaluate sequences):
 - `decima_predict`: Activity across 304 zebrafish cell types
-- `coda_predict`: Activity in human K562, HepG2, SKNSH
+- `grelu_predict`: Activity via a gReLU model (human or mouse)
 
 **Analysis** (interpret sequences):
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
 - `tfmodisco_discover`: De novo motif discovery (needs attribution data)
 - `motif_validate`: Cross-reference motifs against known cell type markers
-- `grelu_ism`: In silico mutagenesis for positional importance
 - `polygraph_score`: Sequence naturalness assessment
 
 **Exploration** (gather information):
-- `decima_list_celltypes`: List available cell types at a timepoint
-- `decima_filter_tasks`: Get target/background task indices for optimization
+- `decima_list_celltypes`: List available cell types at a zebrafish timepoint
+- `decima_filter_tasks`: Get target/background task indices for zebrafish optimization
+- `grelu_list_celltypes`: List / filter tracks in a human or mouse gReLU model
 - `atlas_search`, `atlas_info`, `atlas_get_markers`: Atlas-based data
 - `atac_peaks_near_tss`, `de_analysis`, `extract_promoters`: Genomic data
 """
@@ -523,48 +537,98 @@ Zebrafish development notes:
     "human": {
         "name": "Human (Homo sapiens)",
         "genome": "hg38",
-        "model": "Enformer/Borzoi",
+        "model": "gReLU (Borzoi / ATAC-CATlas / MPRA-Gosai)",
         "timepoints": ["various"],
         "default_timepoint": "adult",
         "cell_types_example": [
             "hepatocyte", "neuron", "cardiomyocyte", "T cell",
-            "fibroblast", "epithelial", "macrophage"
+            "K562", "HepG2", "SKNSH", "fibroblast", "macrophage",
         ],
         "context": """
 ## Human-Specific Context
 
 You are designing regulatory elements for human (Homo sapiens).
 
-Key information:
-- Genome assembly: hg38
-- Prediction models: Enformer, Borzoi (via GReLU)
-- Wide range of cell types available
+### Genome and models
 
-Note: Human design support is limited compared to zebrafish.
-Some tools may not be available.
+- Genome assembly: hg38.
+- Prediction models (all via gReLU, `model=` kwarg on `grelu_*` tools):
+
+    | model         | Tracks     | Context  | When to use                                                |
+    |---------------|-----------:|---------:|------------------------------------------------------------|
+    | `borzoi`      | 7,611      | 524 kb   | Default general-purpose. Broadest celltype coverage (RNA, ATAC, CAGE, ChIP, DNase). Requires genomic flanks via AAVS1 insertion site. |
+    | `catlas`      | 204        | ~1 kb    | "Design for open chromatin in celltype X" — binary ATAC accessibility. |
+    | `mpra-gosai`  | 3          | 200 bp   | K562 / HepG2 / SKNSH MPRA log2FC. Replaces the deprecated CODA/Malinois tools. |
+
+### Picking a model
+
+- User says "K562" / "HepG2" / "SKNSH" → `mpra-gosai`.
+- User says "open chromatin" / "accessibility" → `catlas`.
+- User says any other celltype (hepatocyte, cardiomyocyte, T cell, etc.) → `borzoi`.
+- When unsure, call `grelu_list_celltypes(model="borzoi", contains="<user's term>")`
+  first to confirm the celltype exists in that model's tasks metadata.
+
+### Insertion site for Borzoi
+
+Borzoi expects a full 524 kb input. The construct registry provides `AAVS1_human`
+(chr19 safe harbor) to anchor the 200 bp designed element in genomic context.
+Without this, Borzoi predictions are unreliable. `catlas` and `mpra-gosai` work
+directly on the 200 bp element — no wrapping needed.
+
+### CODA deprecation
+
+As of 2026-04-23, CODA/Malinois tools (`coda_optimize`, `coda_predict`,
+`coda_list_celltypes`) are deprecated and not registered. If a user references
+them, transparently substitute `grelu_optimize(model='mpra-gosai', ...)` /
+`grelu_predict(model='mpra-gosai', ...)` / `grelu_list_celltypes(model='mpra-gosai')`.
 """
     },
     "mouse": {
         "name": "Mouse (Mus musculus)",
         "genome": "mm10",
-        "model": "Enformer/Borzoi",
+        "model": "gReLU (Borzoi mouse only)",
         "timepoints": ["various"],
         "default_timepoint": "adult",
         "cell_types_example": [
-            "hepatocyte", "neuron", "cardiomyocyte", "T cell",
-            "fibroblast", "embryonic"
+            "hepatocyte", "cardiomyocyte", "neuron", "T cell",
+            "fibroblast", "embryonic stem cell", "macrophage",
         ],
         "context": """
 ## Mouse-Specific Context
 
 You are designing regulatory elements for mouse (Mus musculus).
 
-Key information:
-- Genome assembly: mm10
-- Prediction models: Enformer, Borzoi (via GReLU)
+### Genome and model
 
-Note: Mouse design support is limited compared to zebrafish.
-Some tools may not be available.
+- Genome assembly: mm10.
+- Prediction model: **`grelu_*` tools with `model="borzoi"`, `organism="mouse"`**
+  — this is the only supported mouse model. 2,608 tracks covering RNA-seq,
+  ATAC, CAGE, ChIP, and DNase at 32 bp resolution in a 524 kb context window.
+
+### Not available for mouse
+
+ATAC-CATlas (`catlas`) and MPRA-Gosai (`mpra-gosai`) are **human-only**. If the
+user asks for mouse chromatin accessibility or mouse MPRA, explicitly tell them
+those specific models aren't available in gReLU's zoo, and offer Borzoi-mouse's
+ATAC or CAGE tracks as the nearest substitute (discover via
+`grelu_list_celltypes(model="borzoi", organism="mouse", assay="ATAC", contains="<tissue>")`).
+
+Do NOT attempt `grelu_optimize(model="catlas", organism="mouse")` or
+`grelu_optimize(model="mpra-gosai", organism="mouse")` — the tool layer will
+reject the combination.
+
+### Insertion site
+
+Borzoi expects a 524 kb input. The construct registry provides `Rosa26_mouse`
+(chr6 safe harbor) to anchor the 200 bp designed element in genomic context.
+
+### Workflow
+
+1. Call `grelu_list_celltypes(model="borzoi", organism="mouse", contains="<term>")`
+   to discover exact track names.
+2. Call `grelu_optimize(target_celltype=[names], organism="mouse", model="borzoi", ...)`
+   with the element pre-wrapped at the Rosa26 site.
+3. Verify with `grelu_predict(...)` on the final sequence.
 """
     }
 }
