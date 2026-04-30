@@ -51,6 +51,8 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "de_analysis": "MEDIUM",
     "extract_promoters": "MEDIUM",
     "atac_peaks_near_tss": "MEDIUM",
+    "census_validate_expression": "MEDIUM",  # ~15s S3 + mean_variance compute
+    "census_de_genes": "MEDIUM",              # ~30-90s subsampled scanpy Wilcoxon
     # LOW: fast lookups, cheap
     "decima_list_celltypes": "LOW",
     "decima_filter_tasks": "LOW",
@@ -540,8 +542,25 @@ Key information:
 - Prediction models: Enformer, Borzoi (via GReLU)
 - Wide range of cell types available
 
-Note: Human design support is limited compared to zebrafish.
-Some tools may not be available.
+### Discovery via CZ CELLxGENE Census
+
+The Census atlas (~125M+ public scRNA-seq cells, 903 distinct human celltypes,
+1,845 datasets) is the authoritative source for celltype/tissue discovery —
+use it to disambiguate vague user requests BEFORE invoking design tools:
+
+- `census_browse(organism="human", tissue="lung")` — list celltypes in a tissue.
+  When `guidance` says "ask user", call AskUserQuestion with the top candidates.
+- `census_browse(organism="human", cell_type="hepatocyte")` — discover which
+  tissues a celltype lives in. If `dominant_fraction > 0.7`, proceed with
+  the dominant tissue; otherwise ask the user.
+- `census_browse(organism="human", tissue="...", cell_type="...")` — confirm
+  a tissue × celltype combination is biologically plausible (n_cells >= 100).
+- `census_de_genes(target_celltype="...", off_target_celltypes=[...])` — top-N
+  marker genes (Wilcoxon). Use the top markers' promoters as endogenous ISM
+  seeds for cell-type-specific enhancer design.
+- `census_validate_expression(gene_ids=[...], target_celltype="...")` —
+  sanity-check designed sequences by looking up nearby gene expression in
+  the target celltype's Census population.
 """
     },
     "mouse": {
@@ -563,8 +582,20 @@ Key information:
 - Genome assembly: mm10
 - Prediction models: Enformer, Borzoi (via GReLU)
 
-Note: Mouse design support is limited compared to zebrafish.
-Some tools may not be available.
+### Discovery via CZ CELLxGENE Census
+
+The Census atlas covers ~492 distinct mouse celltypes. Use the same workflow
+as for human:
+
+- `census_browse(organism="mouse", tissue="...")` — celltypes in a tissue.
+- `census_browse(organism="mouse", cell_type="...")` — tissues per celltype.
+- `census_de_genes(target_celltype="...", organism="mouse", off_target_celltypes=[...])`
+  — top markers for ISM seed selection.
+- `census_validate_expression(gene_ids=[...], target_celltype="...", organism="mouse")`
+  — sanity-check designed sequences. Use Ensembl mouse IDs (`ENSMUSG…`).
+
+Note: mouse atlas coverage is ~6× smaller than human (492 vs 903 celltypes).
+For rare celltypes, consider using `tissue=...` to keep the query specific.
 """
     }
 }

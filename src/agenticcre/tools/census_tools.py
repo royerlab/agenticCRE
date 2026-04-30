@@ -281,6 +281,356 @@ class CensusTools:
     # Backwards-compat alias (in case any caller already used this name)
     search_celltypes = browse_celltypes
 
-    # `validate_expression` (mean/var lookup) and `de_genes` (Wilcoxon markers
-    # via scanpy) are scoped for the follow-up PR — see
-    # `docs/design/census-integration-plan.md` for the design.
+    # ------------------------------------------------------------------
+    # Tool 2: validate_expression — mean/var of a gene list in a celltype
+    # ------------------------------------------------------------------
+    def validate_expression(
+        self,
+        gene_ids: List[str],
+        target_celltype: str,
+        organism: str = "human",
+        tissue: Optional[str] = None,
+        use_tissue_general: bool = True,
+    ) -> Dict[str, Any]:
+        """Population mean/variance for each gene in a target celltype.
+
+        Useful for sanity-checking a gReLU-designed sequence: after design,
+        look up the expression level of nearby marker genes in the target
+        celltype to confirm the agent's biological premise.
+
+        Backed by `cellxgene_census.experimental.pp.mean_variance` over a
+        SOMA query filtered by celltype (and optionally tissue). Always
+        applies `is_primary_data == True` to dedupe.
+
+        Args:
+            gene_ids: list of Ensembl IDs (e.g., ['ENSG00000118137']).
+                Symbols are NOT accepted — Census uses Ensembl.
+            target_celltype: exact celltype label.
+            organism: "human" or "mouse".
+            tissue: optional tissue restriction.
+            use_tissue_general: True → coarse `tissue_general`; False → fine.
+
+        Returns:
+            Dict with: organism, target_celltype, tissue, n_cells,
+            n_genes_requested, n_genes_found, genes [list of dicts],
+            missing_gene_ids, guidance, census_version.
+
+        Performance: ~15s for ~100k cells × 3 genes. Keep gene_ids ≤ 20
+        for interactive use.
+        """
+        import cellxgene_census
+        import tiledbsoma
+        from cellxgene_census.experimental.pp import mean_variance
+
+        org_tiledb, _ = _normalize_organism(organism)
+        tissue_col = "tissue_general" if use_tissue_general else "tissue"
+
+        clauses = [
+            "is_primary_data == True",
+            f"cell_type == '{target_celltype}'",
+        ]
+        if tissue is not None:
+            clauses.append(f"{tissue_col} == '{tissue}'")
+        obs_value_filter = " and ".join(clauses)
+
+        ids_quoted = ", ".join(f"'{gid}'" for gid in gene_ids)
+        var_value_filter = f"feature_id in [{ids_quoted}]"
+
+        with cellxgene_census.open_soma(census_version=self.census_version) as census:
+            with census["census_data"][org_tiledb].axis_query(
+                measurement_name="RNA",
+                obs_query=tiledbsoma.AxisQuery(value_filter=obs_value_filter),
+                var_query=tiledbsoma.AxisQuery(value_filter=var_value_filter),
+            ) as query:
+                n_cells = int(query.n_obs)
+                n_vars = int(query.n_vars)
+
+                if n_cells == 0:
+                    return {
+                        "organism": organism,
+                        "target_celltype": target_celltype,
+                        "tissue": tissue,
+                        "n_cells": 0,
+                        "n_genes_requested": len(gene_ids),
+                        "n_genes_found": 0,
+                        "genes": [],
+                        "missing_gene_ids": list(gene_ids),
+                        "guidance": (
+                            "No cells found for this celltype × tissue "
+                            "combination. Run census_browse first to confirm "
+                            "the celltype label exists."
+                        ),
+                        "census_version": self.census_version,
+                    }
+
+                if n_vars == 0:
+                    return {
+                        "organism": organism,
+                        "target_celltype": target_celltype,
+                        "tissue": tissue,
+                        "n_cells": n_cells,
+                        "n_genes_requested": len(gene_ids),
+                        "n_genes_found": 0,
+                        "genes": [],
+                        "missing_gene_ids": list(gene_ids),
+                        "guidance": (
+                            "None of the requested gene IDs were found in "
+                            "Census. Confirm Ensembl IDs (Census uses "
+                            "feature_id, not gene symbols)."
+                        ),
+                        "census_version": self.census_version,
+                    }
+
+                mv = mean_variance(
+                    query, axis=0, calculate_mean=True, calculate_variance=True
+                )
+                var = (
+                    query.var(column_names=["feature_id", "feature_name", "soma_joinid"])
+                    .concat()
+                    .to_pandas()
+                    .set_index("soma_joinid")
+                )
+
+        merged = var.join(mv)
+        found_ids = set(merged["feature_id"].tolist())
+        missing = [gid for gid in gene_ids if gid not in found_ids]
+
+        genes = [
+            {
+                "feature_id": str(row["feature_id"]),
+                "feature_name": str(row.get("feature_name", "")),
+                "mean": float(row["mean"]),
+                "variance": float(row["variance"]),
+            }
+            for _, row in merged.iterrows()
+        ]
+        genes.sort(key=lambda g: g["mean"], reverse=True)
+
+        return {
+            "organism": organism,
+            "target_celltype": target_celltype,
+            "tissue": tissue,
+            "n_cells": n_cells,
+            "n_genes_requested": len(gene_ids),
+            "n_genes_found": len(genes),
+            "genes": genes,
+            "missing_gene_ids": missing,
+            "guidance": (
+                f"Computed expression for {len(genes)}/{len(gene_ids)} "
+                f"requested genes across {n_cells:,} {target_celltype} cells."
+                + (f" {len(missing)} gene IDs not found in Census var table."
+                   if missing else "")
+            ),
+            "census_version": self.census_version,
+        }
+
+    # ------------------------------------------------------------------
+    # Tool 3: de_genes — Wilcoxon top-N markers via scanpy
+    # ------------------------------------------------------------------
+    def de_genes(
+        self,
+        target_celltype: str,
+        organism: str = "human",
+        off_target_celltypes: Optional[List[str]] = None,
+        tissue: Optional[str] = None,
+        n_genes: int = 50,
+        max_cells: int = 50000,
+        use_tissue_general: bool = True,
+        seed: int = 0,
+    ) -> Dict[str, Any]:
+        """Wilcoxon top-N marker genes for target vs off-target celltypes.
+
+        Subsamples to `max_cells` total before running scanpy
+        `rank_genes_groups(method="wilcoxon")`. Returns top-N genes by
+        score with log-fold-change and adjusted p-value.
+
+        Useful for picking endogenous regulatory regions: top markers'
+        promoters are good candidate ISM seeds for cell-type-specific
+        enhancer design.
+
+        Args:
+            target_celltype: exact celltype label.
+            organism: "human" or "mouse".
+            off_target_celltypes: list of celltypes to compare against.
+                If None, target is compared vs every other celltype in the
+                query result ("rest" strategy).
+            tissue: optional tissue restriction.
+            n_genes: top-N genes to return.
+            max_cells: subsample cap (default 50,000).
+            use_tissue_general: coarse vs fine tissue column.
+            seed: random seed for subsampling reproducibility.
+
+        Returns:
+            Dict with: organism, target_celltype, off_target_celltypes,
+            tissue, method, n_cells_used, n_cells_target, n_cells_off,
+            subsampled, max_cells, top_genes [list with feature_id,
+            feature_name, score, log2fc, pval, adj_pval, rank], guidance.
+
+        Performance: ~30-90s for max_cells=50,000; ~10s for max_cells=5,000.
+        Cells > max_cells are always subsampled.
+        """
+        import cellxgene_census
+        import numpy as np
+        import scanpy as sc
+
+        org_tiledb, org_api = _normalize_organism(organism)
+        tissue_col = "tissue_general" if use_tissue_general else "tissue"
+
+        if off_target_celltypes:
+            cts = [target_celltype] + list(off_target_celltypes)
+            ct_quoted = ", ".join(f"'{c}'" for c in cts)
+            ct_clause = f"cell_type in [{ct_quoted}]"
+            reference_strategy = "explicit"
+        else:
+            ct_clause = None
+            reference_strategy = "rest"
+
+        clauses = ["is_primary_data == True"]
+        if ct_clause is not None:
+            clauses.append(ct_clause)
+        if tissue is not None:
+            clauses.append(f"{tissue_col} == '{tissue}'")
+        obs_value_filter = " and ".join(clauses)
+
+        with cellxgene_census.open_soma(census_version=self.census_version) as census:
+            adata = cellxgene_census.get_anndata(
+                census,
+                organism=org_api,
+                obs_value_filter=obs_value_filter,
+                obs_column_names=["cell_type"],
+                var_column_names=["feature_id", "feature_name"],
+            )
+
+        # adata.var.index defaults to positional string IDs ('0','1',...).
+        # Reindex by feature_id so scanpy's rank_genes_groups output uses
+        # Ensembl IDs as gene names.
+        if "feature_id" in adata.var.columns:
+            adata.var_names = adata.var["feature_id"].astype(str).values
+            adata.var.index.name = "feature_id"
+
+        if adata.n_obs == 0:
+            return {
+                "organism": organism,
+                "target_celltype": target_celltype,
+                "off_target_celltypes": off_target_celltypes,
+                "tissue": tissue,
+                "method": "wilcoxon",
+                "n_cells_used": 0,
+                "top_genes": [],
+                "guidance": (
+                    "No cells matched the filter. Confirm celltype labels "
+                    "via census_browse before retrying."
+                ),
+                "census_version": self.census_version,
+            }
+
+        subsampled = False
+        if adata.n_obs > max_cells:
+            sc.pp.subsample(adata, n_obs=max_cells, random_state=seed)
+            subsampled = True
+
+        n_target = int((adata.obs["cell_type"] == target_celltype).sum())
+        n_off = int(adata.n_obs - n_target)
+        if n_target == 0:
+            return {
+                "organism": organism,
+                "target_celltype": target_celltype,
+                "off_target_celltypes": off_target_celltypes,
+                "tissue": tissue,
+                "method": "wilcoxon",
+                "n_cells_used": int(adata.n_obs),
+                "n_cells_target": 0,
+                "n_cells_off": n_off,
+                "top_genes": [],
+                "guidance": (
+                    f"No cells of celltype {target_celltype!r} after "
+                    "filter+subsample. Increase max_cells or remove "
+                    "off_target restrictions."
+                ),
+                "census_version": self.census_version,
+            }
+        if n_off == 0:
+            return {
+                "organism": organism,
+                "target_celltype": target_celltype,
+                "off_target_celltypes": off_target_celltypes,
+                "tissue": tissue,
+                "method": "wilcoxon",
+                "n_cells_used": int(adata.n_obs),
+                "n_cells_target": n_target,
+                "n_cells_off": 0,
+                "top_genes": [],
+                "guidance": (
+                    "No off-target cells in the query — DE requires both "
+                    "groups. Provide off_target_celltypes explicitly or "
+                    "remove the tissue filter."
+                ),
+                "census_version": self.census_version,
+            }
+
+        sc.pp.normalize_total(adata, target_sum=1e4)
+        sc.pp.log1p(adata)
+
+        if reference_strategy == "rest":
+            adata.obs["_de_group"] = np.where(
+                adata.obs["cell_type"] == target_celltype, target_celltype, "other"
+            )
+            groupby = "_de_group"
+            reference = "other"
+        else:
+            groupby = "cell_type"
+            reference = "rest"
+
+        sc.tl.rank_genes_groups(
+            adata, groupby=groupby, method="wilcoxon",
+            reference=reference, n_genes=n_genes,
+        )
+
+        df = sc.get.rank_genes_groups_df(adata, group=target_celltype).head(n_genes)
+
+        # adata.var_names is now feature_id (set above); df["names"] from
+        # rank_genes_groups uses var_names. Join against adata.var by index
+        # to recover feature_name.
+        if "feature_name" in adata.var.columns:
+            feature_name_map = adata.var["feature_name"].to_dict()
+            df["feature_name"] = df["names"].map(feature_name_map).fillna("")
+        else:
+            df["feature_name"] = ""
+        # Add a feature_id column mirroring df["names"] for downstream
+        # consumers that expect the explicit name.
+        df["feature_id"] = df["names"]
+
+        top_genes = [
+            {
+                "feature_id": str(row["names"]),
+                "feature_name": str(row.get("feature_name", "") or ""),
+                "score": float(row["scores"]),
+                "log2fc": float(row["logfoldchanges"]),
+                "pval": float(row["pvals"]),
+                "adj_pval": float(row["pvals_adj"]),
+                "rank": i + 1,
+            }
+            for i, (_, row) in enumerate(df.iterrows())
+        ]
+
+        return {
+            "organism": organism,
+            "target_celltype": target_celltype,
+            "off_target_celltypes": off_target_celltypes if off_target_celltypes else "all_other",
+            "tissue": tissue,
+            "method": "wilcoxon",
+            "n_cells_used": int(adata.n_obs),
+            "n_cells_target": n_target,
+            "n_cells_off": n_off,
+            "subsampled": subsampled,
+            "max_cells": max_cells,
+            "top_genes": top_genes,
+            "guidance": (
+                f"Computed top-{len(top_genes)} {target_celltype} markers "
+                f"via Wilcoxon over {adata.n_obs:,} cells "
+                f"({n_target:,} target / {n_off:,} off-target)."
+                + (" Subsampled — re-run with larger max_cells for more power."
+                   if subsampled else "")
+            ),
+            "census_version": self.census_version,
+        }
