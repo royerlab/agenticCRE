@@ -17,30 +17,32 @@ if "XDG_CACHE_HOME" in os.environ:
 """
 Reusable motif scanning tool for ISM-optimized CRE sequences.
 
-Scans DNA sequences against 637 Vierstra consensus PWMs (FIMO under the hood),
+Scans DNA sequences against a TF motif database (FIMO under the hood),
 compares against GC-matched background (dinucleotide shuffle), and reports
 enriched TF motifs with Fisher's exact test + BH FDR correction.
+
+Default DB preference (see motif_db.py):
+    1. jaspar_consensus       — 182 motifs, bundled in grelu, vertebrate consensus
+    2. jaspar2026_vertebrates — 1019 motifs, fetched once via pyjaspar, cached
+    3. hocomoco_v13           — 1611 motifs, bundled in grelu
 
 Inputs: FASTA, CSV column, ISM trajectory directory, or direct sequences.
 Outputs: enrichment table (CSV), per-sequence hits (CSV), stdout summary.
 
 Usage:
-    # From FASTA
+    # Default DB (jaspar_consensus)
     python motif_scanner.py --fasta sequences.fa --output-dir results/motifs/
 
-    # From CSV (column containing sequences)
-    python motif_scanner.py --csv results.csv --seq-column sequence \\
-        --id-column seed --output-dir results/motifs/
-
-    # From ISM trajectory CSVs (auto-extracts final sequences)
-    python motif_scanner.py --ism-dir results/seed-exploration-mhb/ \\
+    # Use full JASPAR 2026 vertebrate CORE
+    python motif_scanner.py --fasta seqs.fa --motif-db jaspar2026_vertebrates \\
         --output-dir results/motifs/
 
-    # Custom motif database
-    python motif_scanner.py --fasta seqs.fa --motifs /path/to/jaspar.meme
+    # Custom MEME file
+    python motif_scanner.py --fasta seqs.fa --motifs /path/to/custom.meme
 
-    # Adjust p-value threshold
-    python motif_scanner.py --fasta seqs.fa --pthresh 0.0001
+    # ISM trajectories
+    python motif_scanner.py --ism-dir results/seed-exploration-mhb/ \\
+        --output-dir results/motifs/
 """
 
 import argparse
@@ -59,16 +61,8 @@ from statsmodels.stats.multitest import multipletests
 # Constants
 # =============================================================================
 
-def _default_meme_path() -> str:
-    """Locate the bundled Vierstra consensus PWM MEME file in grelu."""
-    import grelu
-
-    return os.path.join(
-        os.path.dirname(grelu.__file__),
-        "resources",
-        "meme",
-        "jvierstra_consensus_pwms.meme",
-    )
+# Motif DB resolution lives in motif_db.py. Imported lazily inside scan_all() to
+# keep this module importable without grelu/pyjaspar installed.
 
 
 # =============================================================================
@@ -274,28 +268,39 @@ def scan_all(
     sequences: List[Tuple[str, str]],
     motifs_path: Optional[str] = None,
     pthresh: float = 0.001,
+    motif_db: Optional[str] = None,
 ) -> pd.DataFrame:
     """
     Scan all sequences against the motif database using FIMO.
 
     Returns DataFrame with columns: motif, sequence, start, end, strand, score, pval
+
+    Resolution priority:
+      1. ``motifs_path`` (explicit path, used verbatim)
+      2. ``motif_db`` (named DB resolved via motif_db.resolve_motif_db)
+      3. Default preference order (jaspar_consensus → jaspar2026_vertebrates → hocomoco_v13)
     """
     from grelu.interpret.motifs import scan_sequences
 
-    if motifs_path is None:
-        motifs_path = _default_meme_path()
+    from motif_db import resolve_motif_db
 
-    if not os.path.exists(motifs_path):
-        raise FileNotFoundError(f"Motif database not found: {motifs_path}")
+    meme_path, db_name, n_motifs = resolve_motif_db(
+        name=motif_db,
+        explicit_path=motifs_path,
+    )
 
     seq_ids = [sid for sid, _ in sequences]
     seqs = [seq for _, seq in sequences]
 
-    print(f"Scanning {len(seqs)} sequences against {motifs_path}...", file=sys.stderr)
+    print(
+        f"Scanning {len(seqs)} sequences against {db_name} ({n_motifs} motifs) "
+        f"at {meme_path}...",
+        file=sys.stderr,
+    )
 
     hits_df = scan_sequences(
         seqs=seqs,
-        motifs=motifs_path,
+        motifs=str(meme_path),
         seq_ids=seq_ids,
         pthresh=pthresh,
         rc=True,
@@ -317,32 +322,162 @@ def scan_all(
 
 def parse_motif_name(motif_id: str) -> Dict[str, str]:
     """
-    Parse Vierstra motif name format: 'AC0258:SOX:Sox'
+    Parse a motif identifier into id / tf_name / tf_family.
+
+    Supported formats:
+      * Vierstra:  ``AC0258:SOX:Sox``                  -> id=AC0258, tf=SOX,    fam=Sox
+      * JASPAR:    ``MA0143.4 SOX2`` or ``MA0143.4 SOX2::POU5F1``
+                                                       -> id=MA0143.4, tf=SOX2, fam=Sox
+      * HOCOMOCO:  ``SOX2.H13CORE.0.PSM.A``            -> id=full, tf=SOX2, fam=Sox
+
+    Family inference for JASPAR/HOCOMOCO uses ``tf_family_from_name``.
 
     Returns dict with keys: id, tf_name, tf_family, full_name
     """
-    parts = motif_id.split(":")
-    if len(parts) >= 3:
+    # Vierstra: colon-delimited (id:tf:family)
+    if ":" in motif_id and " " not in motif_id.split(":", 1)[0]:
+        parts = motif_id.split(":")
+        if len(parts) >= 3 and not motif_id.startswith("MA"):
+            return {
+                "id": parts[0],
+                "tf_name": parts[1],
+                "tf_family": parts[2],
+                "full_name": motif_id,
+            }
+
+    # JASPAR: 'MA0143.4 SOX2' or 'MA0143.4 SOX2::POU5F1'
+    if motif_id.startswith("MA") and " " in motif_id:
+        mid, name = motif_id.split(" ", 1)
+        # Heterodimers like 'SOX2::POU5F1' -> use first
+        primary = name.split("::")[0]
         return {
-            "id": parts[0],
-            "tf_name": parts[1],
-            "tf_family": parts[2],
+            "id": mid,
+            "tf_name": primary,
+            "tf_family": tf_family_from_name(primary),
             "full_name": motif_id,
         }
-    elif len(parts) == 2:
-        return {
-            "id": parts[0],
-            "tf_name": parts[1],
-            "tf_family": parts[1],
-            "full_name": motif_id,
-        }
-    else:
+
+    # HOCOMOCO: 'SOX2.H13CORE.0.PSM.A' -> first dot-segment is TF
+    if ".H1" in motif_id and motif_id.split(".")[0].isalnum():
+        primary = motif_id.split(".")[0]
         return {
             "id": motif_id,
-            "tf_name": motif_id,
-            "tf_family": motif_id,
+            "tf_name": primary,
+            "tf_family": tf_family_from_name(primary),
             "full_name": motif_id,
         }
+
+    # Two-segment fallback
+    parts = motif_id.split(":")
+    if len(parts) == 2:
+        return {
+            "id": parts[0],
+            "tf_name": parts[1],
+            "tf_family": tf_family_from_name(parts[1]),
+            "full_name": motif_id,
+        }
+
+    return {
+        "id": motif_id,
+        "tf_name": motif_id,
+        "tf_family": tf_family_from_name(motif_id),
+        "full_name": motif_id,
+    }
+
+
+# Coarse TF -> family map. Covers the families that show up most often in
+# our zebrafish CRE work; everything else falls back to "Other".
+_TF_FAMILY_PREFIXES = (
+    ("SOX", "Sox"),
+    ("HNF4", "Nuclear_receptor"),
+    ("HNF1", "Homeodomain"),
+    ("FOXA", "Forkhead"),
+    ("FOX",  "Forkhead"),
+    ("GATA", "GATA"),
+    ("TAL",  "bHLH"),
+    ("KLF",  "C2H2_ZF"),
+    ("ZNF",  "C2H2_ZF"),
+    ("ZBTB", "C2H2_ZF"),
+    ("CTCF", "C2H2_ZF"),
+    ("MEIS", "Homeodomain"),
+    ("PBX",  "Homeodomain"),
+    ("PAX",  "Paired_box"),
+    ("OTX",  "Homeodomain"),
+    ("NKX",  "Homeodomain"),
+    ("HOXA", "Homeodomain"),
+    ("HOXB", "Homeodomain"),
+    ("HOXC", "Homeodomain"),
+    ("HOXD", "Homeodomain"),
+    ("HOX",  "Homeodomain"),
+    ("EN",   "Homeodomain"),
+    ("LHX",  "Homeodomain"),
+    ("DLX",  "Homeodomain"),
+    ("CDX",  "Homeodomain"),
+    ("LEF",  "TCF/LEF"),
+    ("TCF7", "TCF/LEF"),
+    ("ETS",  "Ets"),
+    ("ETV",  "Ets"),
+    ("ELK",  "Ets"),
+    ("ELF",  "Ets"),
+    ("ERG",  "Ets"),
+    ("FLI",  "Ets"),
+    ("SPI",  "Ets"),
+    ("TBX",  "T-box"),
+    ("EOMES","T-box"),
+    ("BRACHYURY", "T-box"),
+    ("MYOD", "bHLH"),
+    ("MYOG", "bHLH"),
+    ("MYF",  "bHLH"),
+    ("ASCL", "bHLH"),
+    ("NEUROG","bHLH"),
+    ("NEUROD","bHLH"),
+    ("BHLH", "bHLH"),
+    ("MAX",  "bHLH"),
+    ("MYC",  "bHLH"),
+    ("USF",  "bHLH"),
+    ("ATOH", "bHLH"),
+    ("MEF2", "MADS_box"),
+    ("SRF",  "MADS_box"),
+    ("AR",   "Nuclear_receptor"),
+    ("ESR",  "Nuclear_receptor"),
+    ("RARA", "Nuclear_receptor"),
+    ("RXR",  "Nuclear_receptor"),
+    ("NR",   "Nuclear_receptor"),
+    ("PPAR", "Nuclear_receptor"),
+    ("CEBP", "bZIP"),
+    ("ATF",  "bZIP"),
+    ("JUN",  "bZIP"),
+    ("FOS",  "bZIP"),
+    ("MAF",  "bZIP"),
+    ("BATF", "bZIP"),
+    ("CREB", "bZIP"),
+    ("STAT", "STAT"),
+    ("IRF",  "IRF"),
+    ("NFK",  "Rel"),
+    ("REL",  "Rel"),
+    ("RUNX", "Runt"),
+    ("TEAD", "TEAD"),
+    ("YY",   "C2H2_ZF"),
+    ("E2F",  "E2F"),
+    ("TP",   "p53"),
+    ("TP53", "p53"),
+    ("TP63", "p53"),
+    ("NFY",  "NFY"),
+    ("HSF",  "HSF"),
+    ("CTCF", "C2H2_ZF"),
+    ("SP",   "C2H2_ZF"),
+)
+
+
+def tf_family_from_name(tf_name: str) -> str:
+    """Coarse TF-family lookup by name prefix. Returns 'Other' on miss."""
+    if not tf_name:
+        return "Other"
+    upper = tf_name.upper()
+    for prefix, family in _TF_FAMILY_PREFIXES:
+        if upper.startswith(prefix):
+            return family
+    return "Other"
 
 
 # =============================================================================
@@ -543,6 +678,155 @@ def _print_summary(
 
 
 # =============================================================================
+# Markdown report generation
+# =============================================================================
+
+
+def generate_markdown_report(
+    enrichment_df: pd.DataFrame,
+    designed_hits: pd.DataFrame,
+    sequences: List[Tuple[str, str]],
+    background: List[Tuple[str, str]],
+    output_dir: str,
+    target_tissue: Optional[str] = None,
+    pthresh: float = 0.001,
+    fdr_threshold: float = 0.05,
+    top_n: int = 20,
+) -> str:
+    """
+    Generate a standalone markdown report summarizing the motif scan.
+
+    Returns the path to the written file.
+    """
+    import datetime
+
+    out = Path(output_dir)
+    report_path = out / "motif_report.md"
+
+    n_designed = len(sequences)
+    n_background = len(background)
+    n_hits = len(designed_hits) if designed_hits is not None else 0
+    n_sig = (enrichment_df["fdr"] < fdr_threshold).sum() if len(enrichment_df) > 0 else 0
+    n_near = (enrichment_df["fdr"] < 0.1).sum() if len(enrichment_df) > 0 else 0
+
+    def _gc(seq):
+        s = seq.upper()
+        return (s.count("G") + s.count("C")) / len(s) * 100 if len(s) > 0 else 0
+
+    d_gc = np.mean([_gc(s) for _, s in sequences])
+    b_gc = np.mean([_gc(s) for _, s in background])
+
+    tissue_str = target_tissue or "unspecified"
+    date_str = datetime.date.today().isoformat()
+
+    lines = []
+    lines.append(f"# Motif Scan Report — {tissue_str}")
+    lines.append("")
+    lines.append(f"**Date:** {date_str}")
+    lines.append(f"**Tool:** `scripts/motif_scan/motif_scanner.py`")
+    lines.append(f"**Results:** `{output_dir}/`")
+    lines.append("")
+    lines.append("---")
+    lines.append("")
+
+    # Summary table
+    lines.append("## Summary")
+    lines.append("")
+    lines.append("| Metric | Value |")
+    lines.append("|---|---|")
+    lines.append(f"| Sequences scanned | {n_designed} designed + {n_background} background |")
+    lines.append(f"| Total hits (designed) | {n_hits:,} |")
+    if n_designed > 0 and n_hits > 0:
+        mean_hits = n_hits / n_designed
+        lines.append(f"| Mean hits per sequence | {mean_hits:.0f} |")
+    lines.append(f"| Motifs tested | {len(enrichment_df)} |")
+    lines.append(f"| Significant (FDR < {fdr_threshold}) | {n_sig} |")
+    if n_near > n_sig:
+        lines.append(f"| Near-significant (FDR < 0.1) | {n_near} |")
+    lines.append(f"| GC content (designed) | {d_gc:.1f}% |")
+    lines.append(f"| GC content (background) | {b_gc:.1f}% |")
+    lines.append(f"| GC difference | {abs(d_gc - b_gc):.1f}% |")
+    lines.append(f"| FIMO p-value threshold | {pthresh} |")
+    lines.append("")
+
+    # Top enriched motifs
+    lines.append("## Top Enriched Motifs")
+    lines.append("")
+    lines.append("| Rank | TF Name | TF Family | Fold | FDR | Designed | Background |")
+    lines.append("|---|---|---|---|---|---|---|")
+
+    for i, (_, row) in enumerate(enrichment_df.head(top_n).iterrows()):
+        fold = f"{row['fold_enrichment']:.1f}x" if np.isfinite(row["fold_enrichment"]) else "inf"
+        fdr_str = f"{row['fdr']:.2e}" if row["fdr"] < 1.0 else "1.000"
+        sig = " **" if row["fdr"] < fdr_threshold else ""
+        d_str = f"{row['n_designed_with']}/{row['n_designed_total']}"
+        b_str = f"{row['n_background_with']}/{row['n_background_total']}"
+        lines.append(
+            f"| {i+1} | {row['tf_name']}{sig} | {row['tf_family']} | {fold} | {fdr_str} | {d_str} | {b_str} |"
+        )
+
+    lines.append("")
+
+    # TF family summary
+    if len(designed_hits) > 0:
+        lines.append("## TF Family Composition")
+        lines.append("")
+        lines.append("| TF Family | Total Hits | % of All Hits |")
+        lines.append("|---|---|---|")
+
+        family_counts = Counter()
+        for motif in designed_hits["motif"]:
+            parsed = parse_motif_name(motif)
+            family_counts[parsed["tf_family"]] += 1
+
+        for family, count in family_counts.most_common(15):
+            pct = count / n_hits * 100 if n_hits > 0 else 0
+            lines.append(f"| {family} | {count:,} | {pct:.1f}% |")
+
+        lines.append("")
+
+    # Per-sequence hits
+    if len(designed_hits) > 0:
+        lines.append("## Per-Sequence Hit Counts")
+        lines.append("")
+        lines.append("| Sequence | Total Hits |")
+        lines.append("|---|---|")
+
+        per_seq = designed_hits.groupby("sequence").size().sort_values(ascending=False)
+        for seq_id, count in per_seq.items():
+            lines.append(f"| {seq_id} | {count} |")
+
+        lines.append("")
+
+    # Methodology
+    lines.append("## Methodology")
+    lines.append("")
+    lines.append("```")
+    lines.append("Scanner:    FIMO (via grelu.interpret.motifs.scan_sequences)")
+    lines.append("Database:   Vierstra consensus PWMs (637 motifs)")
+    lines.append(f"Threshold:  p < {pthresh}, both strands")
+    lines.append(f"Background: {n_background // n_designed}x dinucleotide shuffle per input (GC-matched)")
+    lines.append("Statistics: Fisher's exact test (two-sided), Benjamini-Hochberg FDR")
+    lines.append("```")
+    lines.append("")
+
+    # Output files
+    lines.append("## Output Files")
+    lines.append("")
+    lines.append("| File | Description |")
+    lines.append("|---|---|")
+    lines.append(f"| `{output_dir}/motif_enrichment.csv` | Enrichment table ({len(enrichment_df)} motifs) |")
+    lines.append(f"| `{output_dir}/motif_hits_per_sequence.csv` | Per-hit positions ({n_hits:,} hits) |")
+    lines.append(f"| `{output_dir}/motif_report.md` | This report |")
+    lines.append("")
+
+    content = "\n".join(lines)
+    report_path.write_text(content)
+    print(f"Wrote markdown report: {report_path}", file=sys.stderr)
+    return str(report_path)
+
+
+# =============================================================================
 # GC content verification
 # =============================================================================
 
@@ -584,11 +868,14 @@ def run_motif_scan(
     sequences: List[Tuple[str, str]],
     output_dir: str,
     motifs_path: Optional[str] = None,
+    motif_db: Optional[str] = None,
     pthresh: float = 0.001,
     n_shuffles: int = 5,
     bg_seed: int = 42,
     top_n: int = 20,
     fdr_threshold: float = 0.05,
+    write_report: bool = False,
+    target_tissue: Optional[str] = None,
 ) -> pd.DataFrame:
     """
     Full motif scanning pipeline.
@@ -596,7 +883,8 @@ def run_motif_scan(
     1. Generate dinucleotide-shuffled background
     2. Scan designed + background sequences
     3. Compute per-motif enrichment (Fisher's exact + BH FDR)
-    4. Write report
+    4. Write CSV outputs + stdout summary
+    5. Optionally write a standalone markdown report (--report)
 
     Returns the enrichment DataFrame.
     """
@@ -606,10 +894,14 @@ def run_motif_scan(
     verify_gc_content(sequences, background)
 
     # Step 2: Scan designed
-    designed_hits = scan_all(sequences, motifs_path=motifs_path, pthresh=pthresh)
+    designed_hits = scan_all(
+        sequences, motifs_path=motifs_path, pthresh=pthresh, motif_db=motif_db
+    )
 
     # Step 3: Scan background
-    background_hits = scan_all(background, motifs_path=motifs_path, pthresh=pthresh)
+    background_hits = scan_all(
+        background, motifs_path=motifs_path, pthresh=pthresh, motif_db=motif_db
+    )
 
     # Step 4: Enrichment
     print("Computing enrichment...", file=sys.stderr)
@@ -624,7 +916,7 @@ def run_motif_scan(
         fdr_threshold=fdr_threshold,
     )
 
-    # Step 5: Report
+    # Step 5: CSV outputs + stdout summary
     generate_report(
         enrichment_df,
         designed_hits,
@@ -632,6 +924,20 @@ def run_motif_scan(
         top_n=top_n,
         fdr_threshold=fdr_threshold,
     )
+
+    # Step 6: Markdown report (optional, off by default)
+    if write_report:
+        generate_markdown_report(
+            enrichment_df,
+            designed_hits,
+            sequences,
+            background,
+            output_dir,
+            target_tissue=target_tissue,
+            pthresh=pthresh,
+            fdr_threshold=fdr_threshold,
+            top_n=top_n,
+        )
 
     return enrichment_df
 
@@ -656,7 +962,10 @@ Examples:
   # From ISM trajectory directory
   %(prog)s --ism-dir results/seed-exploration-mhb/ --output-dir results/motifs/
 
-  # Custom motif database and stricter p-value
+  # Use full JASPAR 2026 vertebrate CORE (1019 motifs)
+  %(prog)s --fasta seqs.fa --motif-db jaspar2026_vertebrates --output-dir results/motifs/
+
+  # Custom MEME file and stricter p-value
   %(prog)s --fasta seqs.fa --motifs /path/to/jaspar.meme --pthresh 0.0001
 """,
     )
@@ -688,10 +997,27 @@ Examples:
 
     # Motif options
     parser.add_argument(
+        "--motif-db",
+        type=str,
+        default=None,
+        choices=[
+            "jaspar_consensus",
+            "jaspar2026_vertebrates",
+            "jaspar2024_vertebrates",
+            "hocomoco_v13",
+            "hocomoco_v12",
+        ],
+        help=(
+            "Named motif database (default preference: jaspar_consensus -> "
+            "jaspar2026_vertebrates -> hocomoco_v13). "
+            "JASPAR vertebrate sets are fetched on first use via pyjaspar and cached."
+        ),
+    )
+    parser.add_argument(
         "--motifs",
         type=str,
         default=None,
-        help="Path to MEME format motif database (default: Vierstra 637 consensus PWMs)",
+        help="Explicit path to a MEME file (overrides --motif-db).",
     )
     parser.add_argument(
         "--pthresh",
@@ -734,6 +1060,19 @@ Examples:
         help="FDR significance threshold (default: 0.05)",
     )
 
+    # Report options
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="Generate a markdown report (motif_report.md) in the output directory (off by default)",
+    )
+    parser.add_argument(
+        "--target-tissue",
+        type=str,
+        default=None,
+        help="Target tissue name for the report header (e.g., 'MHB', 'adaxial')",
+    )
+
     args = parser.parse_args()
 
     # Load sequences
@@ -755,11 +1094,14 @@ Examples:
         sequences=sequences,
         output_dir=args.output_dir,
         motifs_path=args.motifs,
+        motif_db=args.motif_db,
         pthresh=args.pthresh,
         n_shuffles=args.n_shuffles,
         bg_seed=args.bg_seed,
         top_n=args.top_n,
         fdr_threshold=args.fdr,
+        write_report=args.report,
+        target_tissue=args.target_tissue,
     )
 
 
