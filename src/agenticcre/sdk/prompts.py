@@ -57,6 +57,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "atlas_search": "LOW",
     "atlas_info": "LOW",
     "atlas_get_markers": "LOW",
+    "census_browse": "LOW",  # ~1-7s S3 network read, no GPU
     # DEPRECATED 2026-04-23 — superseded by grelu_* (model="mpra-gosai").
     # Kept for backward-compat schema lookups; not registered in MCP servers.
     "coda_optimize": "HIGH",

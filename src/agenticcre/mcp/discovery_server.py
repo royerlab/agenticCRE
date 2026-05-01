@@ -32,6 +32,7 @@ _atlas = None
 _atac = None
 _de = None
 _promoter = None
+_census = None
 
 
 def _get_atlas():
@@ -39,6 +40,13 @@ def _get_atlas():
     if _atlas is None:
         from agenticcre.sdk.tools import atlas_tools as _atlas
     return _atlas
+
+
+def _get_census():
+    global _census
+    if _census is None:
+        from agenticcre.sdk.tools import census_tools as _census
+    return _census
 
 
 def _get_atac():
@@ -473,11 +481,80 @@ async def get_tss_coordinates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# CZ CELLxGENE Census tools (human + mouse atlas)
+# ---------------------------------------------------------------------------
+
+@tool(
+    "census_browse",
+    enrich_description(
+        "Browse celltypes and tissues in the CZ CELLxGENE Census atlas "
+        "(~125M+ human + mouse scRNA-seq cells, ~1,845 datasets). Single tool, "
+        "four modes: pass `tissue` only to list celltypes in that tissue; "
+        "pass `cell_type` only to see which tissues contain it (with the "
+        "dominant tissue's fraction); pass both to get a joint cell count + "
+        "biological-plausibility flag; pass neither (optionally `contains`) "
+        "for atlas-wide top celltypes. Always returns a `guidance` string "
+        "telling the agent whether to ask the user a clarifying question. "
+        "Use BEFORE grelu_optimize to disambiguate vague user requests like "
+        "'design for liver' or 'design for hepatocytes'.",
+        "census_browse",
+        when_to_use=(
+            "Use FIRST when the user mentions a tissue, celltype, or both "
+            "and you need to confirm the request maps to a real Census entry"
+        ),
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+            },
+            "tissue": {
+                "type": "string",
+                "description": "Tissue name (e.g., 'lung', 'liver', 'brain').",
+            },
+            "cell_type": {
+                "type": "string",
+                "description": "Exact celltype label (e.g., 'hepatocyte', 'T cell').",
+            },
+            "contains": {
+                "type": "string",
+                "description": "Case-insensitive substring on celltype labels.",
+            },
+            "top_n": {
+                "type": "integer",
+                "default": 30,
+            },
+            "use_tissue_general": {
+                "type": "boolean",
+                "default": True,
+                "description": (
+                    "True → coarse `tissue_general` (recommended). "
+                    "False → fine-grained anatomical site."
+                ),
+            },
+        },
+        "required": [],
+    },
+)
+async def census_browse_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_census()
+    result = await asyncio.to_thread(mod.census_browse, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
 
 def create_discovery_server():
-    """Create the discovery MCP server with all 12 discovery/data tools."""
+    """Create the discovery MCP server.
+
+    Tools (13): 12 atlas/ATAC/DE/promoter + 1 Census (browse).
+    Census validate_expression and de_genes will land in follow-up commits.
+    """
     return create_sdk_mcp_server(
         "discovery",
         version="1.0.0",
@@ -494,5 +571,6 @@ def create_discovery_server():
             list_available_celltypes_mcp,
             extract_promoters_mcp,
             get_tss_coordinates_mcp,
+            census_browse_mcp,
         ],
     )

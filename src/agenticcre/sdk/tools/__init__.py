@@ -72,6 +72,13 @@ from agenticcre.sdk.tools.grelu_tools import (
     get_grelu_tools_instance,
 )
 
+# Import Census tools (CZ CELLxGENE atlas)
+from agenticcre.sdk.tools.census_tools import (
+    census_browse,
+    CENSUS_TOOL_SCHEMAS,
+    get_census_tools_instance,
+)
+
 __all__ = [
     # Registry functions
     "get_all_tool_schemas",
@@ -103,6 +110,10 @@ __all__ = [
     "grelu_optimize",
     "GRELU_TOOL_SCHEMAS",
     "get_grelu_tools_instance",
+    # Census tools (CZ CELLxGENE atlas)
+    "census_browse",
+    "CENSUS_TOOL_SCHEMAS",
+    "get_census_tools_instance",
 ]
 
 # Version

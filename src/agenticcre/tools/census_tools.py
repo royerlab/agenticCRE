@@ -1,0 +1,286 @@
+"""
+CZ CELLxGENE Census Tool Wrappers.
+
+Wraps the [`cellxgene_census`](https://chanzuckerberg.github.io/cellxgene-census/)
+Python API for use in agenticCRE. Provides three primitives:
+
+- `search_celltypes` — fast browse / filter of celltypes by organism + tissue
+  (uses the pre-computed `census_info.summary_cell_counts` table; <1s).
+- `validate_expression` — population-level mean/variance for a small gene list
+  in a target celltype (uses `experimental.pp.mean_variance`).
+- `de_genes` — Wilcoxon top-N marker genes for a target vs off-target celltypes
+  (uses `get_anndata` + `scanpy.tl.rank_genes_groups`, ~30–120s for ≤50k cells).
+
+See `docs/design/census-integration-plan.md` for architecture decisions.
+
+Env requirements:
+- `pip install cellxgene-census` (≥1.17.0)
+- `pip install scanpy` (only needed for `de_genes`)
+- Outbound network access to S3 — every Census call streams data on demand.
+- LTS version pin via `AGENTICCRE_CENSUS_VERSION` env var; defaults to a known
+  stable LTS release.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, List, Optional, Tuple
+
+
+# Default Census LTS version. Override via AGENTICCRE_CENSUS_VERSION env var.
+# Update this string when a newer LTS is released and we've validated it.
+DEFAULT_CENSUS_VERSION = "2025-11-08"
+
+# organism short-name → (TileDB column value, get_anndata kwarg)
+ORGANISM_MAP: Dict[str, Tuple[str, str]] = {
+    "human": ("homo_sapiens", "Homo sapiens"),
+    "mouse": ("mus_musculus", "Mus musculus"),
+}
+
+
+def _normalize_organism(organism: str) -> Tuple[str, str]:
+    """Resolve a user-facing organism string to (TileDB value, API kwarg)."""
+    key = organism.lower().strip()
+    if key in ORGANISM_MAP:
+        return ORGANISM_MAP[key]
+    # Allow direct passthrough of the snake_case form
+    inverse = {v[0]: v for v in ORGANISM_MAP.values()}
+    if key in inverse:
+        return inverse[key]
+    raise ValueError(
+        f"Unsupported organism: {organism!r}. Supported: {sorted(ORGANISM_MAP.keys())}"
+    )
+
+
+def _resolved_census_version() -> str:
+    """Read the LTS version pin from the env, falling back to default."""
+    return os.environ.get("AGENTICCRE_CENSUS_VERSION", DEFAULT_CENSUS_VERSION).strip()
+
+
+class CensusTools:
+    """Singleton-friendly wrapper around `cellxgene_census`.
+
+    One instance per (process, census_version) pair. Caches the small
+    `summary_cell_counts` and `datasets` tables to keep `search_celltypes`
+    sub-second on repeated calls.
+
+    Usage:
+        tools = CensusTools()
+        result = tools.search_celltypes(organism="human", tissue="lung", top_n=10)
+    """
+
+    def __init__(self, census_version: Optional[str] = None):
+        self.census_version = census_version or _resolved_census_version()
+        self._summary: Optional[Any] = None  # pandas.DataFrame, lazily loaded
+        self._datasets: Optional[Any] = None  # pandas.DataFrame, lazily loaded
+
+    # ------------------------------------------------------------------
+    # Cache management
+    # ------------------------------------------------------------------
+    def _load_metadata_tables(self):
+        """One-time load of the small `summary_cell_counts` and `datasets`
+        tables. Both are <3,000 rows; safe to keep in-process forever."""
+        if self._summary is not None and self._datasets is not None:
+            return
+
+        import cellxgene_census
+
+        with cellxgene_census.open_soma(census_version=self.census_version) as census:
+            self._summary = (
+                census["census_info"]["summary_cell_counts"]
+                .read()
+                .concat()
+                .to_pandas()
+            )
+            self._datasets = (
+                census["census_info"]["datasets"]
+                .read()
+                .concat()
+                .to_pandas()
+            )
+
+    # ------------------------------------------------------------------
+    # Tool 1: browse_celltypes — joint tissue × cell_type crosstab
+    # ------------------------------------------------------------------
+    def browse_celltypes(
+        self,
+        organism: str = "human",
+        tissue: Optional[str] = None,
+        cell_type: Optional[str] = None,
+        contains: Optional[str] = None,
+        top_n: int = 30,
+        use_tissue_general: bool = True,
+    ) -> Dict[str, Any]:
+        """Browse celltypes / tissues in Census via an `obs`-backed crosstab.
+
+        Three usage modes, all using the same tool:
+
+        - **`tissue` only** (e.g., user says "design for lung"): returns
+          ranked celltypes available in that tissue. Agent should typically
+          ask the user which celltype to target via AskUserQuestion.
+
+        - **`cell_type` only** (e.g., "design for hepatocyte"): returns the
+          tissues that celltype appears in, ranked by count. Useful for
+          surfacing whether the celltype is unambiguously one tissue (e.g.,
+          hepatocyte → 92% liver) or spread across many.
+
+        - **both `tissue` and `cell_type`**: returns the joint count and a
+          biological-plausibility flag. Agent should warn the user if the
+          combination is rare (< some threshold of cells).
+
+        - **`contains`** is an additional substring filter on celltype labels,
+          orthogonal to the above. Useful with no other filters when the
+          user gave a vague hint ("something hepatic").
+
+        Backed by a single `get_obs` call with `is_primary_data == True` to
+        deduplicate cells that appear in multiple datasets.
+
+        Args:
+            organism: "human" or "mouse".
+            tissue: optional tissue name (e.g., "lung", "liver").
+            cell_type: optional celltype name (e.g., "hepatocyte", "T cell").
+            contains: optional case-insensitive substring on the celltype
+                label (e.g., "hepato").
+            top_n: cap on returned rows.
+            use_tissue_general: filter on `tissue_general` (coarse) when
+                True, else on `tissue` (fine, e.g., "caudate lobe of liver").
+                Default True.
+
+        Returns:
+            Mode-dependent dict — see the function body for the exact shape
+            in each case.
+        """
+        import cellxgene_census
+
+        org_tiledb, org_api = _normalize_organism(organism)
+        tissue_col = "tissue_general" if use_tissue_general else "tissue"
+
+        # Build the obs value_filter
+        clauses = ["is_primary_data == True"]
+        if tissue is not None:
+            clauses.append(f"{tissue_col} == '{tissue}'")
+        if cell_type is not None:
+            clauses.append(f"cell_type == '{cell_type}'")
+        value_filter = " and ".join(clauses)
+
+        with cellxgene_census.open_soma(census_version=self.census_version) as census:
+            obs = cellxgene_census.get_obs(
+                census,
+                org_api,
+                column_names=["cell_type", tissue_col],
+                value_filter=value_filter,
+            )
+
+        n_cells = int(len(obs))
+
+        # Mode A: only tissue → list celltypes in that tissue
+        if tissue is not None and cell_type is None:
+            counts = obs["cell_type"].value_counts()
+            if contains is not None:
+                counts = counts[
+                    counts.index.to_series()
+                    .str.contains(contains, case=False, na=False)
+                ]
+            top = counts.head(top_n)
+            return {
+                "mode": "celltypes_in_tissue",
+                "organism": organism,
+                "tissue": tissue,
+                "contains": contains,
+                "n_cells_in_tissue": n_cells,
+                "n_distinct_celltypes": int(counts.shape[0]),
+                "top_celltypes": [
+                    {"cell_type": str(ct), "n_cells": int(c)}
+                    for ct, c in top.items()
+                ],
+                "guidance": (
+                    "Multiple celltypes match this tissue. If the user did "
+                    "not specify a celltype, ask them which one to target "
+                    "before invoking grelu_optimize."
+                ) if counts.shape[0] > 1 else (
+                    "Only one celltype in this tissue — safe to proceed."
+                ),
+                "census_version": self.census_version,
+            }
+
+        # Mode B: only cell_type → list tissues containing it
+        if cell_type is not None and tissue is None:
+            counts = obs[tissue_col].value_counts()
+            top = counts.head(top_n)
+            total = int(counts.sum())
+            dominant_frac = float(top.iloc[0] / total) if total > 0 else 0.0
+            return {
+                "mode": "tissues_for_celltype",
+                "organism": organism,
+                "cell_type": cell_type,
+                "n_cells": n_cells,
+                "n_distinct_tissues": int(counts.shape[0]),
+                "dominant_tissue": str(top.index[0]) if total > 0 else None,
+                "dominant_fraction": dominant_frac,
+                "top_tissues": [
+                    {"tissue": str(t), "n_cells": int(c)}
+                    for t, c in top.items()
+                ],
+                "guidance": (
+                    f"Celltype is dominantly in {top.index[0]!r} "
+                    f"({dominant_frac:.1%} of cells) — safe to proceed with "
+                    f"that tissue."
+                    if dominant_frac > 0.7 else
+                    "Celltype is spread across multiple tissues; ask the "
+                    "user which tissue context they want."
+                ),
+                "census_version": self.census_version,
+            }
+
+        # Mode C: both → joint count, plausibility flag
+        if cell_type is not None and tissue is not None:
+            return {
+                "mode": "joint",
+                "organism": organism,
+                "tissue": tissue,
+                "cell_type": cell_type,
+                "n_cells": n_cells,
+                "biologically_plausible": n_cells >= 100,
+                "guidance": (
+                    f"Found {n_cells:,} cells matching the {cell_type!r} × "
+                    f"{tissue!r} combination — proceed."
+                    if n_cells >= 100 else
+                    f"Only {n_cells:,} cells match this celltype × tissue. "
+                    "This is biologically rare or possibly mislabeled. "
+                    "Confirm with the user before designing."
+                ),
+                "census_version": self.census_version,
+            }
+
+        # Mode D: neither tissue nor cell_type — atlas-wide top celltypes
+        # (with optional contains filter)
+        counts = obs["cell_type"].value_counts()
+        if contains is not None:
+            counts = counts[
+                counts.index.to_series()
+                .str.contains(contains, case=False, na=False)
+            ]
+        top = counts.head(top_n)
+        return {
+            "mode": "atlas_wide",
+            "organism": organism,
+            "contains": contains,
+            "n_cells_total": n_cells,
+            "n_distinct_celltypes": int(counts.shape[0]),
+            "top_celltypes": [
+                {"cell_type": str(ct), "n_cells": int(c)}
+                for ct, c in top.items()
+            ],
+            "guidance": (
+                "No tissue or celltype filter given. If the user has a "
+                "tissue or celltype in mind, ask them to specify."
+            ),
+            "census_version": self.census_version,
+        }
+
+    # Backwards-compat alias (in case any caller already used this name)
+    search_celltypes = browse_celltypes
+
+    # `validate_expression` (mean/var lookup) and `de_genes` (Wilcoxon markers
+    # via scanpy) are scoped for the follow-up PR — see
+    # `docs/design/census-integration-plan.md` for the design.
