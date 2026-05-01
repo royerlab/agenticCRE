@@ -27,7 +27,7 @@ set -e  # Exit on error
 # ----------------------------------------------------------------------------
 
 # Default checkpoint directory
-DEFAULT_CHECKPOINT_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+DEFAULT_CHECKPOINT_DIR="${AGENTICCRE_DECIMA_CHECKPOINT:-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0}"
 
 # Conda environment to activate
 CONDA_ENV="${AGENTICCRE_CONDA_ENV:-gReLu}"

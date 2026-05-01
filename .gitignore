@@ -167,6 +167,13 @@ configs/*.local.yaml
 *.err
 slurm_*.out
 *_test_*.out
+
+# Generated notebook outputs
+examples/drl/*.ipynb
+examples/drl/specificity_landscape.png
+examples/drl/tiling_scores.csv
+examples/drl/top_tiles.fasta
+examples/drl/top_tile_seeds.json
 slurm_logs/
 
 # Generated output directories
@@ -228,6 +235,7 @@ auto_design/v8/strategy_iter_*.json
 auto_design/v8/progress.png
 
 # Generated slides (binary, not tracked)
+*.pptx
 docs/slides/*.pptx
 
 # SLURM output files

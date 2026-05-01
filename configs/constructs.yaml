@@ -56,15 +56,43 @@ insertion_sites:
   MHB_default:
     chromosome: "4"
     position: 29480218
+    species: "zebrafish"
+    assembly: "GRCz11"
     description: "Default MHB locus used in original Decima optimization"
   pIGLET14a:
     chromosome: "14"
     position: 32826253
-    description: "Safe harbor attP site (doi:10.1126/sciadv.adn6603)"
+    species: "zebrafish"
+    assembly: "GRCz11"
+    description: "Safe harbor attP site"
+    source: "doi:10.1126/sciadv.adn6603"
   pIGLET24b:
     chromosome: "24"
     position: 26386749
-    description: "Safe harbor attP site (doi:10.1126/sciadv.adn6603)"
+    species: "zebrafish"
+    assembly: "GRCz11"
+    description: "Safe harbor attP site"
+    source: "doi:10.1126/sciadv.adn6603"
+
+  # Mammalian safe-harbor loci (added 2026-04-23 for gReLU integration).
+  # Both coordinates reference the canonical safe-harbor target site; verify
+  # against the current hg38 / mm10 assembly via genomepy before use in
+  # production designs. Used to anchor Borzoi's 524kb context window around
+  # a 200bp designed element.
+  AAVS1_human:
+    chromosome: "19"
+    position: 55627143
+    species: "human"
+    assembly: "hg38"
+    description: "AAVS1 safe harbor (PPP1R12C intron 1) — canonical human knock-in site"
+    source: "DeKelver et al. 2010 Genome Res (hg38 coordinate)"
+  Rosa26_mouse:
+    chromosome: "6"
+    position: 113076028
+    species: "mouse"
+    assembly: "mm10"
+    description: "Gt(ROSA)26Sor — canonical mouse safe-harbor locus"
+    source: "Zambrowicz et al. 1997 PNAS (mm10 coordinate)"
 
 defaults:
   fluorescent_protein: "EBFP"

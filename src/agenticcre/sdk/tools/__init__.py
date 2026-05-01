@@ -63,6 +63,15 @@ from agenticcre.sdk.tools.ledidi_tools import (
     LEDIDI_TOOL_SCHEMAS,
 )
 
+# Import gReLU tools (Borzoi, ATAC-CATlas, MPRA-Gosai for human + mouse)
+from agenticcre.sdk.tools.grelu_tools import (
+    grelu_predict,
+    grelu_list_celltypes,
+    grelu_optimize,
+    GRELU_TOOL_SCHEMAS,
+    get_grelu_tools_instance,
+)
+
 # Import Census tools (CZ CELLxGENE atlas)
 from agenticcre.sdk.tools.census_tools import (
     census_browse,
@@ -97,6 +106,12 @@ __all__ = [
     "ledidi_optimize",
     "ledidi_compare_to_ism",
     "LEDIDI_TOOL_SCHEMAS",
+    # gReLU tools (human + mouse)
+    "grelu_predict",
+    "grelu_list_celltypes",
+    "grelu_optimize",
+    "GRELU_TOOL_SCHEMAS",
+    "get_grelu_tools_instance",
     # Census tools (CZ CELLxGENE atlas)
     "census_browse",
     "census_validate_expression",

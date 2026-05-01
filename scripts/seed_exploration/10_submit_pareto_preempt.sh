@@ -22,7 +22,7 @@
 #   bash scripts/seed_exploration/10_submit_pareto_preempt.sh --status
 # ---------------------------------------------------------------------------
 
-#SBATCH --time=00:45:00
+#SBATCH --time=10:00:00
 #SBATCH --partition=preempted
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4

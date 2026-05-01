@@ -45,6 +45,9 @@ class InsertionSite:
     chromosome: str
     position: int
     description: str = ""
+    species: str = "zebrafish"
+    assembly: str = "GRCz11"
+    source: str = ""
 
     @property
     def tss_location(self) -> Tuple[str, int]:
@@ -180,6 +183,9 @@ class ConstructRegistry:
                     chromosome=str(meta["chromosome"]),
                     position=int(meta["position"]),
                     description=meta.get("description", ""),
+                    species=meta.get("species", "zebrafish"),
+                    assembly=meta.get("assembly", "GRCz11"),
+                    source=meta.get("source", ""),
                 )
         return self._insertion_sites
 

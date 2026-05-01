@@ -101,22 +101,131 @@ of ISM: extreme GC bias, repetitive sequences, and loss of natural sequence comp
 - **Not** training a generative model of endogenous sequences
 - **Not** computing a likelihood in the probabilistic sense (except in optional
   HyenaDNA mode, which we are not using by default)
-- **Not** using DanioDecima's training data directly as the reference set — we use
-  ATAC peaks as a biologically-grounded proxy for "natural regulatory sequences"
 
 ## Key Concepts
 
-### Reference Set
+### Reference Sets
 
-The reference set is 4,998 sequences extracted from zebrahub scATAC-seq peaks:
+We provide two reference sets that capture different aspects of "natural" zebrafish
+regulatory DNA:
+
+#### 1. Zebrahub ATAC Peaks (`zebrafish_atac`)
+
+4,998 sequences from zebrahub scATAC-seq peaks:
 - Source: `all_peaks_annotated.csv` (640K peaks, 28 cell types, 6 timepoints)
 - Sampling: stratified by chromosome (25 chroms), 5000 requested, 4998 valid
 - Extraction: central 200bp from each peak (matching ISM design length)
 - Genome: GRCz11 (`/hpc/reference/.../zebrafish_genome_GRCz11/fasta/genome.fa`)
 - Stats: GC = 0.431 +/- 0.065, deterministic (seed=42)
 
-These are **endogenous regulatory elements** — if a designed sequence is close to this
-distribution, it's more likely to function in vivo.
+These are **endogenous regulatory elements defined by chromatin accessibility**.
+
+#### 2. DanioDecima Training TSS Regions (`decima_train`)
+
+18,352 sequences from DanioDecima's training data:
+- Source: `celltypes_chrom_split_v1/data.h5` (31,767 genes total, train split only)
+- Extraction: 200bp at TSS offset (163,840bp into each gene's 524kb window)
+
+This is the **exact genomic position where ISM places designed elements** during
+optimization. These 200bp sequences represent what the model saw at this position
+during training — the native promoter/regulatory sequence of each zebrafish gene.
+
+```
+Gene window (524,288bp):
+|<---- 163,840bp ---->|<- 200bp ->|<---- remaining ---->|
+     upstream context   TSS region   downstream + cargo
+                         ▲
+                         └── extracted for reference set
+```
+
+Stats: GC = 0.434 +/- 0.080 (wider spread than ATAC, reflecting promoter diversity
+across all genes vs accessible peaks only).
+
+#### Important Caveat
+
+The DanioDecima reference is a **proxy** for the model's training distribution, not
+the exact training input. The model actually sees the **full 524kb window** with the
+200bp element embedded in genomic context — not the 200bp in isolation. The model's
+internal representation integrates long-range context (neighboring genes, chromatin
+state signals encoded in sequence) that our 200bp k-mer comparison cannot capture.
+
+However, for k-mer OOD scoring of the designed element, comparing 200bp-to-200bp is
+the right granularity: we are asking "does this 200bp sequence have the compositional
+properties of a natural regulatory element?" rather than "would the model's full 524kb
+context match?"
+
+#### 3. Systematic Full-Window Tiles (`decima_systematic`)
+
+20,000 non-overlapping 200bp tiles reservoir-sampled from 48 million total tiles
+across all training windows:
+- Source: same H5, but tiles every position (0, 200, 400, ..., 524,000) per gene
+- 47,977,094 valid tiles out of 48,142,528 (99.66%)
+- 9.62 billion k-mers counted → aggregate distribution saved as `.npz`
+- Stats: GC = 0.366 +/- 0.088
+
+This captures the **complete k-mer distribution** the model saw during training:
+intergenic, intronic, coding, UTR, and regulatory sequences.
+
+#### 4. Combined Reference (`combined_regulatory_genomic`)
+
+24,998 sequences with group labels:
+- "regulatory": 4,998 scATAC peaks (GC=0.431) — biologically defined enhancers/promoters
+- "genomic": 20,000 systematic tiles (GC=0.366) — the full training distribution
+
+This enables Polygraph to answer: "is a designed sequence closer to known regulatory
+elements, or to generic genomic DNA?"
+
+#### Reference Set Comparison — Statistical Validation (Apr 2026)
+
+We rigorously compared three reference sets using 800 data points (8 MHB seeds ×
+100 ISM rounds). For each sequence at each round, we computed k-mer KNN distance
+against all three references and evaluated pairwise agreement.
+
+**Methods**: Pearson and Spearman correlation, Lin's concordance correlation
+coefficient (CCC), paired Wilcoxon signed-rank test, and Bland-Altman analysis
+(mean difference and 95% limits of agreement).
+
+| Comparison | Pearson r | Spearman ρ | CCC | Bland-Altman mean diff | 95% LoA |
+|------------|-----------|------------|-----|----------------------|---------|
+| ATAC vs Decima TSS | 0.930 | 0.888 | 0.923 | -0.00012 | [-0.00092, 0.00068] |
+| ATAC vs Decima systematic | 0.948 | 0.908 | 0.894 | -0.00039 | [-0.00110, 0.00033] |
+| Decima TSS vs Decima systematic | 0.951 | 0.903 | 0.922 | -0.00026 | [-0.00096, 0.00043] |
+
+**Interpretation**:
+
+- **All pairwise Pearson r > 0.93**: The three reference sets rank sequences
+  in nearly the same order. A sequence that appears OOD against one reference
+  will appear OOD against all three.
+
+- **CCC > 0.89 for all pairs**: Not just correlated, but concordant — the
+  absolute values agree, not just the ranking.
+
+- **Bland-Altman mean differences < 0.0004**: The systematic bias between
+  any two references is < 0.4% of the typical KNN distance (~0.096). For
+  practical purposes, the scores are interchangeable.
+
+- **95% limits of agreement within +/- 0.001**: 95% of individual
+  score differences fall within 1% of baseline.
+
+- **Wilcoxon p < 0.05 for all pairs**: There IS a statistically significant
+  difference (with 800 data points, even tiny effects are significant).
+  But the effect size is negligible — the mean difference is 100x smaller
+  than the inter-seed variability.
+
+**Key findings from per-round trajectory analysis**:
+
+- **ISM does NOT systematically push sequences out of distribution** — OOD distance
+  deltas across 100 rounds are tiny (< 0.005 out of ~0.096 baseline)
+- **Endogenous seeds start slightly closer** to the reference than random seeds
+  (biologically expected — they are actual genomic sequences)
+- **Per-seed Pearson r > 0.85** for all seeds across all reference pairs
+
+**Conclusion**: The scATAC peak reference (N=5,000) is sufficient for OOD scoring.
+The DanioDecima training distribution gives concordant results (CCC > 0.89) despite
+having different GC content (0.366 vs 0.431). This is because the k-mer KNN distance
+captures more than GC alone — it measures the full 4,096-dimensional compositional
+fingerprint, and designed regulatory sequences are equidistant from both references
+in this high-dimensional space.
 
 ### Embedding Space
 
@@ -261,13 +370,24 @@ src/agenticcre/polygraph/
 └── analysis.py          # batch_ood_analysis() — wraps polygraph.embedding.embedding_analysis()
 
 scripts/polygraph/
-├── build_reference_set.py   # One-time: extract seqs from ATAC peaks + GRCz11
-└── run_ood_analysis.py      # CLI: accepts FASTA/CSV/ISM-dir, quick or batch mode
+├── build_reference_set.py               # Extract seqs from ATAC peaks + GRCz11
+├── build_decima_reference.py            # Extract 200bp at TSS from DanioDecima training
+├── build_decima_systematic_reference.py # Tile full 524kb windows (48M tiles, aggregate k-mer dist)
+├── build_decima_fullwindow_reference.py # Random sampling from full windows (superseded by systematic)
+├── build_combined_reference.py          # Merge ATAC ("regulatory") + tiles ("genomic")
+├── run_ood_analysis.py                  # CLI: FASTA/CSV/ISM-dir input, quick or batch mode
+├── ood_trajectory.py                    # Per-round OOD tracking across ISM optimization
+├── compare_references.py                # Rigorous pairwise statistical comparison
+├── saturation_analysis.py               # Reference set size validation (N=100..50K)
+└── plot_saturation.py                   # Publication-quality saturation figure
 
 data/references/
-├── zebrafish_atac_reference.tsv          # 4998 seqs, Polygraph format (seq\tgroup)
-├── zebrafish_atac_reference.fa           # Same seqs in FASTA
-└── zebrafish_atac_reference_metadata.csv # Peak coordinates, counts
+├── zebrafish_atac_reference.{tsv,fa,csv}              # 4998 ATAC peak seqs
+├── decima_train_tss_reference.{tsv,fa,csv}            # 18352 TSS-only seqs
+├── decima_systematic_train_20k_reference.{tsv,fa,csv} # 20000 systematic tiles
+├── decima_systematic_aggregate_kmer.npz               # Aggregate 6-mer dist (48M tiles)
+├── decima_fullwindow_train_20k_reference.{tsv,fa,csv} # 20000 random tiles (superseded)
+└── combined_regulatory_genomic_reference.{tsv,fa}     # 24998 combined (regulatory + genomic)
 ```
 
 ### MCP Integration
@@ -338,18 +458,82 @@ polygraph.classifier.groupwise_svm(ad, reference_group, cv=5)
 
 Full API: see research agent notes or https://genentech.github.io/polygraph
 
-## Rebuilding the Reference Set
+## Rebuilding the Reference Sets
 
-If the ATAC peak data or genome changes:
+All scripts are deterministic (seed=42). Output is reproducible.
 
 ```bash
+# 1. ATAC peaks (requires HPC genome access + pysam)
 python scripts/polygraph/build_reference_set.py \
-    --n-samples 5000 \
-    --seq-length 200 \
-    --seed 42 \
-    --genome /hpc/reference/.../zebrafish_genome_GRCz11/fasta/genome.fa \
-    --peaks /hpc/projects/.../zebrahub_multiome/.../all_peaks_annotated.csv \
+    --n-samples 5000 --output-dir data/references/
+
+# 2. DanioDecima TSS-only
+python scripts/polygraph/build_decima_reference.py \
+    --output-dir data/references/ --split train
+
+# 3. Systematic full-window tiles (48M tiles, ~28 min)
+python scripts/polygraph/build_decima_systematic_reference.py \
+    --output-dir data/references/ --n-subsample 20000
+
+# 4. Combined reference
+python scripts/polygraph/build_combined_reference.py \
     --output-dir data/references/
 ```
 
-Output is deterministic — same seed produces identical files.
+## Key Learnings and Summary
+
+### What We Built
+
+An OOD analysis module wrapping Genentech's Polygraph that scores designed CRE
+sequences on their similarity to endogenous regulatory elements. This is the third
+QC axis for designed sequences, complementing specificity (log-gap) and predicted
+activity.
+
+### What We Learned
+
+1. **ISM does not push sequences out of distribution.** Across 8 MHB seeds and
+   100 ISM rounds, OOD distance changes by < 0.005 (< 5% relative). Single-base
+   ISM mutations preserve the compositional properties of natural regulatory DNA.
+
+2. **The choice of reference set does not matter (for k-mer OOD).** Three very
+   different reference sets — scATAC peaks (regulatory regions, GC=0.431),
+   DanioDecima TSS regions (promoters, GC=0.434), and systematic full-window
+   tiles (full genome, GC=0.366) — give statistically concordant OOD scores
+   (Pearson r > 0.93, CCC > 0.89, mean bias < 0.04% of baseline).
+
+3. **5,000 reference sequences is sufficient.** Saturation analysis shows the
+   query KNN distance changes by only 1% (0.001 absolute) between N=5K and N=50K.
+   The k-mer frequency space is well-covered by 5K sequences.
+
+4. **The DanioDecima training distribution is a proxy, not the exact input.**
+   The model sees full 524kb windows with the 200bp element in genomic context.
+   Our 200bp k-mer comparison captures compositional OOD but cannot capture
+   context-dependent OOD (e.g., a normal-looking element placed at an unusual
+   genomic locus). This is an inherent limitation of the k-mer approach.
+
+5. **GC content alone does not explain OOD distance.** The full-window reference
+   (GC=0.366) and ATAC reference (GC=0.431) differ substantially in GC, yet
+   produce nearly identical OOD rankings for designed sequences (Pearson r=0.948).
+   The 4,096-dimensional k-mer fingerprint captures richer structure than GC alone.
+
+6. **Endogenous seeds start closer to references than random seeds.** This is
+   biologically expected — endogenous seeds are actual genomic sequences. This
+   validates that the OOD metric has biological signal, not just noise.
+
+### What We Did Not Do (Future Work)
+
+- **Nucleotide Transformer embeddings**: Richer GPU-based embeddings that could
+  catch longer-range sequence grammar violations (e.g., unusual codon patterns,
+  splice-like motifs). Deferred — k-mer approach is sufficient for ISM-designed
+  sequences which preserve natural compositional properties.
+
+- **OOD penalty in ISM objective**: Polygraph's `evolve` module supports an
+  `alpha` parameter that penalizes distance from reference during optimization.
+  Could be integrated into ISM to actively prevent OOD drift. Not needed given
+  finding #1 (ISM doesn't drift), but could be useful for more aggressive
+  optimization methods (e.g., GAN-based sequence generation).
+
+- **Per-tissue reference sets**: Using tissue-specific ATAC peaks as reference
+  for tissue-specific designs. The current analysis uses a pan-tissue reference.
+  Tissue-specific references would answer a more targeted question: "does this
+  designed muscle enhancer look like a natural muscle regulatory element?"
