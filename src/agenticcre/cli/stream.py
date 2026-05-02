@@ -110,44 +110,82 @@ class StreamingUI:
 
     async def run_agent(
         self,
-        prompt: str,
+        prompt: Optional[str] = None,
         organism: str = "zebrafish",
         model: Optional[str] = None,
         max_turns: int = 50,
+        log_dir: Optional[str] = None,
+        repl: bool = True,
     ):
-        """Run the agent with streaming UI.
+        """Run the agent with streaming UI, Claude-Code-style.
 
-        Uses ClaudeSDKClient (bidirectional) so that AskUserQuestion answers
-        can be injected back into the conversation via client.query().
+        Uses ClaudeSDKClient (bidirectional) so AskUserQuestion answers can be
+        injected back via client.query(). When ``repl=True`` (default), keeps
+        the same session open and prompts for follow-up messages after each
+        task completes — Ctrl-D / empty line / "exit" / "quit" exits cleanly.
 
-        AskUserQuestion limitations in this SDK version:
+        Args:
+            prompt: Initial goal. If None, prompts at startup.
+            organism: Target organism.
+            model: Model override (default: claude-sonnet-4-5).
+            max_turns: Max agent turns per task.
+            log_dir: If set, FileLoggingHooks writes session_<ts>_<id>/ with
+                tool_calls.jsonl, reasoning_trace.json, transcript.md, etc.
+            repl: If True, after the agent finishes, prompt for follow-ups
+                in the same session (preserves agent context).
+
+        AskUserQuestion limitations (SDK ≤0.1.45):
         - The CLI subprocess has stdin=PIPE (stream-JSON protocol), so it cannot
           read raw terminal input for AskUserQuestion.
-        - There is no control-protocol subtype for ask_user_question.
-        - Result: the subprocess always sees an empty AskUserQuestion response.
-        - Workaround: detect the question in the AssistantMessage stream, prompt
-          the user, and send the answer as the NEXT user turn via client.query().
-          The agent sees the user's response in its next reasoning step.
+        - Workaround: we detect the question in the AssistantMessage stream,
+          prompt the user, and send the answer as the next user turn via
+          client.query(). The agent sees it in its next reasoning step.
         """
         from agenticcre.agent import AgenticCREAgent
         from claude_agent_sdk import ClaudeSDKClient
 
-        self.console.print(
-            Panel(
-                Text(f"Goal: {prompt}", style="bold white"),
-                title="[bold cyan]AgenticCRE[/bold cyan]",
-                border_style="cyan",
+        # Prompt for goal at startup if not provided (Claude-Code-like UX)
+        if not prompt:
+            self.console.print(
+                Panel(
+                    Text(
+                        "Enter a design goal. Examples:\n"
+                        "  Design a synthetic enhancer for zebrafish at 16hpf\n"
+                        "  Design a muscle-specific enhancer at 16hpf\n"
+                        "  List zebrafish cell types at 24hpf",
+                        style="dim",
+                    ),
+                    title="[bold cyan]AgenticCRE[/bold cyan]",
+                    border_style="cyan",
+                )
             )
-        )
+            prompt = Prompt.ask("[bold cyan]Goal[/bold cyan]", console=self.console).strip()
+            if not prompt:
+                self.console.print("[yellow]No goal entered — exiting.[/yellow]")
+                return
+            self.console.print()
+        else:
+            self.console.print(
+                Panel(
+                    Text(f"Goal: {prompt}", style="bold white"),
+                    title="[bold cyan]AgenticCRE[/bold cyan]",
+                    border_style="cyan",
+                )
+            )
 
         agent = AgenticCREAgent(
             organism=organism,
             model=model or "claude-sonnet-4-5",
             verbose=False,
             max_turns=max_turns,
+            log_dir=log_dir,
         )
 
         options = agent._build_options(prompt)
+        if log_dir:
+            self.console.print(
+                f"[dim]Logging session to: {agent._hooks.session_dir}[/dim]\n"
+            )
 
         with Live(
             self._render(),
@@ -161,35 +199,66 @@ class StreamingUI:
 
             try:
                 async with ClaudeSDKClient(options=options) as client:
-                    # Send initial prompt (connect() via __aenter__ uses empty stream)
-                    await client.query(prompt)
+                    current_prompt: Optional[str] = prompt
 
-                    # Loop: one iteration per agent turn.  If the agent asks a
-                    # question and the user answers, we inject the answer as the
-                    # next turn and loop again.  Limit to avoid infinite loops.
-                    for _turn in range(max_turns + 5):
-                        _pending_answer: Optional[str] = None
+                    while current_prompt is not None:
+                        # Reset done flag so background poller stays active
+                        # during this task (it stops when self._done is True).
+                        with self._lock:
+                            self._done = False
 
-                        async for msg in client.receive_response():
-                            agent._messages.append(msg)
-                            agent._process_message(msg)
-                            self._process_ui_message(msg)
-                            self._check_for_ism_csv(msg)
+                        await client.query(current_prompt)
 
-                            if self._should_handle_question(msg):
-                                live.stop()
-                                _pending_answer = self._handle_question(msg)
-                                live.start()
+                        # Inner loop: one iteration per agent turn within this task.
+                        # If the agent asks a question, inject the user's answer
+                        # as the next turn. Bounded by max_turns to be safe.
+                        for _turn in range(max_turns + 5):
+                            _pending_answer: Optional[str] = None
 
-                            with self._lock:
-                                live.update(self._render())
+                            async for msg in client.receive_response():
+                                agent._messages.append(msg)
+                                agent._process_message(msg)
+                                self._process_ui_message(msg)
+                                self._check_for_ism_csv(msg)
 
-                        # After each full turn: decide whether to continue
-                        if _pending_answer and _pending_answer.strip():
-                            # User answered a question — inject as next user turn
-                            await client.query(_pending_answer)
+                                if self._should_handle_question(msg):
+                                    live.stop()
+                                    _pending_answer = self._handle_question(msg)
+                                    live.start()
+
+                                with self._lock:
+                                    live.update(self._render())
+
+                            if _pending_answer and _pending_answer.strip():
+                                await client.query(_pending_answer)
+                            else:
+                                break  # task complete
+
+                        # Task done — REPL: ask for next message
+                        if not repl:
+                            break
+
+                        live.stop()
+                        self.console.print()
+                        self.console.print(Rule("[dim]Task complete[/dim]", style="dim"))
+                        self.console.print(
+                            "[dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/dim]"
+                        )
+                        try:
+                            next_prompt = Prompt.ask(
+                                "[bold cyan]>[/bold cyan]",
+                                default="",
+                                console=self.console,
+                            ).strip()
+                        except (EOFError, KeyboardInterrupt):
+                            next_prompt = ""
+
+                        if not next_prompt or next_prompt.lower() in {"exit", "quit", ":q"}:
+                            current_prompt = None
                         else:
-                            break  # No question or empty answer — we're done
+                            current_prompt = next_prompt
+                            self.console.print()
+                            live.start()
 
             except KeyboardInterrupt:
                 self.console.print("\n[yellow]Agent stopped by user.[/yellow]")
@@ -200,9 +269,17 @@ class StreamingUI:
                 except asyncio.CancelledError:
                     pass
 
-        # Final result
+        # Final result + log dir reminder
+        from agenticcre.hooks import FileLoggingHooks
+
         result = agent.get_design_result()
+        if log_dir and isinstance(agent._hooks, FileLoggingHooks):
+            agent._hooks.end_session(result)
         self._print_final_result(result)
+        if log_dir and getattr(agent._hooks, "session_dir", None):
+            self.console.print(
+                f"[dim]Session logs: {agent._hooks.session_dir}[/dim]"
+            )
 
     async def _poll_viewers_background(self, live) -> None:
         """Background task: polls all ISM viewers every 2s regardless of SDK messages.

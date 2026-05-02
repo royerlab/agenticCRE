@@ -702,9 +702,9 @@ def ism_demo(
 
 @app.command("stream")
 def stream_design(
-    prompt: str = typer.Argument(
-        ...,
-        help="Design prompt for the agent"
+    prompt: Optional[str] = typer.Argument(
+        None,
+        help="Design prompt for the agent (omit to be prompted at startup)"
     ),
     organism: str = typer.Option(
         "zebrafish",
@@ -721,6 +721,11 @@ def stream_design(
         "--interactive/--batch",
         help="Enable interactive mode (agent can ask questions)"
     ),
+    repl: bool = typer.Option(
+        True,
+        "--repl/--once",
+        help="Stay open after each task and prompt for follow-ups (Claude-Code style)"
+    ),
     model: Optional[str] = typer.Option(
         None,
         "--model", "-m",
@@ -729,19 +734,35 @@ def stream_design(
     max_turns: int = typer.Option(
         50,
         "--max-turns",
-        help="Maximum agent turns"
+        help="Maximum agent turns per task"
+    ),
+    log_dir: Optional[Path] = typer.Option(
+        None,
+        "--log-dir", "-L",
+        help="Save reasoning trace + tool calls to this directory "
+             "(creates session_<ts>_<id>/ inside)"
     ),
 ):
     """
-    Run the AgenticCRE agent with streaming terminal UI.
+    Run the AgenticCRE agent with a Claude-Code-like streaming terminal UI.
 
-    Shows real-time reasoning, tool calls with risk tiers, and
-    automatically activates the ISM viewer when optimization starts.
+    Shows real-time reasoning, tool calls with risk tiers, and automatically
+    activates the ISM viewer when optimization starts. With ``--repl`` (the
+    default) the session stays open for follow-up turns after each task; the
+    agent retains context across turns.
+
+    Run with no prompt to be asked for one at startup.
 
     Examples:
-        agenticcre stream "Design a muscle-specific enhancer at 16hpf"
+        # Interactive REPL — asks for goal, then keeps asking for follow-ups
+        agenticcre stream
+
+        # One-shot with logging
+        agenticcre stream "Design a muscle enhancer at 16hpf" \\
+            --log-dir logs/agent_sessions --once
+
+        # No reasoning panel
         agenticcre stream "Design eye enhancer" --no-reasoning
-        agenticcre stream --batch "List zebrafish cell types"
     """
     import asyncio
 
@@ -761,6 +782,8 @@ def stream_design(
             organism=organism,
             model=model,
             max_turns=max_turns,
+            log_dir=str(log_dir) if log_dir else None,
+            repl=repl,
         )
     )
 
