@@ -7,7 +7,7 @@ This file provides context for AI assistants working on this codebase.
 AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using Claude AI. It provides:
 - **SDK** (`src/agenticcre/sdk/`): Python client for programmatic access
 - **Skills** (`src/agenticcre/skills/`): Claude Code slash commands for interactive use
-- **Tools**: Decima predictions (zebrafish), CODA/Malinois predictions (human), motif analysis, sequence optimization
+- **Tools**: Decima predictions (zebrafish), gReLU predictions (human/mouse via Borzoi + ATAC-CATlas + MPRA-Gosai), CZ CELLxGENE Census discovery (celltype/tissue/DE genes), motif analysis, sequence optimization. (CODA/Malinois deprecated — use `grelu_optimize(model='mpra-gosai')`.)
 
 ## Key Architecture
 
@@ -86,11 +86,15 @@ Central registry replacing hardcoded EBFP sequences and insertion site coordinat
 EBFP, GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato, iRFP670
 
 **Insertion Sites:**
-| Name | Location | Description |
-|------|----------|-------------|
-| `MHB_default` | chr4:29480218 | Default MHB locus (original Decima optimization) |
-| `pIGLET14a` | chr14:32826253 | Safe harbor attP site |
-| `pIGLET24b` | chr24:26386749 | Safe harbor attP site |
+| Name | Species/Assembly | Location | Description |
+|------|------|----------|-------------|
+| `MHB_default` | zebrafish/GRCz11 | chr4:29480218 | Default MHB locus (original Decima optimization) |
+| `pIGLET14a` | zebrafish/GRCz11 | chr14:32826253 | Safe harbor attP site |
+| `pIGLET24b` | zebrafish/GRCz11 | chr24:26386749 | Safe harbor attP site |
+| `AAVS1_human` | human/hg38 | chr19:55,627,143 | AAVS1 (PPP1R12C intron 1) — canonical human knock-in safe harbor (PR #90) |
+| `Rosa26_mouse` | mouse/mm10 | chr6:113,076,028 | Gt(ROSA)26Sor — canonical mouse safe-harbor locus (PR #90) |
+
+`InsertionSite` dataclass extended with `species`, `assembly`, `source` fields (PR #90, backward-compatible — defaults preserve zebrafish behavior).
 
 **Usage:**
 ```python
@@ -344,6 +348,29 @@ Scored 640K zebrahub ATAC peaks for cell-type accessibility specificity across 5
 
 **Documentation**: `docs/design/peak-seed-analysis.md`
 
+### Recently Completed: gReLU Mammalian Support (Apr 2026)
+
+PR #90 (`support-mammalian`, **merged**) added human + mouse enhancer design via the Genentech gReLU HF model zoo.
+
+**Models wired (4)**: Borzoi human (7,611 tracks, 524kb), Borzoi mouse (2,608 tracks, 524kb — only viable mouse model), ATAC-CATlas (human, 204 cell types), MPRA-Gosai (human, K562/HepG2/SKNSH — replaces deprecated CODA/Malinois).
+**New tools (3)**: `grelu_predict`, `grelu_list_celltypes`, `grelu_optimize` (mirrors Decima/CODA shape; `evolve(method="ism")` + `Specificity` transform writes the same trajectory CSV the multi-seed ISM viewer reads).
+**Construct registry**: AAVS1 (hg38) + Rosa26 (mm10) safe-harbor sites added.
+**Decima dropped** from MVP — PyPI `decima` 0.6.2 hard-pins gReLU ≤1.0.10 which strips the HF zoo. **Do not `pip install decima` in the `gReLu` env.** Mouse Decima also doesn't exist on Genentech's HF.
+**Docs**: `docs/reference/grelu-doc.md`, `docs/reference/grelu-smoke-test-plan.md`. Smoke test on real Borzoi checkpoint **not yet run** (P0).
+
+### Recently Completed: CZ CELLxGENE Census Discovery Tools (Apr 2026)
+
+PR #91 (`census-integration`, open) and PR #92 (`census-de-tools`, stacked on #91, open) added three Census-backed celltype/expression tools.
+
+**Tools (3)**:
+- `census_browse` — single tool, 4 modes (tissue-only / celltype-only / joint / atlas-wide). Always returns a deterministic `guidance` string the orchestrator uses to pick `AskUserQuestion` vs auto-proceed.
+- `census_validate_expression` — population mean/var of an Ensembl gene list in a target celltype (sanity-check designed sequences).
+- `census_de_genes` — Wilcoxon top-N markers via `get_anndata` + `scanpy.tl.rank_genes_groups` (subsamples to `max_cells`).
+
+**Atlas size**: ~125M cells, 903 human / 492 mouse celltypes, 1,845 datasets. LTS pin defaults to `2025-11-08` via `AGENTICCRE_CENSUS_VERSION` env var.
+**Validated against real biology**: hepatocyte/T-cell APOA1 mean ratio = ~3,600×; top hepatocyte DE markers are APOB, FGB, FGG, TF, ALB, etc. (textbook liver-secreted proteins).
+**Docs**: `docs/reference/census-doc.md`, `docs/design/census-integration-plan.md`.
+
 ### Priority Tasks (P0)
 
 1. **Comprehensive QC Framework** - Create `src/agenticcre/sdk/qc.py` with composite scoring for CRE designs (expression, specificity, motif preservation, synthesis complexity)
@@ -400,6 +427,8 @@ Scored 640K zebrahub ATAC peaks for cell-type accessibility specificity across 5
 - `asyncio` polling inside `async for msg in query(...)` is effectively dead during long blocking tool calls (e.g., 30-min SLURM jobs yield zero messages). Use `asyncio.create_task()` for any timed side-effect concurrent with the SDK stream.
 - Python silently uses the **last** definition when a function is defined twice in the same module (no error). After any rebase that touches large files, check for duplicates: `grep -n "^async def\|^def " <file> | awk '{print $2}' | sort | uniq -d`.
 - `decima_optimize_seeds` manages its own SLURM submission and is intentionally **absent** from `SLURM_ELIGIBLE_TOOLS` in `execution.py`. Follow with `decima_optimize_seeds_wait(run_id)` to collect final scores.
+- **`cellxgene_census.get_anndata()` `adata.var.index` is positional, not Ensembl**. Returns `'0','1','2',...` as the index — scanpy operations downstream emit those as gene names. Always run `adata.var_names = adata.var["feature_id"]` immediately after `get_anndata`. Also: `column_names=` kwarg is deprecated; use `obs_column_names` + `var_column_names`.
+- **Census version pinning**: always pass an explicit dated LTS string (`census_version="2025-11-08"`), never `"stable"` or `"latest"`. Override default via `AGENTICCRE_CENSUS_VERSION` env var. Pointers resolve to different snapshots over time and break reproducibility.
 - The Claude Agent SDK delivers MCP tool results in **three formats** depending on SDK version and run mode: `dict` (unit tests / old SDK), `str` (JSON string, most common in real `query()` runs), or `list` of content blocks `[{"type": "text", "text": "...JSON..."}]`. Always use `_parse_tool_output()` in `agent.py` to normalize — never use `isinstance(tool_output, dict)` alone.
 - **`ToolResultBlock` appears inside `UserMessage.content`**, not as a top-level message. `_process_message()` must handle the `UserMessage` branch to capture tool outputs — checking only `AssistantMessage` misses all tool results in `query()` mode.
 - **`AskUserQuestion` in `query()` / one-shot mode always receives an empty answer** — the Claude subprocess stdin is the stream-JSON protocol pipe, not a terminal. Use `ClaudeSDKClient` bidirectional mode with a turn-loop (see `StreamingUI.run_agent()`) to inject user answers via `client.query()` as the next conversation turn.
