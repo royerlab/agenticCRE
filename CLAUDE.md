@@ -40,6 +40,26 @@ module load data.science
 conda activate gReLu
 ```
 
+### DanioCell Decima — V3 task schema PYTHONPATH override
+
+The DanioCell-trained Decima checkpoint uses task metadata columns
+(`identity.super`, `stage.group`) that the gReLu env's editable
+`agenticcre` install (currently pointing at `agenticCRE-support-mammalian`)
+does not recognise. The V3-aware
+`agenticcre.tools.zebrafish_decima_tools` lives in the
+`agenticCRE-ISM-design-daniocell` worktree. To use DanioCell predictions
+without changing the shared editable install (e.g. from
+`agenticCRE-peaks-parts-list`), prepend that worktree's `src/` to
+`PYTHONPATH` in any SLURM script or shell that needs it:
+
+```bash
+export PYTHONPATH=/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ISM-design-daniocell/src:${PYTHONPATH:-}
+```
+
+This shadows the installed package for the current shell only and leaves
+other worktrees / sessions unaffected. The Zebrahub-trained checkpoint
+works with either source — the override is harmless when running Zebrahub.
+
 ## Reference Data Paths
 
 **Zebrafish Genome (GRCz11):**
@@ -108,6 +128,13 @@ construct.tss_location    # ("14", 32826253)
 result = decima_optimize(target_celltype="MHB", fp_name="EBFP", insertion_site="pIGLET14a")
 result = decima_predict(sequence, fp_name="mCherry")
 ```
+
+**API parameter conflict — `cargo_seq` vs `fp_name`**: `decima_predict` and
+`decima_optimize` accept either `fp_name` (preferred, resolves through the
+registry) or `cargo_seq` (legacy). `cargo_seq` has a *non-None default*
+(EBFP_CARGO_SEQ), so passing both raises `"Cannot specify both fp_name and
+cargo_seq"`. For EBFP at any insertion site, pass only `insertion_site=` and
+omit `fp_name` and `cargo_seq` (the default cargo path already yields EBFP).
 
 **Data files:**
 - `data/fluorescent_proteins.fa` — 11 FP sequences (source: lab ref + EBFP from codebase)
