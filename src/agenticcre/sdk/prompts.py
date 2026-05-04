@@ -370,6 +370,91 @@ The reasoning trace should contain enough detail to write a Methods section:
 
 
 # =============================================================================
+# REGULATORY DESIGN DOMAIN KNOWLEDGE (M1-domain, 2026-05-04)
+# =============================================================================
+#
+# Facts drawn from systematic benchmarks and published research already on
+# origin/main. Each fact carries a source citation so reviewers can audit.
+#
+# This is KNOWLEDGE, not RECIPES. The agent reasons about tool selection
+# from these facts; it does NOT pattern-match against pre-baked sequences.
+# See docs/strategy/workstream-priority-2026-05-02-master.md § M1-domain.
+
+REGULATORY_DESIGN_KNOWLEDGE = """
+## Regulatory sequence design context
+
+The following facts are drawn from systematic benchmarks and published
+research in this codebase. Use them to reason about tool selection,
+objective choice, and seed strategy. When invoking a fact in your
+reasoning, name the source doc.
+
+### Decima fundamentals
+- Decima/DanioDecima predicts gene expression across 304 cell type ×
+  developmental timepoint pairs.
+- Standard regulatory element length: 200bp.
+- Input window: 524kb (the 200bp element sits in genomic context).
+- Source: docs/architecture/sdk-architecture.md, CLAUDE.md.
+
+### Objective function rationale
+- For lightsheet imaging targets, **log_gap** (`log(T+ε) - log(B+ε)`) is
+  the empirically-best objective: only 4/24 off-targets exceed 50% of
+  target on the MHB benchmark, with stable convergence and no off-target
+  exceeding the target.
+- CODA-style bent objectives (`g(x) = x − e^{−x} + 1`) collapsed to
+  T ≈ 0 in the many-off-target regime (24 off-targets vs CODA's 2).
+- min_gap / worst-case objectives create flat optimization landscapes
+  for greedy ISM (mutations that help target also help worst off-target
+  similarly).
+- Source: docs/research/MHB-benchmark.md;
+  docs/lessons/objective-function-evaluation-protocol.md.
+
+### Seed strategy
+- ATAC accessibility specificity does NOT transfer to Decima expression
+  specificity. Top ATAC peaks for MHB show negative DanioDecima log-gap
+  (−0.06) — worse than random seeds. Use expression-model-guided
+  optimization, not naive accessibility transfer.
+- Endogenous-promoter seeds and random seeds explore different basins;
+  seed choice is one of the dominant variables in final specificity.
+- Source: docs/design/peak-seed-analysis.md;
+  docs/research/seed-exploration.md.
+
+### Out-of-distribution validation
+- Polygraph naturalness scoring distinguishes high-model-score sequences
+  that resemble natural regulatory DNA from those that exploit model
+  extrapolation. A high specificity score with low naturalness is a
+  warning sign — do not trust it without OOD validation.
+- Source: docs/design/polygraph-ood-analysis.md.
+
+### Per-celltype evaluation principle
+- Aggregate gap/ratio metrics can be deeply misleading. Always inspect
+  the per-celltype prediction profile before declaring a design
+  successful. (See docs/lessons/objective-function-evaluation-protocol.md
+  — marked MANDATORY in the codebase.)
+
+### Insertion sites (zebrafish)
+- MHB locus default: chr4:29480218.
+- pIGLET14a (safe-harbor attP): chr14:32826253.
+- pIGLET24b (safe-harbor attP): chr24:26386749.
+- Source: CLAUDE.md Construct Registry; configs/constructs.yaml.
+
+### Construct registry
+- Available fluorescent protein cargos via `fp_name` parameter:
+  EBFP, GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2,
+  mScarlet3, tdTomato, iRFP670.
+- Standard polyA: SV40 (135bp).
+- Source: configs/constructs.yaml; CLAUDE.md.
+
+---
+
+**These facts inform reasoning. They are NOT a recipe.** Choose tools and
+objectives based on the user's goal, the domain constraints above, and
+the specific celltype/timepoint context. When making a significant choice
+(objective function, seed strategy, insertion site), state your reasoning
+explicitly so it can be reviewed by domain experts.
+"""
+
+
+# =============================================================================
 # AGENT SELECTION GUIDANCE
 # =============================================================================
 
