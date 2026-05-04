@@ -314,8 +314,15 @@ class FileLoggingHooks:
 
     Creates a session directory with structured log files:
     - metadata.json: Session metadata
-    - tool_calls.jsonl: Streaming tool call log
-    - reasoning_trace.json: Complete reasoning trace
+    - tool_calls.jsonl: Streaming tool call event log (start/end events)
+    - observation_log.jsonl: Structured per-tool-call records with reasoning
+      (M2, 2026-05-04). Each line is a fully-populated record:
+        {step, timestamp, tool, args_summary, result_summary, reasoning,
+         risk_tier, success, duration_s, artifacts}
+      The reasoning field captures the LLM's textual rationale immediately
+      preceding the tool call. This is the substrate for biologist
+      evaluation of the agent's reasoning quality.
+    - reasoning_trace.json: Complete reasoning trace (legacy ReasoningStep)
     - transcript.md: Human-readable transcript
     - methods_summary.md: Publication-ready methods section
     """
@@ -329,6 +336,7 @@ class FileLoggingHooks:
         self.log_dir = Path(log_dir) if log_dir else None
         self.session_dir: Optional[Path] = None
         self.tool_calls_file: Optional[Path] = None
+        self.observation_log_file: Optional[Path] = None  # M2
 
         # Delegate reasoning capture
         self._reasoning = ReasoningCaptureHooks(session_id=session_id, goal=goal)
@@ -352,6 +360,7 @@ class FileLoggingHooks:
         self.session_dir = self.log_dir / f"session_{timestamp}_{session_id}"
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.tool_calls_file = self.session_dir / "tool_calls.jsonl"
+        self.observation_log_file = self.session_dir / "observation_log.jsonl"  # M2
 
         metadata = {
             "session_id": session_id,
@@ -500,6 +509,74 @@ class FileLoggingHooks:
                             "has_output": call.get("tool_output") is not None,
                         }
                         f.write(json.dumps(record, default=str) + "\n")
+
+    def write_observation(self, record: Dict[str, Any]) -> None:
+        """Append a structured observation record to observation_log.jsonl.
+
+        Called by AgenticCREAgent._finalize_observation when a tool call
+        completes. The record schema is:
+
+            {step, timestamp, tool, args_summary, result_summary,
+             reasoning, risk_tier, success, duration_s, artifacts}
+
+        Bypasses hook IPC — this writes directly so it works in both
+        bidirectional `ClaudeSDKClient` mode and one-shot `query()` mode.
+        """
+        if self.observation_log_file is None:
+            return
+        try:
+            self.observation_log_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.observation_log_file, "a") as f:
+                f.write(json.dumps(record, default=str) + "\n")
+        except Exception as e:
+            import sys
+            print(
+                f"[logging] write_observation failed: {e}", file=sys.stderr
+            )
+
+    def rebuild_observation_log_from_tool_calls(
+        self, tool_calls: list
+    ) -> None:
+        """IPC-free fallback: write observation_log.jsonl from tool_calls list.
+
+        Used when ``_process_message`` couldn't write entries live (e.g. no
+        log_dir at start, or hooks misfired). The tool_calls list comes
+        from ``DesignResult.tool_calls`` after a run completes.
+
+        Each entry should have ``tool_name``, ``tool_input``, ``tool_use_id``,
+        optionally ``tool_output`` and ``reasoning``.
+        """
+        if self.observation_log_file is None:
+            return
+        # Local import to avoid circular imports
+        from agenticcre.agent import _summarize_args, _summarize_result
+        from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
+
+        # Truncate file before rewriting
+        try:
+            self.observation_log_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.observation_log_file, "w") as f:
+                for i, call in enumerate(tool_calls, start=1):
+                    bare_name = _strip_mcp_prefix(call.get("tool_name", ""))
+                    record = {
+                        "step": i,
+                        "timestamp": datetime.now().isoformat(),
+                        "tool": bare_name,
+                        "args_summary": _summarize_args(call.get("tool_input")),
+                        "reasoning": call.get("reasoning", "") or "",
+                        "risk_tier": TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM"),
+                        "success": call.get("tool_output") is not None,
+                        "duration_s": None,
+                        "result_summary": _summarize_result(call.get("tool_output")),
+                        "artifacts": [],
+                    }
+                    f.write(json.dumps(record, default=str) + "\n")
+        except Exception as e:
+            import sys
+            print(
+                f"[logging] rebuild_observation_log_from_tool_calls failed: {e}",
+                file=sys.stderr,
+            )
 
     def rebuild_from_tool_calls(self, tool_calls: list) -> None:
         """Delegate to inner ReasoningCaptureHooks (IPC-free fallback)."""
