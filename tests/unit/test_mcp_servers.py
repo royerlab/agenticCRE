@@ -418,17 +418,19 @@ class TestMCPInit:
         with patch("agenticcre.mcp.create_prediction_server") as mock_pred, \
              patch("agenticcre.mcp.create_optimization_server") as mock_opt, \
              patch("agenticcre.mcp.create_analysis_server") as mock_ana, \
-             patch("agenticcre.mcp.create_discovery_server") as mock_disc:
+             patch("agenticcre.mcp.create_discovery_server") as mock_disc, \
+             patch("agenticcre.mcp.create_synthesis_server") as mock_synth:
 
             mock_pred.return_value = MagicMock()
             mock_opt.return_value = MagicMock()
             mock_ana.return_value = MagicMock()
             mock_disc.return_value = MagicMock()
+            mock_synth.return_value = MagicMock()
 
             from agenticcre.mcp import create_all_servers
             servers = create_all_servers()
 
-            assert len(servers) == 4
+            assert len(servers) == 5  # M3 adds synthesis (2026-05-04)
             assert "prediction" in servers
             assert "optimization" in servers
             assert "analysis" in servers
