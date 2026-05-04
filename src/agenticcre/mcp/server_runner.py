@@ -56,7 +56,7 @@ def get_stdio_mcp_configs(python_path: str = None) -> dict:
     env["PYTHONPATH"] = src_dir
 
     servers = {}
-    for name in ["prediction", "optimization", "analysis", "discovery"]:
+    for name in ["prediction", "optimization", "analysis", "discovery", "synthesis"]:
         servers[name] = {
             "command": python,
             "args": ["-m", module, name],
@@ -83,6 +83,9 @@ def run_server(server_name: str):
     elif server_name == "discovery":
         from agenticcre.mcp.discovery_server import create_discovery_server
         config = create_discovery_server()
+    elif server_name == "synthesis":
+        from agenticcre.mcp.synthesis_server import create_synthesis_server
+        config = create_synthesis_server()
     else:
         print(f"Unknown server: {server_name}", file=sys.stderr)
         sys.exit(1)

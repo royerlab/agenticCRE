@@ -212,6 +212,7 @@ class AgenticCREAgent:
                 "mcp__optimization__*",
                 "mcp__analysis__*",
                 "mcp__discovery__*",
+                "mcp__synthesis__*",  # M3 (2026-05-04)
             ],
             max_turns=self.max_turns,
             permission_mode="bypassPermissions",
@@ -650,6 +651,17 @@ class AgenticCREAgent:
             scores = output.get("scores", [])
             if scores:
                 self._result.scores["naturalness"] = scores[0].get("naturalness", 0)
+
+        elif tool_name == "compute_qc_score":
+            # M3: persist the QC report to disk so synthesis_server can read it
+            self._result.metadata["qc_report"] = output
+            if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
+                qc_path = self._hooks.session_dir / "qc_report.json"
+                try:
+                    qc_path.write_text(json.dumps(output, indent=2, default=str))
+                except Exception as e:
+                    import sys
+                    print(f"[logging] qc_report write failed: {e}", file=sys.stderr)
 
     def _extract_sequence_from_text(self) -> None:
         """Try to extract a designed sequence from the final agent text."""
