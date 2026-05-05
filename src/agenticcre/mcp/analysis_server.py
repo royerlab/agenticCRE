@@ -543,11 +543,93 @@ async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# M4: composite QC tool
+# ---------------------------------------------------------------------------
+
+@tool(
+    "compute_qc_score",
+    enrich_description(
+        "Compute composite QC report for a designed regulatory sequence. "
+        "Combines expression strength, log-gap specificity, off-target safety, "
+        "Polygraph naturalness, motif preservation, and sequence complexity "
+        "into a single PASS/WARN/FAIL verdict with composite score in [0,1]. "
+        "Threshold defaults are derived from the MHB benchmark and "
+        "objective-function evaluation protocol on origin/main.",
+        "compute_qc_score",
+        when_to_use="Call after running prediction + motif scan + Polygraph on a "
+                    "designed sequence; produces the QC table that goes into "
+                    "the design report.",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "Designed DNA sequence (typically 200bp).",
+            },
+            "target_mean": {
+                "type": "number",
+                "description": "Predicted target celltype activity (Decima units).",
+            },
+            "background_mean": {
+                "type": "number",
+                "description": "Predicted mean background activity across non-target celltypes.",
+            },
+            "background_per_celltype": {
+                "type": "object",
+                "description": "Optional dict mapping celltype names to predicted activity. Enables off-target scoring.",
+                "additionalProperties": {"type": "number"},
+            },
+            "naturalness": {
+                "type": "number",
+                "description": "Polygraph OOD naturalness score in [0, 1] (optional).",
+            },
+            "expected_motifs": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of TF names expected for the target celltype (optional).",
+            },
+            "motifs_found": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of TF names actually identified by motif scan (optional).",
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": "Target celltype name (for the report).",
+            },
+            "timepoint": {
+                "type": "string",
+                "description": "Developmental timepoint (for the report).",
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Compute composite QC report (M4)."""
+    from agenticcre.sdk.qc import compute_qc
+    report = compute_qc(
+        sequence=args["sequence"],
+        target_mean=args.get("target_mean"),
+        background_mean=args.get("background_mean"),
+        background_per_celltype=args.get("background_per_celltype"),
+        naturalness=args.get("naturalness"),
+        expected_motifs=args.get("expected_motifs"),
+        motifs_found=args.get("motifs_found"),
+        target_celltype=args.get("target_celltype"),
+        timepoint=args.get("timepoint"),
+    )
+    return {"content": [{"type": "text", "text": json.dumps(report.to_dict(), indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
 
 def create_analysis_server():
-    """Create the analysis MCP server with all 12 analysis tools."""
+    """Create the analysis MCP server (12 base tools + compute_qc_score)."""
     return create_sdk_mcp_server(
         "analysis",
         version="1.0.0",
@@ -564,5 +646,6 @@ def create_analysis_server():
             compare_naturalness_mcp,
             quick_ood_score_mcp,
             batch_ood_analysis_mcp,
+            compute_qc_score_mcp,  # M4 (2026-05-04)
         ],
     )
