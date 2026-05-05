@@ -171,6 +171,61 @@ See `tests/README.md` for full documentation.
 
 ## Current Focus (Mar 2026)
 
+### Recently Completed: Pareto-Master MHB Pipeline (May 2026)
+
+Worktree: `agenticCRE-pareto-mhb` on branch `pareto-master-mhb`.
+Plan doc: `docs/analysis/pareto_master_mhb.md`.
+Outputs: `analysis/pareto_master_mhb/`.
+
+146 unique candidate sequences aggregated from 4 schemes (AutoDesign V5/V7/V9
+phase1+exploit/exploit2, ISM seed-exploration, ISM-pareto-sweep 4-objective ×
+20-seed, ISM-locus cross-locus pIGLET14a/24b) and scored on
+(target_mean, log_gap, MHB-grammar). 3 final picks for wet-lab handoff at
+`analysis/pareto_master_mhb/picked3/picked3.fasta`:
+
+| pick | seq_id | T | log_gap | MHB score |
+|---|---|---|---|---|
+| 1 | ISM-random_seed42 | 4.94 | 0.72 | −2.5 (Pareto-optimal, motif-mixed) |
+| 2 | ISMps-simple-seed_888 | 3.12 | 0.73 | +22.5 (grammar leader) |
+| 3 | AD-exploit-her5_c1_C | 2.85 | 0.96 | +19.0 (her5 basin) |
+
+**MHB-grammar score** (`scripts/pareto_master_mhb/05_mhb_grammar_scan.py`) —
+weighted FIMO motif count: positive (PAX, MEIS_PKNOX, HES/BHLHE/HEY/NEUROD,
+LEF/TCF, BARHL, LHX/ISL, POU, SOX, IRX) minus anti (HOX/CDX, GATA, RHOX/GFI,
+IRF/NFKB).
+
+**V3 motif-map plot style + family classifier**:
+`zebrahub-multiome-analysis/scripts/utils/rank_synthetic_enhancers.py`
+(`plot_peak_motif_map` lines 292-369; `FAMILY_COLORS` + `tf_family` lines 58-96).
+Reusable directly.
+
+**Motif DB caveat (gReLu env)**: `jvierstra_consensus_pwms.meme` is **absent**
+from `/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/resources/meme/`
+(only `jaspar_2024_consensus.meme` + H12CORE/H13CORE present). Always override
+the peaks-parts-list `motif_scanner.py` default with
+`--motifs /home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/site-packages/grelu/resources/meme/jaspar_2024_consensus.meme`
+or the scanner crashes with a confusing FileNotFoundError. JASPAR2024 has
+no explicit OTX/EN/GBX/LMX/DMBX motifs — they collapse into generic
+homeodomain consensus (see memory `feedback_jaspar_mhb_motif_gaps.md`).
+
+**Key findings**:
+- Most Pareto-optimal sequences by (target, log_gap) are NOT MHB-grammar-clean.
+- Pareto-sweep `simple` (T-B) objective produced higher-grammar candidates
+  than log_gap optimization (counter-intuitive — see memory
+  `feedback_simple_gap_better_grammar.md`).
+- AutoDesign V9 phase1 has motif-rich, expression-quiet sequences
+  (mhb_score=22 with T=0.15) — gate any grammar-based ranking on T > 0.5.
+- pIGLET log_gap is mechanically inflated vs chr4 because B is much smaller
+  there; never compare cross-locus log_gap directly.
+
+**Scripts**: `scripts/pareto_master_mhb/01_build_manifest.py` through
+`07_picked3_export.py` (manifest, master scatter, motif maps, family-vs-activity
+heatmap, full-manifest grammar scan, score scatter, picked-3 export).
+
+**Deferred**: per-celltype 16hpf-only `frac_50pct` GPU re-scoring;
+endogenous MHB enhancer (en2a, pax2a) positive controls; FIMO p-value-weighted
+grammar score.
+
 ### Recently Completed: Multi-Seed ISM Viewer (Mar 2026)
 
 PR #48 (`ism-multi-viewer`) added parallel seed submission and live multi-viewer terminal UI.
