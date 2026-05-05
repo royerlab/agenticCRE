@@ -349,14 +349,14 @@ class TestAnalysisServer:
             assert parsed["mean_naturalness"] == 0.7
 
     def test_analysis_server_tool_count(self):
-        """Verify the server creates with 12 tools."""
+        """Verify the server creates with 13 tools (12 base + compute_qc_score from M4)."""
         with patch("agenticcre.mcp.analysis_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.analysis_server import create_analysis_server
             create_analysis_server()
             args = mock_create.call_args
             assert args[0][0] == "analysis"
-            assert len(args[1]["tools"]) == 12
+            assert len(args[1]["tools"]) == 13  # M4 adds compute_qc_score
 
 
 # ---------------------------------------------------------------------------

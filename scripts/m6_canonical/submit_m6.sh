@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+#SBATCH --job-name=agenticcre-m6
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=32G
+#SBATCH --time=4:00:00
+#SBATCH --output=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.out
+#SBATCH --error=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.err
+
+# M6 — Canonical zebrafish E2E demo
+#
+# Submits the agent on a single H200/A100 GPU node. The agent receives a
+# free-text MHB-enhancer prompt; we monitor the reasoning trace via the
+# observation log as it progresses.
+#
+# Output goes to scratch:
+#   /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_${SLURM_JOB_ID}/
+#
+# Monitor:
+#   squeue -u $USER
+#   tail -f /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_${JOBID}.out
+#   tail -f /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_${JOBID}/session_*/observation_log.jsonl
+#
+# After completion (success/fail):
+#   seff ${JOBID}
+
+set -e
+
+# IMPORTANT: SLURM copies scripts to /var/spool/slurm; do NOT use $BASH_SOURCE
+# to find the repo root. Use SLURM_SUBMIT_DIR instead.
+REPO_ROOT="${SLURM_SUBMIT_DIR:-$(pwd)}"
+# Walk up to the agenticCRE-main worktree if SLURM_SUBMIT_DIR points elsewhere
+while [ ! -f "$REPO_ROOT/pyproject.toml" ] && [ "$REPO_ROOT" != "/" ]; do
+    REPO_ROOT="$(dirname "$REPO_ROOT")"
+done
+
+SCRATCH_BASE=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6
+RUN_DIR="${SCRATCH_BASE}/run_${SLURM_JOB_ID:-local$$}"
+mkdir -p "$RUN_DIR"
+
+echo "========================================"
+echo "AgenticCRE M6 — Canonical Zebrafish E2E"
+echo "========================================"
+echo "Job ID    : ${SLURM_JOB_ID:-(local)}"
+echo "Node      : ${SLURMD_NODENAME:-$(hostname)}"
+echo "GPU(s)    : ${CUDA_VISIBLE_DEVICES:-(unset)}"
+echo "Date      : $(date)"
+echo "Repo root : ${REPO_ROOT}"
+echo "Run dir   : ${RUN_DIR}"
+echo "========================================"
+
+# Load env (HPC pattern; do NOT use 'set -u' before this)
+set +u
+source /etc/profile.d/modules.sh 2>/dev/null
+module load anaconda
+module load data.science
+conda activate gReLu
+set -u
+
+# Ensure the right PYTHONPATH so subprocess MCP servers resolve to this worktree
+export PYTHONPATH="${REPO_ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
+
+# AgenticCRE knobs
+export AGENTICCRE_EXECUTION_MODE=direct  # we're already on a GPU node
+export AGENTICCRE_SLURM_OUTPUT_DIR="${RUN_DIR}"
+
+# Sanity checks
+echo
+echo "--- environment sanity ---"
+python -c "import torch; print('torch:', torch.__version__);
+print('cuda  :', torch.cuda.is_available());
+print('gpu   :', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')"
+python -c "import agenticcre; print('agenticcre:', agenticcre.__file__)"
+
+if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+    echo "ERROR: ANTHROPIC_API_KEY is not set in the SLURM environment." >&2
+    echo "Add it to ~/.bashrc or pass via 'sbatch --export=ALL'." >&2
+    exit 2
+fi
+
+# Default prompt (override via $M6_PROMPT)
+M6_PROMPT="${M6_PROMPT:-Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp. Use whichever objective and seed strategy you judge most appropriate, citing the domain context for your reasoning. After optimization, validate with motif scanning + Polygraph OOD + the QC framework, then call report_subagent and verification_subagent on the session directory.}"
+M6_MAX_TURNS="${M6_MAX_TURNS:-20}"
+M6_MODEL="${M6_MODEL:-claude-sonnet-4-5}"
+
+cd "${REPO_ROOT}"
+
+echo
+echo "--- launching agent ---"
+echo "Prompt      : ${M6_PROMPT:0:140}..."
+echo "Max turns   : ${M6_MAX_TURNS}"
+echo "Model       : ${M6_MODEL}"
+echo
+
+python -m scripts.m6_canonical.run_canonical_demo \
+    --output-dir "${RUN_DIR}" \
+    --prompt "${M6_PROMPT}" \
+    --max-turns "${M6_MAX_TURNS}" \
+    --model "${M6_MODEL}" \
+    --organism zebrafish \
+    --verbose 2>&1 | tee "${RUN_DIR}/driver.log"
+
+EXIT_CODE=${PIPESTATUS[0]}
+
+echo
+echo "========================================"
+echo "M6 driver exit code: ${EXIT_CODE}"
+echo "Run dir            : ${RUN_DIR}"
+echo "Slurm out          : ${SCRATCH_BASE}/slurm_${SLURM_JOB_ID:-local}.out"
+echo "========================================"
+
+exit ${EXIT_CODE}

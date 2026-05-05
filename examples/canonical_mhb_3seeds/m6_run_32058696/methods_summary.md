@@ -1,0 +1,3 @@
+# Methods Summary
+
+The regulatory element design workflow consisted of 5 steps to achieve the goal: "Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp. Use whichever objective and seed strategy you judge most appropriate, citing the domain context for your reasoning. After optimization, validate with motif scanning + Polygraph OOD + the QC framework, then call report_subagent and verification_subagent on the session directory." Initial exploration used ToolSearch, decima_filter_tasks, ToolSearch, decima_list_celltypes, decima_filter_tasks to identify target cell types and establish optimization parameters.
