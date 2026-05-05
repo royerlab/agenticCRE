@@ -131,6 +131,14 @@ class AgenticCREAgent:
         log_dir: Directory for reasoning logs (None to disable)
         max_turns: Maximum agent turns before stopping
         cli_path: Path to Claude CLI binary (auto-detected if None)
+        confirm_design_plan: When True (default), the orchestrator prompt
+            includes the DESIGN_PLAN_CONFIRMATION block — the agent must
+            present its plan via AskUserQuestion before launching
+            optimization. In ``query()`` one-shot mode this returns an
+            empty answer and the agent stops, so non-interactive runs
+            (M6 SLURM batch, autoresearch) should pass False. The
+            AMBIGUITY_TRIGGERS block stays either way so the agent can
+            still clarify genuine ambiguity when needed.
     """
 
     def __init__(
@@ -141,6 +149,7 @@ class AgenticCREAgent:
         log_dir: Optional[str] = None,
         max_turns: int = 50,
         cli_path: Optional[str] = None,
+        confirm_design_plan: bool = True,
     ):
         self.organism = organism
         self.model = model
@@ -148,6 +157,7 @@ class AgenticCREAgent:
         self.log_dir = log_dir
         self.max_turns = max_turns
         self.cli_path = cli_path
+        self.confirm_design_plan = confirm_design_plan
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -197,7 +207,10 @@ class AgenticCREAgent:
         env = {"CLAUDECODE": ""}
 
         options = ClaudeAgentOptions(
-            system_prompt=get_orchestrator_prompt_for_sdk(self.organism),
+            system_prompt=get_orchestrator_prompt_for_sdk(
+                self.organism,
+                confirm_design_plan=self.confirm_design_plan,
+            ),
             model=self.model,
             mcp_servers=get_stdio_mcp_configs(),
             agents=get_all_specialists(self.organism),
@@ -296,6 +309,7 @@ class AgenticCREAgent:
         log_dir: Optional[str] = None,
         max_turns: int = 50,
         cli_path: Optional[str] = None,
+        confirm_design_plan: bool = True,
     ) -> DesignResult:
         """
         Run a one-shot design workflow and return results.
@@ -314,6 +328,9 @@ class AgenticCREAgent:
             log_dir: Logging directory (None to disable)
             max_turns: Maximum turns
             cli_path: Path to Claude CLI
+            confirm_design_plan: Set False to suppress the
+                DESIGN_PLAN_CONFIRMATION gate (use for one-shot
+                ``query()`` runs where ``AskUserQuestion`` returns empty).
 
         Returns:
             DesignResult with designed sequence, scores, and reasoning trace
@@ -325,6 +342,7 @@ class AgenticCREAgent:
             log_dir=log_dir,
             max_turns=max_turns,
             cli_path=cli_path,
+            confirm_design_plan=confirm_design_plan,
         )
 
         options = agent._build_options(goal)

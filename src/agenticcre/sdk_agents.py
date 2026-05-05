@@ -289,7 +289,10 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
 # Orchestrator prompt
 # ---------------------------------------------------------------------------
 
-def get_orchestrator_prompt_for_sdk(organism: str = "zebrafish") -> str:
+def get_orchestrator_prompt_for_sdk(
+    organism: str = "zebrafish",
+    confirm_design_plan: bool = True,
+) -> str:
     """
     Build the orchestrator system prompt for the SDK agent.
 
@@ -298,11 +301,27 @@ def get_orchestrator_prompt_for_sdk(organism: str = "zebrafish") -> str:
 
     Args:
         organism: Target organism
+        confirm_design_plan: When True (default), include the
+            DESIGN_PLAN_CONFIRMATION block that instructs the agent to
+            present its plan via AskUserQuestion before launching
+            optimization. Set False for non-interactive runs (one-shot
+            ``query()`` mode, autoresearch loops, M6 SLURM batch) — the
+            AMBIGUITY_TRIGGERS block always stays in place so the agent
+            can still clarify genuine ambiguity.
 
     Returns:
         Complete system prompt string
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
+
+    confirmation_section = DESIGN_PLAN_CONFIRMATION if confirm_design_plan else (
+        "## Design Plan Confirmation\n\n"
+        "Confirmation gate is **disabled** for this run "
+        "(``confirm_design_plan=False``). Proceed directly from planning "
+        "to execution; do not call AskUserQuestion to ask the user to "
+        "approve the plan. The AMBIGUITY_TRIGGERS rules still apply for "
+        "genuinely ambiguous requests.\n"
+    )
 
     prompt = f"""You are the AgenticCRE orchestrator for regulatory element design.
 
@@ -312,7 +331,7 @@ You coordinate specialist subagents to design regulatory DNA sequences
 
 {AMBIGUITY_TRIGGERS}
 
-{DESIGN_PLAN_CONFIRMATION}
+{confirmation_section}
 
 ## Available Specialists
 
