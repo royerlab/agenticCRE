@@ -168,6 +168,28 @@ class TestOrchestratorPrompt:
         prompt = get_orchestrator_prompt_for_sdk("zebrafish")
         assert "Error Recovery" in prompt or "error" in prompt.lower()
 
+    def test_default_includes_design_plan_confirmation(self):
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "Design Plan Confirmation" in prompt
+        # The default block instructs the agent to use AskUserQuestion
+        # before launching optimization.
+        assert "AskUserQuestion" in prompt
+        assert "Proceed" in prompt and "Modify" in prompt
+
+    def test_no_confirm_omits_design_plan_gate(self):
+        prompt = get_orchestrator_prompt_for_sdk(
+            "zebrafish", confirm_design_plan=False
+        )
+        # The Proceed/Modify two-option flow is the recipe-y bit that
+        # blocks query()-mode runs; it must be absent when the gate is
+        # disabled.
+        assert "Proceed" not in prompt or "Modify" not in prompt
+        # Disabled marker is present so the agent knows to skip the gate.
+        assert "disabled" in prompt.lower()
+        # AMBIGUITY_TRIGGERS stays — agent can still clarify when needed.
+        assert "When to Ask for Clarification" in prompt
+        assert "AskUserQuestion" in prompt  # still mentioned for clarification
+
 
 class TestGetAllSpecialists:
     """Tests for get_all_specialists()."""

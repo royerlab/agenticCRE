@@ -4,7 +4,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --time=4:00:00
+#SBATCH --time=8:00:00
 #SBATCH --output=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.out
 #SBATCH --error=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.err
 
@@ -81,8 +81,18 @@ fi
 
 # Default prompt (override via $M6_PROMPT)
 M6_PROMPT="${M6_PROMPT:-Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp. Use whichever objective and seed strategy you judge most appropriate, citing the domain context for your reasoning. After optimization, validate with motif scanning + Polygraph OOD + the QC framework, then call report_subagent and verification_subagent on the session directory.}"
-M6_MAX_TURNS="${M6_MAX_TURNS:-20}"
+M6_MAX_TURNS="${M6_MAX_TURNS:-40}"
 M6_MODEL="${M6_MODEL:-claude-sonnet-4-5}"
+# M6_CONFIRM=0 suppresses the DESIGN_PLAN_CONFIRMATION gate. Required in
+# this batch context: query() one-shot mode returns empty for
+# AskUserQuestion, so leaving the gate on causes the agent to stop before
+# launching ISM (see examples/canonical_mhb_3seeds/m6_run_32058696/).
+M6_CONFIRM="${M6_CONFIRM:-0}"
+
+NO_CONFIRM_FLAG=""
+if [ "${M6_CONFIRM}" = "0" ]; then
+    NO_CONFIRM_FLAG="--no-confirm"
+fi
 
 cd "${REPO_ROOT}"
 
@@ -91,6 +101,7 @@ echo "--- launching agent ---"
 echo "Prompt      : ${M6_PROMPT:0:140}..."
 echo "Max turns   : ${M6_MAX_TURNS}"
 echo "Model       : ${M6_MODEL}"
+echo "Confirm gate: ${M6_CONFIRM} ${NO_CONFIRM_FLAG:+(suppressed)}"
 echo
 
 python -m scripts.m6_canonical.run_canonical_demo \
@@ -99,6 +110,7 @@ python -m scripts.m6_canonical.run_canonical_demo \
     --max-turns "${M6_MAX_TURNS}" \
     --model "${M6_MODEL}" \
     --organism zebrafish \
+    ${NO_CONFIRM_FLAG} \
     --verbose 2>&1 | tee "${RUN_DIR}/driver.log"
 
 EXIT_CODE=${PIPESTATUS[0]}

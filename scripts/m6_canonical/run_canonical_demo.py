@@ -64,6 +64,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--max-turns", type=int, default=20,
                    help="SDK max_turns. The default allows the agent to "
                         "reach decima_optimize without forcing a full ISM.")
+    p.add_argument("--no-confirm", action="store_true", default=False,
+                   help="Suppress the DESIGN_PLAN_CONFIRMATION gate. "
+                        "Required in query() one-shot mode (e.g. SLURM "
+                        "batch) because AskUserQuestion returns empty "
+                        "and the agent stops before launching ISM.")
     p.add_argument("--verbose", action="store_true", default=True)
     return p.parse_args()
 
@@ -82,6 +87,8 @@ async def run(args: argparse.Namespace) -> int:
     print(f"Organism   : {args.organism}", flush=True)
     print(f"Model      : {args.model}", flush=True)
     print(f"Max turns  : {args.max_turns}", flush=True)
+    print(f"Confirm gate: {'on' if not args.no_confirm else 'OFF (--no-confirm)'}",
+          flush=True)
     print(f"Started at : {datetime.now().isoformat()}", flush=True)
     print("=" * 72, flush=True)
     print(flush=True)
@@ -95,6 +102,7 @@ async def run(args: argparse.Namespace) -> int:
             verbose=args.verbose,
             log_dir=str(output_dir),
             max_turns=args.max_turns,
+            confirm_design_plan=not args.no_confirm,
         )
     except Exception as e:
         print(f"\n!!! Agent run raised: {type(e).__name__}: {e}", file=sys.stderr,
