@@ -25,6 +25,7 @@ Usage (interactive mode):
 
 import json
 import re
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -46,7 +47,49 @@ from claude_agent_sdk import (
 from agenticcre.sdk_agents import get_all_specialists, get_orchestrator_prompt_for_sdk
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
+from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.result import DesignResult, ReasoningTrace
+
+
+# ---------------------------------------------------------------------------
+# M2 helpers — observation log summarization
+# ---------------------------------------------------------------------------
+
+def _summarize_args(args: Any, max_len: int = 500) -> str:
+    """One-line summary of tool args for the observation log."""
+    if not args:
+        return ""
+    try:
+        s = json.dumps(args, default=str, sort_keys=True)
+    except (TypeError, ValueError):
+        s = str(args)
+    return s if len(s) <= max_len else s[: max_len - 3] + "..."
+
+
+def _summarize_result(content: Any, max_len: int = 1000) -> str:
+    """One-line summary of tool result for the observation log."""
+    if content is None:
+        return ""
+    if isinstance(content, list):
+        text_parts = []
+        for item in content:
+            if isinstance(item, dict) and "text" in item:
+                text_parts.append(str(item.get("text", "")))
+            elif hasattr(item, "text"):
+                text_parts.append(str(item.text))
+            else:
+                text_parts.append(str(item))
+        s = " | ".join(text_parts)
+    elif isinstance(content, dict):
+        try:
+            s = json.dumps(content, default=str)
+        except (TypeError, ValueError):
+            s = str(content)
+    elif isinstance(content, str):
+        s = content
+    else:
+        s = str(content)
+    return s if len(s) <= max_len else s[: max_len - 3] + "..."
 
 
 def _find_claude_cli() -> Optional[str]:
@@ -112,6 +155,15 @@ class AgenticCREAgent:
         self._result = DesignResult()
         self._final_text = ""
         self._messages: List[Any] = []
+
+        # M2: reasoning + observation log state
+        # _pending_reasoning_blocks: text/thinking emitted since the last tool call;
+        #   attached to the next ToolUseBlock as that tool's reasoning.
+        # _pending_obs: tool_use_id -> partial observation record awaiting result.
+        # _obs_step_counter: monotonic step counter for observation entries.
+        self._pending_reasoning_blocks: List[str] = []
+        self._pending_obs: Dict[str, Dict[str, Any]] = {}
+        self._obs_step_counter: int = 0
 
         # Stderr capture for debugging CLI issues
         self._stderr_lines: List[str] = []
@@ -314,6 +366,50 @@ class AgenticCREAgent:
             import sys
             print(f"[logging] _direct_log failed: {e}", file=sys.stderr)
 
+    def _start_observation(self, tool_use_id: str, tool_name: str, tool_input: Any) -> None:
+        """Begin an observation log record. Finalized on ToolResultBlock.
+
+        The reasoning is taken from accumulated text/thinking blocks emitted
+        since the previous tool call. After binding, the buffer is cleared.
+        """
+        self._obs_step_counter += 1
+        bare_name = _strip_mcp_prefix(tool_name)
+        reasoning = " \n\n".join(b.strip() for b in self._pending_reasoning_blocks if b and b.strip())
+        self._pending_obs[tool_use_id] = {
+            "step": self._obs_step_counter,
+            "timestamp": datetime.now().isoformat(),
+            "tool": bare_name,
+            "args_summary": _summarize_args(tool_input),
+            "reasoning": reasoning,
+            "risk_tier": TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM"),
+            "success": None,
+            "duration_s": None,
+            "result_summary": None,
+            "artifacts": [],
+            "_start_time": time.monotonic(),
+            "_tool_use_id": tool_use_id,
+        }
+        # Clear the buffer — these reasoning blocks belong to this tool call.
+        self._pending_reasoning_blocks = []
+
+    def _finalize_observation(self, tool_use_id: str, content: Any, is_error: bool = False) -> None:
+        """Complete an in-flight observation record and write to disk."""
+        if tool_use_id is None:
+            return
+        obs = self._pending_obs.pop(tool_use_id, None)
+        if obs is None:
+            return
+        start_time = obs.pop("_start_time", None)
+        obs.pop("_tool_use_id", None)
+        duration_s = None
+        if start_time is not None:
+            duration_s = round(time.monotonic() - start_time, 3)
+        obs["success"] = not is_error
+        obs["duration_s"] = duration_s
+        obs["result_summary"] = _summarize_result(content)
+        if isinstance(self._hooks, FileLoggingHooks):
+            self._hooks.write_observation(obs)
+
     def _process_message(self, msg: Any) -> None:
         """Process a message and extract results.
 
@@ -325,11 +421,19 @@ class AgenticCREAgent:
             for block in msg.content:
                 if isinstance(block, TextBlock):
                     self._final_text = block.text
+                    # M2: accumulate text as candidate reasoning for next tool call
+                    if block.text and block.text.strip():
+                        self._pending_reasoning_blocks.append(block.text)
                 elif isinstance(block, ToolUseBlock):
+                    # M2: bind accumulated reasoning to this tool call
+                    reasoning = " \n\n".join(
+                        b.strip() for b in self._pending_reasoning_blocks if b and b.strip()
+                    )
                     self._result.tool_calls.append({
                         "tool_name": block.name,
                         "tool_input": block.input,
                         "tool_use_id": block.id,
+                        "reasoning": reasoning,
                     })
                     self._direct_log({
                         "event": "tool_start",
@@ -337,12 +441,18 @@ class AgenticCREAgent:
                         "tool_name": block.name,
                         "tool_use_id": block.id,
                     })
+                    # Start observation log entry (clears pending buffer)
+                    self._start_observation(block.id, block.name, block.input)
                 elif isinstance(block, ThinkingBlock):
                     self._result.reasoning_trace.append(block.thinking)
+                    # M2: thinking blocks are also reasoning candidates
+                    if block.thinking and block.thinking.strip():
+                        self._pending_reasoning_blocks.append(block.thinking)
                 elif isinstance(block, ToolResultBlock):
                     # Capture tool output — match back to the originating tool call
                     tool_use_id = getattr(block, "tool_use_id", None)
                     content = getattr(block, "content", None)
+                    is_error = getattr(block, "is_error", False)
                     for call in self._result.tool_calls:
                         if call.get("tool_use_id") == tool_use_id:
                             call["tool_output"] = content
@@ -351,13 +461,15 @@ class AgenticCREAgent:
                         "event": "tool_end",
                         "timestamp": datetime.now().isoformat(),
                         "tool_use_id": tool_use_id,
-                        "is_error": False,
+                        "is_error": is_error,
                     })
+                    self._finalize_observation(tool_use_id, content, is_error)
 
         elif isinstance(msg, ToolResultBlock):
             # ToolResultBlock may also appear as a top-level message in some SDK versions
             tool_use_id = getattr(msg, "tool_use_id", None)
             content = getattr(msg, "content", None)
+            is_error = getattr(msg, "is_error", False)
             for call in self._result.tool_calls:
                 if call.get("tool_use_id") == tool_use_id:
                     call["tool_output"] = content
@@ -366,8 +478,9 @@ class AgenticCREAgent:
                 "event": "tool_end",
                 "timestamp": datetime.now().isoformat(),
                 "tool_use_id": tool_use_id,
-                "is_error": False,
+                "is_error": is_error,
             })
+            self._finalize_observation(tool_use_id, content, is_error)
 
         elif isinstance(msg, UserMessage):
             # Primary path: SDK delivers tool results as ToolResultBlock inside
@@ -387,6 +500,7 @@ class AgenticCREAgent:
                         "tool_use_id": tool_use_id,
                         "is_error": is_error,
                     })
+                    self._finalize_observation(tool_use_id, content, is_error)
 
             # Fallback: older SDK format with tool_use_result dict attribute
             result_data = getattr(msg, "tool_use_result", None)
@@ -555,8 +669,18 @@ class AgenticCREAgent:
 
         If IPC hooks didn't fire (query() one-shot mode), reconstructs the
         trace from the tool call records captured directly from SDK messages.
+        Also rebuilds ``observation_log.jsonl`` (M2) for the same reason.
         """
         self._hooks.rebuild_from_tool_calls(self._result.tool_calls)
+        # M2: ensure observation_log.jsonl is populated even when live
+        #     emission was incomplete (e.g. log_dir set after some tool calls,
+        #     or a previous SDK quirk dropped events).
+        if isinstance(self._hooks, FileLoggingHooks) and self._hooks.observation_log_file:
+            if not self._hooks.observation_log_file.exists() or \
+               self._hooks.observation_log_file.stat().st_size == 0:
+                self._hooks.rebuild_observation_log_from_tool_calls(
+                    self._result.tool_calls
+                )
         return self._hooks.get_trace()
 
     def get_design_result(self) -> DesignResult:
