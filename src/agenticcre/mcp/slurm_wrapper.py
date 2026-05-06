@@ -41,17 +41,47 @@ def get_router() -> ExecutionRouter:
     Default mode is AUTO (SLURM on login nodes, direct on compute nodes).
     Override via AGENTICCRE_EXECUTION_MODE env var ("slurm", "direct", "auto").
 
+    Belt-and-suspenders: if AGENTICCRE_EXECUTION_MODE is unset AND
+    ``SLURM_JOB_ID`` is set in the environment, force DIRECT mode. This
+    prevents inner-SLURM-job submission on GPU compute nodes — those
+    submissions fail because the input/output JSON files live in a
+    node-local ``/tmp`` that the inner job can't read. Without this guard,
+    a single missed env var on the coordinator turns into a "stuck" agent
+    that has to debug its own infrastructure (observed in M6.0 run
+    32154063, where the agent rediscovered the libstdc++ + /tmp issues
+    by reading our SLURM runner script).
+
     AGENTICCRE_SLURM_OUTPUT_DIR sets a shared NFS directory for SLURM job
     I/O files (input.json, output.json).  Required when the coordinator and
     GPU seed jobs run on different nodes (/tmp is node-local).
     """
     global _router
     if _router is None:
-        mode_str = os.environ.get("AGENTICCRE_EXECUTION_MODE", "auto").lower()
+        mode_override = os.environ.get("AGENTICCRE_EXECUTION_MODE", "").lower()
+        if not mode_override and os.environ.get("SLURM_JOB_ID"):
+            mode_str = "direct"
+            origin = "auto-detected (inside SLURM job)"
+        elif mode_override:
+            mode_str = mode_override
+            origin = f"AGENTICCRE_EXECUTION_MODE={mode_override}"
+        else:
+            mode_str = "auto"
+            origin = "default"
+
         mode = ExecutionMode(mode_str)
 
         output_dir_str = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
         output_dir = Path(output_dir_str) if output_dir_str else None
+
+        # Surface the routing decision exactly once so post-mortems on
+        # mis-routed runs can see what the coordinator chose.
+        import sys
+        print(
+            f"[ExecutionRouter] mode={mode.value} ({origin}) "
+            f"output_dir={output_dir}",
+            file=sys.stderr,
+            flush=True,
+        )
 
         _router = ExecutionRouter(mode=mode, output_dir=output_dir)
     return _router

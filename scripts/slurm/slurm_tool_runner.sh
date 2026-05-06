@@ -105,9 +105,13 @@ echo "=============================================="
 # Load CUDA module if available
 module load cuda/12.1 2>/dev/null || module load cuda 2>/dev/null || true
 
-# Load anaconda/python modules
+# Load anaconda for `conda` itself.
+# NOTE: `module load data.science` is intentionally NOT loaded here. It
+# prepends R 4.3's libstdc++ (via /hpc/apps/r/4.3/lib64) to LD_LIBRARY_PATH,
+# which masks conda's newer libstdc++.so.6 and breaks `import scipy/pandas`
+# with `GLIBCXX_3.4.29 not found`. The gReLu env contains everything we
+# need; the LD_LIBRARY_PATH export below pins conda's lib first.
 module load anaconda 2>/dev/null || module load python/3.11 2>/dev/null || true
-module load data.science 2>/dev/null || true
 
 # Activate conda environment
 if command -v conda &> /dev/null; then
@@ -123,6 +127,20 @@ if command -v conda &> /dev/null; then
     else
         echo "Warning: Conda environment '$CONDA_ENV' not found, using current environment"
     fi
+fi
+
+# Pin conda's libstdc++ ahead of any system / R library that lurking
+# modules might have placed on LD_LIBRARY_PATH. See
+# docs/architecture/execution-model.md for the libstdc++ story.
+if [[ -n "${CONDA_PREFIX:-}" ]]; then
+    export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+fi
+
+# Resolve the agenticcre worktree the coordinator wants this job to use.
+# AGENTICCRE_REPO_ROOT is set by the coordinator (e.g. submit_m6.sh) and
+# inherited via sbatch --export=ALL.
+if [[ -n "${AGENTICCRE_REPO_ROOT:-}" ]]; then
+    export PYTHONPATH="${AGENTICCRE_REPO_ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 fi
 
 # Set checkpoint directory

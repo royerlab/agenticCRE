@@ -51,17 +51,27 @@ echo "Run dir   : ${RUN_DIR}"
 echo "========================================"
 
 # Load env (HPC pattern; do NOT use 'set -u' before this)
+# NOTE: `module load data.science` is intentionally NOT loaded. It prepends
+# R 4.3's libstdc++ (via /hpc/apps/r/4.3/lib64) to LD_LIBRARY_PATH, which
+# masks conda's newer libstdc++.so.6 and breaks `import scipy/pandas` with
+# GLIBCXX_3.4.29 not found. We rely on the `gReLu` env + the explicit
+# LD_LIBRARY_PATH pin below.
 set +u
 source /etc/profile.d/modules.sh 2>/dev/null
 module load anaconda
-module load data.science
 conda activate gReLu
 set -u
+
+# Pin conda's libstdc++ ahead of anything else on LD_LIBRARY_PATH.
+export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 
 # Ensure the right PYTHONPATH so subprocess MCP servers resolve to this worktree
 export PYTHONPATH="${REPO_ROOT}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
 # AgenticCRE knobs
+# AGENTICCRE_REPO_ROOT lets any inner SLURM sub-job (e.g. slurm_tool_runner.sh)
+# resolve the same worktree without having to re-derive it.
+export AGENTICCRE_REPO_ROOT="${REPO_ROOT}"
 export AGENTICCRE_EXECUTION_MODE=direct  # we're already on a GPU node
 export AGENTICCRE_SLURM_OUTPUT_DIR="${RUN_DIR}"
 
