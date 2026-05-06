@@ -418,6 +418,106 @@ The 4 temporal sequences diverge substantially from each other:
 
 Mutations from start: 24-48% of positions changed (48/200 at 48-58 hpf to 72/200 at 24-34 hpf).
 
+### Motif position maps for all key sequences (May 2026)
+
+`scripts/run-ISM/motif_maps_all_key_sequences.py` generates peaks-parts-list-style TF position maps for all 10 key DanioCell-designed sequences (4 cell-type-only + 3 joint temporal + 3 baseline-normalized) in one pass. Style adapted from `scripts/09i_motif_position_maps_v2.py` in the `peaks-parts-list` worktree.
+
+- One row per TF (top-12 by hit count), motif positions as colored bars along the 200bp sequence
+- 10 individual maps + 1 composite 10-panel grid
+- Per-TF hit counts CSV for downstream comparison
+
+Outputs at `results/figures/motif_maps_key_sequences/`.
+
+---
+
+## Grammar Score Analysis (May 2026)
+
+### MHB-grammar scoring: adapting the pareto-master-mhb rubric
+
+`scripts/run-ISM/mhb_grammar_score.py` applies the weighted TF-family scoring from the `pareto-master-mhb` worktree to all 10 key DanioCell-designed sequences. The score formula is taken verbatim from `scripts/pareto_master_mhb/05_mhb_grammar_scan.py`:
+
+```
+mhb_score = Σ(w_i × count_i, MHB-positive TFs) − Σ(w_j × count_j, MHB-anti TFs)
+```
+
+| Family | Sign | Weight |
+|--------|------|--------|
+| PAX / PAX_PHOX2 | + | 3.0 |
+| MEIS / PKNOX | + | 2.0 |
+| HES / BHLH / NEUROD | + | 2.0 |
+| LEF / TCF | + | 1.5 |
+| BARHL | + | 1.5 |
+| LHX / ISL | + | 1.0 |
+| POU | + | 1.0 |
+| SOX / DMRT_SOX | + | 1.0 |
+| IRX | + | 1.0 |
+| HOX / CDX | − | 2.0 |
+| GATA | − | 1.5 |
+| RHOX / GFI | − | 1.0 |
+| IRF / NFKB / REL | − | 1.0 |
+
+### Key finding: log-gap and MHB-grammar score are DECOUPLED
+
+| Rank | ID | Scheme | log-gap | mhb_score | n+/n− |
+|------|----|--------|---------|-----------|-------|
+| 1 | joint_48-58 | Joint temporal (λ=0.1) | 2.10 | **15.5** | +9/-0 |
+| 2 | joint_14-21 | Joint temporal (λ=0.1) | 1.20 | 13.0 | +10/-1 |
+| 3 | celltype_24-34 | Cell-type only (λ=0) | 1.67 | 12.0 | +6/-1 |
+| ... | ... | ... | ... | ... | ... |
+| 10 | celltype_48-58 | Cell-type only (λ=0) | **2.20** | 2.5 | +6/-4 |
+
+**The sequence with the highest log-gap (celltype_48-58, 2.20) has the WORST MHB grammar score (2.5).** The sequence with the highest grammar score (joint_48-58, 15.5) has only marginally lower log-gap (2.10). These two sequences started from the same seed (42), targeted the same timepoint (48-58 hpf), and differ at 64/200 positions (32%) — yet have radically different motif grammars.
+
+### Why the temporal penalty improves grammar
+
+All 3 joint-temporal (λ=0.1) sequences land in the top 4 by MHB-grammar score:
+- **Cell-type-only (λ=0)** rewards any motif combination that pushes T above B, including motifs broadly active at 48-58 hpf but not specific to MHB identity (Ets factors, PRDM_ZNF, IRF/NFKB).
+- **Joint temporal (λ=0.1)** forces the optimizer away from broadly-active motifs that leak across timepoints, steering toward TFs that are both MHB-specific AND temporally restricted. These overlap with canonical MHB grammar (PAX, MEIS, HES/BHLH, POU, GSC/PITX).
+
+### Implication for candidate selection
+
+**log-gap alone is insufficient as a ranking criterion.** Grammar score must be applied as a post-hoc filter. High log-gap + low grammar suggests the model found "specificity" through non-canonical motif arrangements that may exploit model artifacts rather than encode genuine MHB regulatory logic.
+
+### Late sequences carry HOX baggage
+
+All 72-82 hpf sequences have 2-3 HOX motif hits (posterior identity penalty, weight -2.0). MHB is anatomically anterior — HOX should not be there. Two interpretations:
+1. The DanioCell model has learned HOX↔late-development association, and ISM exploits this even for an anterior tissue
+2. Late MHB regulatory regions may genuinely tolerate HOX binding sites without losing identity (less likely)
+
+For wet-lab candidates, flag any 72-82 hpf sequence with `hox_hits > 0`.
+
+### Wet-lab candidates (rank 1 vs rank 10 A/B test)
+
+Two sequences saved to `results/wet_lab_candidates_MHB.fa`:
+
+| Rank | Selection criterion | log-gap | MHB grammar | Motif content |
+|------|---------------------|---------|-------------|---------------|
+| 1 (joint_48-58) | Highest grammar score | 2.10 | 15.5 | +9 canonical / 0 anti — PAX, MEIS, HES×3, LEF/TCF, POU×2, SOX |
+| 10 (celltype_48-58) | Highest log-gap | 2.20 | 2.5 | +6 / 4 anti (3× IRF/NFKB, 1× GATA) — SOX×5 dominant |
+
+Both target MHB at 48-58 hpf, both started from seed=42, differ at 32% of positions. Wet-lab will reveal whether grammar score predicts in vivo specificity.
+
+### Cross-worktree adaptation pattern
+
+The grammar scoring was copied verbatim from `pareto-master-mhb` (`scripts/pareto_master_mhb/05_mhb_grammar_scan.py`) — same `MHB_POSITIVE` / `MHB_ANTI` regex patterns, same weights. Both worktrees use JASPAR2024 via the same gReLu install, so motif family names match byte-for-byte. **Future**: extract into `src/agenticcre/analysis/grammar_score.py` to eliminate copy-divergence.
+
+### JASPAR2024 caveat
+
+JASPAR2024 lacks dedicated OTX/EN/GBX/LMX/DMBX motifs (absorbed into generic homeodomain consensus). Grammar scoring under-counts canonical MHB drivers. Cross-validate with HOCOMOCO H12CORE for paper figures.
+
+### Outputs
+
+```
+results/figures/mhb_grammar_score/
+├── mhb_grammar_scores.csv           # Per-sequence scores
+├── bucket_counts.csv                # Per-TF-family counts
+├── bucket_count_matrix.csv          # Pivot: sequence × bucket
+├── mhb_grammar_ranking.{png,pdf}    # Bar chart ranked by score
+└── scatter_loggap_vs_mhb_score.{png,pdf}  # log-gap vs grammar scatter
+
+results/wet_lab_candidates_MHB.fa    # rank-1 + rank-10 sequences
+```
+
 ---
 
 ## Code Changes
@@ -453,3 +553,5 @@ All results are saved to scratch (not in the git worktree):
 | `scripts/run-ISM/submit_daniocell_mhb_seeds.sh` | SLURM array: 5 random seeds for MHB @ 14-21 |
 | `scripts/run-ISM/submit_daniocell_mhb_endogenous.sh` | SLURM array: 3 endogenous seeds (mbd3b, si:ch211, sox19a) |
 | `scripts/run-ISM/submit_daniocell_mhb_temporal.sh` | SLURM array: MHB @ 4 timepoints (seed=42) |
+| `scripts/run-ISM/motif_maps_all_key_sequences.py` | Peaks-parts-list-style TF position maps for all 10 key sequences (4+3+3) |
+| `scripts/run-ISM/mhb_grammar_score.py` | MHB-grammar scoring (adapted from pareto-master-mhb); ranks candidates + wet-lab FASTA export |
