@@ -73,18 +73,51 @@ def get_router() -> ExecutionRouter:
         output_dir_str = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
         output_dir = Path(output_dir_str) if output_dir_str else None
 
-        # Surface the routing decision exactly once so post-mortems on
-        # mis-routed runs can see what the coordinator chose.
+        # Surface the routing decision so post-mortems on mis-routed runs
+        # can see what the coordinator chose. We write to two places
+        # because MCP servers run as subprocesses whose stderr is captured
+        # by the SDK and not forwarded to the parent slurm.out:
+        #   1. stderr — for live debugging when the agent is interactive
+        #   2. mcp_diagnostics.log under AGENTICCRE_SLURM_OUTPUT_DIR — the
+        #      durable record for post-run inspection
         import sys
-        print(
+        decision_line = (
             f"[ExecutionRouter] mode={mode.value} ({origin}) "
-            f"output_dir={output_dir}",
-            file=sys.stderr,
-            flush=True,
+            f"output_dir={output_dir}"
         )
+        print(decision_line, file=sys.stderr, flush=True)
+        if output_dir is not None:
+            log_diagnostic(decision_line)
 
         _router = ExecutionRouter(mode=mode, output_dir=output_dir)
     return _router
+
+
+def log_diagnostic(message: str) -> None:
+    """Append ``message`` to ``$AGENTICCRE_SLURM_OUTPUT_DIR/mcp_diagnostics.log``.
+
+    Used by MCP server code to surface diagnostic events (routing
+    decisions, env-var anomalies, fallback paths, etc.) in a place the
+    user can read after the run, without depending on the SDK to forward
+    MCP-server stderr to the parent slurm.out.
+
+    Silent no-op if AGENTICCRE_SLURM_OUTPUT_DIR is unset (interactive
+    use) or if the write fails (best-effort logging shouldn't crash a
+    tool call).
+    """
+    out_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
+    if not out_dir:
+        return
+    try:
+        from datetime import datetime
+        log_path = Path(out_dir) / "mcp_diagnostics.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now().isoformat(timespec="seconds")
+        with log_path.open("a") as f:
+            f.write(f"[{ts}] {message}\n")
+    except Exception:
+        # Diagnostic logging is best-effort; never let it break a run.
+        pass
 
 
 async def execute_with_slurm(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:

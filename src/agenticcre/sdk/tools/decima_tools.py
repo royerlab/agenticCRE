@@ -427,10 +427,23 @@ def decima_optimize(
     start_background_mean = float(initial_pred[background_indices].mean())
     start_score = start_target_mean - start_background_mean
 
-    # Auto-generate output_csv path if not provided
+    # Auto-generate output_csv path if not provided. Prefix with the
+    # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
+    # the trajectory CSV lands next to the rest of the run's artifacts —
+    # not wherever the MCP server happened to be cwd'd into (which has
+    # historically been the repo root, polluting the worktree).
     if output_csv is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_csv = f"optimization_history_decima_{target_celltype}_{timepoint}_{timestamp}.csv"
+        filename = (
+            f"optimization_history_decima_{target_celltype}_"
+            f"{timepoint}_{timestamp}.csv"
+        )
+        out_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+            output_csv = os.path.join(out_dir, filename)
+        else:
+            output_csv = filename
         if verbose:
             print(f"Saving optimization history to: {output_csv}")
 
