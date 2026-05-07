@@ -428,3 +428,381 @@
     Zebrafish ohnolog of MYC; broadly expressed proliferation factor. Class
     set to general-activator because MYC motif is enriched in most active
     promoters.
+
+# ============================================================================
+# HUMAN (Homo sapiens) — top 50
+# ============================================================================
+# Coverage emphasis: K562 / HepG2 / SKNSH cell lines used in the
+# CODA / Malinois MPRA model, plus general-purpose activators / repressors and
+# pluripotency / cardiac / muscle TFs that appear repeatedly in benchmark
+# motif scans.
+
+# ---- K562 (erythroid / myeloid) ----
+- tf: GATA1
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, erythroid, hematopoietic]
+  citations: [PMID:8430082, PMID:1944575]
+  notes: >-
+    Master erythroid TF. K562 is a classical GATA1-driven CML/erythroleukemia
+    line; canonical positive control for erythroid CRE design.
+
+- tf: GATA2
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, hematopoietic, hemogenic endothelium]
+  citations: [PMID:8090735]
+  notes: Earlier in the hematopoietic hierarchy than GATA1.
+
+- tf: KLF1
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, erythroid]
+  citations: [PMID:7565122]
+  notes: Erythroid Krüppel-like factor; activates beta-globin.
+
+- tf: LMO2
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, hematopoietic, hemangioblast]
+  citations: [PMID:7491518]
+
+- tf: TAL1
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, hematopoietic, hemangioblast, erythroid]
+  citations: [PMID:7973664]
+  notes: Also called SCL.
+
+- tf: NFE2
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, erythroid, megakaryocyte]
+  citations: [PMID:8302848]
+  notes: bZIP; binds the MARE element in globin LCR.
+
+# ---- HepG2 (hepatocyte / liver) ----
+- tf: HNF4A
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte, intestine]
+  citations: [PMID:8276227]
+  notes: >-
+    Nuclear receptor; master regulator of hepatocyte identity. CODA / Malinois
+    HepG2 designs converge on HNF4A motif enrichment.
+
+- tf: HNF1A
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte, pancreas]
+  citations: [PMID:8557952]
+
+- tf: FOXA2
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte, endoderm, floor plate]
+  citations: [PMID:8662825]
+  notes: >-
+    "Pioneer" TF; opens chromatin at hepatocyte enhancers cooperatively with
+    HNF4A.
+
+- tf: CEBPA
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte, myeloid]
+  citations: [PMID:8662825]
+
+- tf: NR1H3
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte, macrophage]
+  citations: [PMID:8521502]
+  notes: Liver X receptor alpha; cholesterol/lipid sensor.
+
+- tf: NR1I2
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte]
+  citations: [PMID:9774677]
+  notes: Pregnane X receptor; xenobiotic-responsive in liver.
+
+# ---- SKNSH (neuroblastoma / neural) ----
+- tf: NEUROD1
+  organism: human
+  class: celltype-specific
+  celltypes: [SKNSH, neuron, pancreatic beta cell]
+  citations: [PMID:7744248]
+
+- tf: ASCL1
+  organism: human
+  class: celltype-specific
+  celltypes: [SKNSH, neuron, neural progenitor, neuroendocrine]
+  citations: [PMID:8395271]
+
+- tf: NEUROG2
+  organism: human
+  class: celltype-specific
+  celltypes: [SKNSH, neuron, neural progenitor]
+  citations: [PMID:9892745]
+
+- tf: POU3F2
+  organism: human
+  class: celltype-specific
+  celltypes: [SKNSH, neuron, neural progenitor]
+  citations: [PMID:8462101]
+  notes: Brn-2; SKNSH-relevant POU-family neural TF.
+
+- tf: PHOX2B
+  organism: human
+  class: celltype-specific
+  celltypes: [SKNSH, neuroblastoma, sympathetic neuron]
+  citations: [PMID:15146193]
+
+- tf: ISL1
+  organism: human
+  class: celltype-specific
+  celltypes: [SKNSH, motor neuron, sensory neuron, cardiac progenitor]
+  citations: [PMID:1352912]
+
+# ---- Pluripotency / pan-developmental ----
+- tf: POU5F1
+  organism: human
+  class: celltype-specific
+  celltypes: [embryonic stem cell, induced pluripotent stem cell]
+  citations: [PMID:9814708]
+  notes: >-
+    OCT4. Class is celltype-specific (pluripotent) NOT general-activator —
+    expression is tightly restricted to undifferentiated cells.
+
+- tf: NANOG
+  organism: human
+  class: celltype-specific
+  celltypes: [embryonic stem cell, induced pluripotent stem cell]
+  citations: [PMID:12787505]
+
+- tf: SOX2
+  organism: human
+  class: celltype-specific
+  celltypes: [embryonic stem cell, neural progenitor]
+  citations: [PMID:14595371]
+
+- tf: KLF4
+  organism: human
+  class: celltype-specific
+  celltypes: [embryonic stem cell, induced pluripotent stem cell, gut epithelium]
+  citations: [PMID:9809553]
+
+# ---- Cardiac / muscle ----
+- tf: NKX2-5
+  organism: human
+  class: celltype-specific
+  celltypes: [cardiomyocyte, cardiac progenitor]
+  citations: [PMID:7748520]
+
+- tf: GATA4
+  organism: human
+  class: celltype-specific
+  celltypes: [cardiomyocyte, cardiac progenitor, endoderm]
+  citations: [PMID:8395474]
+
+- tf: TBX5
+  organism: human
+  class: celltype-specific
+  celltypes: [cardiomyocyte, forelimb]
+  citations: [PMID:9354794]
+
+- tf: MYOD1
+  organism: human
+  class: celltype-specific
+  celltypes: [skeletal muscle, myoblast]
+  citations: [PMID:3690668]
+  notes: Master regulator of skeletal myogenesis; binds E-box (CANNTG).
+
+- tf: MYOG
+  organism: human
+  class: celltype-specific
+  celltypes: [skeletal muscle, myoblast]
+  citations: [PMID:2548856]
+
+- tf: MEF2C
+  organism: human
+  class: celltype-specific
+  celltypes: [cardiomyocyte, skeletal muscle, neuron]
+  citations: [PMID:8483502]
+
+# ---- General activators (broadly expressed positive regulators) ----
+- tf: SP1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3474602]
+  notes: >-
+    Ubiquitous GC-box / CpG-island TF; presence of an SP1 motif does NOT
+    support a cell-type-specific claim. Found at most active promoters.
+
+- tf: SP3
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:7651395]
+
+- tf: MYC
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:6296779]
+  notes: >-
+    Broadly expressed proliferation factor; E-box / CACGTG motif is a
+    "general activator" signature in dividing cells.
+
+- tf: MAX
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:1828392]
+  notes: Obligate dimerization partner for MYC.
+
+- tf: NFKB1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:2107029]
+  notes: >-
+    Inducible / inflammation; broadly expressed but stimulus-dependent. Treat
+    motif as "general" unless biology is inflammatory.
+
+- tf: STAT1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:7521091]
+  notes: IFN-responsive; broadly inducible.
+
+- tf: STAT3
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:7521091]
+  notes: IL-6 / cytokine-responsive; broadly inducible.
+
+- tf: CREB1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:2832763]
+  notes: cAMP-response element binding TF; broadly expressed.
+
+- tf: AP1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3120190]
+  notes: >-
+    Heterodimer of FOS / JUN family members. Listed as a single composite
+    entry because the AP-1 motif (TGASTCA) is the practical readout used in
+    motif scans.
+
+- tf: JUN
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3120190]
+
+- tf: FOS
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3120190]
+
+- tf: ELF1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:1464317]
+  notes: >-
+    Ubiquitously expressed ETS family TF. Many ETS motifs are general
+    activators except in specific contexts (e.g. ETV2 in endothelium).
+
+# ---- General repressors / cell-cycle factors flagged as "general" ----
+- tf: REST
+  organism: human
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:7697725]
+  notes: >-
+    Neuron-restrictive silencing factor. Broadly expressed in NON-neural
+    tissues to repress neuronal genes; treat as general repressor for CRE
+    motif analysis. Also called NRSF.
+
+- tf: EZH2
+  organism: human
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:11856369]
+  notes: >-
+    Polycomb PRC2 catalytic subunit. Broadly expressed; not a sequence-
+    specific TF — included for completeness because some CRE pipelines
+    surface it.
+
+- tf: BCL6
+  organism: human
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:7777060]
+  notes: >-
+    Predominantly B-cell germinal center but motif is broadly recovered;
+    flag as general until paired with B-cell-specific co-evidence.
+
+- tf: TP53
+  organism: human
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:1614537]
+  notes: >-
+    Stress-activated tumor suppressor; broadly expressed, context-dependent.
+    NOT a useful design anchor — flagged general.
+
+- tf: E2F1
+  organism: human
+  class: general-activator
+  celltypes: []
+  citations: [PMID:1922050]
+  notes: >-
+    Cell-cycle regulator (G1/S); broadly expressed in proliferating cells.
+    Flag as general — presence does not support celltype-specific claim.
+
+- tf: KLF15
+  organism: human
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:11971903]
+  notes: >-
+    Listed in required set; broadly expressed Krüppel-like factor with
+    context-dependent repressor activity.
+
+# ---- Other key cell-type-specific TFs (mix) ----
+- tf: PAX6
+  organism: human
+  class: celltype-specific
+  celltypes: [retina, lens, forebrain, pancreas]
+  citations: [PMID:1671265]
+
+- tf: HNF1B
+  organism: human
+  class: celltype-specific
+  celltypes: [HepG2, hepatocyte, kidney, pancreas]
+  citations: [PMID:9398854]
+
+- tf: SPI1
+  organism: human
+  class: celltype-specific
+  celltypes: [myeloid, macrophage, B cell, K562]
+  citations: [PMID:2461395]
+  notes: PU.1; master regulator of myeloid / B-cell lineages.
+
+- tf: RUNX1
+  organism: human
+  class: celltype-specific
+  celltypes: [K562, hematopoietic, definitive HSC]
+  citations: [PMID:8294471]
+  notes: AML1; required for definitive hematopoiesis.
