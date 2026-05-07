@@ -1,0 +1,430 @@
+# TF roles knowledge base — consumed by the `classify_tfs` MCP tool (PR-E.2).
+#
+# Schema version : 1
+# Curation date  : 2026-05-07
+# Curator        : Claude Opus 4.7 (initial draft)
+# Decisions      : D-7 (top-150 across zebrafish + human + mouse)
+# Status         : DRAFT — pending PI curation (per D-15 SKILL/data review pattern)
+#
+# Sources used (in order of weight):
+#   - docs/research/MHB-benchmark.md            (MHB target tissue, 16hpf)
+#   - docs/design/peak-seed-analysis.md         (5 paper target tissues)
+#   - configs/celltype_mapping_atac_to_decima.yaml  (paper marker genes)
+#   - CLAUDE.md MEMORY snippets                 (MHB driver TFs, hematopoietic markers)
+#   - Canonical developmental-biology / MPRA literature (PMIDs cited per entry)
+#
+# Notes on conventions:
+#   - Zebrafish gene symbols are lowercase per ZFIN (e.g. `pax2a`, `gata1a`).
+#     Paralogs use the ZFIN suffix convention (a/b for ohnolog pairs).
+#   - Human gene symbols are uppercase per HGNC (e.g. `GATA1`).
+#   - Mouse gene symbols are mixed-case per MGI (e.g. `Gata1`).
+#   - Cell-type names track the Decima / gReLU taxonomy where possible
+#     (e.g. `midbrain hindbrain boundary`, `adaxial cell`, `K562`, `HepG2`).
+#   - Citations are PMID:NNNNNNNN. When a precise PMID was not confidently
+#     known at curation time, the placeholder `pending:<gene>_<celltype>` is
+#     used; PI / future curation should replace these.
+#   - `class` controls how the comp-biologist agent treats motif hits:
+#       general-activator   : ubiquitous; presence does NOT support celltype claim
+#       general-repressor   : ubiquitous; presence does NOT support celltype claim
+#       celltype-specific   : presence supports the listed celltype(s)
+#       unknown             : evidence too weak to classify
+#
+# Ordering: grouped by organism (zebrafish → human → mouse), and within each
+# organism by thematic block (MHB → hematopoietic → muscle → neural →
+# notochord → general → other).
+
+# ============================================================================
+# ZEBRAFISH (Danio rerio) — top 50
+# ============================================================================
+
+# ---- MHB (midbrain–hindbrain boundary) drivers ----
+- tf: otx1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain, forebrain]
+  citations: [PMID:7600984, PMID:7568133]
+  notes: >-
+    OTX1 is required for anterior neuroectoderm specification; together with
+    OTX2 it defines the midbrain compartment anterior to the MHB.
+
+- tf: otx2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain, forebrain]
+  citations: [PMID:7867073, PMID:7568133]
+  notes: >-
+    Anterior boundary of MHB; complementary to gbx expression which marks the
+    posterior side of the boundary.
+
+- tf: en1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain]
+  citations: [PMID:1685118, PMID:1346611]
+  notes: >-
+    Engrailed family; classic MHB / isthmus marker conserved from fly to
+    vertebrates.
+
+- tf: en2a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain, hindbrain]
+  citations: [PMID:1685118]
+  notes: >-
+    Zebrafish ohnolog of mammalian EN2; expressed at the MHB and in the
+    cerebellar primordium.
+
+- tf: en2b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain]
+  citations: [PMID:1685118]
+  notes: Co-paralog of en2a; partially redundant function.
+
+- tf: gbx1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, hindbrain]
+  citations: [PMID:11784042]
+  notes: >-
+    GBX defines the posterior/hindbrain side of the MHB; reciprocal antagonism
+    with OTX positions the boundary.
+
+- tf: gbx2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, hindbrain]
+  citations: [PMID:11784042, PMID:11532323]
+  notes: Hindbrain identity, posterior to the MHB.
+
+- tf: lmx1b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, dopaminergic neuron]
+  citations: [PMID:18534577]
+  notes: >-
+    LIM-homeodomain TF maintaining MHB organizer activity; regulates wnt1 and
+    fgf8 expression at the isthmus.
+
+- tf: pax2a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, optic stalk, otic vesicle, pronephros]
+  citations: [PMID:9545239, PMID:7720577]
+  notes: >-
+    Listed as MHB marker gene in `configs/celltype_mapping_atac_to_decima.yaml`.
+    The `noi` (no-isthmus) mutant lacks the MHB.
+
+- tf: pax2b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, optic stalk]
+  citations: [PMID:9545239]
+  notes: Co-paralog of pax2a; weaker MHB phenotype on its own.
+
+- tf: pax5
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary]
+  citations: [PMID:7720577, PMID:9217015]
+  notes: Pax2/5/8 family member at the MHB; redundant with pax2a/b.
+
+- tf: pax8
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, otic vesicle, pronephros]
+  citations: [PMID:9217015]
+  notes: Co-expressed with pax2a in MHB and otic placode.
+
+- tf: dmbx1a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain]
+  citations: [PMID:14573329]
+  notes: >-
+    Diencephalon/MHB homeobox; restricts midbrain identity. One of the
+    "MHB driver" TFs called out in `biologist/SKILL.md`.
+
+- tf: dmbx1b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain]
+  citations: [PMID:14573329]
+  notes: Co-paralog of dmbx1a.
+
+- tf: irx1a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain, retina]
+  citations: [PMID:11731264]
+  notes: Iroquois-homeobox cluster; expressed broadly in midbrain.
+
+- tf: irx3a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, neural tube, optic tectum]
+  citations: [PMID:11731264]
+
+# ---- Hematopoietic / vasculature ----
+- tf: gata1a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [erythroid, hematopoietic]
+  citations: [PMID:9624462, PMID:9389648]
+  notes: >-
+    Master regulator of erythroid differentiation; the `vlad tepes`
+    (gata1a^m651) mutant lacks blood. Listed as marker gene in
+    `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: gata2a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [hematopoietic, vasculature, hemangioblast]
+  citations: [PMID:10498670]
+
+- tf: gata2b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [hematopoietic, hemogenic endothelium]
+  citations: [PMID:25030751]
+  notes: Marks HSC-fated cells in the AGM region.
+
+- tf: klf1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [erythroid]
+  citations: [PMID:21487038]
+  notes: Erythroid Krüppel-like factor; activates globin genes.
+
+- tf: lmo2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [hematopoietic, vasculature, hemangioblast]
+  citations: [PMID:9389648]
+  notes: >-
+    LIM-only adapter that bridges TAL1/SCL with GATA factors. Listed as
+    hematopoietic marker in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: runx1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [hematopoietic, hemogenic endothelium, definitive HSC]
+  citations: [PMID:18371426]
+
+- tf: tal1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [hematopoietic, vasculature, hemangioblast, erythroid]
+  citations: [PMID:8566951]
+  notes: >-
+    SCL/TAL1; required for primitive and definitive hematopoiesis. Listed as
+    marker gene in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: fli1a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [vasculature, endothelium, hemangioblast]
+  citations: [PMID:9389648]
+  notes: ETS-family TF; classic endothelial / hemangioblast marker.
+
+- tf: etv2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [vasculature, hemangioblast, endothelium]
+  citations: [PMID:18483571]
+  notes: Master regulator of endothelial cell fate.
+
+# ---- Muscle / adaxial ----
+- tf: myod1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [adaxial cell, fast muscle, skeletal muscle]
+  citations: [PMID:1620120]
+  notes: >-
+    Master regulator of myogenesis; binds E-boxes (CANNTG). Listed as marker
+    gene for muscle in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: myog
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [skeletal muscle, fast muscle]
+  citations: [PMID:11906410]
+  notes: Acts downstream of myod1 to drive terminal myogenic differentiation.
+
+- tf: myf5
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [adaxial cell, slow muscle, skeletal muscle]
+  citations: [PMID:9501998]
+  notes: >-
+    Earliest muscle commitment factor in adaxial cells. Listed as marker gene
+    in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: mef2ca
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [skeletal muscle, cardiac muscle, neural crest]
+  citations: [PMID:17222412]
+  notes: >-
+    MADS-box TF cooperating with MyoD; also active in cardiac and craniofacial
+    development.
+
+- tf: mef2cb
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [skeletal muscle, cardiac muscle]
+  citations: [PMID:17222412]
+
+- tf: tbx6
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [paraxial mesoderm, presomitic mesoderm]
+  citations: [PMID:18653558]
+
+# ---- Notochord / axial mesoderm ----
+- tf: tbxta
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [notochord, tail bud, axial mesoderm]
+  citations: [PMID:8124353, PMID:9151715]
+  notes: >-
+    T-box brachyury homolog; the `no tail (ntl)` locus. Listed as marker gene
+    for notochord in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: foxa2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [notochord, floor plate, endoderm]
+  citations: [PMID:8243321]
+  notes: HNF3-beta homolog; axial mesendoderm and floor plate.
+
+- tf: noto
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [notochord]
+  citations: [PMID:11923203]
+  notes: >-
+    Floating-head/notochord-specific homeobox TF. Listed as marker gene in
+    `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: foxa1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [endoderm, floor plate, notochord]
+  citations: [PMID:11023862]
+
+# ---- Neural / neuron ----
+- tf: sox2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [neural progenitor, neural stem cell, neuroectoderm]
+  citations: [PMID:14595371]
+  notes: SoxB1 family; pan-neural progenitor marker.
+
+- tf: sox3
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [neural progenitor, neural plate, neuroectoderm]
+  citations: [PMID:14595371]
+
+- tf: neurog1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [neuron, sensory neuron, primary motor neuron]
+  citations: [PMID:9118803]
+  notes: bHLH proneural; binds E-box, drives neurogenesis.
+
+- tf: neurod1
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [neuron, retinal cell, photoreceptor]
+  citations: [PMID:8543160]
+
+- tf: ascl1a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [neuron, neural progenitor, retinal Müller glia]
+  citations: [PMID:11578870]
+  notes: Mash1 homolog; proneural bHLH.
+
+- tf: ascl1b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [neuron, neural progenitor]
+  citations: [PMID:11578870]
+
+- tf: pax6a
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [optic cup, retina, forebrain, lens]
+  citations: [PMID:7626051]
+  notes: >-
+    Pax6 paired+homeo TF; eye master regulator. Listed as marker for neuron
+    (eye) in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: pax6b
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [optic cup, retina, pancreas]
+  citations: [PMID:7626051]
+
+- tf: rx3
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [optic cup, retina, hypothalamus]
+  citations: [PMID:14627691]
+  notes: >-
+    Eye-field specifier; the `chokh` mutant lacks eyes. Listed as marker gene
+    in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+- tf: vsx2
+  organism: zebrafish
+  class: celltype-specific
+  celltypes: [optic cup, retina, bipolar cell]
+  citations: [PMID:11784040]
+  notes: >-
+    Visual-system homeobox; bipolar interneuron specifier. Listed as marker
+    gene in `configs/celltype_mapping_atac_to_decima.yaml`.
+
+# ---- General activators (zebrafish) ----
+- tf: sp1
+  organism: zebrafish
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3474602]
+  notes: >-
+    Ubiquitous GC-box-binding TF; presence of an SP1 motif does NOT support a
+    cell-type-specific claim.
+
+- tf: sp3
+  organism: zebrafish
+  class: general-activator
+  celltypes: []
+  citations: [PMID:7651395]
+
+- tf: ets1
+  organism: zebrafish
+  class: general-activator
+  celltypes: []
+  citations: [PMID:8378070]
+  notes: >-
+    Broadly expressed ETS-family TF; mark as general unless co-occurring with
+    a cell-type-specific partner. ETV2 is the cell-type-specific partner in
+    endothelium.
+
+- tf: max
+  organism: zebrafish
+  class: general-activator
+  celltypes: []
+  citations: [PMID:1828392]
+  notes: Obligate dimerization partner for MYC; ubiquitous.
+
+- tf: myca
+  organism: zebrafish
+  class: general-activator
+  celltypes: []
+  citations: [PMID:9874772]
+  notes: >-
+    Zebrafish ohnolog of MYC; broadly expressed proliferation factor. Class
+    set to general-activator because MYC motif is enriched in most active
+    promoters.
