@@ -139,6 +139,17 @@ class AgenticCREAgent:
             (M6 SLURM batch, autoresearch) should pass False. The
             AMBIGUITY_TRIGGERS block stays either way so the agent can
             still clarify genuine ambiguity when needed.
+        clarify_at_start: When True (default, per D-6 in
+            docs/design/role-based-agent-refactor-DECISIONS.md), the
+            orchestrator opens the session with a single
+            ``AskUserQuestion`` call asking four questions (organism /
+            celltype + timepoint / downstream experiment / specificity
+            tolerance). Same gate semantics as ``confirm_design_plan`` —
+            in one-shot ``query()`` mode the answer is empty, so set to
+            False for non-interactive runs. When False, the orchestrator
+            falls back to documented defaults (zebrafish, transgenic
+            reporter, balanced, log_gap) and announces them in its first
+            reasoning turn.
     """
 
     def __init__(
@@ -150,6 +161,7 @@ class AgenticCREAgent:
         max_turns: int = 50,
         cli_path: Optional[str] = None,
         confirm_design_plan: bool = True,
+        clarify_at_start: bool = True,
     ):
         self.organism = organism
         self.model = model
@@ -158,6 +170,7 @@ class AgenticCREAgent:
         self.max_turns = max_turns
         self.cli_path = cli_path
         self.confirm_design_plan = confirm_design_plan
+        self.clarify_at_start = clarify_at_start
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -210,6 +223,7 @@ class AgenticCREAgent:
             system_prompt=get_orchestrator_prompt_for_sdk(
                 self.organism,
                 confirm_design_plan=self.confirm_design_plan,
+                clarify_at_start=self.clarify_at_start,
             ),
             model=self.model,
             mcp_servers=get_stdio_mcp_configs(),
@@ -310,6 +324,7 @@ class AgenticCREAgent:
         max_turns: int = 50,
         cli_path: Optional[str] = None,
         confirm_design_plan: bool = True,
+        clarify_at_start: bool = True,
     ) -> DesignResult:
         """
         Run a one-shot design workflow and return results.
@@ -331,6 +346,9 @@ class AgenticCREAgent:
             confirm_design_plan: Set False to suppress the
                 DESIGN_PLAN_CONFIRMATION gate (use for one-shot
                 ``query()`` runs where ``AskUserQuestion`` returns empty).
+            clarify_at_start: Set False to suppress the D-6
+                CLARIFICATION_AT_START 4-question gate (same one-shot
+                rationale).
 
         Returns:
             DesignResult with designed sequence, scores, and reasoning trace
@@ -343,6 +361,7 @@ class AgenticCREAgent:
             max_turns=max_turns,
             cli_path=cli_path,
             confirm_design_plan=confirm_design_plan,
+            clarify_at_start=clarify_at_start,
         )
 
         options = agent._build_options(goal)

@@ -54,6 +54,16 @@ class TestAgentConstruction:
         agent = AgenticCREAgent()
         assert agent._result.status == "pending"
 
+    def test_clarify_at_start_default_true(self):
+        """D-6: clarify_at_start defaults to True for interactive runs."""
+        agent = AgenticCREAgent()
+        assert agent.clarify_at_start is True
+
+    def test_clarify_at_start_can_be_disabled(self):
+        """D-6: clarify_at_start=False for query() / SLURM batch runs."""
+        agent = AgenticCREAgent(clarify_at_start=False)
+        assert agent.clarify_at_start is False
+
 
 class TestBuildOptions:
     """Tests for _build_options()."""
