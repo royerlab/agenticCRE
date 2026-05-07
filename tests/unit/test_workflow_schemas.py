@@ -19,6 +19,7 @@ import pytest
 from agenticcre.sdk.result import (
     BiologistReport,
     CandidateSequence,
+    MLPredictionReport,
     RECOMMENDED_PROVENANCE_KEYS,
     validate_provenance,
 )
@@ -259,3 +260,95 @@ class TestBiologistReport:
         )
         assert report.candidates[-1].source == "literature"
         assert report.candidates[-1].gene is None
+
+
+# -----------------------------------------------------------------------------
+# MLPredictionReport — round-trip with realistic 3 predictions + 5 designs
+# -----------------------------------------------------------------------------
+
+
+def _make_candidate_predictions(n: int = 3) -> list[dict]:
+    return [
+        {
+            "candidate_index": i,
+            "target_mean": 1.5 + 0.2 * i,
+            "background_mean": 0.3 + 0.05 * i,
+            "log_gap": 1.6 - 0.1 * i,
+            "top_off_targets": [
+                ("forebrain_neuron", 0.4 + 0.05 * i),
+                ("hindbrain_neuron", 0.35 + 0.04 * i),
+            ],
+        }
+        for i in range(n)
+    ]
+
+
+def _make_ism_designs() -> list[dict]:
+    """Three warm-starts + two random controls per D-13."""
+    designs = [
+        {
+            "seed_source": "candidate_warm_start",
+            "seed_index_or_id": i,
+            "final_sequence": "AC" * 100,
+            "final_score": 1.8 + 0.1 * i,
+            "trajectory_csv": f"/tmp/session/trajectory_warm_{i}.csv",
+            "n_rounds": 100,
+        }
+        for i in range(3)
+    ]
+    designs += [
+        {
+            "seed_source": "random_control",
+            "seed_index_or_id": f"random_seed_{seed}",
+            "final_sequence": "GT" * 100,
+            "final_score": 1.4 + 0.05 * j,
+            "trajectory_csv": f"/tmp/session/trajectory_random_{seed}.csv",
+            "n_rounds": 100,
+        }
+        for j, seed in enumerate([42, 73])
+    ]
+    return designs
+
+
+class TestMLPredictionReport:
+    def test_round_trip_with_3_predictions_and_5_designs(self):
+        report = MLPredictionReport(
+            model_used="daniodecima",
+            objective_function="log_gap",
+            candidate_predictions=_make_candidate_predictions(3),
+            ism_designs=_make_ism_designs(),
+            notes="Warm-starts converged faster than random controls.",
+        )
+        restored = MLPredictionReport.from_json(report.to_json())
+        assert restored.model_used == "daniodecima"
+        assert restored.objective_function == "log_gap"
+        assert len(restored.candidate_predictions) == 3
+        assert len(restored.ism_designs) == 5
+
+        # Tuples in top_off_targets become lists after JSON round-trip;
+        # the structural data must still be intact.
+        assert restored.candidate_predictions[0]["top_off_targets"][0] == [
+            "forebrain_neuron",
+            0.4,
+        ]
+        # 3 warm-starts + 2 random controls (D-13).
+        n_warm = sum(
+            1
+            for d in restored.ism_designs
+            if d["seed_source"] == "candidate_warm_start"
+        )
+        n_random = sum(
+            1 for d in restored.ism_designs if d["seed_source"] == "random_control"
+        )
+        assert n_warm == 3
+        assert n_random == 2
+
+    def test_empty_report_round_trips(self):
+        report = MLPredictionReport(
+            model_used="decima",
+            objective_function="similarity_weighted",
+        )
+        restored = MLPredictionReport.from_json(report.to_json())
+        assert restored.candidate_predictions == []
+        assert restored.ism_designs == []
+        assert restored.notes == ""

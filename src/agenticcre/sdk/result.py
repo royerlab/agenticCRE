@@ -917,3 +917,121 @@ class BiologistReport:
     def from_json(cls, s: str) -> "BiologistReport":
         """Inverse of ``to_json``."""
         return cls.from_dict(json.loads(s))
+
+
+@dataclass
+class MLPredictionReport:
+    """
+    Output of the AI/ML scientist sub-agent (D-13).
+
+    Persisted to ``${SESSION_DIR}/ml_prediction_report.json``.
+
+    Two parts:
+      1. ``candidate_predictions`` — forward-inference scores for each
+         endogenous candidate the biologist proposed (used to pick the
+         top 3–5 for warm-start ISM).
+      2. ``ism_designs`` — the actual ISM-optimized sequences. Per D-13,
+         this is typically 3–5 candidate warm-starts plus 2 random-seed
+         controls. Each entry records ``seed_source``,
+         ``seed_index_or_id``, ``final_sequence``, ``final_score``, and
+         the path to the trajectory CSV (kept on disk so the
+         comp-biologist can analyze the optimization dynamics).
+
+    Args:
+        model_used: The model identifier — e.g. ``"decima"``,
+            ``"daniodecima"``, ``"grelu-borzoi"``,
+            ``"grelu-mpra-gosai"``. Free text so future models slot in
+            without schema changes.
+        objective_function: Optimization objective name (e.g.
+            ``"log_gap"``, ``"similarity_weighted"``). See
+            ``optimize_sequence`` for the canonical list.
+        candidate_predictions: Per-candidate forward-inference results.
+            Each entry has shape::
+
+                {
+                    "candidate_index": int,        # index into BiologistReport.candidates
+                    "target_mean": float,
+                    "background_mean": float,
+                    "log_gap": float,
+                    "top_off_targets": List[Tuple[str, float]],
+                }
+
+        ism_designs: Per-design ISM results. Each entry has shape::
+
+                {
+                    "seed_source": "candidate_warm_start" | "random_control",
+                    "seed_index_or_id": int | str,
+                    "final_sequence": str,
+                    "final_score": float,
+                    "trajectory_csv": str,         # path
+                    "n_rounds": int,
+                }
+
+        notes: Free-form caveats (e.g. ``"Two random seeds matched
+            the best warm-start; consider the warm-start basin not
+            unique to canonical TFs."``).
+
+    Schemas of the inner dicts are intentionally documented (not
+    enforced) so this report stays forward-compatible with new ISM
+    metrics without bumping the schema version.
+    """
+
+    model_used: str
+    objective_function: str
+    candidate_predictions: List[Dict[str, Any]] = field(default_factory=list)
+    ism_designs: List[Dict[str, Any]] = field(default_factory=list)
+    notes: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "model_used": self.model_used,
+            "objective_function": self.objective_function,
+            "candidate_predictions": [
+                _normalize_for_json(p) for p in self.candidate_predictions
+            ],
+            "ism_designs": [_normalize_for_json(d) for d in self.ism_designs],
+            "notes": self.notes,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "MLPredictionReport":
+        """Reconstruct an MLPredictionReport from a dict produced by to_dict."""
+        return cls(
+            model_used=data["model_used"],
+            objective_function=data["objective_function"],
+            candidate_predictions=[
+                dict(p) for p in data.get("candidate_predictions", [])
+            ],
+            ism_designs=[dict(d) for d in data.get("ism_designs", [])],
+            notes=data.get("notes", ""),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "MLPredictionReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
+
+
+def _normalize_for_json(value: Any) -> Any:
+    """
+    Recursively coerce common non-JSON-native types to JSON-friendly forms.
+
+    Handles tuples (→ lists), Path objects (→ str), enums (→ value), and
+    nested dicts/lists. Used by ``MLPredictionReport.to_dict`` and
+    ``InterpretationReport.to_dict`` to flatten arbitrary tool outputs
+    (FIMO matches, off-target lists, etc.) before JSON serialization.
+    """
+    if isinstance(value, dict):
+        return {k: _normalize_for_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalize_for_json(v) for v in value]
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, Enum):
+        return value.value
+    return value
