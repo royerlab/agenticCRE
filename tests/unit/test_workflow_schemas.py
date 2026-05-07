@@ -489,3 +489,146 @@ class TestMasterReport:
         )
         restored = MasterReport.from_json(report.to_json())
         assert restored.master_report_schema_version == "1.5"
+
+
+# -----------------------------------------------------------------------------
+# Cross-schema integration — full MasterReport with all three sub-reports
+# -----------------------------------------------------------------------------
+
+
+class TestCrossSchemaIntegration:
+    def test_full_master_report_round_trip(self):
+        # Build a complete master report with one of each sub-report.
+        biologist = BiologistReport(
+            organism="zebrafish",
+            celltype="midbrain hindbrain boundary",
+            timepoint="16hpf",
+            de_genes=["pax2a", "en2a", "fgf8a", "otx2", "gbx2"],
+            atac_available=True,
+            candidates=_make_biologist_candidates(12),
+            notes="ATAC available; all candidates peak-derived.",
+        )
+        # Use list-of-lists (not tuples) for top_off_targets so dataclass
+        # equality survives the JSON round-trip in the cross-schema test.
+        # The standalone MLPredictionReport test already covers the
+        # tuple → list coercion path.
+        candidate_predictions = [
+            {
+                "candidate_index": i,
+                "target_mean": 1.5 + 0.2 * i,
+                "background_mean": 0.3 + 0.05 * i,
+                "log_gap": 1.6 - 0.1 * i,
+                "top_off_targets": [
+                    ["forebrain_neuron", 0.4 + 0.05 * i],
+                    ["hindbrain_neuron", 0.35 + 0.04 * i],
+                ],
+            }
+            for i in range(3)
+        ]
+        ml = MLPredictionReport(
+            model_used="daniodecima",
+            objective_function="log_gap",
+            candidate_predictions=candidate_predictions,
+            ism_designs=_make_ism_designs(),
+            notes="Top warm-start (idx=0) reached log_gap=1.9.",
+        )
+        interpretation = InterpretationReport(
+            per_sequence=[
+                _make_per_sequence_entry("design_001"),
+                _make_per_sequence_entry("design_002"),
+            ],
+            naturalness_per_sequence={
+                "design_001": 0.82,
+                "design_002": 0.91,
+            },
+            has_blocking_issues=False,
+            notes="Both designs pass QC.",
+        )
+        master = MasterReport(
+            user_goal="Design an MHB enhancer at 16hpf",
+            clarifications={
+                "organism": "zebrafish",
+                "celltype": "MHB",
+                "timepoint": "16hpf",
+                "locus": "pIGLET14a",
+            },
+            biologist=biologist,
+            ml=ml,
+            interpretation=interpretation,
+            summary_markdown=(
+                "## Summary\n2 final designs, both passing QC."
+            ),
+            audit_json={"n_tool_calls": 42, "wallclock_s": 1234.5},
+        )
+
+        # Round-trip end-to-end.
+        restored = MasterReport.from_json(master.to_json())
+
+        # Top-level fields.
+        assert restored.user_goal == master.user_goal
+        assert (
+            restored.master_report_schema_version
+            == master.master_report_schema_version
+        )
+        assert restored.audit_json["n_tool_calls"] == 42
+
+        # Nested types reconstruct as the right classes.
+        assert isinstance(restored.biologist, BiologistReport)
+        assert isinstance(restored.ml, MLPredictionReport)
+        assert isinstance(restored.interpretation, InterpretationReport)
+
+        # Equality (revise_history default of [] is the same on both).
+        assert restored == master
+
+        # And nested CandidateSequence reconstructs as the typed class.
+        assert all(
+            isinstance(c, CandidateSequence)
+            for c in restored.biologist.candidates
+        )
+
+    def test_master_report_with_revise_loop_full_round_trip(self):
+        # Simulate a session that hit blocking issues twice.
+        biologist = BiologistReport(
+            organism="zebrafish",
+            celltype="MHB",
+            timepoint="16hpf",
+            de_genes=["pax2a"],
+            atac_available=True,
+            candidates=_make_biologist_candidates(11),
+        )
+        interpretation = InterpretationReport(
+            per_sequence=[_make_per_sequence_entry("design_001")],
+            naturalness_per_sequence={"design_001": 0.71},
+            has_blocking_issues=True,
+            blocking_issues=[
+                {
+                    "type": "off_target",
+                    "sequence_id": "design_001",
+                    "description": "Forebrain off-target > 50% of target.",
+                    "severity": "HIGH",
+                },
+            ],
+        )
+        master = MasterReport(
+            user_goal="Design an MHB enhancer at 16hpf",
+            biologist=biologist,
+            ml=MLPredictionReport(
+                model_used="daniodecima",
+                objective_function="log_gap",
+            ),
+            interpretation=interpretation,
+            revise_history=[
+                {
+                    "round": 1,
+                    "trigger_issues": ["off_target"],
+                    "delta_summary": (
+                        "Added forebrain_neuron to background; rerun ISM."
+                    ),
+                },
+            ],
+        )
+        restored = MasterReport.from_json(master.to_json())
+        assert restored == master
+        assert restored.interpretation.has_blocking_issues is True
+        assert len(restored.revise_history) == 1
+        assert restored.revise_history[0]["round"] == 1
