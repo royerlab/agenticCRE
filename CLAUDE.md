@@ -14,22 +14,24 @@ AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using C
 ```
 src/agenticcre/
 ├── agent.py               # AgenticCREAgent - primary entry point (SDK-native)
-├── sdk_agents.py          # SDK AgentDefinition specialists (design/analysis/validation)
+├── sdk_agents.py          # SDK AgentDefinition role-based agents
+│                          # (biologist / ai-ml-scientist / comp-biologist + retired aliases)
 ├── hooks.py               # ReasoningCaptureHooks, FileLoggingHooks
 ├── mcp/                   # MCP server wrappers for all tools
-│   ├── prediction_server.py   # 5 tools: decima/coda predict + lookups
-│   ├── optimization_server.py # 12 tools: all optimizers (SLURM-routed)
-│   ├── analysis_server.py     # 12 tools: motif/polygraph/tfmodisco
-│   └── discovery_server.py    # 12 tools: atlas/atac/de/promoter
+│   ├── prediction_server.py   # 8 tools: 3 Decima + 2 gReLU + 3 D-1 dispatchers
+│   ├── optimization_server.py # 13 tools: all optimizers + optimize_sequence dispatcher
+│   ├── analysis_server.py     # 13 tools: motif/polygraph/tfmodisco/qc
+│   └── discovery_server.py    # 13 tools: atlas/atac/de/promoter/census
 ├── sdk/
 │   ├── client.py          # AgenticCREClient (legacy, still functional)
-│   ├── result.py          # DesignResult, ReasoningStep, ReasoningTrace
-│   ├── prompts.py         # System prompts, decision trees, guardrails
+│   ├── result.py          # DesignResult + role-based workflow schemas (PR-B)
+│   ├── prompts.py         # CLARIFICATION_AT_START, EXPERIMENT_OBJECTIVE_TABLE, ...
 │   ├── agent_definitions.py  # Legacy agent configs
 │   ├── execution.py       # SLURM execution routing
 │   └── tools/             # Tool implementations (unchanged)
-├── _retired/              # Superseded infrastructure (reference only)
-└── skills/                # Claude Code skills (slash commands)
+├── _retired/              # Retired task-typed specialists (D-3, reference only)
+│   └── specialists.py     # Old design/analysis/validation factories
+└── skills/                # Claude Code skills (slash commands; PR-D)
 ```
 
 ## Environment Setup
@@ -170,6 +172,56 @@ See `tests/README.md` for full documentation.
 ---
 
 ## Current Focus (Mar 2026)
+
+### Recently Completed: Role-Based Agent Refactor — PR-C (May 2026)
+
+PR-C lands the largest piece of the role-based agent refactor specified
+in `docs/design/role-based-agent-refactor-DECISIONS.md`. The legacy
+`{design,analysis,validation}-specialist` taxonomy is retired; the new
+agents are role-typed (matching real wet-lab workflow):
+
+| Old (retired)            | New (active 2026-05-07)              | Scope                          |
+|--------------------------|--------------------------------------|--------------------------------|
+| `design-specialist`      | `ai-ml-scientist-agent` (code-only)* | Prediction + optimization      |
+| `analysis-specialist`    | `comp-biologist-agent`               | Motif + interpretation + OOD   |
+| `validation-specialist`  | `comp-biologist-agent` (folded in)   | QC merged into comp-biologist  |
+| _(no equivalent)_        | `biologist-agent` (new)              | Discovery + read-only predict  |
+
+*`ai-ml-scientist-agent` is a CODE-INTERNAL identifier only. Manuscript
+artifacts use "ML coordinator" / "computational designer" per §3 of
+the DECISIONS doc.
+
+**Decisions enforced:** D-1, D-3, D-6.
+
+**Tool dispatchers (D-1):** Three new model-agnostic dispatchers in the
+prediction server (`predict_activity`, `filter_celltypes`,
+`list_celltypes`) and one in the optimization server
+(`optimize_sequence`). Pick the underlying oracle via the `model=`
+kwarg (`decima`, `daniodecima`, `grelu-borzoi`, `grelu-catlas`,
+`grelu-mpra-gosai`). Native `decima_*` tools stay registered under one-
+release deprecation aliases that emit `DeprecationWarning`. `grelu_*`
+names are exempt from rename — gReLU is a *family* of models, the
+native names already carry model selection. CODA aliases are NOT added
+(coda_tools.py already deprecated since 2026-04-23).
+
+**Clarification gate (D-6):** New `clarify_at_start: bool = True`
+parameter on `AgenticCREAgent.__init__` and `AgenticCREAgent.run()`.
+When True, the orchestrator opens the session with a single
+`AskUserQuestion` call asking four questions: organism, celltype +
+timepoint, downstream experiment, specificity tolerance. The
+experiment -> objective decision table is the single source of truth
+in `EXPERIMENT_OBJECTIVE_TABLE`. M6 batch wires `M6_CLARIFY=0` env var
++ `--no-clarify` CLI flag (mirrors PR #109's `M6_CONFIRM` /
+`--no-confirm` pattern).
+
+**Retired specialists preserved at** `src/agenticcre/_retired/specialists.py`
+for reference and legacy callers (per NIT-1: prompts AND tool constants
+land together).
+
+**What this unblocks:**
+- PR-D (Skills tree wiring under `src/agenticcre/skills/`)
+- PR-E.2 (comp-biologist-only MCP tools: `fimo_scan`, `classify_tfs`)
+- PR-F (master report assembly + revise loop, D-4)
 
 ### Recently Completed: Pareto-Master MHB Pipeline (May 2026)
 
