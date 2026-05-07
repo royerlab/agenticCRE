@@ -806,3 +806,332 @@
   celltypes: [K562, hematopoietic, definitive HSC]
   citations: [PMID:8294471]
   notes: AML1; required for definitive hematopoiesis.
+
+# ============================================================================
+# MOUSE (Mus musculus) — top 50
+# ============================================================================
+# Coverage emphasis: mouse-specific cell types (ES cells, MEFs, BMDMs,
+# neural progenitors), well-characterized mouse-knockout cardiac /
+# hematopoietic / muscle / neural TFs. Mouse coverage is intentionally
+# shallowest of the three organisms — the paper focuses on zebrafish.
+
+# ---- Hematopoietic / blood (mouse knockout literature) ----
+- tf: Gata1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [erythroid, megakaryocyte, hematopoietic]
+  citations: [PMID:1944575, PMID:8058316]
+  notes: Mouse knockout is embryonic lethal due to anemia.
+
+- tf: Gata2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hematopoietic, hemogenic endothelium]
+  citations: [PMID:8090735]
+
+- tf: Klf1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [erythroid]
+  citations: [PMID:7565122]
+
+- tf: Tal1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hematopoietic, hemangioblast, erythroid]
+  citations: [PMID:7973664]
+
+- tf: Lmo2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hematopoietic, hemangioblast]
+  citations: [PMID:7491518]
+
+- tf: Spi1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [myeloid, macrophage, B cell, BMDM]
+  citations: [PMID:2461395]
+  notes: PU.1; the mouse Spi1 KO is the canonical myeloid-loss model.
+
+- tf: Cebpa
+  organism: mouse
+  class: celltype-specific
+  celltypes: [myeloid, macrophage, BMDM, hepatocyte, adipocyte]
+  citations: [PMID:8662825]
+
+- tf: Runx1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hematopoietic, definitive HSC, hemogenic endothelium]
+  citations: [PMID:8294471]
+
+# ---- Cardiac (mouse cardiac TFs are deeply characterized) ----
+- tf: Nkx2-5
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cardiomyocyte, cardiac progenitor]
+  citations: [PMID:7748520]
+
+- tf: Gata4
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cardiomyocyte, cardiac progenitor, endoderm]
+  citations: [PMID:8395474]
+
+- tf: Mef2c
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cardiomyocyte, skeletal muscle, neuron]
+  citations: [PMID:8483502]
+
+- tf: Tbx5
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cardiomyocyte, forelimb]
+  citations: [PMID:9354794]
+
+- tf: Hand1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cardiomyocyte, cardiac progenitor, trophoblast]
+  citations: [PMID:9491886]
+
+- tf: Hand2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cardiomyocyte, cardiac progenitor, branchial arch, sympathetic neuron]
+  citations: [PMID:9491886]
+
+# ---- Skeletal muscle / myogenesis ----
+- tf: Myod1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [skeletal muscle, myoblast]
+  citations: [PMID:3690668]
+
+- tf: Myf5
+  organism: mouse
+  class: celltype-specific
+  celltypes: [skeletal muscle, myoblast]
+  citations: [PMID:1313800]
+
+- tf: Myog
+  organism: mouse
+  class: celltype-specific
+  celltypes: [skeletal muscle, myoblast]
+  citations: [PMID:2548856]
+
+- tf: Mrf4
+  organism: mouse
+  class: celltype-specific
+  celltypes: [skeletal muscle]
+  citations: [PMID:2173144]
+  notes: Also known as Myf6.
+
+# ---- Neural / brain development ----
+- tf: Pax6
+  organism: mouse
+  class: celltype-specific
+  celltypes: [retina, lens, forebrain, pancreas, neural progenitor]
+  citations: [PMID:1671265]
+
+- tf: Sox2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [embryonic stem cell, neural progenitor, neural stem cell]
+  citations: [PMID:14595371]
+
+- tf: Tbr1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cortical neuron, glutamatergic neuron]
+  citations: [PMID:11756522]
+
+- tf: Eomes
+  organism: mouse
+  class: celltype-specific
+  celltypes: [intermediate progenitor, cortical neuron, trophoblast, mesoderm]
+  citations: [PMID:12842917]
+  notes: Tbr2; intermediate progenitors during corticogenesis.
+
+- tf: Neurog2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [cortical neuron, neural progenitor]
+  citations: [PMID:9892745]
+
+- tf: Neurod1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [neuron, retinal cell, pancreatic beta cell]
+  citations: [PMID:7744248]
+
+- tf: Ascl1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [neural progenitor, neuron, neuroendocrine]
+  citations: [PMID:8395271]
+
+- tf: Foxg1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [forebrain, telencephalon]
+  citations: [PMID:1340474]
+
+- tf: Otx1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [midbrain, forebrain, midbrain hindbrain boundary]
+  citations: [PMID:7600984]
+
+- tf: Otx2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [midbrain, forebrain, midbrain hindbrain boundary, retina]
+  citations: [PMID:7867073]
+
+- tf: En1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, midbrain, dopaminergic neuron]
+  citations: [PMID:1346611]
+
+- tf: Lmx1b
+  organism: mouse
+  class: celltype-specific
+  celltypes: [midbrain hindbrain boundary, dopaminergic neuron, kidney]
+  citations: [PMID:18534577]
+
+# ---- Hepatocyte / endoderm ----
+- tf: Hnf4a
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hepatocyte, intestine]
+  citations: [PMID:8276227]
+
+- tf: Foxa2
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hepatocyte, endoderm, floor plate, notochord]
+  citations: [PMID:8662825]
+
+- tf: Hnf1a
+  organism: mouse
+  class: celltype-specific
+  celltypes: [hepatocyte, pancreas]
+  citations: [PMID:8557952]
+
+# ---- Pluripotency (well-developed in mouse ES cell biology) ----
+- tf: Pou5f1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [embryonic stem cell, induced pluripotent stem cell]
+  citations: [PMID:9814708]
+  notes: Oct4. Mouse Pou5f1 KO is the founding pluripotency-loss model.
+
+- tf: Nanog
+  organism: mouse
+  class: celltype-specific
+  celltypes: [embryonic stem cell, induced pluripotent stem cell]
+  citations: [PMID:12787505]
+
+- tf: Klf4
+  organism: mouse
+  class: celltype-specific
+  celltypes: [embryonic stem cell, induced pluripotent stem cell, gut epithelium]
+  citations: [PMID:9809553]
+  notes: One of the four Yamanaka iPSC factors.
+
+- tf: Esrrb
+  organism: mouse
+  class: celltype-specific
+  celltypes: [embryonic stem cell, trophoblast]
+  citations: [PMID:18555785]
+
+# ---- Notochord / axial mesoderm (for cross-organism alignment) ----
+- tf: T
+  organism: mouse
+  class: celltype-specific
+  celltypes: [notochord, primitive streak, axial mesoderm]
+  citations: [PMID:9151715]
+  notes: >-
+    Brachyury (Mus musculus T locus). Ortholog of zebrafish tbxta. Mouse T
+    KO lacks notochord posterior to the forelimb.
+
+- tf: Foxa1
+  organism: mouse
+  class: celltype-specific
+  celltypes: [endoderm, hepatocyte, prostate]
+  citations: [PMID:11023862]
+
+- tf: Noto
+  organism: mouse
+  class: celltype-specific
+  celltypes: [notochord]
+  citations: [PMID:11923203]
+
+# ---- General activators / repressors (mouse) ----
+- tf: Sp1
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3474602]
+  notes: Ubiquitous; presence does NOT support celltype-specific claim.
+
+- tf: Sp3
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:7651395]
+
+- tf: Myc
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:6296779]
+
+- tf: Max
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:1828392]
+
+- tf: Creb1
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:2832763]
+
+- tf: Jun
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3120190]
+
+- tf: Fos
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:3120190]
+
+- tf: Rest
+  organism: mouse
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:7697725]
+  notes: NRSF; represses neural genes in non-neural tissues.
+
+- tf: Trp53
+  organism: mouse
+  class: general-repressor
+  celltypes: []
+  citations: [PMID:1614537]
+  notes: Mouse p53 ortholog; stress-activated, broadly expressed.
+
+- tf: E2f1
+  organism: mouse
+  class: general-activator
+  celltypes: []
+  citations: [PMID:1922050]
+  notes: Cell-cycle G1/S; broadly expressed in proliferating cells.
