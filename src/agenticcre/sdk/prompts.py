@@ -226,6 +226,114 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 
 
 # =============================================================================
+# EXPERIMENT -> OBJECTIVE DECISION TABLE (single source of truth, MINOR-3)
+# =============================================================================
+#
+# Used by both CLARIFICATION_AT_START (the 4-question gate at session
+# start, D-6) and REGULATORY_DESIGN_KNOWLEDGE (M1-domain). Edit here and
+# both surfaces stay in sync.
+
+EXPERIMENT_OBJECTIVE_TABLE = """
+| Downstream experiment       | Recommended objective                       | Rationale                                                        |
+|-----------------------------|---------------------------------------------|------------------------------------------------------------------|
+| in situ HCR                 | log_gap                                     | Specificity vs background dominates signal-to-noise              |
+| transgenic reporter (Tol2)  | log_gap                                     | Lightsheet imaging — same SNR concern (MHB-benchmark.md)         |
+| transgenic reporter (pIGLET)| log_gap                                     | Cross-locus comparison; pIGLET14a / pIGLET24b safe-harbor sites  |
+| MPRA                        | similarity_weighted (or log_gap)            | MPRA cell types overlap; weight off-targets by similarity        |
+| lightsheet imaging          | log_gap                                     | Empirically best on MHB benchmark (4/24 off-targets > 50% target)|
+| other / unspecified         | log_gap (default; flag for confirmation)    | Safe default; ask the user if stakes are high                    |
+"""
+
+
+# =============================================================================
+# CLARIFICATION AT START (D-6 — 4-question gate at session start)
+# =============================================================================
+#
+# Per docs/design/role-based-agent-refactor-DECISIONS.md D-6, the
+# orchestrator opens every session by asking the user four questions in
+# a single batched AskUserQuestion call. Each question maps directly to
+# a downstream choice:
+#
+#   1. Organism            -> model selection, atlas, ATAC source
+#   2. Celltype + timepoint-> biologist's atlas query target
+#   3. Downstream experiment-> objective function selection (table above)
+#   4. Specificity tolerance-> optimization stopping criterion
+#
+# This block is gated by ``clarify_at_start`` on
+# ``AgenticCREAgent.__init__``. When False (e.g. M6 SLURM batch where
+# AskUserQuestion would return empty), the orchestrator falls back to
+# documented defaults and announces the fallback in its first reasoning
+# turn for audit transparency.
+
+CLARIFICATION_AT_START = """
+## Clarification gate (4 questions, asked once at session start)
+
+Before any other reasoning or tool calls, you MUST issue ONE
+``AskUserQuestion`` call with all four questions below batched together.
+The four answers drive every downstream choice (model selection,
+objective function, optimization stopping criterion). Do not begin
+biologist or ML scientist sub-agent delegation until the answers are
+in hand.
+
+### The four questions
+
+1. **Organism** — choose one of:
+   - zebrafish
+   - human
+   - mouse
+
+   *Drives:* model selection (Decima vs gReLU), atlas source, ATAC
+   reference, insertion-site catalog.
+
+2. **Target celltype + timepoint** — free text.
+
+   *Drives:* biologist sub-agent's atlas query, the candidate set
+   anchored to endogenous loci.
+
+3. **Downstream experiment** — choose one of:
+   - in situ HCR
+   - transgenic reporter (Tol2 / pIGLET)
+   - MPRA
+   - lightsheet imaging
+   - other
+
+   *Drives:* objective function selection per the table below.
+
+4. **Specificity tolerance** — choose one of:
+   - strict (off-targets must be < 25% of target)
+   - balanced (off-targets must be < 50% of target)
+   - permissive (off-targets must be < 75% of target)
+
+   *Drives:* optimization stopping criterion and downstream QC
+   gating.
+
+### Experiment -> objective decision table
+""" + EXPERIMENT_OBJECTIVE_TABLE + """
+### After the answers come back
+
+Echo the four answers explicitly in your first reasoning turn (so the
+choice is captured in the audit log) before delegating to the biologist
+sub-agent. Example: "User chose: organism=zebrafish, celltype=MHB at
+16hpf, experiment=transgenic reporter, tolerance=strict. Per the
+decision table I'll use objective=log_gap with stopping criterion <25%."
+
+### Defaults when the gate is disabled
+
+When ``clarify_at_start=False`` (one-shot ``query()`` mode, M6 SLURM
+batch, autoresearch loops), do NOT call ``AskUserQuestion``. Apply
+these defaults and announce them in your first reasoning turn:
+
+- organism = zebrafish
+- celltype + timepoint = parse from the user's prompt; if not parseable,
+  state explicitly that the request is under-specified and proceed with
+  the most defensible interpretation.
+- experiment = transgenic reporter (Tol2 / pIGLET)
+- tolerance = balanced
+- objective = log_gap (per the table above)
+"""
+
+
+# =============================================================================
 # DESIGN PLAN CONFIRMATION (Phase B of confirmation flow)
 # =============================================================================
 
