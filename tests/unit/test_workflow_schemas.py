@@ -17,6 +17,7 @@ import warnings
 import pytest
 
 from agenticcre.sdk.result import (
+    BiologistReport,
     CandidateSequence,
     RECOMMENDED_PROVENANCE_KEYS,
     validate_provenance,
@@ -141,3 +142,120 @@ class TestProvenanceValidator:
         warnings_list = validate_provenance("not-a-dict")  # type: ignore[arg-type]
         assert len(warnings_list) == 1
         assert "must be a dict" in warnings_list[0]
+
+
+# -----------------------------------------------------------------------------
+# BiologistReport — round-trip + count warning + endogenous-only enforcement
+# -----------------------------------------------------------------------------
+
+
+class TestBiologistReport:
+    def test_round_trip_with_12_candidates(self):
+        report = BiologistReport(
+            organism="zebrafish",
+            celltype="midbrain hindbrain boundary",
+            timepoint="16hpf",
+            de_genes=["pax2a", "en2a", "fgf8a", "otx2", "gbx2"],
+            atac_available=True,
+            candidates=_make_biologist_candidates(12),
+            notes="ATAC was available so all candidates are peak-derived.",
+        )
+        restored = BiologistReport.from_json(report.to_json())
+        assert restored == report
+        assert restored.candidates[0].provenance["rank_score"] == pytest.approx(
+            0.97
+        )
+
+    def test_too_few_candidates_warns(self):
+        with pytest.warns(RuntimeWarning, match="produced 5 candidates"):
+            BiologistReport(
+                organism="zebrafish",
+                celltype="MHB",
+                timepoint="16hpf",
+                de_genes=["pax2a"],
+                atac_available=True,
+                candidates=_make_biologist_candidates(5),
+            )
+
+    def test_too_many_candidates_warns(self):
+        with pytest.warns(RuntimeWarning, match="produced 25 candidates"):
+            BiologistReport(
+                organism="zebrafish",
+                celltype="MHB",
+                timepoint="16hpf",
+                de_genes=["pax2a"],
+                atac_available=True,
+                candidates=_make_biologist_candidates(25),
+            )
+
+    def test_in_range_candidates_no_warning(self):
+        # 12 is within [10, 20]; no RuntimeWarning should fire.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            report = BiologistReport(
+                organism="zebrafish",
+                celltype="MHB",
+                timepoint="16hpf",
+                de_genes=["pax2a"],
+                atac_available=True,
+                candidates=_make_biologist_candidates(12),
+            )
+        assert len(report.candidates) == 12
+
+    def test_atac_peak_candidate_without_gene_raises(self):
+        # D-14: source != "literature" requires a non-empty gene.
+        bad_candidate = CandidateSequence(
+            sequence="A" * 1000,
+            source="atac_peak",
+            gene=None,
+            coords="chr1:1-1000",
+            provenance={},
+        )
+        with pytest.raises(ValueError, match="anchor gene"):
+            BiologistReport(
+                organism="zebrafish",
+                celltype="MHB",
+                timepoint="16hpf",
+                de_genes=["pax2a"],
+                atac_available=True,
+                candidates=_make_biologist_candidates(11) + [bad_candidate],
+            )
+
+    def test_tss_proximal_candidate_without_gene_raises(self):
+        bad_candidate = CandidateSequence(
+            sequence="A" * 1000,
+            source="tss_proximal",
+            gene="",  # empty string also forbidden
+            coords=None,
+            provenance={},
+        )
+        with pytest.raises(ValueError, match="anchor gene"):
+            BiologistReport(
+                organism="zebrafish",
+                celltype="MHB",
+                timepoint="16hpf",
+                de_genes=["pax2a"],
+                atac_available=False,
+                candidates=_make_biologist_candidates(11) + [bad_candidate],
+            )
+
+    def test_literature_candidate_with_no_gene_is_allowed(self):
+        # D-14 exception: literature-only candidates may have gene=None.
+        lit_candidate = CandidateSequence(
+            sequence="ACGT" * 250,
+            source="literature",
+            gene=None,
+            coords=None,
+            provenance={"atlas": "manual", "literature_citations": ["PMID:1"]},
+        )
+        candidates = _make_biologist_candidates(11) + [lit_candidate]
+        report = BiologistReport(
+            organism="zebrafish",
+            celltype="MHB",
+            timepoint="16hpf",
+            de_genes=["pax2a"],
+            atac_available=True,
+            candidates=candidates,
+        )
+        assert report.candidates[-1].source == "literature"
+        assert report.candidates[-1].gene is None

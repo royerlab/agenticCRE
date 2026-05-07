@@ -810,3 +810,110 @@ class CandidateSequence:
     def from_json(cls, s: str) -> "CandidateSequence":
         """Inverse of ``to_json``."""
         return cls.from_dict(json.loads(s))
+
+
+@dataclass
+class BiologistReport:
+    """
+    Output of the biologist sub-agent (D-8 to D-14).
+
+    Persisted to ``${SESSION_DIR}/biologist_report.json`` per D-5 and read
+    by the orchestrator via the ``Read`` tool. Hands an endogenous-anchored
+    candidate set to the AI/ML scientist agent for forward inference + ISM.
+
+    Args:
+        organism: One of ``"zebrafish"``, ``"human"``, ``"mouse"``.
+        celltype: Target cell type (free text — biologist may resolve
+            ambiguity via the orchestrator's ``AskUserQuestion`` rather
+            than guessing).
+        timepoint: Developmental timepoint (e.g. ``"16hpf"``,
+            ``"E10.5"``).
+        de_genes: Anchor gene names from the differential expression
+            analysis (typically the top 20–30 marker genes).
+        atac_available: Whether ATAC-seq data was available for this
+            cell type / timepoint. Drives candidate ``source`` mix.
+        candidates: 10–20 endogenous candidates (D-8). A
+            ``RuntimeWarning`` is emitted at construction time if the
+            count falls outside ``[10, 20]`` so reviewers see the gap.
+        notes: Free-form caveats (e.g. ``"ATAC was missing for this
+            timepoint, falling back to TSS-proximal"``).
+
+    Validation (in ``__post_init__``, per D-14):
+        - Every candidate with ``source != "literature"`` MUST have a
+          non-empty ``gene``. Random-seed candidates do NOT belong here
+          — those are the ML scientist's domain. Violations raise
+          ``ValueError``.
+        - Candidate count outside ``[10, 20]`` emits ``RuntimeWarning``.
+    """
+
+    organism: str
+    celltype: str
+    timepoint: str
+    de_genes: List[str]
+    atac_available: bool
+    candidates: List[CandidateSequence]
+    notes: str = ""
+
+    def __post_init__(self) -> None:
+        # D-14: every non-literature candidate must be anchored to a gene.
+        for i, cand in enumerate(self.candidates):
+            if cand.source != "literature":
+                if cand.gene is None or cand.gene == "":
+                    raise ValueError(
+                        f"BiologistReport.candidates[{i}] has source="
+                        f"{cand.source!r} but no anchor gene. Per D-14, "
+                        "endogenous-anchored candidates must specify "
+                        "`gene`. Random-seed candidates belong in "
+                        "MLPredictionReport.ism_designs, not here."
+                    )
+
+        # D-8: target 10–20 candidates; warn (don't raise) when out of range.
+        n = len(self.candidates)
+        if n < 10 or n > 20:
+            warnings.warn(
+                f"BiologistReport produced {n} candidates; D-8 targets "
+                "10–20. Consider revisiting the candidate set.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "organism": self.organism,
+            "celltype": self.celltype,
+            "timepoint": self.timepoint,
+            "de_genes": list(self.de_genes),
+            "atac_available": self.atac_available,
+            "candidates": [c.to_dict() for c in self.candidates],
+            "notes": self.notes,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "BiologistReport":
+        """Reconstruct a BiologistReport from a dict produced by to_dict."""
+        candidates = [
+            CandidateSequence.from_dict(c) for c in data.get("candidates", [])
+        ]
+        # Suppress the candidate-count warning during round-trip
+        # reconstruction — it has already been emitted on the original.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return cls(
+                organism=data["organism"],
+                celltype=data["celltype"],
+                timepoint=data["timepoint"],
+                de_genes=list(data.get("de_genes", [])),
+                atac_available=bool(data["atac_available"]),
+                candidates=candidates,
+                notes=data.get("notes", ""),
+            )
+
+    @classmethod
+    def from_json(cls, s: str) -> "BiologistReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
