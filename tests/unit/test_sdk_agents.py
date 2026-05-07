@@ -131,11 +131,12 @@ class TestValidationSpecialist:
 class TestOrchestratorPrompt:
     """Tests for the orchestrator system prompt."""
 
-    def test_contains_specialist_descriptions(self):
+    def test_contains_role_based_agent_descriptions(self):
+        """Per D-3, orchestrator describes the role-based agents."""
         prompt = get_orchestrator_prompt_for_sdk("zebrafish")
-        assert "design-specialist" in prompt
-        assert "analysis-specialist" in prompt
-        assert "validation-specialist" in prompt
+        assert "biologist-agent" in prompt
+        assert "ai-ml-scientist-agent" in prompt
+        assert "comp-biologist-agent" in prompt
 
     def test_contains_ask_user_instruction(self):
         prompt = get_orchestrator_prompt_for_sdk("zebrafish")
@@ -189,6 +190,25 @@ class TestOrchestratorPrompt:
         # AMBIGUITY_TRIGGERS stays — agent can still clarify when needed.
         assert "When to Ask for Clarification" in prompt
         assert "AskUserQuestion" in prompt  # still mentioned for clarification
+
+    def test_default_includes_clarification_gate(self):
+        """D-6: 4-question gate at session start, default on."""
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        assert "Clarification gate" in prompt or "four questions" in prompt.lower()
+        # Four-question content present
+        assert "Organism" in prompt
+        assert "Specificity tolerance" in prompt or "tolerance" in prompt.lower()
+
+    def test_no_clarify_omits_clarification_gate(self):
+        """D-6: clarify_at_start=False suppresses the AskUserQuestion call."""
+        prompt = get_orchestrator_prompt_for_sdk(
+            "zebrafish", clarify_at_start=False
+        )
+        # The gate is marked DISABLED so the agent doesn't call AskUserQuestion.
+        assert "DISABLED" in prompt or "disabled" in prompt.lower()
+        # Documented defaults are announced.
+        assert "log_gap" in prompt
+        assert "balanced" in prompt or "transgenic" in prompt
 
 
 class TestGetAllSpecialists:
