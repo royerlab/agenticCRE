@@ -41,20 +41,83 @@ def get_router() -> ExecutionRouter:
     Default mode is AUTO (SLURM on login nodes, direct on compute nodes).
     Override via AGENTICCRE_EXECUTION_MODE env var ("slurm", "direct", "auto").
 
+    Belt-and-suspenders: if AGENTICCRE_EXECUTION_MODE is unset AND
+    ``SLURM_JOB_ID`` is set in the environment, force DIRECT mode. This
+    prevents inner-SLURM-job submission on GPU compute nodes — those
+    submissions fail because the input/output JSON files live in a
+    node-local ``/tmp`` that the inner job can't read. Without this guard,
+    a single missed env var on the coordinator turns into a "stuck" agent
+    that has to debug its own infrastructure (observed in M6.0 run
+    32154063, where the agent rediscovered the libstdc++ + /tmp issues
+    by reading our SLURM runner script).
+
     AGENTICCRE_SLURM_OUTPUT_DIR sets a shared NFS directory for SLURM job
     I/O files (input.json, output.json).  Required when the coordinator and
     GPU seed jobs run on different nodes (/tmp is node-local).
     """
     global _router
     if _router is None:
-        mode_str = os.environ.get("AGENTICCRE_EXECUTION_MODE", "auto").lower()
+        mode_override = os.environ.get("AGENTICCRE_EXECUTION_MODE", "").lower()
+        if not mode_override and os.environ.get("SLURM_JOB_ID"):
+            mode_str = "direct"
+            origin = "auto-detected (inside SLURM job)"
+        elif mode_override:
+            mode_str = mode_override
+            origin = f"AGENTICCRE_EXECUTION_MODE={mode_override}"
+        else:
+            mode_str = "auto"
+            origin = "default"
+
         mode = ExecutionMode(mode_str)
 
         output_dir_str = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
         output_dir = Path(output_dir_str) if output_dir_str else None
 
+        # Surface the routing decision so post-mortems on mis-routed runs
+        # can see what the coordinator chose. We write to two places
+        # because MCP servers run as subprocesses whose stderr is captured
+        # by the SDK and not forwarded to the parent slurm.out:
+        #   1. stderr — for live debugging when the agent is interactive
+        #   2. mcp_diagnostics.log under AGENTICCRE_SLURM_OUTPUT_DIR — the
+        #      durable record for post-run inspection
+        import sys
+        decision_line = (
+            f"[ExecutionRouter] mode={mode.value} ({origin}) "
+            f"output_dir={output_dir}"
+        )
+        print(decision_line, file=sys.stderr, flush=True)
+        if output_dir is not None:
+            log_diagnostic(decision_line)
+
         _router = ExecutionRouter(mode=mode, output_dir=output_dir)
     return _router
+
+
+def log_diagnostic(message: str) -> None:
+    """Append ``message`` to ``$AGENTICCRE_SLURM_OUTPUT_DIR/mcp_diagnostics.log``.
+
+    Used by MCP server code to surface diagnostic events (routing
+    decisions, env-var anomalies, fallback paths, etc.) in a place the
+    user can read after the run, without depending on the SDK to forward
+    MCP-server stderr to the parent slurm.out.
+
+    Silent no-op if AGENTICCRE_SLURM_OUTPUT_DIR is unset (interactive
+    use) or if the write fails (best-effort logging shouldn't crash a
+    tool call).
+    """
+    out_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
+    if not out_dir:
+        return
+    try:
+        from datetime import datetime
+        log_path = Path(out_dir) / "mcp_diagnostics.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now().isoformat(timespec="seconds")
+        with log_path.open("a") as f:
+            f.write(f"[{ts}] {message}\n")
+    except Exception:
+        # Diagnostic logging is best-effort; never let it break a run.
+        pass
 
 
 async def execute_with_slurm(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:

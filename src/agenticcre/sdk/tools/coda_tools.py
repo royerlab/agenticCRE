@@ -245,10 +245,20 @@ def coda_optimize(
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)}bp")
 
-    # Auto-generate output_csv path if not provided
+    # Auto-generate output_csv path if not provided. Prefix with the
+    # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
+    # the trajectory CSV lands next to the rest of the run's artifacts.
     if output_csv is None:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_csv = f"optimization_history_coda_{target_celltype}_{timestamp}.csv"
+        filename = (
+            f"optimization_history_coda_{target_celltype}_{timestamp}.csv"
+        )
+        out_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR")
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+            output_csv = os.path.join(out_dir, filename)
+        else:
+            output_csv = filename
         if verbose:
             print(f"Saving optimization history to: {output_csv}")
 
