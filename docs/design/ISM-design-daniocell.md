@@ -501,9 +501,35 @@ Both target MHB at 48-58 hpf, both started from seed=42, differ at 32% of positi
 
 The grammar scoring was copied verbatim from `pareto-master-mhb` (`scripts/pareto_master_mhb/05_mhb_grammar_scan.py`) — same `MHB_POSITIVE` / `MHB_ANTI` regex patterns, same weights. Both worktrees use JASPAR2024 via the same gReLu install, so motif family names match byte-for-byte. **Future**: extract into `src/agenticcre/analysis/grammar_score.py` to eliminate copy-divergence.
 
-### JASPAR2024 caveat
+### JASPAR2024 caveat — and HOCOMOCO v12 update
 
-JASPAR2024 lacks dedicated OTX/EN/GBX/LMX/DMBX motifs (absorbed into generic homeodomain consensus). Grammar scoring under-counts canonical MHB drivers. Cross-validate with HOCOMOCO H12CORE for paper figures.
+JASPAR2024 lacks dedicated OTX/EN/GBX/LMX/DMBX motifs (absorbed into generic homeodomain consensus). Grammar scoring under-counts canonical MHB drivers.
+
+**Re-scored with HOCOMOCO v12** (`scripts/run-ISM/mhb_grammar_score_hocomoco.py`) using a tiered presence-only scoring (no anti-motif subtraction; warnings reported separately):
+
+- Tier 1 (canonical drivers, w=4.0): OTX1/2, EN1/2 (HEN1/HEN2), GBX1/2, LMX1A/B, DMBX1, PAX2/5/8
+- Tier 2 (cofactors, w=2.0): HES, MEIS/PKNOX, BHLHE/NEUROD, BARHL
+- Tier 3 (neural-friendly, w=1.0): SOX, POU, LEF/TCF, IRX, LHX, ISL
+
+**Key correction**: 21/26 sequences (10 DanioCell + 16 Zebrahub) contain at least one canonical Tier-1 MHB driver — far more than JASPAR2024 detected. The DC_celltype_48-58 sequence (the "worst grammar by JASPAR") actually contains **DMBX1, OTX1, OTX2** — three canonical drivers. JASPAR2024 was missing them entirely.
+
+**Updated wet-lab candidate annotations** (HOCOMOCO Tier-1 hits):
+
+| Candidate | log-gap | Tier-1 drivers (HOCOMOCO) |
+|-----------|---------|---------------------------|
+| Rank 1 (joint_48-58) | 2.10 | DMBX1, OTX1, OTX2, PAX2, PAX5 — 5 drivers |
+| Rank 10 (celltype_48-58) | 2.20 | DMBX1, OTX1, OTX2 — 3 drivers |
+
+Both candidates have credible MHB grammar when assessed with the right database. The JASPAR2024 "decoupling" was partly a database artifact, not a sequence property.
+
+**Cross-cohort observation (Zebrahub vs DanioCell)**:
+- ZB_rseed42 (Zebrahub's highest log-gap=2.60) still has **0 Tier-1 hits** — JASPAR-blind sequence
+- ZB_rseed999 (log-gap=1.73, lower) has **7 Tier-1 drivers** — biologically rich
+- ZB_e_sox19a (endogenous sox19a promoter) has **8 Tier-1 drivers** — natural validation
+
+**Lesson**: Database choice matters more than scoring formula. Always check HOCOMOCO v12 (and ideally Vierstra) before declaring a sequence "grammar-poor".
+
+**Pearson r(log-gap, HOCOMOCO grammar) = −0.33** (across all 26 sequences) — slightly negative correlation. The decoupling between log-gap and biological grammar persists with the better database, but the magnitude in either direction is small. The clearer story is that **most ISM-designed sequences DO contain canonical MHB drivers**; the question is how many and at what positions.
 
 ### Outputs
 
@@ -554,4 +580,6 @@ All results are saved to scratch (not in the git worktree):
 | `scripts/run-ISM/submit_daniocell_mhb_endogenous.sh` | SLURM array: 3 endogenous seeds (mbd3b, si:ch211, sox19a) |
 | `scripts/run-ISM/submit_daniocell_mhb_temporal.sh` | SLURM array: MHB @ 4 timepoints (seed=42) |
 | `scripts/run-ISM/motif_maps_all_key_sequences.py` | Peaks-parts-list-style TF position maps for all 10 key sequences (4+3+3) |
-| `scripts/run-ISM/mhb_grammar_score.py` | MHB-grammar scoring (adapted from pareto-master-mhb); ranks candidates + wet-lab FASTA export |
+| `scripts/run-ISM/mhb_grammar_score.py` | MHB-grammar scoring (JASPAR2024, adapted from pareto-master-mhb); ranks candidates + wet-lab FASTA export |
+| `scripts/run-ISM/mhb_grammar_score_zebrahub.py` | Apply MHB-grammar scoring (JASPAR2024) to 16 Zebrahub-designed MHB sequences |
+| `scripts/run-ISM/mhb_grammar_score_hocomoco.py` | Re-score 26 sequences (10 DanioCell + 16 Zebrahub) with HOCOMOCO v12 — tiered, presence-only scoring with canonical MHB drivers (OTX/EN/GBX/LMX/DMBX/PAX2-5-8) |
