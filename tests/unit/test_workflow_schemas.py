@@ -19,6 +19,7 @@ import pytest
 from agenticcre.sdk.result import (
     BiologistReport,
     CandidateSequence,
+    InterpretationReport,
     MLPredictionReport,
     RECOMMENDED_PROVENANCE_KEYS,
     validate_provenance,
@@ -352,3 +353,75 @@ class TestMLPredictionReport:
         assert restored.candidate_predictions == []
         assert restored.ism_designs == []
         assert restored.notes == ""
+
+
+# -----------------------------------------------------------------------------
+# InterpretationReport — round-trip with blocking issues populated
+# -----------------------------------------------------------------------------
+
+
+def _make_per_sequence_entry(seq_id: str = "design_001") -> dict:
+    return {
+        "sequence_id": seq_id,
+        "motifs": [
+            {"motif_id": "PAX2", "start": 100, "end": 110, "p_value": 1e-5},
+            {"motif_id": "EN1", "start": 200, "end": 210, "p_value": 1e-4},
+        ],
+        "tfs": ["PAX2", "EN1"],
+        "tf_roles": [
+            {"tf": "PAX2", "class": "celltype-specific"},
+            {"tf": "EN1", "class": "celltype-specific"},
+        ],
+        "off_target_flag": True,
+        "off_target_celltypes": ["forebrain_neuron"],
+    }
+
+
+class TestInterpretationReport:
+    def test_round_trip_with_blocking_issues(self):
+        report = InterpretationReport(
+            per_sequence=[
+                _make_per_sequence_entry("design_001"),
+                _make_per_sequence_entry("design_002"),
+            ],
+            naturalness_per_sequence={
+                "design_001": 0.82,
+                "design_002": 0.65,
+            },
+            has_blocking_issues=True,
+            blocking_issues=[
+                {
+                    "type": "off_target",
+                    "sequence_id": "design_001",
+                    "description": "Forebrain neuron activity exceeds 50% of MHB target.",
+                    "severity": "HIGH",
+                },
+                {
+                    "type": "naturalness",
+                    "sequence_id": "design_002",
+                    "description": "Polygraph naturalness 0.65 below 0.7 threshold.",
+                    "severity": "MEDIUM",
+                },
+            ],
+            notes="Revise advised: tighten specificity on design_001.",
+        )
+        restored = InterpretationReport.from_json(report.to_json())
+        assert restored.has_blocking_issues is True
+        assert len(restored.blocking_issues) == 2
+        assert restored.blocking_issues[0]["severity"] == "HIGH"
+        assert restored.naturalness_per_sequence["design_001"] == pytest.approx(
+            0.82
+        )
+        assert len(restored.per_sequence) == 2
+        assert restored.per_sequence[0]["tfs"] == ["PAX2", "EN1"]
+
+    def test_clean_report_round_trips_with_no_issues(self):
+        report = InterpretationReport(
+            per_sequence=[_make_per_sequence_entry("design_001")],
+            naturalness_per_sequence={"design_001": 0.91},
+            has_blocking_issues=False,
+            notes="All designs clean.",
+        )
+        restored = InterpretationReport.from_json(report.to_json())
+        assert restored.has_blocking_issues is False
+        assert restored.blocking_issues == []

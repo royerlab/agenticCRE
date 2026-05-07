@@ -1035,3 +1035,92 @@ def _normalize_for_json(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
     return value
+
+
+@dataclass
+class InterpretationReport:
+    """
+    Output of the comp-biologist sub-agent (D-4).
+
+    Persisted to ``${SESSION_DIR}/interpretation_report.json``.
+
+    Carries the motif/TF analysis of each ML-designed sequence plus the
+    revise-loop signal: when ``has_blocking_issues`` is True, the
+    orchestrator re-delegates to the ML scientist with the issues
+    annotated and increments ``MasterReport.revise_history`` (capped at
+    2 revisions per D-4).
+
+    Args:
+        per_sequence: Per-design interpretation. Each entry has shape::
+
+                {
+                    "sequence_id": str,
+                    "motifs": List[Dict],            # FIMO matches
+                    "tfs": List[str],                # detected TF names
+                    "tf_roles": List[Dict],          # classify_tfs output
+                    "off_target_flag": bool,
+                    "off_target_celltypes": List[str],
+                }
+
+        naturalness_per_sequence: Polygraph naturalness score per
+            sequence (sequence_id → float).
+        has_blocking_issues: Single bool the orchestrator reads to
+            decide whether to revise. True iff at least one entry in
+            ``blocking_issues`` is severity HIGH.
+        blocking_issues: Structured list when ``has_blocking_issues``
+            is True. Each entry has shape::
+
+                {
+                    "type": str,         # e.g. "off_target", "missing_tf", "naturalness"
+                    "sequence_id": str,
+                    "description": str,
+                    "severity": str,     # "HIGH" | "MEDIUM" | "LOW"
+                }
+
+        notes: Free-form caveats.
+
+    The schemas of the inner dicts are intentionally documented (not
+    enforced) — comp-biologist tools (``fimo_scan``, ``classify_tfs``,
+    ``polygraph``, etc.) evolve independently and dropping a key
+    shouldn't break the schema round-trip.
+    """
+
+    per_sequence: List[Dict[str, Any]] = field(default_factory=list)
+    naturalness_per_sequence: Dict[str, float] = field(default_factory=dict)
+    has_blocking_issues: bool = False
+    blocking_issues: List[Dict[str, Any]] = field(default_factory=list)
+    notes: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "per_sequence": [_normalize_for_json(s) for s in self.per_sequence],
+            "naturalness_per_sequence": dict(self.naturalness_per_sequence),
+            "has_blocking_issues": self.has_blocking_issues,
+            "blocking_issues": [
+                _normalize_for_json(i) for i in self.blocking_issues
+            ],
+            "notes": self.notes,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "InterpretationReport":
+        """Reconstruct an InterpretationReport from a dict."""
+        return cls(
+            per_sequence=[dict(s) for s in data.get("per_sequence", [])],
+            naturalness_per_sequence=dict(
+                data.get("naturalness_per_sequence", {})
+            ),
+            has_blocking_issues=bool(data.get("has_blocking_issues", False)),
+            blocking_issues=[dict(i) for i in data.get("blocking_issues", [])],
+            notes=data.get("notes", ""),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "InterpretationReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
