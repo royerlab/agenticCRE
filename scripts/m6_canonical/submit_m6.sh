@@ -104,6 +104,18 @@ if [ "${M6_CONFIRM}" = "0" ]; then
     NO_CONFIRM_FLAG="--no-confirm"
 fi
 
+# M6_CLARIFY=0 suppresses the CLARIFICATION_AT_START gate (D-6). Same
+# query()-mode rationale as M6_CONFIRM: AskUserQuestion returns empty
+# in batch context, so leaving the gate on stops the agent before
+# delegation. Default 0 in batch — set M6_CLARIFY=1 only for
+# interactive sanity checks.
+M6_CLARIFY="${M6_CLARIFY:-0}"
+
+NO_CLARIFY_FLAG=""
+if [ "${M6_CLARIFY}" = "0" ]; then
+    NO_CLARIFY_FLAG="--no-clarify"
+fi
+
 cd "${REPO_ROOT}"
 
 echo
@@ -112,6 +124,7 @@ echo "Prompt      : ${M6_PROMPT:0:140}..."
 echo "Max turns   : ${M6_MAX_TURNS}"
 echo "Model       : ${M6_MODEL}"
 echo "Confirm gate: ${M6_CONFIRM} ${NO_CONFIRM_FLAG:+(suppressed)}"
+echo "Clarify gate: ${M6_CLARIFY} ${NO_CLARIFY_FLAG:+(suppressed)}"
 echo
 
 python -m scripts.m6_canonical.run_canonical_demo \
@@ -121,6 +134,7 @@ python -m scripts.m6_canonical.run_canonical_demo \
     --model "${M6_MODEL}" \
     --organism zebrafish \
     ${NO_CONFIRM_FLAG} \
+    ${NO_CLARIFY_FLAG} \
     --verbose 2>&1 | tee "${RUN_DIR}/driver.log"
 
 EXIT_CODE=${PIPESTATUS[0]}
