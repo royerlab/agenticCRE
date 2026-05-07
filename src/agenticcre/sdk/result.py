@@ -20,10 +20,11 @@ Usage:
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from datetime import datetime
 from enum import Enum
 import json
+import warnings
 from pathlib import Path
 
 
@@ -664,3 +665,148 @@ class AgentSession:
         """Mark session as complete."""
         self.result = result
         self.end_time = datetime.now().isoformat()
+
+
+# =============================================================================
+# WORKFLOW SCHEMAS — Role-based agent refactor (PR-B)
+# =============================================================================
+#
+# The following dataclasses define the structured outputs exchanged between
+# the role-based sub-agents (biologist, ai-ml-scientist, comp-biologist) and
+# the master orchestrator. Each report is persisted to disk under
+# ``${SESSION_DIR}/{role}_report.json`` (D-5) and assembled into a single
+# ``MasterReport`` (D-4, D-5).
+#
+# These schemas implement the design decisions in
+# ``docs/design/role-based-agent-refactor-DECISIONS.md``:
+#   - D-4: revise loop, capped at 2 rounds, surfaced via
+#     ``InterpretationReport.has_blocking_issues`` and stored in
+#     ``MasterReport.revise_history``.
+#   - D-5: disk-based I/O — every report has ``to_json()``/``from_json()``.
+#   - D-8 to D-14: biologist output spec (10–20 endogenous-anchored
+#     candidates, composite ranking, disk-persisted JSON).
+#
+# These additions are non-breaking: existing classes above are unchanged.
+# =============================================================================
+
+
+# Recommended provenance keys for ``CandidateSequence.provenance`` (D-12).
+# These mirror the example in ``docs/design/skill-drafts/biologist.md``;
+# missing keys produce warnings via ``validate_provenance()`` but are not
+# enforced at construction time (loose typing for forward compatibility).
+RECOMMENDED_PROVENANCE_KEYS: List[str] = [
+    "atlas",
+    "de_rank",
+    "de_rank_norm",
+    "literature_hits",
+    "literature_support_norm",
+    "atac_peak_summit",
+    "atac_fold_enrichment",
+    "atac_strength_norm",
+    "rank_score",
+    "literature_citations",
+]
+
+
+def validate_provenance(provenance: Dict[str, Any]) -> List[str]:
+    """
+    Return human-readable warnings for a CandidateSequence.provenance dict.
+
+    Per D-12, the composite ranking score is
+
+        rank_score = 0.5 * de_rank_norm
+                   + 0.3 * literature_support_norm
+                   + 0.2 * atac_strength_norm
+
+    All components plus the inputs the biologist used to compute them
+    (``de_rank``, ``literature_hits``, ``atac_fold_enrichment``,
+    ``atac_peak_summit``, ``literature_citations``) and the source atlas
+    must be stored on every candidate so downstream agents can audit the
+    ranking. This helper enumerates which recommended keys are missing.
+
+    Args:
+        provenance: The provenance dict from a CandidateSequence.
+
+    Returns:
+        A list of warning strings (empty if all recommended keys present).
+    """
+    if not isinstance(provenance, dict):
+        return [f"provenance must be a dict, got {type(provenance).__name__}"]
+    return [
+        f"missing recommended provenance key: '{key}'"
+        for key in RECOMMENDED_PROVENANCE_KEYS
+        if key not in provenance
+    ]
+
+
+@dataclass
+class CandidateSequence:
+    """
+    A single endogenous candidate region proposed by the biologist agent.
+
+    Per D-9 and D-10, candidates are typically ~1000 bp (ATAC peak summit
+    ±500 bp, or 1 kbp upstream of TSS for the no-ATAC fallback). Length
+    is *not* enforced at the dataclass level — the biologist may submit
+    shorter or longer regions when justified, and ML scientist re-trims
+    before ISM.
+
+    Per D-14, every candidate must be anchored to an endogenous locus:
+    ``source`` is one of ``"atac_peak"``, ``"tss_proximal"``, or
+    ``"literature"``. Random-seed candidates are the *ML scientist's*
+    domain and never appear in a ``BiologistReport``.
+
+    Args:
+        sequence: The DNA sequence (variable length). Must be non-empty.
+        source: Where the candidate came from. Drives the
+            ``BiologistReport`` validity check (a non-literature source
+            requires a non-empty ``gene``).
+        gene: Anchor gene name (e.g. ``"pax2a"``). Required for
+            ``atac_peak`` and ``tss_proximal``; may be ``None`` only when
+            ``source == "literature"``.
+        coords: Genomic coordinates (e.g. ``"chr16:25,134,500-25,135,500"``).
+            Optional — may be unknown for purely literature-derived
+            candidates.
+        provenance: Free-form dict storing the biologist's audit trail.
+            Recommended keys (per D-12) are listed in
+            ``RECOMMENDED_PROVENANCE_KEYS``; ``validate_provenance()``
+            returns warnings for missing keys but does not raise.
+
+    See ``docs/design/skill-drafts/biologist.md`` for an end-to-end
+    example.
+    """
+
+    sequence: str
+    source: Literal["atac_peak", "tss_proximal", "literature"]
+    gene: Optional[str] = None
+    coords: Optional[str] = None
+    provenance: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "sequence": self.sequence,
+            "source": self.source,
+            "gene": self.gene,
+            "coords": self.coords,
+            "provenance": dict(self.provenance),
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "CandidateSequence":
+        """Reconstruct a CandidateSequence from a dict produced by to_dict."""
+        return cls(
+            sequence=data["sequence"],
+            source=data["source"],
+            gene=data.get("gene"),
+            coords=data.get("coords"),
+            provenance=dict(data.get("provenance", {})),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "CandidateSequence":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))

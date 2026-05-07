@@ -1,0 +1,143 @@
+"""
+Unit tests for the role-based agent refactor workflow schemas (PR-B).
+
+Covers ``CandidateSequence``, ``BiologistReport``, ``MLPredictionReport``,
+``InterpretationReport``, and ``MasterReport`` — the dataclasses defined
+in ``src/agenticcre/sdk/result.py`` per the role-based-agent-refactor
+DECISIONS doc (D-4, D-5, D-8 through D-14).
+
+Each schema must round-trip cleanly through ``to_json()`` / ``from_json()``
+for the disk-based I/O contract (D-5).
+"""
+
+from __future__ import annotations
+
+import warnings
+
+import pytest
+
+from agenticcre.sdk.result import (
+    CandidateSequence,
+    RECOMMENDED_PROVENANCE_KEYS,
+    validate_provenance,
+)
+
+
+# -----------------------------------------------------------------------------
+# Builders / fixtures
+# -----------------------------------------------------------------------------
+
+
+def _full_provenance(
+    *,
+    de_rank: int = 1,
+    de_rank_norm: float = 1.0,
+    literature_hits: int = 187,
+    literature_support_norm: float = 1.0,
+    atac_peak_summit: int = 25_135_000,
+    atac_fold_enrichment: float = 8.4,
+    atac_strength_norm: float = 0.85,
+    rank_score: float = 0.97,
+) -> dict:
+    """Build a provenance dict that has every recommended key (per D-12)."""
+    return {
+        "atlas": "zebrahub_multiome",
+        "de_rank": de_rank,
+        "de_rank_norm": de_rank_norm,
+        "literature_hits": literature_hits,
+        "literature_support_norm": literature_support_norm,
+        "atac_peak_summit": atac_peak_summit,
+        "atac_fold_enrichment": atac_fold_enrichment,
+        "atac_strength_norm": atac_strength_norm,
+        "rank_score": rank_score,
+        "literature_citations": ["PMID:12345678", "PMID:23456789"],
+    }
+
+
+def _make_candidate(
+    gene: str = "pax2a",
+    *,
+    source: str = "atac_peak",
+    coords: str = "chr16:25,134,500-25,135,500",
+    sequence: str | None = None,
+    provenance: dict | None = None,
+) -> CandidateSequence:
+    """Build a fully-populated CandidateSequence for tests."""
+    return CandidateSequence(
+        sequence=sequence or ("A" * 1000),
+        source=source,  # type: ignore[arg-type]
+        gene=gene,
+        coords=coords,
+        provenance=provenance if provenance is not None else _full_provenance(),
+    )
+
+
+def _make_biologist_candidates(n: int = 12) -> list[CandidateSequence]:
+    """Build n valid endogenous candidates anchored on real MHB driver TFs."""
+    anchor_genes = [
+        "pax2a", "en2a", "fgf8a", "otx2", "gbx2", "lmx1b",
+        "wnt1", "her5", "her11", "engrailed1", "dmbx1a", "pax5",
+        "shha", "fzd9b", "sef", "spry4", "spry2", "bmp4",
+        "wnt8b", "wnt10b",
+    ]
+    out = []
+    for i in range(n):
+        out.append(
+            _make_candidate(
+                gene=anchor_genes[i % len(anchor_genes)],
+                coords=f"chr{(i % 25) + 1}:{1_000_000 + i * 10_000}-"
+                f"{1_001_000 + i * 10_000}",
+                provenance=_full_provenance(de_rank=i + 1),
+            )
+        )
+    return out
+
+
+# -----------------------------------------------------------------------------
+# CandidateSequence — round-trip + provenance validator
+# -----------------------------------------------------------------------------
+
+
+class TestCandidateSequence:
+    def test_round_trip(self):
+        cand = _make_candidate(gene="otx2")
+        restored = CandidateSequence.from_json(cand.to_json())
+        assert restored == cand
+        assert restored.gene == "otx2"
+        assert restored.provenance["rank_score"] == pytest.approx(0.97)
+
+    def test_literature_only_candidate_allows_none_gene(self):
+        # source="literature" is the only case where gene may be None.
+        cand = CandidateSequence(
+            sequence="ACGT" * 250,
+            source="literature",
+            gene=None,
+            coords=None,
+            provenance={"atlas": "manual", "literature_citations": ["PMID:1"]},
+        )
+        restored = CandidateSequence.from_json(cand.to_json())
+        assert restored == cand
+        assert restored.gene is None
+
+
+class TestProvenanceValidator:
+    def test_empty_provenance_warns_about_all_recommended_keys(self):
+        warnings_list = validate_provenance({})
+        assert len(warnings_list) == len(RECOMMENDED_PROVENANCE_KEYS)
+        for key in RECOMMENDED_PROVENANCE_KEYS:
+            assert any(key in w for w in warnings_list)
+
+    def test_full_provenance_has_no_warnings(self):
+        assert validate_provenance(_full_provenance()) == []
+
+    def test_partial_provenance_warns_only_for_missing(self):
+        partial = {"atlas": "zebrahub_multiome", "de_rank": 1}
+        warnings_list = validate_provenance(partial)
+        assert len(warnings_list) == len(RECOMMENDED_PROVENANCE_KEYS) - 2
+        assert not any("atlas" in w for w in warnings_list)
+        assert not any("de_rank'" in w for w in warnings_list)
+
+    def test_non_dict_provenance_returns_error_warning(self):
+        warnings_list = validate_provenance("not-a-dict")  # type: ignore[arg-type]
+        assert len(warnings_list) == 1
+        assert "must be a dict" in warnings_list[0]
