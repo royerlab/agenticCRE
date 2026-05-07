@@ -951,16 +951,54 @@ Next Steps:
 # Aggregation helpers
 # ---------------------------------------------------------------------------
 
-def get_all_specialists(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
+def get_all_agents(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
     """
-    Get all 3 specialist agents as a dict for ClaudeAgentOptions.agents.
+    Get the role-based agents as a dict for ``ClaudeAgentOptions.agents``.
+
+    Active roles (D-3, 2026-05-07):
+
+    - ``biologist-agent``       — discovery + read-only prediction.
+    - ``ai-ml-scientist-agent`` — prediction + optimization (code-only name).
+    - ``comp-biologist-agent``  — analysis + read-only prediction.
 
     Args:
-        organism: Target organism
+        organism: Target organism.
 
     Returns:
-        Dict mapping agent names to AgentDefinition objects
+        Dict mapping agent names to AgentDefinition objects.
     """
+    return {
+        "biologist-agent": get_biologist_agent(organism),
+        "ai-ml-scientist-agent": get_ai_ml_scientist_agent(organism),
+        "comp-biologist-agent": get_comp_biologist_agent(organism),
+    }
+
+
+def get_all_specialists(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
+    """
+    Deprecated. Returns the legacy task-typed specialists (D-3).
+
+    The legacy ``{design,analysis,validation}-specialist`` taxonomy was
+    retired on 2026-05-07. This shim emits a ``DeprecationWarning`` and
+    keeps returning the old specialist dict so existing callers (and
+    tests asserting on old keys) continue to function until the next
+    major release. New code MUST call ``get_all_agents`` for the
+    role-based agents.
+
+    Args:
+        organism: Target organism.
+
+    Returns:
+        Dict mapping legacy specialist names to AgentDefinition objects.
+    """
+    warnings.warn(
+        "get_all_specialists is deprecated; use get_all_agents instead "
+        "(D-3 in role-based-agent-refactor-DECISIONS.md). The retired "
+        "task-typed specialists are preserved at "
+        "agenticcre._retired.specialists.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return {
         "design-specialist": get_design_specialist(organism),
         "analysis-specialist": get_analysis_specialist(organism),
