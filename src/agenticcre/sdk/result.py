@@ -20,10 +20,11 @@ Usage:
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from datetime import datetime
 from enum import Enum
 import json
+import warnings
 from pathlib import Path
 
 
@@ -664,3 +665,574 @@ class AgentSession:
         """Mark session as complete."""
         self.result = result
         self.end_time = datetime.now().isoformat()
+
+
+# =============================================================================
+# WORKFLOW SCHEMAS — Role-based agent refactor (PR-B)
+# =============================================================================
+#
+# The following dataclasses define the structured outputs exchanged between
+# the role-based sub-agents (biologist, ai-ml-scientist, comp-biologist) and
+# the master orchestrator. Each report is persisted to disk under
+# ``${SESSION_DIR}/{role}_report.json`` (D-5) and assembled into a single
+# ``MasterReport`` (D-4, D-5).
+#
+# These schemas implement the design decisions in
+# ``docs/design/role-based-agent-refactor-DECISIONS.md``:
+#   - D-4: revise loop, capped at 2 rounds, surfaced via
+#     ``InterpretationReport.has_blocking_issues`` and stored in
+#     ``MasterReport.revise_history``.
+#   - D-5: disk-based I/O — every report has ``to_json()``/``from_json()``.
+#   - D-8 to D-14: biologist output spec (10–20 endogenous-anchored
+#     candidates, composite ranking, disk-persisted JSON).
+#
+# These additions are non-breaking: existing classes above are unchanged.
+# =============================================================================
+
+
+# Recommended provenance keys for ``CandidateSequence.provenance`` (D-12).
+# These mirror the example in ``docs/design/skill-drafts/biologist.md``;
+# missing keys produce warnings via ``validate_provenance()`` but are not
+# enforced at construction time (loose typing for forward compatibility).
+RECOMMENDED_PROVENANCE_KEYS: List[str] = [
+    "atlas",
+    "de_rank",
+    "de_rank_norm",
+    "literature_hits",
+    "literature_support_norm",
+    "atac_peak_summit",
+    "atac_fold_enrichment",
+    "atac_strength_norm",
+    "rank_score",
+    "literature_citations",
+]
+
+
+def validate_provenance(provenance: Dict[str, Any]) -> List[str]:
+    """
+    Return human-readable warnings for a CandidateSequence.provenance dict.
+
+    Per D-12, the composite ranking score is
+
+        rank_score = 0.5 * de_rank_norm
+                   + 0.3 * literature_support_norm
+                   + 0.2 * atac_strength_norm
+
+    All components plus the inputs the biologist used to compute them
+    (``de_rank``, ``literature_hits``, ``atac_fold_enrichment``,
+    ``atac_peak_summit``, ``literature_citations``) and the source atlas
+    must be stored on every candidate so downstream agents can audit the
+    ranking. This helper enumerates which recommended keys are missing.
+
+    Args:
+        provenance: The provenance dict from a CandidateSequence.
+
+    Returns:
+        A list of warning strings (empty if all recommended keys present).
+    """
+    if not isinstance(provenance, dict):
+        return [f"provenance must be a dict, got {type(provenance).__name__}"]
+    return [
+        f"missing recommended provenance key: '{key}'"
+        for key in RECOMMENDED_PROVENANCE_KEYS
+        if key not in provenance
+    ]
+
+
+@dataclass
+class CandidateSequence:
+    """
+    A single endogenous candidate region proposed by the biologist agent.
+
+    Per D-9 and D-10, candidates are typically ~1000 bp (ATAC peak summit
+    ±500 bp, or 1 kbp upstream of TSS for the no-ATAC fallback). Length
+    is *not* enforced at the dataclass level — the biologist may submit
+    shorter or longer regions when justified, and ML scientist re-trims
+    before ISM.
+
+    Per D-14, every candidate must be anchored to an endogenous locus:
+    ``source`` is one of ``"atac_peak"``, ``"tss_proximal"``, or
+    ``"literature"``. Random-seed candidates are the *ML scientist's*
+    domain and never appear in a ``BiologistReport``.
+
+    Args:
+        sequence: The DNA sequence (variable length). Must be non-empty.
+        source: Where the candidate came from. Drives the
+            ``BiologistReport`` validity check (a non-literature source
+            requires a non-empty ``gene``).
+        gene: Anchor gene name (e.g. ``"pax2a"``). Required for
+            ``atac_peak`` and ``tss_proximal``; may be ``None`` only when
+            ``source == "literature"``.
+        coords: Genomic coordinates (e.g. ``"chr16:25,134,500-25,135,500"``).
+            Optional — may be unknown for purely literature-derived
+            candidates.
+        provenance: Free-form dict storing the biologist's audit trail.
+            Recommended keys (per D-12) are listed in
+            ``RECOMMENDED_PROVENANCE_KEYS``; ``validate_provenance()``
+            returns warnings for missing keys but does not raise.
+
+    See ``docs/design/skill-drafts/biologist.md`` for an end-to-end
+    example.
+    """
+
+    sequence: str
+    source: Literal["atac_peak", "tss_proximal", "literature"]
+    gene: Optional[str] = None
+    coords: Optional[str] = None
+    provenance: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "sequence": self.sequence,
+            "source": self.source,
+            "gene": self.gene,
+            "coords": self.coords,
+            "provenance": dict(self.provenance),
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "CandidateSequence":
+        """Reconstruct a CandidateSequence from a dict produced by to_dict."""
+        return cls(
+            sequence=data["sequence"],
+            source=data["source"],
+            gene=data.get("gene"),
+            coords=data.get("coords"),
+            provenance=dict(data.get("provenance", {})),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "CandidateSequence":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
+
+
+@dataclass
+class BiologistReport:
+    """
+    Output of the biologist sub-agent (D-8 to D-14).
+
+    Persisted to ``${SESSION_DIR}/biologist_report.json`` per D-5 and read
+    by the orchestrator via the ``Read`` tool. Hands an endogenous-anchored
+    candidate set to the AI/ML scientist agent for forward inference + ISM.
+
+    Args:
+        organism: One of ``"zebrafish"``, ``"human"``, ``"mouse"``.
+        celltype: Target cell type (free text — biologist may resolve
+            ambiguity via the orchestrator's ``AskUserQuestion`` rather
+            than guessing).
+        timepoint: Developmental timepoint (e.g. ``"16hpf"``,
+            ``"E10.5"``).
+        de_genes: Anchor gene names from the differential expression
+            analysis (typically the top 20–30 marker genes).
+        atac_available: Whether ATAC-seq data was available for this
+            cell type / timepoint. Drives candidate ``source`` mix.
+        candidates: 10–20 endogenous candidates (D-8). A
+            ``RuntimeWarning`` is emitted at construction time if the
+            count falls outside ``[10, 20]`` so reviewers see the gap.
+        notes: Free-form caveats (e.g. ``"ATAC was missing for this
+            timepoint, falling back to TSS-proximal"``).
+
+    Validation (in ``__post_init__``, per D-14):
+        - Every candidate with ``source != "literature"`` MUST have a
+          non-empty ``gene``. Random-seed candidates do NOT belong here
+          — those are the ML scientist's domain. Violations raise
+          ``ValueError``.
+        - Candidate count outside ``[10, 20]`` emits ``RuntimeWarning``.
+    """
+
+    organism: str
+    celltype: str
+    timepoint: str
+    de_genes: List[str]
+    atac_available: bool
+    candidates: List[CandidateSequence]
+    notes: str = ""
+
+    def __post_init__(self) -> None:
+        # D-14: every non-literature candidate must be anchored to a gene.
+        for i, cand in enumerate(self.candidates):
+            if cand.source != "literature":
+                if cand.gene is None or cand.gene == "":
+                    raise ValueError(
+                        f"BiologistReport.candidates[{i}] has source="
+                        f"{cand.source!r} but no anchor gene. Per D-14, "
+                        "endogenous-anchored candidates must specify "
+                        "`gene`. Random-seed candidates belong in "
+                        "MLPredictionReport.ism_designs, not here."
+                    )
+
+        # D-8: target 10–20 candidates; warn (don't raise) when out of range.
+        n = len(self.candidates)
+        if n < 10 or n > 20:
+            warnings.warn(
+                f"BiologistReport produced {n} candidates; D-8 targets "
+                "10–20. Consider revisiting the candidate set.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "organism": self.organism,
+            "celltype": self.celltype,
+            "timepoint": self.timepoint,
+            "de_genes": list(self.de_genes),
+            "atac_available": self.atac_available,
+            "candidates": [c.to_dict() for c in self.candidates],
+            "notes": self.notes,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "BiologistReport":
+        """Reconstruct a BiologistReport from a dict produced by to_dict."""
+        candidates = [
+            CandidateSequence.from_dict(c) for c in data.get("candidates", [])
+        ]
+        # Suppress the candidate-count warning during round-trip
+        # reconstruction — it has already been emitted on the original.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return cls(
+                organism=data["organism"],
+                celltype=data["celltype"],
+                timepoint=data["timepoint"],
+                de_genes=list(data.get("de_genes", [])),
+                atac_available=bool(data["atac_available"]),
+                candidates=candidates,
+                notes=data.get("notes", ""),
+            )
+
+    @classmethod
+    def from_json(cls, s: str) -> "BiologistReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
+
+
+@dataclass
+class MLPredictionReport:
+    """
+    Output of the AI/ML scientist sub-agent (D-13).
+
+    Persisted to ``${SESSION_DIR}/ml_prediction_report.json``.
+
+    Two parts:
+      1. ``candidate_predictions`` — forward-inference scores for each
+         endogenous candidate the biologist proposed (used to pick the
+         top 3–5 for warm-start ISM).
+      2. ``ism_designs`` — the actual ISM-optimized sequences. Per D-13,
+         this is typically 3–5 candidate warm-starts plus 2 random-seed
+         controls. Each entry records ``seed_source``,
+         ``seed_index_or_id``, ``final_sequence``, ``final_score``, and
+         the path to the trajectory CSV (kept on disk so the
+         comp-biologist can analyze the optimization dynamics).
+
+    Args:
+        model_used: The model identifier — e.g. ``"decima"``,
+            ``"daniodecima"``, ``"grelu-borzoi"``,
+            ``"grelu-mpra-gosai"``. Free text so future models slot in
+            without schema changes.
+        objective_function: Optimization objective name (e.g.
+            ``"log_gap"``, ``"similarity_weighted"``). See
+            ``optimize_sequence`` for the canonical list.
+        candidate_predictions: Per-candidate forward-inference results.
+            Each entry has shape::
+
+                {
+                    "candidate_index": int,        # index into BiologistReport.candidates
+                    "target_mean": float,
+                    "background_mean": float,
+                    "log_gap": float,
+                    "top_off_targets": List[Tuple[str, float]],
+                }
+
+        ism_designs: Per-design ISM results. Each entry has shape::
+
+                {
+                    "seed_source": "candidate_warm_start" | "random_control",
+                    "seed_index_or_id": int | str,
+                    "final_sequence": str,
+                    "final_score": float,
+                    "trajectory_csv": str,         # path
+                    "n_rounds": int,
+                }
+
+        notes: Free-form caveats (e.g. ``"Two random seeds matched
+            the best warm-start; consider the warm-start basin not
+            unique to canonical TFs."``).
+
+    Schemas of the inner dicts are intentionally documented (not
+    enforced) so this report stays forward-compatible with new ISM
+    metrics without bumping the schema version.
+    """
+
+    model_used: str
+    objective_function: str
+    candidate_predictions: List[Dict[str, Any]] = field(default_factory=list)
+    ism_designs: List[Dict[str, Any]] = field(default_factory=list)
+    notes: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "model_used": self.model_used,
+            "objective_function": self.objective_function,
+            "candidate_predictions": [
+                _normalize_for_json(p) for p in self.candidate_predictions
+            ],
+            "ism_designs": [_normalize_for_json(d) for d in self.ism_designs],
+            "notes": self.notes,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "MLPredictionReport":
+        """Reconstruct an MLPredictionReport from a dict produced by to_dict."""
+        return cls(
+            model_used=data["model_used"],
+            objective_function=data["objective_function"],
+            candidate_predictions=[
+                dict(p) for p in data.get("candidate_predictions", [])
+            ],
+            ism_designs=[dict(d) for d in data.get("ism_designs", [])],
+            notes=data.get("notes", ""),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "MLPredictionReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
+
+
+def _normalize_for_json(value: Any) -> Any:
+    """
+    Recursively coerce common non-JSON-native types to JSON-friendly forms.
+
+    Handles tuples (→ lists), Path objects (→ str), enums (→ value), and
+    nested dicts/lists. Used by ``MLPredictionReport.to_dict`` and
+    ``InterpretationReport.to_dict`` to flatten arbitrary tool outputs
+    (FIMO matches, off-target lists, etc.) before JSON serialization.
+    """
+    if isinstance(value, dict):
+        return {k: _normalize_for_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_normalize_for_json(v) for v in value]
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, Enum):
+        return value.value
+    return value
+
+
+@dataclass
+class InterpretationReport:
+    """
+    Output of the comp-biologist sub-agent (D-4).
+
+    Persisted to ``${SESSION_DIR}/interpretation_report.json``.
+
+    Carries the motif/TF analysis of each ML-designed sequence plus the
+    revise-loop signal: when ``has_blocking_issues`` is True, the
+    orchestrator re-delegates to the ML scientist with the issues
+    annotated and increments ``MasterReport.revise_history`` (capped at
+    2 revisions per D-4).
+
+    Args:
+        per_sequence: Per-design interpretation. Each entry has shape::
+
+                {
+                    "sequence_id": str,
+                    "motifs": List[Dict],            # FIMO matches
+                    "tfs": List[str],                # detected TF names
+                    "tf_roles": List[Dict],          # classify_tfs output
+                    "off_target_flag": bool,
+                    "off_target_celltypes": List[str],
+                }
+
+        naturalness_per_sequence: Polygraph naturalness score per
+            sequence (sequence_id → float).
+        has_blocking_issues: Single bool the orchestrator reads to
+            decide whether to revise. True iff at least one entry in
+            ``blocking_issues`` is severity HIGH.
+        blocking_issues: Structured list when ``has_blocking_issues``
+            is True. Each entry has shape::
+
+                {
+                    "type": str,         # e.g. "off_target", "missing_tf", "naturalness"
+                    "sequence_id": str,
+                    "description": str,
+                    "severity": str,     # "HIGH" | "MEDIUM" | "LOW"
+                }
+
+        notes: Free-form caveats.
+
+    The schemas of the inner dicts are intentionally documented (not
+    enforced) — comp-biologist tools (``fimo_scan``, ``classify_tfs``,
+    ``polygraph``, etc.) evolve independently and dropping a key
+    shouldn't break the schema round-trip.
+    """
+
+    per_sequence: List[Dict[str, Any]] = field(default_factory=list)
+    naturalness_per_sequence: Dict[str, float] = field(default_factory=dict)
+    has_blocking_issues: bool = False
+    blocking_issues: List[Dict[str, Any]] = field(default_factory=list)
+    notes: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "per_sequence": [_normalize_for_json(s) for s in self.per_sequence],
+            "naturalness_per_sequence": dict(self.naturalness_per_sequence),
+            "has_blocking_issues": self.has_blocking_issues,
+            "blocking_issues": [
+                _normalize_for_json(i) for i in self.blocking_issues
+            ],
+            "notes": self.notes,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "InterpretationReport":
+        """Reconstruct an InterpretationReport from a dict."""
+        return cls(
+            per_sequence=[dict(s) for s in data.get("per_sequence", [])],
+            naturalness_per_sequence=dict(
+                data.get("naturalness_per_sequence", {})
+            ),
+            has_blocking_issues=bool(data.get("has_blocking_issues", False)),
+            blocking_issues=[dict(i) for i in data.get("blocking_issues", [])],
+            notes=data.get("notes", ""),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "InterpretationReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
+
+
+@dataclass
+class MasterReport:
+    """
+    Top-level orchestrator output for a role-based design session
+    (D-4, D-5).
+
+    Persisted to ``${SESSION_DIR}/master_report.json``. Assembled by the
+    orchestrator after reading each sub-agent's per-role report from
+    disk; the user-facing markdown summary lands in
+    ``master_report.md`` alongside.
+
+    Args:
+        user_goal: The user's original prompt / goal statement.
+        clarifications: Answers to the 4-question clarification block
+            (organism, celltype + timepoint, locus, objective).
+            Mapping of question_id → answer string. May be empty when
+            the orchestrator was launched with ``clarify_at_start=False``.
+        biologist: BiologistReport (None when the biologist agent was
+            skipped — e.g. user supplied candidates directly).
+        ml: MLPredictionReport (None when no ML run was requested,
+            e.g. analysis-only sessions).
+        interpretation: InterpretationReport (None when comp-biologist
+            was skipped).
+        revise_history: Per D-4, capped at 2 entries. Each entry::
+
+                {
+                    "round": int,                      # 1 or 2
+                    "trigger_issues": List[str],       # blocking issue types
+                    "delta_summary": str,              # what changed in the revision
+                }
+
+            Empty list on the happy path; populated only when
+            ``InterpretationReport.has_blocking_issues`` triggered a
+            revise.
+        summary_markdown: User-facing summary persisted as
+            ``master_report.md``.
+        audit_json: Full machine-readable trace for downstream tools
+            (manuscript figure generators, eval harness, etc.).
+        master_report_schema_version: Version hook for future schema
+            evolution. Bump when adding required fields.
+    """
+
+    user_goal: str
+    clarifications: Dict[str, str] = field(default_factory=dict)
+    biologist: Optional[BiologistReport] = None
+    ml: Optional[MLPredictionReport] = None
+    interpretation: Optional[InterpretationReport] = None
+    revise_history: List[Dict[str, Any]] = field(default_factory=list)
+    summary_markdown: str = ""
+    audit_json: Dict[str, Any] = field(default_factory=dict)
+    master_report_schema_version: str = "1.0"
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "user_goal": self.user_goal,
+            "clarifications": dict(self.clarifications),
+            "biologist": self.biologist.to_dict() if self.biologist else None,
+            "ml": self.ml.to_dict() if self.ml else None,
+            "interpretation": (
+                self.interpretation.to_dict() if self.interpretation else None
+            ),
+            "revise_history": [
+                _normalize_for_json(r) for r in self.revise_history
+            ],
+            "summary_markdown": self.summary_markdown,
+            "audit_json": _normalize_for_json(self.audit_json),
+            "master_report_schema_version": self.master_report_schema_version,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "MasterReport":
+        """Reconstruct a MasterReport from a dict produced by to_dict."""
+        biologist = (
+            BiologistReport.from_dict(data["biologist"])
+            if data.get("biologist") is not None
+            else None
+        )
+        ml = (
+            MLPredictionReport.from_dict(data["ml"])
+            if data.get("ml") is not None
+            else None
+        )
+        interpretation = (
+            InterpretationReport.from_dict(data["interpretation"])
+            if data.get("interpretation") is not None
+            else None
+        )
+        return cls(
+            user_goal=data["user_goal"],
+            clarifications=dict(data.get("clarifications", {})),
+            biologist=biologist,
+            ml=ml,
+            interpretation=interpretation,
+            revise_history=[dict(r) for r in data.get("revise_history", [])],
+            summary_markdown=data.get("summary_markdown", ""),
+            audit_json=dict(data.get("audit_json", {})),
+            master_report_schema_version=data.get(
+                "master_report_schema_version", "1.0"
+            ),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "MasterReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
