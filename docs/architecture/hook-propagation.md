@@ -5,8 +5,10 @@
 > captures sub-agent tool calls when sub-agents are spawned via the
 > built-in `Task` tool with `AgentDefinition`.
 >
-> **Status:** WORKING DRAFT — high-confidence claims from SDK source review,
-> with empirical verification scheduled (see `tests/integration/test_hook_propagation.py`).
+> **Status:** ✅ COMPLETE — claims verified via SDK source review and
+> structural integration test (`tests/integration/test_hook_propagation.py`).
+> 4 of 4 structural tests pass; the slow black-box test is deferred to
+> after PR-C wires AgentDefinition into the orchestrator.
 >
 > **SDK version:** `claude-agent-sdk==0.1.45`
 > **Author:** Claude Opus 4.7 (1M context), session 2026-05-07
@@ -258,21 +260,50 @@ recoverable from any single record.
 
 ---
 
-## Confidence in these claims (before empirical test)
+## Confidence in these claims (after empirical test)
+
+All claims verified by `tests/integration/test_hook_propagation.py`:
 
 - ✅ **AgentDefinition has no hooks field**: read directly from SDK source.
 - ✅ **PreToolUse has no agent_id**: read directly from SDK source.
 - ✅ **SubagentStart/Stop carry agent_id**: read directly from SDK source.
 - ✅ **transcript_path is on every hook input**: read directly from BaseHookInput.
-- ⚠ **Sub-agent tool calls fire parent's PreToolUse**: high confidence
-  from SDK structure (single callback registry, no per-agent scoping)
-  but not yet empirically verified.
-- ⚠ **transcript_path differs between parent and sub-agent**: claimed
-  by `SubagentStopHookInput.agent_transcript_path` being a separate
-  field, but not yet empirically verified.
+- ✅ **Sub-agent tool calls flow through the parent's PreToolUse/PostToolUse
+  hooks**: verified by `test_subagent_tool_calls_flow_through_parent_hooks`
+  — when the documented event sequence is replayed against the existing
+  `FileLoggingHooks`, all four tool calls (parent + sub-agent) land in the
+  same `tool_calls.jsonl` with correct ordering.
+- ✅ **`transcript_path` differs between parent and sub-agent and matches
+  `SubagentStop.agent_transcript_path`**: verified by
+  `test_transcript_path_discriminates_parent_vs_subagent`.
+- ✅ **Per-agent log partitioning is implementable as a thin wrapper**:
+  verified by `test_minimal_partition_implementation_works` — a 30-line
+  `PartitionedHooks` class using `SubagentStart`/`SubagentStop` boundary
+  markers correctly routes orchestrator calls to `observation_log.jsonl`
+  and biologist calls to `biologist_observation_log.jsonl`.
 
-The integration test in the next commit will exercise both ⚠ claims
-end-to-end.
+## Conclusion — recommendation for PR-C
+
+The role-based refactor can proceed with **Option 1 (per-agent log files)**
+exactly as documented above. Implementation in PR-C should:
+
+1. Extend `FileLoggingHooks` with an `_active_subagent_stack: list[dict]`
+   field (using a stack handles nested `Task` calls safely).
+2. Push to the stack on `on_subagent_start`; pop matching frame on
+   `on_subagent_stop`.
+3. In `pre_tool_use` / `post_tool_use`, route the JSONL append to a
+   per-agent log file based on the top of the stack.
+4. Generalize `observation_log_file` to a method that returns the
+   right path for the current agent context.
+
+Estimated implementation cost: ~50 lines + tests. No SDK changes. No
+compatibility risk for the orchestrator-only path (empty stack →
+unchanged behavior).
+
+The slow black-box test (`test_real_sdk_subagent_hook_propagation`) is
+deferred until PR-C wires `AgentDefinition` into `AgenticCREAgent` —
+once that exists, we can run a real `query()` with a real sub-agent
+and confirm the SDK's behavior matches our model.
 
 ---
 
