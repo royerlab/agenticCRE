@@ -34,12 +34,14 @@ from typing import Dict, List, Optional
 
 TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     # HIGH: expensive GPU operations, long-running, irreversible
+    "optimize_sequence": "HIGH",  # D-1 dispatcher
     "decima_optimize": "HIGH",
     "similarity_optimize": "HIGH",
     "multi_init_optimize": "HIGH",
     "ledidi_optimize": "HIGH",
     "grelu_optimize": "HIGH",
     # MEDIUM: analysis/prediction tools, moderate cost
+    "predict_activity": "MEDIUM",  # D-1 dispatcher
     "decima_predict": "MEDIUM",
     "grelu_predict": "MEDIUM",
     "jaspar_scan": "MEDIUM",
@@ -51,6 +53,8 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "extract_promoters": "MEDIUM",
     "atac_peaks_near_tss": "MEDIUM",
     # LOW: fast lookups, cheap
+    "list_celltypes": "LOW",  # D-1 dispatcher
+    "filter_celltypes": "LOW",  # D-1 dispatcher
     "decima_list_celltypes": "LOW",
     "decima_filter_tasks": "LOW",
     "grelu_list_celltypes": "LOW",
@@ -105,14 +109,18 @@ these dimensions rather than following a rigid decision tree.
 ### Tools by Function
 
 **Optimization** (design new sequences):
-- `decima_optimize`: Zebrafish directed evolution (200bp default)
+- `optimize_sequence` (D-1 dispatcher): pick model via `model="decima"` /
+  `"daniodecima"` / `"grelu-borzoi"` / `"grelu-catlas"` / `"grelu-mpra-gosai"`.
+  Default is `decima` (zebrafish).
 - `similarity_optimize`: Zebrafish, preserves similarity to a reference sequence
 - `multi_init_optimize`: Zebrafish, parallel optimization from multiple starting points
-- `grelu_optimize`: Human/mouse ISM directed evolution via Borzoi/ATAC-CATlas/MPRA-Gosai
+- Native `decima_optimize` / `grelu_optimize` still work; emit
+  `DeprecationWarning` for the decima legacy name.
 
 **Prediction** (evaluate sequences):
-- `decima_predict`: Activity across 304 zebrafish cell types
-- `grelu_predict`: Activity via a gReLU model (human or mouse)
+- `predict_activity` (D-1 dispatcher): pick model via the same `model=` kwarg.
+- Native `decima_predict` / `grelu_predict` still work; the decima name is
+  a deprecation alias.
 
 **Analysis** (interpret sequences):
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
@@ -121,11 +129,16 @@ these dimensions rather than following a rigid decision tree.
 - `polygraph_score`: Sequence naturalness assessment
 
 **Exploration** (gather information):
-- `decima_list_celltypes`: List available cell types at a zebrafish timepoint
-- `decima_filter_tasks`: Get target/background task indices for zebrafish optimization
-- `grelu_list_celltypes`: List / filter tracks in a human or mouse gReLU model
+- `list_celltypes` (D-1 dispatcher): pick model via `model=`. List / filter
+  available celltypes for the selected oracle.
+- `filter_celltypes` (D-1 dispatcher): get target/background splits or
+  filtered tracks for the selected oracle.
 - `atlas_search`, `atlas_info`, `atlas_get_markers`: Atlas-based data
 - `atac_peaks_near_tss`, `de_analysis`, `extract_promoters`: Genomic data
+
+The legacy names `decima_list_celltypes` / `decima_filter_tasks` and
+`grelu_list_celltypes` continue to work; the decima legacy names emit
+`DeprecationWarning`. Prefer the dispatchers in new code.
 """
 
 
@@ -508,6 +521,9 @@ reasoning, name the source doc.
   the empirically-best objective: only 4/24 off-targets exceed 50% of
   target on the MHB benchmark, with stable convergence and no off-target
   exceeding the target.
+- The full experiment -> objective mapping lives in
+  ``EXPERIMENT_OBJECTIVE_TABLE`` (single source of truth, also referenced
+  by ``CLARIFICATION_AT_START``).
 - CODA-style bent objectives (`g(x) = x − e^{−x} + 1`) collapsed to
   T ≈ 0 in the many-off-target regime (24 off-targets vs CODA's 2).
 - min_gap / worst-case objectives create flat optimization landscapes
