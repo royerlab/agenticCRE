@@ -20,6 +20,7 @@ from agenticcre.sdk.result import (
     BiologistReport,
     CandidateSequence,
     InterpretationReport,
+    MasterReport,
     MLPredictionReport,
     RECOMMENDED_PROVENANCE_KEYS,
     validate_provenance,
@@ -425,3 +426,66 @@ class TestInterpretationReport:
         restored = InterpretationReport.from_json(report.to_json())
         assert restored.has_blocking_issues is False
         assert restored.blocking_issues == []
+
+
+# -----------------------------------------------------------------------------
+# MasterReport — revise_history default + populated round-trip + version
+# -----------------------------------------------------------------------------
+
+
+class TestMasterReport:
+    def test_revise_history_defaults_to_empty(self):
+        report = MasterReport(user_goal="Design an MHB enhancer at 16hpf")
+        assert report.revise_history == []
+        assert report.master_report_schema_version == "1.0"
+
+    def test_minimal_round_trip(self):
+        report = MasterReport(
+            user_goal="Design an MHB enhancer at 16hpf",
+            clarifications={
+                "organism": "zebrafish",
+                "celltype": "MHB",
+                "timepoint": "16hpf",
+                "locus": "pIGLET14a",
+            },
+            summary_markdown="## Summary\nDesigned 3 sequences.",
+            audit_json={"session_id": "abc123", "tool_calls": 14},
+        )
+        restored = MasterReport.from_json(report.to_json())
+        assert restored == report
+
+    def test_revise_history_with_2_entries_round_trips(self):
+        revise_entries = [
+            {
+                "round": 1,
+                "trigger_issues": ["off_target"],
+                "delta_summary": (
+                    "Added forebrain_neuron to background; rerun ISM."
+                ),
+            },
+            {
+                "round": 2,
+                "trigger_issues": ["off_target", "naturalness"],
+                "delta_summary": "Switched objective to log_gap with eps=0.01.",
+            },
+        ]
+        report = MasterReport(
+            user_goal="Design an MHB enhancer at 16hpf",
+            revise_history=revise_entries,
+        )
+        restored = MasterReport.from_json(report.to_json())
+        assert len(restored.revise_history) == 2
+        assert restored.revise_history[0]["round"] == 1
+        assert "off_target" in restored.revise_history[1]["trigger_issues"]
+        assert (
+            restored.revise_history[1]["delta_summary"]
+            == "Switched objective to log_gap with eps=0.01."
+        )
+
+    def test_schema_version_explicit_value_round_trips(self):
+        report = MasterReport(
+            user_goal="x",
+            master_report_schema_version="1.5",
+        )
+        restored = MasterReport.from_json(report.to_json())
+        assert restored.master_report_schema_version == "1.5"

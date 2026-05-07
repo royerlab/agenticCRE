@@ -1124,3 +1124,115 @@ class InterpretationReport:
     def from_json(cls, s: str) -> "InterpretationReport":
         """Inverse of ``to_json``."""
         return cls.from_dict(json.loads(s))
+
+
+@dataclass
+class MasterReport:
+    """
+    Top-level orchestrator output for a role-based design session
+    (D-4, D-5).
+
+    Persisted to ``${SESSION_DIR}/master_report.json``. Assembled by the
+    orchestrator after reading each sub-agent's per-role report from
+    disk; the user-facing markdown summary lands in
+    ``master_report.md`` alongside.
+
+    Args:
+        user_goal: The user's original prompt / goal statement.
+        clarifications: Answers to the 4-question clarification block
+            (organism, celltype + timepoint, locus, objective).
+            Mapping of question_id → answer string. May be empty when
+            the orchestrator was launched with ``clarify_at_start=False``.
+        biologist: BiologistReport (None when the biologist agent was
+            skipped — e.g. user supplied candidates directly).
+        ml: MLPredictionReport (None when no ML run was requested,
+            e.g. analysis-only sessions).
+        interpretation: InterpretationReport (None when comp-biologist
+            was skipped).
+        revise_history: Per D-4, capped at 2 entries. Each entry::
+
+                {
+                    "round": int,                      # 1 or 2
+                    "trigger_issues": List[str],       # blocking issue types
+                    "delta_summary": str,              # what changed in the revision
+                }
+
+            Empty list on the happy path; populated only when
+            ``InterpretationReport.has_blocking_issues`` triggered a
+            revise.
+        summary_markdown: User-facing summary persisted as
+            ``master_report.md``.
+        audit_json: Full machine-readable trace for downstream tools
+            (manuscript figure generators, eval harness, etc.).
+        master_report_schema_version: Version hook for future schema
+            evolution. Bump when adding required fields.
+    """
+
+    user_goal: str
+    clarifications: Dict[str, str] = field(default_factory=dict)
+    biologist: Optional[BiologistReport] = None
+    ml: Optional[MLPredictionReport] = None
+    interpretation: Optional[InterpretationReport] = None
+    revise_history: List[Dict[str, Any]] = field(default_factory=list)
+    summary_markdown: str = ""
+    audit_json: Dict[str, Any] = field(default_factory=dict)
+    master_report_schema_version: str = "1.0"
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Return a JSON-serializable dict representation."""
+        return {
+            "user_goal": self.user_goal,
+            "clarifications": dict(self.clarifications),
+            "biologist": self.biologist.to_dict() if self.biologist else None,
+            "ml": self.ml.to_dict() if self.ml else None,
+            "interpretation": (
+                self.interpretation.to_dict() if self.interpretation else None
+            ),
+            "revise_history": [
+                _normalize_for_json(r) for r in self.revise_history
+            ],
+            "summary_markdown": self.summary_markdown,
+            "audit_json": _normalize_for_json(self.audit_json),
+            "master_report_schema_version": self.master_report_schema_version,
+        }
+
+    def to_json(self, indent: int = 2) -> str:
+        """Pretty-printed JSON form."""
+        return json.dumps(self.to_dict(), indent=indent)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "MasterReport":
+        """Reconstruct a MasterReport from a dict produced by to_dict."""
+        biologist = (
+            BiologistReport.from_dict(data["biologist"])
+            if data.get("biologist") is not None
+            else None
+        )
+        ml = (
+            MLPredictionReport.from_dict(data["ml"])
+            if data.get("ml") is not None
+            else None
+        )
+        interpretation = (
+            InterpretationReport.from_dict(data["interpretation"])
+            if data.get("interpretation") is not None
+            else None
+        )
+        return cls(
+            user_goal=data["user_goal"],
+            clarifications=dict(data.get("clarifications", {})),
+            biologist=biologist,
+            ml=ml,
+            interpretation=interpretation,
+            revise_history=[dict(r) for r in data.get("revise_history", [])],
+            summary_markdown=data.get("summary_markdown", ""),
+            audit_json=dict(data.get("audit_json", {})),
+            master_report_schema_version=data.get(
+                "master_report_schema_version", "1.0"
+            ),
+        )
+
+    @classmethod
+    def from_json(cls, s: str) -> "MasterReport":
+        """Inverse of ``to_json``."""
+        return cls.from_dict(json.loads(s))
