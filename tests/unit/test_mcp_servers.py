@@ -378,12 +378,13 @@ class TestOptimizationServer:
             assert "weights" in parsed
 
     def test_optimization_server_tool_count(self):
-        """Verify the server creates with 12 tools.
+        """Verify the server creates with 13 tools.
 
         Breakdown: decima_optimize + decima_optimize_seeds + _wait (3) +
         similarity_optimize + get_similarity_weights (2) +
         multi_init_optimize + compare_candidates + rank_candidates (3) +
-        grelu_optimize (1, replaces coda_optimize) + ledidi (3) = 12.
+        grelu_optimize (1, replaces coda_optimize) + ledidi (3) +
+        optimize_sequence (D-1 dispatcher, +1) = 13.
         """
         with patch("agenticcre.mcp.optimization_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
@@ -391,7 +392,68 @@ class TestOptimizationServer:
             create_optimization_server()
             args = mock_create.call_args
             assert args[0][0] == "optimization"
-            assert len(args[1]["tools"]) == 12
+            assert len(args[1]["tools"]) == 13
+
+    @pytest.mark.asyncio
+    async def test_optimize_sequence_dispatcher_decima(self):
+        """optimize_sequence(model='decima') dispatches to decima_optimize."""
+        mock_result = {"best_sequence": "ATCG" * 50, "best_score": 0.7}
+
+        with patch(
+            "agenticcre.mcp.optimization_server.execute_with_slurm",
+            new_callable=AsyncMock,
+        ) as mock_slurm:
+            mock_slurm.return_value = mock_result
+            from agenticcre.mcp.optimization_server import optimize_sequence_mcp
+
+            await optimize_sequence_mcp.handler(
+                {
+                    "target_celltype": "myotome",
+                    "model": "decima",
+                    "objective": "log_gap",
+                }
+            )
+
+            # Tool routed to decima_optimize, with objective renamed
+            # to objective_mode.
+            mock_slurm.assert_called_once()
+            tool_name, payload = mock_slurm.call_args.args
+            assert tool_name == "decima_optimize"
+            assert payload.get("objective_mode") == "log_gap"
+            assert "model" not in payload  # stripped before dispatch
+
+    @pytest.mark.asyncio
+    async def test_optimize_sequence_dispatcher_grelu(self):
+        """optimize_sequence(model='grelu-mpra-gosai') -> grelu_optimize."""
+        mock_result = {"best_sequence": "GCTA" * 50, "best_score": 0.6}
+
+        with patch(
+            "agenticcre.mcp.optimization_server.execute_with_slurm",
+            new_callable=AsyncMock,
+        ) as mock_slurm:
+            mock_slurm.return_value = mock_result
+            from agenticcre.mcp.optimization_server import optimize_sequence_mcp
+
+            await optimize_sequence_mcp.handler(
+                {
+                    "target_celltype": "HepG2",
+                    "model": "grelu-mpra-gosai",
+                    "organism": "human",
+                }
+            )
+
+            mock_slurm.assert_called_once()
+            tool_name, payload = mock_slurm.call_args.args
+            assert tool_name == "grelu_optimize"
+            assert payload.get("model") == "mpra-gosai"
+
+    @pytest.mark.asyncio
+    async def test_optimize_sequence_dispatcher_unknown_model(self):
+        from agenticcre.mcp.optimization_server import optimize_sequence_mcp
+        with pytest.raises(ValueError, match="Unknown model"):
+            await optimize_sequence_mcp.handler(
+                {"target_celltype": "myotome", "model": "totally-bogus"}
+            )
 
 
 # ---------------------------------------------------------------------------
