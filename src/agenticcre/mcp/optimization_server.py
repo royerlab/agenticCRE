@@ -146,6 +146,18 @@ def _get_multi_init():
     },
 )
 async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to optimize_sequence(model='decima').
+
+    Native tool kept registered for backward-compat. Emits a
+    ``DeprecationWarning`` so callers know to migrate.
+    """
+    warnings.warn(
+        "decima_optimize is deprecated; use "
+        "optimize_sequence(model='decima') instead "
+        "(D-1 in role-based-agent-refactor-DECISIONS.md).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     result = await execute_with_slurm("decima_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 

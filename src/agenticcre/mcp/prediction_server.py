@@ -77,6 +77,17 @@ def _get_grelu():
     },
 )
 async def decima_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to predict_activity(model='decima').
+
+    Native tool name kept registered for backward-compat. Emits a
+    ``DeprecationWarning`` so callers know to migrate to the dispatcher.
+    """
+    warnings.warn(
+        "decima_predict is deprecated; use predict_activity(model='decima') "
+        "instead (D-1 in role-based-agent-refactor-DECISIONS.md).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     mod = _get_decima()
     result = await asyncio.to_thread(mod.decima_predict, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
@@ -107,6 +118,13 @@ async def decima_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def decima_filter_tasks_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to filter_celltypes(model='decima')."""
+    warnings.warn(
+        "decima_filter_tasks is deprecated; use "
+        "filter_celltypes(model='decima') instead (D-1).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     mod = _get_decima()
     result = await asyncio.to_thread(mod.decima_filter_tasks, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
@@ -132,6 +150,13 @@ async def decima_filter_tasks_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def decima_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to list_celltypes(model='decima')."""
+    warnings.warn(
+        "decima_list_celltypes is deprecated; use "
+        "list_celltypes(model='decima') instead (D-1).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     mod = _get_decima()
     result = await asyncio.to_thread(mod.decima_list_celltypes, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}

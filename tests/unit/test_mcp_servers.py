@@ -287,6 +287,25 @@ class TestPredictionServer:
             assert parsed["target_count"] == 5
 
     @pytest.mark.asyncio
+    async def test_decima_predict_emits_deprecation_warning(self):
+        """D-1: legacy decima_predict alias emits DeprecationWarning."""
+        import warnings as _w
+
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_predict.return_value = {"mean": 0.5}
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import decima_predict_mcp
+            with _w.catch_warnings(record=True) as caught:
+                _w.simplefilter("always")
+                await decima_predict_mcp.handler({"sequence": "ATCG"})
+
+            depwarns = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+            assert len(depwarns) >= 1
+            assert "predict_activity" in str(depwarns[0].message)
+
+    @pytest.mark.asyncio
     async def test_list_celltypes_dispatcher_decima(self):
         mock_result = {"celltypes": ["myotome"], "count": 1}
         with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
@@ -454,6 +473,26 @@ class TestOptimizationServer:
             await optimize_sequence_mcp.handler(
                 {"target_celltype": "myotome", "model": "totally-bogus"}
             )
+
+    @pytest.mark.asyncio
+    async def test_decima_optimize_emits_deprecation_warning(self):
+        """D-1: legacy decima_optimize alias emits DeprecationWarning."""
+        import warnings as _w
+
+        with patch(
+            "agenticcre.mcp.optimization_server.execute_with_slurm",
+            new_callable=AsyncMock,
+        ) as mock_slurm:
+            mock_slurm.return_value = {"best_sequence": "ATCG", "best_score": 0.5}
+
+            from agenticcre.mcp.optimization_server import decima_optimize_mcp
+            with _w.catch_warnings(record=True) as caught:
+                _w.simplefilter("always")
+                await decima_optimize_mcp.handler({"target_celltype": "myotome"})
+
+            depwarns = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+            assert len(depwarns) >= 1
+            assert "optimize_sequence" in str(depwarns[0].message)
 
 
 # ---------------------------------------------------------------------------
