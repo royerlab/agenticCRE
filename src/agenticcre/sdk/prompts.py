@@ -411,6 +411,105 @@ Background tasks:  {N_background} cell types
 
 
 # =============================================================================
+# MASTER REPORT ASSEMBLY (D-4 revise loop, D-5 disk-based reports)
+# =============================================================================
+#
+# Terminal step of the role-based pipeline. The orchestrator reads each
+# sub-agent's report from disk, decides whether to re-delegate (revise
+# loop, capped at 2 rounds), and emits a user-facing markdown summary.
+# The Python-side parent assembles the structured ``MasterReport`` JSON
+# from the same on-disk reports — this prompt only governs the
+# orchestrator's behavior; persistence happens in
+# ``AgenticCREAgent._assemble_master_report``.
+
+MASTER_REPORT_ASSEMBLY = """
+## Master Report Assembly (D-4, D-5)
+
+After the comp-biologist sub-agent returns, you have three reports
+on disk:
+
+  ${SESSION_DIR}/biologist_report.json
+  ${SESSION_DIR}/ml_prediction_report.json
+  ${SESSION_DIR}/interpretation_report.json
+
+Read each via the Read tool. Then decide:
+
+### Revise loop (max 2 rounds, per D-4)
+
+If ``InterpretationReport.has_blocking_issues == True`` AND fewer than
+2 revise rounds have occurred, delegate back to the AI/ML scientist
+with the blocking issues annotated:
+
+  1. Construct a follow-up Task message that includes:
+     - The current ``interpretation_report.json`` path
+     - The list of ``blocking_issues`` (each with type, sequence_id,
+       description, severity)
+     - An explicit instruction to address the issues by either
+       running an additional ISM round with a different random seed
+       or by suggesting which existing design to drop
+  2. Wait for the ML scientist to write an updated
+     ``ml_prediction_report.json`` (overwrites the previous one;
+     ``biologist_report.json`` is unchanged). The ML scientist's
+     prompt instructs it to first snapshot the existing report to
+     ``ml_prediction_report.round_<N>.json`` so the audit trail is
+     preserved.
+  3. Re-delegate to the comp-biologist (overwrites
+     ``interpretation_report.json``; the comp-biologist similarly
+     snapshots the previous interpretation to
+     ``interpretation_report.round_<N>.json`` first).
+  4. Read the new interpretation report. If ``has_blocking_issues``
+     is still True, repeat ONCE more (round 2), then proceed
+     regardless.
+
+### Final assembly
+
+Whether or not revise rounds occurred, assemble the master report:
+
+  1. Read all three role reports (final versions).
+  2. The parent process composes ``MasterReport`` with:
+     - ``user_goal``: the original user prompt.
+     - ``clarifications``: the dict the orchestrator captured during
+       the CLARIFICATION_AT_START gate (or documented defaults if
+       ``clarify_at_start=False``).
+     - ``biologist``, ``ml``, ``interpretation``: the loaded
+       sub-reports.
+     - ``revise_history``: list of
+       ``{round, trigger_issues, delta_summary}`` — one entry per
+       revise round actually executed (empty list if none, derived
+       from on-disk ``round_*.json`` snapshots).
+     - ``summary_markdown``: a 200-400 word user-facing summary that
+       cites the recommended sequence(s), key motifs found,
+       predicted activity, off-target risks, and the revise count.
+     - ``audit_json``: a flat dict
+       ``{biologist, ml, interpretation, revise_history}`` for
+       downstream audit tooling.
+  3. The master report is persisted to disk by the parent process —
+     you do NOT have to write it yourself. Your job is to compose the
+     ``summary_markdown`` content and emit it as your final
+     user-facing output.
+  4. Print the ``summary_markdown`` text as your last assistant
+     message. The parent reads it from your final text and stores it
+     in the master report.
+
+### Pitfalls
+
+- Don't re-interpret reports yourself. Trust the comp-biologist's
+  ``has_blocking_issues`` signal even if you would disagree.
+- Don't skip revise rounds for "speed" — the revise loop is the
+  primary mechanism by which the agent demonstrates "responsible
+  agentic design" (the manuscript framing).
+- Don't write the master report yourself — the parent assembles it
+  from the three role reports + your captured clarifications. You
+  emit the markdown summary; the parent persists the full JSON.
+- Preserve the comp-biologist's ``coverage_caveat`` data and
+  negative-evidence phrasing when you summarize. The motif policy
+  in ``docs/status/human-curation-review.md`` §3 is binding —
+  paraphrasing in a way that drops "no [DB] motif hit at
+  threshold X" qualifiers is a regression.
+"""
+
+
+# =============================================================================
 # DEVIATION GUARDRAILS
 # =============================================================================
 
