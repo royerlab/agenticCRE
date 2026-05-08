@@ -36,29 +36,27 @@ full draft.
 | D-10 | Candidate sequence length without ATAC | **1000 bp upstream of TSS** (was 200 bp in original handoff — 200 bp is the ISM *output*, not the candidate input) |
 | D-11 | Biologist `predict_activity` pre-screening | **Removed.** Activity prediction is the ML scientist's exclusive domain. Biologist's role is biological selection, not predicted-activity ranking. |
 | D-12 | Biologist ranking signal | **Composite: 0.5 DE rank + 0.3 literature support + 0.2 ATAC strength.** Stored per-candidate in `BiologistReport.candidates[].provenance` so reviewers can audit and Comp Bio can re-rank. |
-| D-13 | ML scientist's ISM seed selection | **Top 3–5 by predicted target activity + 2 random seeds as controls.** Bounded compute; the random-seed controls let downstream analysis test "endogenous warm-start vs random" (per AutoDesign V9 finding). |
+| D-13 | ML scientist's strategy (revised 2026-05-07 — supersedes earlier D-13) | **Forward-pass biologist's candidates (report only) + 1–3 separate random-seed ISM runs.** Biologist's candidates are *evaluated*, not optimized: ML scientist calls `predict_activity` on each and reports `target_mean` / `background_mean` / `log_gap` / off-targets. ISM is a *separate* path: 1–3 runs from random 200 bp seeds, no warm-start coupling to the candidates. Comp-biologist receives **both** the evaluated endogenous candidates AND the ISM-designed random-seed sequences and decides which to recommend. **Why decoupled:** keeps biological grounding (endogenous candidates) and design-space exploration (random-seed ISM) as orthogonal evidence streams; avoids biasing ISM toward endogenous basins (per AutoDesign V9 finding that random `seed_008` beat endogenous `en2a` for MHB). Number of ISM runs (1–3) is configurable via the orchestrator's clarification block based on the user's time budget. |
 | D-14 | Random-seed candidates in biologist output | **None.** Random seeds are exclusively the ML scientist's responsibility. Biologist output is endogenous-anchored only — clean role split, clean audit trail. |
 | D-15 | SKILL.md curation flag | **Every PR introducing or modifying a SKILL.md must label `[SKILL.md REVIEW REQUESTED]` and list each file in a checklist in the PR body** so the PI can review reasoning traces carefully before merge. |
 
-#### Simplified communication chain (2026-05-07)
-
-The original handoff imagined biologist → predict-activity pre-screen →
-ML scientist. The simplified chain is:
+#### Simplified communication chain (revised 2026-05-07 per D-13 update)
 
 ```
 Biologist (10-20 endogenous-anchored candidates with composite ranking)
      ↓
-ML scientist (forward inference on all candidates;
-              ISM on top 3-5 + 2 random-seed controls)
+ML scientist                                                   (TWO orthogonal outputs)
+   ├── Forward-pass on all biologist candidates → predictions only (no ISM warm-start)
+   └── 1–3 separate random-seed ISM runs (200 bp seeds, no biological anchor)
      ↓
-Comp biologist (motif scan, TF cross-check, off-target flag)
+Comp biologist (sees BOTH; motif scan + TF cross-check + off-target flag on the union)
      ↓
-Orchestrator (master report; revise loop if blocking issues)
+Orchestrator (master report; revise loop if blocking issues — re-delegates to ML scientist)
 ```
 
-No `predict_activity` calls from the biologist. No sub-agent skips
-predictions. Each role does exactly one job and hands off via
-disk-persisted JSON reports.
+No `predict_activity` calls from the biologist. No warm-start coupling
+between biologist's candidates and ISM. Each role does exactly one job
+and hands off via disk-persisted JSON reports.
 
 ---
 

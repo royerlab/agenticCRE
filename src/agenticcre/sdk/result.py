@@ -922,20 +922,22 @@ class BiologistReport:
 @dataclass
 class MLPredictionReport:
     """
-    Output of the AI/ML scientist sub-agent (D-13).
+    Output of the AI/ML scientist sub-agent (revised D-13, 2026-05-07).
 
     Persisted to ``${SESSION_DIR}/ml_prediction_report.json``.
 
-    Two parts:
+    Two **orthogonal** parts (no warm-start coupling between them):
+
       1. ``candidate_predictions`` — forward-inference scores for each
-         endogenous candidate the biologist proposed (used to pick the
-         top 3–5 for warm-start ISM).
-      2. ``ism_designs`` — the actual ISM-optimized sequences. Per D-13,
-         this is typically 3–5 candidate warm-starts plus 2 random-seed
-         controls. Each entry records ``seed_source``,
-         ``seed_index_or_id``, ``final_sequence``, ``final_score``, and
-         the path to the trajectory CSV (kept on disk so the
-         comp-biologist can analyze the optimization dynamics).
+         endogenous candidate the biologist proposed. *Report only* —
+         these candidates are NOT used as warm-starts for ISM.
+      2. ``ism_designs`` — 1–3 separate random-seed ISM runs. Each
+         starts from a random 200 bp seed (no biological anchor) and
+         records ``seed_source="random_seed"``, ``seed_index_or_id``,
+         ``final_sequence``, ``final_score``, and the path to the
+         trajectory CSV.
+
+    Comp-biologist receives both parts and decides which to recommend.
 
     Args:
         model_used: The model identifier — e.g. ``"decima"``,
@@ -956,20 +958,28 @@ class MLPredictionReport:
                     "top_off_targets": List[Tuple[str, float]],
                 }
 
-        ism_designs: Per-design ISM results. Each entry has shape::
+        ism_designs: Per-ISM-run results (1–3 entries). Each entry has
+            shape::
 
                 {
-                    "seed_source": "candidate_warm_start" | "random_control",
-                    "seed_index_or_id": int | str,
+                    "seed_source": "random_seed",  # v1 default; future variants may add others
+                    "seed_index_or_id": int | str, # RNG seed or unique id of this run
                     "final_sequence": str,
                     "final_score": float,
                     "trajectory_csv": str,         # path
                     "n_rounds": int,
                 }
 
-        notes: Free-form caveats (e.g. ``"Two random seeds matched
-            the best warm-start; consider the warm-start basin not
-            unique to canonical TFs."``).
+            ``seed_source`` is a free-text field so future strategy
+            variants (e.g. ``"endogenous_warm_start"``) can be added
+            without breaking the schema. Today's v1 uses
+            ``"random_seed"`` exclusively per the revised D-13.
+
+        notes: Free-form caveats (e.g. ``"All 3 random-seed ISM runs
+            converged to similar log_gap ~1.0; biologist's pax2a
+            candidate had higher predicted log_gap (1.3) but no
+            optimization was performed on it — comp-biologist should
+            consider both."``).
 
     Schemas of the inner dicts are intentionally documented (not
     enforced) so this report stays forward-compatible with new ISM

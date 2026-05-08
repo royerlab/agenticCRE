@@ -286,46 +286,50 @@ def _make_candidate_predictions(n: int = 3) -> list[dict]:
 
 
 def _make_ism_designs() -> list[dict]:
-    """Three warm-starts + two random controls per D-13."""
-    designs = [
+    """1–3 random-seed ISM runs per revised D-13 (2026-05-07).
+
+    Strategy change: ISM no longer warm-starts from biologist's
+    candidates. ML scientist runs 1–3 independent ISM runs from random
+    200 bp seeds. ``seed_source`` is now uniformly ``"random_seed"``.
+    """
+    return [
         {
-            "seed_source": "candidate_warm_start",
-            "seed_index_or_id": i,
-            "final_sequence": "AC" * 100,
-            "final_score": 1.8 + 0.1 * i,
-            "trajectory_csv": f"/tmp/session/trajectory_warm_{i}.csv",
-            "n_rounds": 100,
-        }
-        for i in range(3)
-    ]
-    designs += [
-        {
-            "seed_source": "random_control",
-            "seed_index_or_id": f"random_seed_{seed}",
+            "seed_source": "random_seed",
+            "seed_index_or_id": f"rng_seed_{seed}",
             "final_sequence": "GT" * 100,
             "final_score": 1.4 + 0.05 * j,
             "trajectory_csv": f"/tmp/session/trajectory_random_{seed}.csv",
             "n_rounds": 100,
         }
-        for j, seed in enumerate([42, 73])
+        for j, seed in enumerate([42, 73, 137])
     ]
-    return designs
 
 
 class TestMLPredictionReport:
-    def test_round_trip_with_3_predictions_and_5_designs(self):
+    def test_round_trip_with_3_predictions_and_3_random_seed_designs(self):
+        """Per revised D-13 (2026-05-07): N candidate predictions
+        (forward-pass only) + 1–3 random-seed ISM runs (no warm-start
+        coupling). Defaults to 3 ISM runs unless time budget says
+        otherwise.
+        """
         report = MLPredictionReport(
             model_used="daniodecima",
             objective_function="log_gap",
             candidate_predictions=_make_candidate_predictions(3),
             ism_designs=_make_ism_designs(),
-            notes="Warm-starts converged faster than random controls.",
+            notes=(
+                "All 3 random-seed ISM runs converged similarly; "
+                "biologist's pax2a candidate had highest predicted "
+                "log_gap (1.6) — comp-biologist should consider both "
+                "the evaluated endogenous candidates AND the ISM-designed "
+                "random-seed sequences."
+            ),
         )
         restored = MLPredictionReport.from_json(report.to_json())
         assert restored.model_used == "daniodecima"
         assert restored.objective_function == "log_gap"
         assert len(restored.candidate_predictions) == 3
-        assert len(restored.ism_designs) == 5
+        assert len(restored.ism_designs) == 3
 
         # Tuples in top_off_targets become lists after JSON round-trip;
         # the structural data must still be intact.
@@ -333,17 +337,13 @@ class TestMLPredictionReport:
             "forebrain_neuron",
             0.4,
         ]
-        # 3 warm-starts + 2 random controls (D-13).
-        n_warm = sum(
-            1
-            for d in restored.ism_designs
-            if d["seed_source"] == "candidate_warm_start"
+        # All ISM designs must have seed_source="random_seed" per
+        # revised D-13 — no warm-start coupling.
+        seed_sources = {d["seed_source"] for d in restored.ism_designs}
+        assert seed_sources == {"random_seed"}, (
+            f"Expected only 'random_seed' seed_source per revised D-13; "
+            f"got {seed_sources}"
         )
-        n_random = sum(
-            1 for d in restored.ism_designs if d["seed_source"] == "random_control"
-        )
-        assert n_warm == 3
-        assert n_random == 2
 
     def test_empty_report_round_trips(self):
         report = MLPredictionReport(

@@ -26,13 +26,26 @@ curation_source: docs/design/skill-drafts/comp-biologist.md (PR #120, awaiting P
 ## 1. Role
 
 The comp-biologist sub-agent is an **interpreter**, not an oracle.
-Receives an ``MLPredictionReport`` of optimized sequences and audits
-them: scans motifs, classifies detected TFs, re-predicts activity for
-off-target detection, runs Polygraph for OOD validation, and emits
-the revise-loop signal (``has_blocking_issues``) per D-4.
+Receives an ``MLPredictionReport`` containing **two orthogonal evidence
+streams** (per revised D-13, 2026-05-07):
+
+1. ``candidate_predictions`` — forward-pass scores for the biologist's
+   endogenous-anchored candidates (these were *evaluated*, not
+   optimized).
+2. ``ism_designs`` — 1–3 random-seed ISM runs (no biological anchor;
+   pure design-space exploration).
+
+Audits BOTH streams: scans motifs, classifies detected TFs,
+re-predicts activity for off-target detection, runs Polygraph for OOD
+validation, and emits the revise-loop signal (``has_blocking_issues``)
+per D-4. **The comp-biologist's recommendation can come from either
+stream** — the cleanest endogenous candidate may beat the most
+optimized random-seed sequence, or vice versa, and the comp-biologist
+decides on the merits.
 
 It does NOT design or optimize sequences. It does NOT propose new
-candidates. Its outputs are **interpretation + a revise signal**.
+candidates. Its outputs are **interpretation across both streams +
+a revise signal**.
 
 <!-- TODO: PI to curate this section. -->
 
