@@ -266,3 +266,221 @@ class TestFimoScanInvalidInput:
 
         with pytest.raises(ValueError):
             fimo_scan("ACGTXYZ", motif_db="hocomoco_v12")
+
+
+# ---------------------------------------------------------------------------
+# CisBP path + organism-aware default (revised §3.1, 2026-05-08)
+# ---------------------------------------------------------------------------
+
+# Minimal CisBP PFM file: two synthetic motifs in CellOracle's two-file
+# format. Each motif has a planted "AGGTTC" consensus so the planted-match
+# behaviour mirrors _TEST_PWM_AGGTTC above.
+_TEST_CISBP_PFM = """>M_TEST_001
+0.95 0.0167 0.0167 0.0166
+0.0167 0.0167 0.95 0.0166
+0.0167 0.0167 0.95 0.0166
+0.0167 0.0167 0.0166 0.95
+0.0167 0.0167 0.0166 0.95
+0.0167 0.95 0.0167 0.0166
+>M_TEST_002
+0.95 0.0167 0.0167 0.0166
+0.0167 0.0167 0.95 0.0166
+0.0167 0.0167 0.95 0.0166
+0.0167 0.0167 0.0166 0.95
+0.0167 0.0167 0.0166 0.95
+0.0167 0.95 0.0167 0.0166
+"""
+
+# Tab-separated; first motif maps to 2 paralogs, second to 1.
+_TEST_CISBP_M2F = (
+    "Motif\tFactor\tEvidence\tCurated\n"
+    "M_TEST_001\tpax2a\tPBM\tN\n"
+    "M_TEST_001\tpax2b\tPBM\tN\n"
+    "M_TEST_002\ten2a\tPBM\tN\n"
+)
+
+
+def _write_cisbp_fixture(pwm_dir: Path, *, species: str = "Danio_rerio") -> None:
+    """Write a minimal CisBP fixture in CellOracle's two-file format."""
+    (pwm_dir / f"CisBP_ver2_{species}.pfm").write_text(_TEST_CISBP_PFM)
+    (pwm_dir / f"CisBP_ver2_{species}.motif2factors.txt").write_text(
+        _TEST_CISBP_M2F
+    )
+
+
+class TestFimoScanCisBP:
+    """CisBP zebrafish path: PFM + motif2factors loader, paralog expansion."""
+
+    def test_cisbp_finds_planted_match_with_paralog_expansion(
+        self, tmp_path, monkeypatch
+    ):
+        """Planted 'AGGTTC' should match both paralog entries (pax2a, pax2b)
+        for M_TEST_001 plus en2a for M_TEST_002 — proves motif2factors
+        expansion makes each (motif, TF) pair independently filterable.
+        """
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        _write_cisbp_fixture(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", str(tmp_path))
+
+        # Sequence with one "AGGTTC" planted at position 10.
+        seq = "ACGTACGTAC" + "AGGTTC" + "ACGTACGTACGTACGTACGTACGTAC"
+        result = fimo_scan(
+            sequence=seq, motif_db="cisbp", organism="zebrafish",
+            p_threshold=1e-2,
+        )
+
+        # Each of pax2a, pax2b, en2a should produce at least one hit
+        # at position 10 (motif M_TEST_001 contributes pax2a + pax2b;
+        # M_TEST_002 contributes en2a — same PWM, same hit).
+        tf_hits = {m["tf_name"] for m in result["matches"]}
+        assert {"pax2a", "pax2b", "en2a"}.issubset(tf_hits), (
+            f"Expected pax2a/pax2b/en2a in matches; got {tf_hits}"
+        )
+
+        # Motif IDs are prefixed with "CisBP." per the loader contract.
+        assert all(
+            m["motif_id"].startswith("CisBP.")
+            for m in result["matches"]
+        )
+
+    def test_cisbp_metadata_reports_default_flag_false_when_explicit(
+        self, tmp_path, monkeypatch
+    ):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        _write_cisbp_fixture(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", str(tmp_path))
+
+        result = fimo_scan(
+            sequence="ACGT" * 25, motif_db="cisbp", organism="zebrafish",
+        )
+        assert result["metadata"]["motif_db"] == "cisbp"
+        assert result["metadata"]["motif_db_default"] is False
+
+    def test_cisbp_rejected_for_human_organism(self, tmp_path, monkeypatch):
+        """CisBP is zebrafish-only initially; explicit human/mouse calls
+        raise ValueError with guidance per MOTIF_DB_ORGANISM_SUPPORT."""
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        _write_cisbp_fixture(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", str(tmp_path))
+
+        with pytest.raises(ValueError, match="cisbp"):
+            fimo_scan(
+                sequence="ACGT" * 25, motif_db="cisbp", organism="human",
+            )
+
+    def test_cisbp_missing_pfm_file_raises_helpful(self, tmp_path, monkeypatch):
+        """No CisBP_ver2_Danio_rerio.pfm in the dir → FileNotFoundError
+        that cites the expected filename and the env var."""
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        # Empty dir — env var set but no .pfm file present
+        monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", str(tmp_path))
+
+        with pytest.raises(FileNotFoundError, match="CisBP_ver2_Danio_rerio"):
+            fimo_scan(
+                sequence="ACGT" * 25, motif_db="cisbp", organism="zebrafish",
+            )
+
+
+class TestFimoScanOrganismAwareDefault:
+    """Per revised §3.1 (2026-05-08): zebrafish→cisbp; human/mouse→jaspar_2024."""
+
+    def test_zebrafish_default_resolves_to_cisbp(self, tmp_path, monkeypatch):
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        _write_cisbp_fixture(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", str(tmp_path))
+
+        # No motif_db argument — should pick CisBP for zebrafish.
+        result = fimo_scan(sequence="ACGT" * 25, organism="zebrafish")
+
+        assert result["metadata"]["motif_db"] == "cisbp"
+        assert result["metadata"]["motif_db_default"] is True
+
+    def test_human_default_resolves_to_jaspar_2024(self, monkeypatch):
+        """Without invoking the real JASPAR scanner, we just verify the
+        default resolution + the metadata flag. We mock the JASPAR
+        delegate to return an empty result so the test stays hermetic."""
+        from agenticcre.sdk.tools import comp_bio_tools
+
+        captured: dict = {}
+
+        def _mock_scan_via_jaspar(seq, p_threshold, organism, tf_filter):
+            captured["called"] = True
+            captured["organism"] = organism
+            return {
+                "matches": [],
+                "metadata": {
+                    "motif_db": "jaspar_2024",
+                    "p_threshold": p_threshold,
+                    "organism": organism,
+                    "n_motifs_scanned": 0,
+                    "n_matches": 0,
+                    "sequence_length": len(seq),
+                    "coverage_caveat": comp_bio_tools.COVERAGE_CAVEAT,
+                },
+            }
+
+        monkeypatch.setattr(
+            comp_bio_tools, "_scan_via_jaspar", _mock_scan_via_jaspar
+        )
+
+        result = comp_bio_tools.fimo_scan(
+            sequence="ACGT" * 25, organism="human"
+        )
+        assert captured["called"]
+        assert captured["organism"] == "human"
+        assert result["metadata"]["motif_db"] == "jaspar_2024"
+        assert result["metadata"]["motif_db_default"] is True
+
+    def test_mouse_default_resolves_to_jaspar_2024(self, monkeypatch):
+        from agenticcre.sdk.tools import comp_bio_tools
+
+        captured: dict = {}
+
+        def _mock_scan_via_jaspar(seq, p_threshold, organism, tf_filter):
+            captured["organism"] = organism
+            return {
+                "matches": [],
+                "metadata": {
+                    "motif_db": "jaspar_2024",
+                    "p_threshold": p_threshold,
+                    "organism": organism,
+                    "n_motifs_scanned": 0,
+                    "n_matches": 0,
+                    "sequence_length": len(seq),
+                    "coverage_caveat": comp_bio_tools.COVERAGE_CAVEAT,
+                },
+            }
+
+        monkeypatch.setattr(
+            comp_bio_tools, "_scan_via_jaspar", _mock_scan_via_jaspar
+        )
+
+        result = comp_bio_tools.fimo_scan(
+            sequence="ACGT" * 25, organism="mouse"
+        )
+        assert captured["organism"] == "mouse"
+        assert result["metadata"]["motif_db"] == "jaspar_2024"
+        assert result["metadata"]["motif_db_default"] is True
+
+    def test_explicit_motif_db_overrides_default(self, tmp_path, monkeypatch):
+        """Explicit motif_db must win over the organism-aware default,
+        and motif_db_default flag must report False."""
+        from agenticcre.sdk.tools.comp_bio_tools import fimo_scan
+
+        # Set up HOCOMOCO so we can call it explicitly for zebrafish
+        # (would normally default to cisbp).
+        from tests.unit.test_fimo_scan import _write_test_pwm
+        _write_test_pwm(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_HOCOMOCO_V12_PWM_DIR", str(tmp_path))
+
+        result = fimo_scan(
+            sequence="ACGT" * 25, motif_db="hocomoco_v12",
+            organism="zebrafish", p_threshold=1e-2,
+        )
+        assert result["metadata"]["motif_db"] == "hocomoco_v12"
+        assert result["metadata"]["motif_db_default"] is False
