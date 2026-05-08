@@ -219,11 +219,11 @@ worked example.
 consults at Q1.**
 
 **ai-ml-scientist.md focus (~30 min):**
-- **Decision question Q3** (top 3-5 + 2 random per D-13): correctly enforced?
+- **Decision question Q3** (revised D-13): all biologist candidates should receive forward-pass prediction/reporting only; ISM should run as 1–3 separate random-seed jobs with no endogenous warm-start coupling.
 - **Decision question Q4** (objective from orchestrator, not chosen here): correctly framed?
 - **Domain knowledge** (lines 183-228): especially the EBFP-cargo reproducibility claim and the `random-seed-can-beat-endogenous` reference (AutoDesign V9).
 - **Pitfalls** (lines 232-256): "Don't switch models mid-run" and "Don't pre-screen with biology judgment" are load-bearing.
-- **Worked example: 12-candidate MHB run** (lines 260-340): full reasoning from forward inference through 5 ISM runs.
+- **Worked example: 12-candidate MHB run** (lines 260-340): full reasoning from forward inference on endogenous candidates plus separate random-seed ISM runs.
 
 **model-selection.md focus (~15 min):**
 - **Three-tier decision** (lines 26-63): organism → readout (human only) → per-model config. Routing right?
