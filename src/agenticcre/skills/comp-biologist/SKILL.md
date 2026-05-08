@@ -5,7 +5,7 @@ status: scaffold-pending-curation
 spec_anchors:
   - DECISIONS.md D-4 (revise loop, capped at 2 rounds, gated by has_blocking_issues)
   - DECISIONS.md D-7 (classify_tfs reads tf_roles.yaml; top-150 across zf/hu/mo)
-  - human-curation-review.md §3.1 (HOCOMOCO v12 default, Vierstra fallback, JASPAR2024 comparison)
+  - human-curation-review.md §3.1 revised 2026-05-08 (organism-aware default — zebrafish -> CisBP; human/mouse -> JASPAR2024; HOCOMOCO v12 secondary; Vierstra v2 additional option)
   - human-curation-review.md §3.2 (negative-evidence policy — BINDING regardless of curation status)
   - human-curation-review.md §3.3 (required propagation into role description / decision questions / pitfalls / worked example)
 curation_source: docs/design/skill-drafts/comp-biologist.md (PR #120, awaiting PI curation)
@@ -64,8 +64,12 @@ what it does not mean** (see §5 negative-evidence policy).
 The four canonical questions for this role:
 
 - Q1 — motif scan: which database, at what threshold, with what coverage
-  caveats? (HOCOMOCO v12 default per §3.1; JASPAR2024 for comparison
-  with prior lab runs; Vierstra v2 as fallback when HOCOMOCO has gaps.)
+  caveats? Default is **organism-aware** per revised §3.1 (2026-05-08):
+  zebrafish → CisBP (5,298 PWMs incl. MHB drivers); human/mouse →
+  JASPAR2024. Pass `motif_db=None` to use the default; the metadata
+  flag `motif_db_default: True` records when it kicked in. HOCOMOCO v12
+  secondary; Vierstra v2 additional option. JASPAR2024 explicitly when
+  benchmarking against prior lab runs (e.g., Pareto-master MHB PR #110).
 - Q2 — TF classification: are detected TFs general (housekeeping),
   celltype-specific for the target, or celltype-specific for a
   non-target? Use ``classify_tfs`` (D-7) reading ``tf_roles.yaml``.
@@ -83,10 +87,13 @@ The four canonical questions for this role:
 
 Anchored to lab benchmark documents and curation reviews:
 
-- HOCOMOCO v12 has explicit motifs for the MHB-driver TF families
-  (OTX, EN, GBX, LMX, DMBX, IRX) where JASPAR2024 absorbs them into
-  generic homeodomain consensus motifs (per *JASPAR2024 MHB motif gaps*
-  in project memory; PR #110 Pareto-master analysis).
+- For zebrafish, **CisBP via CellOracle** has native PFMs for the
+  MHB-driver TF families (OTX, EN, GBX, LMX, DMBX, IRX) — 5,298
+  motifs across 877 unique TFs, derived from PBM/ChIP-seq with
+  paralog/heterodimer expansion. This is the JASPAR2024 zebrafish
+  coverage gap that revised §3.1 (2026-05-08) closes by default.
+  HOCOMOCO v12 covers most of these via human ortholog inference but
+  is less reliable for zebrafish-specific paralog distinctions.
 - Polygraph naturalness < threshold does NOT mean "this won't work"
   — some functional enhancers are OOD by design
   (polygraph-ood-analysis.md). Weight Polygraph as one signal among
@@ -144,10 +151,17 @@ a biological claim the tools cannot make.
 ### 5.3 Required cross-check pattern
 
 When the design targets a TF family with known JASPAR coverage gaps
-(MHB drivers: OTX, EN, GBX, LMX, DMBX, IRX), do NOT report results
-from a single database. Cross-check against HOCOMOCO v12 first
-(default per §3.1), and if HOCOMOCO has a gap, fall back to Vierstra
-v2 before concluding.
+(zebrafish MHB drivers: OTX, EN, GBX, LMX, DMBX, IRX), do NOT report
+results from a single database.
+
+**For zebrafish (revised 2026-05-08):** CisBP is the default per
+§3.1 — it has native zebrafish PFMs for these families. If a
+specific TF is missing from CisBP, cross-check against HOCOMOCO v12;
+if still missing, try Vierstra v2 before concluding.
+
+**For human/mouse:** JASPAR2024 is the default. For TFs that
+JASPAR2024 absorbs into family-level consensus motifs, cross-check
+against HOCOMOCO v12 (cell-line-specific PWMs) before concluding.
 
 ### 5.4 Positive evidence is also caveated
 
