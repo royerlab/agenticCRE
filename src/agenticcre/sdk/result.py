@@ -517,6 +517,14 @@ class DesignResult:
     # Metadata
     metadata: Dict[str, Any] = field(default_factory=dict)
 
+    # PR-F (D-4, D-5): role-based pipeline output. Populated when the
+    # session ran through the role-based orchestrator (biologist →
+    # ai-ml-scientist → comp-biologist) and AgenticCREAgent assembled
+    # a master report from the on-disk per-role reports. Stays None
+    # for legacy non-role-based runs (e.g. analysis-only sessions
+    # that never produced a biologist_report.json).
+    master_report: Optional["MasterReport"] = None
+
     def __post_init__(self):
         """Set default metadata."""
         if "timestamp" not in self.metadata:
@@ -545,6 +553,9 @@ class DesignResult:
             "error_message": self.error_message,
             "metadata": self.metadata,
             "reasoning": self.reasoning.to_dict() if self.reasoning else None,
+            "master_report": (
+                self.master_report.to_dict() if self.master_report else None
+            ),
         }
 
     def to_fasta(self, header: Optional[str] = None) -> str:
