@@ -280,7 +280,11 @@ class AgenticCREAgent:
             await self._client.disconnect()
             self._client = None
 
-        # Finalize logging
+        # Finalize logging. We don't have the user's original goal at
+        # this layer (interactive mode passes it via start()), so the
+        # master report's user_goal will be empty. Callers that want
+        # a populated goal field should call get_design_result(goal)
+        # explicitly before exiting the context.
         result = self.get_design_result()
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.end_session(result)
@@ -393,8 +397,11 @@ class AgenticCREAgent:
                     if isinstance(block, TextBlock):
                         print(block.text[:200])
 
-        # Finalize
-        result = agent.get_design_result()
+        # Finalize — pass the user's goal so MasterReport.user_goal is
+        # populated. clarifications=None falls back to documented
+        # defaults inside _assemble_master_report (one-shot query()
+        # cannot capture AskUserQuestion answers).
+        result = agent.get_design_result(user_goal=goal)
         if isinstance(agent._hooks, FileLoggingHooks):
             agent._hooks.end_session(result)
 
@@ -1149,7 +1156,11 @@ class AgenticCREAgent:
                 )
         return self._hooks.get_trace()
 
-    def get_design_result(self) -> DesignResult:
+    def get_design_result(
+        self,
+        user_goal: str = "",
+        clarifications: Optional[Dict[str, str]] = None,
+    ) -> DesignResult:
         """
         Assemble and return the final DesignResult.
 
@@ -1157,6 +1168,17 @@ class AgenticCREAgent:
         - Tool call results (sequences, scores)
         - Agent text output (if no tool-extracted sequence)
         - Reasoning trace from hooks
+        - PR-F: master report assembled from on-disk per-role reports
+          (no-op when no role reports were produced — legacy path).
+
+        Args:
+            user_goal: The original user goal. Used to populate
+                ``MasterReport.user_goal``. May be empty for legacy
+                callers — master report assembly still works (the
+                user_goal field will simply be empty).
+            clarifications: Captured 4-question clarification answers
+                (D-6). When None and the role-based pipeline produced
+                reports, falls back to ``_default_clarifications()``.
         """
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
@@ -1166,6 +1188,14 @@ class AgenticCREAgent:
 
         # Attach reasoning trace
         self._result.reasoning = self.get_reasoning_trace()
+
+        # PR-F (D-4, D-5): assemble master report from on-disk per-role
+        # reports. Returns None when the session didn't produce any
+        # role reports (legacy path) — DesignResult.master_report
+        # stays None in that case.
+        master = self._assemble_master_report(user_goal, clarifications)
+        if master is not None:
+            self._result.master_report = master
 
         # Set status if still pending
         if self._result.status == "pending":
