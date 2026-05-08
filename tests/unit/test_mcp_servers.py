@@ -532,15 +532,122 @@ class TestAnalysisServer:
             parsed = json.loads(result["content"][0]["text"])
             assert parsed["mean_naturalness"] == 0.7
 
+    @pytest.mark.asyncio
+    async def test_fimo_scan_mcp(self):
+        """PR-E.2: fimo_scan MCP wrapper returns canonical schema."""
+        mock_result = {
+            "matches": [
+                {
+                    "motif_id": "HOCOMOCO_v12.MA0512.2",
+                    "tf_name": "PAX2",
+                    "position": 10,
+                    "strand": "+",
+                    "score": 12.34,
+                    "p_value": 9.5e-5,
+                    "matched_sequence": "AGGTTC",
+                }
+            ],
+            "metadata": {
+                "motif_db": "hocomoco_v12",
+                "p_threshold": 1e-4,
+                "organism": "zebrafish",
+                "n_motifs_scanned": 1,
+                "n_matches": 1,
+                "sequence_length": 100,
+                "coverage_caveat": "Absence... does NOT mean...",
+            },
+        }
+        with patch("agenticcre.mcp.analysis_server._get_fimo") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.fimo_scan.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.analysis_server import fimo_scan_mcp
+            result = await fimo_scan_mcp.handler({
+                "sequence": "ACGT" * 25,
+                "motif_db": "hocomoco_v12",
+            })
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["matches"][0]["tf_name"] == "PAX2"
+            assert "coverage_caveat" in parsed["metadata"]
+
+    @pytest.mark.asyncio
+    async def test_fimo_scan_mcp_handles_missing_data(self):
+        """PR-E.2: when fimo_scan raises FileNotFoundError, the MCP wrapper
+        returns the canonical schema with the error in metadata (instead of
+        crashing the agent)."""
+        with patch("agenticcre.mcp.analysis_server._get_fimo") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.fimo_scan.side_effect = FileNotFoundError(
+                "AGENTICCRE_HOCOMOCO_V12_PWM_DIR is unset"
+            )
+            mock_mod.COVERAGE_CAVEAT = "Absence... NOT mean... bind..."
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.analysis_server import fimo_scan_mcp
+            result = await fimo_scan_mcp.handler({
+                "sequence": "ACGT" * 25,
+                "motif_db": "hocomoco_v12",
+            })
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["matches"] == []
+            assert "error" in parsed["metadata"]
+            assert "coverage_caveat" in parsed["metadata"]
+
+    @pytest.mark.asyncio
+    async def test_classify_tfs_mcp(self):
+        """PR-E.2: classify_tfs MCP wrapper returns the canonical schema."""
+        mock_result = {
+            "classifications": [
+                {
+                    "tf": "gata1a",
+                    "organism": "zebrafish",
+                    "class": "celltype-specific",
+                    "celltypes": ["erythroid"],
+                    "citations": ["PMID:12345678"],
+                    "source": "tf_roles_yaml",
+                    "matched_celltype": True,
+                    "notes": "",
+                }
+            ],
+            "metadata": {
+                "yaml_version": "1",
+                "organism": "zebrafish",
+                "n_in_yaml": 1,
+                "n_pubmed_fallback": 0,
+                "n_unknown": 0,
+            },
+        }
+        with patch(
+            "agenticcre.mcp.analysis_server._get_tf_classifier"
+        ) as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.classify_tfs.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.analysis_server import classify_tfs_mcp
+            result = await classify_tfs_mcp.handler({
+                "tf_list": ["gata1a"],
+                "organism": "zebrafish",
+                "celltype": "erythroid",
+            })
+
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["classifications"][0]["tf"] == "gata1a"
+            assert parsed["metadata"]["n_in_yaml"] == 1
+
     def test_analysis_server_tool_count(self):
-        """Verify the server creates with 13 tools (12 base + compute_qc_score from M4)."""
+        """Verify tool count: 12 base + compute_qc_score (M4) + fimo_scan +
+        classify_tfs (PR-E.2) = 15."""
         with patch("agenticcre.mcp.analysis_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.analysis_server import create_analysis_server
             create_analysis_server()
             args = mock_create.call_args
             assert args[0][0] == "analysis"
-            assert len(args[1]["tools"]) == 13  # M4 adds compute_qc_score
+            assert len(args[1]["tools"]) == 15  # PR-E.2 adds fimo_scan + classify_tfs
 
 
 # ---------------------------------------------------------------------------

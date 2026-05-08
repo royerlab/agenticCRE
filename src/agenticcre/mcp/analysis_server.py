@@ -4,8 +4,8 @@ MCP server for analysis tools.
 Wraps motif scanning, de novo discovery, motif validation, and sequence
 naturalness scoring as MCP tools.
 
-Tools (12):
-- jaspar_scan: Scan for known TF binding motifs
+Tools (15):
+- jaspar_scan: Scan for known TF binding motifs (JASPAR)
 - get_jaspar_motif_info: Get details for a specific JASPAR motif
 - summarize_motif_hits: Summarize motif hits by TF family
 - tfmodisco_discover: De novo motif discovery
@@ -17,10 +17,14 @@ Tools (12):
 - compare_naturalness: Compare naturalness of two sets
 - quick_ood_score: Quick OOD scoring
 - batch_ood_analysis: Batch OOD analysis
+- compute_qc_score: Composite QC report (M4)
+- fimo_scan: Motif scan with HOCOMOCO v12 default (PR-E.2, D-7)
+- classify_tfs: TF role classifier (PR-E.2, D-7)
 """
 
 import asyncio
 import json
+import os
 from typing import Any, Dict
 
 from claude_agent_sdk import tool, create_sdk_mcp_server
@@ -34,6 +38,24 @@ _motif_validate = None
 _polygraph = None
 _polygraph_new = None
 _motif = None
+_fimo = None
+_tf_classifier = None
+
+
+def _get_fimo():
+    """Lazy import of the comp-biologist motif/FIMO helpers (PR-E.2)."""
+    global _fimo
+    if _fimo is None:
+        from agenticcre.sdk.tools import comp_bio_tools as _fimo
+    return _fimo
+
+
+def _get_tf_classifier():
+    """Lazy import of the TF classifier (PR-E.2)."""
+    global _tf_classifier
+    if _tf_classifier is None:
+        from agenticcre.sdk.tools import comp_bio_tools as _tf_classifier
+    return _tf_classifier
 
 
 def _get_jaspar():
@@ -625,11 +647,166 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# PR-E.2: comp-biologist tools — fimo_scan + classify_tfs
+# ---------------------------------------------------------------------------
+#
+# These two tools were added by PR-E.2 (D-7) to support the comp-biologist
+# sub-agent. Both encode the negative-motif-evidence caveat from §3.2 of
+# docs/status/human-curation-review.md: absence of a motif hit at a given
+# threshold/database does NOT mean the TF cannot bind.
+
+@tool(
+    "fimo_scan",
+    enrich_description(
+        "Scan a DNA sequence with a motif database (HOCOMOCO v12 default, "
+        "JASPAR2024 benchmark, Vierstra v2 fallback). Returns per-match "
+        "TF name + position + strand + score + p-value, plus a metadata "
+        "block carrying the §3.2 negative-evidence caveat. HOCOMOCO v12 "
+        "is preferred for zebrafish MHB drivers (OTX/EN/GBX/LMX/DMBX/IRX) "
+        "since JASPAR2024 absorbs them into a generic homeodomain "
+        "consensus. Negative motif evidence is NOT absence of binding — "
+        "PWMs are imperfect summaries; missing hits do NOT prove a TF "
+        "cannot bind (see metadata.coverage_caveat in the response).",
+        "fimo_scan",
+        when_to_use=(
+            "Use as the first step when interpreting a designed sequence: "
+            "scan for known TF motifs, then pass the TF list to classify_tfs."
+        ),
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence (A/C/G/T/N).",
+            },
+            "motif_db": {
+                "type": "string",
+                "enum": ["hocomoco_v12", "jaspar_2024", "vierstra_v2"],
+                "description": (
+                    "Database (default 'hocomoco_v12'). HOCOMOCO and "
+                    "Vierstra require AGENTICCRE_HOCOMOCO_V12_PWM_DIR / "
+                    "AGENTICCRE_VIERSTRA_V2_PWM_DIR env vars."
+                ),
+                "default": "hocomoco_v12",
+            },
+            "p_threshold": {
+                "type": "number",
+                "description": "PWM p-value threshold (default 1e-4).",
+                "default": 0.0001,
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Organism context (default 'zebrafish').",
+                "default": "zebrafish",
+            },
+            "tf_filter": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Optional list of TF names to subset the scan; "
+                    "case-insensitive."
+                ),
+            },
+        },
+        "required": ["sequence"],
+    },
+)
+async def fimo_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """MCP wrapper around comp_bio_tools.fimo_scan."""
+    mod = _get_fimo()
+    try:
+        result = await asyncio.to_thread(mod.fimo_scan, **args)
+    except FileNotFoundError as e:
+        # Helpful, structured error: missing PWM data.
+        result = {
+            "matches": [],
+            "metadata": {
+                "motif_db": args.get("motif_db", "hocomoco_v12"),
+                "p_threshold": args.get("p_threshold", 1e-4),
+                "organism": args.get("organism", "zebrafish"),
+                "n_motifs_scanned": 0,
+                "n_matches": 0,
+                "sequence_length": len(args.get("sequence", "") or ""),
+                "coverage_caveat": mod.COVERAGE_CAVEAT,
+                "error": str(e),
+            },
+        }
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "classify_tfs",
+    enrich_description(
+        "Classify each TF as general-activator / general-repressor / "
+        "celltype-specific / unknown against the curated tf_roles.yaml "
+        "(top-150 across zebrafish + human + mouse, per D-7). Falls back "
+        "to a PubMed esearch via WebFetch for unknowns when a webfetch "
+        "hook is wired in. Per §3.2 of human-curation-review.md: never "
+        "fabricate a classification — class='unknown' is the correct "
+        "response when no curated or PubMed evidence exists.",
+        "classify_tfs",
+        when_to_use=(
+            "Use after fimo_scan to interpret which detected TFs are "
+            "celltype-specific drivers vs ubiquitous regulators."
+        ),
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "tf_list": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "List of TF gene symbols (case-insensitive).",
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Organism (default 'zebrafish').",
+                "default": "zebrafish",
+            },
+            "celltype": {
+                "type": "string",
+                "description": (
+                    "Optional celltype context. When set, every entry "
+                    "with celltype in the YAML 'celltypes' list is "
+                    "flagged matched_celltype=True."
+                ),
+            },
+        },
+        "required": ["tf_list"],
+    },
+)
+async def classify_tfs_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """MCP wrapper around comp_bio_tools.classify_tfs.
+
+    The PubMed WebFetch fallback is intentionally NOT wired into the MCP
+    layer here — fetching from external services from inside an MCP tool
+    couples the comp-biologist sub-agent to network availability and
+    obscures the audit trail. When a TF is missing from the YAML, the
+    sub-agent should call the orchestrator-level WebFetch tool itself
+    (with full reasoning logged) and re-run classify_tfs with the
+    PubMed-derived class noted in its report's notes field.
+    """
+    mod = _get_tf_classifier()
+    result = await asyncio.to_thread(
+        mod.classify_tfs,
+        tf_list=args.get("tf_list", []),
+        organism=args.get("organism", "zebrafish"),
+        celltype=args.get("celltype"),
+    )
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
 
 def create_analysis_server():
-    """Create the analysis MCP server (12 base tools + compute_qc_score)."""
+    """Create the analysis MCP server (13 base tools + fimo_scan + classify_tfs)."""
     return create_sdk_mcp_server(
         "analysis",
         version="1.0.0",
@@ -647,5 +824,7 @@ def create_analysis_server():
             quick_ood_score_mcp,
             batch_ood_analysis_mcp,
             compute_qc_score_mcp,  # M4 (2026-05-04)
+            fimo_scan_mcp,         # PR-E.2 (2026-05-07)
+            classify_tfs_mcp,      # PR-E.2 (2026-05-07)
         ],
     )
