@@ -1,13 +1,26 @@
 """
-Comp-biologist motif scanning + TF role classification tools (PR-E.2).
+Comp-biologist motif scanning + TF role classification tools (PR-E.2 +
+revised motif-DB priority 2026-05-08).
 
 Exposes two tool functions consumed by the comp-biologist sub-agent's MCP
 wrappers in ``src/agenticcre/mcp/analysis_server.py``:
 
 - ``fimo_scan(sequence, motif_db, p_threshold, organism, tf_filter)``
-  Motif scan with HOCOMOCO v12 default (per §3.1 of the human curation
-  review); JASPAR2024 reuses the existing ``jaspar_tools.jaspar_scan``
-  path; Vierstra v2 is the fallback for HOCOMOCO gaps.
+  Motif scan with **organism-aware default** (per revised §3.1 of the
+  human curation review):
+
+  - ``organism="zebrafish"`` -> ``motif_db`` defaults to ``"cisbp"``
+    (CellOracle's CisBP_ver2_Danio_rerio dataset; 5,298 PWMs with
+    explicit zebrafish coverage including OTX/EN/GBX/LMX/DMBX/IRX MHB
+    drivers — exactly the gap that JASPAR2024 has via ortholog
+    inference).
+  - ``organism="human" | "mouse"`` -> ``motif_db`` defaults to
+    ``"jaspar_2024"`` (community standard with broad mammalian TF
+    coverage). HOCOMOCO v12 is a secondary option for fine-grained
+    cell-line-specific scans.
+
+  All four databases (cisbp, jaspar_2024, hocomoco_v12, vierstra_v2)
+  remain explicitly selectable via the ``motif_db`` parameter.
 
   IMPORTANT — negative-motif-evidence caveat (§3.2 of the curation review,
   cross-cutting concern #3 in role-based-agent-refactor-DECISIONS.md):
@@ -30,8 +43,9 @@ wrappers in ``src/agenticcre/mcp/analysis_server.py``:
 Decisions enforced
 ------------------
 - D-7 (top-150 TF roles file)
-- §3.1 motif-database hierarchy (HOCOMOCO v12 default; JASPAR2024
-  benchmark; Vierstra v2 fallback)
+- §3.1 (revised 2026-05-08) motif-database hierarchy:
+  zebrafish -> CisBP default; human/mouse -> JASPAR2024 default;
+  HOCOMOCO v12 secondary; Vierstra v2 additional option.
 - §3.2 negative-motif-evidence caveat
 """
 
@@ -54,28 +68,72 @@ import numpy as np
 
 COVERAGE_CAVEAT = (
     "Absence of a motif hit at this threshold/database does NOT mean the "
-    "TF cannot bind. JASPAR2024 lacks explicit motifs for OTX/EN/GBX/LMX/"
-    "DMBX/IRX zebrafish families; HOCOMOCO v12 covers most. If a TF you "
-    "care about isn't in this DB, re-scan with motif_db='vierstra_v2'. "
-    "(See docs/status/human-curation-review.md §3 for the full "
-    "caveat.)"
+    "TF cannot bind. PWMs are imperfect summaries of in-vitro selection "
+    "data; TF binding depends on chromatin context, cooperative "
+    "interactions, and PTMs no scan captures. Database coverage gaps "
+    "compound the risk: JASPAR2024 lacks explicit zebrafish motifs for "
+    "OTX/EN/GBX/LMX/DMBX/IRX families (covered by CisBP via "
+    "CellOracle), and HOCOMOCO v12 / Vierstra v2 are derived from "
+    "human ChIP-seq with imperfect ortholog mapping for non-mammals. "
+    "If a TF you care about isn't in this DB, re-scan with a different "
+    "motif_db. (See docs/status/human-curation-review.md §3 for the "
+    "full caveat.)"
 )
+
+#: Set of valid motif_db identifiers (kept centralized so signature
+#: validation, defaults, and tests all reference the same source).
+SUPPORTED_MOTIF_DBS = ("cisbp", "jaspar_2024", "hocomoco_v12", "vierstra_v2")
+
+#: Per-organism default motif_db (revised §3.1, 2026-05-08).
+#: Zebrafish -> CisBP (5,298 PWMs with native zebrafish coverage incl. MHB
+#: drivers). Human/mouse -> JASPAR2024 (community standard, broad coverage).
+DEFAULT_MOTIF_DB_BY_ORGANISM: Dict[str, str] = {
+    "zebrafish": "cisbp",
+    "human": "jaspar_2024",
+    "mouse": "jaspar_2024",
+}
+
+#: Organisms each motif_db currently supports. CisBP via CellOracle ships
+#: only the zebrafish PFM for now; expansion (human/mouse CisBP files)
+#: needs separate filepath wiring.
+MOTIF_DB_ORGANISM_SUPPORT: Dict[str, set[str]] = {
+    "cisbp": {"zebrafish"},  # zebrafish-only initially per CellOracle data on disk
+    "jaspar_2024": {"zebrafish", "human", "mouse"},
+    "hocomoco_v12": {"zebrafish", "human", "mouse"},
+    "vierstra_v2": {"zebrafish", "human", "mouse"},
+}
 
 #: Env vars that point at PWM / motif data directories. None of these are
 #: shipped with the repo — the tool errors helpfully when they are unset.
+#: For CisBP, the env var should point at the CellOracle motif_data
+#: directory containing CisBP_ver2_<species>.pfm + .motif2factors.txt.
 PWM_ENV_VARS: Dict[str, str] = {
+    "cisbp": "AGENTICCRE_CISBP_PWM_DIR",
     "hocomoco_v12": "AGENTICCRE_HOCOMOCO_V12_PWM_DIR",
     "vierstra_v2": "AGENTICCRE_VIERSTRA_V2_PWM_DIR",
 }
 
 #: Public install URLs for each database (cited in the missing-data error).
 DB_INSTALL_URLS: Dict[str, str] = {
+    "cisbp": (
+        "CellOracle ships CisBP_ver2_<species>.pfm + .motif2factors.txt; "
+        "see https://morris-lab.github.io/CellOracle.documentation/. "
+        "Lab path on this HPC: "
+        "/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data/"
+    ),
     "hocomoco_v12": (
         "https://hocomoco12.autosome.org/downloads/HOCOMOCOv12_H_full_meme.txt"
     ),
     "vierstra_v2": (
         "https://resources.altius.org/~jvierstra/projects/motif-clustering-v2.0beta/"
     ),
+}
+
+#: CisBP species code mapping (matches CellOracle's filename convention).
+CISBP_SPECIES_FILE: Dict[str, str] = {
+    "zebrafish": "Danio_rerio",
+    "human": "Homo_sapiens",      # not yet on disk; reserved for future expansion
+    "mouse": "Mus_musculus",      # not yet on disk; reserved for future expansion
 }
 
 
@@ -111,23 +169,28 @@ def _reverse_complement(sequence: str) -> str:
 
 def fimo_scan(
     sequence: str,
-    motif_db: str = "hocomoco_v12",
+    motif_db: Optional[str] = None,
     p_threshold: float = 1e-4,
     organism: str = "zebrafish",
     tf_filter: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
-    Scan a DNA sequence against a motif database (HOCOMOCO v12 / JASPAR2024 /
-    Vierstra v2).
+    Scan a DNA sequence against a motif database with **organism-aware
+    default** (revised §3.1, 2026-05-08).
 
     Args:
         sequence: DNA sequence (A/C/G/T/N). Length ≥ 1.
-        motif_db: One of ``"hocomoco_v12"`` (default, per §3.1),
-            ``"jaspar_2024"``, ``"vierstra_v2"``.
+        motif_db: One of ``"cisbp"``, ``"jaspar_2024"``,
+            ``"hocomoco_v12"``, ``"vierstra_v2"``. If ``None`` (default),
+            picks per ``DEFAULT_MOTIF_DB_BY_ORGANISM``: zebrafish ->
+            ``"cisbp"``; human / mouse -> ``"jaspar_2024"``.
         p_threshold: PWM p-value threshold for reporting matches.
-        organism: ``"zebrafish"`` (default), ``"human"``, ``"mouse"`` -- used
-            to subset the motif set to organism-relevant PWMs when the
-            database supports per-organism filtering.
+        organism: ``"zebrafish"`` (default), ``"human"``, ``"mouse"`` --
+            drives the organism-aware default and (where the DB supports
+            it) per-organism PWM filtering. CisBP currently ships only
+            zebrafish PFMs in CellOracle's data tree; requesting
+            ``motif_db="cisbp"`` for human / mouse raises
+            ``ValueError``.
         tf_filter: Optional list of TF names; only matches with these TF
             names are returned (case-insensitive). If ``None``, all PWMs
             in the DB are scanned.
@@ -138,7 +201,7 @@ def fimo_scan(
             {
               "matches": [
                 {
-                  "motif_id":         str,    # database-specific PWM ID
+                  "motif_id":         str,    # database-specific PWM ID (e.g. "CisBP.M00056_2.00")
                   "tf_name":          str,    # canonical gene symbol
                   "position":         int,    # 0-based start
                   "strand":           "+"|"-",
@@ -149,38 +212,71 @@ def fimo_scan(
                 ...
               ],
               "metadata": {
-                "motif_db":          str,
-                "p_threshold":       float,
-                "organism":          str,
-                "n_motifs_scanned":  int,
-                "n_matches":         int,
-                "sequence_length":   int,
-                "coverage_caveat":   str,    # §3.2 negative-evidence wording
+                "motif_db":           str,    # the resolved DB name (after default lookup)
+                "motif_db_default":   bool,   # True if motif_db was None and we picked
+                "p_threshold":        float,
+                "organism":           str,
+                "n_motifs_scanned":   int,
+                "n_matches":          int,
+                "sequence_length":    int,
+                "coverage_caveat":    str,    # §3.2 negative-evidence wording
               }
             }
 
     Raises:
-        ValueError: invalid sequence or unsupported ``motif_db``.
+        ValueError: invalid sequence, unsupported ``motif_db``, or
+            organism / motif_db combination not supported (e.g.
+            ``motif_db="cisbp"`` for ``organism="human"``).
         FileNotFoundError: PWM data directory env var is unset or invalid;
             the error message cites the env var name + download URL.
     """
     seq = _validate_sequence(sequence)
 
-    if motif_db not in {"hocomoco_v12", "jaspar_2024", "vierstra_v2"}:
+    # Resolve organism-aware default if motif_db is None.
+    motif_db_was_default = False
+    if motif_db is None:
+        if organism not in DEFAULT_MOTIF_DB_BY_ORGANISM:
+            raise ValueError(
+                f"No default motif_db for organism={organism!r}. "
+                f"Supported: {sorted(DEFAULT_MOTIF_DB_BY_ORGANISM)}."
+            )
+        motif_db = DEFAULT_MOTIF_DB_BY_ORGANISM[organism]
+        motif_db_was_default = True
+
+    if motif_db not in SUPPORTED_MOTIF_DBS:
         raise ValueError(
             f"Unsupported motif_db {motif_db!r}; expected one of "
-            "'hocomoco_v12', 'jaspar_2024', 'vierstra_v2'."
+            f"{list(SUPPORTED_MOTIF_DBS)}."
+        )
+
+    # Reject (motif_db, organism) combinations the database doesn't cover.
+    supported_organisms = MOTIF_DB_ORGANISM_SUPPORT.get(motif_db, set())
+    if organism not in supported_organisms:
+        raise ValueError(
+            f"motif_db={motif_db!r} does not currently support "
+            f"organism={organism!r}. Supported organisms for this DB: "
+            f"{sorted(supported_organisms)}. "
+            f"For {organism}, the recommended default is "
+            f"{DEFAULT_MOTIF_DB_BY_ORGANISM.get(organism, '<see DEFAULT_MOTIF_DB_BY_ORGANISM>')!r}."
         )
 
     # JASPAR path -- delegate to the existing jaspar_tools to avoid
     # duplicating PWM loading code. We renormalize the return shape to
     # match the fimo_scan contract.
     if motif_db == "jaspar_2024":
-        return _scan_via_jaspar(seq, p_threshold, organism, tf_filter)
+        result = _scan_via_jaspar(seq, p_threshold, organism, tf_filter)
+        result["metadata"]["motif_db_default"] = motif_db_was_default
+        return result
 
-    # HOCOMOCO / Vierstra path -- requires user-provided PWM directory.
-    pwm_dir = _resolve_pwm_dir(motif_db)
-    motifs = _load_pwm_directory(pwm_dir, organism=organism)
+    # CisBP path -- combined .pfm + .motif2factors.txt loader.
+    if motif_db == "cisbp":
+        pwm_dir = _resolve_pwm_dir("cisbp")
+        motifs = _load_cisbp_directory(pwm_dir, organism=organism)
+    else:
+        # HOCOMOCO / Vierstra path -- one MEME file per motif.
+        pwm_dir = _resolve_pwm_dir(motif_db)
+        motifs = _load_pwm_directory(pwm_dir, organism=organism)
+
     if tf_filter is not None:
         wanted = {t.upper() for t in tf_filter}
         motifs = [m for m in motifs if m["tf_name"].upper() in wanted]
@@ -191,6 +287,7 @@ def fimo_scan(
         "matches": matches,
         "metadata": {
             "motif_db": motif_db,
+            "motif_db_default": motif_db_was_default,
             "p_threshold": p_threshold,
             "organism": organism,
             "n_motifs_scanned": len(motifs),
@@ -326,6 +423,120 @@ def _load_pwm_directory(
             continue
         motifs.append(parsed)
     return motifs
+
+
+def _load_cisbp_directory(
+    pwm_dir: Path, organism: str
+) -> List[Dict[str, Any]]:
+    """
+    Load CisBP PFMs (CellOracle's ``CisBP_ver2_<species>.pfm`` +
+    ``.motif2factors.txt``) for ``organism`` and expand to one entry per
+    (motif × factor) so ``tf_filter`` works correctly.
+
+    Expected layout (matches CellOracle's ``motif_data/`` directory)::
+
+        <pwm_dir>/
+          CisBP_ver2_Danio_rerio.pfm
+          CisBP_ver2_Danio_rerio.motif2factors.txt
+
+    The ``.pfm`` file uses simple FASTA-like blocks::
+
+        >MOTIF_ID
+        a c g t       # one row per position; 4 floats summing to ~1
+        a c g t
+        ...
+
+    The ``.motif2factors.txt`` is tab-separated with header
+    ``Motif\\tFactor\\tEvidence\\tCurated`` and maps each motif to one or
+    more TFs (paralogs / heterodimer partners typically share a motif).
+
+    Returns a list of dicts ``{motif_id, tf_name, organism, pwm}`` —
+    one entry per (motif, TF) pair; the ``pwm`` arrays are shared
+    references but each entry has the canonical TF name in ``tf_name``.
+    Empty list if the species file is missing or has no parseable
+    motifs.
+    """
+    species_token = CISBP_SPECIES_FILE.get(organism)
+    if not species_token:
+        return []  # no CisBP file for this organism
+
+    pfm_path = pwm_dir / f"CisBP_ver2_{species_token}.pfm"
+    m2f_path = pwm_dir / f"CisBP_ver2_{species_token}.motif2factors.txt"
+
+    if not pfm_path.exists():
+        raise FileNotFoundError(
+            f"CisBP PFM file not found at {pfm_path}. CellOracle's "
+            f"motif_data directory should contain "
+            f"CisBP_ver2_{species_token}.pfm. Verify "
+            f"{PWM_ENV_VARS['cisbp']} points at the correct directory."
+        )
+
+    motif_to_pwm = _parse_cisbp_pfm_file(pfm_path)
+    motif_to_factors = _parse_cisbp_motif2factors(m2f_path) if m2f_path.exists() else {}
+
+    motifs: List[Dict[str, Any]] = []
+    for motif_id, pwm in motif_to_pwm.items():
+        factors = motif_to_factors.get(motif_id, [motif_id])  # fallback: motif_id as tf_name
+        for tf_name in factors:
+            motifs.append({
+                "motif_id": f"CisBP.{motif_id}",
+                "tf_name": tf_name,
+                "organism": organism,
+                "pwm": pwm,
+            })
+    return motifs
+
+
+def _parse_cisbp_pfm_file(path: Path) -> Dict[str, np.ndarray]:
+    """Parse a CisBP .pfm file (simple ``>MOTIF_ID`` + 4-col PFM rows).
+
+    Returns ``{motif_id: pwm}`` where ``pwm`` is shape ``(L, 4)`` of
+    probabilities summing to ~1 per row.
+    """
+    motifs: Dict[str, List[List[float]]] = {}
+    current_id: Optional[str] = None
+    for line in path.read_text().splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith(">"):
+            current_id = s[1:].strip()
+            motifs[current_id] = []
+            continue
+        if current_id is None:
+            continue  # data before any header — ignore
+        toks = s.split()
+        if len(toks) < 4:
+            continue
+        try:
+            row = [float(toks[i]) for i in range(4)]
+        except ValueError:
+            continue
+        motifs[current_id].append(row)
+
+    return {
+        mid: np.array(rows, dtype=np.float64)
+        for mid, rows in motifs.items()
+        if rows  # drop empty motifs
+    }
+
+
+def _parse_cisbp_motif2factors(path: Path) -> Dict[str, List[str]]:
+    """Parse a CisBP motif2factors.txt; returns ``{motif_id: [tf_names]}``."""
+    mapping: Dict[str, List[str]] = {}
+    text = path.read_text()
+    for i, line in enumerate(text.splitlines()):
+        if i == 0 and line.lower().startswith("motif"):
+            continue  # header
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        motif_id = parts[0].strip()
+        factor = parts[1].strip()
+        if not motif_id or not factor:
+            continue
+        mapping.setdefault(motif_id, []).append(factor)
+    return mapping
 
 
 def _parse_meme_file(path: Path) -> Dict[str, Any]:

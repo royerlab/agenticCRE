@@ -81,24 +81,60 @@ agent's motif-mapping behavior. **Treat as a binding decision** for
 when PR-E.2 is scoped, even though it does not yet have a numbered
 D-X in DECISIONS.md.
 
-### 3.1 Default motif database: HOCOMOCO v12
+### 3.1 Default motif database (revised 2026-05-08): organism-aware
 
-For the `fimo_scan` MCP tool added in PR-E.2:
+The original policy made HOCOMOCO v12 the global default with
+Vierstra v2 as fallback. **Revised 2026-05-08** based on PI input
+(rationale: JASPAR is the more widely-cited mammalian standard, and
+CellOracle ships CisBP zebrafish PWMs that fill JASPAR's MHB-driver
+gap directly):
 
-- **Default** `motif_db = "hocomoco_v12"`. JASPAR2024 is a fallback
-  / comparison option, not the primary.
-- **Why:** JASPAR2024 has documented coverage gaps for several
-  vertebrate TF families critical to our paper targets — most notably
-  OTX, EN, GBX, LMX, DMBX, IRX (per project memory:
-  *JASPAR2024 MHB motif gaps*). HOCOMOCO v12 has explicit motifs for
-  most of these, derived from a more comprehensive ChIP-seq corpus.
-- **Vierstra v2** (Vierstra, Lazar, Sandstrom et al., *Nature* 2020,
-  later updates) is an even broader option; if HOCOMOCO v12 has gaps
-  for a specific TF, the comp-biologist agent should fall back to
-  Vierstra rather than report "no motif found."
-- **JASPAR2024** stays as a comparison option for benchmarking
-  consistency with prior lab runs (e.g., the Pareto-master MHB
-  analysis in PR #110 used JASPAR2024).
+| Organism | Default `motif_db` | Secondary | Additional option |
+|---|---|---|---|
+| zebrafish | **`cisbp`** (CellOracle) | `hocomoco_v12` | `vierstra_v2`, `jaspar_2024` |
+| human | **`jaspar_2024`** | `hocomoco_v12` | `vierstra_v2` |
+| mouse | **`jaspar_2024`** | `hocomoco_v12` | `vierstra_v2` |
+
+`fimo_scan` resolves the default automatically when called with
+`motif_db=None` (the default in the function signature). The
+metadata field `motif_db_default: bool` indicates whether the default
+kicked in, so downstream consumers know.
+
+**Why CisBP for zebrafish:**
+- 5,298 PWMs (vs. ~few hundred zebrafish-relevant in JASPAR2024 by
+  ortholog inference).
+- Native zebrafish coverage including OTX/EN/GBX/LMX/DMBX/IRX MHB
+  drivers — exactly the JASPAR coverage gap memory documents.
+- Shipped with CellOracle on this HPC (path:
+  `/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data/`).
+  Wire via env var `AGENTICCRE_CISBP_PWM_DIR`.
+- Two-file format: `CisBP_ver2_Danio_rerio.pfm` (FASTA-like PFM) +
+  `CisBP_ver2_Danio_rerio.motif2factors.txt` (paralog/heterodimer
+  mapping; 877 unique zebrafish TFs across the 5,298 motifs).
+
+**Why JASPAR2024 for human / mouse:**
+- Community standard with broad mammalian TF coverage; reproducible
+  reference for any reviewer who wants a second opinion.
+- HOCOMOCO v12 still available as a secondary option (more
+  fine-grained cell-line-specific scans when needed).
+
+**Vierstra v2 demoted** to "additional option" — still selectable
+explicitly but no longer the recommended fallback. The codebase keeps
+the env var (`AGENTICCRE_VIERSTRA_V2_PWM_DIR`) and helpful error path.
+
+**CisBP for human / mouse**: not yet wired. CellOracle ships
+`CisBP_ver2_Homo_sapiens.pfm` and `CisBP_ver2_Mus_musculus.pfm` files
+that could be added later; today the tool raises `ValueError` when
+`motif_db="cisbp"` is requested for a non-zebrafish organism. The
+`MOTIF_DB_ORGANISM_SUPPORT` dict gates this check — extending to
+human/mouse is just an entry update + filepath wiring.
+
+**Trail of evidence (PR #110)** — for benchmarking consistency with
+the Pareto-master MHB analysis (which used JASPAR2024), explicitly
+pass `motif_db="jaspar_2024"` even when running on zebrafish. The
+`motif_db_default=False` flag in the response metadata distinguishes
+intentional consistency runs from production scans using the new
+defaults.
 
 ### 3.2 Negative evidence is NOT absence of binding
 
