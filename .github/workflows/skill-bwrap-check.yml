@@ -1,0 +1,48 @@
+name: SKILL.md bwrap safety check
+
+# Guards against the RHEL8 bwrap pivot_root failure documented in
+# CLAUDE.md and project memory (feedback_skill_bwrap.md). SKILL.md
+# files with `` !`backtick` `` pre-fetch patterns trigger a separate
+# bwrap sandbox at Claude Code load time. On RHEL8 HPC nodes (Linux
+# 4.18.x, no user namespaces) those patterns fail with
+# `pivot_root: Invalid argument`. The fix is to use explicit Bash
+# tool calls in a Step 0 "Gather Context" block, NOT the
+# `` !`backtick` `` pre-fetch syntax.
+#
+# This workflow fails the PR if any SKILL.md introduces such a
+# pattern.
+
+on:
+  pull_request:
+    paths:
+      - 'src/agenticcre/skills/**/SKILL.md'
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/agenticcre/skills/**/SKILL.md'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for bang-backtick pre-fetch patterns
+        run: |
+          # Match `!` immediately followed by a backtick-quoted command.
+          # This is the syntax that triggers the bwrap sandbox.
+          if grep -rPln '\!`[^`]+`' src/agenticcre/skills/; then
+            echo ""
+            echo "ERROR: Found !\`backtick\` patterns in SKILL.md files."
+            echo ""
+            echo "These cause bwrap pivot_root failures on RHEL8 HPC nodes"
+            echo "(Linux 4.18.x, no user namespaces). The fix is to use"
+            echo "explicit Bash tool calls in a Step 0 'Gather Context'"
+            echo "instructions block instead of the !\`backtick\` pre-fetch"
+            echo "syntax."
+            echo ""
+            echo "See CLAUDE.md and project memory feedback_skill_bwrap.md"
+            echo "for the full context."
+            exit 1
+          fi
+          echo "OK: no !\`backtick\` patterns found in src/agenticcre/skills/"
