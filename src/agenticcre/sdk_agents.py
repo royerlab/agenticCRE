@@ -43,6 +43,16 @@ from agenticcre.sdk.prompts import (
     DESIGN_PLAN_CONFIRMATION,
     REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
 )
+# PR-D (D-2 / D-3, 2026-05-08): SKILL.md-driven prompt augmentation.
+# load_skill() returns the curated body for a role iff its
+# frontmatter status is "production". Returns "" for
+# "scaffold-pending-curation" and "not-yet-integrated", so the
+# `if extra:` guards below are no-ops while the PI curates drafts
+# in docs/design/skill-drafts/. When a draft moves into
+# src/agenticcre/skills/<role>/SKILL.md with status:production, the
+# content is appended to the agent's prompt automatically with no
+# code change required.
+from agenticcre.skills import load_skill
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +212,11 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
+
+    # PR-D: append curated SKILL.md content if status:production.
+    skill_body = load_skill("biologist")
+    if skill_body:
+        prompt = prompt + "\n\n" + skill_body
 
     return AgentDefinition(
         description=(
@@ -369,6 +384,14 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = AI_ML_SCIENTIST_AGENT_PROMPT + "\n" + org_info["context"]
+
+    # PR-D: append curated SKILL.md content if status:production.
+    # Two SKILLs feed this role: the role skill itself and the
+    # cross-cutting model-selection decision aid.
+    for skill_name in ("ai-ml-scientist", "model-selection"):
+        skill_body = load_skill(skill_name)
+        if skill_body:
+            prompt = prompt + "\n\n" + skill_body
 
     return AgentDefinition(
         description=(
@@ -541,6 +564,17 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = COMP_BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
+
+    # PR-D: append curated SKILL.md content if status:production.
+    # Note: the comp-biologist SKILL.md is currently
+    # status:scaffold-pending-curation, so load_skill returns "" — but
+    # the SKILL.md's section 5 (Pitfalls) encodes the §3.2 motif policy
+    # verbatim and is treated as decision-grade. That content lives in
+    # the SKILL.md regardless of curation status; it will surface as
+    # soon as the PI flips to status:production.
+    skill_body = load_skill("comp-biologist")
+    if skill_body:
+        prompt = prompt + "\n\n" + skill_body
 
     return AgentDefinition(
         description=(
