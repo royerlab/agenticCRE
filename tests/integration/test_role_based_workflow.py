@@ -567,3 +567,134 @@ class TestCapAtTwoRounds:
         master = agent._assemble_master_report(user_goal="Hard")
 
         assert len(master.audit_json["revise_history"]) == 2
+
+
+# ---------------------------------------------------------------------------
+# Scenario 4 — Missing role reports (graceful degradation)
+# ---------------------------------------------------------------------------
+
+
+class TestMissingReports:
+    """When a sub-agent fails to write its report, the master report
+    still assembles. The missing slot is None on the dataclass and
+    flagged in audit_json."""
+
+    def test_missing_biologist(self, tmp_path):
+        # No biologist_report.json; ml + interp present.
+        ml = _make_ml_report()
+        interp = _make_interp_report(has_blocking=False)
+        session_dir = _seed_session_dir(
+            tmp_path, "no_bio",
+            biologist=None, ml=ml, interp=interp,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Goal")
+
+        assert master is not None
+        assert master.biologist is None
+        assert master.ml is not None
+        assert master.interpretation is not None
+        # audit_json flags the missing report.
+        assert "biologist" in master.audit_json["missing_reports"]
+        assert "ml" not in master.audit_json["missing_reports"]
+        assert "interpretation" not in master.audit_json["missing_reports"]
+
+    def test_missing_ml(self, tmp_path):
+        biologist = _make_biologist_report()
+        interp = _make_interp_report(has_blocking=False)
+        session_dir = _seed_session_dir(
+            tmp_path, "no_ml",
+            biologist=biologist, ml=None, interp=interp,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Goal")
+
+        assert master is not None
+        assert master.ml is None
+        assert "ml" in master.audit_json["missing_reports"]
+
+    def test_missing_interpretation(self, tmp_path):
+        biologist = _make_biologist_report()
+        ml = _make_ml_report()
+        session_dir = _seed_session_dir(
+            tmp_path, "no_interp",
+            biologist=biologist, ml=ml, interp=None,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Goal")
+
+        assert master is not None
+        assert master.interpretation is None
+        assert "interpretation" in master.audit_json["missing_reports"]
+
+    def test_master_report_persists_with_missing_biologist(self, tmp_path):
+        """master_report.json should still write even when a role
+        report is missing."""
+        ml = _make_ml_report()
+        interp = _make_interp_report(has_blocking=False)
+        session_dir = _seed_session_dir(
+            tmp_path, "persist_partial",
+            biologist=None, ml=ml, interp=interp,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        agent._assemble_master_report(user_goal="Goal")
+
+        assert (session_dir / "master_report.json").exists()
+        # Round-trip: the persisted JSON should reload as MasterReport.
+        with open(session_dir / "master_report.json") as f:
+            data = json.load(f)
+        master_loaded = MasterReport.from_dict(data)
+        assert master_loaded.biologist is None
+        assert master_loaded.ml is not None
+
+    def test_no_role_reports_returns_none(self, tmp_path):
+        """When no role reports exist at all, _assemble_master_report
+        returns None — this is the legacy non-role-based path."""
+        session_dir = _seed_session_dir(
+            tmp_path, "empty",
+            biologist=None, ml=None, interp=None,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Goal")
+
+        # Returns None, signalling "no master report this run."
+        assert master is None
+        # And master_report.json is NOT written.
+        assert not (session_dir / "master_report.json").exists()
+
+    def test_summary_markdown_handles_missing_roles(self, tmp_path):
+        """The fallback summary should mention which roles are missing
+        rather than crashing."""
+        ml = _make_ml_report()
+        # Only ml is present.
+        session_dir = _seed_session_dir(
+            tmp_path, "summary_missing",
+            biologist=None, ml=ml, interp=None,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="X")
+
+        assert master is not None
+        # Both biologist + comp-biologist sections should note the
+        # missing report rather than crashing.
+        assert "Biologist" in master.summary_markdown
+        assert "Comp-biologist" in master.summary_markdown
+        assert "missing" in master.summary_markdown.lower()
+
+    def test_legacy_no_log_dir_returns_none(self):
+        """When the agent has no log_dir at all (no FileLoggingHooks),
+        _assemble_master_report returns None gracefully — this is the
+        legacy non-role-based path used by mock-only unit tests."""
+        agent = AgenticCREAgent(organism="zebrafish", verbose=False)
+
+        master = agent._assemble_master_report(user_goal="Goal")
+
+        assert master is None
+        assert agent.get_master_report() is None
+        assert agent.get_design_result().master_report is None
