@@ -207,14 +207,116 @@ class TestPredictionServer:
             assert parsed["organism"] == "mouse"
 
     def test_prediction_server_tool_count(self):
-        """Verify the server creates with 5 tools (3 Decima + 2 gReLU)."""
+        """Verify the server creates with 8 tools.
+
+        Breakdown (D-1 dispatcher additions):
+          3 Decima (decima_predict / decima_filter_tasks / decima_list_celltypes)
+        + 2 gReLU  (grelu_predict / grelu_list_celltypes)
+        + 3 dispatchers (predict_activity / filter_celltypes / list_celltypes)
+        = 8 total.
+        """
         with patch("agenticcre.mcp.prediction_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.prediction_server import create_prediction_server
             create_prediction_server()
             args = mock_create.call_args
             assert args[0][0] == "prediction"
-            assert len(args[1]["tools"]) == 5
+            assert len(args[1]["tools"]) == 8
+
+    @pytest.mark.asyncio
+    async def test_predict_activity_dispatcher_decima(self):
+        """predict_activity with model='decima' calls Decima."""
+        mock_result = {"mean": 0.5, "max": 0.9, "min": 0.1, "std": 0.2}
+
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_predict.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import predict_activity_mcp
+            result = await predict_activity_mcp.handler(
+                {"sequence": "ATCG" * 50, "model": "decima"}
+            )
+
+            mock_mod.decima_predict.assert_called_once()
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["mean"] == 0.5
+
+    @pytest.mark.asyncio
+    async def test_predict_activity_dispatcher_grelu(self):
+        """predict_activity with model='grelu-mpra-gosai' calls gReLU."""
+        mock_result = {"model": "mpra-gosai", "summary": {"mean": 0.4}}
+
+        with patch("agenticcre.mcp.prediction_server._get_grelu") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.grelu_predict.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import predict_activity_mcp
+            result = await predict_activity_mcp.handler(
+                {"sequence": "ATCG" * 50, "model": "grelu-mpra-gosai"}
+            )
+
+            # gReLU function called with the suffix-only model name
+            mock_mod.grelu_predict.assert_called_once()
+            call_kwargs = mock_mod.grelu_predict.call_args.kwargs
+            assert call_kwargs.get("model") == "mpra-gosai"
+
+    @pytest.mark.asyncio
+    async def test_predict_activity_dispatcher_unknown_model(self):
+        """Unknown model raises ValueError."""
+        from agenticcre.mcp.prediction_server import predict_activity_mcp
+        with pytest.raises(ValueError, match="Unknown model"):
+            await predict_activity_mcp.handler(
+                {"sequence": "ATCG", "model": "totally-bogus"}
+            )
+
+    @pytest.mark.asyncio
+    async def test_filter_celltypes_dispatcher_decima(self):
+        mock_result = {"target_count": 5, "background_count": 299}
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_filter_tasks.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import filter_celltypes_mcp
+            result = await filter_celltypes_mcp.handler(
+                {"model": "decima", "target_celltype": "myotome"}
+            )
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["target_count"] == 5
+
+    @pytest.mark.asyncio
+    async def test_decima_predict_emits_deprecation_warning(self):
+        """D-1: legacy decima_predict alias emits DeprecationWarning."""
+        import warnings as _w
+
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_predict.return_value = {"mean": 0.5}
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import decima_predict_mcp
+            with _w.catch_warnings(record=True) as caught:
+                _w.simplefilter("always")
+                await decima_predict_mcp.handler({"sequence": "ATCG"})
+
+            depwarns = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+            assert len(depwarns) >= 1
+            assert "predict_activity" in str(depwarns[0].message)
+
+    @pytest.mark.asyncio
+    async def test_list_celltypes_dispatcher_decima(self):
+        mock_result = {"celltypes": ["myotome"], "count": 1}
+        with patch("agenticcre.mcp.prediction_server._get_decima") as mock_get:
+            mock_mod = MagicMock()
+            mock_mod.decima_list_celltypes.return_value = mock_result
+            mock_get.return_value = mock_mod
+
+            from agenticcre.mcp.prediction_server import list_celltypes_mcp
+            result = await list_celltypes_mcp.handler({"model": "decima"})
+            parsed = json.loads(result["content"][0]["text"])
+            assert parsed["count"] == 1
 
 
 # ---------------------------------------------------------------------------
@@ -295,12 +397,13 @@ class TestOptimizationServer:
             assert "weights" in parsed
 
     def test_optimization_server_tool_count(self):
-        """Verify the server creates with 12 tools.
+        """Verify the server creates with 13 tools.
 
         Breakdown: decima_optimize + decima_optimize_seeds + _wait (3) +
         similarity_optimize + get_similarity_weights (2) +
         multi_init_optimize + compare_candidates + rank_candidates (3) +
-        grelu_optimize (1, replaces coda_optimize) + ledidi (3) = 12.
+        grelu_optimize (1, replaces coda_optimize) + ledidi (3) +
+        optimize_sequence (D-1 dispatcher, +1) = 13.
         """
         with patch("agenticcre.mcp.optimization_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
@@ -308,7 +411,88 @@ class TestOptimizationServer:
             create_optimization_server()
             args = mock_create.call_args
             assert args[0][0] == "optimization"
-            assert len(args[1]["tools"]) == 12
+            assert len(args[1]["tools"]) == 13
+
+    @pytest.mark.asyncio
+    async def test_optimize_sequence_dispatcher_decima(self):
+        """optimize_sequence(model='decima') dispatches to decima_optimize."""
+        mock_result = {"best_sequence": "ATCG" * 50, "best_score": 0.7}
+
+        with patch(
+            "agenticcre.mcp.optimization_server.execute_with_slurm",
+            new_callable=AsyncMock,
+        ) as mock_slurm:
+            mock_slurm.return_value = mock_result
+            from agenticcre.mcp.optimization_server import optimize_sequence_mcp
+
+            await optimize_sequence_mcp.handler(
+                {
+                    "target_celltype": "myotome",
+                    "model": "decima",
+                    "objective": "log_gap",
+                }
+            )
+
+            # Tool routed to decima_optimize, with objective renamed
+            # to objective_mode.
+            mock_slurm.assert_called_once()
+            tool_name, payload = mock_slurm.call_args.args
+            assert tool_name == "decima_optimize"
+            assert payload.get("objective_mode") == "log_gap"
+            assert "model" not in payload  # stripped before dispatch
+
+    @pytest.mark.asyncio
+    async def test_optimize_sequence_dispatcher_grelu(self):
+        """optimize_sequence(model='grelu-mpra-gosai') -> grelu_optimize."""
+        mock_result = {"best_sequence": "GCTA" * 50, "best_score": 0.6}
+
+        with patch(
+            "agenticcre.mcp.optimization_server.execute_with_slurm",
+            new_callable=AsyncMock,
+        ) as mock_slurm:
+            mock_slurm.return_value = mock_result
+            from agenticcre.mcp.optimization_server import optimize_sequence_mcp
+
+            await optimize_sequence_mcp.handler(
+                {
+                    "target_celltype": "HepG2",
+                    "model": "grelu-mpra-gosai",
+                    "organism": "human",
+                }
+            )
+
+            mock_slurm.assert_called_once()
+            tool_name, payload = mock_slurm.call_args.args
+            assert tool_name == "grelu_optimize"
+            assert payload.get("model") == "mpra-gosai"
+
+    @pytest.mark.asyncio
+    async def test_optimize_sequence_dispatcher_unknown_model(self):
+        from agenticcre.mcp.optimization_server import optimize_sequence_mcp
+        with pytest.raises(ValueError, match="Unknown model"):
+            await optimize_sequence_mcp.handler(
+                {"target_celltype": "myotome", "model": "totally-bogus"}
+            )
+
+    @pytest.mark.asyncio
+    async def test_decima_optimize_emits_deprecation_warning(self):
+        """D-1: legacy decima_optimize alias emits DeprecationWarning."""
+        import warnings as _w
+
+        with patch(
+            "agenticcre.mcp.optimization_server.execute_with_slurm",
+            new_callable=AsyncMock,
+        ) as mock_slurm:
+            mock_slurm.return_value = {"best_sequence": "ATCG", "best_score": 0.5}
+
+            from agenticcre.mcp.optimization_server import decima_optimize_mcp
+            with _w.catch_warnings(record=True) as caught:
+                _w.simplefilter("always")
+                await decima_optimize_mcp.handler({"target_celltype": "myotome"})
+
+            depwarns = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+            assert len(depwarns) >= 1
+            assert "optimize_sequence" in str(depwarns[0].message)
 
 
 # ---------------------------------------------------------------------------

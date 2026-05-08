@@ -34,12 +34,14 @@ from typing import Dict, List, Optional
 
 TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     # HIGH: expensive GPU operations, long-running, irreversible
+    "optimize_sequence": "HIGH",  # D-1 dispatcher
     "decima_optimize": "HIGH",
     "similarity_optimize": "HIGH",
     "multi_init_optimize": "HIGH",
     "ledidi_optimize": "HIGH",
     "grelu_optimize": "HIGH",
     # MEDIUM: analysis/prediction tools, moderate cost
+    "predict_activity": "MEDIUM",  # D-1 dispatcher
     "decima_predict": "MEDIUM",
     "grelu_predict": "MEDIUM",
     "jaspar_scan": "MEDIUM",
@@ -51,6 +53,8 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "extract_promoters": "MEDIUM",
     "atac_peaks_near_tss": "MEDIUM",
     # LOW: fast lookups, cheap
+    "list_celltypes": "LOW",  # D-1 dispatcher
+    "filter_celltypes": "LOW",  # D-1 dispatcher
     "decima_list_celltypes": "LOW",
     "decima_filter_tasks": "LOW",
     "grelu_list_celltypes": "LOW",
@@ -105,14 +109,18 @@ these dimensions rather than following a rigid decision tree.
 ### Tools by Function
 
 **Optimization** (design new sequences):
-- `decima_optimize`: Zebrafish directed evolution (200bp default)
+- `optimize_sequence` (D-1 dispatcher): pick model via `model="decima"` /
+  `"daniodecima"` / `"grelu-borzoi"` / `"grelu-catlas"` / `"grelu-mpra-gosai"`.
+  Default is `decima` (zebrafish).
 - `similarity_optimize`: Zebrafish, preserves similarity to a reference sequence
 - `multi_init_optimize`: Zebrafish, parallel optimization from multiple starting points
-- `grelu_optimize`: Human/mouse ISM directed evolution via Borzoi/ATAC-CATlas/MPRA-Gosai
+- Native `decima_optimize` / `grelu_optimize` still work; emit
+  `DeprecationWarning` for the decima legacy name.
 
 **Prediction** (evaluate sequences):
-- `decima_predict`: Activity across 304 zebrafish cell types
-- `grelu_predict`: Activity via a gReLU model (human or mouse)
+- `predict_activity` (D-1 dispatcher): pick model via the same `model=` kwarg.
+- Native `decima_predict` / `grelu_predict` still work; the decima name is
+  a deprecation alias.
 
 **Analysis** (interpret sequences):
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
@@ -121,11 +129,16 @@ these dimensions rather than following a rigid decision tree.
 - `polygraph_score`: Sequence naturalness assessment
 
 **Exploration** (gather information):
-- `decima_list_celltypes`: List available cell types at a zebrafish timepoint
-- `decima_filter_tasks`: Get target/background task indices for zebrafish optimization
-- `grelu_list_celltypes`: List / filter tracks in a human or mouse gReLU model
+- `list_celltypes` (D-1 dispatcher): pick model via `model=`. List / filter
+  available celltypes for the selected oracle.
+- `filter_celltypes` (D-1 dispatcher): get target/background splits or
+  filtered tracks for the selected oracle.
 - `atlas_search`, `atlas_info`, `atlas_get_markers`: Atlas-based data
 - `atac_peaks_near_tss`, `de_analysis`, `extract_promoters`: Genomic data
+
+The legacy names `decima_list_celltypes` / `decima_filter_tasks` and
+`grelu_list_celltypes` continue to work; the decima legacy names emit
+`DeprecationWarning`. Prefer the dispatchers in new code.
 """
 
 
@@ -222,6 +235,114 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 - **Specificity level not specified** → default to high specificity
 - **Element type not specified** → default to enhancer
 - **Number of iterations not specified** → default to 100
+"""
+
+
+# =============================================================================
+# EXPERIMENT -> OBJECTIVE DECISION TABLE (single source of truth, MINOR-3)
+# =============================================================================
+#
+# Used by both CLARIFICATION_AT_START (the 4-question gate at session
+# start, D-6) and REGULATORY_DESIGN_KNOWLEDGE (M1-domain). Edit here and
+# both surfaces stay in sync.
+
+EXPERIMENT_OBJECTIVE_TABLE = """
+| Downstream experiment       | Recommended objective                       | Rationale                                                        |
+|-----------------------------|---------------------------------------------|------------------------------------------------------------------|
+| in situ HCR                 | log_gap                                     | Specificity vs background dominates signal-to-noise              |
+| transgenic reporter (Tol2)  | log_gap                                     | Lightsheet imaging — same SNR concern (MHB-benchmark.md)         |
+| transgenic reporter (pIGLET)| log_gap                                     | Cross-locus comparison; pIGLET14a / pIGLET24b safe-harbor sites  |
+| MPRA                        | similarity_weighted (or log_gap)            | MPRA cell types overlap; weight off-targets by similarity        |
+| lightsheet imaging          | log_gap                                     | Empirically best on MHB benchmark (4/24 off-targets > 50% target)|
+| other / unspecified         | log_gap (default; flag for confirmation)    | Safe default; ask the user if stakes are high                    |
+"""
+
+
+# =============================================================================
+# CLARIFICATION AT START (D-6 — 4-question gate at session start)
+# =============================================================================
+#
+# Per docs/design/role-based-agent-refactor-DECISIONS.md D-6, the
+# orchestrator opens every session by asking the user four questions in
+# a single batched AskUserQuestion call. Each question maps directly to
+# a downstream choice:
+#
+#   1. Organism            -> model selection, atlas, ATAC source
+#   2. Celltype + timepoint-> biologist's atlas query target
+#   3. Downstream experiment-> objective function selection (table above)
+#   4. Specificity tolerance-> optimization stopping criterion
+#
+# This block is gated by ``clarify_at_start`` on
+# ``AgenticCREAgent.__init__``. When False (e.g. M6 SLURM batch where
+# AskUserQuestion would return empty), the orchestrator falls back to
+# documented defaults and announces the fallback in its first reasoning
+# turn for audit transparency.
+
+CLARIFICATION_AT_START = """
+## Clarification gate (4 questions, asked once at session start)
+
+Before any other reasoning or tool calls, you MUST issue ONE
+``AskUserQuestion`` call with all four questions below batched together.
+The four answers drive every downstream choice (model selection,
+objective function, optimization stopping criterion). Do not begin
+biologist or ML scientist sub-agent delegation until the answers are
+in hand.
+
+### The four questions
+
+1. **Organism** — choose one of:
+   - zebrafish
+   - human
+   - mouse
+
+   *Drives:* model selection (Decima vs gReLU), atlas source, ATAC
+   reference, insertion-site catalog.
+
+2. **Target celltype + timepoint** — free text.
+
+   *Drives:* biologist sub-agent's atlas query, the candidate set
+   anchored to endogenous loci.
+
+3. **Downstream experiment** — choose one of:
+   - in situ HCR
+   - transgenic reporter (Tol2 / pIGLET)
+   - MPRA
+   - lightsheet imaging
+   - other
+
+   *Drives:* objective function selection per the table below.
+
+4. **Specificity tolerance** — choose one of:
+   - strict (off-targets must be < 25% of target)
+   - balanced (off-targets must be < 50% of target)
+   - permissive (off-targets must be < 75% of target)
+
+   *Drives:* optimization stopping criterion and downstream QC
+   gating.
+
+### Experiment -> objective decision table
+""" + EXPERIMENT_OBJECTIVE_TABLE + """
+### After the answers come back
+
+Echo the four answers explicitly in your first reasoning turn (so the
+choice is captured in the audit log) before delegating to the biologist
+sub-agent. Example: "User chose: organism=zebrafish, celltype=MHB at
+16hpf, experiment=transgenic reporter, tolerance=strict. Per the
+decision table I'll use objective=log_gap with stopping criterion <25%."
+
+### Defaults when the gate is disabled
+
+When ``clarify_at_start=False`` (one-shot ``query()`` mode, M6 SLURM
+batch, autoresearch loops), do NOT call ``AskUserQuestion``. Apply
+these defaults and announce them in your first reasoning turn:
+
+- organism = zebrafish
+- celltype + timepoint = parse from the user's prompt; if not parseable,
+  state explicitly that the request is under-specified and proceed with
+  the most defensible interpretation.
+- experiment = transgenic reporter (Tol2 / pIGLET)
+- tolerance = balanced
+- objective = log_gap (per the table above)
 """
 
 
@@ -400,6 +521,9 @@ reasoning, name the source doc.
   the empirically-best objective: only 4/24 off-targets exceed 50% of
   target on the MHB benchmark, with stable convergence and no off-target
   exceeding the target.
+- The full experiment -> objective mapping lives in
+  ``EXPERIMENT_OBJECTIVE_TABLE`` (single source of truth, also referenced
+  by ``CLARIFICATION_AT_START``).
 - CODA-style bent objectives (`g(x) = x − e^{−x} + 1`) collapsed to
   T ≈ 0 in the many-off-target regime (24 off-targets vs CODA's 2).
 - min_gap / worst-case objectives create flat optimization landscapes

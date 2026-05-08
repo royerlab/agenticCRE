@@ -184,8 +184,10 @@ logs/
 prediction/
 reports/
 
-# Retired code (preserved locally, in git history if needed)
-src/agenticcre/_retired/
+# Retired code: tracked under src/agenticcre/_retired/ for reference
+# (preserved per D-3 in the role-based agent refactor).
+# Untracked scratch only when needed:
+# src/agenticcre/_retired/scratch/
 
 # Temporary PR message file
 PR_MESSAGE.md

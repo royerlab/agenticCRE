@@ -69,6 +69,12 @@ def parse_args() -> argparse.Namespace:
                         "Required in query() one-shot mode (e.g. SLURM "
                         "batch) because AskUserQuestion returns empty "
                         "and the agent stops before launching ISM.")
+    p.add_argument("--no-clarify", action="store_true", default=False,
+                   help="Suppress the CLARIFICATION_AT_START 4-question "
+                        "gate (D-6). Same query()-mode rationale as "
+                        "--no-confirm: AskUserQuestion returns empty in "
+                        "batch context, so leaving the gate on stops the "
+                        "agent before delegation.")
     p.add_argument("--verbose", action="store_true", default=True)
     return p.parse_args()
 
@@ -89,6 +95,8 @@ async def run(args: argparse.Namespace) -> int:
     print(f"Max turns  : {args.max_turns}", flush=True)
     print(f"Confirm gate: {'on' if not args.no_confirm else 'OFF (--no-confirm)'}",
           flush=True)
+    print(f"Clarify gate: {'on' if not args.no_clarify else 'OFF (--no-clarify)'}",
+          flush=True)
     print(f"Started at : {datetime.now().isoformat()}", flush=True)
     print("=" * 72, flush=True)
     print(flush=True)
@@ -103,6 +111,7 @@ async def run(args: argparse.Namespace) -> int:
             log_dir=str(output_dir),
             max_turns=args.max_turns,
             confirm_design_plan=not args.no_confirm,
+            clarify_at_start=not args.no_clarify,
         )
     except Exception as e:
         print(f"\n!!! Agent run raised: {type(e).__name__}: {e}", file=sys.stderr,

@@ -4,19 +4,16 @@ MCP server for optimization tools.
 Wraps sequence optimization functions as MCP tools. All optimization tools
 route through the SLURM-aware execution wrapper for GPU resource management.
 
-Tools (12):
-- decima_optimize: Directed evolution optimization (zebrafish)
-- decima_optimize_seeds: Submit N parallel seeds; returns csv_paths immediately
-- decima_optimize_seeds_wait: Wait for submitted seeds; returns final scores
-- similarity_optimize: Similarity-weighted optimization
-- get_similarity_weights: Preview similarity weights for a target
-- multi_init_optimize: Parallel optimization from multiple starts
-- compare_candidates: Compare top optimization candidates
-- rank_candidates: Rank candidates by specificity
-- grelu_optimize: ISM directed evolution (human + mouse via gReLU)
-- ledidi_edit: Gradient-based sequence editing
-- ledidi_optimize: Gradient-based de novo optimization
-- ledidi_compare_to_ism: Compare Ledidi vs ISM approaches
+Active dispatcher tool (D-1):
+- optimize_sequence:  model-agnostic optimizer (decima | daniodecima | grelu-*)
+
+Native tools retained:
+- decima_optimize / decima_optimize_seeds / decima_optimize_seeds_wait
+  (also surface as deprecation aliases in a follow-up commit)
+- similarity_optimize / get_similarity_weights
+- multi_init_optimize / compare_candidates / rank_candidates
+- grelu_optimize (kept under model-aware name; D-1 exempts gReLU)
+- ledidi_edit / ledidi_optimize / ledidi_compare_to_ism
 
 coda_optimize (CODA/Malinois) is deprecated — superseded by
 grelu_optimize with model='mpra-gosai'.
@@ -26,6 +23,7 @@ import asyncio
 import json
 import os
 import uuid
+import warnings
 from datetime import datetime
 from typing import Any, Dict, List
 
@@ -148,6 +146,18 @@ def _get_multi_init():
     },
 )
 async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Deprecated alias (D-1): forwards to optimize_sequence(model='decima').
+
+    Native tool kept registered for backward-compat. Emits a
+    ``DeprecationWarning`` so callers know to migrate.
+    """
+    warnings.warn(
+        "decima_optimize is deprecated; use "
+        "optimize_sequence(model='decima') instead "
+        "(D-1 in role-based-agent-refactor-DECISIONS.md).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     result = await execute_with_slurm("decima_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
@@ -847,14 +857,144 @@ async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Role-agnostic dispatcher (D-1: optimize_sequence)
+# ---------------------------------------------------------------------------
+#
+# Thin dispatcher over Decima (zebrafish) and gReLU (human/mouse). The
+# ``model`` arg picks the underlying optimizer. Reuses the existing
+# implementation functions through the SLURM execution layer.
+
+
+_GRELU_OPTIMIZE_MODELS = {
+    "grelu-borzoi": "borzoi",
+    "grelu-catlas": "catlas",
+    "grelu-mpra-gosai": "mpra-gosai",
+}
+
+
+@tool(
+    "optimize_sequence",
+    enrich_description(
+        "Optimize a DNA sequence for cell-type specificity. Dispatches "
+        "to Decima for zebrafish (``model='decima'``/``'daniodecima'``) "
+        "or to gReLU for human/mouse (``model='grelu-borzoi' | "
+        "'grelu-catlas' | 'grelu-mpra-gosai'``). Default objective is "
+        "log_gap (best for lightsheet imaging / transgenic reporters)",
+        "optimize_sequence",
+        when_to_use=(
+            "Use as the default optimizer; pick the right model via the "
+            "model= kwarg. Run ``filter_celltypes`` / ``list_celltypes`` "
+            "first to verify the celltype name."
+        ),
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "target_celltype": {
+                "type": ["string", "array"],
+                "items": {"type": ["string", "integer"]},
+                "description": (
+                    "Target celltype name. For gReLU may be a list of "
+                    "track indices or substring queries."
+                ),
+            },
+            "model": {
+                "type": "string",
+                "enum": [
+                    "decima", "daniodecima",
+                    "grelu-borzoi", "grelu-catlas", "grelu-mpra-gosai",
+                ],
+                "default": "decima",
+            },
+            "objective": {
+                "type": "string",
+                "description": (
+                    "Optimization objective. Accepted values depend on the "
+                    "underlying tool: Decima accepts simple/log_gap/"
+                    "similarity_weighted/min_gap/hybrid_weighted_ratio/"
+                    "two_phase; gReLU accepts log_gap/fold_change. Default "
+                    "is log_gap (universal)."
+                ),
+                "default": "log_gap",
+            },
+            "max_iterations": {
+                "type": "integer",
+                "default": 100,
+            },
+            "start_sequence": {
+                "type": "string",
+                "description": "Seed DNA sequence. Random if omitted.",
+            },
+            "element_length": {
+                "type": "integer",
+                "default": 200,
+            },
+            "timepoint": {
+                "type": "string",
+                "default": "16hpf",
+                "description": "Decima only: developmental timepoint.",
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["human", "mouse"],
+                "default": "human",
+                "description": "gReLU only: organism.",
+            },
+            "off_target_celltypes": {
+                "type": "array",
+                "items": {"type": ["string", "integer"]},
+                "description": "gReLU only: explicit off-target tracks.",
+            },
+            "cargo_seq": {
+                "type": "string",
+                "description": "Decima only: cargo appended after element.",
+            },
+            "output_csv": {
+                "type": "string",
+                "description": "Path to save trajectory CSV. Auto-named if omitted.",
+            },
+            "seed": {
+                "type": "integer",
+                "description": "gReLU only: torch seed for reproducibility.",
+            },
+        },
+        "required": ["target_celltype"],
+    },
+)
+async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Dispatch optimize_sequence to decima_optimize or grelu_optimize."""
+    model = args.get("model", "decima")
+    payload = {k: v for k, v in args.items() if k != "model"}
+
+    if model in ("decima", "daniodecima"):
+        # decima_optimize uses ``objective_mode``; rename ``objective`` ->
+        # ``objective_mode`` if the caller used the dispatcher kwarg.
+        if "objective" in payload and "objective_mode" not in payload:
+            payload["objective_mode"] = payload.pop("objective")
+        result = await execute_with_slurm("decima_optimize", payload)
+    elif model in _GRELU_OPTIMIZE_MODELS:
+        payload["model"] = _GRELU_OPTIMIZE_MODELS[model]
+        result = await execute_with_slurm("grelu_optimize", payload)
+    else:
+        raise ValueError(
+            f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
+            f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+        )
+
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
 
 def create_optimization_server():
     """Create the optimization MCP server.
 
-    Tools: 8 Decima (zebrafish) + similarity/ledidi + 1 gReLU (human/mouse) = 12 total.
-    CODA/Malinois is deprecated — use grelu_optimize(model='mpra-gosai') instead.
+    Tools (13): 8 Decima (zebrafish) + similarity/ledidi + 1 gReLU
+    (human/mouse) + 1 D-1 dispatcher (optimize_sequence) = 13 total.
+    CODA/Malinois is deprecated — use grelu_optimize(model='mpra-gosai')
+    or optimize_sequence(model='grelu-mpra-gosai') instead.
     """
     return create_sdk_mcp_server(
         "optimization",
@@ -872,5 +1012,6 @@ def create_optimization_server():
             ledidi_edit_mcp,
             ledidi_optimize_mcp,
             ledidi_compare_to_ism_mcp,
+            optimize_sequence_mcp,
         ],
     )

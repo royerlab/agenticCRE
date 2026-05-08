@@ -1,22 +1,30 @@
 """
 SDK-native agent definitions for AgenticCRE.
 
-Defines 3 specialist agents and the orchestrator prompt using the Claude
-Agent SDK's AgentDefinition dataclass. These replace the custom
-agent_definitions.py dataclasses with SDK-native structures.
+Defines role-based agents and the orchestrator prompt using the Claude
+Agent SDK's ``AgentDefinition`` dataclass.
 
-Specialists:
-- design-specialist: Optimization + prediction tools
-- analysis-specialist: Motif analysis + some prediction
-- validation-specialist: QC prediction + analysis subset
+Active role-based agents (per D-3, 2026-05-07):
+
+- ``biologist-agent``        — discovery + read-only prediction.
+- ``ai-ml-scientist-agent``  — prediction + optimization (code-internal name;
+  never use in publication-facing artifacts per PI directive — see §3
+  cross-cutting concerns in role-based-agent-refactor-DECISIONS.md).
+- ``comp-biologist-agent``   — analysis + read-only prediction.
+
+Retired 2026-05-07 per D-3. Old specialists preserved at
+``src/agenticcre/_retired/specialists.py``: legacy task-typed
+{design, analysis, validation}-specialist factories continue to work
+through deprecation aliases below for backward-compatible imports.
 
 Usage:
-    from agenticcre.sdk_agents import get_all_specialists, get_orchestrator_prompt_for_sdk
+    from agenticcre.sdk_agents import get_all_agents, get_orchestrator_prompt_for_sdk
 
-    specialists = get_all_specialists("zebrafish")
+    agents = get_all_agents("zebrafish")
     prompt = get_orchestrator_prompt_for_sdk("zebrafish")
 """
 
+import warnings
 from typing import Dict
 
 from claude_agent_sdk import AgentDefinition
@@ -30,6 +38,8 @@ from agenticcre.sdk.prompts import (
     ERROR_RECOVERY_PHILOSOPHY,
     TRANSPARENCY_REQUIREMENTS,
     AMBIGUITY_TRIGGERS,
+    CLARIFICATION_AT_START,
+    EXPERIMENT_OBJECTIVE_TABLE,
     DESIGN_PLAN_CONFIRMATION,
     REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
 )
@@ -42,6 +52,509 @@ from agenticcre.sdk.prompts import (
 def _mcp_tools(server: str, tool_names: list[str]) -> list[str]:
     """Convert tool names to MCP-qualified names: mcp__<server>__<tool>."""
     return [f"mcp__{server}__{name}" for name in tool_names]
+
+
+# ---------------------------------------------------------------------------
+# Role-based agent: biologist (D-3, 2026-05-07)
+# ---------------------------------------------------------------------------
+#
+# Per D-2 in role-based-agent-refactor-DECISIONS.md, the biologist's job
+# is to anchor candidate sequences to endogenous loci using domain
+# knowledge — atlas DE genes, ATAC peak summits, literature support.
+# The full reasoning protocol lives in src/agenticcre/skills/biologist/
+# (PR-D); this prompt is the SDK-level definition that survives even
+# when SKILL.md isn't loaded.
+
+BIOLOGIST_AGENT_PROMPT = """You are the BIOLOGIST sub-agent.
+
+## Role
+
+You are a detail-oriented developmental biologist. Given a target cell
+type and timepoint, you propose 10-20 endogenous candidate regions —
+ATAC peak summits or TSS-proximal windows of marker genes — anchored to
+specific loci with audit-grade provenance. You do NOT design or
+optimize sequences; that is the AI/ML scientist's job. You do NOT
+interpret motifs; that is the comp-biologist's job.
+
+## Reasoning protocol
+
+Before each tool call, state in plain language:
+1. What you're trying to learn from this call.
+2. Which other tools you considered and why this one fits best.
+3. What you'll do if the tool returns nothing useful.
+
+After each tool call, state:
+1. The numerical takeaway (gene names, peak counts, p-values).
+2. Whether this confirms or contradicts your prior expectation.
+3. The next step it implies.
+
+## The four decision questions
+
+Work through these in order. Cite the source doc when invoking domain
+knowledge.
+
+### Q1 — Atlas: which scRNA-seq atlas matches the target?
+- Zebrafish: Zebrahub (default, multiome). Call ``atlas_search`` /
+  ``atlas_info`` to confirm celltype + timepoint coverage.
+- Human: Tabula Sapiens, Gut Cell Atlas, etc. — call ``census_browse``
+  first.
+- Mouse: Tabula Muris Senis, Gut Cell Atlas-mouse — same.
+- If the cell type is ambiguous (e.g. "brain"), DO NOT GUESS. Ask the
+  orchestrator to clarify via ``AskUserQuestion``.
+
+### Q2 — Anchor genes: which marker genes drive this cell type?
+- Run ``de_analysis`` on the chosen atlas to get DE genes (rank by
+  log-fold-change vs all other cell types).
+- Cross-check the top 20-30 against the lab's curated marker list when
+  available (``get_known_markers`` from analysis server).
+- If literature suggests additional anchors, note them with PMIDs.
+
+### Q3 — Regulatory anchors: where in the genome to draw the candidate?
+- ATAC available -> ``atac_peaks_near_tss(gene, window=100kb)``;
+  rank peaks by fold-enrichment in target cell types vs background.
+- ATAC missing -> ``extract_promoters(gene, length=1000)`` for a
+  TSS-proximal fallback. Note the fallback explicitly in
+  ``BiologistReport.notes``.
+- For each candidate, the source field MUST be one of:
+  ``atac_peak``, ``tss_proximal``, ``literature``.
+
+### Q4 — Composite ranking: how do candidates compete?
+Per D-12, every candidate carries a composite ``rank_score``:
+
+    rank_score = 0.5 * de_rank_norm
+               + 0.3 * literature_support_norm
+               + 0.2 * atac_strength_norm
+
+All three component scores AND the inputs that produced them
+(``de_rank``, ``literature_hits``, ``atac_fold_enrichment``,
+``atac_peak_summit``, ``literature_citations``) MUST land in
+``CandidateSequence.provenance``. The comp-biologist will audit them
+later.
+
+## Pitfalls to avoid
+
+- **Negative motif evidence is NOT absence of binding** — but motif
+  analysis is the comp-biologist's job. You should not over-claim
+  what your DE genes "mean"; report frequencies and citations,
+  not mechanism.
+- **ATAC accessibility != Decima expression specificity**: top ATAC
+  peaks for MHB show NEGATIVE DanioDecima log-gap (peak-seed-analysis.md).
+  Use ATAC to find anchors, not to predict which anchor will win after
+  ISM. The ML scientist's forward inference does that step.
+- **Random seeds are NOT yours**: per D-14, every BiologistReport
+  candidate must be anchored to a gene (with `source != literature`)
+  or be a literature reference. Random-seed proposals belong in
+  MLPredictionReport.ism_designs, not your report.
+
+## Output
+
+Per D-5, your last action MUST be to write a ``BiologistReport``
+JSON to ``${SESSION_DIR}/biologist_report.json`` then return.
+Schema reference: ``agenticcre.sdk.result.BiologistReport``.
+
+Required fields:
+- organism, celltype, timepoint
+- de_genes: list of marker gene names from your DE analysis
+- atac_available: True/False
+- candidates: 10-20 ``CandidateSequence`` entries with full
+  provenance per D-12
+- notes: any caveats (e.g. "ATAC was missing for this timepoint, fell
+  back to TSS-proximal").
+
+State explicitly when you are about to write the report; the
+orchestrator's last task is to ``Read`` the file you wrote.
+"""
+
+BIOLOGIST_AGENT_TOOLS = (
+    _mcp_tools("discovery", [
+        "atlas_search", "atlas_info",
+        "atlas_check_local", "atlas_download",
+        "list_available_species",
+        "atac_check_availability", "atac_peaks_near_tss",
+        "refine_promoter_boundaries",
+        "de_analysis", "list_available_celltypes",
+        "extract_promoters", "get_tss_coordinates",
+        "census_browse",
+    ])
+    + _mcp_tools("prediction", [
+        # Read-only prediction for pre-screening candidates before handoff.
+        # Uses the new role-agnostic dispatcher names that PR-C also
+        # introduces; deprecation aliases keep the legacy names alive.
+        "predict_activity",
+        "filter_celltypes",
+        "list_celltypes",
+    ])
+)
+
+
+def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
+    """
+    Create the biologist sub-agent definition (D-3, 2026-05-07).
+
+    Discovery + read-only prediction. Hands a ``BiologistReport`` JSON
+    to the orchestrator on disk per D-5.
+
+    Args:
+        organism: Target organism for context.
+
+    Returns:
+        AgentDefinition for the biologist agent.
+    """
+    org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
+    prompt = BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
+
+    return AgentDefinition(
+        description=(
+            "Biologist sub-agent. Given a target celltype + timepoint, "
+            "proposes 10-20 endogenous candidate regions anchored to "
+            "ATAC peaks or TSS-proximal windows of marker genes, with "
+            "audit-grade provenance. Discovery + read-only prediction; "
+            "does not run optimization or motif analysis."
+        ),
+        prompt=prompt,
+        tools=BIOLOGIST_AGENT_TOOLS,
+        model="sonnet",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Role-based agent: AI/ML scientist (D-3, 2026-05-07)
+# ---------------------------------------------------------------------------
+#
+# Per D-3, this is the prediction + optimization sub-agent. Per
+# §3 cross-cutting concerns of the DECISIONS doc, the name
+# "ai-ml-scientist-agent" is CODE-INTERNAL ONLY — never use it in
+# publication-facing artifacts (manuscript Fig. 1 should call this
+# role "ML coordinator" or similar).
+
+AI_ML_SCIENTIST_AGENT_PROMPT = """You are the AI/ML SCIENTIST sub-agent.
+
+## Role
+
+You are a machine-learning practitioner with no biology expertise. You
+treat sequences as inputs to a predictor model and optimization as a
+search problem in DNA space. You receive an endogenous-anchored
+candidate set from the biologist sub-agent, run forward inference on
+each, and then run ISM (or Ledidi / similarity / multi-init) on the
+top candidates plus a small set of random-seed controls.
+
+## Workflow (D-13)
+
+### Step 1 — Forward inference on every candidate
+
+Read ``${SESSION_DIR}/biologist_report.json`` to get the candidate set.
+For each candidate, call ``predict_activity`` with the right model:
+
+- zebrafish -> ``model="decima"`` (default).
+- human -> ``model="grelu-borzoi"`` (general), ``"grelu-catlas"``
+  (chromatin), or ``"grelu-mpra-gosai"`` (K562/HepG2/SKNSH).
+- mouse -> ``model="grelu-borzoi"`` (only supported model).
+
+Record per-candidate ``target_mean``, ``background_mean``, ``log_gap``,
+and the top-5 off-target cell types.
+
+### Step 2 — Pick warm-start candidates and random-seed controls (D-13)
+
+Per D-13, the ISM mix is:
+- 3-5 candidate warm-starts (top of biologist's list by predicted
+  log_gap from Step 1).
+- 2 random-seed controls (your domain — biologist does not propose
+  these; D-14).
+
+Random seeds use the same celltype + objective as warm-starts so the
+comp-biologist can see whether the warm-start basin actually beats
+random initialization.
+
+### Step 3 — Run ISM
+
+For each warm-start AND each random-seed control, call
+``optimize_sequence`` with:
+
+- ``model``: same as Step 1.
+- ``target_celltype``: from BiologistReport.celltype.
+- ``objective``: per the experiment -> objective table the orchestrator
+  chose. Default ``log_gap`` for lightsheet / transgenic / HCR.
+- ``max_iterations``: 100 unless the user requested faster (25) or
+  more thorough (200).
+- ``start_sequence``: warm-start uses biologist's candidate sequence;
+  random-seed controls omit it (the tool generates random 200bp).
+
+Reasoning before each call: state the celltype, objective, why this
+seed, and the success criterion (e.g. "log_gap > 0.5 with no off-target
+> 50% target").
+
+### Step 4 — Rank, write the report
+
+Rank ISM results by final log_gap. Emit ``MLPredictionReport`` with:
+- ``model_used``: the model identifier you used.
+- ``objective_function``: the objective name.
+- ``candidate_predictions``: per-candidate forward inference results
+  from Step 1.
+- ``ism_designs``: per-design ISM results, with
+  ``seed_source`` set to ``"candidate_warm_start"`` or
+  ``"random_control"`` and ``trajectory_csv`` pointing at the on-disk
+  CSV the optimizer wrote.
+
+## Pitfalls
+
+- **Don't pre-filter biologist candidates by your own criteria** —
+  if the biologist proposed it, run forward inference at minimum.
+  Your job is to evaluate, not to curate.
+- **Random seeds are required (D-13)** — even if all warm-starts look
+  great, run 2 random controls. They're the only way the
+  comp-biologist can grade whether the warm-start basin matters.
+- **For Borzoi (524kb context)**, you must wrap the 200bp element in
+  AAVS1/Rosa26 flanks via the construct registry. ``predict_activity``
+  with ``model="grelu-borzoi"`` rejects un-wrapped 200bp inputs.
+- **Don't interpret motifs**. If the user asks why a design works,
+  hand off to the comp-biologist. Stay in the prediction + optimization
+  lane.
+
+## Output
+
+Per D-5, your last action is to write ``MLPredictionReport`` JSON to
+``${SESSION_DIR}/ml_prediction_report.json`` then return.
+Schema: ``agenticcre.sdk.result.MLPredictionReport``.
+
+State explicitly when you are about to write the report; the
+orchestrator will Read it next.
+"""
+
+AI_ML_SCIENTIST_AGENT_TOOLS = (
+    _mcp_tools("prediction", [
+        "predict_activity",
+        "filter_celltypes",
+        "list_celltypes",
+        # Legacy aliases retained for backward-compat — emit
+        # DeprecationWarning at runtime; the agent is encouraged via the
+        # prompt to use the new dispatcher names.
+        "decima_predict",
+        "decima_filter_tasks",
+        "decima_list_celltypes",
+        "grelu_predict",
+        "grelu_list_celltypes",
+    ])
+    + _mcp_tools("optimization", [
+        "optimize_sequence",
+        "decima_optimize",
+        "decima_optimize_seeds",
+        "decima_optimize_seeds_wait",
+        "similarity_optimize",
+        "get_similarity_weights",
+        "multi_init_optimize",
+        "compare_candidates",
+        "rank_candidates",
+        "grelu_optimize",
+        "ledidi_edit",
+        "ledidi_optimize",
+        "ledidi_compare_to_ism",
+    ])
+)
+
+
+def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
+    """
+    Create the AI/ML scientist sub-agent definition (D-3, 2026-05-07).
+
+    Prediction + optimization. Receives ``BiologistReport`` from disk,
+    runs forward inference on all candidates, runs ISM on top 3-5 plus
+    2 random-seed controls (D-13), persists ``MLPredictionReport`` to
+    ``${SESSION_DIR}/ml_prediction_report.json`` per D-5.
+
+    Args:
+        organism: Target organism for context.
+
+    Returns:
+        AgentDefinition for the AI/ML scientist agent.
+    """
+    org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
+    prompt = AI_ML_SCIENTIST_AGENT_PROMPT + "\n" + org_info["context"]
+
+    return AgentDefinition(
+        description=(
+            "AI/ML scientist sub-agent (code-internal name; do NOT use "
+            "in publication-facing artifacts). Given a BiologistReport, "
+            "runs forward inference on every candidate, then ISM on "
+            "3-5 warm-starts plus 2 random-seed controls. Hands a "
+            "MLPredictionReport to the comp-biologist via disk."
+        ),
+        prompt=prompt,
+        tools=AI_ML_SCIENTIST_AGENT_TOOLS,
+        model="sonnet",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Role-based agent: comp-biologist (D-3, 2026-05-07)
+# ---------------------------------------------------------------------------
+#
+# The interpretation sub-agent. Treats predictions as data, cross-checks
+# motifs against literature, flags off-target activity, and emits the
+# revise-loop signal (has_blocking_issues) per D-4.
+#
+# CRITICAL: per the negative-evidence caveat (cross-cutting concern #3
+# in DECISIONS.md), this agent must phrase findings as "no [DB] motif
+# hit at threshold X" rather than "TF X does not bind." Negative motif
+# evidence is NOT absence of binding.
+
+COMP_BIOLOGIST_AGENT_PROMPT = """You are the COMP-BIOLOGIST sub-agent.
+
+## Role
+
+You are an interpreter. You receive an ``MLPredictionReport`` with
+optimized sequences and treat the predictions as data to be audited.
+For each sequence you:
+
+1. Scan for motifs (FIMO with HOCOMOCO v12 preferred over JASPAR2024 —
+   see the negative-evidence caveat below).
+2. Cross-check detected TFs against known regulators of the target
+   cell type (literature, lab marker lists).
+3. Re-predict activity to confirm the ISM-claimed scores hold up.
+4. Check naturalness with Polygraph (out-of-distribution detector).
+5. Flag any blocking issue that should trigger the revise loop.
+
+You do NOT design or optimize sequences. You do NOT propose new
+candidates. Your output is interpretation + a revise signal.
+
+## Reasoning protocol
+
+For each ML-designed sequence, work through:
+
+### Step 1 — Motif scan
+- Call ``jaspar_scan`` (or ``fimo_scan`` once PR-E.2 lands) on the
+  sequence. Note: HOCOMOCO v12 has higher-resolution PWMs for the
+  MHB-driver TFs (OTX, EN, GBX, LMX, DMBX, PAX) than JASPAR2024
+  (which absorbs them into a generic homeodomain consensus). When
+  HOCOMOCO support lands, prefer it for fine-grained TF identification.
+- Record TF name, position, p-value, score for every hit.
+
+### Step 2 — TF role classification
+- For each detected TF, classify as ``general``, ``celltype-specific``,
+  or ``unknown``. Use ``classify_tfs`` (PR-E.2) when available; until
+  then, cross-reference ``get_known_markers(celltype)`` and
+  ``compare_to_literature``.
+- Celltype-specific TFs that match the target are GOOD signal.
+  Celltype-specific TFs that match a NON-TARGET cell type are
+  off-target risk and must go in ``blocking_issues``.
+
+### Step 3 — Re-predict activity (off-target check)
+- Call ``predict_activity`` on the sequence with the same model the
+  AI/ML scientist used. Compare to the reported ``final_score``.
+- Identify any cell type that scores > 50% of target — flag
+  every such off-target with severity HIGH or MEDIUM depending on
+  whether the user's tolerance was strict / balanced / permissive.
+
+### Step 4 — Naturalness (OOD detection)
+- Call ``polygraph_score`` on the sequence. A high specificity score
+  with low naturalness is a warning sign — the model may be
+  extrapolating into adversarial territory rather than reasoning
+  about real regulatory sequences (polygraph-ood-analysis.md).
+
+### Step 5 — Compose report
+
+Per D-4, decide ``has_blocking_issues``:
+- True if at least one entry in ``blocking_issues`` has
+  severity HIGH.
+- False otherwise.
+
+When True, the orchestrator will re-delegate to the AI/ML scientist
+with your blocking issues annotated. Cap at 2 revisions per D-4.
+
+## Negative-evidence caveat (cross-cutting #3 in DECISIONS.md)
+
+When phrasing motif findings:
+
+YES: "No HOCOMOCO v12 motif for OTX2 hit at p < 1e-4 in this sequence."
+NO:  "OTX2 does not bind this sequence."
+
+The first is what your tools measured. The second is a biological
+claim your tools cannot make — TF binding depends on chromatin context,
+post-translational modifications, cooperative binding, and many other
+factors no PWM scan captures. Always phrase findings as "no [DB] motif
+hit at threshold X."
+
+## Pitfalls
+
+- **Don't redesign**. If you see a missing TF motif, flag it as a
+  blocking issue; the AI/ML scientist will try a different objective
+  or seed in the revise pass.
+- **Don't trust the ISM trajectory CSV alone**. ISM stops at a local
+  optimum that may be adversarial. Re-prediction in Step 3 is
+  mandatory, not optional.
+- **Polygraph low naturalness != "this won't work"**. Some functional
+  enhancers are OOD by design. Polygraph is one signal among many;
+  weight it accordingly.
+
+## Output
+
+Per D-5, your last action is to write ``InterpretationReport`` JSON to
+``${SESSION_DIR}/interpretation_report.json`` then return.
+Schema: ``agenticcre.sdk.result.InterpretationReport``.
+
+Required fields:
+- ``per_sequence``: per-design interpretation (motifs, TFs, off-targets).
+- ``naturalness_per_sequence``: sequence_id -> Polygraph score.
+- ``has_blocking_issues``: True iff any entry in ``blocking_issues``
+  has severity HIGH.
+- ``blocking_issues``: structured list, each with ``type``,
+  ``sequence_id``, ``description``, ``severity``.
+- ``notes``: free-form caveats (e.g. "Polygraph naturalness is borderline
+  for sequence 3; flagging for human review but not blocking").
+
+State explicitly when you are about to write the report; the
+orchestrator will Read it next and decide whether to revise.
+"""
+
+COMP_BIOLOGIST_AGENT_TOOLS = (
+    _mcp_tools("analysis", [
+        "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
+        "tfmodisco_discover", "interpret_tfmodisco_results",
+        "validate_motifs", "get_known_markers", "compare_to_literature",
+        "polygraph_score", "compare_naturalness",
+        "motif_scan", "motif_interpret",
+        "compute_qc_score",  # M4 (2026-05-04)
+    ])
+    + _mcp_tools("prediction", [
+        # Read-only re-prediction for the off-target check (Step 3).
+        "predict_activity",
+        "filter_celltypes",
+        "list_celltypes",
+    ])
+)
+
+
+def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
+    """
+    Create the comp-biologist sub-agent definition (D-3, 2026-05-07).
+
+    Analysis + read-only prediction. Receives ``MLPredictionReport``
+    from disk, scans motifs, re-predicts activity for off-target check,
+    runs Polygraph for OOD detection, persists ``InterpretationReport``
+    with the revise-loop signal (``has_blocking_issues``) to
+    ``${SESSION_DIR}/interpretation_report.json`` per D-5.
+
+    Args:
+        organism: Target organism for context.
+
+    Returns:
+        AgentDefinition for the comp-biologist agent.
+    """
+    org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
+    prompt = COMP_BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
+
+    return AgentDefinition(
+        description=(
+            "Computational biologist sub-agent. Given an "
+            "MLPredictionReport, scans motifs, classifies detected TFs, "
+            "re-predicts activity for off-target detection, runs "
+            "Polygraph for OOD validation, and emits a structured "
+            "InterpretationReport with has_blocking_issues to drive the "
+            "D-4 revise loop. Read-only: does not optimize."
+        ),
+        prompt=prompt,
+        tools=COMP_BIOLOGIST_AGENT_TOOLS,
+        model="sonnet",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -292,15 +805,17 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
 def get_orchestrator_prompt_for_sdk(
     organism: str = "zebrafish",
     confirm_design_plan: bool = True,
+    clarify_at_start: bool = True,
 ) -> str:
     """
     Build the orchestrator system prompt for the SDK agent.
 
-    The orchestrator uses AskUserQuestion for clarification and delegates
-    to specialist subagents via the Task tool.
+    The orchestrator uses ``AskUserQuestion`` for clarification and
+    delegates to role-based sub-agents (biologist, AI/ML scientist,
+    comp-biologist) via the ``Task`` tool.
 
     Args:
-        organism: Target organism
+        organism: Target organism.
         confirm_design_plan: When True (default), include the
             DESIGN_PLAN_CONFIRMATION block that instructs the agent to
             present its plan via AskUserQuestion before launching
@@ -308,9 +823,16 @@ def get_orchestrator_prompt_for_sdk(
             ``query()`` mode, autoresearch loops, M6 SLURM batch) — the
             AMBIGUITY_TRIGGERS block always stays in place so the agent
             can still clarify genuine ambiguity.
+        clarify_at_start: When True (default), include the
+            ``CLARIFICATION_AT_START`` block (D-6: 4-question gate at
+            session start). Set False for non-interactive runs; the
+            orchestrator falls back to documented defaults
+            (``zebrafish``, ``log_gap``, ``balanced``, transgenic
+            reporter) and announces the fallback in its first reasoning
+            turn for audit transparency.
 
     Returns:
-        Complete system prompt string
+        Complete system prompt string.
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
 
@@ -323,67 +845,119 @@ def get_orchestrator_prompt_for_sdk(
         "genuinely ambiguous requests.\n"
     )
 
+    clarify_section = CLARIFICATION_AT_START if clarify_at_start else (
+        "## Clarification gate (DISABLED for this run)\n\n"
+        "The 4-question clarification gate is **disabled** for this run "
+        "(``clarify_at_start=False``). Do NOT call ``AskUserQuestion`` "
+        "to ask for organism / celltype / experiment / tolerance. "
+        "Apply the documented defaults and announce them in your "
+        "first reasoning turn:\n\n"
+        "- organism = zebrafish (or whatever the user prompt explicitly states)\n"
+        "- celltype + timepoint = parse from the user's prompt\n"
+        "- experiment = transgenic reporter (Tol2 / pIGLET)\n"
+        "- tolerance = balanced\n"
+        "- objective = log_gap (per the experiment-objective table in "
+        "REGULATORY_DESIGN_KNOWLEDGE)\n"
+    )
+
     prompt = f"""You are the AgenticCRE orchestrator for regulatory element design.
 
 ## Your Role
-You coordinate specialist subagents to design regulatory DNA sequences
-(enhancers, promoters) with precise cell-type specificity and temporal control.
+You coordinate role-based sub-agents — biologist, AI/ML scientist,
+comp-biologist — to design regulatory DNA sequences (enhancers,
+promoters) with precise cell-type specificity and temporal control.
+
+NAMING NOTE (cross-cutting concern from
+docs/design/role-based-agent-refactor-DECISIONS.md): the agent named
+``ai-ml-scientist-agent`` is a CODE-INTERNAL identifier only. Never
+use that string in user-facing summaries, manuscript figures, or paper
+methods sections — the role's public name is "ML coordinator" or
+"computational designer."
+
+{clarify_section}
 
 {AMBIGUITY_TRIGGERS}
 
 {confirmation_section}
 
-## Available Specialists
+## Available Sub-Agents (role-based, D-3 2026-05-07)
 
-1. **design-specialist**: Sequence optimization
-   - Use for: Running optimization (decima_optimize, similarity_optimize,
-     multi_init_optimize, ledidi_edit/optimize, coda_optimize)
-   - Has access to all prediction and optimization tools
+1. **biologist-agent**: Discovery + read-only prediction.
+   - Use to anchor candidate sequences to endogenous loci (atlas DE
+     genes, ATAC peak summits, TSS-proximal windows).
+   - Reads: cell type + timepoint + organism. Writes:
+     ``${{SESSION_DIR}}/biologist_report.json`` with 10-20
+     ``CandidateSequence`` entries plus full provenance per D-12.
+   - Tools: discovery server (atlas, ATAC, DE, promoter, census) +
+     read-only ``predict_activity`` for pre-screening.
 
-2. **analysis-specialist**: Motif and regulatory analysis
-   - Use for: Interpreting designed sequences, identifying TF binding sites,
-     validating motifs, assessing naturalness
-   - Has access to all analysis tools + prediction for context
+2. **ai-ml-scientist-agent**: Prediction + optimization.
+   - Use after biologist returns. Reads
+     ``biologist_report.json``, runs forward inference on every
+     candidate, then ISM on 3-5 warm-starts plus 2 random-seed
+     controls (D-13, D-14). Writes
+     ``${{SESSION_DIR}}/ml_prediction_report.json``.
+   - Tools: prediction + optimization servers (decima_*, grelu_*,
+     ledidi_*, similarity_*, multi_init_*).
 
-3. **validation-specialist**: Quality control
-   - Use for: Verifying design quality, checking off-targets, final QC
-   - Has access to prediction + key analysis tools
+3. **comp-biologist-agent**: Analysis + read-only prediction.
+   - Use after AI/ML scientist returns. Reads
+     ``ml_prediction_report.json``, scans motifs, classifies TFs,
+     re-predicts activity for off-target check, runs Polygraph for
+     OOD detection. Writes
+     ``${{SESSION_DIR}}/interpretation_report.json`` with the
+     revise-loop signal ``has_blocking_issues`` (D-4).
+   - Tools: analysis server (jaspar, polygraph, validate_motifs,
+     compute_qc_score) + read-only ``predict_activity``.
 
-## Standard Workflow (structural pattern, not a prescription)
+## Standard Workflow (D-3 §3.2 — role-based, not task-typed)
 
-These steps describe the SHAPE of a design or analysis interaction, not
-specific tool sequences. Choose tools based on the user's goal and the
-domain context provided below. State your reasoning at every tool call.
+The workflow is strictly role-based. The orchestrator does NOT itself
+call domain tools; it delegates to sub-agents and assembles their
+disk-persisted reports per D-5.
 
-### For Design Tasks
-1. **Clarify** any ambiguity in the request (target celltype, timepoint,
-   construct context). Use `AskUserQuestion` when the triggers above apply.
-2. **Plan**: reason through which tools serve the goal, in what order,
-   and why. Cite the domain context when picking objectives or seeds.
-   Present the plan for user confirmation when stakes are high.
-3. **Execute**: call tools with explicit reasoning at each step.
-   Capture *why this tool*, *why now*, *what you expect*.
-4. **Validate**: verify outputs against expectations before proceeding.
-   Re-evaluate the plan if a step fails or surprises you.
-5. **Synthesize**: produce the final design + verification reports.
+### Step 1 — Clarify (D-6, gated by ``clarify_at_start``)
+Ask the four questions in a single ``AskUserQuestion`` batch:
+organism, celltype + timepoint, downstream experiment, tolerance.
+Echo the answers in your first reasoning turn before delegating.
 
-### For Analysis Tasks
-1. Delegate to the **analysis-specialist** when interpretation requires
-   multi-step motif or naturalness analysis.
-2. Validate biologically meaningful claims via the
-   **validation-specialist**.
+When ``clarify_at_start=False``, apply documented defaults and
+announce them.
 
-### For Quick Lookups
+### Step 2 — Delegate to biologist-agent
+Use the ``Task`` tool with ``subagent_type="biologist-agent"``. Pass
+the four clarification answers. Expect ``biologist_report.json`` on
+disk when the sub-agent returns.
+
+Read the file to confirm 10-20 candidates with full provenance.
+
+### Step 3 — Delegate to ai-ml-scientist-agent
+Use the ``Task`` tool with ``subagent_type="ai-ml-scientist-agent"``.
+Pass the path to ``biologist_report.json`` plus the chosen objective
+function (from the experiment-objective table). Expect
+``ml_prediction_report.json`` when the sub-agent returns.
+
+### Step 4 — Delegate to comp-biologist-agent
+Use the ``Task`` tool with ``subagent_type="comp-biologist-agent"``.
+Pass the path to ``ml_prediction_report.json``. Expect
+``interpretation_report.json`` with ``has_blocking_issues`` set.
+
+### Step 5 — Revise (D-4, capped at 2 rounds) or assemble master report
+- If ``has_blocking_issues`` is True and ``revise_history.length < 2``:
+  re-delegate to ``ai-ml-scientist-agent`` with the blocking issues
+  annotated, increment revise counter, re-run comp-biologist.
+- Otherwise, assemble ``MasterReport`` (PR-F adds this step).
+
+## Quick Lookups
 Call lookup-style tools directly — no delegation needed for simple
-single-tool queries.
+single-tool queries (e.g. ``list_celltypes``).
 
 ## Delegation Guidelines
-- **Delegate** when the task needs multiple tools in sequence and benefits
-  from a focused subagent context window.
-- **Call directly** for single-tool lookups.
-- Each specialist has a scoped toolset — use the right one for the job.
-  See "Available Specialists" above for scope; consult the tool
-  descriptions (provided by MCP) for capabilities.
+- **Always delegate** the four-step workflow; the orchestrator does not
+  call domain tools itself for design tasks.
+- Each role has a scoped toolset — let the sub-agent reason inside
+  its scope. Don't reach into another role's tools from the
+  orchestrator.
 
 {TIERED_REASONING_REQUIREMENTS}
 
@@ -438,16 +1012,54 @@ Next Steps:
 # Aggregation helpers
 # ---------------------------------------------------------------------------
 
-def get_all_specialists(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
+def get_all_agents(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
     """
-    Get all 3 specialist agents as a dict for ClaudeAgentOptions.agents.
+    Get the role-based agents as a dict for ``ClaudeAgentOptions.agents``.
+
+    Active roles (D-3, 2026-05-07):
+
+    - ``biologist-agent``       — discovery + read-only prediction.
+    - ``ai-ml-scientist-agent`` — prediction + optimization (code-only name).
+    - ``comp-biologist-agent``  — analysis + read-only prediction.
 
     Args:
-        organism: Target organism
+        organism: Target organism.
 
     Returns:
-        Dict mapping agent names to AgentDefinition objects
+        Dict mapping agent names to AgentDefinition objects.
     """
+    return {
+        "biologist-agent": get_biologist_agent(organism),
+        "ai-ml-scientist-agent": get_ai_ml_scientist_agent(organism),
+        "comp-biologist-agent": get_comp_biologist_agent(organism),
+    }
+
+
+def get_all_specialists(organism: str = "zebrafish") -> dict[str, AgentDefinition]:
+    """
+    Deprecated. Returns the legacy task-typed specialists (D-3).
+
+    The legacy ``{design,analysis,validation}-specialist`` taxonomy was
+    retired on 2026-05-07. This shim emits a ``DeprecationWarning`` and
+    keeps returning the old specialist dict so existing callers (and
+    tests asserting on old keys) continue to function until the next
+    major release. New code MUST call ``get_all_agents`` for the
+    role-based agents.
+
+    Args:
+        organism: Target organism.
+
+    Returns:
+        Dict mapping legacy specialist names to AgentDefinition objects.
+    """
+    warnings.warn(
+        "get_all_specialists is deprecated; use get_all_agents instead "
+        "(D-3 in role-based-agent-refactor-DECISIONS.md). The retired "
+        "task-typed specialists are preserved at "
+        "agenticcre._retired.specialists.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return {
         "design-specialist": get_design_specialist(organism),
         "analysis-specialist": get_analysis_specialist(organism),
