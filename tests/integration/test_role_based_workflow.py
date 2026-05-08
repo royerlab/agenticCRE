@@ -348,3 +348,222 @@ class TestHappyPath:
 
         assert result.master_report is not None
         assert isinstance(result.master_report, MasterReport)
+
+
+# ---------------------------------------------------------------------------
+# Scenario 2 — One revise round
+# ---------------------------------------------------------------------------
+
+
+class TestOneRevise:
+    """Comp-biologist returned blocking issues in round 1; round 2 is
+    clean. Snapshot files (interpretation_report.round_1.json,
+    ml_prediction_report.round_1.json) on disk represent the first
+    pass; the *.json files at the top level are the post-revise
+    final reports."""
+
+    def test_revise_history_has_one_entry(self, tmp_path):
+        biologist = _make_biologist_report()
+        # The "round 1" interpretation had blocking issues.
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        ml_round_1 = _make_ml_report(objective="log_gap", n_ism=2)
+        # The final reports (post-revise) are clean.
+        ml_final = _make_ml_report(objective="log_gap", n_ism=3)
+        interp_final = _make_interp_report(has_blocking=False)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "one_revise",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+            ml_round_1=ml_round_1,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Design X")
+
+        assert master is not None
+        assert len(master.revise_history) == 1
+        entry = master.revise_history[0]
+        assert entry["round"] == 1
+        # trigger_issues comes from the round_1 snapshot's
+        # blocking_issues.
+        assert len(entry["trigger_issues"]) == 1
+        assert entry["trigger_issues"][0]["severity"] == "HIGH"
+        assert entry["trigger_issues"][0]["type"] == "off_target"
+
+    def test_snapshot_files_persist_on_disk(self, tmp_path):
+        """Confirm the test fixture itself materializes the snapshots."""
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        ml_round_1 = _make_ml_report()
+        ml_final = _make_ml_report()
+        interp_final = _make_interp_report(has_blocking=False)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "snap",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+            ml_round_1=ml_round_1,
+        )
+
+        assert (session_dir / "interpretation_report.round_1.json").exists()
+        assert (session_dir / "ml_prediction_report.round_1.json").exists()
+        # The final reports are at the top level.
+        assert (session_dir / "interpretation_report.json").exists()
+        assert (session_dir / "ml_prediction_report.json").exists()
+
+    def test_final_interpretation_clean_after_revise(self, tmp_path):
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        ml_final = _make_ml_report()
+        interp_final = _make_interp_report(has_blocking=False)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "clean_after",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Design")
+
+        # Final interpretation (the *.json without round_<N>) is clean.
+        assert master.interpretation.has_blocking_issues is False
+
+    def test_audit_json_has_revise_history(self, tmp_path):
+        """audit_json should mirror the structured revise_history."""
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        ml_final = _make_ml_report()
+        interp_final = _make_interp_report(has_blocking=False)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "audit",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Design")
+
+        assert "revise_history" in master.audit_json
+        assert len(master.audit_json["revise_history"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# Scenario 3 — Cap at 2 rounds (D-4)
+# ---------------------------------------------------------------------------
+
+
+class TestCapAtTwoRounds:
+    """Comp-biologist always returned blocking issues. Per D-4 the
+    revise loop caps at 2 rounds; the master report still assembles."""
+
+    def test_revise_history_has_exactly_two(self, tmp_path):
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        interp_round_2 = _make_interp_report(has_blocking=True)
+        ml_round_1 = _make_ml_report(n_ism=2)
+        ml_round_2 = _make_ml_report(n_ism=3)
+        # The "final" interpretation still has issues — we hit the
+        # cap and proceeded anyway.
+        ml_final = _make_ml_report(n_ism=3)
+        interp_final = _make_interp_report(has_blocking=True)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "cap",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+            ml_round_1=ml_round_1,
+            interp_round_2=interp_round_2,
+            ml_round_2=ml_round_2,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Hard target")
+
+        assert master is not None
+        assert len(master.revise_history) == 2
+        assert master.revise_history[0]["round"] == 1
+        assert master.revise_history[1]["round"] == 2
+
+    def test_master_report_still_assembles_with_persistent_issues(self, tmp_path):
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        interp_round_2 = _make_interp_report(has_blocking=True)
+        ml_final = _make_ml_report()
+        interp_final = _make_interp_report(has_blocking=True)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "persistent",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+            interp_round_2=interp_round_2,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Hard target")
+
+        assert master is not None
+        assert (session_dir / "master_report.json").exists()
+        # Final interp still flags issues — the cap doesn't auto-resolve
+        # them, it just stops the orchestrator from looping forever.
+        assert master.interpretation.has_blocking_issues is True
+
+    def test_summary_notes_persistent_issues(self, tmp_path):
+        """The fallback summary should surface that revise hit the cap."""
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        interp_round_2 = _make_interp_report(has_blocking=True)
+        ml_final = _make_ml_report()
+        interp_final = _make_interp_report(has_blocking=True)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "persistent_sum",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+            interp_round_2=interp_round_2,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Hard")
+
+        # The fallback recap mentions the revise count + BLOCKING.
+        assert "BLOCKING" in master.summary_markdown
+        assert "Revise rounds:" in master.summary_markdown
+        assert "2 (D-4 cap: 2)" in master.summary_markdown
+
+    def test_audit_json_has_two_revise_entries(self, tmp_path):
+        biologist = _make_biologist_report()
+        interp_round_1 = _make_interp_report(has_blocking=True)
+        interp_round_2 = _make_interp_report(has_blocking=True)
+        ml_final = _make_ml_report()
+        interp_final = _make_interp_report(has_blocking=True)
+
+        session_dir = _seed_session_dir(
+            tmp_path, "audit_cap",
+            biologist=biologist,
+            ml=ml_final,
+            interp=interp_final,
+            interp_round_1=interp_round_1,
+            interp_round_2=interp_round_2,
+        )
+        agent = _make_agent_pointing_at_session(session_dir)
+
+        master = agent._assemble_master_report(user_goal="Hard")
+
+        assert len(master.audit_json["revise_history"]) == 2
