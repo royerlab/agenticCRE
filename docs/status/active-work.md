@@ -7,6 +7,7 @@
 
 **Last updated:** 2026-05-07
 **Refactor doc:** `docs/design/role-based-agent-refactor-DECISIONS.md` (source of truth for the spec)
+**Curation review queue:** `docs/status/human-curation-review.md` (bias guards + motif-DB defaults)
 
 ---
 
@@ -16,11 +17,14 @@
 
 1. Read this file top-to-bottom.
 2. Read `docs/design/role-based-agent-refactor-DECISIONS.md` for the current spec.
-3. Read `CLAUDE.md` for institutional memory.
-4. Run `git log --oneline main -20` and `gh pr list --state open` to see what's landed and in flight.
-5. Pick a task from the "Available work" table below that has no owner.
-6. **Add your session to the "In flight" table** with the files you'll touch.
-7. Branch off the latest `main`.
+3. Read `docs/status/human-curation-review.md` if your PR touches any
+   curated-knowledge artifact (SKILL.md, prompts, `tf_roles.yaml`,
+   motif policy, domain-knowledge blocks).
+4. Read `CLAUDE.md` for institutional memory.
+5. Run `git log --oneline main -20` and `gh pr list --state open` to see what's landed and in flight.
+6. Pick a task from the "Available work" table below that has no owner.
+7. **Add your session to the "In flight" table** with the files you'll touch.
+8. Branch off the latest `main`.
 
 ### When ending a session (per PR)
 
