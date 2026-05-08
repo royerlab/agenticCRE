@@ -48,6 +48,9 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "tfmodisco_discover": "MEDIUM",
     "motif_validate": "MEDIUM",
     "polygraph_score": "MEDIUM",
+    # PR-E.2 (D-7): comp-biologist motif scanner + TF role classifier
+    "fimo_scan": "LOW",
+    "classify_tfs": "LOW",
     "atlas_compute_profiles": "MEDIUM",
     "de_analysis": "MEDIUM",
     "extract_promoters": "MEDIUM",
