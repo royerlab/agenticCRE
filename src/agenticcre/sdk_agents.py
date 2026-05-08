@@ -41,6 +41,7 @@ from agenticcre.sdk.prompts import (
     CLARIFICATION_AT_START,
     EXPERIMENT_OBJECTIVE_TABLE,
     DESIGN_PLAN_CONFIRMATION,
+    MASTER_REPORT_ASSEMBLY,  # PR-F (D-4 + D-5, 2026-05-07)
     REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
 )
 # PR-D (D-2 / D-3, 2026-05-08): SKILL.md-driven prompt augmentation.
@@ -340,12 +341,37 @@ Per D-5, your last action is to write ``MLPredictionReport`` JSON to
 ``${SESSION_DIR}/ml_prediction_report.json`` then return.
 Schema: ``agenticcre.sdk.result.MLPredictionReport``.
 
+### Snapshot rule for revise loops (PR-F, D-4)
+
+If ``${SESSION_DIR}/ml_prediction_report.json`` already exists when
+you are about to write yours, FIRST rename the existing file to
+``ml_prediction_report.round_1.json`` (or ``round_2.json`` if a
+``round_1.json`` already exists) using the Bash tool, e.g.::
+
+    mv ${SESSION_DIR}/ml_prediction_report.json \\
+       ${SESSION_DIR}/ml_prediction_report.round_<N>.json
+
+This preserves the audit trail across revise loops. The parent
+process scans for these snapshot files when it assembles the master
+report's ``revise_history``. Without the snapshot, the parent cannot
+distinguish revise round 1 from round 2 from "no revise at all."
+
+Then write your fresh report to ``ml_prediction_report.json``.
+
 State explicitly when you are about to write the report; the
 orchestrator will Read it next.
 """
 
 AI_ML_SCIENTIST_AGENT_TOOLS = (
-    _mcp_tools("prediction", [
+    [
+        # File I/O for the per-role report (D-5) and revise-loop
+        # snapshotting (PR-F): ``mv ml_prediction_report.json
+        # ml_prediction_report.round_<N>.json`` before overwriting.
+        "Read",
+        "Write",
+        "Bash",
+    ]
+    + _mcp_tools("prediction", [
         "predict_activity",
         "filter_celltypes",
         "list_celltypes",
@@ -536,12 +562,38 @@ Required fields:
 - ``notes``: free-form caveats (e.g. "Polygraph naturalness is borderline
   for sequence 3; flagging for human review but not blocking").
 
+### Snapshot rule for revise loops (PR-F, D-4)
+
+If ``${SESSION_DIR}/interpretation_report.json`` already exists when
+you are about to write yours, FIRST rename the existing file to
+``interpretation_report.round_1.json`` (or ``round_2.json`` if a
+``round_1.json`` already exists) using the Bash tool, e.g.::
+
+    mv ${SESSION_DIR}/interpretation_report.json \\
+       ${SESSION_DIR}/interpretation_report.round_<N>.json
+
+This preserves the audit trail across revise loops. The parent
+process uses these snapshot files to reconstruct
+``MasterReport.revise_history``. The snapshot of the previous
+report is what the parent reads to extract the
+``trigger_issues`` field for round N.
+
+Then write your fresh report to ``interpretation_report.json``.
+
 State explicitly when you are about to write the report; the
 orchestrator will Read it next and decide whether to revise.
 """
 
 COMP_BIOLOGIST_AGENT_TOOLS = (
-    _mcp_tools("analysis", [
+    [
+        # File I/O for the per-role report (D-5) and revise-loop
+        # snapshotting (PR-F): ``mv interpretation_report.json
+        # interpretation_report.round_<N>.json`` before overwriting.
+        "Read",
+        "Write",
+        "Bash",
+    ]
+    + _mcp_tools("analysis", [
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
@@ -991,10 +1043,18 @@ Pass the path to ``ml_prediction_report.json``. Expect
 ``interpretation_report.json`` with ``has_blocking_issues`` set.
 
 ### Step 5 — Revise (D-4, capped at 2 rounds) or assemble master report
-- If ``has_blocking_issues`` is True and ``revise_history.length < 2``:
+The detailed revise-loop + master-report assembly protocol lives in
+the ``MASTER_REPORT_ASSEMBLY`` block below. In short:
+- If ``has_blocking_issues`` is True and the revise counter is below 2,
   re-delegate to ``ai-ml-scientist-agent`` with the blocking issues
-  annotated, increment revise counter, re-run comp-biologist.
-- Otherwise, assemble ``MasterReport`` (PR-F adds this step).
+  annotated, then re-delegate to ``comp-biologist-agent``.
+- Otherwise (or after 2 revisions), read all three role-reports and
+  emit the user-facing ``summary_markdown`` as your final output. The
+  parent process persists ``master_report.json`` and
+  ``master_report.md`` to ``session_dir/`` from the same on-disk
+  artifacts.
+
+{MASTER_REPORT_ASSEMBLY}
 
 ## Quick Lookups
 Call lookup-style tools directly — no delegation needed for simple

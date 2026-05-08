@@ -48,7 +48,14 @@ from agenticcre.sdk_agents import get_all_specialists, get_orchestrator_prompt_f
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
-from agenticcre.sdk.result import DesignResult, ReasoningTrace
+from agenticcre.sdk.result import (
+    BiologistReport,
+    DesignResult,
+    InterpretationReport,
+    MasterReport,
+    MLPredictionReport,
+    ReasoningTrace,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -191,6 +198,14 @@ class AgenticCREAgent:
         # Stderr capture for debugging CLI issues
         self._stderr_lines: List[str] = []
 
+        # PR-F (D-4, D-5): role-based pipeline output. Populated by
+        # _assemble_master_report() during get_design_result() iff the
+        # session produced any of biologist_report.json /
+        # ml_prediction_report.json / interpretation_report.json on
+        # disk under session_dir. Stays None for legacy non-role-based
+        # runs (analysis-only, mock tests, etc.).
+        self._master_report: Optional[MasterReport] = None
+
         # Hooks
         if log_dir:
             self._hooks = FileLoggingHooks(
@@ -265,7 +280,11 @@ class AgenticCREAgent:
             await self._client.disconnect()
             self._client = None
 
-        # Finalize logging
+        # Finalize logging. We don't have the user's original goal at
+        # this layer (interactive mode passes it via start()), so the
+        # master report's user_goal will be empty. Callers that want
+        # a populated goal field should call get_design_result(goal)
+        # explicitly before exiting the context.
         result = self.get_design_result()
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.end_session(result)
@@ -378,8 +397,11 @@ class AgenticCREAgent:
                     if isinstance(block, TextBlock):
                         print(block.text[:200])
 
-        # Finalize
-        result = agent.get_design_result()
+        # Finalize — pass the user's goal so MasterReport.user_goal is
+        # populated. clarifications=None falls back to documented
+        # defaults inside _assemble_master_report (one-shot query()
+        # cannot capture AskUserQuestion answers).
+        result = agent.get_design_result(user_goal=goal)
         if isinstance(agent._hooks, FileLoggingHooks):
             agent._hooks.end_session(result)
 
@@ -713,6 +735,408 @@ class AgenticCREAgent:
             longest = max(matches, key=len)
             self._result.designed_sequence = longest
 
+    # -----------------------------------------------------------------
+    # PR-F (D-4, D-5): role-based pipeline — master report assembly
+    # -----------------------------------------------------------------
+
+    def _session_dir(self) -> Optional[Path]:
+        """Return session_dir from FileLoggingHooks, or None.
+
+        Helper used by the master-report assembly path. Mirrors the
+        ``${SESSION_DIR}`` env var the sub-agent prompts reference so
+        on-disk artifacts the agents wrote line up with what we read.
+        """
+        if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
+            return self._hooks.session_dir
+        return None
+
+    def _safe_load_json(self, path: Path) -> Optional[Dict[str, Any]]:
+        """Best-effort JSON loader returning None on any failure.
+
+        Failures are logged to stderr but never raised — graceful
+        degradation is required because role reports are written by
+        sub-agents we don't fully control.
+        """
+        try:
+            with open(path) as f:
+                return json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError, OSError) as e:
+            import sys
+            print(
+                f"[master-report] failed to load {path}: {e}",
+                file=sys.stderr,
+            )
+            return None
+
+    def _read_role_reports(
+        self,
+    ) -> tuple[
+        Optional[BiologistReport],
+        Optional[MLPredictionReport],
+        Optional[InterpretationReport],
+    ]:
+        """Read the three sub-agent reports from session_dir.
+
+        Returns ``(biologist, ml, interpretation)``, each Optional so
+        the master report can still assemble when a sub-agent didn't
+        run or failed to write its report. Schema-validation errors
+        are caught and surface as None (graceful degradation); the
+        ``audit_json`` flags missing reports.
+        """
+        session_dir = self._session_dir()
+        if session_dir is None:
+            return (None, None, None)
+
+        biologist: Optional[BiologistReport] = None
+        ml: Optional[MLPredictionReport] = None
+        interp: Optional[InterpretationReport] = None
+
+        bio_path = session_dir / "biologist_report.json"
+        if bio_path.exists():
+            data = self._safe_load_json(bio_path)
+            if data is not None:
+                try:
+                    biologist = BiologistReport.from_dict(data)
+                except (KeyError, TypeError, ValueError) as e:
+                    import sys
+                    print(
+                        f"[master-report] biologist_report.json failed "
+                        f"schema validation: {e}",
+                        file=sys.stderr,
+                    )
+
+        ml_path = session_dir / "ml_prediction_report.json"
+        if ml_path.exists():
+            data = self._safe_load_json(ml_path)
+            if data is not None:
+                try:
+                    ml = MLPredictionReport.from_dict(data)
+                except (KeyError, TypeError, ValueError) as e:
+                    import sys
+                    print(
+                        f"[master-report] ml_prediction_report.json "
+                        f"failed schema validation: {e}",
+                        file=sys.stderr,
+                    )
+
+        interp_path = session_dir / "interpretation_report.json"
+        if interp_path.exists():
+            data = self._safe_load_json(interp_path)
+            if data is not None:
+                try:
+                    interp = InterpretationReport.from_dict(data)
+                except (KeyError, TypeError, ValueError) as e:
+                    import sys
+                    print(
+                        f"[master-report] interpretation_report.json "
+                        f"failed schema validation: {e}",
+                        file=sys.stderr,
+                    )
+
+        return (biologist, ml, interp)
+
+    def _track_revise_round(
+        self,
+        round_num: int,
+        prior_interp: Optional[InterpretationReport],
+        new_ml: Optional[MLPredictionReport],
+    ) -> Dict[str, Any]:
+        """Build a single ``revise_history`` entry from snapshot data.
+
+        Per D-4, each revise round records the issues that triggered
+        the revision (read from the previous interpretation report
+        snapshot) plus a delta summary of what the ML scientist
+        changed.
+
+        Args:
+            round_num: 1-based round index (1 or 2 per D-4 cap).
+            prior_interp: The interpretation snapshot from BEFORE the
+                revise — provides ``trigger_issues``. May be None if
+                the snapshot is missing or malformed (graceful: the
+                entry is still emitted with an empty trigger list).
+            new_ml: The fresh ML prediction report after the revise.
+                Used to extract a short ``delta_summary`` (count of
+                designs, objective). May be None.
+
+        Returns:
+            Dict suitable for appending to ``MasterReport.revise_history``.
+        """
+        trigger_issues: List[Dict[str, Any]] = []
+        if prior_interp is not None:
+            trigger_issues = list(prior_interp.blocking_issues)
+
+        delta_parts: List[str] = []
+        if new_ml is not None:
+            delta_parts.append(
+                f"{len(new_ml.ism_designs)} ISM run(s)"
+            )
+            if new_ml.objective_function:
+                delta_parts.append(f"objective={new_ml.objective_function}")
+            if new_ml.candidate_predictions:
+                delta_parts.append(
+                    f"{len(new_ml.candidate_predictions)} candidate "
+                    "prediction(s)"
+                )
+        delta_summary = "; ".join(delta_parts) if delta_parts else (
+            "ML scientist did not produce a fresh report this round"
+        )
+
+        return {
+            "round": round_num,
+            "trigger_issues": trigger_issues,
+            "delta_summary": delta_summary,
+        }
+
+    def _reconstruct_revise_history(
+        self,
+        session_dir: Path,
+    ) -> List[Dict[str, Any]]:
+        """Reconstruct ``revise_history`` from on-disk snapshot files.
+
+        Sub-agents snapshot the previous report to ``round_<N>.json``
+        before overwriting on a revise (per the snapshot rule added
+        to AI_ML_SCIENTIST and COMP_BIOLOGIST prompts). This method
+        scans for those snapshots and rebuilds the history.
+
+        Two sources of truth combine to form each round entry:
+        - ``interpretation_report.round_<N>.json`` — issues that
+          triggered the revise (the Nth round was triggered by the
+          Nth snapshot).
+        - ``ml_prediction_report.round_<N>.json`` — what the ML
+          scientist had AT round N (we don't actually need this for
+          the entry, since ``delta_summary`` uses the current report).
+
+        Returns up to 2 entries per the D-4 cap.
+        """
+        history: List[Dict[str, Any]] = []
+        # Read the current ML report once for the delta_summary of the
+        # final round entry.
+        current_ml_path = session_dir / "ml_prediction_report.json"
+        current_ml: Optional[MLPredictionReport] = None
+        if current_ml_path.exists():
+            data = self._safe_load_json(current_ml_path)
+            if data is not None:
+                try:
+                    current_ml = MLPredictionReport.from_dict(data)
+                except (KeyError, TypeError, ValueError):
+                    current_ml = None
+
+        for round_num in (1, 2):
+            interp_snap_path = (
+                session_dir
+                / f"interpretation_report.round_{round_num}.json"
+            )
+            if not interp_snap_path.exists():
+                break  # No more rounds — D-4 caps at 2.
+            data = self._safe_load_json(interp_snap_path)
+            prior_interp: Optional[InterpretationReport] = None
+            if data is not None:
+                try:
+                    prior_interp = InterpretationReport.from_dict(data)
+                except (KeyError, TypeError, ValueError):
+                    prior_interp = None
+            history.append(
+                self._track_revise_round(round_num, prior_interp, current_ml)
+            )
+        return history
+
+    def _compose_summary_markdown(
+        self,
+        user_goal: str,
+        biologist: Optional[BiologistReport],
+        ml: Optional[MLPredictionReport],
+        interp: Optional[InterpretationReport],
+        revise_history: List[Dict[str, Any]],
+    ) -> str:
+        """Compose a fallback markdown summary when the orchestrator
+        didn't emit one (e.g. legacy run, mock tests).
+
+        For real role-based runs the orchestrator's final assistant
+        text *is* the summary — captured by ``_process_message`` into
+        ``self._final_text`` and used directly. This helper is the
+        deterministic fallback when no orchestrator text is available.
+        """
+        lines: List[str] = ["# AgenticCRE design — master report", ""]
+        lines.append(f"**User goal:** {user_goal or '(unspecified)'}")
+        lines.append("")
+
+        if biologist is not None:
+            lines.append(
+                f"**Biologist:** proposed {len(biologist.candidates)} "
+                f"endogenous candidate(s) for "
+                f"{biologist.celltype} @ {biologist.timepoint} "
+                f"({biologist.organism}). "
+                f"ATAC available: {biologist.atac_available}."
+            )
+        else:
+            lines.append("**Biologist:** report missing.")
+        lines.append("")
+
+        if ml is not None:
+            lines.append(
+                f"**AI/ML scientist:** ran {len(ml.ism_designs)} "
+                f"ISM design(s) with objective `{ml.objective_function}` "
+                f"using model `{ml.model_used}`. "
+                f"{len(ml.candidate_predictions)} candidate "
+                "prediction(s)."
+            )
+        else:
+            lines.append("**AI/ML scientist:** report missing.")
+        lines.append("")
+
+        if interp is not None:
+            n_blocking = len(interp.blocking_issues)
+            status = (
+                "BLOCKING ISSUES" if interp.has_blocking_issues
+                else "no blocking issues"
+            )
+            lines.append(
+                f"**Comp-biologist:** interpreted "
+                f"{len(interp.per_sequence)} sequence(s); "
+                f"{status} ({n_blocking} issue(s) noted in total)."
+            )
+            if interp.notes:
+                lines.append("")
+                lines.append(f"> {interp.notes}")
+        else:
+            lines.append("**Comp-biologist:** report missing.")
+        lines.append("")
+
+        lines.append(f"**Revise rounds:** {len(revise_history)} (D-4 cap: 2).")
+        if revise_history:
+            for entry in revise_history:
+                lines.append(
+                    f"- Round {entry['round']}: "
+                    f"{len(entry.get('trigger_issues', []))} "
+                    f"trigger issue(s); {entry.get('delta_summary', '')}"
+                )
+        return "\n".join(lines)
+
+    def _default_clarifications(self) -> Dict[str, str]:
+        """Documented defaults when ``clarify_at_start=False``.
+
+        Mirrors the fallback table in CLARIFICATION_AT_START so the
+        master report's ``clarifications`` field is populated even
+        when the orchestrator didn't go through the 4-question gate.
+        """
+        return {
+            "organism": self.organism,
+            "experiment": "transgenic_reporter",
+            "specificity_tolerance": "balanced",
+            "objective": "log_gap",
+        }
+
+    def _assemble_master_report(
+        self,
+        user_goal: str,
+        clarifications: Optional[Dict[str, str]] = None,
+    ) -> Optional[MasterReport]:
+        """Read sub-reports, populate MasterReport, persist to disk.
+
+        Per D-4 + D-5, this is the orchestrator's terminal step
+        executed by the parent process. Walks ``session_dir`` for
+        per-role reports (and revise-round snapshots) and composes
+        the structured ``MasterReport``. Persists to
+        ``session_dir/master_report.json`` and
+        ``session_dir/master_report.md``.
+
+        Returns the assembled MasterReport, or None when no role
+        reports were produced (legacy non-role-based run — mock
+        tests, analysis-only sessions). Callers should treat None
+        as "no master report this run."
+
+        Args:
+            user_goal: The original user prompt.
+            clarifications: Captured clarification answers.
+                Defaults to ``_default_clarifications()`` when None
+                (one-shot ``query()`` mode where AskUserQuestion
+                returns empty).
+        """
+        session_dir = self._session_dir()
+        if session_dir is None:
+            # No persistent log_dir → no role reports → nothing to
+            # assemble. This is the legacy non-role-based path.
+            return None
+
+        biologist, ml, interp = self._read_role_reports()
+        if biologist is None and ml is None and interp is None:
+            # Session ran but no role agents wrote anything. Treat
+            # as a legacy run (analysis-only, mock test) and skip
+            # master report assembly entirely.
+            return None
+
+        revise_history = self._reconstruct_revise_history(session_dir)
+
+        # Caller-supplied clarifications win; fall back to documented
+        # defaults so the master report always has a populated
+        # clarifications dict (audit transparency).
+        clar = (
+            dict(clarifications)
+            if clarifications is not None
+            else self._default_clarifications()
+        )
+
+        # Prefer the orchestrator's final text as the user-facing
+        # summary. Fall back to a deterministic recap when it didn't
+        # emit one (mock tests, errored sessions).
+        summary_md = self._final_text.strip() if self._final_text else ""
+        if not summary_md:
+            summary_md = self._compose_summary_markdown(
+                user_goal, biologist, ml, interp, revise_history
+            )
+
+        audit_json: Dict[str, Any] = {
+            "biologist": biologist.to_dict() if biologist else None,
+            "ml": ml.to_dict() if ml else None,
+            "interpretation": interp.to_dict() if interp else None,
+            "revise_history": list(revise_history),
+            "missing_reports": [
+                name for name, present in [
+                    ("biologist", biologist is not None),
+                    ("ml", ml is not None),
+                    ("interpretation", interp is not None),
+                ] if not present
+            ],
+        }
+
+        master = MasterReport(
+            user_goal=user_goal,
+            clarifications=clar,
+            biologist=biologist,
+            ml=ml,
+            interpretation=interp,
+            revise_history=revise_history,
+            summary_markdown=summary_md,
+            audit_json=audit_json,
+        )
+
+        # Persist alongside per-role reports.
+        try:
+            (session_dir / "master_report.json").write_text(
+                master.to_json()
+            )
+            (session_dir / "master_report.md").write_text(summary_md)
+        except OSError as e:
+            import sys
+            print(
+                f"[master-report] failed to persist master report: {e}",
+                file=sys.stderr,
+            )
+
+        self._master_report = master
+        return master
+
+    def get_master_report(self) -> Optional[MasterReport]:
+        """Return the assembled MasterReport for this session.
+
+        Returns None when the session didn't run through the
+        role-based pipeline (legacy path). For role-based runs,
+        ``get_design_result()`` populates this via
+        ``_assemble_master_report()``; calling this method before
+        ``get_design_result()`` may also return None.
+        """
+        return self._master_report
+
     def get_reasoning_trace(self) -> ReasoningTrace:
         """Get the structured reasoning trace from hooks.
 
@@ -732,7 +1156,11 @@ class AgenticCREAgent:
                 )
         return self._hooks.get_trace()
 
-    def get_design_result(self) -> DesignResult:
+    def get_design_result(
+        self,
+        user_goal: str = "",
+        clarifications: Optional[Dict[str, str]] = None,
+    ) -> DesignResult:
         """
         Assemble and return the final DesignResult.
 
@@ -740,6 +1168,17 @@ class AgenticCREAgent:
         - Tool call results (sequences, scores)
         - Agent text output (if no tool-extracted sequence)
         - Reasoning trace from hooks
+        - PR-F: master report assembled from on-disk per-role reports
+          (no-op when no role reports were produced — legacy path).
+
+        Args:
+            user_goal: The original user goal. Used to populate
+                ``MasterReport.user_goal``. May be empty for legacy
+                callers — master report assembly still works (the
+                user_goal field will simply be empty).
+            clarifications: Captured 4-question clarification answers
+                (D-6). When None and the role-based pipeline produced
+                reports, falls back to ``_default_clarifications()``.
         """
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
@@ -749,6 +1188,14 @@ class AgenticCREAgent:
 
         # Attach reasoning trace
         self._result.reasoning = self.get_reasoning_trace()
+
+        # PR-F (D-4, D-5): assemble master report from on-disk per-role
+        # reports. Returns None when the session didn't produce any
+        # role reports (legacy path) — DesignResult.master_report
+        # stays None in that case.
+        master = self._assemble_master_report(user_goal, clarifications)
+        if master is not None:
+            self._result.master_report = master
 
         # Set status if still pending
         if self._result.status == "pending":
