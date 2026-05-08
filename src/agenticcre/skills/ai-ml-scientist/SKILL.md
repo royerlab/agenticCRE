@@ -4,7 +4,7 @@ loaded_when: "ai-ml-scientist-agent is delegated prediction + optimization (forw
 status: scaffold-pending-curation
 spec_anchors:
   - DECISIONS.md D-1 (model-agnostic dispatchers — predict_activity / optimize_sequence)
-  - DECISIONS.md D-13 (ISM mix: 3-5 candidate warm-starts + 2 random-seed controls)
+  - DECISIONS.md D-13 revised 2026-05-07 (forward-pass on candidates + 1–3 separate random-seed ISM runs; no warm-start coupling)
   - DECISIONS.md D-14 (random seeds belong here, NOT to the biologist)
   - human-curation-review.md §4.2
 curation_source: docs/design/skill-drafts/ai-ml-scientist.md (PR #121, awaiting PI curation)
@@ -26,9 +26,15 @@ curation_source: docs/design/skill-drafts/ai-ml-scientist.md (PR #121, awaiting 
 
 The AI/ML scientist sub-agent is a machine-learning practitioner with
 no biology expertise. Sequences are inputs to a predictor; optimization
-is search in DNA space. Receives a ``BiologistReport`` from disk, runs
-forward inference on every candidate, and runs ISM on a small mix of
-warm-starts and random-seed controls.
+is search in DNA space. Receives a ``BiologistReport`` from disk and
+produces **two orthogonal evidence streams** for the comp-biologist:
+
+1. Forward-pass predictions on every candidate (report only).
+2. 1–3 separate random-seed ISM runs (no biological anchor).
+
+These are NOT coupled — biologist's candidates are evaluated, not
+optimized. ISM is independent design-space exploration. (Revised D-13,
+2026-05-07.)
 
 <!-- TODO: PI to curate this section. -->
 
@@ -49,8 +55,9 @@ The four canonical questions for this role:
   (decision tree lives in ``model-selection/SKILL.md``)
 - Q2 — objective: which loss matches the downstream experiment?
   (table in ``REGULATORY_DESIGN_KNOWLEDGE``; default ``log_gap``)
-- Q3 — seed mix: 3-5 candidate warm-starts + 2 random-seed controls
-  (D-13). Random controls are required even when warm-starts look great.
+- Q3 — number of ISM runs: 1, 2, or 3 random-seed runs (revised D-13).
+  Default 3 unless the user requested faster. NO warm-starts from
+  biologist's candidates — those are evaluated via forward-pass only.
 - Q4 — termination: what counts as "good enough" to hand to the
   comp-biologist? (log_gap threshold + off-target ratio + iteration cap)
 
@@ -78,9 +85,11 @@ Curated facts the agent should know without re-deriving them:
 - Pre-filtering biologist candidates by ML criteria. The biologist's
   job is to anchor; the AI/ML scientist evaluates. If the biologist
   proposed a candidate, run forward inference at minimum.
-- Skipping random-seed controls because warm-starts look strong. The
-  comp-biologist needs the random-control signal to grade whether the
-  warm-start basin matters. Per D-13: 2 controls minimum, always.
+- Warm-starting ISM from biologist candidates. Per revised D-13
+  (2026-05-07), ISM is a *separate* evidence stream from candidate
+  evaluation — random-seed only. Coupling them would re-introduce the
+  bias toward endogenous basins that the V9 AutoDesign result argued
+  against (random seed_008 beat endogenous en2a for MHB).
 - Treating ISM trajectory CSV as the final score. Re-prediction on the
   optimized sequence is the comp-biologist's Step 3 — but the AI/ML
   scientist should still report ``final_score`` as the post-ISM
@@ -96,8 +105,9 @@ Curated facts the agent should know without re-deriving them:
 
 A trace through "MHB-at-16hpf with 12 biologist candidates" — model
 selection (decima), objective selection (log_gap, ε=0.01), forward
-inference on all 12, ISM on top 5 + 2 random controls, ranking and
-report assembly.
+inference on all 12 candidates (report-only), 3 separate random-seed
+ISM runs (independent of candidates), report assembly with both
+streams handed to the comp-biologist.
 
 <!-- TODO: PI to curate this section. -->
 
@@ -124,8 +134,8 @@ Required fields:
 - ``objective_function`` — "log_gap" / "simple" / "min_gap" / etc.
 - ``candidate_predictions`` — per-candidate forward inference results
   (target_mean, background_mean, log_gap, top-5 off-targets)
-- ``ism_designs`` — per-design ISM results with ``seed_source``
-  ("candidate_warm_start" or "random_control") and
+- ``ism_designs`` — 1–3 random-seed ISM runs (per revised D-13). Each
+  entry has ``seed_source="random_seed"`` (v1 default) and
   ``trajectory_csv`` pointing at the on-disk CSV.
 
 <!-- TODO: PI to curate this section if expansion is needed. -->
