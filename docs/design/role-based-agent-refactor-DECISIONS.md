@@ -23,6 +23,43 @@ doc disagrees with either, this doc wins.
 | D-6 | Implementation start order | **Spike first (PR-A), then PR-B schemas** | 0.5-day investigation gates everything; if hooks don't propagate across `Task`, Phase 1 design changes substantially. |
 | D-7 | `classify_tfs` TF roles YAML scope | **Top-150 across zebrafish + human + mouse** | Cross-organism coverage at moderate maintenance cost. ~2-3h initial curation. |
 
+### Biologist sub-agent spec (clarifications 2026-05-07)
+
+Refines D-2 with concrete biologist-agent behavior; locked in this
+session's interview. See `docs/design/skill-drafts/biologist.md` for the
+full draft.
+
+| # | Question | Decision |
+|---|---|---|
+| D-8 | Number of biologist candidates | **10–20** (was 5–10 in original handoff) |
+| D-9 | Candidate sequence length when ATAC available | **Center on peak summit ± 500 bp = 1000 bp window** (matches endogenous-fallback length for downstream comparability) |
+| D-10 | Candidate sequence length without ATAC | **1000 bp upstream of TSS** (was 200 bp in original handoff — 200 bp is the ISM *output*, not the candidate input) |
+| D-11 | Biologist `predict_activity` pre-screening | **Removed.** Activity prediction is the ML scientist's exclusive domain. Biologist's role is biological selection, not predicted-activity ranking. |
+| D-12 | Biologist ranking signal | **Composite: 0.5 DE rank + 0.3 literature support + 0.2 ATAC strength.** Stored per-candidate in `BiologistReport.candidates[].provenance` so reviewers can audit and Comp Bio can re-rank. |
+| D-13 | ML scientist's ISM seed selection | **Top 3–5 by predicted target activity + 2 random seeds as controls.** Bounded compute; the random-seed controls let downstream analysis test "endogenous warm-start vs random" (per AutoDesign V9 finding). |
+| D-14 | Random-seed candidates in biologist output | **None.** Random seeds are exclusively the ML scientist's responsibility. Biologist output is endogenous-anchored only — clean role split, clean audit trail. |
+| D-15 | SKILL.md curation flag | **Every PR introducing or modifying a SKILL.md must label `[SKILL.md REVIEW REQUESTED]` and list each file in a checklist in the PR body** so the PI can review reasoning traces carefully before merge. |
+
+#### Simplified communication chain (2026-05-07)
+
+The original handoff imagined biologist → predict-activity pre-screen →
+ML scientist. The simplified chain is:
+
+```
+Biologist (10-20 endogenous-anchored candidates with composite ranking)
+     ↓
+ML scientist (forward inference on all candidates;
+              ISM on top 3-5 + 2 random-seed controls)
+     ↓
+Comp biologist (motif scan, TF cross-check, off-target flag)
+     ↓
+Orchestrator (master report; revise loop if blocking issues)
+```
+
+No `predict_activity` calls from the biologist. No sub-agent skips
+predictions. Each role does exactly one job and hands off via
+disk-persisted JSON reports.
+
 ---
 
 ## 2. Implementation plan (revised PR ordering)
