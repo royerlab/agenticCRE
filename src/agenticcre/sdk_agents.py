@@ -41,6 +41,7 @@ from agenticcre.sdk.prompts import (
     CLARIFICATION_AT_START,
     EXPERIMENT_OBJECTIVE_TABLE,
     DESIGN_PLAN_CONFIRMATION,
+    MASTER_REPORT_ASSEMBLY,  # PR-F (D-4 + D-5, 2026-05-07)
     REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
 )
 # PR-D (D-2 / D-3, 2026-05-08): SKILL.md-driven prompt augmentation.
@@ -991,10 +992,18 @@ Pass the path to ``ml_prediction_report.json``. Expect
 ``interpretation_report.json`` with ``has_blocking_issues`` set.
 
 ### Step 5 — Revise (D-4, capped at 2 rounds) or assemble master report
-- If ``has_blocking_issues`` is True and ``revise_history.length < 2``:
+The detailed revise-loop + master-report assembly protocol lives in
+the ``MASTER_REPORT_ASSEMBLY`` block below. In short:
+- If ``has_blocking_issues`` is True and the revise counter is below 2,
   re-delegate to ``ai-ml-scientist-agent`` with the blocking issues
-  annotated, increment revise counter, re-run comp-biologist.
-- Otherwise, assemble ``MasterReport`` (PR-F adds this step).
+  annotated, then re-delegate to ``comp-biologist-agent``.
+- Otherwise (or after 2 revisions), read all three role-reports and
+  emit the user-facing ``summary_markdown`` as your final output. The
+  parent process persists ``master_report.json`` and
+  ``master_report.md`` to ``session_dir/`` from the same on-disk
+  artifacts.
+
+{MASTER_REPORT_ASSEMBLY}
 
 ## Quick Lookups
 Call lookup-style tools directly — no delegation needed for simple
