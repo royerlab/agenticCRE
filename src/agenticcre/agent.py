@@ -224,22 +224,56 @@ class AgenticCREAgent:
 
     def _build_options(self, goal: str = "") -> ClaudeAgentOptions:
         """Build ClaudeAgentOptions with MCP servers, agents, and hooks."""
-        # Initialize hooks session
+        # Initialize hooks session — this resolves session_dir on disk.
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.start_session(self._session_id, goal, self.model)
         else:
             self._hooks._trace.goal = goal
 
+        # Resolve the session directory path so we can interpolate
+        # ${SESSION_DIR} in role agent prompts (M6.3 surfaced that
+        # leaving it as a literal placeholder caused role agents to
+        # write their reports to cwd / the worktree root instead of
+        # session_dir, which broke master-report assembly).
+        from pathlib import Path
+        session_dir: Optional[Path] = None
+        if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
+            session_dir = Path(self._hooks.session_dir)
+
         # Build env dict: clear CLAUDECODE to allow SDK to spawn CLI
-        # (inherited from parent Claude Code sessions via srun/ssh)
+        # (inherited from parent Claude Code sessions via srun/ssh).
+        # Set SESSION_DIR for any Bash tool calls that prefer shell
+        # expansion (belt-and-suspenders alongside prompt interpolation
+        # below).
         env = {"CLAUDECODE": ""}
+        if session_dir is not None:
+            env["SESSION_DIR"] = str(session_dir)
+
+        # Build the orchestrator prompt + role agent definitions, then
+        # substitute ${SESSION_DIR} placeholders with the concrete path.
+        # This is required because Write / Read tools take literal path
+        # strings — they do NOT shell-expand env vars. Without this
+        # interpolation, role agents fall back to writing to cwd.
+        orchestrator_prompt = get_orchestrator_prompt_for_sdk(
+            self.organism,
+            confirm_design_plan=self.confirm_design_plan,
+            clarify_at_start=self.clarify_at_start,
+        )
+        role_agents = get_all_agents(self.organism)
+        if session_dir is not None:
+            session_dir_str = str(session_dir)
+            orchestrator_prompt = orchestrator_prompt.replace(
+                "${SESSION_DIR}", session_dir_str
+            )
+            for agent_name, agent_def in role_agents.items():
+                # AgentDefinition is frozen-style; mutate via field
+                # assignment (it's a stdlib dataclass, mutable).
+                agent_def.prompt = agent_def.prompt.replace(
+                    "${SESSION_DIR}", session_dir_str
+                )
 
         options = ClaudeAgentOptions(
-            system_prompt=get_orchestrator_prompt_for_sdk(
-                self.organism,
-                confirm_design_plan=self.confirm_design_plan,
-                clarify_at_start=self.clarify_at_start,
-            ),
+            system_prompt=orchestrator_prompt,
             model=self.model,
             mcp_servers=get_stdio_mcp_configs(),
             # PR-C / D-3 / 2026-05-09: bind the role-based agents
@@ -248,13 +282,10 @@ class AgenticCREAgent:
             # get_all_specialists() (legacy compat shim that returns
             # the retired design/analysis/validation specialists with
             # a DeprecationWarning) — that meant the orchestrator only
-            # saw the legacy agents at runtime, even though the prompt
-            # described the role-based ones. M6.3 (job 32571043)
-            # surfaced this: the orchestrator reasoned "role-based
-            # agents not implemented yet" and improvised. Fix: call
-            # get_all_agents() so the SDK's Task tool can dispatch to
-            # the role-based AgentDefinitions.
-            agents=get_all_agents(self.organism),
+            # saw the legacy agents at runtime. Fix: get_all_agents()
+            # so the SDK's Task tool can dispatch to the role-based
+            # AgentDefinitions.
+            agents=role_agents,
             hooks=self._hooks.as_sdk_hooks(),
             allowed_tools=[
                 # Built-in tools for orchestration
