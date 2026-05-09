@@ -44,7 +44,7 @@ from claude_agent_sdk import (
     query,
 )
 
-from agenticcre.sdk_agents import get_all_specialists, get_orchestrator_prompt_for_sdk
+from agenticcre.sdk_agents import get_all_agents, get_orchestrator_prompt_for_sdk
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
@@ -242,7 +242,19 @@ class AgenticCREAgent:
             ),
             model=self.model,
             mcp_servers=get_stdio_mcp_configs(),
-            agents=get_all_specialists(self.organism),
+            # PR-C / D-3 / 2026-05-09: bind the role-based agents
+            # (biologist / ai-ml-scientist / comp-biologist) into
+            # ClaudeAgentOptions. Previously this called
+            # get_all_specialists() (legacy compat shim that returns
+            # the retired design/analysis/validation specialists with
+            # a DeprecationWarning) — that meant the orchestrator only
+            # saw the legacy agents at runtime, even though the prompt
+            # described the role-based ones. M6.3 (job 32571043)
+            # surfaced this: the orchestrator reasoned "role-based
+            # agents not implemented yet" and improvised. Fix: call
+            # get_all_agents() so the SDK's Task tool can dispatch to
+            # the role-based AgentDefinitions.
+            agents=get_all_agents(self.organism),
             hooks=self._hooks.as_sdk_hooks(),
             allowed_tools=[
                 # Built-in tools for orchestration

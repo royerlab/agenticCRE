@@ -177,7 +177,17 @@ orchestrator's last task is to ``Read`` the file you wrote.
 """
 
 BIOLOGIST_AGENT_TOOLS = (
-    _mcp_tools("discovery", [
+    [
+        # File I/O for the per-role report (D-5) and the revise-loop
+        # snapshot pattern. Without these the biologist can't persist
+        # biologist_report.json to ${SESSION_DIR} (M6.3 surfaced this:
+        # the agent fell back to bash/read_file/write_file built-ins
+        # which weren't registered, so all 7 fallback calls failed).
+        "Read",
+        "Write",
+        "Bash",
+    ]
+    + _mcp_tools("discovery", [
         "atlas_search", "atlas_info",
         "atlas_check_local", "atlas_download",
         "list_available_species",
