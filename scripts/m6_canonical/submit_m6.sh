@@ -75,6 +75,12 @@ export AGENTICCRE_REPO_ROOT="${REPO_ROOT}"
 export AGENTICCRE_EXECUTION_MODE=direct  # we're already on a GPU node
 export AGENTICCRE_SLURM_OUTPUT_DIR="${RUN_DIR}"
 
+# CisBP PWMs for the comp-biologist's fimo_scan (revised §3.1, 2026-05-08).
+# Default for zebrafish; CellOracle ships the .pfm + .motif2factors.txt
+# pair on this HPC. Override via M6_CISBP_DIR if needed; otherwise the
+# tool will error helpfully when motif_db="cisbp" is requested.
+export AGENTICCRE_CISBP_PWM_DIR="${M6_CISBP_DIR:-/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data}"
+
 # Sanity checks
 echo
 echo "--- environment sanity ---"
@@ -89,8 +95,21 @@ if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
     exit 2
 fi
 
-# Default prompt (override via $M6_PROMPT)
-M6_PROMPT="${M6_PROMPT:-Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp. Use whichever objective and seed strategy you judge most appropriate, citing the domain context for your reasoning. After optimization, validate with motif scanning + Polygraph OOD + the QC framework, then call report_subagent and verification_subagent on the session directory.}"
+# M6_ISM_ROUNDS controls how many ISM iterations the AI/ML scientist
+# sub-agent runs per random-seed ISM job. Default 1 for smoke-test runs
+# (full M6.3-paper-grade should be 100). 0 = skip ISM entirely; the
+# agent runs forward-pass-only on biologist candidates and reports.
+M6_ISM_ROUNDS="${M6_ISM_ROUNDS:-1}"
+
+# Default prompt (override via $M6_PROMPT). Bakes in the ISM round
+# budget so the AI/ML scientist's prompt-driven workflow respects it.
+if [ "${M6_ISM_ROUNDS}" = "0" ]; then
+    _ISM_BUDGET_NOTE="Skip ISM entirely for this run (smoke test). Run forward-pass on the biologist's candidates only and hand to the comp-biologist with ism_designs=[]."
+else
+    _ISM_BUDGET_NOTE="Time budget: limit each ISM run to ${M6_ISM_ROUNDS} iteration(s) (max_iterations=${M6_ISM_ROUNDS}). This is an infrastructure smoke test, not a publication-grade run. Run 1 random-seed ISM only (not 1-3) to keep wall-time short."
+fi
+
+M6_PROMPT="${M6_PROMPT:-Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp output. ${_ISM_BUDGET_NOTE} Walk through the full role-based workflow: biologist proposes endogenous candidates with composite ranking, AI/ML scientist runs forward-pass on every candidate and the bounded ISM run, comp-biologist interprets motifs (default CisBP for zebrafish per revised §3.1) and emits has_blocking_issues, then assemble the master report. Log reasoning at every tool call.}"
 M6_MAX_TURNS="${M6_MAX_TURNS:-40}"
 M6_MODEL="${M6_MODEL:-claude-sonnet-4-5}"
 # M6_CONFIRM=0 suppresses the DESIGN_PLAN_CONFIRMATION gate. Required in
@@ -120,11 +139,14 @@ cd "${REPO_ROOT}"
 
 echo
 echo "--- launching agent ---"
-echo "Prompt      : ${M6_PROMPT:0:140}..."
-echo "Max turns   : ${M6_MAX_TURNS}"
-echo "Model       : ${M6_MODEL}"
-echo "Confirm gate: ${M6_CONFIRM} ${NO_CONFIRM_FLAG:+(suppressed)}"
-echo "Clarify gate: ${M6_CLARIFY} ${NO_CLARIFY_FLAG:+(suppressed)}"
+echo "Prompt        : ${M6_PROMPT:0:160}..."
+echo "Max turns     : ${M6_MAX_TURNS}"
+echo "Model         : ${M6_MODEL}"
+echo "ISM rounds    : ${M6_ISM_ROUNDS} (smoke test; full=100)"
+echo "Confirm gate  : ${M6_CONFIRM} ${NO_CONFIRM_FLAG:+(suppressed)}"
+echo "Clarify gate  : ${M6_CLARIFY} ${NO_CLARIFY_FLAG:+(suppressed)}"
+echo "CisBP PWM dir : ${AGENTICCRE_CISBP_PWM_DIR}"
+echo "Run dir       : ${RUN_DIR}"
 echo
 
 python -m scripts.m6_canonical.run_canonical_demo \
