@@ -241,12 +241,23 @@ class ReasoningCaptureHooks:
         """SDK hook: called when a subagent Task completes.
 
         SubagentStopHookInput fields: agent_id, agent_type, agent_transcript_path.
+
+        The ``agent_transcript_path`` is captured so we can parse the
+        sub-agent's full conversation later (in
+        ``finalize_subagent_observation_logs``) and produce per-role
+        observation logs + back-fill the main observation_log's empty
+        reasoning fields. Sub-agent text/thinking blocks don't reach
+        the parent's hooks, so the transcript file is the only way to
+        recover their reasoning.
         """
         agent_id = input_data.get("agent_id", tool_use_id or "")
+        agent_transcript_path = input_data.get("agent_transcript_path")
         delegations = self._trace.metadata.get("delegations", [])
         for d in delegations:
             if d.get("agent_id") == agent_id and "completed_at" not in d:
                 d["completed_at"] = datetime.now().isoformat()
+                if agent_transcript_path:
+                    d["agent_transcript_path"] = agent_transcript_path
                 break
         return {}
 
@@ -509,6 +520,112 @@ class FileLoggingHooks:
                             "has_output": call.get("tool_output") is not None,
                         }
                         f.write(json.dumps(record, default=str) + "\n")
+
+        # Sub-agent reasoning capture: parse each delegation's transcript
+        # file (captured by on_subagent_stop) and write per-role
+        # observation_log files + back-fill empty reasoning fields in
+        # the main observation_log. See sdk/subagent_transcript.py for
+        # the parser. Best-effort — failures are logged but not raised.
+        self.finalize_subagent_observation_logs()
+
+    def finalize_subagent_observation_logs(self) -> Dict[str, Any]:
+        """Parse all sub-agent transcripts captured during this session,
+        emit per-role ``{role}_observation_log.jsonl`` files in
+        ``session_dir``, and back-fill empty ``reasoning`` fields in
+        the main ``observation_log.jsonl``.
+
+        Called automatically from ``end_session`` after the session's
+        live logs are flushed. Safe to call multiple times — file writes
+        are idempotent (the per-role logs are overwritten).
+
+        Returns:
+            Summary dict::
+
+                {
+                    "subagent_logs_written": [str, ...],   # paths
+                    "n_main_log_records_backfilled": int,
+                    "errors": [str, ...],                   # if any
+                }
+        """
+        summary: Dict[str, Any] = {
+            "subagent_logs_written": [],
+            "n_main_log_records_backfilled": 0,
+            "errors": [],
+        }
+        if not self.session_dir:
+            return summary
+
+        delegations = self._reasoning._trace.metadata.get("delegations", [])
+        if not delegations:
+            return summary
+
+        # Local import to keep hooks.py free of heavy module-level deps.
+        from agenticcre.sdk.subagent_transcript import (
+            backfill_main_observation_log,
+            parse_subagent_transcript,
+            write_role_observation_log,
+        )
+
+        # Group delegations by role: re-deriving role from agent_type
+        # ("biologist-agent" -> "biologist"; matches the per-role file
+        # naming convention in PR-A's design).
+        records_by_role: Dict[str, list] = {}
+        records_by_id: Dict[str, list] = {}
+
+        for d in delegations:
+            transcript_path_raw = d.get("agent_transcript_path")
+            if not transcript_path_raw:
+                continue
+            transcript_path = Path(transcript_path_raw)
+            agent_type = d.get("agent_type", "unknown")
+            agent_id = d.get("agent_id", "unknown")
+            role = agent_type.replace("-agent", "")
+
+            try:
+                records = parse_subagent_transcript(
+                    transcript_path,
+                    role=role,
+                    agent_id=agent_id,
+                    started_at=d.get("started_at"),
+                )
+            except Exception as e:
+                summary["errors"].append(
+                    f"parse_subagent_transcript({transcript_path}): {e}"
+                )
+                continue
+
+            if not records:
+                continue
+            records_by_role.setdefault(role, []).extend(records)
+            records_by_id[agent_id] = records
+
+        # Write per-role observation_log files. If multiple delegations
+        # share a role (revise loop case), they're concatenated in order.
+        for role, records in records_by_role.items():
+            try:
+                out_path = write_role_observation_log(
+                    self.session_dir, role, records
+                )
+                if out_path is not None:
+                    summary["subagent_logs_written"].append(str(out_path))
+            except Exception as e:
+                summary["errors"].append(
+                    f"write_role_observation_log({role}): {e}"
+                )
+
+        # Back-fill the main observation_log's empty reasoning fields.
+        if self.observation_log_file is not None and records_by_id:
+            try:
+                n_filled = backfill_main_observation_log(
+                    self.observation_log_file, records_by_id
+                )
+                summary["n_main_log_records_backfilled"] = n_filled
+            except Exception as e:
+                summary["errors"].append(
+                    f"backfill_main_observation_log: {e}"
+                )
+
+        return summary
 
     def write_observation(self, record: Dict[str, Any]) -> None:
         """Append a structured observation record to observation_log.jsonl.
