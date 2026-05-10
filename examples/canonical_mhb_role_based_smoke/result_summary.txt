@@ -1,0 +1,11 @@
+============================================================
+AGENTICCRE RESULT SUMMARY
+============================================================
+Status: COMPLETED (analysis task)
+
+Scores:
+  naturalness: 0.9239
+
+Reasoning steps: 82 (82 successful)
+Tool calls: 82
+============================================================
