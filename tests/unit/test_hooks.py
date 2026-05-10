@@ -287,3 +287,65 @@ class TestFileLoggingHooks:
         h.save_trace()
         h.end_session()
         # Should complete without errors
+
+    def test_finalize_subagent_logs_split_by_role(self, hooks):
+        """PR #134 follow-up: split observation_log.jsonl by agent_role tag.
+
+        When `_process_message` has tagged each record with `agent_role` /
+        `agent_id` from `parent_tool_use_id`, the session-end finalizer
+        should emit one `{role}_observation_log.jsonl` per non-empty role.
+        """
+        log = hooks.observation_log_file
+        records = [
+            {  # orchestrator (no role)
+                "step": 1, "tool": "Task", "args_summary": "{}",
+                "reasoning": "delegate biology", "agent_role": "", "agent_id": "",
+            },
+            {
+                "step": 2, "tool": "atlas_search", "args_summary": '{"q":"MHB"}',
+                "reasoning": "checking atlas", "agent_role": "biologist", "agent_id": "task_1",
+            },
+            {
+                "step": 3, "tool": "de_analysis", "args_summary": "{}",
+                "reasoning": "DE next", "agent_role": "biologist", "agent_id": "task_1",
+            },
+            {
+                "step": 4, "tool": "predict_activity", "args_summary": "{}",
+                "reasoning": "forward pass", "agent_role": "ml-scientist", "agent_id": "task_2",
+            },
+        ]
+        with open(log, "w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+        summary = hooks.finalize_subagent_observation_logs()
+
+        assert summary["source"] == "live"
+        bio_log = hooks.session_dir / "biologist_observation_log.jsonl"
+        ml_log = hooks.session_dir / "ml-scientist_observation_log.jsonl"
+        assert bio_log.exists()
+        assert ml_log.exists()
+
+        bio_lines = bio_log.read_text().splitlines()
+        assert len(bio_lines) == 2
+        assert json.loads(bio_lines[0])["tool"] == "atlas_search"
+        assert json.loads(bio_lines[1])["tool"] == "de_analysis"
+
+        ml_lines = ml_log.read_text().splitlines()
+        assert len(ml_lines) == 1
+        assert json.loads(ml_lines[0])["tool"] == "predict_activity"
+
+        # Orchestrator-only record must NOT spawn a separate file
+        assert not (hooks.session_dir / "_observation_log.jsonl").exists()
+
+    def test_finalize_subagent_logs_no_tags_no_files(self, hooks):
+        """If no record carries agent_role and no transcripts captured,
+        the finalizer is a no-op (source=='none')."""
+        log = hooks.observation_log_file
+        with open(log, "w") as f:
+            f.write(json.dumps({
+                "step": 1, "tool": "atlas_search", "agent_role": "", "agent_id": "",
+            }) + "\n")
+        summary = hooks.finalize_subagent_observation_logs()
+        assert summary["source"] == "none"
+        assert summary["subagent_logs_written"] == []

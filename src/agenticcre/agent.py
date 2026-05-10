@@ -191,9 +191,19 @@ class AgenticCREAgent:
         #   attached to the next ToolUseBlock as that tool's reasoning.
         # _pending_obs: tool_use_id -> partial observation record awaiting result.
         # _obs_step_counter: monotonic step counter for observation entries.
+        # _subagent_pending_reasoning: parent_tool_use_id -> reasoning blocks buffer,
+        #   used to route sub-agent text/thinking into the right call's reasoning
+        #   field (instead of leaking into the orchestrator's buffer). The SDK's
+        #   query() mode does NOT fire SubagentStart/Stop hooks reliably, but it
+        #   does tag sub-agent messages with parent_tool_use_id — so we use that
+        #   as the live signal. PR #134 follow-up (2026-05-10).
+        # _subagent_role_by_parent: parent_tool_use_id -> role name (e.g.
+        #   "biologist"), captured when the orchestrator emits the Task tool_use.
         self._pending_reasoning_blocks: List[str] = []
         self._pending_obs: Dict[str, Dict[str, Any]] = {}
         self._obs_step_counter: int = 0
+        self._subagent_pending_reasoning: Dict[str, List[str]] = {}
+        self._subagent_role_by_parent: Dict[str, str] = {}
 
         # Stderr capture for debugging CLI issues
         self._stderr_lines: List[str] = []
@@ -469,15 +479,31 @@ class AgenticCREAgent:
             import sys
             print(f"[logging] _direct_log failed: {e}", file=sys.stderr)
 
-    def _start_observation(self, tool_use_id: str, tool_name: str, tool_input: Any) -> None:
+    def _start_observation(
+        self,
+        tool_use_id: str,
+        tool_name: str,
+        tool_input: Any,
+        *,
+        reasoning: Optional[str] = None,
+        agent_role: str = "",
+        agent_id: str = "",
+    ) -> None:
         """Begin an observation log record. Finalized on ToolResultBlock.
 
-        The reasoning is taken from accumulated text/thinking blocks emitted
-        since the previous tool call. After binding, the buffer is cleared.
+        ``reasoning`` is bound to this tool call directly. If not supplied,
+        falls back to the orchestrator's pending buffer (legacy single-agent
+        path). ``agent_role`` and ``agent_id`` tag the record with the
+        sub-agent that emitted the call (empty for orchestrator-level calls).
         """
         self._obs_step_counter += 1
         bare_name = _strip_mcp_prefix(tool_name)
-        reasoning = " \n\n".join(b.strip() for b in self._pending_reasoning_blocks if b and b.strip())
+        if reasoning is None:
+            reasoning = " \n\n".join(
+                b.strip() for b in self._pending_reasoning_blocks if b and b.strip()
+            )
+            # Legacy callers expect the buffer to be cleared on bind.
+            self._pending_reasoning_blocks = []
         self._pending_obs[tool_use_id] = {
             "step": self._obs_step_counter,
             "timestamp": datetime.now().isoformat(),
@@ -489,11 +515,11 @@ class AgenticCREAgent:
             "duration_s": None,
             "result_summary": None,
             "artifacts": [],
+            "agent_role": agent_role,
+            "agent_id": agent_id,
             "_start_time": time.monotonic(),
             "_tool_use_id": tool_use_id,
         }
-        # Clear the buffer — these reasoning blocks belong to this tool call.
-        self._pending_reasoning_blocks = []
 
     def _finalize_observation(self, tool_use_id: str, content: Any, is_error: bool = False) -> None:
         """Complete an in-flight observation record and write to disk."""
@@ -521,36 +547,88 @@ class AgenticCREAgent:
         when hook IPC callbacks fail (Stream closed errors).
         """
         if isinstance(msg, AssistantMessage):
+            # PR #134 follow-up: route reasoning by parent_tool_use_id. When
+            # set, this AssistantMessage was emitted by a sub-agent (Task tool
+            # delegation); its text/thinking belong to *that* sub-agent's
+            # reasoning buffer, not the orchestrator's.
+            parent_id = getattr(msg, "parent_tool_use_id", None)
+            is_subagent_msg = parent_id is not None
+            if is_subagent_msg:
+                buf = self._subagent_pending_reasoning.setdefault(parent_id, [])
+                msg_role = self._subagent_role_by_parent.get(parent_id, "subagent")
+                msg_agent_id = parent_id
+            else:
+                buf = self._pending_reasoning_blocks
+                msg_role = ""
+                msg_agent_id = ""
+
             for block in msg.content:
                 if isinstance(block, TextBlock):
-                    self._final_text = block.text
-                    # M2: accumulate text as candidate reasoning for next tool call
+                    # Only let the orchestrator's text define the final-text
+                    # summary — sub-agent trailing text is internal monologue.
+                    if not is_subagent_msg:
+                        self._final_text = block.text
                     if block.text and block.text.strip():
-                        self._pending_reasoning_blocks.append(block.text)
+                        buf.append(block.text)
                 elif isinstance(block, ToolUseBlock):
-                    # M2: bind accumulated reasoning to this tool call
+                    # If the orchestrator is emitting a Task/Agent tool_use,
+                    # capture the sub-agent role from its `subagent_type`
+                    # input so we can tag downstream sub-agent messages
+                    # with the right role.
+                    if not is_subagent_msg:
+                        bare_name = _strip_mcp_prefix(block.name)
+                        if bare_name in ("Task", "Agent") and isinstance(block.input, dict):
+                            subtype = block.input.get("subagent_type") or ""
+                            child_role = (
+                                subtype[: -len("-agent")]
+                                if subtype.endswith("-agent") else subtype
+                            ) or "subagent"
+                            self._subagent_role_by_parent[block.id] = child_role
+
+                    # Bind accumulated reasoning from this conversation's
+                    # buffer (orchestrator's, or this sub-agent's).
                     reasoning = " \n\n".join(
-                        b.strip() for b in self._pending_reasoning_blocks if b and b.strip()
+                        b.strip() for b in buf if b and b.strip()
                     )
+                    if is_subagent_msg:
+                        self._subagent_pending_reasoning[parent_id] = []
+                    else:
+                        self._pending_reasoning_blocks = []
+
                     self._result.tool_calls.append({
                         "tool_name": block.name,
                         "tool_input": block.input,
                         "tool_use_id": block.id,
                         "reasoning": reasoning,
+                        "agent_role": msg_role,
+                        "agent_id": msg_agent_id,
                     })
                     self._direct_log({
                         "event": "tool_start",
                         "timestamp": datetime.now().isoformat(),
                         "tool_name": block.name,
                         "tool_use_id": block.id,
+                        "agent_role": msg_role,
+                        "agent_id": msg_agent_id,
                     })
-                    # Start observation log entry (clears pending buffer)
-                    self._start_observation(block.id, block.name, block.input)
+                    # Pass reasoning + role explicitly so _start_observation
+                    # doesn't double-bind from the wrong buffer.
+                    self._start_observation(
+                        block.id,
+                        block.name,
+                        block.input,
+                        reasoning=reasoning,
+                        agent_role=msg_role,
+                        agent_id=msg_agent_id,
+                    )
                 elif isinstance(block, ThinkingBlock):
-                    self._result.reasoning_trace.append(block.thinking)
-                    # M2: thinking blocks are also reasoning candidates
+                    # Thinking blocks: tag the parent reasoning trace only
+                    # for orchestrator-level thoughts; sub-agent thinking
+                    # is already attributed via its buffer below.
+                    if not is_subagent_msg:
+                        self._result.reasoning_trace.append(block.thinking)
                     if block.thinking and block.thinking.strip():
-                        self._pending_reasoning_blocks.append(block.thinking)
+                        buf.append(block.thinking)
                 elif isinstance(block, ToolResultBlock):
                     # Capture tool output — match back to the originating tool call
                     tool_use_id = getattr(block, "tool_use_id", None)

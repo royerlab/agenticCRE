@@ -529,14 +529,27 @@ class FileLoggingHooks:
         self.finalize_subagent_observation_logs()
 
     def finalize_subagent_observation_logs(self) -> Dict[str, Any]:
-        """Parse all sub-agent transcripts captured during this session,
-        emit per-role ``{role}_observation_log.jsonl`` files in
-        ``session_dir``, and back-fill empty ``reasoning`` fields in
-        the main ``observation_log.jsonl``.
+        """Emit per-role ``{role}_observation_log.jsonl`` files in
+        ``session_dir`` by splitting ``observation_log.jsonl`` on the
+        ``agent_role`` field that the live capture path attaches to each
+        record.
 
-        Called automatically from ``end_session`` after the session's
-        live logs are flushed. Safe to call multiple times — file writes
-        are idempotent (the per-role logs are overwritten).
+        Two complementary sources, in priority order:
+
+        1. **Live capture (PR #134 follow-up, 2026-05-10)** — preferred,
+           always available in ``query()`` mode. ``AgenticCREAgent``
+           tags observation records with ``agent_role`` + ``agent_id``
+           based on each ``AssistantMessage.parent_tool_use_id``. We
+           simply group ``observation_log.jsonl`` by that field.
+
+        2. **Transcript parsing (PR #134 original)** — used only when
+           ``SubagentStop`` hooks captured an ``agent_transcript_path``
+           (interactive Claude Code mode). Falls back to parsing the
+           per-sub-agent transcript file. In ``query()`` one-shot mode
+           those hooks rarely fire, so this branch is usually a no-op.
+
+        Called automatically from ``end_session``. Safe to call multiple
+        times — file writes are idempotent (per-role logs are overwritten).
 
         Returns:
             Summary dict::
@@ -544,31 +557,47 @@ class FileLoggingHooks:
                 {
                     "subagent_logs_written": [str, ...],   # paths
                     "n_main_log_records_backfilled": int,
-                    "errors": [str, ...],                   # if any
+                    "errors": [str, ...],
+                    "source": "live" | "transcripts" | "none",
                 }
         """
         summary: Dict[str, Any] = {
             "subagent_logs_written": [],
             "n_main_log_records_backfilled": 0,
             "errors": [],
+            "source": "none",
         }
         if not self.session_dir:
             return summary
 
+        # Path 1: split observation_log.jsonl by agent_role tag.
+        if (
+            self.observation_log_file is not None
+            and self.observation_log_file.exists()
+        ):
+            try:
+                n_written = self._split_observation_log_by_role(summary)
+                if n_written > 0:
+                    summary["source"] = "live"
+            except Exception as e:
+                summary["errors"].append(
+                    f"_split_observation_log_by_role: {e}"
+                )
+
+        if summary["source"] == "live":
+            return summary
+
+        # Path 2: transcript-based fallback.
         delegations = self._reasoning._trace.metadata.get("delegations", [])
         if not delegations:
             return summary
 
-        # Local import to keep hooks.py free of heavy module-level deps.
         from agenticcre.sdk.subagent_transcript import (
             backfill_main_observation_log,
             parse_subagent_transcript,
             write_role_observation_log,
         )
 
-        # Group delegations by role: re-deriving role from agent_type
-        # ("biologist-agent" -> "biologist"; matches the per-role file
-        # naming convention in PR-A's design).
         records_by_role: Dict[str, list] = {}
         records_by_id: Dict[str, list] = {}
 
@@ -599,8 +628,6 @@ class FileLoggingHooks:
             records_by_role.setdefault(role, []).extend(records)
             records_by_id[agent_id] = records
 
-        # Write per-role observation_log files. If multiple delegations
-        # share a role (revise loop case), they're concatenated in order.
         for role, records in records_by_role.items():
             try:
                 out_path = write_role_observation_log(
@@ -613,7 +640,6 @@ class FileLoggingHooks:
                     f"write_role_observation_log({role}): {e}"
                 )
 
-        # Back-fill the main observation_log's empty reasoning fields.
         if self.observation_log_file is not None and records_by_id:
             try:
                 n_filled = backfill_main_observation_log(
@@ -625,7 +651,52 @@ class FileLoggingHooks:
                     f"backfill_main_observation_log: {e}"
                 )
 
+        if summary["subagent_logs_written"]:
+            summary["source"] = "transcripts"
         return summary
+
+    def _split_observation_log_by_role(self, summary: Dict[str, Any]) -> int:
+        """Group records in ``observation_log.jsonl`` by ``agent_role`` and
+        write each non-empty group to ``{role}_observation_log.jsonl``.
+
+        Records without an ``agent_role`` field, or with an empty role,
+        are treated as orchestrator-level and skipped — they already
+        live in the main log.
+
+        Returns the number of per-role files written.
+        """
+        records_by_role: Dict[str, list] = {}
+        path = self.observation_log_file
+        if path is None or not path.exists():
+            return 0
+
+        for raw in path.read_text().splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            role = (rec.get("agent_role") or "").strip()
+            if not role:
+                continue
+            records_by_role.setdefault(role, []).append(rec)
+
+        n_written = 0
+        for role, records in records_by_role.items():
+            out_path = self.session_dir / f"{role}_observation_log.jsonl"
+            try:
+                with out_path.open("w") as f:
+                    for rec in records:
+                        f.write(json.dumps(rec, default=str) + "\n")
+                summary["subagent_logs_written"].append(str(out_path))
+                n_written += 1
+            except Exception as e:
+                summary["errors"].append(
+                    f"write {out_path.name}: {e}"
+                )
+        return n_written
 
     def write_observation(self, record: Dict[str, Any]) -> None:
         """Append a structured observation record to observation_log.jsonl.
