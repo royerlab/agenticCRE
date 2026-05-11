@@ -88,14 +88,49 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         return TaskCategory.EXPLORATION
 
 
-def _extract_reasoning_from_record_step(rec: Dict[str, Any]) -> str:
-    """Pull the ``reasoning`` field out of a ``record_step`` observation
-    entry. The agent's ``_summarize_args`` writes the tool input as a
-    JSON string into ``args_summary``, so we have to re-parse it.
+def _load_role_reasoning_queues(
+    session_dir: Optional[Path], role: str,
+) -> Dict[str, List[str]]:
+    """Read ``{role}_reasoning.jsonl`` (the untruncated record-step log
+    that the ``record_step`` MCP tool writes directly to disk) and
+    build a queue of ``intended_tool -> [reasoning, ...]`` in temporal
+    order.
 
-    Returns empty string if anything goes wrong — never raises (this
-    runs during session-end finalization where partial data must not
-    block the rest of the wrap-up).
+    This is the AUTHORITATIVE source for sub-agent reasoning — far
+    better than re-parsing ``observation_log.args_summary`` because:
+    (1) it is not truncated to 500 chars, (2) it is written directly
+    by the in-process MCP tool with no SDK serialization losses.
+    """
+    queues: Dict[str, List[str]] = {}
+    if session_dir is None:
+        return queues
+    path = session_dir / f"{role}_reasoning.jsonl"
+    if not path.exists():
+        return queues
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        intended = (r.get("intended_tool") or "").strip()
+        reasoning = (r.get("reasoning") or "").strip()
+        if intended and reasoning:
+            queues.setdefault(intended, []).append(reasoning)
+    return queues
+
+
+def _extract_reasoning_from_record_step(rec: Dict[str, Any]) -> str:
+    """Fallback path: pull ``reasoning`` out of a ``record_step``
+    observation_log entry's ``args_summary`` field. Works only when the
+    full args (role + reasoning + intended_tool + intended_args_summary)
+    serialize to under 500 chars — for longer reasoning this returns ""
+    and the caller should fall back to the untruncated
+    ``{role}_reasoning.jsonl`` source via ``_load_role_reasoning_queues``.
+
+    Returns empty string on parse failure — never raises.
     """
     args = rec.get("args_summary")
     if not args:
@@ -115,32 +150,51 @@ def _extract_reasoning_from_record_step(rec: Dict[str, Any]) -> str:
 
 def _merge_record_step_into_next(
     records: List[Dict[str, Any]],
+    reasoning_queues: Optional[Dict[str, List[str]]] = None,
 ) -> List[Dict[str, Any]]:
-    """Walk a single sub-agent's tool-call records in order. For each
-    ``record_step`` entry, capture its embedded reasoning into a
-    pending buffer; the next non-``record_step`` entry inherits that
-    reasoning (only if its own ``reasoning`` field is empty — never
-    overwrite reasoning already populated by some other path).
-    ``record_step`` entries are dropped from the output.
+    """Build a per-role observation log with ``record_step`` entries
+    stripped and their reasoning attached to the next sibling tool
+    call from the same sub-agent.
 
-    Designed so biologist evaluators get one row per "real" tool call
-    in ``{role}_observation_log.jsonl``.
+    Reasoning sources, in priority order:
+    1. ``reasoning_queues`` from ``_load_role_reasoning_queues``
+       (untruncated, written directly by the MCP tool). When a real
+       tool call matches the head of its ``intended_tool`` queue, we
+       pop and attach.
+    2. The ``record_step`` observation_log entry's truncated
+       ``args_summary`` (fallback for short reasoning where args
+       happen to fit under the 500-char truncation cap).
     """
+    queues = reasoning_queues or {}
     merged: List[Dict[str, Any]] = []
-    pending: Optional[str] = None
+    pending_fallback: Optional[str] = None
+
     for rec in records:
         tool = rec.get("tool", "")
         if tool == "record_step":
             extracted = _extract_reasoning_from_record_step(rec)
             if extracted:
-                pending = extracted
+                pending_fallback = extracted
             continue
-        if pending is not None:
-            existing = (rec.get("reasoning") or "").strip()
-            if not existing:
-                rec = dict(rec)
-                rec["reasoning"] = pending
-            pending = None
+
+        existing = (rec.get("reasoning") or "").strip()
+        new_reasoning: Optional[str] = None
+
+        # Priority 1: untruncated queue match by intended_tool.
+        queue = queues.get(tool)
+        if queue:
+            new_reasoning = queue.pop(0)
+
+        # Priority 2: fallback to the in-line record_step truncation.
+        if new_reasoning is None and pending_fallback is not None:
+            new_reasoning = pending_fallback
+
+        pending_fallback = None
+
+        if new_reasoning and not existing:
+            rec = dict(rec)
+            rec["reasoning"] = new_reasoning
+
         merged.append(rec)
     return merged
 
@@ -758,7 +812,8 @@ class FileLoggingHooks:
 
         n_written = 0
         for role, records in records_by_role.items():
-            merged = _merge_record_step_into_next(records)
+            queues = _load_role_reasoning_queues(self.session_dir, role)
+            merged = _merge_record_step_into_next(records, queues)
             out_path = self.session_dir / f"{role}_observation_log.jsonl"
             try:
                 with out_path.open("w") as f:
@@ -785,16 +840,18 @@ class FileLoggingHooks:
         return n_written
 
     def _backfill_main_log_from_record_steps(self) -> None:
-        """Rewrite ``observation_log.jsonl`` in place: for each
-        sub-agent ``record_step`` entry, propagate its embedded
-        reasoning into the next observation entry from the same
-        ``agent_id`` whose ``reasoning`` field is empty. The
-        ``record_step`` entries themselves are dropped from the
-        main log so biologist evaluators see one row per "real"
-        sub-agent tool call.
+        """Rewrite ``observation_log.jsonl`` in place: drop sub-agent
+        ``record_step`` entries and propagate their reasoning into the
+        next observation entry from the same role whose ``reasoning``
+        field is empty.
 
-        Orchestrator-level records (empty ``agent_role``) are
-        passed through unchanged.
+        Primary source: per-role ``{role}_reasoning.jsonl`` files
+        (untruncated, written directly by the ``record_step`` MCP
+        tool). Falls back to the truncated in-line ``args_summary``
+        when the role's reasoning file is missing for that tool.
+
+        Orchestrator-level records (empty ``agent_role``) are passed
+        through unchanged.
         """
         path = self.observation_log_file
         if path is None or not path.exists():
@@ -809,23 +866,39 @@ class FileLoggingHooks:
             except json.JSONDecodeError:
                 continue
 
-        pending_by_agent: Dict[str, str] = {}
+        # Build per-role queues once, up-front.
+        queues_by_role: Dict[str, Dict[str, List[str]]] = {}
+
+        def _queues_for(role: str) -> Dict[str, List[str]]:
+            if role not in queues_by_role:
+                queues_by_role[role] = _load_role_reasoning_queues(
+                    self.session_dir, role
+                )
+            return queues_by_role[role]
+
+        pending_fallback_by_agent: Dict[str, str] = {}
         rewritten: List[Dict[str, Any]] = []
         for rec in entries:
             tool = rec.get("tool", "")
             role = (rec.get("agent_role") or "").strip()
             agent_id = rec.get("agent_id") or ""
             if role and tool == "record_step":
-                reasoning = _extract_reasoning_from_record_step(rec)
-                if reasoning:
-                    pending_by_agent[agent_id] = reasoning
-                # Drop the record_step entry from the main log.
+                extracted = _extract_reasoning_from_record_step(rec)
+                if extracted:
+                    pending_fallback_by_agent[agent_id] = extracted
                 continue
-            if role and agent_id in pending_by_agent:
-                if not (rec.get("reasoning") or "").strip():
+            if role:
+                new_reasoning: Optional[str] = None
+                role_queues = _queues_for(role)
+                queue = role_queues.get(tool)
+                if queue:
+                    new_reasoning = queue.pop(0)
+                if new_reasoning is None and agent_id in pending_fallback_by_agent:
+                    new_reasoning = pending_fallback_by_agent[agent_id]
+                pending_fallback_by_agent.pop(agent_id, None)
+                if new_reasoning and not (rec.get("reasoning") or "").strip():
                     rec = dict(rec)
-                    rec["reasoning"] = pending_by_agent[agent_id]
-                del pending_by_agent[agent_id]
+                    rec["reasoning"] = new_reasoning
             rewritten.append(rec)
 
         with path.open("w") as f:

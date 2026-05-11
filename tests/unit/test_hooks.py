@@ -455,3 +455,101 @@ class TestFileLoggingHooks:
         h = FileLoggingHooks(log_dir=log_dir, session_id="envprobe", goal="x")
         h.start_session("envprobe", "x", "claude-sonnet-4-5")
         assert os.environ.get("AGENTICCRE_SESSION_DIR") == str(h.session_dir)
+
+    def test_long_reasoning_propagates_via_role_reasoning_jsonl(self, hooks):
+        """The first dry-run revealed that 74% of record_step args
+        exceeded the 500-char truncation cap in args_summary. The
+        merge must therefore prefer the untruncated
+        ``{role}_reasoning.jsonl`` source written directly by the
+        MCP tool. This test creates a long reasoning that would lose
+        in the truncation fallback path and verifies it survives."""
+        # Build a multi-sentence reasoning that's well over the 500-char
+        # cap when serialized with role + intended_tool + intended_args.
+        long_reasoning = (
+            "I need to confirm that the Zebrahub atlas has midbrain-"
+            "hindbrain-boundary coverage at the 16hpf developmental "
+            "timepoint. Zebrahub is the default zebrafish multi-omic "
+            "atlas for this lab, and the celltype label may vary "
+            "slightly between MHB, midbrain hindbrain boundary, and "
+            "midbrain-hindbrain boundary. If the atlas does not have "
+            "this celltype at all, I will fall back to literature "
+            "markers and a TSS-proximal extraction strategy with the "
+            "standard 1kb window. This matches the recorded dry-run "
+            "pattern where 74% of reasoning fields exceeded the cap."
+        )
+        assert len(long_reasoning) > 500
+
+        # Write the per-role reasoning file directly (simulates what the
+        # record_step MCP tool would write during a real run).
+        with open(hooks.session_dir / "biologist_reasoning.jsonl", "w") as f:
+            f.write(json.dumps({
+                "timestamp": "2026-05-11T00:00:00",
+                "role": "biologist",
+                "reasoning": long_reasoning,
+                "intended_tool": "atlas_search",
+                "intended_args_summary": "celltype=MHB tp=16hpf",
+            }) + "\n")
+
+        # Observation log: record_step entry (with TRUNCATED args), then
+        # the real atlas_search call.
+        records = [
+            {"step": 1, "tool": "record_step", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": json.dumps({
+                 "role": "biologist",
+                 "reasoning": long_reasoning,
+             }, sort_keys=True)[:497] + "...",  # truncated!
+             "reasoning": ""},
+            {"step": 2, "tool": "atlas_search", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": '{"celltype": "MHB"}', "reasoning": ""},
+        ]
+        with open(hooks.observation_log_file, "w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+        hooks.finalize_subagent_observation_logs()
+
+        bio = (hooks.session_dir / "biologist_observation_log.jsonl").read_text().splitlines()
+        assert len(bio) == 1
+        rec = json.loads(bio[0])
+        assert rec["tool"] == "atlas_search"
+        # The full untruncated reasoning lands here, NOT the broken
+        # truncated args_summary fallback.
+        assert rec["reasoning"] == long_reasoning
+
+    def test_queue_matches_by_intended_tool(self, hooks):
+        """When the agent records multiple reasons in succession, each
+        attaches to its matching intended_tool (FIFO within a tool name),
+        not to whichever real call happens to come next."""
+        # Two record_step calls; agent might emit them both then run
+        # the tools in either order — match should be by intended_tool.
+        with open(hooks.session_dir / "comp-biologist_reasoning.jsonl", "w") as f:
+            f.write(json.dumps({
+                "role": "comp-biologist",
+                "reasoning": "scan for OTX2/EN motifs first",
+                "intended_tool": "fimo_scan",
+            }) + "\n")
+            f.write(json.dumps({
+                "role": "comp-biologist",
+                "reasoning": "re-predict to validate ISM scores",
+                "intended_tool": "predict_activity",
+            }) + "\n")
+
+        records = [
+            # Note reversed call order
+            {"step": 1, "tool": "predict_activity", "agent_role": "comp-biologist",
+             "agent_id": "t1", "args_summary": "{}", "reasoning": ""},
+            {"step": 2, "tool": "fimo_scan", "agent_role": "comp-biologist",
+             "agent_id": "t1", "args_summary": "{}", "reasoning": ""},
+        ]
+        with open(hooks.observation_log_file, "w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+        hooks.finalize_subagent_observation_logs()
+        cb = (hooks.session_dir / "comp-biologist_observation_log.jsonl").read_text().splitlines()
+        entries = [json.loads(l) for l in cb]
+        by_tool = {e["tool"]: e["reasoning"] for e in entries}
+        assert "re-predict" in by_tool["predict_activity"]
+        assert "OTX2/EN motifs" in by_tool["fimo_scan"]
