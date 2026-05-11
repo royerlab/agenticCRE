@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -580,6 +581,109 @@ async def verification_subagent_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # =============================================================================
+# record_step — sub-agent reasoning capture (PR #134 Option 1, 2026-05-10)
+# =============================================================================
+#
+# Background: the Claude Agent SDK's ``query()`` mode strips text/thinking
+# blocks from sub-agent assistant messages before forwarding to the parent
+# stream. The orchestrator (and therefore observation_log.jsonl) never
+# sees per-tool reasoning from inside a sub-agent. To make sub-agent
+# reasoning visible for biologist evaluation (M7), each sub-agent's
+# prompt mandates calling ``record_step`` BEFORE every other tool call.
+# The session-end hook (``_split_observation_log_by_role``) strips
+# ``record_step`` entries from per-role logs and propagates their
+# ``reasoning`` into the next sibling tool call.
+#
+# Writes one JSONL line per call to ``${AGENTICCRE_SESSION_DIR}/
+# {role}_reasoning.jsonl`` so the trace also exists independent of the
+# observation log (useful when the session is interrupted).
+
+
+@tool(
+    "record_step",
+    enrich_description(
+        "Record reasoning before invoking a tool. Sub-agents MUST call "
+        "this immediately before every non-trivial tool call. The "
+        "reasoning is later spliced into observation_log so biologists "
+        "can grade the agent's per-step rationale (M7).",
+        "record_step",
+        when_to_use=(
+            "Sub-agents only. Call once before each non-trivial tool "
+            "call: pass your role, your reasoning, the tool you're "
+            "about to invoke, and a one-line summary of its args."
+        ),
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "role": {
+                "type": "string",
+                "description": "Sub-agent role (e.g. 'biologist', "
+                              "'ai-ml-scientist', 'comp-biologist').",
+            },
+            "reasoning": {
+                "type": "string",
+                "description": "Why you are about to call the next "
+                              "tool — what you expect, why this tool "
+                              "and not another, what you'll do if it "
+                              "returns nothing useful.",
+            },
+            "intended_tool": {
+                "type": "string",
+                "description": "Bare name (no mcp__ prefix) of the "
+                              "tool you are about to invoke.",
+            },
+            "intended_args_summary": {
+                "type": "string",
+                "description": "One-line summary of the args you'll "
+                              "pass — celltype, gene names, key flags.",
+            },
+        },
+        "required": ["role", "reasoning", "intended_tool"],
+    },
+)
+async def record_step_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    role = args.get("role", "subagent") or "subagent"
+    reasoning = args.get("reasoning", "") or ""
+    intended_tool = args.get("intended_tool", "") or ""
+    intended_args_summary = args.get("intended_args_summary", "") or ""
+
+    session_dir_str = os.environ.get("AGENTICCRE_SESSION_DIR")
+    written_to: Optional[str] = None
+    if session_dir_str:
+        try:
+            out = Path(session_dir_str) / f"{role}_reasoning.jsonl"
+            record = {
+                "timestamp": datetime.now().isoformat(),
+                "role": role,
+                "reasoning": reasoning,
+                "intended_tool": intended_tool,
+                "intended_args_summary": intended_args_summary,
+            }
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with out.open("a") as f:
+                f.write(json.dumps(record, default=str) + "\n")
+            written_to = str(out)
+        except Exception as e:
+            return {
+                "content": [{"type": "text", "text": json.dumps({
+                    "status": "error",
+                    "error": f"failed to write reasoning log: {e}",
+                })}],
+            }
+
+    return {
+        "content": [{"type": "text", "text": json.dumps({
+            "status": "recorded",
+            "role": role,
+            "intended_tool": intended_tool,
+            "written_to": written_to,
+        })}],
+    }
+
+
+# =============================================================================
 # Server factory
 # =============================================================================
 
@@ -592,5 +696,6 @@ def create_synthesis_server():
         tools=[
             report_subagent_mcp,
             verification_subagent_mcp,
+            record_step_mcp,
         ],
     )

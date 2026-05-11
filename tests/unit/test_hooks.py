@@ -349,3 +349,109 @@ class TestFileLoggingHooks:
         summary = hooks.finalize_subagent_observation_logs()
         assert summary["source"] == "none"
         assert summary["subagent_logs_written"] == []
+
+    def test_record_step_reasoning_propagates_to_next_call(self, hooks):
+        """PR #134 Option 1: record_step entries are stripped from
+        per-role logs and their reasoning is spliced into the next
+        sibling sub-agent tool call's reasoning field."""
+        log = hooks.observation_log_file
+        records = [
+            # Orchestrator-level Task call (untouched)
+            {"step": 1, "tool": "Task", "agent_role": "", "agent_id": "",
+             "args_summary": "{}", "reasoning": "delegating to biologist"},
+            # Biologist's reasoning capture before atlas_search
+            {"step": 2, "tool": "record_step", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": json.dumps({
+                 "role": "biologist",
+                 "reasoning": "Checking the atlas for MHB coverage at 16hpf",
+                 "intended_tool": "atlas_search",
+                 "intended_args_summary": "celltype=MHB tp=16hpf",
+             }),
+             "reasoning": ""},
+            # The actual atlas_search — currently empty reasoning
+            {"step": 3, "tool": "atlas_search", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": '{"celltype": "MHB"}', "reasoning": ""},
+            # Biologist's reasoning before de_analysis
+            {"step": 4, "tool": "record_step", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": json.dumps({
+                 "role": "biologist",
+                 "reasoning": "DE analysis next to rank marker genes",
+                 "intended_tool": "de_analysis",
+                 "intended_args_summary": "celltype=MHB ranking=lfc",
+             }),
+             "reasoning": ""},
+            {"step": 5, "tool": "de_analysis", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": "{}", "reasoning": ""},
+        ]
+        with open(log, "w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+        summary = hooks.finalize_subagent_observation_logs()
+        assert summary["source"] == "live"
+
+        bio_log = hooks.session_dir / "biologist_observation_log.jsonl"
+        assert bio_log.exists()
+        lines = bio_log.read_text().splitlines()
+        # record_step entries stripped → 2 entries (atlas_search + de_analysis)
+        assert len(lines) == 2
+        atlas = json.loads(lines[0])
+        de = json.loads(lines[1])
+        assert atlas["tool"] == "atlas_search"
+        assert "atlas for MHB coverage" in atlas["reasoning"]
+        assert de["tool"] == "de_analysis"
+        assert "DE analysis next" in de["reasoning"]
+
+        # Main log also rewritten: record_step entries dropped,
+        # reasoning propagated to next sibling.
+        main = log.read_text().splitlines()
+        assert len(main) == 3  # 1 orchestrator + 2 real sub-agent calls
+        main_entries = [json.loads(l) for l in main]
+        tools = [e["tool"] for e in main_entries]
+        assert "record_step" not in tools
+        assert tools == ["Task", "atlas_search", "de_analysis"]
+        # Reasoning back-filled in main log too
+        assert "atlas for MHB coverage" in main_entries[1]["reasoning"]
+        assert "DE analysis next" in main_entries[2]["reasoning"]
+        # Orchestrator's own reasoning untouched
+        assert main_entries[0]["reasoning"] == "delegating to biologist"
+
+    def test_record_step_never_overwrites_existing_reasoning(self, hooks):
+        """If a tool call already has reasoning (e.g. orchestrator-level
+        call accidentally tagged), record_step must not overwrite it."""
+        log = hooks.observation_log_file
+        records = [
+            {"step": 1, "tool": "record_step", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": json.dumps({
+                 "role": "biologist",
+                 "reasoning": "this should not appear",
+                 "intended_tool": "atlas_search",
+             }),
+             "reasoning": ""},
+            {"step": 2, "tool": "atlas_search", "agent_role": "biologist",
+             "agent_id": "task_1",
+             "args_summary": "{}", "reasoning": "PRE-EXISTING REASONING"},
+        ]
+        with open(log, "w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+        hooks.finalize_subagent_observation_logs()
+        bio = (hooks.session_dir / "biologist_observation_log.jsonl").read_text().splitlines()
+        rec = json.loads(bio[0])
+        assert rec["reasoning"] == "PRE-EXISTING REASONING"
+
+    def test_start_session_sets_agenticcre_session_dir_env(self, log_dir):
+        """PR #134 Option 1: the record_step MCP tool reads
+        AGENTICCRE_SESSION_DIR — start_session must export it so the
+        in-process MCP server resolves the right output path."""
+        import os
+        # Clear any leftover value
+        os.environ.pop("AGENTICCRE_SESSION_DIR", None)
+        h = FileLoggingHooks(log_dir=log_dir, session_id="envprobe", goal="x")
+        h.start_session("envprobe", "x", "claude-sonnet-4-5")
+        assert os.environ.get("AGENTICCRE_SESSION_DIR") == str(h.session_dir)

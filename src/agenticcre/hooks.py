@@ -19,7 +19,7 @@ import json
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.result import (
@@ -86,6 +86,63 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         return TaskCategory.EXPLORATION
     else:
         return TaskCategory.EXPLORATION
+
+
+def _extract_reasoning_from_record_step(rec: Dict[str, Any]) -> str:
+    """Pull the ``reasoning`` field out of a ``record_step`` observation
+    entry. The agent's ``_summarize_args`` writes the tool input as a
+    JSON string into ``args_summary``, so we have to re-parse it.
+
+    Returns empty string if anything goes wrong — never raises (this
+    runs during session-end finalization where partial data must not
+    block the rest of the wrap-up).
+    """
+    args = rec.get("args_summary")
+    if not args:
+        return ""
+    if isinstance(args, dict):
+        return str(args.get("reasoning", "") or "")
+    if not isinstance(args, str):
+        return ""
+    try:
+        parsed = json.loads(args)
+    except (json.JSONDecodeError, TypeError):
+        return ""
+    if isinstance(parsed, dict):
+        return str(parsed.get("reasoning", "") or "")
+    return ""
+
+
+def _merge_record_step_into_next(
+    records: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Walk a single sub-agent's tool-call records in order. For each
+    ``record_step`` entry, capture its embedded reasoning into a
+    pending buffer; the next non-``record_step`` entry inherits that
+    reasoning (only if its own ``reasoning`` field is empty — never
+    overwrite reasoning already populated by some other path).
+    ``record_step`` entries are dropped from the output.
+
+    Designed so biologist evaluators get one row per "real" tool call
+    in ``{role}_observation_log.jsonl``.
+    """
+    merged: List[Dict[str, Any]] = []
+    pending: Optional[str] = None
+    for rec in records:
+        tool = rec.get("tool", "")
+        if tool == "record_step":
+            extracted = _extract_reasoning_from_record_step(rec)
+            if extracted:
+                pending = extracted
+            continue
+        if pending is not None:
+            existing = (rec.get("reasoning") or "").strip()
+            if not existing:
+                rec = dict(rec)
+                rec["reasoning"] = pending
+            pending = None
+        merged.append(rec)
+    return merged
 
 
 class ReasoningCaptureHooks:
@@ -372,6 +429,14 @@ class FileLoggingHooks:
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.tool_calls_file = self.session_dir / "tool_calls.jsonl"
         self.observation_log_file = self.session_dir / "observation_log.jsonl"  # M2
+
+        # PR #134 Option 1: the `record_step` MCP tool reads this env
+        # var to locate where to append the per-role reasoning JSONL.
+        # Setting it here means in-process MCP servers see the same dir
+        # that observation_log lives in, even when the sub-agent runs in
+        # a separate SDK conversation context.
+        import os as _os
+        _os.environ["AGENTICCRE_SESSION_DIR"] = str(self.session_dir)
 
         metadata = {
             "session_id": session_id,
@@ -663,6 +728,14 @@ class FileLoggingHooks:
         are treated as orchestrator-level and skipped — they already
         live in the main log.
 
+        ``record_step`` entries (PR #134 Option 1) carry a sub-agent's
+        per-tool reasoning in their ``args_summary`` field. They are
+        STRIPPED from per-role logs, and their reasoning is propagated
+        into the next sibling tool call's ``reasoning`` field. This
+        gives biologist evaluators a clean per-role log with one row
+        per "real" tool call, each carrying the LLM's plain-language
+        rationale for invoking it.
+
         Returns the number of per-role files written.
         """
         records_by_role: Dict[str, list] = {}
@@ -685,10 +758,11 @@ class FileLoggingHooks:
 
         n_written = 0
         for role, records in records_by_role.items():
+            merged = _merge_record_step_into_next(records)
             out_path = self.session_dir / f"{role}_observation_log.jsonl"
             try:
                 with out_path.open("w") as f:
-                    for rec in records:
+                    for rec in merged:
                         f.write(json.dumps(rec, default=str) + "\n")
                 summary["subagent_logs_written"].append(str(out_path))
                 n_written += 1
@@ -696,7 +770,67 @@ class FileLoggingHooks:
                 summary["errors"].append(
                     f"write {out_path.name}: {e}"
                 )
+
+        # Also rewrite the main observation_log.jsonl with reasoning
+        # propagated from record_step into the next sibling sub-agent
+        # call. This way biologist evaluators get the same back-fill
+        # whether they read main or per-role logs.
+        try:
+            self._backfill_main_log_from_record_steps()
+        except Exception as e:
+            summary["errors"].append(
+                f"backfill main from record_steps: {e}"
+            )
+
         return n_written
+
+    def _backfill_main_log_from_record_steps(self) -> None:
+        """Rewrite ``observation_log.jsonl`` in place: for each
+        sub-agent ``record_step`` entry, propagate its embedded
+        reasoning into the next observation entry from the same
+        ``agent_id`` whose ``reasoning`` field is empty. The
+        ``record_step`` entries themselves are dropped from the
+        main log so biologist evaluators see one row per "real"
+        sub-agent tool call.
+
+        Orchestrator-level records (empty ``agent_role``) are
+        passed through unchanged.
+        """
+        path = self.observation_log_file
+        if path is None or not path.exists():
+            return
+        entries: List[Dict[str, Any]] = []
+        for raw in path.read_text().splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                entries.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+
+        pending_by_agent: Dict[str, str] = {}
+        rewritten: List[Dict[str, Any]] = []
+        for rec in entries:
+            tool = rec.get("tool", "")
+            role = (rec.get("agent_role") or "").strip()
+            agent_id = rec.get("agent_id") or ""
+            if role and tool == "record_step":
+                reasoning = _extract_reasoning_from_record_step(rec)
+                if reasoning:
+                    pending_by_agent[agent_id] = reasoning
+                # Drop the record_step entry from the main log.
+                continue
+            if role and agent_id in pending_by_agent:
+                if not (rec.get("reasoning") or "").strip():
+                    rec = dict(rec)
+                    rec["reasoning"] = pending_by_agent[agent_id]
+                del pending_by_agent[agent_id]
+            rewritten.append(rec)
+
+        with path.open("w") as f:
+            for rec in rewritten:
+                f.write(json.dumps(rec, default=str) + "\n")
 
     def write_observation(self, record: Dict[str, Any]) -> None:
         """Append a structured observation record to observation_log.jsonl.
