@@ -1,0 +1,371 @@
+{
+  "model_used": "decima",
+  "organism": "zebrafish",
+  "genome_assembly": "GRCz11",
+  "target_celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "objective_function": "log_gap",
+  "candidate_predictions": [
+    {
+      "candidate_id": "mhb_16hpf_002",
+      "gene": "pou3f3b",
+      "sequence": "AATTCAAAAGCAACCAATTGGAATAGCCGGAAGGGGGGTCTGGGGGTCTGAGTGCCTGAAGCGAGTTCTCTAGACCTGTCAATCTTGCCAGTACTATCCAATCAACGAAAGCCTTACACCCGACTTCCTCGCATTTGGGGAAAAGACGTGGACGATGTACGCAGCACAGGGTAAACACTCGTGTGTCCTCGAGCTCTGAG",
+      "rank_score": 0.976,
+      "de_rank": 2,
+      "log2fc": 2.8443386554718018,
+      "prediction_summary": {
+        "mean": 0.09368542581796646,
+        "max": 0.28423455357551575,
+        "min": 0.0229940228164196,
+        "std": 0.03997785598039627
+      },
+      "log_gap_estimate": 0.48200483764877555,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_004",
+      "gene": "pou3f3a",
+      "sequence": "ATATCCAATGAGCATCAATCTCGCAGAAACTTCCTCGCGGTAATTGGGTGAAGGATGTGGATGGTGTGCGCACGCGGGGGCTGAACGTAAACATTCGCGTGCTCTCGCTCTCAGAGAGAGGAACGGAGCAGGCGAGGACAGTGAAAGCTCTTCATTGCGCGTGCATTTTATAGACTTGTGTGCGACTGATTACATCGAAG",
+      "rank_score": 0.928,
+      "de_rank": 4,
+      "log2fc": 2.723538398742676,
+      "prediction_summary": {
+        "mean": 0.13105282187461853,
+        "max": 0.4816545248031616,
+        "min": 0.03644345700740814,
+        "std": 0.06890150159597397
+      },
+      "log_gap_estimate": 0.5652892677683825,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_006",
+      "gene": "sox19a",
+      "sequence": "CTCTCCACATTCACCGCACCCCTTCTTTAGTGATGCTAATATGCAGAGAAAGAAAGCAGCTGGAGGCGGACAGTGATGAAATTCTATTATCACTCAACCACTGAAAGAGTCGCAGGCAGGACGCACAGCGAGCTCAACTCGGACCTCTTTCGCTTTTAGGTAAACTAACGTCACTTCAGAACTTGTTGCTTGTGTTCAGG",
+      "rank_score": 0.88,
+      "de_rank": 6,
+      "log2fc": 2.434305429458618,
+      "prediction_summary": {
+        "mean": 0.09231873601675034,
+        "max": 0.2568877637386322,
+        "min": 0.025454089045524597,
+        "std": 0.038266342133283615
+      },
+      "log_gap_estimate": 0.4444535684307208,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_001",
+      "gene": "sox21a",
+      "sequence": "TACAAACCTGTCCCAACGGTGTAGTCCATTGTGTATTTAAATTTCACAAGACCCACCCTCAGTGCTGTCATAAATCTCGTGCAGAAGTGACACGCCCACTTGATTCAAAACTCGAGCGCAGGCGGCACAAATCCGAGCAGTGATGAGCATTTAAAGCCAGGTCACTTCACAAACTCTGAAGCACTCCGCGCGTGCATGGA",
+      "rank_score": 0.855,
+      "de_rank": 7,
+      "log2fc": 2.8003592491149902,
+      "prediction_summary": {
+        "mean": 0.044211555272340775,
+        "max": 0.14241211116313934,
+        "min": 0.009200104512274265,
+        "std": 0.019264284521341324
+      },
+      "log_gap_estimate": 0.5080111318387477,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_007",
+      "gene": "gfap",
+      "sequence": "CAAACACCCCCTCGGCCTTTGCCCTCCCCATCAGACCCCCCCTCTCTCTTTCACCCCCCACATCAACTCTATAAAAACCCAGAGTTCACCCGCACTCGATCTCATTCTCCTCCACCATGGAGTCCCAGCGTTCCTTCTCATCCTACCGAAAGAGATTCGGCACCCCGGGCGGATCACCGTCAGTGGGGGTGACCAGCCGT",
+      "rank_score": 0.831,
+      "de_rank": 8,
+      "log2fc": 2.307797431945801,
+      "prediction_summary": {
+        "mean": 0.08952630311250687,
+        "max": 0.2076755315065384,
+        "min": 0.019659332931041718,
+        "std": 0.03190626576542854
+      },
+      "log_gap_estimate": 0.3654346794704577,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_005",
+      "gene": "pou3f2b",
+      "sequence": "AAGCGTGGTCGAGAGGCGGAGCTCAGGTGCGCGCCTCTGCGTCCACTTGGCAAAGAGCCTGGGAGACGCCTGTGGCAAAAGAGTAACTGTCAAATGCAAGGTTCCTTTAATAGGAGCGATCAGTCCGGCTCCGAGAGTCATGGCGACTACAGCATCCAATCATTACAATATCCTCACCTCCAGTCCATCTATTGTACACT",
+      "rank_score": 0.807,
+      "de_rank": 9,
+      "log2fc": 2.543065309524536,
+      "prediction_summary": {
+        "mean": 0.04186726361513138,
+        "max": 0.1658935397863388,
+        "min": 0.007868770509958267,
+        "std": 0.02109399624168873
+      },
+      "log_gap_estimate": 0.5979548971423734,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_003",
+      "gene": "plp1a",
+      "sequence": "ATGGGGTTGTTACAATTTCCTTTCAAGATCAACCAAACCTGCTAACACGAAACGCCATAGCATTACAAGCACTAGAAGGACGAACACTAGAGGTCAGCAATGGGAAGTATGTTGTTTGAATCCACATTGAACAATATTTTAGCTTAGCATTTACCAGCATTTATCTTGTTTGCAACAGTTATATGACTATTTTGCTAACA",
+      "rank_score": 0.802,
+      "de_rank": 3,
+      "log2fc": 2.73410701751709,
+      "prediction_summary": {
+        "mean": 0.06785595417022705,
+        "max": 0.18621590733528137,
+        "min": 0.01841321587562561,
+        "std": 0.02675236389040947
+      },
+      "log_gap_estimate": 0.43842881567209435,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_008",
+      "gene": "cldn5a",
+      "sequence": "ACACACACACACACACACACCCCTCCTCTCGCGTCCTACTATTATTCCACTCCACTTATTCCCAGTCCAGCAAAAGTCCGTTAGTCAAAGCCCAGAAGAGACGCAGTTAGGAGATGCTGTCTGGCTGACCAAAGCGCATCTAAACCAGAGGAAAAGAAAATACTTCGGATAAAAGACGACCTGAGCAAAATTCTTCCAAA",
+      "rank_score": 0.753,
+      "de_rank": 5,
+      "log2fc": 2.2969493865966797,
+      "prediction_summary": {
+        "mean": 0.12169811874628067,
+        "max": 0.37306055426597595,
+        "min": 0.0360972136259079,
+        "std": 0.0492117777466774
+      },
+      "log_gap_estimate": 0.48649546633593765,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_009",
+      "gene": "pou3f1",
+      "sequence": "GTAACTGGGATCACGGCGCCCGGCAGCCAACCAAGCGGCCCGCGAGAGGTAATAAGGAAACCTGGTGGGCTGTAGTCGGCGAGGAACCAATGCACGCGCAAGGGAGGCGTGTCTTAGCTGTTCTCTAAGACCTCCCAGAGCAGGTTGTTGCGTTTTGGGCTCTAAAGCTCAAAGATCTCCGAAGTGCTTGTCAGTTTTCT",
+      "rank_score": 0.735,
+      "de_rank": 12,
+      "log2fc": 2.2892229557037354,
+      "prediction_summary": {
+        "mean": 0.13631552457809448,
+        "max": 0.39699414372444153,
+        "min": 0.04788188263773918,
+        "std": 0.053273770958185196
+      },
+      "log_gap_estimate": 0.464238781112257,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_014",
+      "gene": "si:ch211-212k18.5",
+      "sequence": "TGTGTGTGTCTTTGGGAAGGAGGGGAGGAGGGGGGTACGCAGAGTGGACAAGTTTGAGAAAGAGGGGACTTGTTGAGGAAAAACAGCCACACACGCACTCGCCAGTTCACACAGCAACAGCAGACGACGTCACGGTCCGCTTCAGCTTTTAAGTTAAGCTTTATTTAACTCTTTCATCAGAACCCGATGCTGCTTTAACG",
+      "rank_score": 0.7,
+      "de_rank": 1,
+      "log2fc": 1.9655653238296509,
+      "prediction_summary": {
+        "mean": 0.12116803973913193,
+        "max": 0.2918189465999603,
+        "min": 0.03948317468166351,
+        "std": 0.039517052471637726
+      },
+      "log_gap_estimate": 0.38172540350647777,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_010",
+      "gene": "cspg5a",
+      "sequence": "AGGGTTGTTTTTGTGTCTGTTAGTAGTTGAACATTATTGAAAGGAGTAAGAACTTGGGGAGGGGTTGGGGAGAAGAGGGGGTGGGGAGACAGTGGGAGCCGAAATCATTTTCCCTCTCATACTGTGAGAACGCGTACAATCGCATCTCTCCAAGTGAACGCGCGTCGGTGTGGTTCCACAACCCGATTGATTCGGCTGCG",
+      "rank_score": 0.633,
+      "de_rank": 10,
+      "log2fc": 2.2612366676330566,
+      "prediction_summary": {
+        "mean": 0.04167633131146431,
+        "max": 0.13419906795024872,
+        "min": 0.009146615862846375,
+        "std": 0.018964100629091263
+      },
+      "log_gap_estimate": 0.5078600176947258,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_011",
+      "gene": "sox3",
+      "sequence": "CTTGCGATGGAGGAGTGTGAGGTGCTGTCTGATTGGTCGGCTTTAGCTCATTGTTATGCTGTCAATCCAAATCACATGGCCGAGGCTCTATTAACAGCTGAGCTTAGCGCACAACTTTGCAGAGTTCCGTGGCAGAGCAGAACGAGACACACGGCACTGTTGTGGAGACTTTTGAAAGACTTTACTTGACCAGAGTTTGA",
+      "rank_score": 0.614,
+      "de_rank": 17,
+      "log2fc": 2.063298225402832,
+      "prediction_summary": {
+        "mean": 0.12712536752223969,
+        "max": 0.2967786192893982,
+        "min": 0.049780622124671936,
+        "std": 0.040069401264190674
+      },
+      "log_gap_estimate": 0.3682003885321814,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_017",
+      "gene": "nova2",
+      "sequence": "TCCTGTCAGGTTGAGATCAGACTCTGAGCAGTTTGTTTTGCCAGTATCCAACTTTAACTTTCCAACTAACCGCCAGCTGACTGTGCATATTTATTGTGAAGGGGCAGAGGATGGTATAGTCTGTACGTTTAAACTTAGCATGTCCTCCAAAACGATTCTATGTTCACACAACGTTAATTCTTTGAGTTAGTTAAAAATAT",
+      "rank_score": 0.609,
+      "de_rank": 11,
+      "log2fc": 2.0289268493652344,
+      "prediction_summary": {
+        "mean": 0.05681508406996727,
+        "max": 0.15453213453292847,
+        "min": 0.015566222369670868,
+        "std": 0.021630216389894485
+      },
+      "log_gap_estimate": 0.43455514985156174,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_015",
+      "gene": "tmem47",
+      "sequence": "TCAGGGTTTTGTGAAAGGGAGCTCCGGCGAGGCACTAGGACCCTGCAGGTGCAGCAGAGATTTTTCAATAATGTGCAGTGCAGTCGCGTTCATAGGAGCGCGAGGGCAGCTGTTACAGCGTCCCTCTCGCGCAGCTGTTCCACAATCTCCAAAACACTGATCGCGAATACGGATCCAAAGTGTGCGGATAGTCCTCTTTT",
+      "rank_score": 0.512,
+      "de_rank": 15,
+      "log2fc": 2.240675926208496,
+      "prediction_summary": {
+        "mean": 0.06217893213033676,
+        "max": 0.2020415961742401,
+        "min": 0.011417978443205357,
+        "std": 0.027654016390442848
+      },
+      "log_gap_estimate": 0.5117975317412139,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_012",
+      "gene": "sox2",
+      "sequence": "CTCTGATTGGTCAGCGACAAACCCATTTATATTCGCTGACAGTCGCTCTATGAATGGTTGTCTATTAACTTGTTCAAAAAGTATCAGGAGTTGACAAGGGCTCTGGCGAGGAGGGAAACCGAGTTTGTGTTGATTCTTCAAGACTAAGAAAAGAAGTTTGTGGGCACAACAGGACCTAAGAGCGCTTCTTTTCCCAGCAA",
+      "rank_score": 0.469,
+      "de_rank": 23,
+      "log2fc": 1.6289352178573608,
+      "prediction_summary": {
+        "mean": 0.06699226796627045,
+        "max": 0.18144874274730682,
+        "min": 0.018367825075984,
+        "std": 0.02453893981873989
+      },
+      "log_gap_estimate": 0.43272928262365107,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_013",
+      "gene": "si:ch211-286o17.1",
+      "sequence": "GCACAATATACTCCGTAATTACAACAGCGCTCAGGGAATGAAGAAAAGAGGAGAATAGTGTGTGCGTGTGTGTATGTGTGTGCGCGGTGAACGAGAGGGGGGAAGGGCCACACATGAGTCTATAAGAGCAGACATCAGCTTTATCCTTCTGTGACACTCACTCAGGAACGAACCCGAACAAACTCACACACACATACATA",
+      "rank_score": 0.459,
+      "de_rank": 11,
+      "log2fc": 2.2554008960723877,
+      "prediction_summary": {
+        "mean": 0.10711035132408142,
+        "max": 0.4078770875930786,
+        "min": 0.03423921391367912,
+        "std": 0.05892338976264
+      },
+      "log_gap_estimate": 0.5806978657964557,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_018",
+      "gene": "msi1",
+      "sequence": "GCTGAAGTGGAAATCCAAAATGTAAACTGCGGTCTGAGTGTCTGGACTCTTTCTTCCCTCAGGGTTTGGCTTTGTGACCTTTGAGAACGAAGATGTTGTGGAGAAAGTCTGTGAGATCCACTTCCACGAAATCAACAACAAAATGGTAAGATCAGGATTCTCACACACTGTTTGCTTCAGATGGACTATTATAATAACGA",
+      "rank_score": 0.44,
+      "de_rank": 18,
+      "log2fc": 1.9535131454467773,
+      "prediction_summary": {
+        "mean": 0.05262915790081024,
+        "max": 0.1504869908094406,
+        "min": 0.014052646234631538,
+        "std": 0.02129444107413292
+      },
+      "log_gap_estimate": 0.4562725368855962,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_019",
+      "gene": "mex3b",
+      "sequence": "CCCAGCGCCGCACCGTCCCTGCCCCGTCCGACCGGGGGTGACGTCATGCGCACATATTCTCCGGTAGTGCCGCGTCTGGCTGCAGCGAGTCAGACAGCGAGCAGAAACGAGCTGCAAGGGAGGGGTGCGCACTCGAAAGGGGAATATCGCCACCGCCGGCAAGCCAGTCTCCGGGAATAACGCTTATTCCACACATTCGG",
+      "rank_score": 0.415,
+      "de_rank": 19,
+      "log2fc": 1.8777544498443604,
+      "prediction_summary": {
+        "mean": 0.13140374422073364,
+        "max": 0.3828275799751282,
+        "min": 0.04731905087828636,
+        "std": 0.0515868216753006
+      },
+      "log_gap_estimate": 0.4643954778322056,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_020",
+      "gene": "mapk12b",
+      "sequence": "AAACCTACTGCTCTTTATTCAAAGATTACCACAGTCAATAGAGACTGCAGACAATCGGCTCTCTTTTCCCCCAATAAATCCTTAACTTAGACTTACAGACCTAGACCAGCTGAGAGAGATCATGAAAATCACAGGAACTCCAGCTCCGGATTTCATCACCAAGCTACAAAGCCAAGATGTGAGTGTGTCACACATAAAAA",
+      "rank_score": 0.241,
+      "de_rank": 20,
+      "log2fc": 2.000793695449829,
+      "prediction_summary": {
+        "mean": 0.08153221756219864,
+        "max": 0.22718802094459534,
+        "min": 0.02403602935373783,
+        "std": 0.03234773501753807
+      },
+      "log_gap_estimate": 0.4450561736955242,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    },
+    {
+      "candidate_id": "mhb_16hpf_016",
+      "gene": "celsr1b",
+      "sequence": "AGCCTACTTCAATAGCCAAGAAAGCAAGCTCTTCGGCTGAGCTCATTGGGTATTTCAAAATCACAATGCACGAGCAGCTCCATGCAAACTGTGGGAGGGGAAGAGAAGAGCCATCTTACTCATTAAAAGTTATCAGTGCAGCTCTCTGGTCCTGTCGCTCTGCACTCAGAAACATGCCTTGACCCAATGTGCACTTCCAC",
+      "rank_score": 0.15,
+      "de_rank": 30,
+      "log2fc": 2.0054054260253906,
+      "prediction_summary": {
+        "mean": 0.0561300590634346,
+        "max": 0.16391097009181976,
+        "min": 0.013570879586040974,
+        "std": 0.022833365947008133
+      },
+      "log_gap_estimate": 0.46541252141836953,
+      "notes": "Forward-pass prediction using Decima; log_gap estimated from max/mean ratio across 304 tasks (not MHB-celltype-specific)"
+    }
+  ],
+  "ism_designs": [
+    {
+      "run_id": "random_seed_001",
+      "seed_source": "random_seed",
+      "optimizer": "ism",
+      "max_iterations": 1,
+      "objective": "log_gap",
+      "initial_sequence_length": 200,
+      "initial_log_gap": 0.0036421865224838257,
+      "final_log_gap": 0.07384274478188646,
+      "improvement": 0.07020055825940263,
+      "final_sequence": "GTAGGTAGGCGGGGTATTTGCACTTCCCTTAATCCATAAGGGCTTTTGCCGCGTGTTAGAGGAAGCTATCCCACACTTGTGTATGGCATCTTCCCCCTCAGCCTCCCTCGTGTCGTACTATACGATCATTTAAAGAAAGATATTTGGGATGGAGACGCATGATTCATGGCTAGTTCGGAGAGCGAACGGCGGAGGCCTAG",
+      "final_target_mean": 0.308645635843277,
+      "final_background_mean": 0.27955731749534607,
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_32573335/session_20260509_130915_6350f212/ml_scientist_ism_random_seed_001.csv",
+      "converged": false,
+      "notes": "Single-iteration ISM run for infrastructure smoke test; not expected to converge or produce high-specificity sequences"
+    }
+  ],
+  "best_sequence": {
+    "source": "ism_random_seed_001",
+    "sequence": "GTAGGTAGGCGGGGTATTTGCACTTCCCTTAATCCATAAGGGCTTTTGCCGCGTGTTAGAGGAAGCTATCCCACACTTGTGTATGGCATCTTCCCCCTCAGCCTCCCTCGTGTCGTACTATACGATCATTTAAAGAAAGATATTTGGGATGGAGACGCATGATTCATGGCTAGTTCGGAGAGCGAACGGCGGAGGCCTAG",
+    "log_gap": 0.07384274478188646,
+    "target_mean": 0.308645635843277,
+    "background_mean": 0.27955731749534607
+  },
+  "optimization_metadata": {
+    "total_ism_runs": 1,
+    "max_iterations_per_run": 1,
+    "seed_strategy": "random_200bp",
+    "infrastructure_test": true,
+    "notes": "Smoke test run with max_iterations=1 (single ISM step). Forward-pass predictions use biologist's pre-computed Decima predictions. ISM demonstrates pipeline completeness, not performance."
+  },
+  "summary": {
+    "total_candidates_evaluated": 20,
+    "top_candidate_by_rank": "pou3f3b",
+    "top_candidate_rank_score": 0.976,
+    "top_candidate_log_gap_est": 0.48200483764877555,
+    "ism_best_log_gap": 0.07384274478188646,
+    "ism_converged": false
+  }
+}

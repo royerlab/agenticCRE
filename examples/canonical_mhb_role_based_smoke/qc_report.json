@@ -1,0 +1,62 @@
+{
+  "overall_status": "FAIL",
+  "composite_score": 0.2385,
+  "metrics": {
+    "target_mean": 0.3086,
+    "background_mean": 0.2796,
+    "log_gap": 0.09543573696438679,
+    "n_off_targets": 8,
+    "off_targets_above_50pct_target": 8,
+    "off_targets_above_target": 8,
+    "naturalness": 0.924,
+    "sequence_length": 200,
+    "gc_content": 0.505,
+    "longest_homopolymer": 5,
+    "repeat_fraction": 0.12,
+    "expected_motifs": [
+      "OTX2",
+      "EN2",
+      "GBX2",
+      "LMX1A",
+      "LMX1B",
+      "PAX2",
+      "PAX5",
+      "PAX8"
+    ],
+    "motifs_found": [
+      "MyoD"
+    ],
+    "motifs_missing": [
+      "OTX2",
+      "EN2",
+      "GBX2",
+      "LMX1A",
+      "LMX1B",
+      "PAX2",
+      "PAX5",
+      "PAX8"
+    ]
+  },
+  "blocking_issues": [
+    "8 off-target(s) exceed target activity. Designed sequence is non-specific."
+  ],
+  "warnings": [
+    "log_gap = 0.095 is low (<0.3). Specificity may be insufficient for clear lightsheet imaging.",
+    "8 off-target(s) >50% of target activity. The MHB log_gap benchmark winner had \u22644/24.",
+    "8 of 8 expected motifs missing."
+  ],
+  "recommendations": [
+    "Re-optimize with stricter objective (e.g. log_gap with \u03b5=0.01) or different seed basin."
+  ],
+  "target_celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "component_scores": {
+    "expression": 0.1543,
+    "specificity": 0.0636,
+    "ot_safety": 0.0,
+    "naturalness": 0.924,
+    "motif": 0.0,
+    "complexity": 1.0
+  },
+  "sequence_length": 200
+}
