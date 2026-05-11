@@ -156,40 +156,50 @@ def _merge_record_step_into_next(
     stripped and their reasoning attached to the next sibling tool
     call from the same sub-agent.
 
-    Reasoning sources, in priority order:
-    1. ``reasoning_queues`` from ``_load_role_reasoning_queues``
-       (untruncated, written directly by the MCP tool). When a real
-       tool call matches the head of its ``intended_tool`` queue, we
-       pop and attach.
-    2. The ``record_step`` observation_log entry's truncated
-       ``args_summary`` (fallback for short reasoning where args
-       happen to fit under the 500-char truncation cap).
+    Two paths:
+
+    1. **Queue path (modern, preferred)** — when ``reasoning_queues``
+       is non-empty, the per-role ``{role}_reasoning.jsonl`` written
+       by the ``record_step`` MCP tool is treated as the authoritative
+       (untruncated) source. We match by ``intended_tool`` only —
+       never use a "next call gets the pending reasoning" fallback,
+       because that would attach a record_step's reasoning to an
+       unrelated tool when ``intended_tool`` doesn't match the next
+       call (e.g. agent records intent to call ``de_analysis`` but
+       calls ``atac_check_availability`` first).
+
+    2. **Inline-args fallback (legacy)** — used when no queue file
+       exists at all (older sessions, or sessions where
+       ``AGENTICCRE_SESSION_DIR`` was unset). Walks records in order;
+       each ``record_step``'s embedded reasoning attaches to the
+       next non-``record_step`` entry. Lossy for reasoning over 500
+       chars (truncated by ``_summarize_args``), but better than
+       nothing.
     """
     queues = reasoning_queues or {}
+    has_queue_file = bool(queues)
     merged: List[Dict[str, Any]] = []
-    pending_fallback: Optional[str] = None
+    pending_legacy: Optional[str] = None
 
     for rec in records:
         tool = rec.get("tool", "")
         if tool == "record_step":
-            extracted = _extract_reasoning_from_record_step(rec)
-            if extracted:
-                pending_fallback = extracted
+            if not has_queue_file:
+                extracted = _extract_reasoning_from_record_step(rec)
+                if extracted:
+                    pending_legacy = extracted
             continue
 
         existing = (rec.get("reasoning") or "").strip()
         new_reasoning: Optional[str] = None
 
-        # Priority 1: untruncated queue match by intended_tool.
-        queue = queues.get(tool)
-        if queue:
-            new_reasoning = queue.pop(0)
-
-        # Priority 2: fallback to the in-line record_step truncation.
-        if new_reasoning is None and pending_fallback is not None:
-            new_reasoning = pending_fallback
-
-        pending_fallback = None
+        if has_queue_file:
+            queue = queues.get(tool)
+            if queue:
+                new_reasoning = queue.pop(0)
+        elif pending_legacy is not None:
+            new_reasoning = pending_legacy
+            pending_legacy = None
 
         if new_reasoning and not existing:
             rec = dict(rec)
@@ -866,36 +876,42 @@ class FileLoggingHooks:
             except json.JSONDecodeError:
                 continue
 
-        # Build per-role queues once, up-front.
+        # Build per-role queues once, up-front. Roles with a non-empty
+        # queue file use intended_tool matching exclusively (no
+        # cross-tool fallback). Roles without a queue file fall back
+        # to the in-line truncated args_summary.
         queues_by_role: Dict[str, Dict[str, List[str]]] = {}
+        has_queue_by_role: Dict[str, bool] = {}
 
         def _queues_for(role: str) -> Dict[str, List[str]]:
             if role not in queues_by_role:
-                queues_by_role[role] = _load_role_reasoning_queues(
-                    self.session_dir, role
-                )
+                q = _load_role_reasoning_queues(self.session_dir, role)
+                queues_by_role[role] = q
+                has_queue_by_role[role] = bool(q)
             return queues_by_role[role]
 
-        pending_fallback_by_agent: Dict[str, str] = {}
+        pending_legacy_by_agent: Dict[str, str] = {}
         rewritten: List[Dict[str, Any]] = []
         for rec in entries:
             tool = rec.get("tool", "")
             role = (rec.get("agent_role") or "").strip()
             agent_id = rec.get("agent_id") or ""
             if role and tool == "record_step":
-                extracted = _extract_reasoning_from_record_step(rec)
-                if extracted:
-                    pending_fallback_by_agent[agent_id] = extracted
+                _queues_for(role)  # populate has_queue_by_role
+                if not has_queue_by_role.get(role, False):
+                    extracted = _extract_reasoning_from_record_step(rec)
+                    if extracted:
+                        pending_legacy_by_agent[agent_id] = extracted
                 continue
             if role:
                 new_reasoning: Optional[str] = None
                 role_queues = _queues_for(role)
-                queue = role_queues.get(tool)
-                if queue:
-                    new_reasoning = queue.pop(0)
-                if new_reasoning is None and agent_id in pending_fallback_by_agent:
-                    new_reasoning = pending_fallback_by_agent[agent_id]
-                pending_fallback_by_agent.pop(agent_id, None)
+                if has_queue_by_role.get(role, False):
+                    queue = role_queues.get(tool)
+                    if queue:
+                        new_reasoning = queue.pop(0)
+                else:
+                    new_reasoning = pending_legacy_by_agent.pop(agent_id, None)
                 if new_reasoning and not (rec.get("reasoning") or "").strip():
                     rec = dict(rec)
                     rec["reasoning"] = new_reasoning

@@ -926,6 +926,60 @@ def seeds_demo(
 
 
 @app.command()
+def review(
+    session_dir: Path = typer.Argument(
+        ...,
+        exists=True, file_okay=False, dir_okay=True, readable=True,
+        help="Session directory (the one containing observation_log.jsonl "
+             "and {role}_observation_log.jsonl files).",
+    ),
+    role: Optional[str] = typer.Option(
+        None, "--role", "-r",
+        help="Restrict to a single role (e.g. biologist, ai-ml-scientist, "
+             "comp-biologist). Default: all roles found.",
+    ),
+    fmt: str = typer.Option(
+        "both", "--format", "-f",
+        help="Output format: md, csv, or both.",
+    ),
+    include_bash: bool = typer.Option(
+        False, "--include-bash",
+        help="Include file-I/O calls (Bash/Read/Write/Edit) in the review. "
+             "Off by default — biologists shouldn't grade plumbing.",
+    ),
+):
+    """Generate biologist-gradable reasoning reports from a session.
+
+    Produces three artifacts in ``session_dir``:
+
+    * ``{role}_reasoning_review.md`` — one section per gradable tool
+      call with a 5-axis Likert rubric block to fill in.
+    * ``reasoning_summary.md`` — run-level coverage stats and gaps.
+    * ``reasoning_grading.csv`` — same data, spreadsheet form, for
+      inter-rater aggregation later.
+    """
+    from .review import review_session
+
+    try:
+        result = review_session(
+            session_dir,
+            roles=[role] if role else None,
+            fmt=fmt,
+            include_file_io=include_bash,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(code=1)
+
+    console.print(f"[green]✓[/green] Review artifacts written to {result['session_dir']}")
+    for role_name, n in result["per_role_counts"].items():
+        console.print(f"  [cyan]{role_name}[/cyan]: {n} gradable tool calls")
+    console.print("\nWritten:")
+    for p in result["written"]:
+        console.print(f"  {p}")
+
+
+@app.command()
 def version():
     """Show version information."""
     console.print("[bold]AgenticCRE[/bold] v0.1.0")

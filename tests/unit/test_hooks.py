@@ -518,6 +518,42 @@ class TestFileLoggingHooks:
         # truncated args_summary fallback.
         assert rec["reasoning"] == long_reasoning
 
+    def test_queue_path_does_not_leak_reasoning_across_tools(self, hooks):
+        """Regression for a bug surfaced by job 32644217: when an agent
+        records intent for tool A but ends up calling tool B before
+        tool A, the recorded reasoning must NOT attach to tool B.
+        With a queue file present, matching is strictly by
+        intended_tool — no cross-tool fallback."""
+        with open(hooks.session_dir / "biologist_reasoning.jsonl", "w") as f:
+            f.write(json.dumps({
+                "role": "biologist",
+                "reasoning": "DE analysis to rank markers",
+                "intended_tool": "de_analysis",
+            }) + "\n")
+
+        records = [
+            # The agent recorded intent for de_analysis, then made
+            # an UNRELATED atac_check_availability call FIRST.
+            {"step": 1, "tool": "record_step", "agent_role": "biologist",
+             "agent_id": "t1", "args_summary": "{}", "reasoning": ""},
+            {"step": 2, "tool": "atac_check_availability",
+             "agent_role": "biologist", "agent_id": "t1",
+             "args_summary": "{}", "reasoning": ""},
+            {"step": 3, "tool": "de_analysis", "agent_role": "biologist",
+             "agent_id": "t1", "args_summary": "{}", "reasoning": ""},
+        ]
+        with open(hooks.observation_log_file, "w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+        hooks.finalize_subagent_observation_logs()
+        bio = (hooks.session_dir / "biologist_observation_log.jsonl").read_text().splitlines()
+        entries = [json.loads(l) for l in bio]
+        by_tool = {e["tool"]: e["reasoning"] for e in entries}
+        # atac_check_availability must NOT inherit the de_analysis reasoning
+        assert by_tool["atac_check_availability"] == ""
+        assert "DE analysis" in by_tool["de_analysis"]
+
     def test_queue_matches_by_intended_tool(self, hooks):
         """When the agent records multiple reasons in succession, each
         attaches to its matching intended_tool (FIFO within a tool name),
