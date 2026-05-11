@@ -19,7 +19,7 @@ import json
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.result import (
@@ -86,6 +86,127 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         return TaskCategory.EXPLORATION
     else:
         return TaskCategory.EXPLORATION
+
+
+def _load_role_reasoning_queues(
+    session_dir: Optional[Path], role: str,
+) -> Dict[str, List[str]]:
+    """Read ``{role}_reasoning.jsonl`` (the untruncated record-step log
+    that the ``record_step`` MCP tool writes directly to disk) and
+    build a queue of ``intended_tool -> [reasoning, ...]`` in temporal
+    order.
+
+    This is the AUTHORITATIVE source for sub-agent reasoning — far
+    better than re-parsing ``observation_log.args_summary`` because:
+    (1) it is not truncated to 500 chars, (2) it is written directly
+    by the in-process MCP tool with no SDK serialization losses.
+    """
+    queues: Dict[str, List[str]] = {}
+    if session_dir is None:
+        return queues
+    path = session_dir / f"{role}_reasoning.jsonl"
+    if not path.exists():
+        return queues
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        intended = (r.get("intended_tool") or "").strip()
+        reasoning = (r.get("reasoning") or "").strip()
+        if intended and reasoning:
+            queues.setdefault(intended, []).append(reasoning)
+    return queues
+
+
+def _extract_reasoning_from_record_step(rec: Dict[str, Any]) -> str:
+    """Fallback path: pull ``reasoning`` out of a ``record_step``
+    observation_log entry's ``args_summary`` field. Works only when the
+    full args (role + reasoning + intended_tool + intended_args_summary)
+    serialize to under 500 chars — for longer reasoning this returns ""
+    and the caller should fall back to the untruncated
+    ``{role}_reasoning.jsonl`` source via ``_load_role_reasoning_queues``.
+
+    Returns empty string on parse failure — never raises.
+    """
+    args = rec.get("args_summary")
+    if not args:
+        return ""
+    if isinstance(args, dict):
+        return str(args.get("reasoning", "") or "")
+    if not isinstance(args, str):
+        return ""
+    try:
+        parsed = json.loads(args)
+    except (json.JSONDecodeError, TypeError):
+        return ""
+    if isinstance(parsed, dict):
+        return str(parsed.get("reasoning", "") or "")
+    return ""
+
+
+def _merge_record_step_into_next(
+    records: List[Dict[str, Any]],
+    reasoning_queues: Optional[Dict[str, List[str]]] = None,
+) -> List[Dict[str, Any]]:
+    """Build a per-role observation log with ``record_step`` entries
+    stripped and their reasoning attached to the next sibling tool
+    call from the same sub-agent.
+
+    Two paths:
+
+    1. **Queue path (modern, preferred)** — when ``reasoning_queues``
+       is non-empty, the per-role ``{role}_reasoning.jsonl`` written
+       by the ``record_step`` MCP tool is treated as the authoritative
+       (untruncated) source. We match by ``intended_tool`` only —
+       never use a "next call gets the pending reasoning" fallback,
+       because that would attach a record_step's reasoning to an
+       unrelated tool when ``intended_tool`` doesn't match the next
+       call (e.g. agent records intent to call ``de_analysis`` but
+       calls ``atac_check_availability`` first).
+
+    2. **Inline-args fallback (legacy)** — used when no queue file
+       exists at all (older sessions, or sessions where
+       ``AGENTICCRE_SESSION_DIR`` was unset). Walks records in order;
+       each ``record_step``'s embedded reasoning attaches to the
+       next non-``record_step`` entry. Lossy for reasoning over 500
+       chars (truncated by ``_summarize_args``), but better than
+       nothing.
+    """
+    queues = reasoning_queues or {}
+    has_queue_file = bool(queues)
+    merged: List[Dict[str, Any]] = []
+    pending_legacy: Optional[str] = None
+
+    for rec in records:
+        tool = rec.get("tool", "")
+        if tool == "record_step":
+            if not has_queue_file:
+                extracted = _extract_reasoning_from_record_step(rec)
+                if extracted:
+                    pending_legacy = extracted
+            continue
+
+        existing = (rec.get("reasoning") or "").strip()
+        new_reasoning: Optional[str] = None
+
+        if has_queue_file:
+            queue = queues.get(tool)
+            if queue:
+                new_reasoning = queue.pop(0)
+        elif pending_legacy is not None:
+            new_reasoning = pending_legacy
+            pending_legacy = None
+
+        if new_reasoning and not existing:
+            rec = dict(rec)
+            rec["reasoning"] = new_reasoning
+
+        merged.append(rec)
+    return merged
 
 
 class ReasoningCaptureHooks:
@@ -241,12 +362,23 @@ class ReasoningCaptureHooks:
         """SDK hook: called when a subagent Task completes.
 
         SubagentStopHookInput fields: agent_id, agent_type, agent_transcript_path.
+
+        The ``agent_transcript_path`` is captured so we can parse the
+        sub-agent's full conversation later (in
+        ``finalize_subagent_observation_logs``) and produce per-role
+        observation logs + back-fill the main observation_log's empty
+        reasoning fields. Sub-agent text/thinking blocks don't reach
+        the parent's hooks, so the transcript file is the only way to
+        recover their reasoning.
         """
         agent_id = input_data.get("agent_id", tool_use_id or "")
+        agent_transcript_path = input_data.get("agent_transcript_path")
         delegations = self._trace.metadata.get("delegations", [])
         for d in delegations:
             if d.get("agent_id") == agent_id and "completed_at" not in d:
                 d["completed_at"] = datetime.now().isoformat()
+                if agent_transcript_path:
+                    d["agent_transcript_path"] = agent_transcript_path
                 break
         return {}
 
@@ -361,6 +493,14 @@ class FileLoggingHooks:
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.tool_calls_file = self.session_dir / "tool_calls.jsonl"
         self.observation_log_file = self.session_dir / "observation_log.jsonl"  # M2
+
+        # PR #134 Option 1: the `record_step` MCP tool reads this env
+        # var to locate where to append the per-role reasoning JSONL.
+        # Setting it here means in-process MCP servers see the same dir
+        # that observation_log lives in, even when the sub-agent runs in
+        # a separate SDK conversation context.
+        import os as _os
+        _os.environ["AGENTICCRE_SESSION_DIR"] = str(self.session_dir)
 
         metadata = {
             "session_id": session_id,
@@ -509,6 +649,277 @@ class FileLoggingHooks:
                             "has_output": call.get("tool_output") is not None,
                         }
                         f.write(json.dumps(record, default=str) + "\n")
+
+        # Sub-agent reasoning capture: parse each delegation's transcript
+        # file (captured by on_subagent_stop) and write per-role
+        # observation_log files + back-fill empty reasoning fields in
+        # the main observation_log. See sdk/subagent_transcript.py for
+        # the parser. Best-effort — failures are logged but not raised.
+        self.finalize_subagent_observation_logs()
+
+    def finalize_subagent_observation_logs(self) -> Dict[str, Any]:
+        """Emit per-role ``{role}_observation_log.jsonl`` files in
+        ``session_dir`` by splitting ``observation_log.jsonl`` on the
+        ``agent_role`` field that the live capture path attaches to each
+        record.
+
+        Two complementary sources, in priority order:
+
+        1. **Live capture (PR #134 follow-up, 2026-05-10)** — preferred,
+           always available in ``query()`` mode. ``AgenticCREAgent``
+           tags observation records with ``agent_role`` + ``agent_id``
+           based on each ``AssistantMessage.parent_tool_use_id``. We
+           simply group ``observation_log.jsonl`` by that field.
+
+        2. **Transcript parsing (PR #134 original)** — used only when
+           ``SubagentStop`` hooks captured an ``agent_transcript_path``
+           (interactive Claude Code mode). Falls back to parsing the
+           per-sub-agent transcript file. In ``query()`` one-shot mode
+           those hooks rarely fire, so this branch is usually a no-op.
+
+        Called automatically from ``end_session``. Safe to call multiple
+        times — file writes are idempotent (per-role logs are overwritten).
+
+        Returns:
+            Summary dict::
+
+                {
+                    "subagent_logs_written": [str, ...],   # paths
+                    "n_main_log_records_backfilled": int,
+                    "errors": [str, ...],
+                    "source": "live" | "transcripts" | "none",
+                }
+        """
+        summary: Dict[str, Any] = {
+            "subagent_logs_written": [],
+            "n_main_log_records_backfilled": 0,
+            "errors": [],
+            "source": "none",
+        }
+        if not self.session_dir:
+            return summary
+
+        # Path 1: split observation_log.jsonl by agent_role tag.
+        if (
+            self.observation_log_file is not None
+            and self.observation_log_file.exists()
+        ):
+            try:
+                n_written = self._split_observation_log_by_role(summary)
+                if n_written > 0:
+                    summary["source"] = "live"
+            except Exception as e:
+                summary["errors"].append(
+                    f"_split_observation_log_by_role: {e}"
+                )
+
+        if summary["source"] == "live":
+            return summary
+
+        # Path 2: transcript-based fallback.
+        delegations = self._reasoning._trace.metadata.get("delegations", [])
+        if not delegations:
+            return summary
+
+        from agenticcre.sdk.subagent_transcript import (
+            backfill_main_observation_log,
+            parse_subagent_transcript,
+            write_role_observation_log,
+        )
+
+        records_by_role: Dict[str, list] = {}
+        records_by_id: Dict[str, list] = {}
+
+        for d in delegations:
+            transcript_path_raw = d.get("agent_transcript_path")
+            if not transcript_path_raw:
+                continue
+            transcript_path = Path(transcript_path_raw)
+            agent_type = d.get("agent_type", "unknown")
+            agent_id = d.get("agent_id", "unknown")
+            role = agent_type.replace("-agent", "")
+
+            try:
+                records = parse_subagent_transcript(
+                    transcript_path,
+                    role=role,
+                    agent_id=agent_id,
+                    started_at=d.get("started_at"),
+                )
+            except Exception as e:
+                summary["errors"].append(
+                    f"parse_subagent_transcript({transcript_path}): {e}"
+                )
+                continue
+
+            if not records:
+                continue
+            records_by_role.setdefault(role, []).extend(records)
+            records_by_id[agent_id] = records
+
+        for role, records in records_by_role.items():
+            try:
+                out_path = write_role_observation_log(
+                    self.session_dir, role, records
+                )
+                if out_path is not None:
+                    summary["subagent_logs_written"].append(str(out_path))
+            except Exception as e:
+                summary["errors"].append(
+                    f"write_role_observation_log({role}): {e}"
+                )
+
+        if self.observation_log_file is not None and records_by_id:
+            try:
+                n_filled = backfill_main_observation_log(
+                    self.observation_log_file, records_by_id
+                )
+                summary["n_main_log_records_backfilled"] = n_filled
+            except Exception as e:
+                summary["errors"].append(
+                    f"backfill_main_observation_log: {e}"
+                )
+
+        if summary["subagent_logs_written"]:
+            summary["source"] = "transcripts"
+        return summary
+
+    def _split_observation_log_by_role(self, summary: Dict[str, Any]) -> int:
+        """Group records in ``observation_log.jsonl`` by ``agent_role`` and
+        write each non-empty group to ``{role}_observation_log.jsonl``.
+
+        Records without an ``agent_role`` field, or with an empty role,
+        are treated as orchestrator-level and skipped — they already
+        live in the main log.
+
+        ``record_step`` entries (PR #134 Option 1) carry a sub-agent's
+        per-tool reasoning in their ``args_summary`` field. They are
+        STRIPPED from per-role logs, and their reasoning is propagated
+        into the next sibling tool call's ``reasoning`` field. This
+        gives biologist evaluators a clean per-role log with one row
+        per "real" tool call, each carrying the LLM's plain-language
+        rationale for invoking it.
+
+        Returns the number of per-role files written.
+        """
+        records_by_role: Dict[str, list] = {}
+        path = self.observation_log_file
+        if path is None or not path.exists():
+            return 0
+
+        for raw in path.read_text().splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            role = (rec.get("agent_role") or "").strip()
+            if not role:
+                continue
+            records_by_role.setdefault(role, []).append(rec)
+
+        n_written = 0
+        for role, records in records_by_role.items():
+            queues = _load_role_reasoning_queues(self.session_dir, role)
+            merged = _merge_record_step_into_next(records, queues)
+            out_path = self.session_dir / f"{role}_observation_log.jsonl"
+            try:
+                with out_path.open("w") as f:
+                    for rec in merged:
+                        f.write(json.dumps(rec, default=str) + "\n")
+                summary["subagent_logs_written"].append(str(out_path))
+                n_written += 1
+            except Exception as e:
+                summary["errors"].append(
+                    f"write {out_path.name}: {e}"
+                )
+
+        # Also rewrite the main observation_log.jsonl with reasoning
+        # propagated from record_step into the next sibling sub-agent
+        # call. This way biologist evaluators get the same back-fill
+        # whether they read main or per-role logs.
+        try:
+            self._backfill_main_log_from_record_steps()
+        except Exception as e:
+            summary["errors"].append(
+                f"backfill main from record_steps: {e}"
+            )
+
+        return n_written
+
+    def _backfill_main_log_from_record_steps(self) -> None:
+        """Rewrite ``observation_log.jsonl`` in place: drop sub-agent
+        ``record_step`` entries and propagate their reasoning into the
+        next observation entry from the same role whose ``reasoning``
+        field is empty.
+
+        Primary source: per-role ``{role}_reasoning.jsonl`` files
+        (untruncated, written directly by the ``record_step`` MCP
+        tool). Falls back to the truncated in-line ``args_summary``
+        when the role's reasoning file is missing for that tool.
+
+        Orchestrator-level records (empty ``agent_role``) are passed
+        through unchanged.
+        """
+        path = self.observation_log_file
+        if path is None or not path.exists():
+            return
+        entries: List[Dict[str, Any]] = []
+        for raw in path.read_text().splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                entries.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+
+        # Build per-role queues once, up-front. Roles with a non-empty
+        # queue file use intended_tool matching exclusively (no
+        # cross-tool fallback). Roles without a queue file fall back
+        # to the in-line truncated args_summary.
+        queues_by_role: Dict[str, Dict[str, List[str]]] = {}
+        has_queue_by_role: Dict[str, bool] = {}
+
+        def _queues_for(role: str) -> Dict[str, List[str]]:
+            if role not in queues_by_role:
+                q = _load_role_reasoning_queues(self.session_dir, role)
+                queues_by_role[role] = q
+                has_queue_by_role[role] = bool(q)
+            return queues_by_role[role]
+
+        pending_legacy_by_agent: Dict[str, str] = {}
+        rewritten: List[Dict[str, Any]] = []
+        for rec in entries:
+            tool = rec.get("tool", "")
+            role = (rec.get("agent_role") or "").strip()
+            agent_id = rec.get("agent_id") or ""
+            if role and tool == "record_step":
+                _queues_for(role)  # populate has_queue_by_role
+                if not has_queue_by_role.get(role, False):
+                    extracted = _extract_reasoning_from_record_step(rec)
+                    if extracted:
+                        pending_legacy_by_agent[agent_id] = extracted
+                continue
+            if role:
+                new_reasoning: Optional[str] = None
+                role_queues = _queues_for(role)
+                if has_queue_by_role.get(role, False):
+                    queue = role_queues.get(tool)
+                    if queue:
+                        new_reasoning = queue.pop(0)
+                else:
+                    new_reasoning = pending_legacy_by_agent.pop(agent_id, None)
+                if new_reasoning and not (rec.get("reasoning") or "").strip():
+                    rec = dict(rec)
+                    rec["reasoning"] = new_reasoning
+            rewritten.append(rec)
+
+        with path.open("w") as f:
+            for rec in rewritten:
+                f.write(json.dumps(rec, default=str) + "\n")
 
     def write_observation(self, record: Dict[str, Any]) -> None:
         """Append a structured observation record to observation_log.jsonl.

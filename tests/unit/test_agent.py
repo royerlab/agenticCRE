@@ -359,6 +359,129 @@ class TestResultExtractionRealSDKForms:
         assert agent._result.designed_sequence == "TTAA" * 50
 
 
+class TestSubagentLiveCapture:
+    """Tests for parent_tool_use_id-based reasoning routing.
+
+    PR #134 follow-up (2026-05-10). The SDK's ``query()`` mode does not
+    fire SubagentStart/Stop hooks reliably, but it *does* tag sub-agent
+    messages with ``parent_tool_use_id``. ``_process_message`` routes
+    text/thinking blocks into a per-sub-agent buffer keyed off that
+    field, so each sub-agent's tool calls land in the observation log
+    with their own reasoning + agent_role + agent_id tag.
+    """
+
+    @pytest.mark.skipif(UserMessage is None, reason="claude_agent_sdk not installed")
+    def test_orchestrator_text_does_not_leak_into_subagent(self):
+        """Orchestrator text emitted before a Task tool_use must NOT
+        attach to a subsequent sub-agent tool call."""
+        from unittest.mock import MagicMock
+        from claude_agent_sdk import AssistantMessage, TextBlock, ToolUseBlock
+
+        agent = AgenticCREAgent()
+
+        # Step 1: orchestrator emits text + Task tool_use (delegating to biologist)
+        orch_text = MagicMock(spec=TextBlock)
+        orch_text.text = "I'll delegate biology questions to the biologist sub-agent."
+        task_use = MagicMock(spec=ToolUseBlock)
+        task_use.name = "Task"
+        task_use.id = "task_call_1"
+        task_use.input = {"subagent_type": "biologist-agent", "prompt": "Find MHB markers"}
+
+        orch_msg = MagicMock(spec=AssistantMessage)
+        orch_msg.content = [orch_text, task_use]
+        orch_msg.parent_tool_use_id = None
+        agent._process_message(orch_msg)
+
+        # The Task call itself should have the orchestrator's text as reasoning,
+        # and an empty agent_role (it IS the orchestrator's call).
+        assert agent._result.tool_calls[0]["tool_name"] == "Task"
+        assert "delegate biology" in agent._result.tool_calls[0]["reasoning"]
+        assert agent._result.tool_calls[0]["agent_role"] == ""
+
+        # Step 2: biologist sub-agent emits text then a tool_use
+        bio_text = MagicMock(spec=TextBlock)
+        bio_text.text = "I'll search the atlas for MHB markers first."
+        bio_tool = MagicMock(spec=ToolUseBlock)
+        bio_tool.name = "mcp__discovery__atlas_search"
+        bio_tool.id = "atlas_call_1"
+        bio_tool.input = {"celltype": "MHB", "timepoint": "16hpf"}
+
+        bio_msg = MagicMock(spec=AssistantMessage)
+        bio_msg.content = [bio_text, bio_tool]
+        bio_msg.parent_tool_use_id = "task_call_1"
+        agent._process_message(bio_msg)
+
+        # Sub-agent's atlas_search must have biologist's text, NOT orchestrator's.
+        atlas_call = agent._result.tool_calls[1]
+        assert atlas_call["tool_name"] == "mcp__discovery__atlas_search"
+        assert "search the atlas" in atlas_call["reasoning"]
+        assert "delegate biology" not in atlas_call["reasoning"]
+        assert atlas_call["agent_role"] == "biologist"
+        assert atlas_call["agent_id"] == "task_call_1"
+
+    @pytest.mark.skipif(UserMessage is None, reason="claude_agent_sdk not installed")
+    def test_two_subagents_have_independent_buffers(self):
+        """Concurrent (or interleaved) sub-agents must not share reasoning."""
+        from unittest.mock import MagicMock
+        from claude_agent_sdk import AssistantMessage, TextBlock, ToolUseBlock
+
+        agent = AgenticCREAgent()
+
+        # Register two sub-agent roles via Task calls
+        for tid, role in [("t1", "biologist-agent"), ("t2", "ml-scientist-agent")]:
+            tu = MagicMock(spec=ToolUseBlock)
+            tu.name = "Task"
+            tu.id = tid
+            tu.input = {"subagent_type": role, "prompt": "x"}
+            m = MagicMock(spec=AssistantMessage)
+            m.content = [tu]
+            m.parent_tool_use_id = None
+            agent._process_message(m)
+
+        # Biologist text → ml tool_use (different parents) → biologist tool_use
+        bt = MagicMock(spec=TextBlock); bt.text = "biologist thinking"
+        mt = MagicMock(spec=TextBlock); mt.text = "ml scientist thinking"
+        b_tool = MagicMock(spec=ToolUseBlock); b_tool.name = "atlas_search"; b_tool.id = "b1"; b_tool.input = {}
+        m_tool = MagicMock(spec=ToolUseBlock); m_tool.name = "predict_activity"; m_tool.id = "m1"; m_tool.input = {}
+
+        bm = MagicMock(spec=AssistantMessage); bm.content = [bt]; bm.parent_tool_use_id = "t1"
+        agent._process_message(bm)
+        mm = MagicMock(spec=AssistantMessage); mm.content = [mt, m_tool]; mm.parent_tool_use_id = "t2"
+        agent._process_message(mm)
+        bm2 = MagicMock(spec=AssistantMessage); bm2.content = [b_tool]; bm2.parent_tool_use_id = "t1"
+        agent._process_message(bm2)
+
+        calls_by_id = {c["tool_use_id"]: c for c in agent._result.tool_calls}
+        assert calls_by_id["m1"]["agent_role"] == "ml-scientist"
+        assert "ml scientist" in calls_by_id["m1"]["reasoning"]
+        assert "biologist" not in calls_by_id["m1"]["reasoning"]
+        assert calls_by_id["b1"]["agent_role"] == "biologist"
+        assert "biologist thinking" in calls_by_id["b1"]["reasoning"]
+        assert "ml scientist" not in calls_by_id["b1"]["reasoning"]
+
+    @pytest.mark.skipif(UserMessage is None, reason="claude_agent_sdk not installed")
+    def test_observation_record_tagged_with_role(self):
+        """The pending observation entry must carry agent_role + agent_id."""
+        from unittest.mock import MagicMock
+        from claude_agent_sdk import AssistantMessage, TextBlock, ToolUseBlock
+
+        agent = AgenticCREAgent()
+        agent._subagent_role_by_parent["task_x"] = "comp-biologist"
+
+        text = MagicMock(spec=TextBlock); text.text = "running fimo"
+        tu = MagicMock(spec=ToolUseBlock); tu.name = "fimo_scan"; tu.id = "fimo_1"; tu.input = {"db": "cisbp"}
+        msg = MagicMock(spec=AssistantMessage)
+        msg.content = [text, tu]
+        msg.parent_tool_use_id = "task_x"
+        agent._process_message(msg)
+
+        obs = agent._pending_obs["fimo_1"]
+        assert obs["agent_role"] == "comp-biologist"
+        assert obs["agent_id"] == "task_x"
+        assert obs["tool"] == "fimo_scan"
+        assert "running fimo" in obs["reasoning"]
+
+
 class TestGetDesignResult:
     """Tests for get_design_result()."""
 

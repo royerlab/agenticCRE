@@ -11,6 +11,7 @@ from agenticcre.mcp.synthesis_server import (
     _list_artifacts,
     _load_observation_log,
     create_synthesis_server,
+    record_step_mcp,
     report_subagent_mcp,
     verification_subagent_mcp,
 )
@@ -299,10 +300,64 @@ def test_verification_subagent_invalid_session_dir(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_create_synthesis_server_registers_two_tools():
+def test_create_synthesis_server_registers_three_tools():
     server = create_synthesis_server()
     # SDK MCP server config uses "instance" for the actual server object.
     assert "instance" in server
+
+
+# ---------------------------------------------------------------------------
+# record_step — PR #134 Option 1 (sub-agent reasoning capture)
+# ---------------------------------------------------------------------------
+
+
+def test_record_step_writes_jsonl_to_session_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTICCRE_SESSION_DIR", str(tmp_path))
+    result = asyncio.run(record_step_mcp.handler({
+        "role": "biologist",
+        "reasoning": "Atlas search to confirm 16hpf MHB coverage",
+        "intended_tool": "atlas_search",
+        "intended_args_summary": "celltype=MHB tp=16hpf",
+    }))
+    payload = json.loads(result["content"][0]["text"])
+    assert payload["status"] == "recorded"
+    out = tmp_path / "biologist_reasoning.jsonl"
+    assert out.exists()
+    rec = json.loads(out.read_text().splitlines()[0])
+    assert rec["role"] == "biologist"
+    assert "Atlas search to confirm" in rec["reasoning"]
+    assert rec["intended_tool"] == "atlas_search"
+
+
+def test_record_step_separate_files_per_role(tmp_path, monkeypatch):
+    """Two roles writing concurrently produce two distinct files."""
+    monkeypatch.setenv("AGENTICCRE_SESSION_DIR", str(tmp_path))
+    asyncio.run(record_step_mcp.handler({
+        "role": "ai-ml-scientist",
+        "reasoning": "Forward inference on all candidates",
+        "intended_tool": "predict_activity",
+    }))
+    asyncio.run(record_step_mcp.handler({
+        "role": "comp-biologist",
+        "reasoning": "FIMO scan with HOCOMOCO v12 default",
+        "intended_tool": "fimo_scan",
+    }))
+    assert (tmp_path / "ai-ml-scientist_reasoning.jsonl").exists()
+    assert (tmp_path / "comp-biologist_reasoning.jsonl").exists()
+
+
+def test_record_step_no_session_dir_does_not_raise(monkeypatch):
+    """If AGENTICCRE_SESSION_DIR isn't set, the tool returns gracefully —
+    we never want a missing env var to abort a sub-agent's call chain."""
+    monkeypatch.delenv("AGENTICCRE_SESSION_DIR", raising=False)
+    result = asyncio.run(record_step_mcp.handler({
+        "role": "biologist",
+        "reasoning": "fine even without env var",
+        "intended_tool": "atlas_search",
+    }))
+    payload = json.loads(result["content"][0]["text"])
+    assert payload["status"] == "recorded"
+    assert payload["written_to"] is None
 
 
 def test_synthesis_server_in_get_stdio_mcp_configs():

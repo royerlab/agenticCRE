@@ -66,6 +66,59 @@ def _mcp_tools(server: str, tool_names: list[str]) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
+# Step-log protocol (PR #134 Option 1, 2026-05-10)
+# ---------------------------------------------------------------------------
+#
+# The Claude Agent SDK's ``query()`` mode strips text/thinking blocks from
+# sub-agent messages before forwarding to the parent stream, so the
+# orchestrator's observation_log records each sub-agent tool call with an
+# empty ``reasoning`` field — biologist evaluators can't grade reasoning
+# they can't see. Workaround: each sub-agent prompt mandates calling the
+# ``record_step`` MCP tool immediately before every other tool call. The
+# session-end hook splices that reasoning into the sub-agent's per-role
+# observation log.
+
+def _step_log_protocol(role: str) -> str:
+    return f"""## Reasoning-capture protocol — MANDATORY
+
+Immediately BEFORE every non-trivial tool call you make, call
+``mcp__synthesis__record_step`` with these args:
+
+- ``role``: ``"{role}"`` (always — your sub-agent role name)
+- ``reasoning``: 1–3 sentences in plain English explaining
+  (a) what you expect this call to tell you,
+  (b) why this tool and not another, and
+  (c) what you'll do if the tool returns nothing useful.
+- ``intended_tool``: the bare tool name you're about to call
+  (e.g. ``"atlas_search"``, ``"predict_activity"``, ``"fimo_scan"``).
+- ``intended_args_summary``: one-line plain-English summary of the
+  args you'll pass (gene names, celltype, key flags).
+
+You DO NOT need to call ``record_step`` before:
+- Read/Write/Bash for moving JSON files around at the end of your run
+- ``record_step`` itself (obviously)
+- Trivial lookup calls inside a tight loop (e.g. ``list_celltypes``
+  three times in a row) — one ``record_step`` before the loop is fine.
+
+Why this matters: the parent orchestrator cannot see your inner
+monologue in query() mode. ``record_step`` is the ONLY mechanism that
+makes your reasoning visible in the per-role observation log that
+biologists will grade (M7). If you skip it, your tool calls land in
+the log with no rationale.
+
+After the tool call returns, you do NOT need to call ``record_step``
+again — the parser attributes the recorded reasoning to your next
+tool call automatically.
+"""
+
+
+# The qualified MCP name. Sub-agent tool lists include this entry so
+# the SDK will route ``record_step`` invocations to the synthesis MCP
+# server's in-process tool.
+_RECORD_STEP_TOOL = "mcp__synthesis__record_step"
+
+
+# ---------------------------------------------------------------------------
 # Role-based agent: biologist (D-3, 2026-05-07)
 # ---------------------------------------------------------------------------
 #
@@ -186,6 +239,9 @@ BIOLOGIST_AGENT_TOOLS = (
         "Read",
         "Write",
         "Bash",
+        # PR #134 Option 1: reasoning capture for the orchestrator's
+        # observation_log. Mandated by the prompt's step-log protocol.
+        _RECORD_STEP_TOOL,
     ]
     + _mcp_tools("discovery", [
         "atlas_search", "atlas_info",
@@ -228,6 +284,9 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     skill_body = load_skill("biologist")
     if skill_body:
         prompt = prompt + "\n\n" + skill_body
+
+    # PR #134 Option 1: mandate per-tool reasoning capture.
+    prompt = prompt + "\n\n" + _step_log_protocol("biologist")
 
     return AgentDefinition(
         description=(
@@ -380,6 +439,8 @@ AI_ML_SCIENTIST_AGENT_TOOLS = (
         "Read",
         "Write",
         "Bash",
+        # PR #134 Option 1: mandated by the step-log protocol below.
+        _RECORD_STEP_TOOL,
     ]
     + _mcp_tools("prediction", [
         "predict_activity",
@@ -438,6 +499,9 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
         skill_body = load_skill(skill_name)
         if skill_body:
             prompt = prompt + "\n\n" + skill_body
+
+    # PR #134 Option 1: mandate per-tool reasoning capture.
+    prompt = prompt + "\n\n" + _step_log_protocol("ai-ml-scientist")
 
     return AgentDefinition(
         description=(
@@ -602,6 +666,8 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "Read",
         "Write",
         "Bash",
+        # PR #134 Option 1: mandated by the step-log protocol below.
+        _RECORD_STEP_TOOL,
     ]
     + _mcp_tools("analysis", [
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
@@ -651,6 +717,9 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     skill_body = load_skill("comp-biologist")
     if skill_body:
         prompt = prompt + "\n\n" + skill_body
+
+    # PR #134 Option 1: mandate per-tool reasoning capture.
+    prompt = prompt + "\n\n" + _step_log_protocol("comp-biologist")
 
     return AgentDefinition(
         description=(
