@@ -3,7 +3,8 @@
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+# 16G headroom over observed peak 6.7G (job 32644217); ISM round count does not scale memory because ISM runs as a separate inner job.
+#SBATCH --mem=16G
 #SBATCH --time=8:00:00
 #SBATCH --output=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.out
 #SBATCH --error=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.err
@@ -24,6 +25,23 @@
 #
 # After completion (success/fail):
 #   seff ${JOBID}
+
+# GPU class selection
+# -------------------
+# This script uses `--gres=gpu:1` (any GPU class) so it stays portable.
+# Override on the sbatch command line to pin a specific class per run.
+#
+#   SMOKE tests (M6_ISM_ROUNDS=1, ~30 min wall):
+#     L40S is sufficient. Example:
+#       sbatch --gres=gpu:l40s:1 --mem=12G --time=2:00:00 scripts/m6_canonical/submit_m6.sh
+#
+#   PRODUCTION runs (M6_ISM_ROUNDS=100, ~4-6 h wall):
+#     Prefer H100 or H200 for ISM throughput. Examples:
+#       sbatch --gres=gpu:h100:1 scripts/m6_canonical/submit_m6.sh
+#       sbatch --gres=gpu:h200:1 scripts/m6_canonical/submit_m6.sh
+#
+#   Available GPU classes on this cluster (sinfo): a100, a6000, a40,
+#   h100, l40s, h200, pro6000.
 
 set -e
 

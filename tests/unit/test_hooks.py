@@ -518,6 +518,59 @@ class TestFileLoggingHooks:
         # truncated args_summary fallback.
         assert rec["reasoning"] == long_reasoning
 
+    def test_end_session_auto_runs_review(self, hooks):
+        """``end_session`` should call ``review_session`` after
+        ``finalize_subagent_observation_logs`` so per-role review
+        Markdown + grading CSV land in the bundle automatically.
+        """
+        # Seed observation_log with one biologist sub-agent call so the
+        # finalizer has something to split + review.
+        with open(hooks.observation_log_file, "w") as f:
+            f.write(json.dumps({
+                "step": 1, "tool": "atlas_search",
+                "agent_role": "biologist", "agent_id": "t1",
+                "args_summary": '{"celltype": "MHB"}',
+                "reasoning": "checking atlas coverage",
+                "result_summary": "667 cells",
+            }) + "\n")
+
+        hooks.end_session()
+
+        # Review artifacts should be on disk.
+        assert (hooks.session_dir / "biologist_reasoning_review.md").exists()
+        assert (hooks.session_dir / "reasoning_summary.md").exists()
+        assert (hooks.session_dir / "reasoning_grading.csv").exists()
+
+    def test_end_session_review_failure_does_not_raise(self, hooks, monkeypatch):
+        """An exception from ``review_session`` must NOT propagate out
+        of ``end_session`` — session finalization is best-effort."""
+        # Seed minimum data so review_session is reached.
+        with open(hooks.observation_log_file, "w") as f:
+            f.write(json.dumps({
+                "step": 1, "tool": "atlas_search",
+                "agent_role": "biologist", "agent_id": "t1",
+                "args_summary": "{}", "reasoning": "x", "result_summary": "y",
+            }) + "\n")
+
+        from agenticcre.cli import review as review_mod
+
+        def _explode(*_, **__):
+            raise RuntimeError("synthetic failure")
+        monkeypatch.setattr(review_mod, "review_session", _explode)
+
+        # Must not raise
+        hooks.end_session()
+
+    def test_end_session_no_per_role_logs_skips_review(self, hooks):
+        """If finalize_subagent produced no per-role files (orchestrator-
+        only run), review_session raises FileNotFoundError internally —
+        the end_session swallow path keeps things quiet."""
+        # No observation_log entries → no per-role files → no review.
+        hooks.end_session()
+        # Confirm no review artifacts were created.
+        assert not (hooks.session_dir / "reasoning_summary.md").exists()
+        assert not (hooks.session_dir / "reasoning_grading.csv").exists()
+
     def test_queue_path_does_not_leak_reasoning_across_tools(self, hooks):
         """Regression for a bug surfaced by job 32644217: when an agent
         records intent for tool A but ends up calling tool B before
