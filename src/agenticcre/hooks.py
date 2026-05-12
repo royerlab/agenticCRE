@@ -657,6 +657,26 @@ class FileLoggingHooks:
         # the parser. Best-effort — failures are logged but not raised.
         self.finalize_subagent_observation_logs()
 
+        # M7 auto-review: turn the per-role observation logs into
+        # biologist-gradable Markdown + CSV artifacts so they land in
+        # the bundle without a second command. Best-effort — a review
+        # failure must NOT tank session finalization. Skipped silently
+        # when no per-role logs exist (e.g. orchestrator-only runs
+        # where ``finalize_subagent_observation_logs`` had nothing to
+        # split).
+        try:
+            from agenticcre.cli.review import review_session
+            review_session(self.session_dir)
+        except FileNotFoundError:
+            # No per-role logs to review — orchestrator-only run.
+            pass
+        except Exception as e:
+            import sys
+            print(
+                f"[logging] auto-review failed (non-fatal): {e}",
+                file=sys.stderr,
+            )
+
     def finalize_subagent_observation_logs(self) -> Dict[str, Any]:
         """Emit per-role ``{role}_observation_log.jsonl`` files in
         ``session_dir`` by splitting ``observation_log.jsonl`` on the

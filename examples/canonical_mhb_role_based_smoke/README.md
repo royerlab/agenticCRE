@@ -88,8 +88,13 @@ For evaluating the agent's reasoning quality, look at:
 2. **`observation_log.jsonl`** — every tool call with the reasoning
    text emitted by the orchestrator immediately before that call.
    Filter to orchestrator-level tool calls; sub-agent tool calls
-   (steps from biologist / ml-scientist / comp-biologist) currently
-   show empty reasoning fields (PR-A hook-propagation gap; tracked).
+   (steps from biologist / ml-scientist / comp-biologist) are empty
+   in this bundle because it predates PR #134. Bundles regenerated
+   after PR #134 carry per-role `{role}_observation_log.jsonl` with
+   `reasoning` fields spliced in from each sub-agent's `record_step`
+   calls. Readers wanting biology-graded reasoning should run
+   `agenticcre review <session_dir>` to produce the per-role
+   markdown/CSV grading artifacts.
 3. **`biologist_report.json` § candidates[].provenance** — for each
    candidate, the agent records DE rank + literature support + ATAC
    strength + the composite rank_score. Audit by checking that the
@@ -125,12 +130,31 @@ fixed in flight (see PR #132 commit messages):
 
 Plus one bug surface that didn't block this run but is worth tracking:
 
-- **Sub-agent reasoning capture** (P1 follow-up): the `reasoning`
-  field is empty for tool calls inside biologist / ml-scientist /
-  comp-biologist `Task` invocations. The SDK doesn't deliver
-  sub-agent text/thinking blocks to the parent's hooks. Workaround
-  via per-role observation logs from `agent_transcript_path` is
-  tracked.
+- **Sub-agent reasoning capture** (closed by PR #134, merged
+  2026-05-11): the SDK's `query()` mode still strips sub-agent
+  text/thinking blocks from the parent stream, but the gap is now
+  closed by an explicit-write protocol. A new MCP tool
+  `mcp__synthesis__record_step(role, reasoning, intended_tool,
+  intended_args_summary)` is called by each sub-agent immediately
+  before every non-trivial tool call; the prompt protocol is
+  injected per role via `_step_log_protocol(role)` in
+  `src/agenticcre/sdk_agents.py`. At session end,
+  `FileLoggingHooks.finalize_subagent_observation_logs()` splits
+  `observation_log.jsonl` into `{role}_observation_log.jsonl` and
+  splices the recorded reasoning into each sibling tool call. A
+  per-role `{role}_reasoning.jsonl` is also written as untruncated
+  source-of-truth. `agenticcre review <session_dir>` then produces
+  `{role}_reasoning_review.md` (5-axis Likert rubric per call),
+  `reasoning_summary.md` (coverage + tool distribution + gap
+  report), and `reasoning_grading.csv`. Validated on dry-run job
+  32644217 (2026-05-11): biologist 7/8, ai-ml-scientist 4/4,
+  comp-biologist 8/9 compliance; 16/20 gradable calls carry
+  biology-grade reasoning. THIS bundle (job 32573335) was generated
+  before PR #134 landed, so its sub-agent `reasoning` fields in
+  `observation_log.jsonl` are still empty. Readers wanting
+  reasoning-bearing artifacts should consult job 32644217's
+  session_dir or trigger a fresh production M6 run with
+  `M6_ISM_ROUNDS=100`.
 
 - **fimo_scan didn't use CisBP default**: agent explicitly passed
   `motif_db="hocomoco_v12"` (env var unset → 0 matches) then
