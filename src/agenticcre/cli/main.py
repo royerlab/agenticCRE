@@ -999,8 +999,16 @@ def replay(
     ),
     include_bash: bool = typer.Option(
         False, "--include-bash",
-        help="Show Bash/Read/Write/Edit calls at full dwell time. Off by "
-             "default — file-I/O plumbing is held at the minimum floor.",
+        help="Show Bash/Read/Write/Edit calls in the visible stream. "
+             "Off by default — file-I/O plumbing is hidden because it "
+             "carries no narrative weight.",
+    ),
+    curate: bool = typer.Option(
+        True, "--curate/--no-curate",
+        help="Curate to 'key decision' entries only: those with non-empty "
+             "reasoning (the sub-agent's record_step pick), HIGH-risk "
+             "calls, and orchestrator delegation moments. Default on. "
+             "Pass --no-curate to show every tool call.",
     ),
     pause_intro: float = typer.Option(
         3.0, "--pause-intro",
@@ -1033,6 +1041,7 @@ def replay(
         length_seconds=length_seconds,
         ism_budget_fraction=ism_budget,
         include_file_io=include_bash,
+        curate=curate,
         pause_intro=pause_intro,
         pause_outro=pause_outro,
     )

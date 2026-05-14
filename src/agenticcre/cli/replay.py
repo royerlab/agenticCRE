@@ -131,12 +131,13 @@ class ReplayConfig:
 
     session_dir: Path
     length_seconds: float = 300.0      # default 5 min total
-    ism_budget_fraction: float = 0.65  # 65% of total goes to ISM viewer
+    ism_budget_fraction: float = 0.75  # 75% goes to ISM viewer (it's the show)
     min_event_display: float = 0.25    # floor in seconds per non-ISM entry
-    include_file_io: bool = False
+    include_file_io: bool = False      # if False, file-I/O is hidden entirely
+    curate: bool = True                # if True, show only key decisions per role
     fps: int = 10                       # Rich Live refresh rate
     pause_intro: float = 3.0            # hold the banner card
-    pause_outro: float = 4.0            # hold the closing card
+    pause_outro: float = 6.0            # hold the closing card (it's richer now)
 
 
 def _parse_iso(ts: str) -> datetime:
@@ -178,6 +179,103 @@ def load_observation_log(session_dir: Path) -> List[ReplayEntry]:
     # SDK message stream can deliver out-of-order on rare occasions.
     entries.sort(key=lambda e: (e.timestamp, e.step))
     return entries
+
+
+# Tools whose presence is decision-significant regardless of reasoning.
+# These are HIGH-tier (optimize_*) plus "role-terminating" calls (the
+# agent writes its report) and the orchestrator's Task delegations.
+KEEP_REGARDLESS = {
+    "optimize_sequence",     # the ISM block (we want this prominent)
+    "Task", "Agent",         # orchestrator delegation moments
+    "compute_qc_score",      # comp-biologist's terminal step
+}
+
+
+def filter_visible(
+    entries: List[ReplayEntry], config: ReplayConfig,
+) -> List[ReplayEntry]:
+    """Drop entries that would clutter the visible stream.
+
+    Rules:
+    1. File-I/O (Bash/Read/Write/Edit) is hidden unless ``include_file_io``.
+       These are infrastructure plumbing — agent uses them to move JSON
+       reports around. Viewers shouldn't burn attention on them.
+    2. When ``curate`` is True, keep only "key decision" entries:
+       * Entries with non-empty reasoning (sub-agents flagged these
+         via ``record_step``).
+       * HIGH risk_tier calls (the optimization itself).
+       * Tools in KEEP_REGARDLESS (delegation, QC, etc.).
+    """
+    out: List[ReplayEntry] = []
+    for e in entries:
+        if not config.include_file_io and e.tool in FILE_IO_TOOLS:
+            continue
+        if config.curate:
+            has_reasoning = bool(e.reasoning.strip())
+            is_high = e.risk_tier == "HIGH"
+            is_keep = e.tool in KEEP_REGARDLESS
+            if not (has_reasoning or is_high or is_keep):
+                continue
+        out.append(e)
+    return out
+
+
+def collapse_consecutive_runs(
+    entries: List[ReplayEntry],
+) -> List[Tuple[ReplayEntry, int]]:
+    """Fold consecutive (same role, same tool) entries into a single
+    rendering row carrying a multiplicity count.
+
+    Returns ``[(representative_entry, count), ...]``. The representative
+    is the FIRST entry in the run — its reasoning is what gets displayed;
+    its duration is the SUM across the run (passed via mutation so the
+    timing planner still sees the right cost).
+    """
+    if not entries:
+        return []
+    out: List[Tuple[ReplayEntry, int]] = []
+    run_start: ReplayEntry = entries[0]
+    run_dur = run_start.duration_s
+    run_count = 1
+    for e in entries[1:]:
+        if e.tool == run_start.tool and e.role == run_start.role and e.tool not in KEEP_REGARDLESS:
+            run_count += 1
+            run_dur += e.duration_s
+            continue
+        # Close out the previous run
+        rep = ReplayEntry(
+            step=run_start.step,
+            timestamp=run_start.timestamp,
+            tool=run_start.tool,
+            role=run_start.role,
+            agent_id=run_start.agent_id,
+            risk_tier=run_start.risk_tier,
+            reasoning=run_start.reasoning,
+            args_summary=run_start.args_summary,
+            result_summary=run_start.result_summary,
+            success=run_start.success,
+            duration_s=run_dur,
+        )
+        out.append((rep, run_count))
+        run_start = e
+        run_dur = e.duration_s
+        run_count = 1
+    # Flush final run
+    rep = ReplayEntry(
+        step=run_start.step,
+        timestamp=run_start.timestamp,
+        tool=run_start.tool,
+        role=run_start.role,
+        agent_id=run_start.agent_id,
+        risk_tier=run_start.risk_tier,
+        reasoning=run_start.reasoning,
+        args_summary=run_start.args_summary,
+        result_summary=run_start.result_summary,
+        success=run_start.success,
+        duration_s=run_dur,
+    )
+    out.append((rep, run_count))
+    return out
 
 
 def find_ism_trajectory_csv(session_dir: Path) -> Optional[Path]:
@@ -339,6 +437,11 @@ def plan_timing(
             continue
         # Substantive entry: weight by real cost.
         duration_w = max(0.1, e.duration_s)
+        # Cap orchestrator's Task/Agent calls — their duration_s includes
+        # the entire sub-agent runtime (could be 256-630s), which would
+        # crowd out the actual sub-agent steps from the budget.
+        if e.tool in ("Task", "Agent"):
+            duration_w = min(duration_w, 3.0)
         reasoning_w = (len(e.reasoning) / 200.0) if e.reasoning else 0.0
         substantive_weights[i] = max(
             config.min_event_display, duration_w, reasoning_w,
@@ -417,52 +520,77 @@ def build_header(config: ReplayConfig, metadata: Dict[str, Any]) -> Panel:
     return Panel(line, border_style="dim", title="[bold]AgenticCRE replay[/bold]", title_align="left")
 
 
-def _entry_renderable(e: ReplayEntry) -> Text:
+def _entry_renderable(e: ReplayEntry, count: int = 1) -> Text:
     """One entry rendered as a Rich Text block. Multi-line; preserves
-    role color + indentation."""
+    role color + indentation. ``count`` is the multiplicity of a
+    collapsed consecutive same-tool run; rendered as ``×N``.
+    """
     color = ROLE_COLOR.get(e.role, "white")
     badge = ROLE_BADGE.get(e.role, e.role[:4] if e.role else "?")
     indent = " " * ROLE_INDENT.get(e.role, 0)
 
     block = Text()
 
-    # Reasoning quote (italic, dim) — only when present and useful
+    # Reasoning quote — show only the first sentence (or first ~140 chars)
+    # so the panel doesn't drown in prose. Sub-agent reasoning often
+    # spans 400+ chars; the headline sentence is the part we want on screen.
     if e.reasoning.strip():
+        head = e.reasoning.strip().split(". ")[0]
+        if not head.endswith("."):
+            head += "."
+        head = _truncate(head, 150)
         block.append(f"{indent}💭 ", style=f"italic {color}")
         block.append(f"[{badge}] ", style=f"bold {color}")
-        block.append(_truncate(e.reasoning, 220), style=f"italic dim {color}")
+        block.append(head, style=f"italic dim {color}")
         block.append("\n")
 
-    # Tool call line — bullet, tool name in role color, args summary dim
+    # Tool call line. Suppress noisy args (the long Bash command bodies
+    # the user complained about); show a compact arg summary only when
+    # short and informative.
     ok = "✓" if e.success else "✗"
     ok_style = "green" if e.success else "red"
     block.append(f"{indent}→ ", style=color)
     block.append(f"{e.tool}", style=f"bold {color}")
-    if e.args_summary and e.args_summary != "{}":
-        block.append(f" {_truncate(e.args_summary, 90)}", style="dim")
+    if count > 1:
+        block.append(f" ×{count}", style=f"bold {color}")
+    if (
+        e.args_summary
+        and e.args_summary != "{}"
+        and e.tool not in FILE_IO_TOOLS
+        and len(e.args_summary) < 90
+    ):
+        block.append(f" {_truncate(e.args_summary, 60)}", style="dim")
     block.append("  ", style="")
     block.append(ok, style=ok_style)
     if e.duration_s:
-        block.append(f" {e.duration_s:.1f}s", style="dim")
-    block.append(f"  [{e.risk_tier}]", style="dim")
+        if count > 1:
+            block.append(f" avg {e.duration_s/count:.1f}s", style="dim")
+        else:
+            block.append(f" {e.duration_s:.1f}s", style="dim")
     block.append("\n")
 
-    # Result snippet — only if non-empty and informative
-    if e.result_summary.strip() and e.result_summary != "{}":
+    # Result snippet — only for substantive (non-FILE_IO) tools, only
+    # if short. Bash exit codes / multi-line errors are NOT shown.
+    if (
+        e.result_summary.strip()
+        and e.result_summary != "{}"
+        and e.tool not in FILE_IO_TOOLS
+        and len(e.result_summary) < 220
+    ):
         block.append(f"{indent}  ← ", style=f"dim {color}")
-        block.append(_truncate(e.result_summary, 140), style="dim")
+        block.append(_truncate(e.result_summary, 120), style="dim")
         block.append("\n")
     return block
 
 
-def build_left_pane(visible: List[ReplayEntry]) -> Panel:
-    """Left pane: last N visible entries stacked vertically."""
+def build_left_pane(visible: List[Tuple[ReplayEntry, int]]) -> Panel:
+    """Left pane: last N visible (entry, count) pairs stacked vertically."""
     if not visible:
         body: RenderableType = Text("Waiting for events…", style="dim")
     else:
         body = Text("")
-        for e in visible:
-            body.append(_entry_renderable(e))
+        for e, count in visible:
+            body.append(_entry_renderable(e, count))
     return Panel(
         body,
         title="[bold]Agent stream[/bold]",
@@ -595,23 +723,169 @@ def _make_intro_card(config: ReplayConfig, metadata: Dict[str, Any]) -> Panel:
     )
 
 
-def _make_outro_card(master_report: str, qc: Optional[Dict[str, Any]]) -> Panel:
-    """Post-run closing: 8-12 lines of master_report + QC headline."""
-    body = Text()
-    body.append("MASTER REPORT (excerpt)\n\n", style="bold")
-    lines = [l for l in master_report.splitlines() if l.strip()][:12]
-    if not lines:
-        body.append("(master_report.md not found)\n", style="dim")
-    else:
-        for line in lines:
-            body.append(_truncate(line, 110) + "\n")
+def _load_candidate_predictions(session_dir: Path) -> List[Dict[str, Any]]:
+    """Read candidate_predictions.json → list of candidate dicts.
+    Each entry has at least: gene, source, target_score, background_mean,
+    log_gap, sequence.
+    """
+    path = session_dir / "candidate_predictions.json"
+    if not path.exists():
+        return []
+    try:
+        d = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return []
+    cands = d.get("candidates") or d.get("predictions") or []
+    return list(cands) if isinstance(cands, list) else []
+
+
+def _load_interpretation_report(session_dir: Path) -> Dict[str, Any]:
+    path = session_dir / "interpretation_report.json"
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return {}
+
+
+def _top_motifs_from_hits(motif_hits: List[Dict[str, Any]], n: int = 4) -> List[str]:
+    """Dedup motif hits by tf_name, preserve first-occurrence order."""
+    seen: set = set()
+    out: List[str] = []
+    for h in motif_hits or []:
+        tf = h.get("tf_name") or h.get("motif_id") or ""
+        if tf and tf not in seen:
+            seen.add(tf)
+            out.append(tf)
+        if len(out) >= n:
+            break
+    return out
+
+
+def _build_top5_table(
+    candidate_preds: List[Dict[str, Any]], ism_record: Optional[Dict[str, Any]],
+) -> Table:
+    """Top-5 endogenous candidates (by log_gap desc) + the ISM-optimized
+    winner pinned as the highlighted final row."""
+    tbl = Table(title=None, expand=True, show_lines=False, padding=(0, 1))
+    tbl.add_column("#", style="dim", justify="right", no_wrap=True)
+    tbl.add_column("Label", style="bold", no_wrap=True)
+    tbl.add_column("Source", style="dim", no_wrap=True)
+    tbl.add_column("log_gap", justify="right", no_wrap=True)
+    tbl.add_column("target", justify="right", style="dim", no_wrap=True)
+    tbl.add_column("bg", justify="right", style="dim", no_wrap=True)
+    tbl.add_column("top motifs", style="dim")
+
+    # Top-5 endogenous
+    ranked = sorted(
+        candidate_preds,
+        key=lambda c: (c.get("log_gap") if c.get("log_gap") is not None else -999.0),
+        reverse=True,
+    )[:5]
+    for i, c in enumerate(ranked, start=1):
+        log_gap = c.get("log_gap")
+        log_gap_s = f"{log_gap:+.3f}" if isinstance(log_gap, (int, float)) else "—"
+        tgt = c.get("target_score")
+        tgt_s = f"{tgt:.3f}" if isinstance(tgt, (int, float)) else "—"
+        bg = c.get("background_mean")
+        bg_s = f"{bg:.3f}" if isinstance(bg, (int, float)) else "—"
+        tbl.add_row(
+            str(i),
+            _truncate(str(c.get("gene") or "?"), 22),
+            _truncate(str(c.get("source") or ""), 14),
+            log_gap_s,
+            tgt_s,
+            bg_s,
+            "(not scanned)",
+        )
+
+    # ISM-optimized winner — highlighted row
+    if ism_record is not None:
+        log_gap = ism_record.get("log_gap")
+        log_gap_s = f"{log_gap:+.3f}" if isinstance(log_gap, (int, float)) else "—"
+        tgt = ism_record.get("predicted_target_score")
+        tgt_s = f"{tgt:.3f}" if isinstance(tgt, (int, float)) else "—"
+        bg = ism_record.get("predicted_background_mean")
+        bg_s = f"{bg:.3f}" if isinstance(bg, (int, float)) else "—"
+        motifs = _top_motifs_from_hits(ism_record.get("motif_hits") or [])
+        motif_s = ", ".join(motifs) if motifs else "(no hits)"
+        tbl.add_row(
+            "★",
+            "[bold green]ISM optimized[/bold green]",
+            "[bold green]de novo[/bold green]",
+            f"[bold]{log_gap_s}[/bold]",
+            f"[bold]{tgt_s}[/bold]",
+            f"[bold]{bg_s}[/bold]",
+            f"[bold]{motif_s}[/bold]",
+        )
+    return tbl
+
+
+def _make_outro_card(
+    master_report: str,
+    qc: Optional[Dict[str, Any]],
+    candidate_preds: List[Dict[str, Any]],
+    interpretation: Dict[str, Any],
+) -> Panel:
+    """Rich post-run closing: top-5 endogenous candidates table + the
+    ISM-optimized winner with motif profile + QC headline.
+
+    Layout:
+
+        ╭── Run complete ────────────────────────────────────────╮
+        │ Top candidate sequences (sorted by log_gap)            │
+        │ #  Label          Source       log_gap  T     bg  …    │
+        │ 1  gfap           tss_proximal -0.284  0.082 0.080 …   │
+        │ ...                                                    │
+        │ ★  ISM optimized  de novo     +1.086  1.515 0.445 MyoD │
+        │                                                        │
+        │ QC: WARN  composite=0.721  naturalness=0.923           │
+        │ ▶ Final 200bp sequence: ATAGAGAG...AAGCCAAG            │
+        ╰────────────────────────────────────────────────────────╯
+    """
+    ism_record: Optional[Dict[str, Any]] = None
+    per_seq = interpretation.get("per_sequence") if interpretation else None
+    if per_seq:
+        ism_record = per_seq[0]   # first (and usually only) sequence is the ISM winner
+
+    body: List[RenderableType] = []
+    body.append(Text("Top candidate sequences (sorted by log_gap)", style="bold"))
+    body.append(_build_top5_table(candidate_preds, ism_record))
+
+    # QC + designed sequence preview
+    qc_line = Text()
     if qc is not None:
-        body.append("\n")
         status = qc.get("overall_status", "?")
         composite = qc.get("composite_score", 0.0)
-        body.append(f"QC: {status}  composite={composite:.3f}\n", style="bold")
+        nat = (qc.get("metrics") or {}).get("naturalness")
+        qc_line.append(
+            f"\nQC: {status}",
+            style="bold "
+            + {"PASS": "green", "WARN": "yellow", "FAIL": "red"}.get(status, "white"),
+        )
+        qc_line.append(f"  composite={composite:.3f}", style="dim")
+        if isinstance(nat, (int, float)):
+            qc_line.append(f"  naturalness={nat:.3f}", style="dim")
+        for w in (qc.get("warnings") or [])[:1]:
+            qc_line.append(f"\n   ⚠ {_truncate(str(w), 100)}", style="yellow dim")
+
+    body.append(qc_line)
+
+    # Sequence preview (the actual designed 200bp)
+    if ism_record and ism_record.get("sequence"):
+        seq = str(ism_record["sequence"])
+        seq_block = Text()
+        seq_block.append("\n▶ ", style="bold green")
+        seq_block.append("Designed sequence (200 bp): ", style="bold")
+        # Wrap the sequence at 60 chars/line so it fits
+        for i in range(0, len(seq), 60):
+            seq_block.append("\n  ")
+            seq_block.append(seq[i:i + 60], style="cyan")
+        body.append(seq_block)
+
     return Panel(
-        body,
+        Group(*body),
         title="[bold]Run complete[/bold]",
         border_style="green",
         padding=(1, 2),
@@ -627,20 +901,25 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
     and degraded gracefully.
     """
     console = console or Console()
-    entries = load_observation_log(config.session_dir)
-    if not config.include_file_io:
-        # We still keep file-I/O entries in the entries list (so the
-        # left pane is honest about what ran), but their hold time is
-        # the floor. Filtering them out entirely would mis-represent
-        # the agent's actual behaviour.
-        pass
+    raw_entries = load_observation_log(config.session_dir)
+    # Strip file-I/O + non-key-decision entries up-front. Everything
+    # downstream (timing budget, rendering, step counter) operates on
+    # the curated list — that's the honest stream of agent decisions.
+    entries = filter_visible(raw_entries, config)
+    # Fold runs of consecutive same-tool calls into single rows so the
+    # left pane shows "predict_activity ×16" rather than 16 stacked lines.
+    collapsed = collapse_consecutive_runs(entries)
 
     metadata = load_metadata(config.session_dir)
     qc = load_qc_report(config.session_dir)
     master = load_master_report(config.session_dir)
+    candidate_preds = _load_candidate_predictions(config.session_dir)
+    interpretation = _load_interpretation_report(config.session_dir)
     ism_csv = find_ism_trajectory_csv(config.session_dir)
     ism_rows = parse_ism_csv(ism_csv) if ism_csv else []
-    timing = plan_timing(entries, config)
+    # Timing operates on the post-collapse representative entries so
+    # the budget reflects what's actually being displayed.
+    timing = plan_timing([rep for rep, _ in collapsed], config)
 
     # Intro card (held for pause_intro)
     console.clear()
@@ -650,7 +929,7 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
 
     # Main animation
     header = build_header(config, metadata)
-    visible: List[ReplayEntry] = []
+    visible: List[Tuple[ReplayEntry, int]] = []
     qc_revealed: Optional[Dict[str, Any]] = None
     ism_viewer: Optional[ISMViewer] = None
     ism_active = False
@@ -660,17 +939,17 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
             header,
             build_left_pane(visible),
             build_right_pane(None, False, None),
-            build_footer(None, 0, len(entries)),
+            build_footer(None, 0, len(collapsed)),
         ),
         console=console,
         refresh_per_second=config.fps,
         screen=True,
     ) as live:
-        for idx, entry in enumerate(entries, start=1):
-            visible.append(entry)
+        for idx, (entry, count) in enumerate(collapsed, start=1):
+            visible.append((entry, count))
             # Keep the left pane to a fixed visible window so it
             # doesn't grow unbounded (terminal would scroll).
-            visible_window = visible[-14:]
+            visible_window = visible[-12:]
 
             # Reveal QC HUD when compute_qc_score lands.
             if entry.tool == "compute_qc_score" and qc is not None:
@@ -682,7 +961,7 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
                 header,
                 build_left_pane(visible_window),
                 build_right_pane(ism_viewer, ism_active, qc_revealed),
-                build_footer(qc_revealed, idx, len(entries)),
+                build_footer(qc_revealed, idx, len(collapsed)),
             ))
 
             # If this entry is the ISM trigger, animate the trajectory
@@ -715,7 +994,7 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
                         header,
                         build_left_pane(visible_window),
                         build_right_pane(ism_viewer, True, qc_revealed),
-                        build_footer(qc_revealed, idx, len(entries)),
+                        build_footer(qc_revealed, idx, len(collapsed)),
                     ))
                     time.sleep(per_round)
                 ism_viewer._done = True
@@ -735,5 +1014,10 @@ def run_replay(config: ReplayConfig, console: Optional[Console] = None) -> None:
 
     # Outro card (held for pause_outro)
     console.clear()
-    console.print(_make_outro_card(master, qc_revealed if qc_revealed else qc))
+    console.print(_make_outro_card(
+        master,
+        qc_revealed if qc_revealed else qc,
+        candidate_preds,
+        interpretation,
+    ))
     time.sleep(config.pause_outro)

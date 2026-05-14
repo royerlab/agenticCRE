@@ -9,9 +9,13 @@ import pytest
 from agenticcre.cli.replay import (
     FILE_IO_TOOLS,
     ISM_TRIGGER_TOOL,
+    KEEP_REGARDLESS,
     ReplayConfig,
     ReplayEntry,
     _job_id_from_path,
+    _top_motifs_from_hits,
+    collapse_consecutive_runs,
+    filter_visible,
     find_ism_trajectory_csv,
     load_master_report,
     load_metadata,
@@ -338,3 +342,187 @@ class TestConstants:
 
     def test_ism_trigger_is_optimize_sequence(self):
         assert ISM_TRIGGER_TOOL == "optimize_sequence"
+
+    def test_keep_regardless_set(self):
+        assert "optimize_sequence" in KEEP_REGARDLESS
+        assert "Task" in KEEP_REGARDLESS or "Agent" in KEEP_REGARDLESS
+
+
+# ---------------------------------------------------------------------------
+# filter_visible — curation rules
+# ---------------------------------------------------------------------------
+
+
+class TestFilterVisible:
+    def _cfg(self, **kw):
+        defaults = dict(
+            session_dir=Path("/tmp"), length_seconds=300.0,
+            curate=True, include_file_io=False,
+        )
+        defaults.update(kw)
+        return ReplayConfig(**defaults)
+
+    def test_file_io_dropped_by_default(self):
+        entries = _entries(
+            (1, "atlas_search", "biologist", 1.0, "r"),
+            (2, "Bash", "biologist", 0.5, ""),
+            (3, "Read", "biologist", 0.1, ""),
+            (4, "de_analysis", "biologist", 1.0, "r"),
+        )
+        out = filter_visible(entries, self._cfg())
+        tools = [e.tool for e in out]
+        assert "Bash" not in tools
+        assert "Read" not in tools
+        assert "atlas_search" in tools
+        assert "de_analysis" in tools
+
+    def test_curate_keeps_only_keys(self):
+        """With reasoning empty and tool not in KEEP_REGARDLESS and not
+        HIGH risk, the entry should be filtered out by curation."""
+        entries = _entries(
+            (1, "atlas_search", "biologist", 1.0, "with reason"),
+            (2, "predict_activity", "biologist", 0.1, ""),     # filtered out
+            (3, "predict_activity", "biologist", 0.1, ""),     # filtered out
+        )
+        out = filter_visible(entries, self._cfg())
+        assert len(out) == 1
+        assert out[0].tool == "atlas_search"
+
+    def test_curate_keeps_high_risk(self):
+        entries = _entries(
+            (1, "predict_activity", "biologist", 0.1, ""),
+        )
+        # Make it HIGH-risk
+        entries[0].risk_tier = "HIGH"
+        out = filter_visible(entries, self._cfg())
+        assert len(out) == 1
+
+    def test_curate_keeps_keep_regardless_tools(self):
+        entries = _entries(
+            (1, "Task", "", 100.0, ""),
+            (2, "compute_qc_score", "comp-biologist", 0.1, ""),
+            (3, "optimize_sequence", "ai-ml-scientist", 3600.0, ""),
+        )
+        out = filter_visible(entries, self._cfg())
+        assert len(out) == 3
+
+    def test_no_curate_keeps_everything_except_file_io(self):
+        entries = _entries(
+            (1, "predict_activity", "biologist", 0.1, ""),
+            (2, "predict_activity", "biologist", 0.1, ""),
+            (3, "Bash", "biologist", 0.5, ""),
+        )
+        out = filter_visible(entries, self._cfg(curate=False))
+        # File-I/O still filtered (curate doesn't gate it)
+        tools = [e.tool for e in out]
+        assert tools == ["predict_activity", "predict_activity"]
+
+    def test_include_file_io_keeps_bash(self):
+        entries = _entries(
+            (1, "Bash", "biologist", 0.5, "r"),
+        )
+        out = filter_visible(entries, self._cfg(include_file_io=True))
+        assert len(out) == 1
+        assert out[0].tool == "Bash"
+
+
+# ---------------------------------------------------------------------------
+# collapse_consecutive_runs
+# ---------------------------------------------------------------------------
+
+
+class TestCollapseRuns:
+    def test_same_tool_same_role_collapses(self):
+        entries = _entries(
+            (1, "predict_activity", "biologist", 0.5, "r"),
+            (2, "predict_activity", "biologist", 0.3, ""),
+            (3, "predict_activity", "biologist", 0.4, ""),
+            (4, "de_analysis", "biologist", 1.0, "next thing"),
+        )
+        out = collapse_consecutive_runs(entries)
+        # First run: predict_activity ×3, second: de_analysis ×1
+        assert len(out) == 2
+        rep1, cnt1 = out[0]
+        rep2, cnt2 = out[1]
+        assert rep1.tool == "predict_activity"
+        assert cnt1 == 3
+        assert rep1.duration_s == pytest.approx(1.2)
+        assert rep2.tool == "de_analysis"
+        assert cnt2 == 1
+
+    def test_different_roles_dont_collapse(self):
+        entries = _entries(
+            (1, "predict_activity", "biologist", 0.5, "r"),
+            (2, "predict_activity", "ai-ml-scientist", 0.3, "r"),
+        )
+        out = collapse_consecutive_runs(entries)
+        assert len(out) == 2
+
+    def test_keep_regardless_never_collapsed(self):
+        """Even two consecutive optimize_sequence calls (unlikely but possible
+        across revise rounds) should each get their own row — they're the
+        load-bearing moments of the run."""
+        entries = _entries(
+            (1, "optimize_sequence", "ai-ml-scientist", 3600.0, "r"),
+            (2, "optimize_sequence", "ai-ml-scientist", 3600.0, "r"),
+        )
+        out = collapse_consecutive_runs(entries)
+        assert len(out) == 2
+
+    def test_empty_input(self):
+        assert collapse_consecutive_runs([]) == []
+
+
+# ---------------------------------------------------------------------------
+# Top motif extraction
+# ---------------------------------------------------------------------------
+
+
+class TestTopMotifs:
+    def test_dedup_by_tf_name(self):
+        hits = [
+            {"tf_name": "MyoD", "position": 86},
+            {"tf_name": "MyoD", "position": 86, "strand": "-"},
+            {"tf_name": "GATA1", "position": 50},
+            {"tf_name": "MyoD", "position": 100},
+        ]
+        out = _top_motifs_from_hits(hits, n=5)
+        assert out == ["MyoD", "GATA1"]
+
+    def test_respects_n_cap(self):
+        hits = [{"tf_name": f"TF{i}"} for i in range(10)]
+        assert len(_top_motifs_from_hits(hits, n=3)) == 3
+
+    def test_empty(self):
+        assert _top_motifs_from_hits([]) == []
+
+
+# ---------------------------------------------------------------------------
+# Plan timing — Agent/Task cap regression
+# ---------------------------------------------------------------------------
+
+
+class TestAgentTaskCap:
+    def test_task_duration_does_not_dominate_budget(self):
+        """Orchestrator's Task tool calls have duration_s = entire sub-agent
+        runtime (256-630s in the production run). Cap their effective
+        weight so they don't drown out the sub-agent steps."""
+        entries = _entries(
+            (1, "atlas_search", "biologist", 1.0, "r"),
+            (2, "de_analysis", "biologist", 2.0, "r"),
+            (3, "Task", "", 600.0, "r"),                       # huge raw duration
+            (4, "optimize_sequence", "ai-ml-scientist", 1.0, "r"),
+        )
+        cfg = ReplayConfig(
+            session_dir=Path("/tmp"), length_seconds=100.0,
+            ism_budget_fraction=0.5,
+        )
+        plan = plan_timing(entries, cfg)
+        # Task is capped — should NOT consume the lion's share of the
+        # non-ISM budget. atlas_search + de_analysis + Task split 50s.
+        atlas_hold = plan.per_entry[entries[0].step]
+        task_hold = plan.per_entry[entries[2].step]
+        # Without the cap, Task=600 would dominate atlas=1 by 600x.
+        # With cap at 3.0, the ratio is ~3:1, so atlas should be at
+        # least 30% of Task's hold.
+        assert atlas_hold > task_hold * 0.25
