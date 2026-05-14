@@ -129,7 +129,7 @@ fi
 
 M6_PROMPT="${M6_PROMPT:-Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp output. ${_ISM_BUDGET_NOTE} Walk through the full role-based workflow: biologist proposes endogenous candidates with composite ranking, AI/ML scientist runs forward-pass on every candidate and the bounded ISM run, comp-biologist interprets motifs (default CisBP for zebrafish per revised §3.1) and emits has_blocking_issues, then assemble the master report. Log reasoning at every tool call.}"
 M6_MAX_TURNS="${M6_MAX_TURNS:-40}"
-M6_MODEL="${M6_MODEL:-claude-sonnet-4-5}"
+M6_MODEL="${M6_MODEL:-claude-opus-4-7}"
 # M6_CONFIRM=0 suppresses the DESIGN_PLAN_CONFIRMATION gate. Required in
 # this batch context: query() one-shot mode returns empty for
 # AskUserQuestion, so leaving the gate on causes the agent to stop before

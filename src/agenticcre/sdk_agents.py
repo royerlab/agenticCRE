@@ -298,7 +298,7 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=BIOLOGIST_AGENT_TOOLS,
-        model="sonnet",
+        model="opus",
     )
 
 
@@ -515,7 +515,7 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=AI_ML_SCIENTIST_AGENT_TOOLS,
-        model="sonnet",
+        model="opus",
     )
 
 
@@ -732,7 +732,7 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=COMP_BIOLOGIST_AGENT_TOOLS,
-        model="sonnet",
+        model="opus",
     )
 
 
@@ -820,7 +820,7 @@ def get_design_specialist(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=DESIGN_SPECIALIST_TOOLS,
-        model="sonnet",
+        model="sonnet",  # retired specialist; only 3 active role agents on opus
     )
 
 
@@ -898,7 +898,7 @@ def get_analysis_specialist(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=ANALYSIS_SPECIALIST_TOOLS,
-        model="sonnet",
+        model="sonnet",  # retired specialist; only 3 active role agents on opus
     )
 
 
@@ -973,7 +973,7 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=VALIDATION_SPECIALIST_TOOLS,
-        model="sonnet",
+        model="sonnet",  # retired specialist; only 3 active role agents on opus
     )
 
 
