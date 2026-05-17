@@ -79,7 +79,7 @@ def _mcp_tools(server: str, tool_names: list[str]) -> list[str]:
 # observation log.
 
 def _step_log_protocol(role: str) -> str:
-    return f"""## Reasoning-capture protocol — MANDATORY
+    base = f"""## Reasoning-capture protocol — MANDATORY
 
 Immediately BEFORE every non-trivial tool call you make, call
 ``mcp__synthesis__record_step`` with these args:
@@ -97,8 +97,15 @@ Immediately BEFORE every non-trivial tool call you make, call
 You DO NOT need to call ``record_step`` before:
 - Read/Write/Bash for moving JSON files around at the end of your run
 - ``record_step`` itself (obviously)
-- Trivial lookup calls inside a tight loop (e.g. ``list_celltypes``
-  three times in a row) — one ``record_step`` before the loop is fine.
+- A tight loop of IDENTICAL-args calls (e.g. ``list_celltypes`` three
+  times in a row, or ``predict_activity`` on the same sequence with
+  the same model). One ``record_step`` before the loop is fine.
+
+If ``intended_args_summary`` would differ between calls (different
+gene, different motif DB, different candidate sequence, different
+threshold), it is NOT a tight loop — emit a separate ``record_step``
+before each call, explaining what you expect FROM THAT SPECIFIC CALL.
+"Same tool name, different args" = per-call ``record_step`` required.
 
 Why this matters: the parent orchestrator cannot see your inner
 monologue in query() mode. ``record_step`` is the ONLY mechanism that
@@ -110,6 +117,26 @@ After the tool call returns, you do NOT need to call ``record_step``
 again — the parser attributes the recorded reasoning to your next
 tool call automatically.
 """
+
+    if role == "comp-biologist":
+        base += """
+### Comp-biologist note (per-candidate iteration is NOT a tight loop)
+
+Your per-candidate workflow — motif scan, off-target re-prediction,
+naturalness — runs the SAME tool on DIFFERENT candidate sequences.
+Each call is a distinct biological inquiry: "what motifs are in
+candidate B?" carries different signal from "what motifs are in
+candidate A?". This is NOT a tight loop. Emit one ``record_step``
+per candidate, naming the candidate (gene / source / index) in
+``intended_args_summary`` and stating what you expect to find given
+that candidate's source (e.g. "expecting MyoD-poor profile because
+this is a TSS-proximal window of an MHB marker, not a muscle gene").
+
+The exemption above ("tight loop of IDENTICAL-args calls") only
+applies when you'd be making the same call twice — never when the
+sequence, motif DB, threshold, or candidate index differs.
+"""
+    return base
 
 
 # The qualified MCP name. Sub-agent tool lists include this entry so
@@ -298,7 +325,7 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=BIOLOGIST_AGENT_TOOLS,
-        model="sonnet",
+        model="opus",
     )
 
 
@@ -515,7 +542,7 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=AI_ML_SCIENTIST_AGENT_TOOLS,
-        model="sonnet",
+        model="opus",
     )
 
 
@@ -732,7 +759,7 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=COMP_BIOLOGIST_AGENT_TOOLS,
-        model="sonnet",
+        model="opus",
     )
 
 
@@ -820,7 +847,7 @@ def get_design_specialist(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=DESIGN_SPECIALIST_TOOLS,
-        model="sonnet",
+        model="sonnet",  # retired specialist; only 3 active role agents on opus
     )
 
 
@@ -898,7 +925,7 @@ def get_analysis_specialist(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=ANALYSIS_SPECIALIST_TOOLS,
-        model="sonnet",
+        model="sonnet",  # retired specialist; only 3 active role agents on opus
     )
 
 
@@ -973,7 +1000,7 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
         ),
         prompt=prompt,
         tools=VALIDATION_SPECIALIST_TOOLS,
-        model="sonnet",
+        model="sonnet",  # retired specialist; only 3 active role agents on opus
     )
 
 

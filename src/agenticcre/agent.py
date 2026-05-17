@@ -133,7 +133,7 @@ class AgenticCREAgent:
 
     Args:
         organism: Target organism ("zebrafish", "human", "mouse")
-        model: Claude model ID (default: "claude-sonnet-4-5")
+        model: Claude model ID (default: "claude-opus-4-7")
         verbose: Print progress during execution
         log_dir: Directory for reasoning logs (None to disable)
         max_turns: Maximum agent turns before stopping
@@ -162,7 +162,7 @@ class AgenticCREAgent:
     def __init__(
         self,
         organism: str = "zebrafish",
-        model: str = "claude-sonnet-4-5",
+        model: str = "claude-opus-4-7",
         verbose: bool = True,
         log_dir: Optional[str] = None,
         max_turns: int = 50,
@@ -390,7 +390,7 @@ class AgenticCREAgent:
     async def run(
         goal: str,
         organism: str = "zebrafish",
-        model: str = "claude-sonnet-4-5",
+        model: str = "claude-opus-4-7",
         verbose: bool = True,
         log_dir: Optional[str] = None,
         max_turns: int = 50,

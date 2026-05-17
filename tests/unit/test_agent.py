@@ -27,7 +27,7 @@ class TestAgentConstruction:
     def test_default_construction(self):
         agent = AgenticCREAgent()
         assert agent.organism == "zebrafish"
-        assert agent.model == "claude-sonnet-4-5"
+        assert agent.model == "claude-opus-4-7"
         assert agent.verbose is True
         assert agent.max_turns == 50
 

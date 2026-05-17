@@ -259,3 +259,44 @@ class TestToolNameFormat:
             parts = tool_name.split("__")
             assert len(parts) == 3
             assert parts[0] == "mcp"
+
+
+class TestStepLogProtocol:
+    """The record_step protocol prompt block injected into each role.
+
+    PR #137 follow-up: tightened the tight-loop exemption boundary
+    after the Opus 4.7 no-ISM dry-run (job 32797549) showed the
+    comp-biologist treating per-candidate motif scans as a tight loop
+    and dropping coverage to 53%.
+    """
+
+    def test_clarified_exemption_text_present_for_all_roles(self):
+        from agenticcre.sdk_agents import _step_log_protocol
+        for role in ("biologist", "ai-ml-scientist", "comp-biologist"):
+            text = _step_log_protocol(role)
+            # Old wording removed
+            assert "Trivial lookup calls inside a tight loop" not in text, (
+                f"role={role!r}: stale tight-loop wording still present"
+            )
+            # New "IDENTICAL-args" wording present
+            assert "IDENTICAL-args" in text
+            # Explicit "different args" rule present (collapse whitespace
+            # for the line-wrapped phrase)
+            collapsed = " ".join(text.split())
+            assert "different gene, different motif DB" in collapsed
+            assert "Same tool name, different args" in collapsed
+
+    def test_comp_biologist_gets_addendum(self):
+        from agenticcre.sdk_agents import _step_log_protocol
+        cb = _step_log_protocol("comp-biologist")
+        assert "Comp-biologist note" in cb
+        assert "per-candidate" in cb.lower()
+        assert "NOT a tight loop" in cb
+
+    def test_other_roles_do_not_get_comp_biologist_addendum(self):
+        from agenticcre.sdk_agents import _step_log_protocol
+        for role in ("biologist", "ai-ml-scientist"):
+            text = _step_log_protocol(role)
+            assert "Comp-biologist note" not in text, (
+                f"role={role!r} should not see the comp-biologist addendum"
+            )
