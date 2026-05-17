@@ -980,6 +980,79 @@ def review(
 
 
 @app.command()
+def replay(
+    session_dir: Path = typer.Argument(
+        ...,
+        exists=True, file_okay=False, dir_okay=True, readable=True,
+        help="Session directory (the one containing observation_log.jsonl, "
+             "ism_*.csv, master_report.md, qc_report.json).",
+    ),
+    length_seconds: float = typer.Option(
+        300.0, "--length-seconds", "-l",
+        help="Target total replay wall time in seconds. "
+             "300 = 5 min (talk demo), 90 = ~90 s (Fig 1 / loop video).",
+    ),
+    ism_budget: float = typer.Option(
+        0.65, "--ism-budget",
+        help="Fraction of total time allocated to the ISM viewer block "
+             "(0..1). Default 0.65 — ISM is the long-duration centrepiece.",
+    ),
+    include_bash: bool = typer.Option(
+        False, "--include-bash",
+        help="Show Bash/Read/Write/Edit calls in the visible stream. "
+             "Off by default — file-I/O plumbing is hidden because it "
+             "carries no narrative weight.",
+    ),
+    curate: bool = typer.Option(
+        True, "--curate/--no-curate",
+        help="Curate to 'key decision' entries only: those with non-empty "
+             "reasoning (the sub-agent's record_step pick), HIGH-risk "
+             "calls, and orchestrator delegation moments. Default on. "
+             "Pass --no-curate to show every tool call.",
+    ),
+    pause_intro: float = typer.Option(
+        3.0, "--pause-intro",
+        help="Seconds to hold the intro banner card before the animation starts.",
+    ),
+    pause_outro: float = typer.Option(
+        4.0, "--pause-outro",
+        help="Seconds to hold the closing master-report card after the animation.",
+    ),
+):
+    """Animated terminal replay of a completed AgenticCRE run.
+
+    Reads a session_dir on disk and renders a split-pane Rich UI:
+    chronological event stream on the left (with nested-indented sub-
+    agents), ISM viewer on the right (wakes during optimize_sequence),
+    QC HUD revealed when compute_qc_score fires, master_report excerpt
+    as the closing card.
+
+    Recommended speeds:
+    \b
+    - ``--length-seconds 300`` (5 min) — talk demo, walkthrough
+    - ``--length-seconds 90``  (90 s) — Fig 1 / loop / social clip
+
+    Screen-record the terminal with asciinema or your tool of choice.
+    """
+    from .replay import ReplayConfig, run_replay
+
+    cfg = ReplayConfig(
+        session_dir=session_dir,
+        length_seconds=length_seconds,
+        ism_budget_fraction=ism_budget,
+        include_file_io=include_bash,
+        curate=curate,
+        pause_intro=pause_intro,
+        pause_outro=pause_outro,
+    )
+    try:
+        run_replay(cfg, console=console)
+    except FileNotFoundError as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(code=1)
+
+
+@app.command()
 def version():
     """Show version information."""
     console.print("[bold]AgenticCRE[/bold] v0.1.0")
