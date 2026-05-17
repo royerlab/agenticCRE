@@ -300,6 +300,100 @@ class TestTightLoopRenderingIntegration:
         assert by_step[12]["effective_reasoning"] == ""
 
 
+class TestVisibilityRename:
+    """The metric formerly known as 'Coverage' is now 'Reasoning
+    visibility' — separating the gradeability stat from a performance
+    judgement. Tests ensure the rename is visible in the rendered
+    summary and that the visibility-vs-quality caveat is present."""
+
+    def test_summary_uses_visibility_not_coverage(self, tmp_path):
+        per_role = {
+            "biologist": [_rec(1, "atlas_search", reasoning="ok")],
+        }
+        md = render_summary(tmp_path, per_role)
+        # New name
+        assert "Reasoning visibility" in md
+        assert "gradeable" in md.lower()
+        # Old name removed (singular form)
+        assert "**Reasoning coverage:**" not in md
+        # Per-role table header renamed
+        assert "Per-role reasoning visibility" in md
+        # Caveat present
+        assert "Visibility ≠ scientific performance" in md
+
+
+class TestScientificOutputSection:
+    """The summary now includes a 'Scientific output' section that
+    pulls structural signals from the role reports on disk —
+    orthogonal to the reasoning-visibility stat. PR #137 follow-up
+    after the no-ISM dry-run (job 32797549) made it clear the two
+    signals are independent: comp-biologist hit 53% visibility but
+    produced a richly structured interpretation_report with 47
+    blocking issues across 4 types."""
+
+    def _write_full_session(self, tmp_path):
+        """Write a synthetic session_dir with all five report files."""
+        (tmp_path / "biologist_report.json").write_text(json.dumps({
+            "candidates": [{"gene": "her5"}, {"gene": "en2a"}, {"gene": "pax2a"}],
+        }))
+        (tmp_path / "ml_prediction_report.json").write_text(json.dumps({
+            "candidate_predictions": [{}, {}, {}],
+            "ism_designs": [{}],
+        }))
+        (tmp_path / "interpretation_report.json").write_text(json.dumps({
+            "has_blocking_issues": True,
+            "blocking_issues": [
+                {"type": "expression_too_weak"},
+                {"type": "expression_too_weak"},
+                {"type": "off_target_dominant"},
+                {"type": "missing_driver_motifs"},
+            ],
+            "per_sequence": [{}, {}, {}],
+            "report_metadata": {"negative_evidence_caveat_applied": True},
+        }))
+        (tmp_path / "qc_report.json").write_text(json.dumps({
+            "overall_status": "WARN",
+            "composite_score": 0.72,
+            "blocking_issues": [],
+            "warnings": ["motifs missing"],
+        }))
+        (tmp_path / "master_report.json").write_text(json.dumps({"x": 1}))
+        (tmp_path / "master_report.md").write_text("# narrative")
+
+    def test_summary_renders_scientific_output_section(self, tmp_path):
+        self._write_full_session(tmp_path)
+        _write_role_log(tmp_path, "biologist", [_rec(1, "atlas_search", reasoning="ok")])
+        md = render_summary(tmp_path, {"biologist": [_rec(1, "atlas_search", reasoning="ok")]})
+        assert "## Scientific output" in md
+        # Each report listed with present marker
+        assert "✓" in md
+        assert "`biologist_report.json` — 3 candidates" in md
+        assert "`ml_prediction_report.json` — 3 forward-pass + 1 ISM" in md
+        # Comp-biologist verdict reflected
+        assert "has_blocking_issues: True" in md
+        assert "expression_too_weak=2" in md
+        assert "negative_evidence_caveat_applied: True" in md
+        # QC details
+        assert "status=WARN" in md
+        assert "composite=0.72" in md
+        # Master narrative both present
+        assert "json + md both present" in md
+
+    def test_summary_flags_missing_reports(self, tmp_path):
+        # Only biologist_report exists — others should show ✗ missing
+        (tmp_path / "biologist_report.json").write_text(json.dumps({
+            "candidates": [{"gene": "her5"}],
+        }))
+        md = render_summary(tmp_path, {"biologist": [_rec(1, "atlas_search", reasoning="ok")]})
+        # biologist present
+        assert "✓ `biologist_report.json`" in md
+        # ml / interp / qc / master_report missing
+        for missing in ("ml_prediction_report.json", "interpretation_report.json",
+                        "qc_report.json", "master_report.{json,md}"):
+            # The ✗ marker plus the file name on the same bullet line
+            assert f"✗ `{missing}`" in md
+
+
 class TestRenderSummary:
     def test_per_role_coverage_table(self, tmp_path):
         per_role = {
@@ -312,7 +406,7 @@ class TestRenderSummary:
             ],
         }
         md = render_summary(tmp_path, per_role)
-        assert "Per-role coverage" in md
+        assert "Per-role reasoning visibility" in md
         # New columns: | Role | Gradable | Direct | Inherited | Effective | Genuine gap |
         # biologist: 2 total, 1 direct, 0 inherited, effective 1 (50%), 1 gap
         assert "| `biologist` | 2 | 1 | 0 | 1 (50%) | 1 |" in md

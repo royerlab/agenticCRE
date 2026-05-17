@@ -338,6 +338,136 @@ def render_role_review(
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Scientific-output inspection (PR #137 follow-up, 2026-05-14)
+# ---------------------------------------------------------------------------
+#
+# The "reasoning visibility" stat (formerly "coverage") only measures
+# how much of the agent's per-tool rationale is exposed to a human
+# rater. It does NOT measure scientific output quality. After the
+# Opus 4.7 no-ISM dry-run (job 32797549) the comp-biologist scored
+# 53% visibility but produced an excellent interpretation_report.json
+# with 47 well-structured blocking issues across 4 types, full
+# negative-evidence caveats, and quantitative metadata. The two
+# signals are orthogonal — track both.
+
+
+def _scientific_outputs(session_dir: Path) -> List[Dict[str, Any]]:
+    """Inspect the structured reports each role wrote to disk and
+    return a per-report summary suitable for the run-level Markdown
+    summary. Each entry is ``{name, path, present, summary}``.
+
+    Read-only: never raises on missing or malformed JSON; missing
+    reports are still listed (so the reader sees which expected
+    artifacts are absent).
+    """
+    out: List[Dict[str, Any]] = []
+
+    def _try_load(name: str) -> Optional[Dict[str, Any]]:
+        path = session_dir / name
+        if not path.exists():
+            return None
+        try:
+            return json.loads(path.read_text())
+        except (json.JSONDecodeError, OSError):
+            return None
+
+    # biologist_report.json
+    bio = _try_load("biologist_report.json")
+    bio_summary = "(missing)"
+    if bio is not None:
+        n_cand = len(bio.get("candidates", []))
+        bio_summary = f"{n_cand} candidates with provenance"
+    out.append({
+        "name": "biologist_report.json",
+        "present": bio is not None,
+        "summary": bio_summary,
+    })
+
+    # ml_prediction_report.json
+    mlp = _try_load("ml_prediction_report.json")
+    ml_summary = "(missing)"
+    if mlp is not None:
+        n_pred = len(mlp.get("candidate_predictions", []))
+        n_ism = len(mlp.get("ism_designs", []))
+        ml_summary = f"{n_pred} forward-pass + {n_ism} ISM designs"
+    out.append({
+        "name": "ml_prediction_report.json",
+        "present": mlp is not None,
+        "summary": ml_summary,
+    })
+
+    # interpretation_report.json — the comp-biologist's structured verdict
+    interp = _try_load("interpretation_report.json")
+    interp_lines: List[str] = []
+    if interp is not None:
+        interp_lines.append(
+            f"has_blocking_issues: {interp.get('has_blocking_issues')!r}"
+        )
+        bi = interp.get("blocking_issues") or []
+        if bi:
+            by_type: Counter = Counter()
+            for issue in bi:
+                if isinstance(issue, dict):
+                    by_type[issue.get("type", "unknown")] += 1
+            type_summary = ", ".join(
+                f"{t}={n}" for t, n in by_type.most_common()
+            )
+            interp_lines.append(
+                f"blocking_issues: {len(bi)} ({type_summary})"
+            )
+        meta = interp.get("report_metadata") or {}
+        if "negative_evidence_caveat_applied" in meta:
+            interp_lines.append(
+                "negative_evidence_caveat_applied: "
+                f"{meta['negative_evidence_caveat_applied']!r}"
+            )
+        n_ps = len(interp.get("per_sequence", []))
+        if n_ps:
+            interp_lines.append(f"per_sequence: {n_ps} entries")
+    out.append({
+        "name": "interpretation_report.json",
+        "present": interp is not None,
+        "summary": "; ".join(interp_lines) if interp_lines else "(missing)",
+    })
+
+    # qc_report.json
+    qc = _try_load("qc_report.json")
+    qc_summary = "(missing)"
+    if qc is not None:
+        n_blocking = len(qc.get("blocking_issues") or [])
+        n_warn = len(qc.get("warnings") or [])
+        qc_summary = (
+            f"status={qc.get('overall_status')}, "
+            f"composite={qc.get('composite_score')}, "
+            f"blocking={n_blocking}, warnings={n_warn}"
+        )
+    out.append({
+        "name": "qc_report.json",
+        "present": qc is not None,
+        "summary": qc_summary,
+    })
+
+    # master_report.{json,md}
+    master_json_exists = (session_dir / "master_report.json").exists()
+    master_md_exists = (session_dir / "master_report.md").exists()
+    if master_json_exists and master_md_exists:
+        master_summary = "json + md both present (paper-ready narrative)"
+    elif master_json_exists or master_md_exists:
+        master_summary = (
+            "json only" if master_json_exists else "md only"
+        ) + " — partial assembly"
+    else:
+        master_summary = "(missing)"
+    out.append({
+        "name": "master_report.{json,md}",
+        "present": master_json_exists or master_md_exists,
+        "summary": master_summary,
+    })
+
+    return out
+
+
 def _length_stats(reasoning_strs: Iterable[str]) -> Dict[str, Any]:
     lens = [len(s) for s in reasoning_strs if s]
     if not lens:
@@ -394,21 +524,48 @@ def render_summary(
     if total_calls:
         eff = total_direct + total_inherited
         lines.append(
-            f"**Reasoning coverage:** {total_direct} direct + {total_inherited} "
-            f"inherited via tight-loop = **{eff}/{total_calls}** "
-            f"({100*eff/total_calls:.0f}% effective)"
+            f"**Reasoning visibility:** {total_direct} direct + "
+            f"{total_inherited} inherited via tight-loop = "
+            f"**{eff}/{total_calls}** ({100*eff/total_calls:.0f}% gradeable)"
         )
         if total_genuine_gap:
             lines.append(
-                f"**Genuine gaps (uncovered):** {total_genuine_gap} "
+                f"**Genuine gaps (no recorded rationale):** "
+                f"{total_genuine_gap} "
                 f"({100*total_genuine_gap/total_calls:.0f}%)"
             )
+    lines.append("")
+    lines.append(
+        "> **Visibility ≠ scientific performance.** This stat only "
+        "measures what fraction of tool calls carry a recorded "
+        "rationale that a human rater can grade. Actual output "
+        "quality is assessed via the role's structured report "
+        "(`interpretation_report.json`, `qc_report.json`, etc.) — "
+        "see the **Scientific output** section below."
+    )
     if not include_file_io:
         lines.append("_(Bash / Read / Write / Edit excluded from grading; "
                      "pass `--include-bash` to keep them.)_")
     lines.append("")
 
-    lines.append("## Per-role coverage")
+    # Scientific output — orthogonal to visibility. Renders BEFORE
+    # the visibility tables so reviewers see "did the agent produce
+    # the right artifacts?" first.
+    lines.append("## Scientific output (independent of reasoning visibility)")
+    lines.append("")
+    lines.append(
+        "_What the agent actually produced on disk — present/absent and "
+        "key structural signals from each role's report. Visibility is "
+        "about traceability of reasoning; this section is about the "
+        "scientific work product itself._"
+    )
+    lines.append("")
+    for entry in _scientific_outputs(session_dir):
+        marker = "✓" if entry["present"] else "✗"
+        lines.append(f"- {marker} `{entry['name']}` — {entry['summary']}")
+    lines.append("")
+
+    lines.append("## Per-role reasoning visibility")
     lines.append("")
     lines.append(
         "| Role | Gradable | Direct | Inherited | Effective | "
