@@ -174,6 +174,9 @@ class ZebrafishDecimaTools:
 
             # Create task dataframe
             self.task_df = pd.DataFrame(self.data_params['tasks'])
+            # Strip whitespace from string columns (DanioCell stage.group has leading spaces)
+            for col in self.task_df.select_dtypes(include='object').columns:
+                self.task_df[col] = self.task_df[col].str.strip()
 
             print(f"✓ Loaded zebrafish Decima model")
             print(f"  Checkpoint: {checkpoint_path}")
@@ -353,24 +356,29 @@ class ZebrafishDecimaTools:
         """
         self._load_model()
 
-        # Support both V1 (cell_type) and V2 (zebrafish_anatomy_ontology_class_fine) column names
+        # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
         if 'zebrafish_anatomy_ontology_class_fine' in self.task_df.columns:
             celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+        elif 'identity.super' in self.task_df.columns:
+            celltype_col = 'identity.super'
         elif 'cell_type' in self.task_df.columns:
             celltype_col = 'cell_type'
         else:
             raise ValueError(f"No cell type column found. Available: {list(self.task_df.columns)}")
 
+        # Support both 'timepoint' (Zebrahub) and 'stage.group' (DanioCell) column names
+        timepoint_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+
         # Filter for target
         target_mask = (
             (self.task_df[celltype_col] == target_celltype) &
-            (self.task_df['timepoint'] == timepoint)
+            (self.task_df[timepoint_col] == timepoint)
         )
 
         # Filter for background (all other celltypes at same timepoint)
         background_mask = (
             (self.task_df[celltype_col] != target_celltype) &
-            (self.task_df['timepoint'] == timepoint)
+            (self.task_df[timepoint_col] == timepoint)
         )
 
         target_tasks = self.task_df[target_mask]
@@ -683,6 +691,81 @@ class ZebrafishDecimaTools:
             print(f"Using log-gap objective:")
             print(f"  epsilon={ratio_epsilon}")
 
+        # Temporal log-gap objective: cell-type specificity + temporal penalty
+        use_temporal_log_gap = (objective_mode == "temporal_log_gap") and not use_temporal
+        temporal_offtarget_indices = None
+
+        if use_temporal_log_gap:
+            # Detect column names
+            ct_col = next(c for c in ['zebrafish_anatomy_ontology_class_fine', 'identity.super', 'cell_type']
+                          if c in self.task_df.columns)
+            tp_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+
+            # Find target cell type tracks at ALL OTHER timepoints
+            temporal_offtarget_mask = (
+                (self.task_df[ct_col] == target_celltype) &
+                (self.task_df[tp_col] != timepoint)
+            )
+            temporal_offtarget_indices = self.task_df[temporal_offtarget_mask].index.values
+
+            if verbose:
+                n_tp_off = len(temporal_offtarget_indices)
+                other_tps = sorted(self.task_df.loc[temporal_offtarget_mask, tp_col].unique())
+                print(f"Using temporal log-gap objective:")
+                print(f"  Cell-type term: log(target + ε) - log(background + ε)")
+                print(f"  Temporal penalty: -λ_temporal * log(max({target_celltype} @ other TPs) + ε)")
+                print(f"  lambda_temporal={lambda_offtarget}, epsilon={ratio_epsilon}")
+                print(f"  Temporal off-target tracks: {n_tp_off} ({', '.join(other_tps)})")
+
+        # Baseline-normalized temporal log-gap objective
+        use_baseline_temporal = (objective_mode == "baseline_temporal_log_gap") and not use_temporal
+        baseline_mhb = None
+        baseline_bg = None
+        temporal_offtarget_tp_indices = None  # dict: tp -> index
+
+        if use_baseline_temporal:
+            import json as _json
+            ct_col = next(c for c in ['zebrafish_anatomy_ontology_class_fine', 'identity.super', 'cell_type']
+                          if c in self.task_df.columns)
+            tp_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+
+            # Load precomputed baseline
+            baseline_path = os.path.join(
+                os.path.dirname(os.environ.get("BASELINE_MHB_PATH",
+                    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell/baseline_mhb_temporal.json")),
+                os.path.basename(os.environ.get("BASELINE_MHB_PATH",
+                    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell/baseline_mhb_temporal.json")))
+            with open(baseline_path) as _f:
+                baseline_data = _json.load(_f)
+
+            baseline_by_tp = baseline_data['baseline_by_timepoint']
+
+            # Build index mapping: for each timepoint, store MHB index and baseline value
+            temporal_offtarget_tp_indices = {}
+            baseline_mhb_target = baseline_by_tp[timepoint]['mhb_mean']
+            baseline_bg_target = baseline_by_tp[timepoint]['bg_mean']
+
+            for tp_key, tp_data in baseline_by_tp.items():
+                if tp_key == timepoint:
+                    continue
+                mhb_mask = (self.task_df[ct_col] == target_celltype) & (self.task_df[tp_col] == tp_key)
+                mhb_idx = self.task_df[mhb_mask].index.values
+                if len(mhb_idx) > 0:
+                    temporal_offtarget_tp_indices[tp_key] = {
+                        'index': mhb_idx[0],
+                        'baseline_mhb': tp_data['mhb_mean'],
+                    }
+
+            if verbose:
+                print(f"Using baseline-normalized temporal log-gap objective:")
+                print(f"  Cell-type term: log(target + ε) - log(background + ε)")
+                print(f"  Temporal penalty: -λ * log(max(fold_change_over_baseline @ other TPs) + ε)")
+                print(f"  lambda_temporal={lambda_offtarget}, epsilon={ratio_epsilon}")
+                print(f"  Baseline MHB @ {timepoint}: {baseline_mhb_target:.4f}")
+                print(f"  Temporal off-target timepoints: {len(temporal_offtarget_tp_indices)}")
+                for tp_key, tp_info in sorted(temporal_offtarget_tp_indices.items()):
+                    print(f"    {tp_key}: baseline={tp_info['baseline_mhb']:.4f}")
+
         # Place initial sequence
         full_inserted = self._place_sequence(
             start_sequence + cargo_seq,
@@ -813,6 +896,33 @@ class ZebrafishDecimaTools:
                             top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
                             bg_worst = bg_activities[top_k_idx].mean()
                         score = target_alpha * target_mean - _bend(bg_worst)
+                    elif use_baseline_temporal:
+                        # Baseline-normalized temporal log-gap
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        # Compute fold-change over baseline at each off-target timepoint
+                        max_fold_change = 0.0
+                        for tp_key, tp_info in temporal_offtarget_tp_indices.items():
+                            pred_mhb = predictions[tp_info['index']]
+                            baseline_val = tp_info['baseline_mhb']
+                            fold_change = (pred_mhb + ratio_epsilon) / (baseline_val + ratio_epsilon)
+                            if fold_change > max_fold_change:
+                                max_fold_change = fold_change
+                        temporal_penalty = np.log(max_fold_change + ratio_epsilon)
+                        score = celltype_score - lambda_offtarget * temporal_penalty
+                    elif use_temporal_log_gap:
+                        # Temporal log-gap: cell-type specificity + temporal penalty
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        # Penalize worst temporal off-target (max MHB expression at other timepoints)
+                        if len(temporal_offtarget_indices) > 0:
+                            temporal_max = predictions[temporal_offtarget_indices].max()
+                            temporal_penalty = np.log(temporal_max + ratio_epsilon)
+                        else:
+                            temporal_penalty = 0.0
+                        score = celltype_score - lambda_offtarget * temporal_penalty
                     elif use_log_gap:
                         # Log-space gap objective
                         target_mean = predictions[target_indices].mean()

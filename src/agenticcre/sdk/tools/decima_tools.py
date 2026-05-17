@@ -268,8 +268,13 @@ def decima_filter_tasks(
         timepoint=timepoint
     )
 
-    # Support both V1 (cell_type) and V2 (zebrafish_anatomy_ontology_class_fine) column names
-    celltype_col = 'zebrafish_anatomy_ontology_class_fine' if 'zebrafish_anatomy_ontology_class_fine' in target_tasks.columns else 'cell_type'
+    # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
+    if 'zebrafish_anatomy_ontology_class_fine' in target_tasks.columns:
+        celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+    elif 'identity.super' in target_tasks.columns:
+        celltype_col = 'identity.super'
+    else:
+        celltype_col = 'cell_type'
 
     return {
         "target_count": len(target_tasks),
@@ -520,12 +525,18 @@ def decima_list_celltypes(timepoint: str = "16hpf") -> Dict[str, Any]:
     tools = get_tools_instance()
     tools._load_model()  # Ensure model is loaded
 
-    # Filter tasks by timepoint
+    # Filter tasks by timepoint (support both 'timepoint' and 'stage.group' column names)
     task_df = tools.task_df
-    timepoint_tasks = task_df[task_df['timepoint'] == timepoint]
+    timepoint_col = 'timepoint' if 'timepoint' in task_df.columns else 'stage.group'
+    timepoint_tasks = task_df[task_df[timepoint_col] == timepoint]
 
-    # Support both V1 (cell_type) and V2 (zebrafish_anatomy_ontology_class_fine) column names
-    celltype_col = 'zebrafish_anatomy_ontology_class_fine' if 'zebrafish_anatomy_ontology_class_fine' in task_df.columns else 'cell_type'
+    # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
+    if 'zebrafish_anatomy_ontology_class_fine' in task_df.columns:
+        celltype_col = 'zebrafish_anatomy_ontology_class_fine'
+    elif 'identity.super' in task_df.columns:
+        celltype_col = 'identity.super'
+    else:
+        celltype_col = 'cell_type'
     celltypes = sorted(timepoint_tasks[celltype_col].unique().tolist())
 
     return {
