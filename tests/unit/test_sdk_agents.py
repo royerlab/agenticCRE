@@ -300,3 +300,74 @@ class TestStepLogProtocol:
             assert "Comp-biologist note" not in text, (
                 f"role={role!r} should not see the comp-biologist addendum"
             )
+
+
+class TestCompBiologistVerdictLogic:
+    """Verdict-divergence fix: two prompt clauses added to the
+    comp-biologist after the two no-ISM dry-runs (jobs 32797549 and
+    32956440) produced opposite has_blocking_issues verdicts on the
+    same task. Tests document the deterministic-gate intent."""
+
+    def _prompt(self):
+        from agenticcre.sdk_agents import get_comp_biologist_agent
+        return get_comp_biologist_agent("zebrafish").prompt
+
+    def test_motif_scan_runs_regardless_of_expression(self):
+        """Step 1 must mandate motif scanning even when expression is
+        uniformly low — the motif profile carries signal independent
+        of the predictor's resolution."""
+        p = self._prompt()
+        collapsed = " ".join(p.split())
+        # Header tag in Step 1
+        assert "Step 1 — Motif scan (ALWAYS" in p
+        # Explicit "every sequence regardless of expression" instruction
+        assert "Run this step on EVERY sequence, regardless of its expression" in collapsed
+        # "Do not skip motif scanning for low-scoring candidates"
+        assert "Do not skip motif scanning for low-scoring candidates" in collapsed
+
+    def test_uniform_endogenous_weakness_does_not_fire_blocking(self):
+        """The pattern 'all candidates uniformly low' must record as
+        MEDIUM model_resolution_uniform — not fire the revise gate."""
+        p = self._prompt()
+        collapsed = " ".join(p.split())
+        assert "Uniform-endogenous-weakness pattern (do NOT fire blocking)" in p
+        # The new issue type name is documented
+        assert "model_resolution_uniform" in p
+        assert "MEDIUM" in collapsed
+        # Explicit "redelegation cannot help" justification
+        assert "Redelegation cannot help" in collapsed
+        # And explicit list of issues that DO still fire
+        assert "issues that DO still fire blocking even when expression is uniformly weak" in collapsed
+
+    def test_has_blocking_issues_gate_is_deterministic(self):
+        """The verdict gate must be defined as a rule, not a judgement —
+        directly addresses the run-to-run divergence."""
+        p = self._prompt()
+        collapsed = " ".join(p.split())
+        assert "deterministic gate" in collapsed.lower()
+        # Both halves of the gate condition spelled out
+        assert "severity == \"HIGH\"" in collapsed
+        assert "a redesign could plausibly fix it" in collapsed
+        # Explicit anti-override clause
+        assert "do NOT override the rule above" in collapsed
+
+    def test_blocking_issue_types_enumerated_in_schema_section(self):
+        """Required-fields section lists the new model_resolution_uniform
+        type so the agent knows it's a valid issue type."""
+        p = self._prompt()
+        # Schema docstring lists the five known types
+        for t in ("expression_too_weak", "off_target_dominant",
+                  "ood_outlier", "missing_driver_motifs",
+                  "model_resolution_uniform"):
+            assert t in p, f"issue type {t!r} missing from schema docstring"
+
+    def test_other_roles_unaffected(self):
+        """The verdict-logic edits are comp-biologist-only — other role
+        prompts should not contain the new clauses."""
+        from agenticcre.sdk_agents import (
+            get_biologist_agent, get_ai_ml_scientist_agent,
+        )
+        for fn in (get_biologist_agent, get_ai_ml_scientist_agent):
+            p = fn("zebrafish").prompt
+            assert "Uniform-endogenous-weakness pattern" not in p
+            assert "model_resolution_uniform" not in p
