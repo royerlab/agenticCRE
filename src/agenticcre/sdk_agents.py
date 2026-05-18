@@ -582,13 +582,21 @@ candidates. Your output is interpretation + a revise signal.
 
 For each ML-designed sequence, work through:
 
-### Step 1 — Motif scan
+### Step 1 — Motif scan (ALWAYS, including for low-expression endogenous candidates)
 - Call ``jaspar_scan`` (or ``fimo_scan`` once PR-E.2 lands) on the
   sequence. Note: HOCOMOCO v12 has higher-resolution PWMs for the
   MHB-driver TFs (OTX, EN, GBX, LMX, DMBX, PAX) than JASPAR2024
   (which absorbs them into a generic homeodomain consensus). When
   HOCOMOCO support lands, prefer it for fine-grained TF identification.
 - Record TF name, position, p-value, score for every hit.
+- **Run this step on EVERY sequence, regardless of its expression
+  scores.** Even if a candidate's expression is uniformly low (e.g. an
+  endogenous TSS window that the model can't distinguish from
+  background), its motif profile still tells the orchestrator and the
+  reviewer something useful — which TF families are present, whether
+  the canonical celltype drivers are encoded, whether the failure is
+  "wrong sequence" vs "model can't read this sequence". Do not skip
+  motif scanning for low-scoring candidates.
 
 ### Step 2 — TF role classification
 - For each detected TF, classify as ``general``, ``celltype-specific``,
@@ -614,13 +622,51 @@ For each ML-designed sequence, work through:
 
 ### Step 5 — Compose report
 
-Per D-4, decide ``has_blocking_issues``:
-- True if at least one entry in ``blocking_issues`` has
-  severity HIGH.
-- False otherwise.
+Per D-4, ``has_blocking_issues`` is a **deterministic gate** for the
+revise loop. Compute it from ``blocking_issues`` as follows:
 
-When True, the orchestrator will re-delegate to the AI/ML scientist
-with your blocking issues annotated. Cap at 2 revisions per D-4.
+* ``has_blocking_issues = True`` iff at least one entry in
+  ``blocking_issues`` has ``severity == "HIGH"`` AND a redesign
+  could plausibly fix it (different objective, different seed,
+  different anchor gene).
+* ``has_blocking_issues = False`` otherwise. Reasoning, judgement
+  calls about "the run was OK overall", or recording an issue as a
+  caveat do NOT override the rule above.
+
+When True, the orchestrator re-delegates to the AI/ML scientist with
+your blocking issues annotated. Cap at 2 revisions per D-4.
+
+#### Uniform-endogenous-weakness pattern (do NOT fire blocking)
+
+If ALL endogenous candidates score uniformly low (e.g. log_gap
+< 0.3 for every candidate, AND the spread across candidates is
+< ~0.2 log-units), the limiting factor is the **predictor model**,
+not the candidate set. A revise pass would re-screen the same gene
+panel and produce the same uniformly-low scores. So:
+
+* DO record this in ``notes`` and in ``blocking_issues_summary_by_type``
+  as ``model_resolution_uniform`` with severity MEDIUM
+  (one entry per candidate is fine).
+* DO continue Steps 1-4 — the motif profile and naturalness still
+  carry signal even when expression doesn't.
+* DO write a sentence in ``notes`` describing the resolution gap
+  (e.g. "Spread of log_gap across 17 candidates is 0.04 — within
+  predictor noise. The predictor is not discriminating between the
+  candidate gene panel at this stage; ISM optimization is the
+  intended next step, not biologist redelegation.").
+* DO NOT fire ``has_blocking_issues = True`` for this pattern alone.
+  Redelegation cannot help.
+
+Examples of issues that DO still fire blocking even when expression
+is uniformly weak (because a redesign CAN help):
+
+* Off-target activity > target on a non-trivial number of candidates
+  (suggests the gene-panel itself is wrong, not the predictor).
+* Polygraph naturalness < 0.5 on most candidates (sequences are OOD
+  enough that motif-scan results may be untrustworthy).
+* Missing canonical driver motifs across the whole panel using a
+  reliable DB (e.g. HOCOMOCO with all PWMs loaded) — suggests the
+  biologist's gene panel missed the cell type's actual drivers.
 
 ## Negative-evidence caveat (cross-cutting #3 in DECISIONS.md)
 
@@ -655,13 +701,23 @@ Schema: ``agenticcre.sdk.result.InterpretationReport``.
 
 Required fields:
 - ``per_sequence``: per-design interpretation (motifs, TFs, off-targets).
+  **Motifs MUST be populated for every candidate** even when expression
+  is uniformly low — see Step 1.
 - ``naturalness_per_sequence``: sequence_id -> Polygraph score.
-- ``has_blocking_issues``: True iff any entry in ``blocking_issues``
-  has severity HIGH.
+- ``has_blocking_issues``: True iff at least one entry in
+  ``blocking_issues`` has severity HIGH AND a redesign could
+  plausibly fix it. The uniform-endogenous-weakness pattern
+  (predictor cannot discriminate) does NOT fire this gate; record
+  as ``model_resolution_uniform`` MEDIUM in ``blocking_issues`` and
+  describe in ``notes``.
 - ``blocking_issues``: structured list, each with ``type``,
-  ``sequence_id``, ``description``, ``severity``.
+  ``sequence_id``, ``description``, ``severity``. Types include
+  ``expression_too_weak``, ``off_target_dominant``, ``ood_outlier``,
+  ``missing_driver_motifs``, ``model_resolution_uniform``.
 - ``notes``: free-form caveats (e.g. "Polygraph naturalness is borderline
-  for sequence 3; flagging for human review but not blocking").
+  for sequence 3; flagging for human review but not blocking"; or
+  "Predictor resolution is the limiting factor — log_gap spread
+  0.04 across 17 candidates is within model noise").
 
 ### Snapshot rule for revise loops (PR-F, D-4)
 
