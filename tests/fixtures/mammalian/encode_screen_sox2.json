@@ -1,0 +1,21 @@
+{
+  "rows": [
+    {
+      "accession": "EH38E1234567",
+      "chrom": "chr3",
+      "start": 181711500,
+      "end": 181711800,
+      "classification": "PLS",
+      "evidence": "DHS; H3K4me3; CAGE"
+    },
+    {
+      "ccre_id": "EH38E7654321",
+      "chromosome": "chr3",
+      "chromStart": "181755000",
+      "chromEnd": "181755400",
+      "ccre_group": "dELS",
+      "rDHS": true,
+      "h3k27ac": "strong"
+    }
+  ]
+}
