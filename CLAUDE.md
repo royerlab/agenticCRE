@@ -223,3 +223,21 @@ When working in a feature branch worktree:
 1. Check if branch is significantly behind `main` before major work
 2. Suggest rebasing if there might be conflicts with recent `main` changes
 3. Before creating a PR, remind to rebase onto `origin/main`
+
+### Documentation output rule (worktree → main)
+
+When a session in a **feature-branch worktree** (anything other than the root `agenticCRE/` main-tracking worktree) produces:
+- `.md` analysis/report files
+- `.pptx` slide decks (e.g., output of `/generate-slides`, `/prep-report`)
+- Lessons-learned, architecture, reference, or handoff docs
+
+**Always pause and ask the user: "Should we move this `.md` / `.pptx` to the main branch?"**
+
+Rationale: Without this prompt, documentation and slide decks accumulate in feature-branch worktrees and become hard to find later. Main should be the single source of truth for shared documentation.
+
+Output that **does** belong in the worktree (don't ask):
+- Run artifacts (trajectory CSVs, figures generated as part of an experiment)
+- Worktree-local working notes (`docs/weekly/`, `.worktree-context.md` — already gitignored)
+- Branch-scoped scratch that is intentionally isolated
+
+When unsure, ask. Cost of asking is one extra prompt; cost of silently leaving a paper-ready document in the wrong worktree is finding it months later.
