@@ -5,6 +5,15 @@ cache/
 results/
 videos/
 
+# Local worktree salvage (per-worktree, not for upstream)
+archive/
+
+# Claude Code runtime state (local lock files, scheduled tasks)
+.claude/scheduled_tasks.lock
+
+# Runtime optimization-history artifacts when written to cwd
+/optimization_history_*.csv
+
 # Agent session logs (shared FS, not committed)
 logs/agent_sessions/
 
