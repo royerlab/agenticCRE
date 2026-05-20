@@ -36,18 +36,89 @@ from run_plan_quality_eval import load_target, run_single_target
 
 
 def extract_yaml_fields(text: str) -> Dict[str, Any]:
-    """Extract fields from a YAML block in the agent's response."""
-    # Find ```yaml ... ``` block
-    match = re.search(r"```yaml\s*\n(.*?)\n```", text, re.DOTALL)
-    if not match:
+    """Extract fields from a YAML block in the agent's response.
+
+    Tolerant of variations:
+    - ```yaml, ```yml, ~~~yaml, or no language tag
+    - Missing closing fence (truncated output)
+    - Prose before/after the block
+    - Indented blocks
+    """
+    if not text:
         return {}
 
-    yaml_block = match.group(1)
-    try:
-        data = yaml.safe_load(yaml_block)
-        return data if isinstance(data, dict) else {}
-    except yaml.YAMLError:
+    # Step 1: Try fenced YAML blocks (closing fence present)
+    patterns_closed = [
+        r"```(?:yaml|yml)\s*\n(.*?)\n```",  # standard fenced YAML
+        r"~~~(?:yaml|yml)\s*\n(.*?)\n~~~",   # tilde fence
+        r"```\s*\n(oracle:.*?)\n```",         # unmarked fence with YAML content
+    ]
+    for pattern in patterns_closed:
+        for match in re.finditer(pattern, text, re.DOTALL | re.IGNORECASE):
+            yaml_block = match.group(1).strip()
+            data = _try_parse_yaml(yaml_block)
+            if data:
+                return data
+
+    # Step 2: Truncated — fenced YAML with NO closing fence
+    # Pattern: ```yaml (or ```yml) followed by content, possibly to end of text
+    patterns_open = [
+        r"```(?:yaml|yml)\s*\n(.*)",   # truncated
+        r"~~~(?:yaml|yml)\s*\n(.*)",
+    ]
+    for pattern in patterns_open:
+        match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
+        if match:
+            yaml_block = match.group(1).strip()
+            # Try parsing as-is, then progressively trim trailing lines that
+            # might be incomplete
+            data = _try_parse_yaml(yaml_block)
+            if data:
+                return data
+            # Try trimming the last incomplete line
+            lines = yaml_block.split("\n")
+            while lines:
+                lines.pop()
+                if not lines:
+                    break
+                data = _try_parse_yaml("\n".join(lines))
+                if data:
+                    return data
+
+    # Step 3: No fence at all — find "oracle:" line and parse from there
+    if "oracle:" in text:
+        lines = text.split("\n")
+        start_idx = next((i for i, l in enumerate(lines)
+                          if l.strip().startswith("oracle:")), -1)
+        if start_idx >= 0:
+            # Take from oracle: until end, then progressively trim
+            candidate = "\n".join(lines[start_idx:])
+            data = _try_parse_yaml(candidate)
+            if data:
+                return data
+            sub_lines = candidate.split("\n")
+            while sub_lines:
+                sub_lines.pop()
+                if not sub_lines:
+                    break
+                data = _try_parse_yaml("\n".join(sub_lines))
+                if data:
+                    return data
+
+    return {}
+
+
+def _try_parse_yaml(block: str) -> Dict[str, Any]:
+    """Try to parse a YAML string; return dict if valid and has 'oracle' field."""
+    if not block:
         return {}
+    try:
+        data = yaml.safe_load(block)
+        if isinstance(data, dict) and "oracle" in data:
+            return data
+    except yaml.YAMLError:
+        pass
+    return {}
 
 
 async def main_async(args):
@@ -80,37 +151,48 @@ async def main_async(args):
             run_dir.mkdir(exist_ok=True)
             print(f"\n--- Run {run_idx + 1}/{args.n_repeats} ---")
 
+            # Use a unique scratch dir per run for run_single_target's internal writes
+            # (it saves to {output_dir}/target_{id}/plan_result.json)
+            scratch_dir = run_dir / "_scratch"
+            scratch_dir.mkdir(exist_ok=True)
+
             result = await run_single_target(
                 target=target,
-                output_dir=run_dir.parent,  # run_single_target appends target_XX/
+                output_dir=scratch_dir,
                 model=args.model,
                 max_turns=args.max_turns,
                 verbose=False,
                 no_clarify=True,  # always strict mode for reproducibility
             )
 
-            # The runner saves to {output_dir}/target_{id}/plan_result.json
-            # We need to move/rename to run_{idx}
-            src = target_dir / "plan_result.json"
-            dst = run_dir / "plan_result.json"
-            if src.exists():
-                src.rename(dst)
-                # Also move logs if they exist
-                src_logs = target_dir / "logs"
-                if src_logs.exists():
-                    dst_logs = run_dir / "logs"
-                    if dst_logs.exists():
-                        import shutil
-                        shutil.rmtree(dst_logs)
-                    src_logs.rename(dst_logs)
+            # Save result directly to run_dir (don't rely on rename logic)
+            run_result_path = run_dir / "plan_result.json"
+            with open(run_result_path, "w") as f:
+                json.dump(result, f, indent=2, default=str)
 
-            # Extract YAML decisions
+            # Move logs from scratch_dir/target_{id}/logs/ to run_dir/logs/
+            scratch_logs = scratch_dir / f"target_{target_id}" / "logs"
+            if scratch_logs.exists():
+                dst_logs = run_dir / "logs"
+                if dst_logs.exists():
+                    import shutil
+                    shutil.rmtree(dst_logs)
+                scratch_logs.rename(dst_logs)
+
+            # Clean up scratch dir
+            import shutil
+            if scratch_dir.exists():
+                shutil.rmtree(scratch_dir)
+
+            # Extract YAML decisions (now tolerant of agent prose around the block)
             decisions = extract_yaml_fields(result.get("final_text", ""))
             target_results.append({
                 "run_idx": run_idx,
                 "status": result["status"],
                 "elapsed_sec": result.get("elapsed_sec", 0),
                 "decisions": decisions,
+                "final_text_len": len(result.get("final_text", "")),
+                "yaml_parsed": bool(decisions),
             })
 
             if decisions:
