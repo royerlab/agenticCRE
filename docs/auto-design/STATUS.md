@@ -24,14 +24,14 @@ specificity (T/B ratio) and expression (absolute target activity), automatically
 
 | Script | Status | Purpose |
 |--------|--------|---------|
-| `scripts/auto-design/submit_fanout_eval.sh` | ✅ Working | SLURM job wrapper (14h limit, H200) |
-| `scripts/auto-design/fanout_run.sh` | ✅ Working | fanout invocation (-p 1, Pareto, 2 evaluators) |
-| `scripts/auto-design/eval_strategy.sh` | ✅ Working | Evaluator 1: runs ISM, assigns seed, scores specificity |
-| `scripts/auto-design/eval_expression.sh` | ✅ Working | Evaluator 2: reads same trajectory, scores expression |
-| `scripts/auto-design/run_strategy.py` | ✅ Working | Calls `get_tools_instance().optimize_sequence()` |
-| `scripts/auto-design/score_trajectory.py` | ✅ Working | Computes log_gap from raw T/B columns (not obj column) |
-| `scripts/auto-design/report_run.py` | ✅ Working | Auto-generates report.md with baseline comparison |
-| `scripts/auto-design/task_mhb.txt` | ✅ Current | MHB @ 16hpf task prompt (seeds externally assigned) |
+| `_archive/scripts-2026-05/auto-design/submit_fanout_eval.sh` | ✅ Working | SLURM job wrapper (14h limit, H200) |
+| `_archive/scripts-2026-05/auto-design/fanout_run.sh` | ✅ Working | fanout invocation (-p 1, Pareto, 2 evaluators) |
+| `_archive/scripts-2026-05/auto-design/eval_strategy.sh` | ✅ Working | Evaluator 1: runs ISM, assigns seed, scores specificity |
+| `_archive/scripts-2026-05/auto-design/eval_expression.sh` | ✅ Working | Evaluator 2: reads same trajectory, scores expression |
+| `_archive/scripts-2026-05/auto-design/run_strategy.py` | ✅ Working | Calls `get_tools_instance().optimize_sequence()` |
+| `_archive/scripts-2026-05/auto-design/score_trajectory.py` | ✅ Working | Computes log_gap from raw T/B columns (not obj column) |
+| `_archive/scripts-2026-05/auto-design/report_run.py` | ✅ Working | Auto-generates report.md with baseline comparison |
+| `_archive/scripts-2026-05/auto-design/task_mhb.txt` | ✅ Current | MHB @ 16hpf task prompt (seeds externally assigned) |
 
 **Key infrastructure details:**
 - Seeds externally assigned via `flock` counter (`AUTODESIGN_SEED_COUNTER_DIR=${LOG_DIR}`)
@@ -44,14 +44,14 @@ specificity (T/B ratio) and expression (absolute target activity), automatically
 **To submit a new run:**
 ```bash
 cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design
-./scripts/auto-design/submit_fanout_eval.sh              # 8 agents, 1 round, 100 steps, 14h
-./scripts/auto-design/submit_fanout_eval.sh --agents 4   # override agents
-./scripts/auto-design/submit_fanout_eval.sh --rounds 2   # override rounds
+./_archive/scripts-2026-05/auto-design/submit_fanout_eval.sh              # 8 agents, 1 round, 100 steps, 14h
+./_archive/scripts-2026-05/auto-design/submit_fanout_eval.sh --agents 4   # override agents
+./_archive/scripts-2026-05/auto-design/submit_fanout_eval.sh --rounds 2   # override rounds
 ```
 
 **To re-generate a report for a completed run:**
 ```bash
-python scripts/auto-design/report_run.py \
+python _archive/scripts-2026-05/auto-design/report_run.py \
     --log-dir logs/auto-design/run_YYYYMMDD_HHMMSS
 ```
 
@@ -188,7 +188,7 @@ The LLM's task becomes: "given this trajectory, what intervention will help most
 
 ```
 agenticCRE-auto-design/
-├── scripts/auto-design/          # All pipeline scripts
+├── _archive/scripts-2026-05/auto-design/          # All pipeline scripts
 ├── docs/auto-design/             # This file + all design docs
 ├── logs/auto-design/             # SLURM job logs (one dir per run)
 │   └── run_YYYYMMDD_HHMMSS/

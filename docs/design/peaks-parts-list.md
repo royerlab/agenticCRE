@@ -46,7 +46,7 @@ Each tissue runs three arms in one SLURM array job:
 | Arm | Source | N | Rationale |
 | --- | --- | --- | --- |
 | A — random | `generate_random_sequence(200, seed∈{42,0,1,123,999})` | 5 | Baseline |
-| B — endogenous | `scripts/seed_exploration/01_prepare_endogenous_sequences.py` output (top DE genes → 200 bp upstream) | 5 | Known-gene prior |
+| B — endogenous | `_archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py` output (top DE genes → 200 bp upstream) | 5 | Known-gene prior |
 | C — parts-list | Top-5 by Decima log-gap from 03, else top-5 by V3 z-score | 5 | **New arm under test** |
 
 All arms call `decima_optimize(start_sequence=…, target_celltype=…, max_iterations=100,
@@ -114,6 +114,6 @@ Decima celltype-string mapping against `decima_list_celltypes(timepoint='16hpf')
   time; we trust it without re-computing.
 - Peaks in V3 are 200–1000 bp; peaks shorter than 200 bp get padded from
   flanking genome (rare; a handful of edge cases).
-- `scripts/seed_exploration/01_prepare_endogenous_sequences.py` needs to be run
+- `_archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py` needs to be run
   once per tissue before the sweep to populate arm B; otherwise arm B is
   silently empty and only arms A + C run.

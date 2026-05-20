@@ -50,7 +50,7 @@
 
 #### Partial / In Progress
 
-- **Cross-species CODA comparison** — script exists (`scripts/cross-species/test_cross_species_transfer.py`),
+- **Cross-species CODA comparison** — script exists (`_archive/scripts-2026-05/cross-species/test_cross_species_transfer.py`),
   cell type mappings defined (HepG2→liver, SKNSH→neuron, K562→blood), but not run as a
   systematic paper figure
 - **Design examples for 5 tissue types** — 3 started (LPM, notochord, hematopoietic),
