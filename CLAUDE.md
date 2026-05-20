@@ -21,7 +21,8 @@ src/agenticcre/
 │   ├── prediction_server.py   # 8 tools: 3 Decima + 2 gReLU + 3 D-1 dispatchers
 │   ├── optimization_server.py # 13 tools: all optimizers + optimize_sequence dispatcher
 │   ├── analysis_server.py     # 13 tools: motif/polygraph/tfmodisco/qc
-│   └── discovery_server.py    # 13 tools: atlas/atac/de/promoter/census
+│   ├── discovery_server.py    # 13 tools: atlas/atac/de/promoter/census
+│   └── synthesis_server.py    # 2 tools: report_subagent + verification_subagent (PR #107)
 ├── sdk/
 │   ├── client.py          # AgenticCREClient (legacy, still functional)
 │   ├── result.py          # DesignResult + role-based workflow schemas
@@ -150,7 +151,7 @@ Test modes (`TEST_MODE` env var): `fast` (mock everything, default), `standard` 
 | 2026-03 | AutoDesign V3 → V9 (worktree `agenticCRE-auto-design`): LLM fanout + ISM, 2-phase pipeline | `docs/auto-design/STATUS.md` |
 | 2026-03 | ATAC peak seeds — negative result (PR #75): ATAC specificity ≠ Decima expression specificity | `docs/design/peak-seed-analysis.md` |
 | 2026-03 | Bug fixes (PR #50, merged): `DesignResult.scores`, hook IPC, `AskUserQuestion` turn-loop | `docs/architecture/hook-ipc-modes.md` |
-| 2025-02 | LLM Backend Abstraction (`src/agenticcre/llm/`): Claude, OpenAI, Ollama; HPC vLLM via `ANTHROPIC_BASE_URL` | `docs/design/LLM_BACKEND_ABSTRACTION.md` |
+| 2026-02 | LLM Backend Abstraction (`src/agenticcre/llm/`): Claude, OpenAI, Ollama; HPC vLLM via `ANTHROPIC_BASE_URL` | `docs/design/LLM_BACKEND_ABSTRACTION.md` |
 
 **Objective modes available in `optimize_sequence()`**: simple, similarity_weighted, min_gap, hybrid_ratio, two_phase, bent_min_gap, bent_mean_gap, bent_offtarget_gap, log_gap.
 
@@ -158,9 +159,9 @@ Test modes (`TEST_MODE` env var): `fast` (mock everything, default), `standard` 
 
 ## Priority Tasks
 
-- **P0**: QC framework (`src/agenticcre/sdk/qc.py`); sample outputs in skill `.md` files; cross-skill `related_skills` / `next_steps` frontmatter; first clean GPU E2E run on real Claude to confirm PR #50 fixes hold.
-- **P1**: `qc-evaluate` skill; interactive deviation approval via `AskUserQuestion`; HPC open-source model validation (Llama/Qwen on sam.clusternet).
-- **P2**: Threshold-aware objective (microscope detection); temporal multi-timepoint optimization; AWS Bedrock / Azure OpenAI / Vertex AI backends; model-specific prompt optimization.
+Current paper-focused direction (NeurIPS 2026, 5 target tissue types, wet-lab sequences to Vera) is tracked in the project memory file under "Strategic Direction" and in GitHub Issues (Sprint 2026-W12: #53–#70).
+
+Non-paper improvements are frozen until submission: QC framework (#55), skills enhancements (#57–#59), LLM backends (#63). Future P2 candidates (post-submission): threshold-aware objective for microscope detection, temporal multi-timepoint optimization, additional LLM backends (AWS Bedrock / Azure OpenAI / Vertex AI), model-specific prompt optimization.
 
 ## Key Files to Know
 
@@ -169,11 +170,11 @@ Test modes (`TEST_MODE` env var): `fast` (mock everything, default), `standard` 
 | `src/agenticcre/agent.py` | **AgenticCREAgent** — primary entry; `_parse_tool_output()` normalizes SDK tool result formats; `_process_message()` captures `ToolResultBlock` from `UserMessage.content` |
 | `src/agenticcre/sdk_agents.py` | SDK AgentDefinition specialists (biologist / ai-ml-scientist / comp-biologist) |
 | `src/agenticcre/hooks.py` | ReasoningCaptureHooks, FileLoggingHooks — SDK hooks + `rebuild_from_tool_calls()` IPC-free fallback |
-| `src/agenticcre/mcp/` | 4 MCP servers wrapping all tool functions |
+| `src/agenticcre/mcp/` | 5 MCP servers (prediction, optimization, analysis, discovery, synthesis) wrapping all tool functions |
 | `src/agenticcre/sdk/result.py` | ReasoningStep, ReasoningTrace, DesignResult, enums |
 | `src/agenticcre/sdk/prompts.py` | TOOL_RISK_CLASSIFICATION, ORGANISM_CONTEXT, EXPERIMENT_OBJECTIVE_TABLE |
 | `src/agenticcre/sdk/execution.py` | ExecutionRouter for SLURM routing |
-| `src/agenticcre/sdk/tools/` | All 14 tool modules |
+| `src/agenticcre/sdk/tools/` | All 18 tool modules |
 | `src/agenticcre/cli/stream.py` | StreamingUI — multi-viewer dict, background polling, lead-lock, `ClaudeSDKClient` turn-loop for `AskUserQuestion` |
 | `src/agenticcre/cli/ism_viewer.py` | ISMViewer — compact mode, label/timeout params, `_COLUMN_MAP` normalization |
 | `docs/architecture/execution-model.md` | Login-node vs SLURM routing diagram |
