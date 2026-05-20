@@ -6,7 +6,7 @@ This file provides context for AI assistants working on this codebase.
 
 AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using Claude AI.
 - **SDK** (`src/agenticcre/sdk/`): Python client for programmatic access
-- **Skills** (`src/agenticcre/skills/`): Claude Code slash commands
+- **Skills** (`src/agenticcre/skills/`): 12 role/model SDK skills (biologist, comp-biologist, ai-ml-scientist + per-model: decima, daniodecima, borzoi, grelu-*, alphagenome, enformer, model-selection). Loaded by `AgenticCREAgent` via `SkillRegistry`. *Note*: an older root-level `skills/` directory with task-typed slash commands was archived to `_archive/plugin-skills-2026-01/` on 2026-05-19 — no code depended on it.
 - **Tools**: Decima predictions (zebrafish), gReLU predictions (human/mouse via Borzoi + ATAC-CATlas + MPRA-Gosai), CZ CELLxGENE Census discovery (celltype/tissue/DE genes), motif analysis, sequence optimization. (CODA/Malinois deprecated — use `grelu_optimize(model='mpra-gosai')`.)
 
 ## Key Architecture
@@ -32,7 +32,10 @@ src/agenticcre/
 │   └── tools/             # Tool implementations
 ├── _retired/              # Retired task-typed specialists (reference only)
 │   └── specialists.py     # Old design/analysis/validation factories
-└── skills/                # Claude Code skills (slash commands)
+└── skills/                # 12 role/model SDK skills loaded by AgenticCREAgent
+                           # (not slash commands — the root-level `skills/`
+                           # task-typed plugin was archived to
+                           # `_archive/plugin-skills-2026-01/`)
 ```
 
 ## Environment Setup
