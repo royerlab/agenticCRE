@@ -2,17 +2,26 @@
 
 Active script subdirectories, grouped by sub-agent role from the role-based agent refactor (PR-C). Dormant work is in [`_archive/scripts-2026-05/`](../_archive/scripts-2026-05/README.md).
 
-## ai-ml-scientist (model prediction + sequence optimization)
+**Categorization principle:** scripts are bucketed by what they *encode* (intent), not what they *call* (mechanism). A script that pins down "MHB @ 16hpf, 3 wet-lab picks" is biologist work even though it internally calls Decima. A script that's a generic "give me any tissue and I'll run ISM" is ai-ml-scientist work.
 
-Scripts that drive Decima/gReLU predictions and ISM/gradient-based sequence optimization.
+## biologist (encodes a specific experimental design decision)
+
+Scripts where the script itself is the artifact of a biologist's decision about *what experiment to design* — target cell type, insertion site, seed strategy choice — even when they call ML tools internally.
+
+| Dir | Purpose |
+|---|---|
+| [`pareto_master_mhb/`](pareto_master_mhb/) | Master Pareto + TF-motif analysis for MHB @ 16hpf (PR #110); 3 wet-lab picks. |
+| [`peaks_parts_list/`](peaks_parts_list/) | Peaks-parts-list pipeline + 7-tissue Decima validation (PR #102); motif-centered ATAC seed strategy. |
+| [`m6_canonical/`](m6_canonical/) | Canonical M6 smoke-test bundle (job 32573335; PR #133) — the reference end-to-end demo run. |
+
+## ai-ml-scientist (generic ML tool execution)
+
+Parameterized pipelines for prediction and sequence optimization. The biologist sets parameters; these scripts run the model at scale.
 
 | Dir | Purpose |
 |---|---|
 | [`design/`](design/) | General sequence-design entry points (multi-tissue, MHB, hematopoietic, etc.) and SLURM submission templates under `design/slurm/`. |
 | [`run-ISM/`](run-ISM/) | ISM optimization runs — Zebrahub + DanioCell. Bulk of active SLURM scripts for the paper pipeline. |
-| [`m6_canonical/`](m6_canonical/) | Canonical M6 smoke-test bundle (job 32573335; PR #133). |
-| [`pareto_master_mhb/`](pareto_master_mhb/) | Master Pareto + TF-motif analysis for MHB @ 16hpf (PR #110); 3 wet-lab picks. |
-| [`peaks_parts_list/`](peaks_parts_list/) | Peaks-parts-list pipeline + 7-tissue Decima validation (PR #102). |
 
 ## comp-biologist (motif analysis + sequence interpretation)
 
