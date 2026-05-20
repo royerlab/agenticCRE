@@ -166,7 +166,7 @@ Format: `summary.json` (best_score, target_mean, background_mean, best_sequence,
 
 ## Scripts
 
-All scripts live in the worktree at `agenticCRE-ism-construct/scripts/cross_locus/`:
+All scripts live in the worktree at `agenticCRE-ism-construct/_archive/scripts-2026-05/cross_locus/`:
 
 | Script | Purpose | Usage |
 |--------|---------|-------|

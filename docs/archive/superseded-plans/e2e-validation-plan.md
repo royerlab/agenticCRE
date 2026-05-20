@@ -171,7 +171,7 @@ After Phases 2-3 surface issues, fix them in this worktree and open a PR.
 - `agent.py`: Ensure `ToolResultBlock` outputs are captured in `_process_message()`
 - `mcp/server_runner.py`: Add startup health check / timeout
 - `tests/e2e/test_muscle_enhancer.py`: Migrate to `AgenticCREAgent`
-- `scripts/e2e-tests/demo_sdk_agent.py`: Fix stale path in docstring (`scripts/demo_sdk_agent.py` → `scripts/e2e-tests/demo_sdk_agent.py`)
+- `scripts/e2e-tests/demo_sdk_agent.py`: Fix stale path in docstring (`_archive/scripts-2026-05/demo_sdk_agent.py` → `scripts/e2e-tests/demo_sdk_agent.py`)
 
 ---
 

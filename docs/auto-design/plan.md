@@ -157,11 +157,11 @@ fanout run <task_prompt>
 
 | File | Purpose |
 |------|---------|
-| `scripts/auto-design/task_mhb.txt` | fanout task prompt for MHB @ 16hpf |
-| `scripts/auto-design/eval_strategy.sh` | SLURM-aware eval: runs ISM, returns 0.0–1.0 score |
-| `scripts/auto-design/run_strategy.py` | Python runner: parse strategy config, call `optimize_sequence()` |
-| `scripts/auto-design/score_trajectory.py` | Parse trajectory CSV → scalar score for fanout |
-| `scripts/auto-design/fanout_run.sh` | Wrapper: invoke fanout with our settings |
+| `_archive/scripts-2026-05/auto-design/task_mhb.txt` | fanout task prompt for MHB @ 16hpf |
+| `_archive/scripts-2026-05/auto-design/eval_strategy.sh` | SLURM-aware eval: runs ISM, returns 0.0–1.0 score |
+| `_archive/scripts-2026-05/auto-design/run_strategy.py` | Python runner: parse strategy config, call `optimize_sequence()` |
+| `_archive/scripts-2026-05/auto-design/score_trajectory.py` | Parse trajectory CSV → scalar score for fanout |
+| `_archive/scripts-2026-05/auto-design/fanout_run.sh` | Wrapper: invoke fanout with our settings |
 
 ### Eval script flow
 
@@ -191,7 +191,7 @@ Use **pareto selection** (`-s pareto`) with two evaluators:
 
 ```bash
 export FANOUT_API_BACKEND=anthropic  # use ANTHROPIC_API_KEY directly
-./scripts/auto-design/fanout_run.sh --celltype mhb --rounds 4 --agents 5
+./_archive/scripts-2026-05/auto-design/fanout_run.sh --celltype mhb --rounds 4 --agents 5
 ```
 
 ### SLURM latency mitigation
@@ -238,11 +238,11 @@ fanout launch <task_prompt> -n N --max-steps K
 
 ```bash
 export FANOUT_API_BACKEND=anthropic
-fanout launch "$(cat scripts/auto-design/task_mhb.txt)" \
+fanout launch "$(cat _archive/scripts-2026-05/auto-design/task_mhb.txt)" \
   -m claude-sonnet-4-6 \
   -n 3 \
   --max-steps 4 \
-  --eval-script scripts/auto-design/eval_strategy.sh \
+  --eval-script _archive/scripts-2026-05/auto-design/eval_strategy.sh \
   -v
 ```
 
@@ -259,14 +259,14 @@ fanout launch "$(cat scripts/auto-design/task_mhb.txt)" \
    srun --partition=gpu --gres=gpu:1 --mem=32G --time=1:00:00 --pty bash
    conda activate gReLu
    AGENTICCRE_EXECUTION_MODE=direct \
-     ./scripts/auto-design/eval_strategy.sh /path/to/test_strategy.json
+     ./_archive/scripts-2026-05/auto-design/eval_strategy.sh /path/to/test_strategy.json
    # Expect: score 0.5–0.85 printed to stdout, trajectory.csv in results/auto-design/
    ```
 
 3. **Mini fanout run** (GPU interactive, 2 agents × 2 rounds × 20 ISM steps):
    ```bash
    AGENTICCRE_EXECUTION_MODE=direct FANOUT_API_BACKEND=anthropic \
-     ./scripts/auto-design/fanout_run.sh --rounds 2 --agents 2
+     ./_archive/scripts-2026-05/auto-design/fanout_run.sh --rounds 2 --agents 2
    ```
    - Confirms full fanout loop: LLM → JSON → ISM → score → selection → next round
 

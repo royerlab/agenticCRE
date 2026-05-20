@@ -3,7 +3,7 @@
 **Date:** 2026-03-24
 **Duration:** ~10 minutes (~10 slides)
 **Audience:** Loic Royer (PI) — computational biology, big-picture + technical depth
-**Analysis Directory:** `agenticCRE-ism-construct/scripts/cross_locus/`
+**Analysis Directory:** `agenticCRE-ism-construct/_archive/scripts-2026-05/cross_locus/`
 
 ---
 

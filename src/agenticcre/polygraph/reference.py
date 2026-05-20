@@ -2,7 +2,7 @@
 Reference sequence management for Polygraph OOD analysis.
 
 Handles loading precomputed reference sequence sets and their metadata.
-Reference sets are built by scripts/polygraph/build_reference_set.py.
+Reference sets are built by _archive/scripts-2026-05/polygraph/build_reference_set.py.
 """
 
 from pathlib import Path
@@ -56,7 +56,7 @@ def get_reference_dir() -> Path:
 
     raise FileNotFoundError(
         f"Reference data directory not found at {_DATA_DIR} or ./data/references/. "
-        "Run scripts/polygraph/build_reference_set.py first."
+        "Run _archive/scripts-2026-05/polygraph/build_reference_set.py first."
     )
 
 
@@ -90,7 +90,7 @@ def load_reference_sequences(
     if not tsv_path.exists():
         raise FileNotFoundError(
             f"Reference file not found: {tsv_path}. "
-            "Run scripts/polygraph/build_reference_set.py first."
+            "Run _archive/scripts-2026-05/polygraph/build_reference_set.py first."
         )
 
     df = pd.read_csv(tsv_path, sep="\t", header=None, names=["Sequence", "Group"])

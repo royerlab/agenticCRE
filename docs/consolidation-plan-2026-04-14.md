@@ -234,7 +234,7 @@ After the gate PR merges, work through feature branches in this order.
 
 - **Keep**: `cd79848` (cross-locus scripts + design doc)
 - **Drop/parameterize**: Environment-specific paths
-- **Validation**: Dry-run `scripts/cross_locus/*`, check required inputs documented
+- **Validation**: Dry-run `_archive/scripts-2026-05/cross_locus/*`, check required inputs documented
 
 ### 6g. `polygraph` → Split into 2 PRs (stacked branch — important)
 

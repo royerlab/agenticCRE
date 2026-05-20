@@ -8,7 +8,7 @@ This is a **prediction-only** experiment (forward passes through Decima, no opti
 
 ## What we'll create
 
-Three files in `scripts/sequence_length/`:
+Three files in `_archive/scripts-2026-05/sequence_length/`:
 
 ### 1. `01_predict_concatenated_lengths.py` (GPU script)
 
@@ -40,7 +40,7 @@ Three files in `scripts/sequence_length/`:
 - Single GPU job (not array) — all ~20 predictions take <5 min
 - 1 hour wall time, 1 GPU (H100/H200), 64GB RAM
 - Genomepy cache isolation in `$TMPDIR`
-- Follow pattern from `scripts/seed_exploration/03_submit_seed_exploration.sh`
+- Follow pattern from `_archive/scripts-2026-05/seed_exploration/03_submit_seed_exploration.sh`
 
 ### 3. `03_analyze_length_experiment.py` (CPU analysis + plots)
 
@@ -71,7 +71,7 @@ results/sequence-length-mhb/
 ## Key files to reference
 - `src/agenticcre/tools/zebrafish_decima_tools.py` — `predict_activity()`, `filter_celltypes()`
 - `results/seed-exploration-mhb-combined/figures/seed_exploration_summary.csv` — source sequences
-- `scripts/seed_exploration/03_submit_seed_exploration.sh` — SLURM pattern
+- `_archive/scripts-2026-05/seed_exploration/03_submit_seed_exploration.sh` — SLURM pattern
 - `scripts/eye_enhancer_1kb/design_eye_enhancer_1kb.py` — 1kb element handling pattern
 
 ## Expected runtime

@@ -297,7 +297,7 @@ in absolute distance at 10x the compute cost. The reference set's k-mer distribu
 shape stabilizes by N~2,000; beyond that, only the nearest-neighbor resolution improves
 marginally.
 
-To reproduce: `python scripts/polygraph/saturation_analysis.py --query-dir <ISM_DIR> --output-dir <OUT>`
+To reproduce: `python _archive/scripts-2026-05/polygraph/saturation_analysis.py --query-dir <ISM_DIR> --output-dir <OUT>`
 
 ## Two Analysis Levels
 
@@ -346,17 +346,17 @@ report = batch_ood_analysis(
 
 ```bash
 # From FASTA
-python scripts/polygraph/run_ood_analysis.py \
+python _archive/scripts-2026-05/polygraph/run_ood_analysis.py \
     --fasta designed_sequences.fa \
     --output-dir results/polygraph/ --report
 
 # From ISM trajectory directory
-python scripts/polygraph/run_ood_analysis.py \
+python _archive/scripts-2026-05/polygraph/run_ood_analysis.py \
     --ism-dir results/seed-exploration-mhb/ \
     --output-dir results/polygraph/ --report
 
 # Quick mode (per-sequence scores only)
-python scripts/polygraph/run_ood_analysis.py \
+python _archive/scripts-2026-05/polygraph/run_ood_analysis.py \
     --fasta seqs.fa --output-dir results/ --quick
 ```
 
@@ -369,7 +369,7 @@ src/agenticcre/polygraph/
 ├── scoring.py           # quick_ood_score() — k-mer KNN, edit distance, GC
 └── analysis.py          # batch_ood_analysis() — wraps polygraph.embedding.embedding_analysis()
 
-scripts/polygraph/
+_archive/scripts-2026-05/polygraph/
 ├── build_reference_set.py               # Extract seqs from ATAC peaks + GRCz11
 ├── build_decima_reference.py            # Extract 200bp at TSS from DanioDecima training
 ├── build_decima_systematic_reference.py # Tile full 524kb windows (48M tiles, aggregate k-mer dist)
@@ -464,19 +464,19 @@ All scripts are deterministic (seed=42). Output is reproducible.
 
 ```bash
 # 1. ATAC peaks (requires HPC genome access + pysam)
-python scripts/polygraph/build_reference_set.py \
+python _archive/scripts-2026-05/polygraph/build_reference_set.py \
     --n-samples 5000 --output-dir data/references/
 
 # 2. DanioDecima TSS-only
-python scripts/polygraph/build_decima_reference.py \
+python _archive/scripts-2026-05/polygraph/build_decima_reference.py \
     --output-dir data/references/ --split train
 
 # 3. Systematic full-window tiles (48M tiles, ~28 min)
-python scripts/polygraph/build_decima_systematic_reference.py \
+python _archive/scripts-2026-05/polygraph/build_decima_systematic_reference.py \
     --output-dir data/references/ --n-subsample 20000
 
 # 4. Combined reference
-python scripts/polygraph/build_combined_reference.py \
+python _archive/scripts-2026-05/polygraph/build_combined_reference.py \
     --output-dir data/references/
 ```
 

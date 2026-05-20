@@ -75,7 +75,7 @@ worktree. The prep script lives there too:
 
 ```bash
 cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration
-python scripts/seed_exploration/01_prepare_endogenous_sequences.py \
+python _archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py \
     --celltype "hematopoietic system" \
     --timepoint "16hpf" \
     --top-n 3 \
@@ -91,9 +91,9 @@ Then, copy or symlink that file into the peaks-parts-list worktree so
 `05_run_ism_one_seed.py` finds it:
 
 ```bash
-mkdir -p /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/scripts/seed_exploration
+mkdir -p /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/_archive/scripts-2026-05/seed_exploration
 cp endogenous_sequences_hematopoietic_system.json \
-   /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/scripts/seed_exploration/
+   /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/_archive/scripts-2026-05/seed_exploration/
 ```
 
 `_load_endogenous_seeds()` in `05_run_ism_one_seed.py` looks for files
@@ -259,6 +259,6 @@ priority because Zebrahub is what wet-lab construct testing is keyed to.
 - **MEMORY.md** entries for the `peaks-parts-list` work, the cross-locus
   finding, and the gReLu env gotchas.
 - **Existing endogenous prep**:
-  `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/seed_exploration/01_prepare_endogenous_sequences.py`
+  `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/_archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py`
 - **Reference ISM sweep submitter** (template for `04`):
-  `scripts/peak_seeds/submit_ism_polishing.sh` in the same worktree.
+  `_archive/scripts-2026-05/peak_seeds/submit_ism_polishing.sh` in the same worktree.

@@ -28,7 +28,7 @@ from agenticcre.construct import (
 )
 
 
-# The EBFP sequence as hardcoded in scripts/reproduce/reproduce_adaxial_cell.py
+# The EBFP sequence as hardcoded in _archive/scripts-2026-05/reproduce/reproduce_adaxial_cell.py
 # and src/agenticcre/tools/zebrafish_decima_tools.py
 HARDCODED_EBFP = (
     "ATGGCTAGCAAGGGCGAGGAGCTGTTCACCGGGGTGGTGCCCATCCTGGTCGAGCTGGACGGCGAC"

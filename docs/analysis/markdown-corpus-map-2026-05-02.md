@@ -388,7 +388,7 @@ Total markdown files indexed: **220** (excluding `.git`, `logs`, `.pytest_cache`
 
 ### `scripts` (1)
 
-- `scripts/experiments/agent-test-V6/bugs.md` — **AgenticCRE V6 Test - Bug Tracking**
+- `_archive/scripts-2026-05/experiments/agent-test-V6/bugs.md` — **AgenticCRE V6 Test - Bug Tracking**
 
 ### `skills` (23)
 

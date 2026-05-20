@@ -118,7 +118,7 @@ Key details:
 ### File Structure
 
 ```
-scripts/reproduce/
+_archive/scripts-2026-05/reproduce/
 ├── reproduce_adaxial_cell.py     # Main reproduction script
 ├── submit_reproduce.sh           # SLURM submission
 └── compare_with_mathias.py       # Comparison analysis
@@ -176,14 +176,14 @@ Compares our results with Mathias' evolution CSV. Analysis includes:
 
 ```bash
 # Quick verification (no GPU needed):
-python scripts/reproduce/reproduce_adaxial_cell.py --verify-only
+python _archive/scripts-2026-05/reproduce/reproduce_adaxial_cell.py --verify-only
 
 # Submit full job:
 mkdir -p logs results/reproduce-adaxial-cell
-sbatch scripts/reproduce/submit_reproduce.sh
+sbatch _archive/scripts-2026-05/reproduce/submit_reproduce.sh
 
 # After completion, compare:
-python scripts/reproduce/compare_with_mathias.py
+python _archive/scripts-2026-05/reproduce/compare_with_mathias.py
 ```
 
 ---

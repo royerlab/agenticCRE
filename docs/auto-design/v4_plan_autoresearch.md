@@ -117,12 +117,12 @@ human review of the Pareto front guides selection.
 
 ```bash
 # Single experiment (human-driven)
-python scripts/auto-design/run_experiment.py \
+python _archive/scripts-2026-05/auto-design/run_experiment.py \
     --strategy auto_design/strategy.json \
     --run-id exp_001
 
 # SLURM batch (GPU required for ISM)
-./scripts/auto-design/submit_experiment.sh \
+./_archive/scripts-2026-05/auto-design/submit_experiment.sh \
     --strategy auto_design/strategy.json \
     --run-id exp_001
 ```

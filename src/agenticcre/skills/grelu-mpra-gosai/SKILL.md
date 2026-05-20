@@ -39,7 +39,7 @@ new code uses ``predict_activity(model="grelu-mpra-gosai")``.
   - ``background_mean`` — mean over the other two cell lines.
   - ``log_gap`` — between-cell-line specificity.
   - ``most_active_celltype`` — argmax over the 3-vector.
-- **Cross-species transfer signal:** the ``scripts/cross-species/`` test
+- **Cross-species transfer signal:** the ``_archive/scripts-2026-05/cross-species/`` test
   pipeline maps Gosai cell types to Decima zebrafish equivalents
   (HepG2 → hepatocyte/liver; SKNSH → neural / neural_crest;
   K562 → erythrocyte / hematopoietic). Conserved-TF tables in CLAUDE.md.

@@ -182,15 +182,15 @@ This is a fundamentally different task: **data interpretation + targeted selecti
 
 ```bash
 # Phase 1: 4.5h job
-./scripts/auto-design/submit_v4_phase1.sh --seeds 16 --steps 20
+./_archive/scripts-2026-05/auto-design/submit_v4_phase1.sh --seeds 16 --steps 20
 
 # After completion: generate Phase 2 prompt context
-python scripts/auto-design/summarize_phase1.py \
+python _archive/scripts-2026-05/auto-design/summarize_phase1.py \
     --log-dir logs/auto-design/v4_phase1_* \
     --output logs/auto-design/phase1_summary.md
 
 # Phase 2: 11h job (uses phase1 summary in prompt)
-./scripts/auto-design/submit_v4_phase2.sh \
+./_archive/scripts-2026-05/auto-design/submit_v4_phase2.sh \
     --phase1-summary logs/auto-design/phase1_summary.md \
     --seeds 8 --steps 100
 ```

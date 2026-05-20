@@ -306,10 +306,10 @@ Full base path for obj-functions: `/hpc/projects/data.science/yangjoon.kim/githu
 
 ### Scripts
 
-All scripts live in `agenticCRE-seed-exploration/scripts/sequence_length/`:
+All scripts live in `agenticCRE-seed-exploration/_archive/scripts-2026-05/sequence_length/`:
 
 ```
-scripts/sequence_length/
+_archive/scripts-2026-05/sequence_length/
 ├── 01_predict_concatenated_lengths.py     # GPU prediction script (21 conditions)
 │   Args: --summary-csv, --output-dir, --n-top
 │
@@ -346,10 +346,10 @@ Full base path: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE
 cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration
 
 # Simple-gap:
-sbatch scripts/sequence_length/02_submit_length_experiment.sh
+sbatch _archive/scripts-2026-05/sequence_length/02_submit_length_experiment.sh
 
 # Log-gap:
-sbatch scripts/sequence_length/04_submit_log_gap_length.sh
+sbatch _archive/scripts-2026-05/sequence_length/04_submit_log_gap_length.sh
 
 # 2. CPU analysis (run interactively or in a CPU job)
 module load anaconda && module load data.science && conda activate gReLu
@@ -358,13 +358,13 @@ module load anaconda && module load data.science && conda activate gReLu
 PRED=results/sequence-length-mhb-log-gap/predictions
 FIG=results/sequence-length-mhb-log-gap/figures
 
-python scripts/sequence_length/03_analyze_length_experiment.py \
+python _archive/scripts-2026-05/sequence_length/03_analyze_length_experiment.py \
     --predictions-dir $PRED --output-dir $FIG
 
-python scripts/sequence_length/_analyze_specificity_metrics.py \
+python _archive/scripts-2026-05/sequence_length/_analyze_specificity_metrics.py \
     --predictions-dir $PRED --output-dir $FIG
 
-python scripts/sequence_length/_plot_expression_heatmap.py \
+python _archive/scripts-2026-05/sequence_length/_plot_expression_heatmap.py \
     --predictions-dir $PRED --output-dir $FIG
 ```
 

@@ -47,7 +47,7 @@ Top 3 genes were used. 200bp upstream of TSS extracted from GRCz11.
 ## Scripts
 
 ```
-scripts/seed_exploration/
+_archive/scripts-2026-05/seed_exploration/
 ├── 01_prepare_endogenous_sequences.py   # DE analysis → promoter extraction → JSON (parameterized)
 ├── 02_evolve_with_start_sequence.py     # Fork of 00_evolve_combined.py + --start_sequence
 ├── 03_submit_seed_exploration.sh        # SLURM array job (parameterized: celltype, seeds, endogenous)
@@ -63,31 +63,31 @@ All scripts now accept cell type and seed arguments. The convenience wrapper han
 
 ```bash
 # One-command launch for a new cell type
-./scripts/seed_exploration/05_run_exploration.sh "adaxial cell"
+./_archive/scripts-2026-05/seed_exploration/05_run_exploration.sh "adaxial cell"
 
 # MHB round 2: 8 extra seeds only
-./scripts/seed_exploration/05_run_exploration.sh "midbrain hindbrain boundary" 8 "extended-seeds"
+./_archive/scripts-2026-05/seed_exploration/05_run_exploration.sh "midbrain hindbrain boundary" 8 "extended-seeds"
 ```
 
 **Individual script usage:**
 
 ```bash
 # Step 1: Prepare endogenous sequences for any cell type
-python scripts/seed_exploration/01_prepare_endogenous_sequences.py \
+python _archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py \
     --celltype "adaxial cell" --timepoint "16hpf" --top-n 3
 
 # Step 2: Submit SLURM jobs (auto-computes array size)
-bash scripts/seed_exploration/03_submit_seed_exploration.sh \
+bash _archive/scripts-2026-05/seed_exploration/03_submit_seed_exploration.sh \
     "adaxial cell" "42,0,1,123,999" \
-    scripts/seed_exploration/endogenous_sequences_adaxial_cell.json
+    _archive/scripts-2026-05/seed_exploration/endogenous_sequences_adaxial_cell.json
 
 # Step 3: Analyze results (supports multi-dir for combined analysis)
-python scripts/seed_exploration/04_analyze_seed_exploration.py \
+python _archive/scripts-2026-05/seed_exploration/04_analyze_seed_exploration.py \
     --results-dir results/seed-exploration-adaxial_cell \
     --celltype "adaxial cell"
 
 # Combined analysis across multiple result dirs
-python scripts/seed_exploration/04_analyze_seed_exploration.py \
+python _archive/scripts-2026-05/seed_exploration/04_analyze_seed_exploration.py \
     --results-dirs results/seed-exploration-mhb results/seed-exploration-mhb-extended-seeds \
     --celltype "midbrain hindbrain boundary" \
     --output-dir results/seed-exploration-mhb-combined/figures
@@ -166,7 +166,7 @@ With only 5 random seeds, the distribution of final specificities is undersample
 
 ### Submission
 ```bash
-bash scripts/seed_exploration/03_submit_seed_exploration.sh \
+bash _archive/scripts-2026-05/seed_exploration/03_submit_seed_exploration.sh \
     "midbrain hindbrain boundary" "7,13,37,77,256,512,777,2024" "" "extended-seeds"
 # Output → results/seed-exploration-midbrain_hindbrain_boundary-extended-seeds/
 ```
@@ -174,7 +174,7 @@ bash scripts/seed_exploration/03_submit_seed_exploration.sh \
 ### Analysis
 Combined with round 1 for 13 random + 3 endogenous = 16 total conditions:
 ```bash
-python scripts/seed_exploration/04_analyze_seed_exploration.py \
+python _archive/scripts-2026-05/seed_exploration/04_analyze_seed_exploration.py \
     --results-dirs results/seed-exploration-mhb \
                    results/seed-exploration-midbrain_hindbrain_boundary-extended-seeds \
     --celltype "midbrain hindbrain boundary" \
@@ -244,19 +244,19 @@ Known marker genes (fallback): myod1, myf5, smyhc1. DE analysis returned acta1a,
 ### Submission
 ```bash
 # Prepare endogenous sequences
-python scripts/seed_exploration/01_prepare_endogenous_sequences.py \
+python _archive/scripts-2026-05/seed_exploration/01_prepare_endogenous_sequences.py \
     --celltype "adaxial cell"
 
 # Submit
-bash scripts/seed_exploration/03_submit_seed_exploration.sh \
+bash _archive/scripts-2026-05/seed_exploration/03_submit_seed_exploration.sh \
     "adaxial cell" "42,0,1,123,999" \
-    scripts/seed_exploration/endogenous_sequences_adaxial_cell.json
+    _archive/scripts-2026-05/seed_exploration/endogenous_sequences_adaxial_cell.json
 # Output → results/seed-exploration-adaxial_cell/
 ```
 
 Or using the convenience wrapper:
 ```bash
-./scripts/seed_exploration/05_run_exploration.sh "adaxial cell"
+./_archive/scripts-2026-05/seed_exploration/05_run_exploration.sh "adaxial cell"
 ```
 
 ### Results (2026-02-27)
