@@ -1,7 +1,7 @@
-"""Mammalian skill drafts package.
+"""Mammalian workflow skill documents.
 
-No ``SKILL.md`` is placed in this directory yet. The current SDK skill loader
-only discovers immediate subdirectories containing ``SKILL.md`` and the unit
-suite asserts the existing exact set of 12 skills. Mammalian skill content will
-be added in Phase 6 together with the corresponding loader/test policy.
+The directory contains a loader-discovered ``SKILL.md`` marked
+``not-yet-integrated`` plus human/mouse/model-selection workflow guides. The
+content is documentation-only until mammalian prompt wiring is explicitly
+registered after the zebrafish wet-lab handoff.
 """

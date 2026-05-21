@@ -1,9 +1,15 @@
-# Mammalian skill drafts
+# Mammalian skills
 
-Placeholder for Phase 6 mammalian skill content.
+Phase 6 workflow documents for the human/mouse parallel track.
 
-Important: this directory intentionally does **not** contain a `SKILL.md` yet.
-The current SDK skill loader treats every immediate `src/agenticcre/skills/*/SKILL.md`
-as a loadable role/model skill, and `tests/unit/test_skills_loader.py` currently
-asserts the exact existing set of 12 skills. Adding a mammalian `SKILL.md` should
-be paired with the Phase 6 loader/test policy update.
+Files:
+
+- `SKILL.md` — loader-discovered overview, marked `not-yet-integrated` so it is
+  not appended to any active agent prompt yet.
+- `design-human-cre.md` — human design workflow.
+- `design-mouse-cre.md` — mouse design workflow.
+- `model-selection-mammalian.md` — Borzoi vs CATlas vs MPRA-Gosai vs Decima
+  decision tree.
+
+These docs intentionally avoid Claude skill prefetch patterns such as bang-
+backtick commands; those patterns fail under the RHEL8 bwrap sandbox.
