@@ -25,9 +25,12 @@ def test_decima_loader_fails_fast_outside_hf_env(monkeypatch: pytest.MonkeyPatch
         MammalianDecimaLoader().load()
 
 
-def test_mammalian_skill_directory_does_not_register_yet() -> None:
-    """Avoid breaking exact skill-loader invariants before Phase 6."""
+def test_mammalian_skill_directory_registers_phase6_blueprint() -> None:
+    """Phase 6 adds SKILL.md but keeps it not-yet-integrated."""
     import agenticcre.skills.mammalian as mammalian_skills
+    from agenticcre.skills import list_skills, load_skill
 
     skill_dir = Path(mammalian_skills.__file__).parent
-    assert not (skill_dir / "SKILL.md").exists()
+    assert (skill_dir / "SKILL.md").exists()
+    assert list_skills()["mammalian"]["status"] == "not-yet-integrated"
+    assert load_skill("mammalian") == ""

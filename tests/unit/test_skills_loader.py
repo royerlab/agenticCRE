@@ -33,9 +33,10 @@ EXPECTED_STUB_SKILLS = {
     "borzoi",
     "enformer",
     "alphagenome",
+    "mammalian",
 }
 
-# All twelve skill subdirectories.
+# All thirteen skill subdirectories.
 EXPECTED_ALL_SKILLS = (
     EXPECTED_ROLE_SKILLS
     | EXPECTED_PRODUCTION_MODEL_SKILLS
@@ -55,8 +56,8 @@ class TestListSkills:
         result = list_skills()
         assert isinstance(result, dict)
 
-    def test_finds_all_twelve_skills(self):
-        """Spec G: 12 SKILL.md files (4 role + 5 model + 3 stub)."""
+    def test_finds_all_thirteen_skills(self):
+        """Spec G plus mammalian Phase 6: 13 SKILL.md files."""
         result = list_skills()
         assert set(result.keys()) == EXPECTED_ALL_SKILLS, (
             f"Expected exactly {len(EXPECTED_ALL_SKILLS)} skills "
@@ -78,8 +79,8 @@ class TestListSkills:
 
 class TestStatusInvariants:
     """The four role skills MUST be scaffold-pending-curation;
-    the five production model skills MUST be production; the three
-    stub skills MUST be not-yet-integrated.
+    the five production model skills MUST be production; the four
+    stub/blueprint skills MUST be not-yet-integrated.
     """
 
     @pytest.mark.parametrize("role", sorted(EXPECTED_ROLE_SKILLS))
