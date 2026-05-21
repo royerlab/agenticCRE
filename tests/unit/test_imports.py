@@ -93,12 +93,14 @@ class TestToolImports:
             create_optimization_server,
             create_analysis_server,
             create_discovery_server,
+            create_mammalian_server,
         )
         assert all([
             create_prediction_server,
             create_optimization_server,
             create_analysis_server,
             create_discovery_server,
+            create_mammalian_server,
         ])
 
 

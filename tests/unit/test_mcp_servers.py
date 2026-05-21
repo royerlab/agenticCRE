@@ -688,14 +688,14 @@ class TestDiscoveryServer:
             assert len(parsed["promoters"]) == 1
 
     def test_discovery_server_tool_count(self):
-        """Verify the server creates with 12 tools."""
+        """Verify the server creates with 13 tools (12 discovery + Census browse)."""
         with patch("agenticcre.mcp.discovery_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.discovery_server import create_discovery_server
             create_discovery_server()
             args = mock_create.call_args
             assert args[0][0] == "discovery"
-            assert len(args[1]["tools"]) == 12
+            assert len(args[1]["tools"]) == 13
 
 
 # ---------------------------------------------------------------------------
@@ -710,22 +710,26 @@ class TestMCPInit:
              patch("agenticcre.mcp.create_optimization_server") as mock_opt, \
              patch("agenticcre.mcp.create_analysis_server") as mock_ana, \
              patch("agenticcre.mcp.create_discovery_server") as mock_disc, \
-             patch("agenticcre.mcp.create_synthesis_server") as mock_synth:
+             patch("agenticcre.mcp.create_synthesis_server") as mock_synth, \
+             patch("agenticcre.mcp.create_mammalian_server") as mock_mammalian:
 
             mock_pred.return_value = MagicMock()
             mock_opt.return_value = MagicMock()
             mock_ana.return_value = MagicMock()
             mock_disc.return_value = MagicMock()
             mock_synth.return_value = MagicMock()
+            mock_mammalian.return_value = MagicMock()
 
             from agenticcre.mcp import create_all_servers
             servers = create_all_servers()
 
-            assert len(servers) == 5  # M3 adds synthesis (2026-05-04)
+            assert len(servers) == 6  # M3 adds synthesis; mammalian track adds mammalian
             assert "prediction" in servers
             assert "optimization" in servers
             assert "analysis" in servers
             assert "discovery" in servers
+            assert "synthesis" in servers
+            assert "mammalian" in servers
 
 
 # ---------------------------------------------------------------------------

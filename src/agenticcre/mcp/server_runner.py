@@ -14,7 +14,8 @@ Usage (from ClaudeAgentOptions):
 Each server is launched as:
     python -m agenticcre.mcp.server_runner <server_name>
 
-where server_name is one of: prediction, optimization, analysis, discovery
+where server_name is one of: prediction, optimization, analysis, discovery,
+synthesis, mammalian
 """
 
 import sys
@@ -56,7 +57,7 @@ def get_stdio_mcp_configs(python_path: str = None) -> dict:
     env["PYTHONPATH"] = src_dir
 
     servers = {}
-    for name in ["prediction", "optimization", "analysis", "discovery", "synthesis"]:
+    for name in ["prediction", "optimization", "analysis", "discovery", "synthesis", "mammalian"]:
         servers[name] = {
             "command": python,
             "args": ["-m", module, name],
@@ -86,6 +87,9 @@ def run_server(server_name: str):
     elif server_name == "synthesis":
         from agenticcre.mcp.synthesis_server import create_synthesis_server
         config = create_synthesis_server()
+    elif server_name == "mammalian":
+        from agenticcre.mcp.mammalian_server import create_mammalian_server
+        config = create_mammalian_server()
     else:
         print(f"Unknown server: {server_name}", file=sys.stderr)
         sys.exit(1)
@@ -103,7 +107,10 @@ def run_server(server_name: str):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         print(f"Usage: python -m agenticcre.mcp.server_runner <server_name>", file=sys.stderr)
-        print(f"  server_name: prediction | optimization | analysis | discovery", file=sys.stderr)
+        print(
+            "  server_name: prediction | optimization | analysis | discovery | synthesis | mammalian",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     run_server(sys.argv[1])
