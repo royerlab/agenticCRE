@@ -1,15 +1,34 @@
 # `gReLu-decima-hf` environment
 
-Phase 5 of the mammalian track keeps human Decima support isolated from the
-zebrafish MVP environment.
+This environment isolates mammalian Decima checkpoint loading from the default
+AgenticCRE `gReLu` env used by the zebrafish MVP.
 
 ## Why this environment exists
 
-The default project env, `gReLu`, is intentionally stable for the zebrafish MVP
-and pins older gReLU behavior. Human Decima is loaded from the HuggingFace/gReLU
-model zoo (`Genentech/decima-model`) and needs a newer, unpinned gReLU stack plus
-`huggingface_hub>=0.23`. Changing the default env would risk zebrafish handoff
-work, so Decima-HF runs use a separate env:
+The default project env, `gReLu`, intentionally avoids installing the native
+`decima` package because Decima/gReLU dependency pins can perturb the zebrafish
+MVP stack. Mammalian Decima checkpoints from HuggingFace are loaded with the
+model-card recipe from [`Genentech/decima-model`](https://huggingface.co/Genentech/decima-model):
+
+```python
+from decima.model.lightning import LightningModel
+from huggingface_hub import hf_hub_download
+
+ckpt_path = hf_hub_download(
+    repo_id="Genentech/decima-model",
+    filename="rep0.ckpt",
+)
+model = LightningModel.load_from_checkpoint(ckpt_path)
+model.eval()
+```
+
+For safetensor files, use:
+
+```python
+model = LightningModel.load_safetensor(path)
+```
+
+Activation:
 
 ```bash
 module load anaconda
@@ -37,8 +56,14 @@ Useful overrides:
 ENV_NAME=gReLu-decima-hf PYTHON_VERSION=3.10 bash scripts/envs/create_grelu_decima_hf.sh
 ```
 
+Optional gReLU model-zoo install for broader model browsing/loading:
+
+```bash
+INSTALL_GRELU_MODEL_ZOO=1 bash scripts/envs/create_grelu_decima_hf.sh
+```
+
 The script installs the checkout with `pip install -e . --no-deps` so it does not
-pull the project dependency pins into the Decima-HF env.
+pull project dependency pins into the Decima-HF env.
 
 ## Loader defaults
 
@@ -49,18 +74,22 @@ loader = MammalianDecimaLoader(
     organism="human",
     checkpoint="Genentech/decima-model",
     filename="rep0.ckpt",
-    device="cpu",  # or 0 / "cuda" on a GPU node
+    device="cpu",  # or 0 / "cuda:0" on a GPU node
 )
 model = loader.load()
 ```
 
-Shortcut for another replicate:
+Shortcut for another replicate/file:
 
 ```python
 loader = MammalianDecimaLoader(checkpoint="Genentech/decima-model::rep1.ckpt")
+loader = MammalianDecimaLoader(filename="rep0.safetensors")
 ```
 
-Mouse Decima is out of scope for v1; use gReLU Borzoi for mouse.
+Mouse Decima checkpoints are mentioned in the broader Genentech gReLU model-zoo
+collection, but the default `Genentech/decima-model` loader path is currently
+validated only for human. Use gReLU Borzoi for mouse until the exact mouse
+Decima repo/filename and task metadata are validated.
 
 ## Smoke tests
 
@@ -100,10 +129,18 @@ print(type(model))
 PY
 ```
 
-Expected: `Genentech/decima-model rep0.ckpt` and a gReLU/Lightning model class.
+Expected: `Genentech/decima-model rep0.ckpt` and a Decima Lightning model class.
 
 ## Integration-test policy
 
-Unit tests mock `grelu.resources.load_model` and do not require network/GPU.
-A real Decima load should be a manual/full integration smoke until the
+Unit tests mock `huggingface_hub.hf_hub_download` and
+`decima.model.lightning.LightningModel`; they do not require network/GPU. A real
+Decima load should remain a manual/`TEST_MODE=full` smoke until the
 `gReLu-decima-hf` env is validated on the cluster.
+
+## Future model-zoo work
+
+The [Genentech gReLU model-zoo collection](https://huggingface.co/collections/Genentech/grelu-model-zoo)
+should eventually become a discoverable resource for the agent when selecting
+among mammalian models. For this patch, only the native Decima loader path is
+changed.
