@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Create the isolated gReLu-decima-hf environment used by the mammalian Decima
-# HuggingFace/gReLU oracle. This script is documented for manual use and is not
+# HuggingFace oracle. This script is documented for manual use and is not
 # invoked by CI.
 
 set -euo pipefail
@@ -32,13 +32,17 @@ fi
 conda activate "${ENV_NAME}"
 python -m pip install --upgrade pip setuptools wheel
 
-# Keep gReLU intentionally unpinned. The default AgenticCRE gReLu env remains
-# pinned for zebrafish MVP stability; this separate env is only for HF Decima.
+# Native Decima HF loading follows the model-card recipe:
+#   from decima.model.lightning import LightningModel
+#   from huggingface_hub import hf_hub_download
+# Keep this separate from the default AgenticCRE gReLu env so any Decima/gReLU
+# dependency pins cannot perturb the zebrafish MVP environment.
 python -m pip install \
-  "grelu" \
+  "decima" \
   "huggingface_hub>=0.23" \
   "torch>=2.0" \
   "pytorch-lightning>=2.0" \
+  "safetensors" \
   "numpy" \
   "pandas" \
   "scipy" \
@@ -46,6 +50,12 @@ python -m pip install \
   "biopython" \
   "requests" \
   "pyyaml"
+
+# Optional: gReLU is useful for browsing/loading other models in the Genentech
+# model zoo, but the Decima loader itself uses the native `decima` package.
+if [[ "${INSTALL_GRELU_MODEL_ZOO:-0}" == "1" ]]; then
+  python -m pip install "grelu"
+fi
 
 # Install the current AgenticCRE checkout without pulling/changing dependency
 # pins from pyproject.toml. Run this script from the repo root.
