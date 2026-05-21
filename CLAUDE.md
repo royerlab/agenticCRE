@@ -144,6 +144,7 @@ Test modes (`TEST_MODE` env var): `fast` (mock everything, default), `standard` 
 
 | Date | Milestone | Doc |
 |------|-----------|-----|
+| 2026-05 | M6 review pipeline (PR #137 + #139): `agenticcre review` with tight-loop collapse (27%→96% effective visibility on the production MHB bundle), deterministic `has_blocking_issues` gate, "Reasoning visibility ≠ scientific performance" framing + Scientific output section. Default model bumped to `claude-opus-4-7` for the 3 active role agents. | `src/agenticcre/cli/review.py`, `src/agenticcre/sdk_agents.py` |
 | 2026-05 | Role-based agent refactor (PR-C): biologist / ai-ml-scientist / comp-biologist; D-1 tool dispatchers (`predict_activity`, `filter_celltypes`, `list_celltypes`, `optimize_sequence`); D-6 clarification gate | `docs/design/role-based-agent-refactor-DECISIONS.md` |
 | 2026-05 | Pareto-Master MHB: 146 candidates × 4 schemes; 3 wet-lab picks | `docs/analysis/pareto_master_mhb.md` |
 | 2026-04 | gReLU mammalian support (PR #90, merged): Borzoi human/mouse, ATAC-CATlas, MPRA-Gosai. CODA/Malinois deprecated. | `docs/reference/grelu-doc.md` |
@@ -178,6 +179,8 @@ Non-paper improvements are frozen until submission: QC framework (#55), skills e
 | `src/agenticcre/sdk/prompts.py` | TOOL_RISK_CLASSIFICATION, ORGANISM_CONTEXT, EXPERIMENT_OBJECTIVE_TABLE |
 | `src/agenticcre/sdk/execution.py` | ExecutionRouter for SLURM routing |
 | `src/agenticcre/sdk/tools/` | All 18 tool modules |
+| `src/agenticcre/cli/review.py` | **agenticcre review** — turns per-role observation logs into M7 grading artifacts (per-role review MD, summary, CSV). Tight-loop collapse: same tool + identical args + leader-with-reasoning → followers inherit reasoning. **Visibility ≠ scientific performance** (it measures gradeability, not quality). |
+| `src/agenticcre/mcp/synthesis_server.py` | `record_step` MCP tool — sub-agent reasoning capture (Option 1). Each sub-agent calls before every non-trivial tool. Tightened protocol: identical-args tight-loop exemption ONLY; per-candidate iteration is NOT a tight loop. |
 | `src/agenticcre/cli/stream.py` | StreamingUI — multi-viewer dict, background polling, lead-lock, `ClaudeSDKClient` turn-loop for `AskUserQuestion` |
 | `src/agenticcre/cli/ism_viewer.py` | ISMViewer — compact mode, label/timeout params, `_COLUMN_MAP` normalization |
 | `docs/architecture/execution-model.md` | Login-node vs SLURM routing diagram |
@@ -200,6 +203,8 @@ Non-paper improvements are frozen until submission: QC framework (#55), skills e
 - Claude Code skill `.md` files with `` !`command` `` pre-fetch patterns run via a **separate `bwrap` sandbox** that ignores `sandbox.enabled: false`. On RHEL8 HPC, these fail silently with `pivot_root: Invalid argument`. Fix: replace `` !`backtick` `` with explicit Bash calls in a Step 0 "Gather Context" block. Skill files live in **3 locations** — all must be updated: `~/.claude/commands/`, `~/.claude/plugins/cache/`, `~/.claude/plugins/marketplaces/`.
 - Logging session dirs land at `logs/session_YYYYMMDD_HHMMSS_{id}/`.
 - Set `max_tool_time=600` in `AgenticCREClient` for long optimizations (`decima_optimize` 100 iters can take 10+ min). Agentic SLURM runs need 6+ hours, not 2.
+- **`agenticcre review` tight-loop rule**: the collapse exemption (same tool, identical args → followers inherit reasoning) applies ONLY to truly identical repeated calls. Per-candidate iteration — even with the same tool name — must produce an independent `record_step` per call. Collapsing those would inflate visibility artificially. The comp-biologist prompt has a per-candidate-iteration addendum spelling this out.
+- **`has_blocking_issues` gate (comp-biologist)** is deterministic: `True` iff at least one entry in `blocking_issues` has `severity == HIGH` AND a redesign could plausibly fix it. Judgement calls, "the run was OK overall", or recording an issue as a caveat do NOT override this rule. The "uniform endogenous weakness" pattern (predictor cannot discriminate across the panel) records as `model_resolution_uniform` MEDIUM — does NOT fire blocking. Background: pre-fix runs diverged True+47 vs False+0 on identical input (jobs 32797549 vs 32956440); deterministic rule landed in PR #139.
 
 ## Git Worktree Workflow
 
