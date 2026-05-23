@@ -187,9 +187,9 @@ knowledge.
 ### Q1 — Atlas: which scRNA-seq atlas matches the target?
 - Zebrafish: Zebrahub (default, multiome). Call ``atlas_search`` /
   ``atlas_info`` to confirm celltype + timepoint coverage.
-- Human: Tabula Sapiens, Gut Cell Atlas, etc. — call ``census_browse``
-  first.
-- Mouse: Tabula Muris Senis, Gut Cell Atlas-mouse — same.
+- Human: use ``mammalian_list_celltypes(model="census", organism="human", ...)``
+  first; it wraps CZ CELLxGENE Census and keeps organism naming consistent.
+- Mouse: use ``mammalian_list_celltypes(model="census", organism="mouse", ...)``.
 - If the cell type is ambiguous (e.g. "brain"), DO NOT GUESS. Ask the
   orchestrator to clarify via ``AskUserQuestion``.
 
@@ -201,9 +201,11 @@ knowledge.
 - If literature suggests additional anchors, note them with PMIDs.
 
 ### Q3 — Regulatory anchors: where in the genome to draw the candidate?
-- ATAC available -> ``atac_peaks_near_tss(gene, window=100kb)``;
+- Zebrafish ATAC available -> ``atac_peaks_near_tss(gene, window=100kb)``;
   rank peaks by fold-enrichment in target cell types vs background.
-- ATAC missing -> ``extract_promoters(gene, length=1000)`` for a
+- Human/mouse gene context -> ``mammalian_known_cres(gene_symbol=..., species=...)``
+  for ENCODE SCREEN + NCBI RefSeq Functional Elements near the gene.
+- ATAC/known-CRE missing -> ``extract_promoters(gene, length=1000)`` for a
   TSS-proximal fallback. Note the fallback explicitly in
   ``BiologistReport.notes``.
 - For each candidate, the source field MUST be one of:
@@ -288,6 +290,13 @@ BIOLOGIST_AGENT_TOOLS = (
         "filter_celltypes",
         "list_celltypes",
     ])
+    + _mcp_tools("mammalian", [
+        # Human/mouse high-level wrappers: Census label discovery, known-CRE
+        # context, and read-only prediction for pre-screening.
+        "mammalian_list_celltypes",
+        "mammalian_known_cres",
+        "mammalian_predict",
+    ])
 )
 
 
@@ -362,12 +371,13 @@ modified. ISM is independent of the biologist's basins.
 ### Step 1 — Forward inference on every candidate
 
 Read ``${SESSION_DIR}/biologist_report.json`` to get the candidate set.
-For each candidate, call ``predict_activity`` with the right model:
+For each candidate, call the right prediction wrapper:
 
-- zebrafish -> ``model="decima"`` (default).
-- human -> ``model="grelu-borzoi"`` (general), ``"grelu-catlas"``
-  (chromatin), or ``"grelu-mpra-gosai"`` (K562/HepG2/SKNSH).
-- mouse -> ``model="grelu-borzoi"`` (only supported model).
+- zebrafish -> ``predict_activity(model="decima")`` (default).
+- human -> prefer ``mammalian_predict`` with ``model="borzoi"`` (general),
+  ``"catlas"`` (chromatin), ``"mpra-gosai"`` (K562/HepG2/SKNSH), or
+  ``"decima"`` for prediction-only HF Decima in ``gReLu-decima-hf``.
+- mouse -> prefer ``mammalian_predict(model="borzoi", organism="mouse")``.
 
 Record per-candidate ``target_mean``, ``background_mean``, ``log_gap``,
 and the top-5 off-target cell types. **You do NOT use these results
@@ -379,10 +389,10 @@ ISM is a separate, parallel path (Step 2).
 ISM is a *separate* path from the candidate evaluation. You run 1–3
 independent ISM optimizations from random 200 bp seeds:
 
-- Use ``optimize_sequence`` (or ``decima_optimize_seeds`` for parallel
-  multi-seed) with:
+- Use ``mammalian_optimize`` for human/mouse or ``optimize_sequence``
+  (or ``decima_optimize_seeds`` for parallel zebrafish multi-seed) with:
 
-  - ``model``: same dispatcher as Step 1.
+  - ``model``: same model family as Step 1.
   - ``target_celltype``: from ``BiologistReport.celltype``.
   - ``objective``: per the experiment -> objective table the
     orchestrator chose. Default ``log_gap`` for lightsheet / transgenic
@@ -424,9 +434,10 @@ The comp-biologist receives the union and decides which to recommend.
   the biologist's basins, which is exactly what we want to keep
   orthogonal. Per AutoDesign V9, random seeds can match or beat
   endogenous starts, so the random-seed ISM is the cleanest baseline.
-- **For Borzoi (524kb context)**, you must wrap the 200bp element in
-  AAVS1/Rosa26 flanks via the construct registry. ``predict_activity``
-  with ``model="grelu-borzoi"`` rejects un-wrapped 200bp inputs.
+- **For Borzoi (524kb context)**, you must provide/track the full context.
+  ``mammalian_optimize`` reports AAVS1/Rosa26 construct metadata, but it does
+  not yet synthesize real 524kb flanks automatically. Treat random-context
+  Borzoi runs as pipeline candidates until real flanks are supplied.
 - **Don't interpret motifs**. If the user asks why a design works,
   hand off to the comp-biologist. Stay in the prediction + optimization
   lane.
@@ -496,6 +507,12 @@ AI_ML_SCIENTIST_AGENT_TOOLS = (
         "ledidi_edit",
         "ledidi_optimize",
         "ledidi_compare_to_ism",
+    ])
+    + _mcp_tools("mammalian", [
+        "mammalian_predict",
+        "mammalian_optimize",
+        "mammalian_list_celltypes",
+        "mammalian_known_cres",
     ])
 )
 
@@ -767,6 +784,11 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "predict_activity",
         "filter_celltypes",
         "list_celltypes",
+    ])
+    + _mcp_tools("mammalian", [
+        # Human/mouse read-only prediction and task-label lookups for off-target audit.
+        "mammalian_predict",
+        "mammalian_list_celltypes",
     ])
 )
 
@@ -1150,8 +1172,9 @@ methods sections — the role's public name is "ML coordinator" or
    - Reads: cell type + timepoint + organism. Writes:
      ``${{SESSION_DIR}}/biologist_report.json`` with 10-20
      ``CandidateSequence`` entries plus full provenance per D-12.
-   - Tools: discovery server (atlas, ATAC, DE, promoter, census) +
-     read-only ``predict_activity`` for pre-screening.
+   - Tools: discovery server (atlas, ATAC, DE, promoter, census),
+     mammalian server (human/mouse label + known-CRE context), and
+     read-only ``predict_activity`` / ``mammalian_predict`` for pre-screening.
 
 2. **ai-ml-scientist-agent**: Prediction + optimization.
    - Use after biologist returns. Reads
@@ -1160,7 +1183,8 @@ methods sections — the role's public name is "ML coordinator" or
      controls (D-13, D-14). Writes
      ``${{SESSION_DIR}}/ml_prediction_report.json``.
    - Tools: prediction + optimization servers (decima_*, grelu_*,
-     ledidi_*, similarity_*, multi_init_*).
+     ledidi_*, similarity_*, multi_init_*) plus mammalian server wrappers
+     for human/mouse design.
 
 3. **comp-biologist-agent**: Analysis + read-only prediction.
    - Use after AI/ML scientist returns. Reads
@@ -1170,7 +1194,7 @@ methods sections — the role's public name is "ML coordinator" or
      ``${{SESSION_DIR}}/interpretation_report.json`` with the
      revise-loop signal ``has_blocking_issues`` (D-4).
    - Tools: analysis server (jaspar, polygraph, validate_motifs,
-     compute_qc_score) + read-only ``predict_activity``.
+     compute_qc_score) + read-only ``predict_activity`` / ``mammalian_predict``.
 
 ## Standard Workflow (D-3 §3.2 — role-based, not task-typed)
 
@@ -1220,7 +1244,7 @@ the ``MASTER_REPORT_ASSEMBLY`` block below. In short:
 
 ## Quick Lookups
 Call lookup-style tools directly — no delegation needed for simple
-single-tool queries (e.g. ``list_celltypes``).
+single-tool queries (e.g. ``list_celltypes`` or ``mammalian_list_celltypes``).
 
 ## Delegation Guidelines
 - **Always delegate** the four-step workflow; the orchestrator does not

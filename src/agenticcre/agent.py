@@ -126,7 +126,7 @@ class AgenticCREAgent:
     Main agent client for regulatory element design using Claude Agent SDK.
 
     Replaces AgenticCREClient with SDK-native orchestration:
-    - 4 in-process MCP servers (prediction, optimization, analysis, discovery)
+    - 6 MCP servers (prediction, optimization, analysis, discovery, synthesis, mammalian)
     - 3 specialist subagents (design, analysis, validation)
     - Reasoning capture via SDK hooks
     - File-based audit logging
@@ -308,6 +308,7 @@ class AgenticCREAgent:
                 "mcp__analysis__*",
                 "mcp__discovery__*",
                 "mcp__synthesis__*",  # M3 (2026-05-04)
+                "mcp__mammalian__*",  # human/mouse high-level wrappers
             ],
             max_turns=self.max_turns,
             permission_mode="bypassPermissions",
