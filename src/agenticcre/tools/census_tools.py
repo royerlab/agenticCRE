@@ -176,12 +176,32 @@ class CensusTools:
         # Mode A: only tissue → list celltypes in that tissue
         if tissue is not None and cell_type is None:
             counts = obs["cell_type"].value_counts()
+            # Census obs columns are categorical; value_counts can include
+            # unused categories with 0 cells. Drop them before substring
+            # filtering so broad terms like "beta" do not surface
+            # zero-count alpha-beta T-cell categories in pancreas queries.
+            counts = counts[counts > 0]
             if contains is not None:
                 counts = counts[
                     counts.index.to_series()
                     .str.contains(contains, case=False, na=False)
                 ]
             top = counts.head(top_n)
+            if counts.shape[0] == 0:
+                guidance = (
+                    "No celltypes matched the tissue/contains filters. Broaden "
+                    "or revise the `contains` term before optimization. For "
+                    "example, Census may label pancreatic beta cells as "
+                    "'type B pancreatic cell' rather than using the word 'beta'."
+                )
+            elif counts.shape[0] > 1:
+                guidance = (
+                    "Multiple celltypes match this tissue. If the user did "
+                    "not specify a celltype, ask them which one to target "
+                    "before invoking grelu_optimize."
+                )
+            else:
+                guidance = "Only one celltype in this tissue — safe to proceed."
             return {
                 "mode": "celltypes_in_tissue",
                 "organism": organism,
@@ -193,22 +213,34 @@ class CensusTools:
                     {"cell_type": str(ct), "n_cells": int(c)}
                     for ct, c in top.items()
                 ],
-                "guidance": (
-                    "Multiple celltypes match this tissue. If the user did "
-                    "not specify a celltype, ask them which one to target "
-                    "before invoking grelu_optimize."
-                ) if counts.shape[0] > 1 else (
-                    "Only one celltype in this tissue — safe to proceed."
-                ),
+                "guidance": guidance,
                 "census_version": self.census_version,
             }
 
         # Mode B: only cell_type → list tissues containing it
         if cell_type is not None and tissue is None:
             counts = obs[tissue_col].value_counts()
+            counts = counts[counts > 0]
             top = counts.head(top_n)
             total = int(counts.sum())
             dominant_frac = float(top.iloc[0] / total) if total > 0 else 0.0
+            if total == 0:
+                guidance = (
+                    "No cells matched this cell_type filter. Revise the label "
+                    "using census_browse without cell_type or with a broader "
+                    "contains query before optimization."
+                )
+            elif dominant_frac > 0.7:
+                guidance = (
+                    f"Celltype is dominantly in {top.index[0]!r} "
+                    f"({dominant_frac:.1%} of cells) — safe to proceed with "
+                    f"that tissue."
+                )
+            else:
+                guidance = (
+                    "Celltype is spread across multiple tissues; ask the "
+                    "user which tissue context they want."
+                )
             return {
                 "mode": "tissues_for_celltype",
                 "organism": organism,
@@ -221,14 +253,7 @@ class CensusTools:
                     {"tissue": str(t), "n_cells": int(c)}
                     for t, c in top.items()
                 ],
-                "guidance": (
-                    f"Celltype is dominantly in {top.index[0]!r} "
-                    f"({dominant_frac:.1%} of cells) — safe to proceed with "
-                    f"that tissue."
-                    if dominant_frac > 0.7 else
-                    "Celltype is spread across multiple tissues; ask the "
-                    "user which tissue context they want."
-                ),
+                "guidance": guidance,
                 "census_version": self.census_version,
             }
 
@@ -255,12 +280,20 @@ class CensusTools:
         # Mode D: neither tissue nor cell_type — atlas-wide top celltypes
         # (with optional contains filter)
         counts = obs["cell_type"].value_counts()
+        counts = counts[counts > 0]
         if contains is not None:
             counts = counts[
                 counts.index.to_series()
                 .str.contains(contains, case=False, na=False)
             ]
         top = counts.head(top_n)
+        guidance = (
+            "No atlas celltypes matched the contains filter. Broaden or revise "
+            "the query before optimizing."
+            if counts.shape[0] == 0 else
+            "No tissue or celltype filter given. If the user has a "
+            "tissue or celltype in mind, ask them to specify."
+        )
         return {
             "mode": "atlas_wide",
             "organism": organism,
@@ -271,10 +304,7 @@ class CensusTools:
                 {"cell_type": str(ct), "n_cells": int(c)}
                 for ct, c in top.items()
             ],
-            "guidance": (
-                "No tissue or celltype filter given. If the user has a "
-                "tissue or celltype in mind, ask them to specify."
-            ),
+            "guidance": guidance,
             "census_version": self.census_version,
         }
 
