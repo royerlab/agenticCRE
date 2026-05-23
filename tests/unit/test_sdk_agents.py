@@ -16,6 +16,7 @@ from agenticcre.sdk_agents import (
     get_validation_specialist,
     get_orchestrator_prompt_for_sdk,
     get_all_specialists,
+    get_all_agents,
     DESIGN_SPECIALIST_TOOLS,
     ANALYSIS_SPECIALIST_TOOLS,
     VALIDATION_SPECIALIST_TOOLS,
@@ -160,6 +161,8 @@ class TestOrchestratorPrompt:
     def test_human_context(self):
         prompt = get_orchestrator_prompt_for_sdk("human")
         assert "human" in prompt.lower() or "hg38" in prompt
+        assert "mammalian" in prompt.lower()
+        assert "mammalian_list_celltypes" in prompt
 
     def test_contains_deviation_guardrails(self):
         prompt = get_orchestrator_prompt_for_sdk("zebrafish")
@@ -211,6 +214,30 @@ class TestOrchestratorPrompt:
         assert "balanced" in prompt or "transgenic" in prompt
 
 
+class TestGetAllAgentsMammalianTools:
+    """Active role agents can access mammalian MCP tools for human/mouse runs."""
+
+    def test_biologist_has_mammalian_discovery_tools(self):
+        agents = get_all_agents("human")
+        tools = set(agents["biologist-agent"].tools)
+        assert "mcp__mammalian__mammalian_list_celltypes" in tools
+        assert "mcp__mammalian__mammalian_known_cres" in tools
+
+    def test_ai_ml_scientist_has_mammalian_design_tools(self):
+        agents = get_all_agents("human")
+        tools = set(agents["ai-ml-scientist-agent"].tools)
+        assert "mcp__mammalian__mammalian_predict" in tools
+        assert "mcp__mammalian__mammalian_optimize" in tools
+        assert "mammalian_optimize" in agents["ai-ml-scientist-agent"].prompt
+
+    def test_comp_biologist_has_mammalian_readonly_tools(self):
+        agents = get_all_agents("human")
+        tools = set(agents["comp-biologist-agent"].tools)
+        assert "mcp__mammalian__mammalian_predict" in tools
+        assert "mcp__mammalian__mammalian_list_celltypes" in tools
+        assert "mcp__mammalian__mammalian_optimize" not in tools
+
+
 class TestGetAllSpecialists:
     """Tests for get_all_specialists()."""
 
@@ -246,7 +273,7 @@ class TestToolNameFormat:
             parts = tool_name.split("__")
             assert len(parts) == 3, f"Tool {tool_name} should have format mcp__server__name"
             assert parts[0] == "mcp"
-            assert parts[1] in ("prediction", "optimization", "analysis", "discovery")
+            assert parts[1] in ("prediction", "optimization", "analysis", "discovery", "mammalian")
 
     def test_analysis_tools_format(self):
         for tool_name in ANALYSIS_SPECIALIST_TOOLS:

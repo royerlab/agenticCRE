@@ -107,6 +107,7 @@ class TestBuildOptions:
             options = agent._build_options("Test goal")
             assert "Task" in options.allowed_tools
             assert "AskUserQuestion" in options.allowed_tools
+            assert "mcp__mammalian__*" in options.allowed_tools
 
     def test_options_with_cli_path(self):
         agent = AgenticCREAgent(cli_path="/custom/path/claude")
