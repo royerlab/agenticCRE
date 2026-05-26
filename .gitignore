@@ -14,6 +14,9 @@ archive/
 # Runtime optimization-history artifacts when written to cwd
 /optimization_history_*.csv
 
+# Claude session export HTML (auto-exported, never tracked)
+/pi-session-*.html
+
 # Agent session logs (shared FS, not committed)
 logs/agent_sessions/
 
