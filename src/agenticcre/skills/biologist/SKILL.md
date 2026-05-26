@@ -1,9 +1,10 @@
 ---
 role: biologist-agent
-loaded_when: "biologist-agent is delegated discovery + read-only prediction work for an endogenous-anchored candidate set"
+loaded_when: "biologist-agent is delegated endogenous-anchored candidate discovery and biological provenance assessment"
 status: scaffold-pending-curation
 spec_anchors:
   - DECISIONS.md D-2 (biologist SKILL.md replaces discover_candidates chained tool)
+  - DECISIONS.md D-11 (biologist does not call predict_activity or pre-screen by model score)
   - DECISIONS.md D-12 (composite ranking score in BiologistReport.candidates[].provenance)
   - DECISIONS.md D-14 (biologist anchors candidates to endogenous loci; random seeds belong to AI/ML scientist)
   - human-curation-review.md §4.2 (SKILL.md review checklist)
