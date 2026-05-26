@@ -1,0 +1,449 @@
+"""Mammalian design tool wrappers.
+
+Thin SDK-facing dispatch layer for human/mouse CRE design. The implementation is
+intentionally isolated from the zebrafish agent orchestration hotspots and
+reuses already-merged gReLU, Census, construct-registry, annotation, and Decima
+oracle adapters.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
+
+import pandas as pd
+
+from agenticcre.annotations import fetch_known_cres
+from agenticcre.data.mammalian_atlases import (
+    normalise_mammalian_organism,
+    tissue_to_celltypes,
+    to_grelu_organism,
+)
+from agenticcre.oracles import MammalianDecimaLoader
+from agenticcre.sdk.tools.census_tools import census_browse
+from agenticcre.sdk.tools.grelu_tools import (
+    grelu_list_celltypes,
+    grelu_optimize,
+    grelu_predict,
+)
+
+MAMMALIAN_MODELS = frozenset({"borzoi", "catlas", "mpra-gosai", "decima"})
+GRELU_MODELS = frozenset({"borzoi", "catlas", "mpra-gosai"})
+CENSUS_LIST_MODELS = frozenset({"census", "cellxgene", "cellxgene-census", "atlas"})
+
+_MODEL_ALIASES = {
+    "grelu-borzoi": "borzoi",
+    "borzoi": "borzoi",
+    "grelu-catlas": "catlas",
+    "catlas": "catlas",
+    "atac-catlas": "catlas",
+    "grelu-mpra-gosai": "mpra-gosai",
+    "mpra-gosai": "mpra-gosai",
+    "mpra_gosai": "mpra-gosai",
+    "gosai": "mpra-gosai",
+    "decima": "decima",
+    "human-decima": "decima",
+    "mammalian-decima": "decima",
+    "census": "census",
+    "cellxgene": "cellxgene",
+    "cellxgene-census": "cellxgene-census",
+    "atlas": "atlas",
+}
+
+_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse"}
+
+
+def _normalise_model(model: str) -> str:
+    key = model.strip().lower().replace("_", "-")
+    normalised = _MODEL_ALIASES.get(key, key)
+    if normalised not in MAMMALIAN_MODELS and normalised not in CENSUS_LIST_MODELS:
+        raise ValueError(
+            f"Unsupported mammalian model {model!r}. Supported: "
+            f"{sorted(MAMMALIAN_MODELS | CENSUS_LIST_MODELS)}"
+        )
+    return normalised
+
+
+def _validate_model_organism(model: str, organism: str) -> None:
+    if model in {"catlas", "mpra-gosai", "decima"} and organism != "human":
+        raise ValueError(
+            f"model={model!r} currently supports only organism='human'; "
+            f"got organism={organism!r}. Use model='borzoi' for mouse."
+        )
+
+
+def _as_records(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    if frame.empty:
+        return []
+    safe = frame.where(pd.notnull(frame), None)
+    return safe.to_dict(orient="records")
+
+
+def _json_safe(value: Any) -> Any:
+    """Best-effort conversion of model-native outputs into JSON-ish objects."""
+    if isinstance(value, pd.DataFrame):
+        return _as_records(value)
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if hasattr(value, "tolist"):
+        return value.tolist()
+    if hasattr(value, "item"):
+        try:
+            return value.item()
+        except Exception:
+            pass
+    return value
+
+
+def _resolve_borzoi_construct_metadata(
+    organism: str,
+    insertion_site: Optional[str] = None,
+    fp_name: Optional[str] = None,
+    include_utr: bool = False,
+) -> dict[str, Any]:
+    """Resolve construct-registry metadata for Borzoi safe-harbor context.
+
+    gReLU's Borzoi wrapper still expects a pre-built 524kb sequence. This helper
+    validates/reports the intended safe-harbor site but deliberately does not
+    synthesize genomic flanks in Phase 4.
+    """
+    from agenticcre.construct import build_construct
+
+    site_name = insertion_site or _DEFAULT_INSERTION_SITE[organism]
+    construct = build_construct(
+        fp_name=fp_name,
+        insertion_site=site_name,
+        include_utr=include_utr,
+    )
+    site = construct.insertion_site
+    if site.species != organism:
+        raise ValueError(
+            f"Insertion site {site.name!r} is species={site.species!r}, "
+            f"but organism={organism!r}."
+        )
+    return {
+        "insertion_site": site.name,
+        "insertion_site_species": site.species,
+        "assembly": site.assembly,
+        "chromosome": site.chromosome,
+        "position": site.position,
+        "fp_name": construct.fp.name,
+        "cargo_length": len(construct.cargo_sequence),
+        "borzoi_context_note": (
+            "Borzoi requires a pre-built 524kb sequence. The construct registry "
+            "metadata here identifies the intended safe-harbor site but does "
+            "not by itself synthesize flanking sequence."
+        ),
+    }
+
+
+def mammalian_predict(
+    sequence: str,
+    organism: str = "human",
+    model: str = "mpra-gosai",
+    celltypes: Optional[List[Union[str, int]]] = None,
+    aggregate_length: str = "sum",
+    checkpoint: str = "Genentech/decima-model",
+) -> Dict[str, Any]:
+    """Predict mammalian regulatory activity with gReLU or human Decima.
+
+    ``model='decima'`` uses ``MammalianDecimaLoader`` and therefore raises
+    ``DecimaEnvUnavailable`` outside the separate ``gReLu-decima-hf`` env.
+    """
+    org = normalise_mammalian_organism(organism)
+    mdl = _normalise_model(model)
+    if mdl in CENSUS_LIST_MODELS:
+        raise ValueError("mammalian_predict requires a sequence model, not Census/atlas.")
+    _validate_model_organism(mdl, org)
+
+    if mdl == "decima":
+        predictions = MammalianDecimaLoader(
+            organism=org,
+            checkpoint=checkpoint,
+        ).predict(sequence, celltypes=celltypes)
+        return {
+            "model": "decima",
+            "organism": org,
+            "checkpoint": checkpoint,
+            "celltypes": list(celltypes or []),
+            "predictions": _json_safe(predictions),
+        }
+
+    return grelu_predict(
+        sequence=sequence,
+        organism=to_grelu_organism(org),
+        model=mdl,
+        celltypes=celltypes,
+        aggregate_length=aggregate_length,
+    )
+
+
+def mammalian_optimize(
+    target_celltype: Union[str, int, List[Union[str, int]]],
+    organism: str = "human",
+    model: str = "mpra-gosai",
+    off_target_celltypes: Optional[List[Union[str, int]]] = None,
+    start_sequence: Optional[str] = None,
+    element_length: int = 200,
+    element_window: Optional[List[int]] = None,
+    max_iterations: int = 100,
+    objective: str = "log_gap",
+    seed: Optional[int] = None,
+    output_csv: Optional[str] = None,
+    batch_size: int = 64,
+    num_workers: int = 2,
+    verbose: bool = True,
+    insertion_site: Optional[str] = None,
+    fp_name: Optional[str] = None,
+    include_utr: bool = False,
+) -> Dict[str, Any]:
+    """Optimize a mammalian CRE with gReLU ISM.
+
+    Human Decima optimization is out of scope for Phase 4; use Decima as a
+    prediction oracle only once the HF env is available.
+    """
+    org = normalise_mammalian_organism(organism)
+    mdl = _normalise_model(model)
+    if mdl in CENSUS_LIST_MODELS:
+        raise ValueError("mammalian_optimize requires a sequence model, not Census/atlas.")
+    _validate_model_organism(mdl, org)
+
+    if mdl == "decima":
+        raise NotImplementedError(
+            "Human Decima optimization is not implemented in mammalian v1. "
+            "Use model='borzoi', 'catlas', or 'mpra-gosai' for optimization, "
+            "or model='decima' only for prediction in the gReLu-decima-hf env."
+        )
+
+    metadata: dict[str, Any] = {}
+    if mdl == "borzoi":
+        metadata = _resolve_borzoi_construct_metadata(
+            org,
+            insertion_site=insertion_site,
+            fp_name=fp_name,
+            include_utr=include_utr,
+        )
+
+    result = grelu_optimize(
+        target_celltype=target_celltype,
+        organism=to_grelu_organism(org),
+        model=mdl,
+        off_target_celltypes=off_target_celltypes,
+        start_sequence=start_sequence,
+        element_length=element_length,
+        element_window=element_window,
+        max_iterations=max_iterations,
+        objective=objective,
+        seed=seed,
+        output_csv=output_csv,
+        batch_size=batch_size,
+        num_workers=num_workers,
+        verbose=verbose,
+    )
+    if metadata:
+        result = dict(result)
+        result["construct"] = metadata
+    return result
+
+
+def mammalian_known_cres(
+    gene_symbol: str,
+    species: str = "human",
+    sources: Optional[Sequence[str]] = None,
+    window_kb: int = 100,
+) -> Dict[str, Any]:
+    """Return known CRE annotations near a mammalian gene."""
+    org = normalise_mammalian_organism(species)
+    df = fetch_known_cres(
+        gene_symbol=gene_symbol,
+        species=org,
+        sources=sources,
+        window_kb=window_kb,
+    )
+    return {
+        "gene_symbol": gene_symbol,
+        "organism": org,
+        "species": org,
+        "sources": list(sources or ("encode_screen", "ncbi_rfe")),
+        "window_kb": int(window_kb),
+        "count": int(len(df)),
+        "columns": list(df.columns),
+        "records": _as_records(df),
+    }
+
+
+def mammalian_list_celltypes(
+    organism: str = "human",
+    model: str = "census",
+    contains: Optional[str] = None,
+    tissue: Optional[str] = None,
+    assay: Optional[str] = None,
+    max_rows: int = 200,
+    use_tissue_general: bool = True,
+    census_version: Optional[str] = None,
+) -> Dict[str, Any]:
+    """List mammalian celltypes from Census or gReLU task metadata."""
+    org = normalise_mammalian_organism(organism)
+    mdl = _normalise_model(model)
+
+    if mdl in CENSUS_LIST_MODELS:
+        if tissue:
+            result = tissue_to_celltypes(
+                tissue=tissue,
+                organism=org,
+                contains=contains,
+                top_n=max_rows,
+                use_tissue_general=use_tissue_general,
+                census_version=census_version,
+            )
+            return {"source": "census", "model": "census", **result}
+
+        result = census_browse(
+            organism=to_grelu_organism(org),
+            tissue=None,
+            cell_type=None,
+            contains=contains,
+            top_n=max_rows,
+            use_tissue_general=use_tissue_general,
+            census_version=census_version,
+        )
+        if "error" in result:
+            return {"source": "census", "model": "census", "organism": org, **result}
+        return {"source": "census", "model": "census", "organism": org, **result}
+
+    if mdl == "decima":
+        raise NotImplementedError(
+            "Human Decima celltype/task listing is not exposed in mammalian v1. "
+            "Use model='census' for atlas labels or gReLU models for task metadata."
+        )
+
+    _validate_model_organism(mdl, org)
+    return grelu_list_celltypes(
+        organism=to_grelu_organism(org),
+        model=mdl,
+        contains=contains,
+        assay=assay,
+        max_rows=max_rows,
+    )
+
+
+MAMMALIAN_TOOL_SCHEMAS: List[Dict[str, Any]] = [
+    {
+        "name": "mammalian_predict",
+        "description": (
+            "Predict mammalian regulatory activity with gReLU models "
+            "(Borzoi, ATAC-CATlas, MPRA-Gosai) or human Decima. Decima requires "
+            "the separate gReLu-decima-hf conda environment."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "sequence": {"type": "string"},
+                "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
+                "model": {
+                    "type": "string",
+                    "enum": ["borzoi", "catlas", "mpra-gosai", "decima"],
+                    "default": "mpra-gosai",
+                },
+                "celltypes": {"type": "array", "items": {"type": ["string", "integer"]}},
+                "aggregate_length": {"type": "string", "enum": ["sum", "mean", "max"], "default": "sum"},
+            },
+            "required": ["sequence"],
+        },
+    },
+    {
+        "name": "mammalian_optimize",
+        "description": (
+            "Optimize a mammalian CRE with gReLU ISM. Supports Borzoi "
+            "human/mouse, human ATAC-CATlas, and human MPRA-Gosai. Human Decima "
+            "optimization is not implemented in v1."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_celltype": {"type": ["string", "integer", "array"]},
+                "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
+                "model": {"type": "string", "enum": ["borzoi", "catlas", "mpra-gosai"], "default": "mpra-gosai"},
+                "off_target_celltypes": {"type": "array", "items": {"type": ["string", "integer"]}},
+                "start_sequence": {"type": "string"},
+                "element_length": {"type": "integer", "default": 200},
+                "element_window": {"type": "array", "items": {"type": "integer"}},
+                "max_iterations": {"type": "integer", "default": 100},
+                "objective": {"type": "string", "default": "log_gap"},
+                "seed": {"type": "integer"},
+                "output_csv": {"type": "string"},
+                "insertion_site": {"type": "string"},
+            },
+            "required": ["target_celltype"],
+        },
+    },
+    {
+        "name": "mammalian_known_cres",
+        "description": "Fetch ENCODE SCREEN and/or NCBI RefSeq Functional Element annotations near a mammalian gene.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "gene_symbol": {"type": "string"},
+                "species": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
+                "sources": {"type": "array", "items": {"type": "string"}},
+                "window_kb": {"type": "integer", "default": 100},
+            },
+            "required": ["gene_symbol"],
+        },
+    },
+    {
+        "name": "mammalian_list_celltypes",
+        "description": "List mammalian celltypes from Census or model task metadata.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
+                "model": {"type": "string", "default": "census"},
+                "contains": {"type": "string"},
+                "tissue": {"type": "string"},
+                "assay": {"type": "string"},
+                "max_rows": {"type": "integer", "default": 200},
+                "use_tissue_general": {"type": "boolean", "default": True},
+                "census_version": {"type": "string"},
+            },
+            "required": [],
+        },
+    },
+]
+
+
+TOOL_FUNCTIONS = {
+    "mammalian_predict": mammalian_predict,
+    "mammalian_optimize": mammalian_optimize,
+    "mammalian_known_cres": mammalian_known_cres,
+    "mammalian_list_celltypes": mammalian_list_celltypes,
+}
+
+
+def handle_tool_call(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
+    """Dispatch a mammalian tool call."""
+    if tool_name not in TOOL_FUNCTIONS:
+        return {
+            "error": f"Unknown mammalian tool: {tool_name}. Available: {list(TOOL_FUNCTIONS)}",
+            "tool_name": tool_name,
+        }
+    try:
+        return TOOL_FUNCTIONS[tool_name](**tool_input)
+    except Exception as exc:
+        return {
+            "error": str(exc),
+            "tool_name": tool_name,
+            "tool_input": tool_input,
+        }
+
+
+__all__ = [
+    "MAMMALIAN_TOOL_SCHEMAS",
+    "TOOL_FUNCTIONS",
+    "handle_tool_call",
+    "mammalian_known_cres",
+    "mammalian_list_celltypes",
+    "mammalian_optimize",
+    "mammalian_predict",
+]

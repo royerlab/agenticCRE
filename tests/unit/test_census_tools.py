@@ -231,6 +231,56 @@ class TestBrowseCelltypesModeD:
         assert result["n_distinct_celltypes"] == 1
         assert result["top_celltypes"][0]["cell_type"] == "hepatocyte"
 
+    def test_zero_count_categorical_labels_are_dropped_before_contains(self):
+        """Regression: broad queries like 'beta' should not return unused
+        alpha-beta T-cell categories with n_cells=0 from Census categoricals.
+        """
+        from agenticcre.tools.census_tools import CensusTools
+
+        df = pd.DataFrame({
+            "cell_type": pd.Categorical(
+                ["pancreatic beta cell"] * 12 + ["pancreatic alpha cell"] * 4,
+                categories=[
+                    "pancreatic beta cell",
+                    "pancreatic alpha cell",
+                    "naive thymus-derived CD8-positive, alpha-beta T cell",
+                ],
+            ),
+            "tissue_general": ["pancreas"] * 16,
+        })
+        open_soma_p, get_obs_p = _patch_census(df)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(
+                organism="mouse", tissue="pancreas", contains="beta"
+            )
+
+        assert result["top_celltypes"] == [
+            {"cell_type": "pancreatic beta cell", "n_cells": 12}
+        ]
+        assert "alpha-beta T cell" not in str(result["top_celltypes"])
+
+    def test_no_matches_guidance_says_to_revise_filter(self):
+        from agenticcre.tools.census_tools import CensusTools
+
+        df = pd.DataFrame({
+            "cell_type": pd.Categorical(
+                ["pancreatic alpha cell"] * 4,
+                categories=["pancreatic alpha cell", "unused beta-like category"],
+            ),
+            "tissue_general": ["pancreas"] * 4,
+        })
+        open_soma_p, get_obs_p = _patch_census(df)
+        with open_soma_p, get_obs_p:
+            tools = CensusTools()
+            result = tools.browse_celltypes(
+                organism="mouse", tissue="pancreas", contains="insulin"
+            )
+
+        assert result["top_celltypes"] == []
+        assert result["n_distinct_celltypes"] == 0
+        assert "No celltypes matched" in result["guidance"]
+
 
 # ---------------------------------------------------------------------------
 # SDK wrapper — error paths and dispatch

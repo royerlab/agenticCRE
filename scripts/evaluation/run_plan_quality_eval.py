@@ -59,6 +59,7 @@ async def run_single_target(
     organism: str = "zebrafish",
     max_turns: int = 30,
     verbose: bool = True,
+    no_clarify: bool = False,
 ) -> Dict[str, Any]:
     """
     Run the agent on a single target in plan-only mode.
@@ -72,6 +73,16 @@ async def run_single_target(
     target_id = target["target"]["id"]
     prompt = target["target"]["prompt"]
     target_organism = target["target"].get("organism", organism)
+
+    # If no_clarify mode: append directive and exclude AskUserQuestion
+    if no_clarify:
+        prompt = prompt + (
+            "\n\nIMPORTANT: Do NOT ask clarifying questions. Make your best "
+            "judgment based on standard defaults and biological knowledge. "
+            "Produce a complete design plan with: chosen oracle (DanioDecima "
+            "or CODA), objective function, seed strategy, insertion site, "
+            "and rationale for each choice."
+        )
 
     if verbose:
         print(f"\n{'='*60}")
@@ -95,15 +106,18 @@ async def run_single_target(
     def plan_only_build(goal=""):
         options = original_build(goal)
         # Remove optimization tools — keep prediction, analysis, discovery
-        options.allowed_tools = [
+        base_tools = [
             "Task",
-            "AskUserQuestion",
             "Read",
             "mcp__prediction__*",
             # mcp__optimization__* EXCLUDED — this is plan-only mode
             "mcp__analysis__*",
             "mcp__discovery__*",
         ]
+        # AskUserQuestion excluded in no_clarify mode (forces agent to decide)
+        if not no_clarify:
+            base_tools.insert(1, "AskUserQuestion")
+        options.allowed_tools = base_tools
         # Reduce max turns for plan-only (shouldn't need many)
         options.max_turns = max_turns
         return options
@@ -270,6 +284,7 @@ async def main_async(args):
             model=args.model,
             max_turns=args.max_turns,
             verbose=not args.quiet,
+            no_clarify=args.no_clarify,
         )
         all_results.append(result)
 
@@ -322,6 +337,8 @@ def main():
                         help="Max agent turns per target")
     parser.add_argument("--quiet", action="store_true",
                         help="Suppress verbose output")
+    parser.add_argument("--no-clarify", action="store_true",
+                        help="Exclude AskUserQuestion and direct agent to produce plan without clarification")
     args = parser.parse_args()
 
     asyncio.run(main_async(args))

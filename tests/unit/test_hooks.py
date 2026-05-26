@@ -53,10 +53,12 @@ class TestCategorizeTool:
         assert _categorize_tool("mcp__optimization__decima_optimize") == TaskCategory.DESIGN
         assert _categorize_tool("mcp__optimization__similarity_optimize") == TaskCategory.DESIGN
         assert _categorize_tool("mcp__optimization__ledidi_edit") == TaskCategory.DESIGN
+        assert _categorize_tool("mcp__mammalian__mammalian_optimize") == TaskCategory.DESIGN
 
     def test_prediction_tools(self):
         assert _categorize_tool("mcp__prediction__decima_predict") == TaskCategory.VALIDATION
         assert _categorize_tool("mcp__prediction__coda_predict") == TaskCategory.VALIDATION
+        assert _categorize_tool("mcp__mammalian__mammalian_predict") == TaskCategory.VALIDATION
 
     def test_analysis_tools(self):
         assert _categorize_tool("mcp__analysis__jaspar_scan") == TaskCategory.ANALYSIS
@@ -65,10 +67,12 @@ class TestCategorizeTool:
     def test_discovery_tools(self):
         assert _categorize_tool("mcp__discovery__de_analysis") == TaskCategory.DISCOVERY
         assert _categorize_tool("mcp__discovery__extract_promoters") == TaskCategory.DISCOVERY
+        assert _categorize_tool("mcp__mammalian__mammalian_known_cres") == TaskCategory.DISCOVERY
 
     def test_lookup_tools(self):
         assert _categorize_tool("mcp__prediction__decima_list_celltypes") == TaskCategory.EXPLORATION
         assert _categorize_tool("mcp__prediction__decima_filter_tasks") == TaskCategory.EXPLORATION
+        assert _categorize_tool("mcp__mammalian__mammalian_list_celltypes") == TaskCategory.EXPLORATION
 
     def test_unknown_tools(self):
         assert _categorize_tool("unknown_tool") == TaskCategory.EXPLORATION
