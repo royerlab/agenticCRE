@@ -281,6 +281,15 @@ BIOLOGIST_AGENT_TOOLS = (
         "de_analysis", "list_available_celltypes",
         "extract_promoters", "get_tss_coordinates",
         "census_browse",
+        # biologist-peaks-distal (2026-05-26): Zebrahub-Multiome V3 peaks parts list
+        "peaks_from_de_genes",
+    ])
+    + _mcp_tools("analysis", [
+        # Signal-only motif scoring for 500-bp window chopping. Returns
+        # per-TF hit COUNTS (no mechanistic claims) — preserves the
+        # role boundary that mechanistic motif interpretation is
+        # comp-biologist's job.
+        "score_motif_windows",
     ])
     + _mcp_tools("prediction", [
         # Read-only prediction for pre-screening candidates before handoff.

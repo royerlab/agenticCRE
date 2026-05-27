@@ -640,14 +640,14 @@ class TestAnalysisServer:
 
     def test_analysis_server_tool_count(self):
         """Verify tool count: 12 base + compute_qc_score (M4) + fimo_scan +
-        classify_tfs (PR-E.2) = 15."""
+        classify_tfs (PR-E.2) + score_motif_windows (biologist-peaks-distal) = 16."""
         with patch("agenticcre.mcp.analysis_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.analysis_server import create_analysis_server
             create_analysis_server()
             args = mock_create.call_args
             assert args[0][0] == "analysis"
-            assert len(args[1]["tools"]) == 15  # PR-E.2 adds fimo_scan + classify_tfs
+            assert len(args[1]["tools"]) == 16  # +score_motif_windows (2026-05-26)
 
 
 # ---------------------------------------------------------------------------
@@ -688,14 +688,14 @@ class TestDiscoveryServer:
             assert len(parsed["promoters"]) == 1
 
     def test_discovery_server_tool_count(self):
-        """Verify the server creates with 13 tools (12 discovery + Census browse)."""
+        """Verify the server creates with 14 tools (12 discovery + Census browse + peaks_from_de_genes)."""
         with patch("agenticcre.mcp.discovery_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.discovery_server import create_discovery_server
             create_discovery_server()
             args = mock_create.call_args
             assert args[0][0] == "discovery"
-            assert len(args[1]["tools"]) == 13
+            assert len(args[1]["tools"]) == 14  # +peaks_from_de_genes (2026-05-26)
 
 
 # ---------------------------------------------------------------------------

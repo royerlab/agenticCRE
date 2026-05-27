@@ -41,6 +41,7 @@ def _full_provenance(
     atac_peak_summit: int = 25_135_000,
     atac_fold_enrichment: float = 8.4,
     atac_strength_norm: float = 0.85,
+    specificity_z_norm: float = 0.6,
     rank_score: float = 0.97,
 ) -> dict:
     """Build a provenance dict that has every recommended key (per D-12)."""
@@ -53,6 +54,7 @@ def _full_provenance(
         "atac_peak_summit": atac_peak_summit,
         "atac_fold_enrichment": atac_fold_enrichment,
         "atac_strength_norm": atac_strength_norm,
+        "specificity_z_norm": specificity_z_norm,
         "rank_score": rank_score,
         "literature_citations": ["PMID:12345678", "PMID:23456789"],
     }
