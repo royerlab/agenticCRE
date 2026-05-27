@@ -25,13 +25,27 @@ from datetime import datetime
 from pathlib import Path
 
 
+# gReLu env gotcha: scipy / scanpy fail to import when the system R libstdc++
+# shadows the conda one. Prepend $CONDA_PREFIX/lib so de_analysis (and any
+# other scanpy-backed tool) works inside the agent's MCP subprocess. The
+# subprocess inherits this env from the runner.
+_conda_prefix = os.environ.get("CONDA_PREFIX")
+if _conda_prefix:
+    _conda_lib = f"{_conda_prefix}/lib"
+    _current = os.environ.get("LD_LIBRARY_PATH", "")
+    if _conda_lib not in _current.split(":"):
+        os.environ["LD_LIBRARY_PATH"] = (
+            f"{_conda_lib}:{_current}" if _current else _conda_lib
+        )
+
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from agenticcre.agent import AgenticCREAgent
 
 
-OUTPUT_DIR = REPO_ROOT / "analysis" / "biologist_peaks_distal_mhb" / "agent_run"
+OUTPUT_DIR = REPO_ROOT / "analysis" / "biologist_peaks_distal_mhb" / "agent_run_v2_with_de"
 
 PROMPT = (
     "Design synthetic enhancers for midbrain-hindbrain-boundary at 16hpf "
