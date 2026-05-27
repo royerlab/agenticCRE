@@ -4,6 +4,7 @@ output/
 cache/
 results/
 videos/
+analysis/biologist_peaks_distal_mhb/
 
 # Local worktree salvage (per-worktree, not for upstream)
 archive/
