@@ -69,6 +69,7 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         "list_available_species", "atac_check_availability", "atac_peaks_near_tss",
         "refine_promoter_boundaries", "de_analysis", "list_available_celltypes",
         "extract_promoters", "get_tss_coordinates", "mammalian_known_cres",
+        "peaks_from_de_genes",
     }
     lookup_tools = {
         "decima_list_celltypes", "decima_filter_tasks", "coda_list_celltypes",

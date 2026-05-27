@@ -33,6 +33,7 @@ _atac = None
 _de = None
 _promoter = None
 _census = None
+_peaks_parts_list = None
 
 
 def _get_atlas():
@@ -68,6 +69,13 @@ def _get_promoter():
     if _promoter is None:
         from agenticcre.sdk.tools import promoter_tools as _promoter
     return _promoter
+
+
+def _get_peaks_parts_list():
+    global _peaks_parts_list
+    if _peaks_parts_list is None:
+        from agenticcre.sdk.tools import peaks_parts_list_tools as _peaks_parts_list
+    return _peaks_parts_list
 
 
 # ---------------------------------------------------------------------------
@@ -546,13 +554,95 @@ async def census_browse_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Zebrahub-Multiome peaks-parts-list (V3) — biologist distal-enhancer tool
+# ---------------------------------------------------------------------------
+
+@tool(
+    "peaks_from_de_genes",
+    enrich_description(
+        "Query Zebrahub-Multiome peaks-parts-list (V3) for a DE gene list. "
+        "Returns per-peak rows with V3 leave-one-out z-scores (31 celltypes), "
+        "Cicero linked_gene, peak_type, strand-aware side (upstream/downstream), "
+        "and distance_to_tss. Zebrafish only. The default filters keep peaks "
+        "5' of TSS, within 50 kb, intergenic + promoter (excludes exonic + "
+        "intronic, i.e. 'ignore peaks within gene body'). Use this for "
+        "celltype-restricted distal-enhancer candidate selection; do NOT "
+        "interpret motif/TF mechanism here (that's the comp-biologist).",
+        "peaks_from_de_genes",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "genes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "DE / marker gene symbols (case-sensitive; zebrafish symbols are lowercase, e.g. 'pax2a')",
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["zebrafish"],
+                "default": "zebrafish",
+                "description": "Only zebrafish is supported (Zebrahub-Multiome cache)",
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": "If given, peaks with matching top1_celltype are sorted first (case- and underscore-insensitive)",
+            },
+            "min_z": {
+                "type": "number",
+                "default": 2.0,
+                "description": "V3 z-score floor on max_z (celltype specificity gate)",
+            },
+            "max_distance_bp": {
+                "type": "integer",
+                "default": 50000,
+                "description": "Peaks beyond this absolute distance from any matching gene's TSS are dropped",
+            },
+            "peak_type_keep": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": ["intergenic", "promoter"],
+                "description": "Peak categories to keep; default excludes exonic and intronic",
+            },
+            "side": {
+                "type": "string",
+                "enum": ["upstream", "downstream", "both"],
+                "default": "upstream",
+                "description": "Keep peaks 5' (upstream) or 3' (downstream) of TSS, strand-aware",
+            },
+            "include_linked": {
+                "type": "boolean",
+                "default": True,
+                "description": "Match on Cicero linked_gene (distal regulatory link)",
+            },
+            "include_nearest": {
+                "type": "boolean",
+                "default": False,
+                "description": "Match on nearest_gene (off by default to avoid mis-anchoring)",
+            },
+            "return_wide": {
+                "type": "boolean",
+                "default": False,
+                "description": "Include all 31 z_<celltype> columns per row",
+            },
+        },
+        "required": ["genes"],
+    },
+)
+async def peaks_from_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_peaks_parts_list()
+    result = await asyncio.to_thread(mod.peaks_from_de_genes, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
 
 def create_discovery_server():
     """Create the discovery MCP server.
 
-    Tools (13): 12 atlas/ATAC/DE/promoter + 1 Census (browse).
+    Tools (14): 12 atlas/ATAC/DE/promoter + 1 Census (browse) + 1 peaks-parts-list.
     Census validate_expression and de_genes will land in follow-up commits.
     """
     return create_sdk_mcp_server(
@@ -572,5 +662,6 @@ def create_discovery_server():
             extract_promoters_mcp,
             get_tss_coordinates_mcp,
             census_browse_mcp,
+            peaks_from_de_genes_mcp,
         ],
     )
