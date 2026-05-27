@@ -714,6 +714,7 @@ RECOMMENDED_PROVENANCE_KEYS: List[str] = [
     "atac_peak_summit",
     "atac_fold_enrichment",
     "atac_strength_norm",
+    "specificity_z_norm",  # V3 z-score (peaks-parts-list)
     "rank_score",
     "literature_citations",
 ]
@@ -723,11 +724,13 @@ def validate_provenance(provenance: Dict[str, Any]) -> List[str]:
     """
     Return human-readable warnings for a CandidateSequence.provenance dict.
 
-    Per D-12, the composite ranking score is
+    Per D-12 (updated 2026-05-26 for peaks-parts-list), the composite
+    ranking score is
 
-        rank_score = 0.5 * de_rank_norm
-                   + 0.3 * literature_support_norm
-                   + 0.2 * atac_strength_norm
+        rank_score = 0.40 * de_rank_norm
+                   + 0.25 * literature_support_norm
+                   + 0.15 * atac_strength_norm     # 0 if no ATAC
+                   + 0.20 * specificity_z_norm     # V3 z-score, 0 if no V3
 
     All components plus the inputs the biologist used to compute them
     (``de_rank``, ``literature_hits``, ``atac_fold_enrichment``,
@@ -751,6 +754,49 @@ def validate_provenance(provenance: Dict[str, Any]) -> List[str]:
 
 
 @dataclass
+class ChoppedWindow:
+    """A 500-bp (typically) sub-window of a CandidateSequence's full peak.
+
+    Emitted by ``score_motif_windows`` and attached to
+    ``CandidateSequence.chopped_500bp_windows`` so synthesis-ready
+    fragments travel alongside the full peak. ``per_tf_counts`` is the
+    raw signal (no mechanistic interpretation); comp-biologist makes the
+    "this TF drives X" claim downstream.
+    """
+
+    start: int
+    end: int
+    sequence: str
+    motif_hit_count: int
+    per_tf_counts: Dict[str, int] = field(default_factory=dict)
+    hit_positions: List[Dict[str, Any]] = field(default_factory=list)
+    celltype_weighted_count: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "start": self.start,
+            "end": self.end,
+            "sequence": self.sequence,
+            "motif_hit_count": self.motif_hit_count,
+            "per_tf_counts": dict(self.per_tf_counts),
+            "hit_positions": list(self.hit_positions),
+            "celltype_weighted_count": self.celltype_weighted_count,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "ChoppedWindow":
+        return cls(
+            start=int(data["start"]),
+            end=int(data["end"]),
+            sequence=str(data["sequence"]),
+            motif_hit_count=int(data.get("motif_hit_count", 0)),
+            per_tf_counts=dict(data.get("per_tf_counts", {})),
+            hit_positions=list(data.get("hit_positions", [])),
+            celltype_weighted_count=data.get("celltype_weighted_count"),
+        )
+
+
+@dataclass
 class CandidateSequence:
     """
     A single endogenous candidate region proposed by the biologist agent.
@@ -765,6 +811,10 @@ class CandidateSequence:
     ``source`` is one of ``"atac_peak"``, ``"tss_proximal"``, or
     ``"literature"``. Random-seed candidates are the *ML scientist's*
     domain and never appear in a ``BiologistReport``.
+
+    Distal-peak candidates from the Zebrahub-Multiome peaks-parts-list
+    (``peaks_from_de_genes``) use ``source="atac_peak"`` with
+    ``peak_metadata["source_dataset"] = "peaks_parts_list_v3"``.
 
     Args:
         sequence: The DNA sequence (variable length). Must be non-empty.
@@ -782,6 +832,23 @@ class CandidateSequence:
             ``RECOMMENDED_PROVENANCE_KEYS``; ``validate_provenance()``
             returns warnings for missing keys but does not raise.
 
+            Composite-score formula (peaks-parts-list-aware):
+
+                rank_score = 0.40 * de_rank_norm
+                           + 0.25 * literature_support_norm
+                           + 0.15 * atac_strength_norm     # 0 if no ATAC
+                           + 0.20 * specificity_z_norm     # V3 z-score, 0 if no V3
+
+        full_length_sequence: The peak's full sequence at the source
+            coordinates (typically 500–1500 bp). ``sequence`` may be a
+            chopped view of this (e.g. a top-scoring 500-bp window) or
+            equal to it.
+        chopped_500bp_windows: Optional list of ``ChoppedWindow``
+            entries from ``score_motif_windows``. Synthesis-ready cuts.
+        peak_metadata: Optional dict carrying peak-level fields
+            (``peak_type``, ``side``, ``top1_celltype``, ``top1_z``,
+            ``max_z``, ``distance_to_tss``, ``source_dataset``).
+
     See ``docs/design/skill-drafts/biologist.md`` for an end-to-end
     example.
     """
@@ -791,16 +858,28 @@ class CandidateSequence:
     gene: Optional[str] = None
     coords: Optional[str] = None
     provenance: Dict[str, Any] = field(default_factory=dict)
+    full_length_sequence: Optional[str] = None
+    chopped_500bp_windows: Optional[List[ChoppedWindow]] = None
+    peak_metadata: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-serializable dict representation."""
-        return {
+        out: Dict[str, Any] = {
             "sequence": self.sequence,
             "source": self.source,
             "gene": self.gene,
             "coords": self.coords,
             "provenance": dict(self.provenance),
         }
+        if self.full_length_sequence is not None:
+            out["full_length_sequence"] = self.full_length_sequence
+        if self.chopped_500bp_windows is not None:
+            out["chopped_500bp_windows"] = [
+                w.to_dict() for w in self.chopped_500bp_windows
+            ]
+        if self.peak_metadata is not None:
+            out["peak_metadata"] = dict(self.peak_metadata)
+        return out
 
     def to_json(self, indent: int = 2) -> str:
         """Pretty-printed JSON form."""
@@ -809,12 +888,23 @@ class CandidateSequence:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "CandidateSequence":
         """Reconstruct a CandidateSequence from a dict produced by to_dict."""
+        windows_data = data.get("chopped_500bp_windows")
+        windows = (
+            [ChoppedWindow.from_dict(w) for w in windows_data]
+            if windows_data is not None
+            else None
+        )
         return cls(
             sequence=data["sequence"],
             source=data["source"],
             gene=data.get("gene"),
             coords=data.get("coords"),
             provenance=dict(data.get("provenance", {})),
+            full_length_sequence=data.get("full_length_sequence"),
+            chopped_500bp_windows=windows,
+            peak_metadata=(
+                dict(data["peak_metadata"]) if data.get("peak_metadata") else None
+            ),
         )
 
     @classmethod
@@ -864,6 +954,7 @@ class BiologistReport:
     atac_available: bool
     candidates: List[CandidateSequence]
     notes: str = ""
+    motif_db_used: Optional[str] = None  # e.g. "cisBP_v2_danio_rerio" or "JASPAR2024_CORE_vertebrates"
 
     def __post_init__(self) -> None:
         # D-14: every non-literature candidate must be anchored to a gene.
@@ -890,7 +981,7 @@ class BiologistReport:
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-serializable dict representation."""
-        return {
+        out: Dict[str, Any] = {
             "organism": self.organism,
             "celltype": self.celltype,
             "timepoint": self.timepoint,
@@ -899,6 +990,9 @@ class BiologistReport:
             "candidates": [c.to_dict() for c in self.candidates],
             "notes": self.notes,
         }
+        if self.motif_db_used is not None:
+            out["motif_db_used"] = self.motif_db_used
+        return out
 
     def to_json(self, indent: int = 2) -> str:
         """Pretty-printed JSON form."""
@@ -922,6 +1016,7 @@ class BiologistReport:
                 atac_available=bool(data["atac_available"]),
                 candidates=candidates,
                 notes=data.get("notes", ""),
+                motif_db_used=data.get("motif_db_used"),
             )
 
     @classmethod
