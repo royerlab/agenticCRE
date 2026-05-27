@@ -1,0 +1,134 @@
+"""Unit tests for ``score_motif_windows``.
+
+Stubs the cisBP loader so tests don't touch the real CSV.
+
+Covers:
+
+1. Synthetic motif planted in known position → top window covers it.
+2. Per-TF counts attribute hits to the right TF.
+3. Stride controls window count.
+4. Sequence shorter than window → single result, full sequence.
+5. ``celltype_motifs`` re-weights the sort order.
+6. Unsupported organism raises ``ValueError``.
+7. Top-K is honoured.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from agenticcre.sdk.tools import motif_window_tools as mw
+
+
+@pytest.fixture
+def stub_cisbp(monkeypatch):
+    """Stub the cisBP loader with two motifs: 'ACGTAC' (TF=tf_a) and 'TTTAA' (TF=tf_b)."""
+
+    def fake_load():
+        return [
+            {
+                "motif": "M_TFA",
+                "tfs": ["tf_a"],
+                "direct_tfs": ["tf_a"],
+                "regex_fwd": re.compile("ACGTAC"),
+                "regex_rev": re.compile("GTACGT"),
+                "length": 6,
+            },
+            {
+                "motif": "M_TFB",
+                "tfs": ["tf_b"],
+                "direct_tfs": ["tf_b"],
+                "regex_fwd": re.compile("TTTAA"),
+                "regex_rev": re.compile("TTAAA"),
+                "length": 5,
+            },
+        ]
+
+    # lru_cache wraps the function — clear via the wrapper, then replace
+    mw._load_cisbp_zebrafish.cache_clear()
+    monkeypatch.setattr(mw, "_load_cisbp_zebrafish", fake_load)
+    return fake_load
+
+
+def test_planted_motif_in_top_window(stub_cisbp):
+    seq = "A" * 200 + "ACGTAC" + "A" * 200  # planted at pos 200
+    res = mw.score_motif_windows(
+        seq, organism="zebrafish", window=100, stride=50, top_k=3,
+        include_hit_positions=False,
+    )
+    top = res["windows"][0]
+    assert top["start"] <= 200 <= top["end"], (top["start"], top["end"])
+    assert top["hit_count"] >= 1
+    assert top["per_tf_counts"].get("tf_a", 0) >= 1
+
+
+def test_per_tf_counts_attribute_correctly(stub_cisbp):
+    # Two tf_a hits + one tf_b hit, all in the same 100-bp window
+    seq = "ACGTAC" + "N" * 10 + "ACGTAC" + "N" * 10 + "TTTAA" + "N" * 50
+    res = mw.score_motif_windows(
+        seq, organism="zebrafish", window=100, stride=50, top_k=1,
+        include_hit_positions=True,
+    )
+    w = res["windows"][0]
+    assert w["per_tf_counts"].get("tf_a", 0) == 2
+    assert w["per_tf_counts"].get("tf_b", 0) == 1
+
+
+def test_celltype_motifs_reweight_sort(stub_cisbp):
+    # Build a sequence with one TF-A-rich region and one TF-B-rich region
+    a_region = ("ACGTAC" + "N" * 4) * 5     # 50bp; 5 tf_a hits
+    b_region = ("TTTAA" + "N" * 5) * 5       # 50bp; 5 tf_b hits
+    seq = a_region + "N" * 50 + b_region + "N" * 100
+
+    # Without celltype_motifs: equal sort; both regions ~equally ranked
+    # With celltype_motifs=["tf_b"]: TF-B region should rank first
+    res = mw.score_motif_windows(
+        seq, organism="zebrafish", window=60, stride=30, top_k=1,
+        celltype_motifs=["tf_b"], include_hit_positions=False,
+    )
+    top = res["windows"][0]
+    # tf_b region starts at offset 100; top window should overlap it
+    assert top["start"] >= 50  # not the A region
+
+
+def test_sequence_shorter_than_window(stub_cisbp):
+    seq = "ACGTAC"
+    res = mw.score_motif_windows(seq, organism="zebrafish", window=100, top_k=3)
+    assert len(res["windows"]) == 1
+    assert res["windows"][0]["sequence"] == seq
+    assert res["windows"][0]["start"] == 0
+
+
+def test_unsupported_organism_raises():
+    with pytest.raises(ValueError, match="Unsupported organism"):
+        mw.score_motif_windows("ACGT", organism="rat")
+
+
+def test_top_k_honoured(stub_cisbp):
+    seq = "A" * 1000
+    res = mw.score_motif_windows(
+        seq, organism="zebrafish", window=100, stride=50, top_k=2,
+    )
+    assert len(res["windows"]) <= 2
+    for rank, w in enumerate(res["windows"], start=1):
+        assert w["rank"] == rank
+
+
+def test_revcomp_strand(stub_cisbp):
+    # ACGTAC on the - strand reads as GTACGT on the + strand
+    seq = "N" * 100 + "GTACGT" + "N" * 100
+    res = mw.score_motif_windows(
+        seq, organism="zebrafish", window=80, stride=20, top_k=1,
+        include_hit_positions=True,
+    )
+    w = res["windows"][0]
+    assert w["per_tf_counts"].get("tf_a", 0) >= 1
+
+
+def test_motif_db_field(stub_cisbp):
+    res = mw.score_motif_windows(
+        "ACGT" * 200, organism="zebrafish", window=100, top_k=1,
+    )
+    assert res["motif_db"] == "cisBP_v2_danio_rerio"

@@ -40,6 +40,14 @@ _polygraph_new = None
 _motif = None
 _fimo = None
 _tf_classifier = None
+_motif_window = None
+
+
+def _get_motif_window():
+    global _motif_window
+    if _motif_window is None:
+        from agenticcre.sdk.tools import motif_window_tools as _motif_window
+    return _motif_window
 
 
 def _get_fimo():
@@ -802,11 +810,79 @@ async def classify_tfs_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Sliding-window motif scoring (biologist distal-enhancer candidate chop)
+# ---------------------------------------------------------------------------
+
+@tool(
+    "score_motif_windows",
+    enrich_description(
+        "Slide a fixed window over a DNA sequence and return the top-K windows "
+        "by motif hit count. Zebrafish uses cisBP_v2_danio_rerio consensus "
+        "(closes the JASPAR2024 OTX/EN/GBX/LMX/DMBX/PAX gap). Human / mouse "
+        "use JASPAR2024 PWMs via jaspar_scan. Output is signal-only "
+        "(per-TF hit counts + positions); no mechanistic interpretation. "
+        "Use this to chop a peak into 500-bp synthesis-ready windows for "
+        "biologist candidate selection.",
+        "score_motif_windows",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "sequence": {
+                "type": "string",
+                "description": "DNA sequence to scan (A/C/G/T/N)",
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Selects motif DB: zebrafish→cisBP_v2_danio_rerio, human/mouse→JASPAR2024",
+            },
+            "window": {
+                "type": "integer",
+                "default": 500,
+                "description": "Window length in bp",
+            },
+            "stride": {
+                "type": "integer",
+                "default": 50,
+                "description": "Sliding step in bp",
+            },
+            "top_k": {
+                "type": "integer",
+                "default": 3,
+                "description": "Number of top-scoring windows to return",
+            },
+            "celltype_motifs": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Optional list of TF names to up-weight; the celltype_weighted_count per window is hits whose TF (direct or indirect) overlaps this list",
+            },
+            "pval_threshold": {
+                "type": "number",
+                "default": 0.0001,
+                "description": "JASPAR scan p-value threshold (ignored for zebrafish path)",
+            },
+            "include_hit_positions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Include per-hit positions inside each window",
+            },
+        },
+        "required": ["sequence", "organism"],
+    },
+)
+async def score_motif_windows_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_motif_window()
+    result = await asyncio.to_thread(mod.score_motif_windows, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+# ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
 
 def create_analysis_server():
-    """Create the analysis MCP server (13 base tools + fimo_scan + classify_tfs)."""
+    """Create the analysis MCP server (13 base tools + fimo_scan + classify_tfs + score_motif_windows)."""
     return create_sdk_mcp_server(
         "analysis",
         version="1.0.0",
@@ -826,5 +902,6 @@ def create_analysis_server():
             compute_qc_score_mcp,  # M4 (2026-05-04)
             fimo_scan_mcp,         # PR-E.2 (2026-05-07)
             classify_tfs_mcp,      # PR-E.2 (2026-05-07)
+            score_motif_windows_mcp,  # biologist-peaks-distal (2026-05-26)
         ],
     )
