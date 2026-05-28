@@ -18,6 +18,9 @@ archive/
 # Claude session export HTML (auto-exported, never tracked)
 /pi-session-*.html
 
+# Pareto master picked-3 figures (regenerated from picked3/ outputs)
+analysis/pareto_master_mhb/master_pareto_picked3.*
+
 # Agent session logs (shared FS, not committed)
 logs/agent_sessions/
 
