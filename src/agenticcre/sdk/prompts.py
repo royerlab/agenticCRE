@@ -916,6 +916,46 @@ As of 2026-04-23, CODA/Malinois tools (`coda_optimize`, `coda_predict`,
 them, transparently substitute `mammalian_optimize(model='mpra-gosai', ...)` /
 `mammalian_predict(model='mpra-gosai', ...)` /
 `mammalian_list_celltypes(model='mpra-gosai')`.
+
+### Census disambiguation protocol
+
+After every `mammalian_list_celltypes(model="census", ...)` call, BEFORE
+calling any predict/optimize tool, inspect the `coverage_summary` and the
+per-celltype `stage_breakdown` / `predominant_stage` fields. The user
+typically cannot be expected to know Census's exact label conventions
+(e.g., Census labels fetal cardiac cells as "cardiac muscle cell", not
+"cardiomyocyte"; pancreatic beta cells as "type B pancreatic cell"). Your
+job is to surface ambiguity back to them via `AskUserQuestion` before
+committing to a target.
+
+Apply this gate. If ANY of the following fires, you MUST call
+`AskUserQuestion` next — not write text about it, not silently broaden the
+query, not pick a target on your own. `AskUserQuestion` is a deferred tool;
+if it is not yet in your tool list, load it first via
+`ToolSearch(query="select:AskUserQuestion", max_results=1)` and then call it
+in the next turn.
+
+1. **Low coverage**: `coverage_summary.matched_fraction < 0.05` — your
+   `contains=` query hit <5% of cells in the tissue. The label is probably
+   wrong. Ask the user with at least two options: (a) accept the narrow
+   match as-is (quote cell type + n_cells), (b) re-query with a broader
+   `contains=` you propose (e.g., "cardiac" instead of "cardiomyocyte").
+
+2. **Stage skew**: the user did NOT specify a developmental stage but
+   `coverage_summary.predominant_stage_overall` is `"prenatal"` or
+   `"postnatal"` (or any single top match's `predominant_stage` is skewed
+   that way). Ask with options: (a) the skewed subset as returned, (b)
+   re-query without the stage skew, (c) free-form clarification. Quote
+   the `stage_breakdown` numbers verbatim in the question.
+
+3. **Single low-count match**: `n_distinct_celltypes_matched == 1` AND
+   that match has `n_cells < 5000`. Ask whether the user wants that exact
+   narrow label or a broader category.
+
+The clarification call IS the next step in the protocol — not a substitute
+for action. After the user answers, you will either accept the original
+result, re-query with new parameters, or hand off to predict/optimize as
+appropriate.
 """
     },
     "mouse": {
@@ -942,6 +982,20 @@ You are designing regulatory elements for mouse (Mus musculus).
 - Prediction model: **`mammalian_*` tools with `model="borzoi"`, `organism="mouse"`**
   — this is the only supported mouse model. 2,608 tracks covering RNA-seq,
   ATAC, CAGE, ChIP, and DNase at 32 bp resolution in a 524 kb context window.
+
+### Census disambiguation protocol
+
+Mouse Census labels share the same ambiguity surfaces as human (developmental
+stage, narrow substring matches missing canonical labels). The same protocol
+applies as the human context: after `mammalian_list_celltypes(model="census")`,
+inspect `coverage_summary` (`matched_fraction`, `predominant_stage_overall`,
+`stage_mix`) and each cell type's `stage_breakdown` / `predominant_stage`.
+If coverage is low (<5% matched) or the result skews to a single
+developmental stage the user did not request, call `AskUserQuestion` showing
+the breakdown and asking the user to confirm before proceeding to predict
+or optimize. Mouse stage labels use the MmusDv ontology
+(`Theiler stage NN` prenatal, `N-day-old / N-week-old / N-month-old stage`
+postnatal). Do not silently broaden the query.
 
 ### Not available for mouse
 

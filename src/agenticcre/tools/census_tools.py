@@ -24,7 +24,7 @@ Env requirements:
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 # Default Census LTS version. Override via AGENTICCRE_CENSUS_VERSION env var.
@@ -36,6 +36,151 @@ ORGANISM_MAP: Dict[str, Tuple[str, str]] = {
     "human": ("homo_sapiens", "Homo sapiens"),
     "mouse": ("mus_musculus", "Mus musculus"),
 }
+
+# Census `development_stage` labels have very regular prefixes per organism.
+# A schema probe (2026-05-30) confirmed every prenatal stage label contains
+# one of these substrings; every postnatal label ends in "-old stage".
+# See docs/handoff/mammalian-track-review-handoff-2026-05-25.md for the
+# motivating cardiomyocyte case (84K prenatal vs 1K adult, all under
+# "cardiac muscle cell" not "cardiomyocyte").
+_PRENATAL_STAGE_TOKENS: Tuple[str, ...] = (
+    "week post-fertilization",
+    "post-fertilization stage",
+    "carnegie stage",
+    "theiler stage",
+    "embryonic",
+)
+_POSTNATAL_STAGE_TOKENS: Tuple[str, ...] = (
+    "-old stage",
+    "year-old",
+    "month-old",
+    "week-old",
+    "day-old",
+    "adult stage",
+)
+
+
+def _classify_stage(label: Optional[str]) -> str:
+    """Map a Census `development_stage` string to prenatal / postnatal / other.
+
+    Prefix-only classification — does not require fetching the HsapDv/MmusDv
+    ontology graph. Validated against human heart + mouse liver/brain on
+    Census version 2025-11-08.
+    """
+    if not label:
+        return "other"
+    s = str(label).lower()
+    if any(tok in s for tok in _PRENATAL_STAGE_TOKENS):
+        return "prenatal"
+    if any(tok in s for tok in _POSTNATAL_STAGE_TOKENS):
+        return "postnatal"
+    return "other"
+
+
+def _predominant_stage(breakdown: Dict[str, int], skew_threshold: float = 0.8) -> str:
+    """Return 'prenatal' | 'postnatal' | 'mixed' | 'other' from a breakdown."""
+    pre = int(breakdown.get("prenatal", 0))
+    post = int(breakdown.get("postnatal", 0))
+    other = int(breakdown.get("other", 0))
+    total = pre + post + other
+    if total == 0:
+        return "other"
+    if pre / total >= skew_threshold:
+        return "prenatal"
+    if post / total >= skew_threshold:
+        return "postnatal"
+    if pre > 0 and post > 0:
+        return "mixed"
+    return "other"
+
+
+def _celltype_stats(obs: "Any", ct_names: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+    """Per-cell-type stage breakdown + canonical CL ontology ID.
+
+    Expects ``obs`` to already carry a ``_stage_class`` column (one of
+    ``prenatal`` / ``postnatal`` / ``other``).
+    """
+    stats: Dict[str, Dict[str, Any]] = {}
+    if obs is None or getattr(obs, "empty", True):
+        return {ct: {
+            "cell_type_ontology_term_id": "",
+            "stage_breakdown": {"prenatal": 0, "postnatal": 0, "other": 0},
+            "predominant_stage": "other",
+        } for ct in ct_names}
+
+    for ct in ct_names:
+        sub = obs[obs["cell_type"].astype(str) == str(ct)]
+        if sub.empty:
+            stats[ct] = {
+                "cell_type_ontology_term_id": "",
+                "stage_breakdown": {"prenatal": 0, "postnatal": 0, "other": 0},
+                "predominant_stage": "other",
+            }
+            continue
+        cl_col = sub.get("cell_type_ontology_term_id")
+        cl_id = ""
+        if cl_col is not None and not cl_col.empty:
+            mode_vals = cl_col.astype(str).mode()
+            if not mode_vals.empty:
+                cl_id = str(mode_vals.iloc[0])
+        sc = sub["_stage_class"].value_counts().to_dict()
+        breakdown = {
+            "prenatal": int(sc.get("prenatal", 0)),
+            "postnatal": int(sc.get("postnatal", 0)),
+            "other": int(sc.get("other", 0)),
+        }
+        stats[ct] = {
+            "cell_type_ontology_term_id": cl_id,
+            "stage_breakdown": breakdown,
+            "predominant_stage": _predominant_stage(breakdown),
+        }
+    return stats
+
+
+def _coverage_summary(
+    obs: "Any",
+    *,
+    tissue_col: str,
+    total_in_tissue: int,
+    matched_ct_names: Iterable[str],
+    matched_cells: int,
+) -> Dict[str, Any]:
+    """Aggregate ambiguity-relevant signals across the matched celltypes."""
+    ct_names_list = list(matched_ct_names)
+    if obs is None or getattr(obs, "empty", True):
+        return {
+            "tissue_scope": tissue_col,
+            "total_cells_in_tissue": int(total_in_tissue),
+            "matched_cells": int(matched_cells),
+            "matched_fraction": 0.0,
+            "n_distinct_celltypes_matched": 0,
+            "stage_mix": {"prenatal": 0, "postnatal": 0, "other": 0},
+            "predominant_stage_overall": "other",
+        }
+    if ct_names_list:
+        matched_obs = obs[obs["cell_type"].astype(str).isin(
+            [str(c) for c in ct_names_list]
+        )]
+    else:
+        matched_obs = obs.iloc[0:0]
+    sc = matched_obs["_stage_class"].value_counts().to_dict() if not matched_obs.empty else {}
+    stage_mix = {
+        "prenatal": int(sc.get("prenatal", 0)),
+        "postnatal": int(sc.get("postnatal", 0)),
+        "other": int(sc.get("other", 0)),
+    }
+    matched_fraction = (
+        float(matched_cells) / float(total_in_tissue) if total_in_tissue > 0 else 0.0
+    )
+    return {
+        "tissue_scope": tissue_col,
+        "total_cells_in_tissue": int(total_in_tissue),
+        "matched_cells": int(matched_cells),
+        "matched_fraction": round(matched_fraction, 4),
+        "n_distinct_celltypes_matched": len(ct_names_list),
+        "stage_mix": stage_mix,
+        "predominant_stage_overall": _predominant_stage(stage_mix),
+    }
 
 
 def _normalize_organism(organism: str) -> Tuple[str, str]:
@@ -163,13 +308,35 @@ class CensusTools:
             clauses.append(f"cell_type == '{cell_type}'")
         value_filter = " and ".join(clauses)
 
+        # Pull the disambiguation-relevant columns once. Adding
+        # cell_type_ontology_term_id + development_stage[_ontology_term_id]
+        # is free at the SOMA layer (same network round-trip) but lets us
+        # surface per-celltype age breakdowns so the agent can reason about
+        # ambiguity (e.g., prenatal-only matches → clarify with the user).
+        _wanted_cols = [
+            "cell_type",
+            "cell_type_ontology_term_id",
+            tissue_col,
+            "development_stage",
+            "development_stage_ontology_term_id",
+        ]
         with cellxgene_census.open_soma(census_version=self.census_version) as census:
             obs = cellxgene_census.get_obs(
                 census,
                 org_api,
-                column_names=["cell_type", tissue_col],
+                column_names=_wanted_cols,
                 value_filter=value_filter,
             )
+
+        # Pre-classify stages once for later groupby operations.
+        if "development_stage" in obs.columns and len(obs) > 0:
+            obs = obs.copy()
+            obs["_stage_class"] = (
+                obs["development_stage"].astype(str).map(_classify_stage)
+            )
+        elif len(obs) > 0:
+            obs = obs.copy()
+            obs["_stage_class"] = "other"
 
         n_cells = int(len(obs))
 
@@ -187,6 +354,16 @@ class CensusTools:
                     .str.contains(contains, case=False, na=False)
                 ]
             top = counts.head(top_n)
+            matched_cells = int(counts.sum())
+            top_ct_names = [str(ct) for ct in top.index]
+            ct_stats = _celltype_stats(obs, top_ct_names)
+            coverage = _coverage_summary(
+                obs,
+                tissue_col=tissue_col,
+                total_in_tissue=n_cells,
+                matched_ct_names=top_ct_names,
+                matched_cells=matched_cells,
+            )
             if counts.shape[0] == 0:
                 guidance = (
                     "No celltypes matched the tissue/contains filters. Broaden "
@@ -202,6 +379,18 @@ class CensusTools:
                 )
             else:
                 guidance = "Only one celltype in this tissue — safe to proceed."
+            top_celltypes_out = [
+                {
+                    "cell_type": ct,
+                    "n_cells": int(c),
+                    **ct_stats.get(ct, {
+                        "cell_type_ontology_term_id": "",
+                        "stage_breakdown": {"prenatal": 0, "postnatal": 0, "other": 0},
+                        "predominant_stage": "other",
+                    }),
+                }
+                for ct, c in zip(top_ct_names, top.values)
+            ]
             return {
                 "mode": "celltypes_in_tissue",
                 "organism": organism,
@@ -209,10 +398,8 @@ class CensusTools:
                 "contains": contains,
                 "n_cells_in_tissue": n_cells,
                 "n_distinct_celltypes": int(counts.shape[0]),
-                "top_celltypes": [
-                    {"cell_type": str(ct), "n_cells": int(c)}
-                    for ct, c in top.items()
-                ],
+                "top_celltypes": top_celltypes_out,
+                "coverage_summary": coverage,
                 "guidance": guidance,
                 "census_version": self.census_version,
             }
@@ -287,6 +474,16 @@ class CensusTools:
                 .str.contains(contains, case=False, na=False)
             ]
         top = counts.head(top_n)
+        matched_cells = int(counts.sum())
+        top_ct_names = [str(ct) for ct in top.index]
+        ct_stats = _celltype_stats(obs, top_ct_names)
+        coverage = _coverage_summary(
+            obs,
+            tissue_col=tissue_col,
+            total_in_tissue=n_cells,
+            matched_ct_names=top_ct_names,
+            matched_cells=matched_cells,
+        )
         guidance = (
             "No atlas celltypes matched the contains filter. Broaden or revise "
             "the query before optimizing."
@@ -294,16 +491,26 @@ class CensusTools:
             "No tissue or celltype filter given. If the user has a "
             "tissue or celltype in mind, ask them to specify."
         )
+        top_celltypes_out = [
+            {
+                "cell_type": ct,
+                "n_cells": int(c),
+                **ct_stats.get(ct, {
+                    "cell_type_ontology_term_id": "",
+                    "stage_breakdown": {"prenatal": 0, "postnatal": 0, "other": 0},
+                    "predominant_stage": "other",
+                }),
+            }
+            for ct, c in zip(top_ct_names, top.values)
+        ]
         return {
             "mode": "atlas_wide",
             "organism": organism,
             "contains": contains,
             "n_cells_total": n_cells,
             "n_distinct_celltypes": int(counts.shape[0]),
-            "top_celltypes": [
-                {"cell_type": str(ct), "n_cells": int(c)}
-                for ct, c in top.items()
-            ],
+            "top_celltypes": top_celltypes_out,
+            "coverage_summary": coverage,
             "guidance": guidance,
             "census_version": self.census_version,
         }
