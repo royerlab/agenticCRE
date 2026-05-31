@@ -194,7 +194,7 @@ def tissue_to_celltypes(
         return _error_result("tissue_to_celltypes", org, result.get("details") or result["error"])
 
     celltypes = list(result.get("top_celltypes", []))
-    return {
+    out: dict[str, Any] = {
         "operation": "tissue_to_celltypes",
         "organism": org,
         "grelu_organism": to_grelu_organism(org),
@@ -208,6 +208,11 @@ def tissue_to_celltypes(
         "guidance": result.get("guidance", ""),
         "raw": result,
     }
+    # Surface the disambiguation-relevant coverage summary at the top level so
+    # the agent reasons about it without digging into `raw`.
+    if "coverage_summary" in result:
+        out["coverage_summary"] = result["coverage_summary"]
+    return out
 
 
 def _get_obs_with_compat(

@@ -255,9 +255,15 @@ class TestBrowseCelltypesModeD:
                 organism="mouse", tissue="pancreas", contains="beta"
             )
 
-        assert result["top_celltypes"] == [
-            {"cell_type": "pancreatic beta cell", "n_cells": 12}
-        ]
+        assert len(result["top_celltypes"]) == 1
+        only = result["top_celltypes"][0]
+        assert only["cell_type"] == "pancreatic beta cell"
+        assert only["n_cells"] == 12
+        # New enrichment fields are present (added 2026-05-30 for the Census
+        # disambiguation gate); they should not affect the zero-count drop
+        # behaviour this test was originally guarding.
+        assert "stage_breakdown" in only
+        assert "predominant_stage" in only
         assert "alpha-beta T cell" not in str(result["top_celltypes"])
 
     def test_no_matches_guidance_says_to_revise_filter(self):
