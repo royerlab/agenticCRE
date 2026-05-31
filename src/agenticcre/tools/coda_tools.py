@@ -37,10 +37,17 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, TYPE_CHECKING
 import csv
 
 import numpy as np
+
+if TYPE_CHECKING:
+    # `torch` is lazy-imported inside `_setup_imports()` (see below) so the
+    # module stays importable without a torch install. The forward-ref
+    # annotation `'torch.Tensor'` on `_sequence_to_tensor` needs `torch`
+    # visible at module scope for static checkers (flake8 F821, mypy).
+    import torch  # noqa: F401
 
 
 class CODATools:
