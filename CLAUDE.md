@@ -9,6 +9,14 @@ AgenticCRE is an agentic toolkit for cis-regulatory element (CRE) design using C
 - **Skills** (`src/agenticcre/skills/`): 12 role/model SDK skills (biologist, comp-biologist, ai-ml-scientist + per-model: decima, daniodecima, borzoi, grelu-*, alphagenome, enformer, model-selection). Loaded by `AgenticCREAgent` via `SkillRegistry`. *Note*: an older root-level `skills/` directory with task-typed slash commands was archived to `_archive/plugin-skills-2026-01/` on 2026-05-19 — no code depended on it.
 - **Tools**: Decima predictions (zebrafish), gReLU predictions (human/mouse via Borzoi + ATAC-CATlas + MPRA-Gosai), CZ CELLxGENE Census discovery (celltype/tissue/DE genes), motif analysis, sequence optimization. (CODA/Malinois deprecated — use `grelu_optimize(model='mpra-gosai')`.)
 
+> ⚠️ **`crested` branch only — OPTIONAL / PHASE 2 / ISOLATED.**
+> This branch explores [CREsted](https://github.com/aertslab/crested) (the `DeepZebraFish`
+> chromatin-accessibility model) as an *alternative oracle* to Decima. It is **gated off by
+> default**: nothing runs unless `AGENTICCRE_ENABLE_CRESTED=1`. No agent tool list is edited,
+> the skill stays `not-yet-integrated`, and the default `gReLu` env gains no new dependencies.
+> Keep it decoupled from `main` (which will be refactored heavily) until the PI explicitly
+> graduates it. Design + sorted commit plan: `docs/design/crested-oracle-integration.md`.
+
 ## Key Architecture
 
 ```
