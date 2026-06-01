@@ -56,8 +56,12 @@ def get_stdio_mcp_configs(python_path: str = None) -> dict:
     env = dict(os.environ)
     env["PYTHONPATH"] = src_dir
 
+    server_names = ["prediction", "optimization", "analysis", "discovery", "synthesis", "mammalian"]
+    if os.environ.get("AGENTICCRE_ENABLE_CRESTED") == "1":
+        server_names.append("crested")
+
     servers = {}
-    for name in ["prediction", "optimization", "analysis", "discovery", "synthesis", "mammalian"]:
+    for name in server_names:
         servers[name] = {
             "command": python,
             "args": ["-m", module, name],
@@ -90,6 +94,9 @@ def run_server(server_name: str):
     elif server_name == "mammalian":
         from agenticcre.mcp.mammalian_server import create_mammalian_server
         config = create_mammalian_server()
+    elif server_name == "crested":
+        from agenticcre.mcp.crested_server import create_crested_server
+        config = create_crested_server()
     else:
         print(f"Unknown server: {server_name}", file=sys.stderr)
         sys.exit(1)

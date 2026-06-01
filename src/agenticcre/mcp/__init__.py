@@ -25,6 +25,8 @@ Usage:
     servers = create_all_servers()
 """
 
+import os
+
 from agenticcre.mcp.prediction_server import create_prediction_server
 from agenticcre.mcp.optimization_server import create_optimization_server
 from agenticcre.mcp.analysis_server import create_analysis_server
@@ -33,14 +35,17 @@ from agenticcre.mcp.synthesis_server import create_synthesis_server
 from agenticcre.mcp.mammalian_server import create_mammalian_server
 
 
+def _crested_enabled() -> bool:
+    """CREsted is OPTIONAL/gated — only registered when explicitly enabled."""
+    return os.environ.get("AGENTICCRE_ENABLE_CRESTED") == "1"
+
+
 def create_all_servers() -> dict:
     """
-    Create all 6 MCP servers as a dict suitable for ClaudeAgentOptions.mcp_servers.
-
-    Returns:
-        Dict mapping server names to McpSdkServerConfig objects
+    Create the always-on MCP servers, plus the gated CREsted server when
+    AGENTICCRE_ENABLE_CRESTED=1. Returns a dict for ClaudeAgentOptions.mcp_servers.
     """
-    return {
+    servers = {
         "prediction": create_prediction_server(),
         "optimization": create_optimization_server(),
         "analysis": create_analysis_server(),
@@ -48,6 +53,12 @@ def create_all_servers() -> dict:
         "synthesis": create_synthesis_server(),
         "mammalian": create_mammalian_server(),
     }
+    if _crested_enabled():
+        # Import inside the guard so Keras/CREsted are never touched by default.
+        from agenticcre.mcp.crested_server import create_crested_server
+
+        servers["crested"] = create_crested_server()
+    return servers
 
 
 __all__ = [
