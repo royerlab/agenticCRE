@@ -28,15 +28,21 @@ def _install_fake_crested(monkeypatch, *, classes, preds=None, design_ret=None):
     fake_tl.predict = MagicMock(
         return_value=preds if preds is not None else np.zeros((1, len(classes)))
     )
-    fake_tl.enhancer_design_in_silico_evolution = MagicMock(
+    fake_tl.contribution_scores = MagicMock(return_value=np.zeros((1, 2114, 4)))
+
+    # CREsted 1.8.1: the canonical ISE entry point is crested.tl.design.in_silico_evolution
+    # (crested.tl.enhancer_design_in_silico_evolution is the deprecated alias).
+    fake_tl_design = types.ModuleType("crested.tl.design")
+    fake_tl_design.in_silico_evolution = MagicMock(
         return_value=design_ret if design_ret is not None else ["ACGT"]
     )
-    fake_tl.contribution_scores = MagicMock(return_value=np.zeros((1, 2114, 4)))
+    fake_tl.design = fake_tl_design
 
     fake.tl = fake_tl
     fake.utils = fake_utils
     monkeypatch.setitem(sys.modules, "crested", fake)
     monkeypatch.setitem(sys.modules, "crested.tl", fake_tl)
+    monkeypatch.setitem(sys.modules, "crested.tl.design", fake_tl_design)
     monkeypatch.setitem(sys.modules, "crested.utils", fake_utils)
     return fake, keras_model
 
@@ -112,7 +118,7 @@ def test_design_resolves_target_index(monkeypatch):
     loader = CREstedLoader()
     out = loader.design("b", n_sequences=2, n_mutations=5)
     assert out == ["GGGG"]
-    _, kwargs = fake.tl.enhancer_design_in_silico_evolution.call_args
+    _, kwargs = fake.tl.design.in_silico_evolution.call_args
     assert kwargs["target"] == 1
     assert kwargs["n_sequences"] == 2
     assert kwargs["n_mutations"] == 5

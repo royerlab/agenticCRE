@@ -163,20 +163,24 @@ class CREstedLoader:
     ) -> Any:
         """In-silico-evolution design for a target class.
 
-        Thin pass-through to ``crested.tl.enhancer_design_in_silico_evolution``.
-        Sequence length is the model's native window (``self.seq_len``). The
-        exact ISE kwargs are version-dependent in CREsted; extra ``kwargs`` are
-        forwarded verbatim, and the GPU smoke test (scripts/crested) is where the
-        live signature is confirmed.
+        Thin pass-through to ``crested.tl.design.in_silico_evolution`` (the
+        canonical entry point; ``crested.tl.enhancer_design_in_silico_evolution``
+        is the deprecated alias). Verified against crested 1.8.1: the real
+        signature is ``in_silico_evolution(n_mutations, target, model,
+        n_sequences=1, ...)``. Sequence length is the model's native window
+        (``self.seq_len``). Extra ``kwargs`` are forwarded to the optimizer's
+        ``get_best`` (e.g. ``return_intermediate``, ``acgt_distribution``).
         """
         model = self.load()
-        crested = _import_crested(self.backend)
+        _import_crested(self.backend)
+        from crested.tl.design import in_silico_evolution
+
         target = self.class_index(target_celltype)
-        return crested.tl.enhancer_design_in_silico_evolution(
+        return in_silico_evolution(
+            n_mutations=n_mutations,
             target=target,
             model=model,
             n_sequences=n_sequences,
-            n_mutations=n_mutations,
             **kwargs,
         )
 
