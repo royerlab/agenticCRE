@@ -62,7 +62,13 @@ def crested_design(
     n_mutations: int = 10,
     model_name: str = "DeepZebraFish",
 ) -> Dict[str, Any]:
-    """Design synthetic enhancers for a target class via in-silico evolution."""
+    """Design synthetic enhancers for a target class via in-silico evolution.
+
+    Phase 1 exposes only the fixed ISE knobs above; the loader's ``design``
+    accepts ``**kwargs`` for advanced/version-specific ISE options, but those are
+    intentionally not surfaced at the tool/MCP/CLI layer until the GPU smoke test
+    confirms the live CREsted signature.
+    """
     loader = get_crested_loader(model_name)
     result = loader.design(target_celltype, n_sequences=n_sequences, n_mutations=n_mutations)
     return {

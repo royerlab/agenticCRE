@@ -148,7 +148,7 @@ class CREstedLoader:
 
 ### SDK tools (sdk/tools/crested_tools.py)
 - `crested_predict(sequence, celltypes=None, model_name="DeepZebraFish") -> dict`
-- `crested_design(target_celltype, n_sequences=1, mode="in_silico_evolution", ...) -> dict`
+- `crested_design(target_celltype, n_sequences=1, n_mutations=10) -> dict` (Phase 1 method is in-silico evolution only; a `mode=` selector is deferred to Phase 2)
 - `crested_list_celltypes(contains=None) -> dict` — 639 classes is large; this is the filter
   helper (analogous to `decima_filter_tasks`).
 - `CRESTED_TOOL_SCHEMAS` + `handle_tool_call(name, input)`.

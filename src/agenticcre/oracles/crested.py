@@ -87,7 +87,7 @@ class CREstedLoader:
     backend: str = DEFAULT_KERAS_BACKEND
     cache_dir: Optional[str] = None
     _model: Optional[Any] = field(default=None, init=False, repr=False)
-    _classes: Optional[list] = field(default=None, init=False, repr=False)
+    _classes: Optional[list[str]] = field(default=None, init=False, repr=False)
     _seq_len: Optional[int] = field(default=None, init=False, repr=False)
     _model_path: Optional[str] = field(default=None, init=False, repr=False)
 
