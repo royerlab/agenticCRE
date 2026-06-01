@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
 
+import random
+
 import pandas as pd
 
 from agenticcre.annotations import fetch_known_cres
@@ -49,7 +51,7 @@ _MODEL_ALIASES = {
     "atlas": "atlas",
 }
 
-_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse"}
+_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse_GRCm39"}
 
 
 def _normalise_model(model: str) -> str:
@@ -131,11 +133,75 @@ def _resolve_borzoi_construct_metadata(
         "fp_name": construct.fp.name,
         "cargo_length": len(construct.cargo_sequence),
         "borzoi_context_note": (
-            "Borzoi requires a pre-built 524kb sequence. The construct registry "
-            "metadata here identifies the intended safe-harbor site but does "
-            "not by itself synthesize flanking sequence."
+            "Borzoi requires a 524kb sequence. The mammalian wrapper will "
+            "materialize safe-harbor flanks automatically when only a 200bp "
+            "element (or no start sequence) is supplied, provided the matching "
+            "FASTA is available."
         ),
     }
+
+
+def _random_dna(length: int, seed: Optional[int] = None) -> str:
+    rng = random.Random(seed)
+    return "".join(rng.choice("ACGT") for _ in range(int(length)))
+
+
+def _prepare_borzoi_context_kwargs(
+    organism: str,
+    *,
+    start_sequence: Optional[str] = None,
+    element_length: int = 200,
+    element_window: Optional[List[int]] = None,
+    insertion_site: Optional[str] = None,
+    seed: Optional[int] = None,
+    fp_name: Optional[str] = None,
+    include_utr: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return gReLU kwargs + metadata for a Borzoi full-context call.
+
+    If ``start_sequence`` is already 524,288 bp, it is treated as a fully
+    materialized context.  If it is shorter, it is treated as the mutable
+    element and spliced into AAVS1/Rosa26 flanks.  If omitted, a random element
+    of ``element_length`` is generated and then flanked.
+    """
+    from agenticcre.construct import BORZOI_CONTEXT_LENGTH, build_borzoi_context
+
+    metadata = _resolve_borzoi_construct_metadata(
+        organism,
+        insertion_site=insertion_site,
+        fp_name=fp_name,
+        include_utr=include_utr,
+    )
+    context_kwargs: dict[str, Any] = {}
+
+    if start_sequence is not None and len(start_sequence) == BORZOI_CONTEXT_LENGTH:
+        context_kwargs["start_sequence"] = start_sequence
+        if element_window is not None:
+            context_kwargs["element_window"] = element_window
+        else:
+            center = BORZOI_CONTEXT_LENGTH // 2
+            half = int(element_length) // 2
+            context_kwargs["element_window"] = [center - half, center - half + int(element_length)]
+        metadata.update({
+            "borzoi_context_length": BORZOI_CONTEXT_LENGTH,
+            "element_window": context_kwargs["element_window"],
+            "element_length": context_kwargs["element_window"][1] - context_kwargs["element_window"][0],
+            "context_note": "Caller supplied a full 524,288 bp Borzoi context.",
+        })
+        return context_kwargs, metadata
+
+    element_sequence = start_sequence or _random_dna(int(element_length), seed=seed)
+    context = build_borzoi_context(
+        element_sequence=element_sequence,
+        insertion_site=metadata["insertion_site"],
+        organism=organism,
+    )
+    context_kwargs["start_sequence"] = context.sequence
+    context_kwargs["element_window"] = list(context.element_window)
+    metadata.update(context.to_metadata())
+    metadata["input_element_length"] = len(element_sequence)
+    metadata["auto_borzoi_context"] = True
+    return context_kwargs, metadata
 
 
 def mammalian_predict(
@@ -145,6 +211,7 @@ def mammalian_predict(
     celltypes: Optional[List[Union[str, int]]] = None,
     aggregate_length: str = "sum",
     checkpoint: str = "Genentech/decima-model",
+    insertion_site: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Predict mammalian regulatory activity with gReLU or human Decima.
 
@@ -170,13 +237,27 @@ def mammalian_predict(
             "predictions": _json_safe(predictions),
         }
 
-    return grelu_predict(
+    metadata: dict[str, Any] = {}
+    if mdl == "borzoi" and len(sequence) != 524_288:
+        context_kwargs, metadata = _prepare_borzoi_context_kwargs(
+            org,
+            start_sequence=sequence,
+            insertion_site=insertion_site,
+            element_length=len(sequence),
+        )
+        sequence = context_kwargs["start_sequence"]
+
+    result = grelu_predict(
         sequence=sequence,
         organism=to_grelu_organism(org),
         model=mdl,
         celltypes=celltypes,
         aggregate_length=aggregate_length,
     )
+    if metadata:
+        result = dict(result)
+        result["construct"] = metadata
+    return result
 
 
 def mammalian_optimize(
@@ -218,12 +299,18 @@ def mammalian_optimize(
 
     metadata: dict[str, Any] = {}
     if mdl == "borzoi":
-        metadata = _resolve_borzoi_construct_metadata(
+        context_kwargs, metadata = _prepare_borzoi_context_kwargs(
             org,
+            start_sequence=start_sequence,
+            element_length=element_length,
+            element_window=element_window,
             insertion_site=insertion_site,
+            seed=seed,
             fp_name=fp_name,
             include_utr=include_utr,
         )
+        start_sequence = context_kwargs["start_sequence"]
+        element_window = context_kwargs["element_window"]
 
     result = grelu_optimize(
         target_celltype=target_celltype,

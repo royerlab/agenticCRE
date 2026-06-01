@@ -262,6 +262,30 @@ class TestOptimizeSequence:
             )
         mock_seed.assert_called_once_with(123)
 
+    def test_evolve_disables_full_prediction_return(
+        self, mock_model, mock_evolve_df, tmp_path
+    ):
+        """Avoid returning all mutant predictions; Borzoi gather can OOM."""
+        from agenticcre.tools.grelu_tools import GReLUTools
+        csv_path = str(tmp_path / "traj.csv")
+        captured = {}
+        def fake_evolve(**kwargs):
+            captured.update(kwargs)
+            return mock_evolve_df
+        with patch("grelu.resources.load_model", return_value=mock_model), \
+             patch("grelu.design.evolve", side_effect=fake_evolve):
+            tools = GReLUTools(model="mpra-gosai", organism="human")
+            tools.optimize_sequence(
+                target_celltypes=["HepG2"],
+                off_target_celltypes=["K562"],
+                start_sequence="A" * 200,
+                max_iterations=2,
+                output_csv=csv_path,
+                verbose=False,
+            )
+        assert captured["return_seqs"] == "all"
+        assert captured["return_preds"] is False
+
     def test_objective_log_gap_uses_subtract(
         self, mock_model, mock_evolve_df, tmp_path
     ):

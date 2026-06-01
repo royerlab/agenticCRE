@@ -93,6 +93,13 @@ insertion_sites:
     assembly: "mm10"
     description: "Gt(ROSA)26Sor — canonical mouse safe-harbor locus"
     source: "Zambrowicz et al. 1997 PNAS (mm10 coordinate)"
+  Rosa26_mouse_GRCm39:
+    chromosome: "6"
+    position: 113053325
+    species: "mouse"
+    assembly: "GRCm39"
+    description: "Gt(ROSA)26Sor TSS proxy from GENCODE M31/GRCm39; use when only GRCm39 reference is available"
+    source: "GENCODE M31 genes.gtf.gz: Gt(ROSA)26Sor transcript TSS chr6:113053325 (- strand); proxy, verify canonical cut-site before production"
 
 defaults:
   fluorescent_protein: "EBFP"

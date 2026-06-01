@@ -16,6 +16,12 @@ Usage:
     construct.tss_location    # ("14", 32826253)
 """
 
+from agenticcre.construct.borzoi_context import (
+    BORZOI_CONTEXT_LENGTH,
+    BorzoiContext,
+    build_borzoi_context,
+    resolve_borzoi_fasta_path,
+)
 from agenticcre.construct.registry import (
     Construct,
     ConstructRegistry,
@@ -32,16 +38,20 @@ from agenticcre.construct.registry import (
 )
 
 __all__ = [
+    "BORZOI_CONTEXT_LENGTH",
+    "BorzoiContext",
     "Construct",
     "ConstructRegistry",
     "FluorescentProtein",
     "InsertionSite",
     "UTRSequence",
+    "build_borzoi_context",
     "build_construct",
     "get_fp",
     "get_fp_sequence",
     "get_insertion_site",
     "list_fps",
     "list_insertion_sites",
+    "resolve_borzoi_fasta_path",
     "reset_registry",
 ]

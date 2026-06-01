@@ -458,6 +458,43 @@ async def extract_promoters_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @tool(
+    "extract_genomic_sequences",
+    enrich_description(
+        "Extract DNA for arbitrary genomic intervals such as VISTA, ENCODE, "
+        "or literature-derived enhancer coordinates. Use when you already have "
+        "coordinates and need real sequence instead of placeholder Ns",
+        "extract_genomic_sequences",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "regions": {
+                "type": "array",
+                "items": {"type": ["string", "object"]},
+                "description": "Intervals like chr6:113043843-113054294 or dicts with chrom/start/end",
+            },
+            "species": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": "Species (default: zebrafish)",
+                "default": "zebrafish",
+            },
+            "one_based": {
+                "type": "boolean",
+                "description": "Interpret coordinates as 1-based inclusive (default true)",
+                "default": True,
+            },
+        },
+        "required": ["regions"],
+    },
+)
+async def extract_genomic_sequences_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_promoter()
+    result = await asyncio.to_thread(mod.extract_genomic_sequences, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
     "get_tss_coordinates",
     enrich_description(
         "Get TSS (Transcription Start Site) coordinates for a list of genes. "
@@ -660,6 +697,7 @@ def create_discovery_server():
             de_analysis_mcp,
             list_available_celltypes_mcp,
             extract_promoters_mcp,
+            extract_genomic_sequences_mcp,
             get_tss_coordinates_mcp,
             census_browse_mcp,
             peaks_from_de_genes_mcp,

@@ -120,9 +120,9 @@ def test_mammalian_optimize_borzoi_adds_construct_metadata(
     )
 
     assert result["model"] == "borzoi"
-    assert result["construct"]["insertion_site"] == "Rosa26_mouse"
+    assert result["construct"]["insertion_site"] == "Rosa26_mouse_GRCm39"
     assert result["construct"]["insertion_site_species"] == "mouse"
-    assert result["construct"]["assembly"] == "mm10"
+    assert result["construct"]["assembly"] == "GRCm39"
     assert "524kb" in result["construct"]["borzoi_context_note"]
 
 

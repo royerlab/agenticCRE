@@ -235,24 +235,30 @@ class SLURMToolExecutor:
         import tempfile
         job_name = self._generate_job_name(tool_name)
 
-        # Use a temp dir for staging so concurrent submissions don't collide on
-        # the same timestamp-based name.  We rename to the final job-ID-based
-        # dir once sbatch returns.
-        tmp_dir = Path(tempfile.mkdtemp(
-            prefix=f"agenticcre_{tool_name}_tmp_",
+        # Create a unique, stable directory for this job.  Do NOT rename this
+        # directory after ``sbatch`` returns: the absolute input/output paths are
+        # embedded in the submitted script arguments.  A previous implementation
+        # staged files in ``agenticcre_<tool>_tmp_*`` and then renamed the
+        # directory to ``agenticcre_<tool>_<job_id>`` after submission; queued jobs
+        # still tried to read the now-missing tmp path and failed immediately with
+        # "Input file not found".  Use the random suffix as the permanent working
+        # directory and add an optional job-id symlink after submission for human
+        # discoverability.
+        job_dir = Path(tempfile.mkdtemp(
+            prefix=f"agenticcre_{tool_name}_",
             dir=self.output_dir,
         ))
 
         # Write input
-        input_file = self._write_input_file(tmp_dir, tool_input)
-        output_file = tmp_dir / "output.json"
+        input_file = self._write_input_file(job_dir, tool_input)
+        output_file = job_dir / "output.json"
 
-        # Build command using the temp paths (paths are embedded in the sbatch
-        # script args, so we update them after rename below)
+        # Build command using the stable paths that will exist for the lifetime
+        # of the submitted job.
         cmd = self._build_sbatch_command(
             tool_name=tool_name,
             job_name=job_name,
-            job_dir=tmp_dir,
+            job_dir=job_dir,
             input_file=input_file,
             output_file=output_file,
             slurm_config=slurm_config,
@@ -284,10 +290,15 @@ class SLURMToolExecutor:
         except subprocess.TimeoutExpired:
             raise RuntimeError("sbatch command timed out")
 
-        # Rename temp dir to job-ID-based name — guaranteed unique even for
-        # concurrent submissions of the same tool within the same second.
-        job_dir = self.output_dir / f"agenticcre_{tool_name}_{job_id}"
-        tmp_dir.rename(job_dir)
+        # Optional human-friendly symlink named with the SLURM job ID.  The job
+        # itself keeps using ``job_dir`` above; this link is only for post-mortem
+        # browsing and may fail on filesystems that do not support symlinks.
+        job_id_link = self.output_dir / f"agenticcre_{tool_name}_{job_id}"
+        try:
+            if not job_id_link.exists():
+                job_id_link.symlink_to(job_dir, target_is_directory=True)
+        except OSError:
+            job_id_link = None
 
         # Create job state
         state = JobState(
@@ -303,6 +314,8 @@ class SLURMToolExecutor:
             "job_name": job_name,
             "tool_name": tool_name,
             "tool_input": tool_input,
+            "job_dir": str(job_dir),
+            "job_id_link": str(job_id_link) if job_id_link is not None else None,
             "input_file": str(input_file),
             "output_file": str(output_file),
             "slurm_config": slurm_config,

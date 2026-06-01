@@ -383,14 +383,20 @@ class GReLUTools:
             batch_size=batch_size,
             for_each=True,
             return_seqs="all",
-            return_preds=True,
+            # Do not ask gReLU to return predictions for every candidate mutant.
+            # For Borzoi, this can materialize thousands of 524 kb predictions
+            # during a post-evolve gather and OOM the job.  We only need the
+            # best sequence per iteration for the AgenticCRE trajectory CSV, so
+            # we re-predict that small list below.
+            return_preds=False,
             verbose=verbose,
         )
         elapsed = time.time() - start_time
 
         best_seqs_per_iter = self._extract_best_per_iter(evolve_df, start_sequence)
 
-        pred_batch = self._model.predict_on_seqs(best_seqs_per_iter, device=self.device)
+        eval_batch_size = min(int(batch_size), 8) if self.config.get("needs_insertion_site") else int(batch_size)
+        pred_batch = self._predict_on_seqs_chunked(best_seqs_per_iter, batch_size=eval_batch_size)
         arr = np.asarray(pred_batch)  # (N_iters, Tasks, Length)
         pooled = arr.sum(axis=-1)  # (N_iters, Tasks)
         tm_vals = pooled[:, target_idx].mean(axis=1)
@@ -436,6 +442,17 @@ class GReLUTools:
             "model": self.model_name,
             "organism": self.organism,
         }
+
+    def _predict_on_seqs_chunked(self, seqs: List[str], batch_size: int = 8):
+        """Predict sequences in small chunks to avoid Borzoi gather OOMs."""
+        chunks = []
+        batch_size = max(1, int(batch_size))
+        for start in range(0, len(seqs), batch_size):
+            chunk = seqs[start:start + batch_size]
+            chunks.append(np.asarray(self._model.predict_on_seqs(chunk, device=self.device)))
+        if not chunks:
+            raise ValueError("No sequences to predict")
+        return np.concatenate(chunks, axis=0) if len(chunks) > 1 else chunks[0]
 
     @staticmethod
     def _extract_best_per_iter(evolve_df, start_sequence: str) -> List[str]:

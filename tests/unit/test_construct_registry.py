@@ -120,6 +120,19 @@ class TestInsertionSites:
         assert site.chromosome == "24"
         assert site.position == 26386749
 
+    def test_mammalian_safe_harbors(self):
+        """Mammalian safe-harbor sites should expose species/assembly metadata."""
+        human = get_insertion_site("AAVS1_human")
+        assert human.species == "human"
+        assert human.assembly == "hg38"
+        mouse_mm10 = get_insertion_site("Rosa26_mouse")
+        assert mouse_mm10.species == "mouse"
+        assert mouse_mm10.assembly == "mm10"
+        mouse_grcm39 = get_insertion_site("Rosa26_mouse_GRCm39")
+        assert mouse_grcm39.species == "mouse"
+        assert mouse_grcm39.assembly == "GRCm39"
+        assert mouse_grcm39.position == 113053325
+
     def test_unknown_site_raises(self):
         """Unknown insertion site should raise KeyError."""
         with pytest.raises(KeyError, match="Unknown insertion site"):
@@ -191,12 +204,17 @@ class TestListFunctions:
         assert set(fps) == expected
 
     def test_list_insertion_sites(self):
-        """Should list all 3 insertion sites."""
+        """Should list zebrafish and mammalian insertion sites."""
         sites = list_insertion_sites()
-        assert len(sites) == 3
-        assert "MHB_default" in sites
-        assert "pIGLET14a" in sites
-        assert "pIGLET24b" in sites
+        expected = {
+            "MHB_default",
+            "pIGLET14a",
+            "pIGLET24b",
+            "AAVS1_human",
+            "Rosa26_mouse",
+            "Rosa26_mouse_GRCm39",
+        }
+        assert set(sites) == expected
 
 
 class TestConstructRegistry:
