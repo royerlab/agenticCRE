@@ -55,7 +55,9 @@ def test_crested_design_returns_dict():
     assert out["model"] == "crested"
     assert out["target_celltype"] == "b"
     assert out["sequences"] == ["GGGGCCCC"]
-    loader.design.assert_called_once_with("b", n_sequences=1, n_mutations=5)
+    loader.design.assert_called_once_with(
+        "b", n_sequences=1, n_mutations=5, objective="target", off_target_celltypes=None
+    )
 
 
 def test_handle_tool_call_dispatches_and_wraps_errors():
@@ -78,3 +80,27 @@ def test_schemas_match_functions():
     assert names == {"crested_predict", "crested_design", "crested_list_celltypes"}
     for schema in crested_tools.CRESTED_TOOL_SCHEMAS:
         assert "input_schema" in schema and "description" in schema
+
+
+def test_crested_design_threads_and_echoes_objective():
+    from unittest.mock import patch
+
+    from agenticcre.sdk.tools import crested_tools
+
+    loader = _fake_loader(["a", "b"])
+    loader.design.return_value = ["GGGG"]
+    with patch.object(crested_tools, "get_crested_loader", return_value=loader):
+        out = crested_tools.crested_design("b", objective="log_gap", off_target_celltypes=["a"])
+    assert out["objective"] == "log_gap"
+    _, kw = loader.design.call_args
+    assert kw["objective"] == "log_gap"
+    assert kw["off_target_celltypes"] == ["a"]
+
+
+def test_crested_design_schema_has_objective():
+    from agenticcre.sdk.tools import crested_tools
+
+    sch = next(s for s in crested_tools.CRESTED_TOOL_SCHEMAS if s["name"] == "crested_design")
+    props = sch["input_schema"]["properties"]
+    assert props["objective"]["enum"] == ["target", "simple_gap", "log_gap"]
+    assert "off_target_celltypes" in props

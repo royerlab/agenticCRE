@@ -30,3 +30,13 @@ def test_parser_design_subcommand():
     assert ns.command == "design"
     assert ns.target_celltype == "neuron_24hpf"
     assert ns.n_sequences == 3
+
+
+def test_parser_design_objective_and_offtargets():
+    cli = _load_cli()
+    ns = cli.build_parser().parse_args(
+        ["design", "--target-celltype", "hpf14:Midbrain", "--objective", "log_gap",
+         "--off-target-celltypes", "hpf4:YSL", "hpf4:EVL"]
+    )
+    assert ns.objective == "log_gap"
+    assert ns.off_target_celltypes == ["hpf4:YSL", "hpf4:EVL"]

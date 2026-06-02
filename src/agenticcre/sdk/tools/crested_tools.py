@@ -61,6 +61,8 @@ def crested_design(
     n_sequences: int = 1,
     n_mutations: int = 10,
     model_name: str = "DeepZebraFish",
+    objective: str = "target",
+    off_target_celltypes: Optional[List[Union[str, int]]] = None,
 ) -> Dict[str, Any]:
     """Design synthetic enhancers for a target class via in-silico evolution.
 
@@ -70,7 +72,13 @@ def crested_design(
     confirms the live CREsted signature.
     """
     loader = get_crested_loader(model_name)
-    result = loader.design(target_celltype, n_sequences=n_sequences, n_mutations=n_mutations)
+    result = loader.design(
+        target_celltype,
+        n_sequences=n_sequences,
+        n_mutations=n_mutations,
+        objective=objective,
+        off_target_celltypes=off_target_celltypes,
+    )
     return {
         "model": "crested",
         "model_name": model_name,
@@ -80,6 +88,8 @@ def crested_design(
         "n_mutations": n_mutations,
         "seq_len": loader.seq_len,
         "sequences": _json_safe(result),
+        "objective": objective,
+        "off_target_celltypes": list(off_target_celltypes) if off_target_celltypes else None,
     }
 
 
@@ -154,6 +164,15 @@ CRESTED_TOOL_SCHEMAS = [
                 "n_sequences": {"type": "integer", "default": 1},
                 "n_mutations": {"type": "integer", "default": 10},
                 "model_name": {"type": "string", "default": "DeepZebraFish"},
+                "objective": {
+                    "type": "string",
+                    "enum": ["target", "simple_gap", "log_gap"],
+                    "default": "target",
+                },
+                "off_target_celltypes": {
+                    "type": "array",
+                    "items": {"type": ["string", "integer"]},
+                },
             },
             "required": ["target_celltype"],
         },

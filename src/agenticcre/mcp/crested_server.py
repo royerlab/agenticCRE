@@ -70,6 +70,15 @@ async def crested_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "n_sequences": {"type": "integer", "default": 1},
             "n_mutations": {"type": "integer", "default": 10},
             "model_name": {"type": "string", "default": "DeepZebraFish"},
+            "objective": {
+                "type": "string",
+                "enum": ["target", "simple_gap", "log_gap"],
+                "default": "target",
+            },
+            "off_target_celltypes": {
+                "type": "array",
+                "items": {"type": ["string", "integer"]},
+            },
         },
         "required": ["target_celltype"],
     },

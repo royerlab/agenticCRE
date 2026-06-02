@@ -38,6 +38,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_des.add_argument("--target-celltype", required=True)
     p_des.add_argument("--n-sequences", type=int, default=1)
     p_des.add_argument("--n-mutations", type=int, default=10)
+    p_des.add_argument("--objective", choices=["target", "simple_gap", "log_gap"], default="target")
+    p_des.add_argument("--off-target-celltypes", nargs="*", default=None)
 
     return parser
 
@@ -60,6 +62,7 @@ def main(argv=None) -> int:
         out = crested_tools.crested_design(
             ns.target_celltype, n_sequences=ns.n_sequences,
             n_mutations=ns.n_mutations, model_name=ns.model_name,
+            objective=ns.objective, off_target_celltypes=ns.off_target_celltypes,
         )
     else:  # pragma: no cover - argparse enforces required subcommand
         return 2
