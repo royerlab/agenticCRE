@@ -339,3 +339,60 @@ The remaining 4 failures are all pre-existing CODA/Malinois registry expectation
   - mouse candidates become real sequences,
   - human Borzoi returns a final de novo sequence without OOM,
   - zebrafish master report assembles.
+
+---
+
+## Verification rerun — 2026-06-02
+
+**Branch/commit:** `debug/agent-code-review-2026-05-30` @ `77aea7c` (`fix(agent): stabilize code-review design pipeline`), 1 commit ahead of `main` @ `60d19a9`, working tree clean.
+**Decisions for this rerun:** bounded code-review budget (zebrafish/human ISM iters=25, mouse=10), `Rosa26_mouse_GRCm39` TSS proxy accepted (only centers a 524 kb window; wet-lab caveat recorded), CisBP-only motifs (HOCOMOCO v12 still unavailable), model `claude-opus-4-7` (for comparability).
+**Sessions:** zebrafish `session_20260602_112143_e9a9c5ad`, human `session_20260602_112143_fbe11b0c`, mouse `session_20260602_112146_fef69c8c`. Launched ~11:21; completed zebrafish 12:35, mouse 12:56, human 13:00.
+**Pre-flight gate:** `TEST_MODE=fast pytest tests/unit -q` → **819 passed / 4 failed**; the 4 are only the deprecated-CODA registry tests (`test_coda_tools.py`). No new regressions.
+
+### Verdict: all four target criteria PASS
+
+| # | Criterion (from above) | Result | Evidence |
+|---|---|---|---|
+| 1 | No SLURM input-path failures | ✅ **PASS** | Zero "Input file not found" in any job; every optimize job reaches `GPU available / LOCAL_RANK 0` (model load + inference). Job dirs now use stable random suffixes (`…_jkm08i_0`, `…_k3gpbjd9`, `…_2unwzazv`) with the job-id as a **symlink** — fix #1 live (contrast the old 2026-05-30 `…_tmp_*` + job-id-dir pattern). |
+| 2 | Mouse real sequences | ✅ **PASS** | **17/17** biologist candidates have real ACGT sequences (0 `N`-placeholders; original = all-`N`). De-novo ISM completed on GRCm39/`Rosa26_mouse_GRCm39` (best iter 10). Fixes #4/#5 confirmed. |
+| 3 | Human Borzoi final de-novo seq, no OOM | ✅ **PASS (qualified)** | Human `master_report.md` recommends an actual **200 bp de-novo Borzoi ISM sequence** (not the original's endogenous SERPINA1 fallback), using "AAVS1 hg38 524 kb flanks (real FASTA)" (fix #3). All 25 iterations ran; sequence recovered. **Qualifier:** succeeds only on a 141 GB **h200** — see "GPU VRAM" below. |
+| 4 | Master report assembles | ✅ **PASS** | All three runs: `status` completed/designed, `success: true`, **`missing_reports: []`**, `master_report.json` + `.md` present (original: zebrafish master report missing, human listed `biologist` missing). Fix #2 confirmed. |
+
+### Before → after (per case)
+
+| Case | Original (2026-05-30) | Rerun (2026-06-02) |
+|---|---|---|
+| Zebrafish MHB 16 hpf | sequence produced, QC FAIL (composite 0.294, 10/10 off-targets above target), master report **missing** | sequence produced, QC **WARN** (composite 0.360, log_gap 0.250, **0 off-targets above target**), master report **assembled** |
+| Human hepatocyte | de-novo seq **unrecoverable** (post-evolve CPU OOM) → SERPINA1 fallback | **de-novo seq recovered** & recommended; final log_gap −1.895 (weak, bounded run); ran on h200 |
+| Mouse spinal cord | **infra-blocked**, all-`N` candidates, no optimized seq | full pipeline; **17/17 real candidates** + completed de-novo ISM (target 318.5 vs bg 466.0) |
+
+**Sequence quality is still weak across all three** (zebrafish QC WARN 0.360; mouse QC FAIL 0.369; human log_gap −1.895, target < background) — **expected** for bounded single-seed 10–25-iter runs and honestly caveated by each agent. The verification target was *pipeline integrity*, which now passes end-to-end; none of these are wet-lab-ready.
+
+### New issues surfaced (independent of the 8 fixes)
+
+- **P1 — Borzoi VRAM OOM relocated, not eliminated.** Fix #6 patched the post-evolve CPU gather, but human Borzoi 524 kb ISM now OOMs on **GPU VRAM** *inside* `grelu.design.evolve` at iteration 1 (batched forward pass on full-524 kb context — amplified by fix #3 always building full-length context): "Tried to allocate 64 GiB" on a 40 GB GPU, 32 GiB on an 80 GB GPU. `seff` of the successful run shows only 20 GB *host* RAM used — the constraint is VRAM. It completes **only on a 141 GB h200**; the agent retries until it lands on one. **Fix:** cap `evolve`'s internal `batch_size`/chunk the per-iteration prediction, set `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, and/or pin `--gres=gpu:h200`.
+- **P1 — Blackwell `pro6000` GPUs (sm_120) incompatible** with the gReLu env's PyTorch (supports ≤ sm_90): `NVIDIA RTX PRO 6000 Blackwell … is not compatible`. Jobs landing on `gpu-i-1` (and similar) die ~30–44 s; the agent burns retries. **Fix:** `--exclude` the pro6000 nodes / add a `--constraint`, or upgrade PyTorch (cu12x build with sm_120).
+- **P2 — `sae_seqlets` (comp-bio tfmodisco/SAE) fast-failed then retried** (`33560003_*` 6–9 s on `gpu-f-1`); a retry batch eventually succeeded (interpretation reports assembled). Likely the same GPU/VRAM lottery.
+- **P2 — harness `run_summary.json` extraction gap:** the compact summary reports `model_used`/`objective_function: "unknown"` and `n_designs: 0` even though the real values are in `master_report.json`/`result_summary.txt`. Cosmetic (does not affect the agent's own report), but the harness's field extraction should be aligned to the live report schema.
+- **P3 — benign launch artifact:** jobs inherited Claude Code's `$TMPDIR` (`/tmp/claude-5223/…`), so `slurmstepd` logged `Unable to create TMPDIR … Setting TMPDIR to /tmp`. Harmless (fell back to `/tmp`); avoided by launching outside the Claude Code shell or `unset`ting `TMPDIR` before submit.
+- **note — one 38-min optimize failure** (`33557621`, `gpu-g-2`) failed with no captured stderr error after running 38 min; most likely a late VRAM OOM or preemption. The agent retried successfully, so it did not block the run.
+
+### SLURM jobs (`seff`)
+
+| Job | Case / step | State | Wall | Host mem (eff) | Node |
+|---:|---|---|---|---|---|
+| 33557742 | zebrafish DanioDecima optimize | COMPLETED | 43:07 | 0.99 GB (3.0% of 32G) | gpu-a-3 |
+| 33557471 | mouse Borzoi predict | COMPLETED | 0:41 | 1.52 GB (1.9% of 80G) | gpu-b-1 |
+| 33559695 | mouse Borzoi optimize | COMPLETED | 23:42 | 16.3 GB (20.4% of 80G) | gpu-h-7 (h200) |
+| 33560772 | mouse ISM-final predict | COMPLETED | 0:37 | 0.44 GB | gpu-b-5 |
+| 33557881 | human Borzoi ISM (v3) | COMPLETED | 1:02:05 | 20.5 GB (25.6% of 80G) | gpu-h-7 (h200) |
+| 33557479 / 33557614 | mouse / human Borzoi optimize (early) | FAILED | 34 s / 44 s | — | gpu-b-1 / gpu-i-1 (Blackwell) |
+| 33557692 / 33557813 | human Borzoi ISM v1 / v2 | FAILED | 39 s / 32 s | — | gpu-a-3 / gpu-f-2 (VRAM OOM) |
+| 33557621 | mouse Borzoi optimize | FAILED | 38:26 | — | gpu-g-2 (no stderr; late OOM?) |
+| 33560003_0..2 | comp-bio sae_seqlets | FAILED→retried | 6–9 s | — | gpu-f-1 |
+
+Host RAM is massively over-provisioned everywhere (≤ 26% of request); the real resource is **GPU VRAM**. Recommended sizing for reruns: zebrafish DanioDecima `--mem=8G` is plenty; mammalian Borzoi optimize/ISM needs a **large-VRAM GPU (h200 141 GB preferred; ≥ 80 GB risky at 524 kb)** with `--mem=32G` host, `--time` ≥ 1.5 h for human at 25 iters.
+
+### Bottom line
+
+All 8 fixes are validated end-to-end. The three original **P0** blockers — SLURM input-path mismatch, role-report schema drift blocking master-report assembly, and mouse `N`-placeholder sequences — are **resolved**. The human Borzoi **P1 OOM is mitigated but relocated** to the evolve-internal GPU forward pass and currently depends on landing on a 141 GB h200; a follow-up (batch-size cap / VRAM-aware chunking) is needed before it runs reliably on common GPUs. Two new environment issues (Blackwell `pro6000` incompatibility; VRAM sizing) are documented above. Sequence *quality* remains weak as expected for the bounded budget — the production-scale rerun (100 iters, multi-seed, warm starts) remains the separate next step if wet-lab-ready candidates are wanted.
