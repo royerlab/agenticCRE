@@ -36,6 +36,7 @@ def _install_fake_crested(monkeypatch, *, classes, preds=None, design_ret=None):
     fake_tl_design.in_silico_evolution = MagicMock(
         return_value=design_ret if design_ret is not None else ["ACGT"]
     )
+    fake_tl_design.EnhancerOptimizer = MagicMock(name="EnhancerOptimizer")
     fake_tl.design = fake_tl_design
 
     fake.tl = fake_tl
@@ -122,3 +123,47 @@ def test_design_resolves_target_index(monkeypatch):
     assert kwargs["target"] == 1
     assert kwargs["n_sequences"] == 2
     assert kwargs["n_mutations"] == 5
+
+
+def test_design_simple_gap_passes_optimizer_and_default_offidx(monkeypatch):
+    from agenticcre.oracles.crested import CREstedLoader
+
+    monkeypatch.setenv("CONDA_DEFAULT_ENV", "crested")
+    fake, _ = _install_fake_crested(monkeypatch, classes=["a", "b", "c"])
+    CREstedLoader().design("b", objective="simple_gap")
+    _, kw = fake.tl.design.in_silico_evolution.call_args
+    assert "enhancer_optimizer" in kw
+    assert kw["off_target_idx"] is None
+    fake.tl.design.EnhancerOptimizer.assert_called_once()
+
+
+def test_design_off_target_celltypes_resolved_to_indices(monkeypatch):
+    from agenticcre.oracles.crested import CREstedLoader
+
+    monkeypatch.setenv("CONDA_DEFAULT_ENV", "crested")
+    fake, _ = _install_fake_crested(monkeypatch, classes=["a", "b", "c"])
+    CREstedLoader().design("b", objective="log_gap", off_target_celltypes=["a", "c"])
+    _, kw = fake.tl.design.in_silico_evolution.call_args
+    assert kw["off_target_idx"] == [0, 2]
+
+
+def test_design_unknown_objective_raises(monkeypatch):
+    import pytest
+
+    from agenticcre.oracles.crested import CREstedLoader
+
+    monkeypatch.setenv("CONDA_DEFAULT_ENV", "crested")
+    _install_fake_crested(monkeypatch, classes=["a", "b", "c"])
+    with pytest.raises(ValueError):
+        CREstedLoader().design("b", objective="bogus")
+
+
+def test_design_target_objective_unchanged(monkeypatch):
+    from agenticcre.oracles.crested import CREstedLoader
+
+    monkeypatch.setenv("CONDA_DEFAULT_ENV", "crested")
+    fake, _ = _install_fake_crested(monkeypatch, classes=["a", "b", "c"])
+    CREstedLoader().design("b")  # default objective="target"
+    _, kw = fake.tl.design.in_silico_evolution.call_args
+    assert "enhancer_optimizer" not in kw
+    assert "off_target_idx" not in kw

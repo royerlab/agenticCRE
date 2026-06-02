@@ -159,29 +159,57 @@ class CREstedLoader:
         target_celltype: Union[str, int],
         n_sequences: int = 1,
         n_mutations: int = 10,
+        objective: str = "target",
+        off_target_celltypes: Optional[Sequence[Union[str, int]]] = None,
         **kwargs: Any,
     ) -> Any:
         """In-silico-evolution design for a target class.
 
-        Thin pass-through to ``crested.tl.design.in_silico_evolution`` (the
-        canonical entry point; ``crested.tl.enhancer_design_in_silico_evolution``
-        is the deprecated alias). Verified against crested 1.8.1: the real
-        signature is ``in_silico_evolution(n_mutations, target, model,
-        n_sequences=1, ...)``. Sequence length is the model's native window
-        (``self.seq_len``). Extra ``kwargs`` are forwarded to the optimizer's
-        ``get_best`` (e.g. ``return_intermediate``, ``acgt_distribution``).
+        Thin pass-through to crested.tl.design.in_silico_evolution (the canonical
+        entry point; crested.tl.enhancer_design_in_silico_evolution is the
+        deprecated alias). Verified against crested 1.8.1.
+
+        objective selects the per-round mutant-selection rule:
+
+        - "target" (default): CREsted's built-in optimizer (maximizes the target
+          logit only -- not specificity; preserves prior behavior).
+        - "simple_gap" / "log_gap": specificity objectives from
+          agenticcre.oracles.crested_objectives, plugged in via CREsted's
+          EnhancerOptimizer hook. off_target_celltypes (labels or indices)
+          restricts the off-target set; default is all other classes.
+
+        Sequence length is the model's native window (self.seq_len). Extra kwargs
+        are forwarded to in_silico_evolution / its get_best.
         """
         model = self.load()
         _import_crested(self.backend)
         from crested.tl.design import in_silico_evolution
 
         target = self.class_index(target_celltype)
+        extra = dict(kwargs)
+        if objective != "target":
+            from agenticcre.oracles.crested_objectives import OPTIMIZERS
+
+            if objective not in OPTIMIZERS:
+                raise ValueError(
+                    f"unknown objective {objective!r}; valid: "
+                    f"{['target'] + sorted(OPTIMIZERS)}"
+                )
+            from crested.tl.design import EnhancerOptimizer
+
+            off_idx = (
+                [self.class_index(c) for c in off_target_celltypes]
+                if off_target_celltypes is not None
+                else None
+            )
+            extra["enhancer_optimizer"] = EnhancerOptimizer(OPTIMIZERS[objective])
+            extra["off_target_idx"] = off_idx
         return in_silico_evolution(
             n_mutations=n_mutations,
             target=target,
             model=model,
             n_sequences=n_sequences,
-            **kwargs,
+            **extra,
         )
 
     def contribution_scores(
