@@ -29,6 +29,17 @@ predict Decima expression specificity (`docs/design/peak-seed-analysis.md`).
 - `crested_predict(sequence, celltypes=[...])` — accessibility vector (N, C).
 - `crested_design(target_celltype, n_sequences, n_mutations)` — in-silico evolution.
 
+## Specificity objectives (design)
+
+crested_design(objective=...) selects the in-silico-evolution mutant-selection rule:
+- "target" (default): maximize target accessibility only -- NON-SPECIFIC. A target-only
+  MHB design ranked 108/639 for its own class (top hits were broadly-open hpf4:YSL/EVL/DEL).
+- "simple_gap": mean(target) - mean(off).
+- "log_gap": log(mean(target)+eps) - log(mean(off)+eps).
+
+off defaults to all other classes; pass off_target_celltypes for a tighter set. Mirrors the
+Decima gap-objective family (max-target != specific).
+
 ## Caveats
 - Native window is ~2114 bp; synthetic design slots are short (~200 bp). Scoring a
   short element requires embedding it in a flanked 2114 bp window (Phase-2 helper).
