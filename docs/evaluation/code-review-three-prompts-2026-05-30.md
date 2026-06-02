@@ -396,3 +396,36 @@ Host RAM is massively over-provisioned everywhere (≤ 26% of request); the real
 ### Bottom line
 
 All 8 fixes are validated end-to-end. The three original **P0** blockers — SLURM input-path mismatch, role-report schema drift blocking master-report assembly, and mouse `N`-placeholder sequences — are **resolved**. The human Borzoi **P1 OOM is mitigated but relocated** to the evolve-internal GPU forward pass and currently depends on landing on a 141 GB h200; a follow-up (batch-size cap / VRAM-aware chunking) is needed before it runs reliably on common GPUs. Two new environment issues (Blackwell `pro6000` incompatibility; VRAM sizing) are documented above. Sequence *quality* remains weak as expected for the bounded budget — the production-scale rerun (100 iters, multi-seed, warm starts) remains the separate next step if wet-lab-ready candidates are wanted.
+
+---
+
+## Mitigations implemented — 2026-06-02
+
+Both new infra issues were fixed (TDD; 10 new unit tests; full fast suite **829 passed / 4 failed**, the 4 being only the pre-existing deprecated-CODA registry tests).
+
+### A — Blackwell GPU steering (configurable, no hardcoded nodes)
+
+- `src/agenticcre/sdk/slurm_executor.py::_build_sbatch_command` now emits `--constraint`/`--exclude` from `slurm_config` **or** env vars `AGENTICCRE_SLURM_CONSTRAINT` / `AGENTICCRE_SLURM_EXCLUDE` (both unset → no behavior change).
+- `src/agenticcre/agent.py` forwards `AGENTICCRE_SLURM_CONSTRAINT`, `AGENTICCRE_SLURM_EXCLUDE`, `AGENTICCRE_BORZOI_EVOLVE_BATCH` into the MCP subprocess (where SLURM submission happens).
+- Operator usage on this cluster: `export AGENTICCRE_SLURM_EXCLUDE=<pro6000 nodes>` (or a `--constraint` of compatible GPU features) to keep gReLU jobs off Blackwell sm_120 nodes until PyTorch is upgraded.
+- Tests: `tests/unit/test_slurm_executor_paths.py` (2), `tests/unit/test_motif_env_defaults.py` (1).
+
+### B — Borzoi 524 kb VRAM OOM (fixed on a 40 GB GPU, not just h200)
+
+`src/agenticcre/tools/grelu_tools.py`:
+- Cap `grelu.design.evolve` `batch_size` to `BORZOI_EVOLVE_BATCH_SIZE` (default 4, env `AGENTICCRE_BORZOI_EVOLVE_BATCH`) for insertion-site models — the evolve loop now fits a 40 GB GPU.
+- Re-predict the best-per-iteration sequences **one at a time** for insertion-site models (`predict_on_seqs` retains ~9 GiB of activation per 524 kb sequence; a batch of 4 needs ~37 GiB and OOMs at the attention `einsum`).
+- `_free_cuda()` (`gc.collect()` + `torch.cuda.empty_cache()`) between evolve and re-predict and between chunks.
+- `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` set at import (operator value respected).
+- Tests: `tests/unit/test_grelu_tools.py` (6 — evolve-cap, eval-cap, free-cuda called/safe, alloc-conf default/respect).
+
+**Real-hardware re-verify (4 rounds, same 40 GB a100 the original OOM'd on):**
+
+| Round | Change under test | Result on 40 GB a100 |
+|---|---|---|
+| v1 | evolve batch cap only | evolve **fit** (iters 0–3); OOM moved to post-evolve re-predict (eval batch 8) |
+| v2 | + eval cap 4 + `empty_cache` | same OOM — 36.87 GiB was *allocated/live*, not cached |
+| v3 | + `gc.collect()` | same OOM — not a collectable cycle; the 36.87 GiB is the re-predict's *own* batch-4 forward |
+| **v4** | **eval re-predict batch = 1** | ✅ **completed, no OOM** — real 524 kb de-novo sequence returned (`gpu-d-2`, 11:40) |
+
+Net: the human Borzoi 524 kb de-novo ISM now completes on a **40 GB** GPU (criterion #3 upgraded from "h200-only" to "fits a 40 GB GPU"). Trade-off: the per-iteration evolve is slower at batch 4 and the re-predict is serial, but reliability is the goal; both are env-tunable. (Re-verify harness: `logs/reverify_borzoi_oom/{run_reverify.py,reverify.sbatch}` — gitignored scratch.)

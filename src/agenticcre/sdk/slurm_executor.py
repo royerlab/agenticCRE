@@ -217,6 +217,21 @@ class SLURMToolExecutor:
         if "qos" in slurm_config:
             cmd.extend(["--qos", slurm_config["qos"]])
 
+        # GPU node targeting. Sourced from slurm_config or the environment so an
+        # operator can steer jobs off incompatible GPUs (e.g. Blackwell pro6000
+        # sm_120 nodes the gReLU PyTorch build cannot use) without code edits.
+        constraint = slurm_config.get("constraint") or os.environ.get(
+            "AGENTICCRE_SLURM_CONSTRAINT"
+        )
+        if constraint:
+            cmd.extend(["--constraint", constraint])
+
+        exclude = slurm_config.get("exclude") or os.environ.get(
+            "AGENTICCRE_SLURM_EXCLUDE"
+        )
+        if exclude:
+            cmd.extend(["--exclude", exclude])
+
         # Script with arguments
         cmd.append(str(self.runner_script))
         cmd.extend(["--tool", tool_name])

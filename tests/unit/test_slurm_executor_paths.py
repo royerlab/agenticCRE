@@ -66,3 +66,49 @@ def test_submit_job_keeps_sbatch_input_path_stable(tmp_path: Path, monkeypatch) 
     # submitted to sbatch.
     job_id_link = tmp_path / "agenticcre_grelu_optimize_12345678"
     assert input_path.parent != job_id_link
+
+
+def _submit_capturing_cmd(tmp_path: Path, monkeypatch) -> list[str]:
+    captured_cmd: list[str] = []
+
+    def fake_run(cmd: list[str], **_: Any) -> _Completed:
+        captured_cmd[:] = list(cmd)
+        return _Completed()
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    executor = SLURMToolExecutor(output_dir=tmp_path, runner_script=Path("runner.sh"))
+    executor._submit_job(
+        tool_name="grelu_optimize",
+        tool_input={"max_iterations": 1},
+        slurm_config={"partition": "gpu", "gpus": 1},
+    )
+    return captured_cmd
+
+
+def test_sbatch_includes_constraint_and_exclude_from_env(tmp_path: Path, monkeypatch) -> None:
+    """AGENTICCRE_SLURM_CONSTRAINT/EXCLUDE must propagate to sbatch.
+
+    Mitigation for the 2026-06-02 finding that SLURM scheduled gReLU jobs onto
+    Blackwell pro6000 (sm_120) GPUs incompatible with the env's PyTorch; the
+    operator must be able to exclude/constrain GPU nodes without code edits.
+    """
+    monkeypatch.setenv("AGENTICCRE_SLURM_CONSTRAINT", "a100|h100|h200")
+    monkeypatch.setenv("AGENTICCRE_SLURM_EXCLUDE", "gpu-i-1,gpu-i-2")
+
+    cmd = _submit_capturing_cmd(tmp_path, monkeypatch)
+
+    assert "--constraint" in cmd
+    assert cmd[cmd.index("--constraint") + 1] == "a100|h100|h200"
+    assert "--exclude" in cmd
+    assert cmd[cmd.index("--exclude") + 1] == "gpu-i-1,gpu-i-2"
+
+
+def test_sbatch_omits_constraint_and_exclude_when_unset(tmp_path: Path, monkeypatch) -> None:
+    """No --constraint/--exclude in the sbatch command unless explicitly set."""
+    monkeypatch.delenv("AGENTICCRE_SLURM_CONSTRAINT", raising=False)
+    monkeypatch.delenv("AGENTICCRE_SLURM_EXCLUDE", raising=False)
+
+    cmd = _submit_capturing_cmd(tmp_path, monkeypatch)
+
+    assert "--constraint" not in cmd
+    assert "--exclude" not in cmd

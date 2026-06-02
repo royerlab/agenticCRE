@@ -286,6 +286,123 @@ class TestOptimizeSequence:
         assert captured["return_seqs"] == "all"
         assert captured["return_preds"] is False
 
+    def test_borzoi_caps_evolve_batch_size(
+        self, mock_model, mock_evolve_df, tmp_path
+    ):
+        """Borzoi (524 kb, needs_insertion_site) must cap evolve batch_size.
+
+        Regression for the 2026-06-02 finding: evolve was called with the full
+        batch_size (default 64), so its per-iteration batched forward pass on
+        the 524 kb context allocated 32-64 GiB of VRAM and OOM-killed on all
+        but a 141 GB h200.  For insertion-site models the evolve batch must be
+        capped to a small value.
+        """
+        from agenticcre.tools.grelu_tools import GReLUTools
+        csv_path = str(tmp_path / "traj.csv")
+        captured = {}
+        def fake_evolve(**kwargs):
+            captured.update(kwargs)
+            return mock_evolve_df
+        with patch("grelu.resources.load_model", return_value=mock_model), \
+             patch("grelu.design.evolve", side_effect=fake_evolve):
+            tools = GReLUTools(model="borzoi", organism="human")
+            start = "A" * tools.config["seq_len"]
+            tools.optimize_sequence(
+                target_celltypes=["HepG2"],
+                off_target_celltypes=["K562"],
+                start_sequence=start,
+                max_iterations=2,
+                batch_size=64,
+                output_csv=csv_path,
+                verbose=False,
+            )
+        # Requested 64, but Borzoi must run a small evolve batch.
+        assert captured["batch_size"] < 64
+        assert captured["batch_size"] <= 4
+
+    def test_non_insertion_site_model_keeps_full_evolve_batch_size(
+        self, mock_model, mock_evolve_df, tmp_path
+    ):
+        """Non-Borzoi models (e.g. mpra-gosai, 200 bp) keep the requested batch."""
+        from agenticcre.tools.grelu_tools import GReLUTools
+        csv_path = str(tmp_path / "traj.csv")
+        captured = {}
+        def fake_evolve(**kwargs):
+            captured.update(kwargs)
+            return mock_evolve_df
+        with patch("grelu.resources.load_model", return_value=mock_model), \
+             patch("grelu.design.evolve", side_effect=fake_evolve):
+            tools = GReLUTools(model="mpra-gosai", organism="human")
+            tools.optimize_sequence(
+                target_celltypes=["HepG2"],
+                off_target_celltypes=["K562"],
+                start_sequence="A" * 200,
+                max_iterations=2,
+                batch_size=64,
+                output_csv=csv_path,
+                verbose=False,
+            )
+        assert captured["batch_size"] == 64
+
+    def test_borzoi_eval_repredict_uses_small_batch(
+        self, mock_model, mock_evolve_df, tmp_path
+    ):
+        """Post-evolve re-prediction must also chunk small for Borzoi.
+
+        The 2026-06-02 re-verify showed the evolve cap alone is insufficient:
+        the post-evolve re-prediction (eval batch 8) OOM'd on a 40 GB GPU with
+        the evolve cache still resident.  The eval chunk must be capped to the
+        Borzoi evolve batch size for insertion-site models.
+        """
+        from agenticcre.tools.grelu_tools import GReLUTools
+        captured = {}
+        orig = GReLUTools._predict_on_seqs_chunked
+        def spy(self, seqs, batch_size=8):
+            captured["batch_size"] = batch_size
+            return orig(self, seqs, batch_size=batch_size)
+        with patch("grelu.resources.load_model", return_value=mock_model), \
+             patch("grelu.design.evolve", side_effect=lambda **k: mock_evolve_df), \
+             patch.object(GReLUTools, "_predict_on_seqs_chunked", spy):
+            tools = GReLUTools(model="borzoi", organism="human")
+            tools.optimize_sequence(
+                target_celltypes=[0, 1],
+                off_target_celltypes=None,
+                start_sequence="A" * tools.config["seq_len"],
+                max_iterations=2,
+                batch_size=64,
+                output_csv=str(tmp_path / "t.csv"),
+                verbose=False,
+            )
+        assert captured["batch_size"] <= 4
+
+    def test_borzoi_frees_cuda_cache_before_repredict(
+        self, mock_model, mock_evolve_df, tmp_path
+    ):
+        """Evolve's cached VRAM must be released before the re-prediction."""
+        from agenticcre.tools.grelu_tools import GReLUTools
+        calls = []
+        with patch("grelu.resources.load_model", return_value=mock_model), \
+             patch("grelu.design.evolve", side_effect=lambda **k: mock_evolve_df), \
+             patch.object(GReLUTools, "_free_cuda", autospec=True,
+                          side_effect=lambda self: calls.append(1)):
+            tools = GReLUTools(model="borzoi", organism="human")
+            tools.optimize_sequence(
+                target_celltypes=[0, 1],
+                off_target_celltypes=None,
+                start_sequence="A" * tools.config["seq_len"],
+                max_iterations=2,
+                output_csv=str(tmp_path / "t.csv"),
+                verbose=False,
+            )
+        assert calls, "optimize_sequence must free CUDA cache between evolve and re-predict"
+
+    def test_free_cuda_is_safe_without_gpu(self, mock_model):
+        """_free_cuda must be a no-op (not raise) when CUDA is unavailable."""
+        from agenticcre.tools.grelu_tools import GReLUTools
+        with patch("grelu.resources.load_model", return_value=mock_model):
+            tools = GReLUTools(model="mpra-gosai", organism="human")
+        tools._free_cuda()  # must not raise
+
     def test_objective_log_gap_uses_subtract(
         self, mock_model, mock_evolve_df, tmp_path
     ):
@@ -396,3 +513,19 @@ class TestToolSchemas:
         from agenticcre.sdk.tools.grelu_tools import GRELU_TOOL_SCHEMAS
         names = {s["name"] for s in GRELU_TOOL_SCHEMAS}
         assert names == {"grelu_predict", "grelu_list_celltypes", "grelu_optimize"}
+
+
+class TestCudaAllocConf:
+    """PYTORCH_CUDA_ALLOC_CONF default reduces VRAM fragmentation for Borzoi."""
+
+    def test_ensure_cuda_alloc_conf_sets_default_when_absent(self, monkeypatch):
+        from agenticcre.tools.grelu_tools import _ensure_cuda_alloc_conf
+        monkeypatch.delenv("PYTORCH_CUDA_ALLOC_CONF", raising=False)
+        _ensure_cuda_alloc_conf()
+        assert "expandable_segments" in os.environ["PYTORCH_CUDA_ALLOC_CONF"]
+
+    def test_ensure_cuda_alloc_conf_respects_existing(self, monkeypatch):
+        from agenticcre.tools.grelu_tools import _ensure_cuda_alloc_conf
+        monkeypatch.setenv("PYTORCH_CUDA_ALLOC_CONF", "max_split_size_mb:128")
+        _ensure_cuda_alloc_conf()
+        assert os.environ["PYTORCH_CUDA_ALLOC_CONF"] == "max_split_size_mb:128"
