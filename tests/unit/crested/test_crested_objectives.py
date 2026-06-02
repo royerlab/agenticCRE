@@ -61,3 +61,24 @@ def test_empty_off_raises():
 
 def test_optimizers_registry():
     assert set(OPTIMIZERS) == {"simple_gap", "log_gap"}
+
+
+def test_explicit_off_always_excludes_target():
+    # Spec section 3: the target column(s) are ALWAYS dropped from the off set,
+    # even when an explicit off_target_idx is given (no double-counting).
+    from agenticcre.oracles.crested_objectives import _resolve_indices
+
+    tgt, off = _resolve_indices(4, 0, [0, 1, 2])
+    assert tgt == [0]
+    assert off == [1, 2]  # target 0 removed from the explicit off list
+
+    tgt2, off2 = _resolve_indices(4, [0, 1], [0, 1, 2, 3])
+    assert tgt2 == [0, 1]
+    assert off2 == [2, 3]
+
+
+def test_explicit_off_equal_to_target_raises():
+    from agenticcre.oracles.crested_objectives import _resolve_indices
+
+    with pytest.raises(ValueError):
+        _resolve_indices(4, 0, [0])  # only the target -> empty off after exclusion

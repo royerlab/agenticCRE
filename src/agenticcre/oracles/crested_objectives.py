@@ -27,11 +27,14 @@ def _resolve_indices(n_classes, target, off_target_idx):
         tgt = [int(target)]
     else:
         tgt = [int(t) for t in np.asarray(target).ravel().tolist()]
+    tgt_set = set(tgt)
     if off_target_idx is None:
-        tgt_set = set(tgt)
         off = [j for j in range(n_classes) if j not in tgt_set]
     else:
-        off = [int(o) for o in off_target_idx]
+        # The target column(s) are ALWAYS excluded from the off-target set,
+        # even when an explicit off list is supplied, so the gap never counts a
+        # target class on both sides (design spec section 3).
+        off = [int(o) for o in off_target_idx if int(o) not in tgt_set]
     if not off:
         raise ValueError("off-target set is empty; cannot compute a specificity gap")
     return tgt, off
