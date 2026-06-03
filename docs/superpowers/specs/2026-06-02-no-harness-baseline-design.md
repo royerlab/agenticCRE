@@ -2,7 +2,7 @@
 
 - **Date:** 2026-06-02
 - **Branch / worktree:** `no-harness-baseline` @ `agenticCRE-no-harness-baseline`
-- **Status:** Draft for review
+- **Status:** Revised per 2026-06-02 review (GPT-5.5 pro); pending user sign-off
 - **Author:** AgenticCRE session "no-harness-test"
 
 ---
@@ -106,6 +106,7 @@ behavior):
 | `base_url` | `str \| None` | `None` | When set, injected as `ANTHROPIC_BASE_URL` (proxy endpoint). |
 | `auth_token` | `str \| None` | `None` | When set, injected as `ANTHROPIC_AUTH_TOKEN`. |
 | `small_fast_model` | `str \| None` | `None` | When set, injected as `ANTHROPIC_SMALL_FAST_MODEL` (needed so the CLI's background small-model calls resolve on the proxy). |
+| `role_agent_model` | `str \| None` | `None` | When set, overrides the hardcoded `model="opus"` on **every** role agent (harness-on arm). Fixes the cross-provider confound below; in v1 only Claude harness-on is exercised, so this stays `None` for Claude and the runner forbids harness-on×non-Claude until it is wired + smoke-tested. |
 
 `_build_options()` branch logic:
 
@@ -117,11 +118,30 @@ if self.use_harness:
         clarify_at_start=self.clarify_at_start,
     )
     role_agents = get_all_agents(self.organism)
-    allowed_tools = [HARNESS_TOOLS...]            # includes "Task"
+    if self.role_agent_model:                      # cross-provider: retarget sub-agents
+        for ad in role_agents.values():
+            ad.model = self.role_agent_model
+    allowed_tools = HARNESS_TOOLS                  # includes "Task" + mcp__synthesis__*
 else:
     orchestrator_prompt = get_baseline_prompt_for_sdk(self.organism)
     role_agents = {}                               # no sub-agents
-    allowed_tools = [BASELINE_TOOLS...]            # NO "Task"
+    allowed_tools = BASELINE_TOOLS                 # NO "Task", NO synthesis, NO AskUserQuestion
+```
+
+where the two explicit lists are:
+
+```python
+HARNESS_TOOLS = [
+    "Task", "AskUserQuestion", "Read",
+    "mcp__prediction__*", "mcp__optimization__*", "mcp__analysis__*",
+    "mcp__discovery__*", "mcp__synthesis__*", "mcp__mammalian__*",
+]   # == today's list, unchanged
+
+BASELINE_TOOLS = [
+    "Read",
+    "mcp__prediction__*", "mcp__optimization__*", "mcp__analysis__*",
+    "mcp__discovery__*", "mcp__mammalian__*",
+]   # core scientific tools only — no Task, no synthesis (report/verify/record_step), no AskUserQuestion
 ```
 
 - `${SESSION_DIR}` interpolation still runs on `orchestrator_prompt` in both
@@ -142,11 +162,29 @@ else:
 - `model=self.model` is passed through unchanged; for proxy runs the caller sets
   `model="openai/gpt-5"` etc.
 
-**`allowed_tools` for the baseline arm:** keep `Read` + all `mcp__*__*` globs;
-**drop `Task`** (no sub-agents to dispatch to). `AskUserQuestion` is *retained
-in the allow-list* but the fair-minimal prompt does not mandate it; in
-`query()` one-shot mode it returns empty anyway, so it is effectively inert
-during batch runs.
+**`allowed_tools` for the baseline arm:** keep `Read` + the four core scientific
+MCP globs (`prediction`, `optimization`, `analysis`, `discovery`) + `mammalian`.
+**Drop three** things that would leak harness/orchestration into the "baseline":
+- **`Task`** — no sub-agents to dispatch to.
+- **`mcp__synthesis__*`** — that server exposes `report_subagent`,
+  `verification_subagent`, and `record_step` (`synthesis_server.py:317/524/646`),
+  which are scaffold/reporting tools, not core science. Keeping them would make
+  the "no-harness" arm able to invoke harness machinery.
+- **`AskUserQuestion`** — not inert: in one-shot `query()` mode the model can
+  still *call* it, burning a turn and getting an empty answer. Removing it (plus
+  the prompt sentence in §5.2) keeps the baseline non-interactive and clean.
+
+**Cross-provider harness-on handling (the model-routing confound).** The three
+role agents hardcode `model="opus"` (`sdk_agents.py:346/571/849`). With
+`base_url`→proxy and `model="openai/gpt-5"`, the orchestrator runs on GPT-5 but
+the sub-agents would request `opus`, which the proxy does not serve — silently
+breaking the `harness-on × non-Claude` cells. Resolution:
+- **v1:** the runner **forbids and logs** (never silently drops) any
+  `harness-on × non-Claude` condition. Claude harness-on is the only validated
+  harness-on arm.
+- **Forward path:** `role_agent_model` retargets every role agent to the
+  condition's model; enabling a non-Claude harness-on condition requires setting
+  it *and* passing the per-provider smoke gate (§9).
 
 ### 5.2 Fair-minimal baseline prompt (`src/agenticcre/sdk_agents.py`)
 
@@ -154,18 +192,26 @@ New function `get_baseline_prompt_for_sdk(organism: str) -> str`, colocated with
 `get_orchestrator_prompt_for_sdk` for discoverability. It contains **only**:
 - one sentence on the task (design a cis-regulatory DNA sequence for the target
   cell type / organism),
-- a one-line statement of the organism context (reuse `ORGANISM_CONTEXT[...]
-  ["context"]` so domain *priming* is matched to the harness arm),
+- the **same `ORGANISM_CONTEXT[organism]["context"]` block the harness arm uses**
+  (the organism facts: genome, prediction model, timepoints, example cell types).
+  This is *basic organism priming*, deliberately matched across both arms so the
+  gap is not a trivial "the baseline didn't even know the organism" artifact. It
+  is **not** the curated design priors — see the exclusion of
+  `REGULATORY_DESIGN_KNOWLEDGE` below and the claim framing in §6.
 - a note that prediction / optimization / analysis / discovery MCP tools are
   available and the model should use them as it sees fit,
+- **one operational sentence:** *"This is a non-interactive benchmark run; do not
+  ask clarifying questions — make reasonable assumptions and state them
+  explicitly."* (Pairs with dropping `AskUserQuestion` from the allow-list.)
 - an instruction to output the designed sequence(s) and a short rationale.
 
 It deliberately **excludes**: `CLARIFICATION_AT_START`, `AMBIGUITY_TRIGGERS`,
 `DESIGN_PLAN_CONFIRMATION`, sub-agent/`Task` delegation guidance,
 `MASTER_REPORT_ASSEMBLY`, `TIERED_REASONING_REQUIREMENTS`, `REASONING_PATTERNS`,
 `OUTPUT_QUALITY_REQUIREMENTS`, `DEVIATION_GUARDRAILS`,
-`ERROR_RECOVERY_PHILOSOPHY`, `TRANSPARENCY_REQUIREMENTS`,
-`REGULATORY_DESIGN_KNOWLEDGE`. (See §6 for why fair-minimal and not bare.)
+`ERROR_RECOVERY_PHILOSOPHY`, `TRANSPARENCY_REQUIREMENTS`, and — per the §6
+claim decision — `REGULATORY_DESIGN_KNOWLEDGE` (the curated design priors:
+objective-function rationale, 200 bp / 524 kb conventions, seed strategy).
 
 Because the baseline prompt omits the gate blocks entirely, `confirm_design_plan`
 / `clarify_at_start` are **no-ops in harness-off mode** — documented in the
@@ -177,28 +223,55 @@ A standalone script (not a core CLI subcommand — keeps paper-eval tooling out 
 the shipped CLI surface, per the "would this go in Methods?" principle). Owns:
 
 - A `Condition` dataclass: `{id, use_harness, model, base_url, auth_token,
-  small_fast_model, label}`.
+  small_fast_model, role_agent_model, label}`.
 - A small **model registry** mapping friendly names → provider config, e.g.
-  `claude-opus-4-8` → native (no base_url); `gpt-5` →
-  `(model="openai/gpt-5", base_url=PROXY, auth_token="sk-anything",
-  small_fast_model="openai/gpt-4o-mini")`.
-- A loop building the cartesian product `{harness on, off} × {selected models}`.
-- For each condition: instantiate `AgenticCREAgent(use_harness=..., model=...,
-  base_url=..., …, confirm_design_plan=False, clarify_at_start=False,
-  log_dir=<out>/<condition_id>)` and run the one-shot `query()` path
-  (`AgenticCREAgent.design(...)` / the existing classmethod entry).
+  `claude-opus-4-8` → native (no `base_url`); `gpt-5` →
+  `(model="openai/gpt-5", base_url=<from --proxy-url or $ANTHROPIC_BASE_URL>,
+  small_fast_model="openai/gpt-4o-mini")`. **Secrets are never hardcoded** in the
+  registry: `base_url` and `auth_token` come from `--proxy-url` / `--proxy-token`
+  CLI args or `$ANTHROPIC_BASE_URL` / `$ANTHROPIC_AUTH_TOKEN`.
+- A loop building the cartesian product `{harness on, off} × {selected models}`,
+  **minus** any `harness-on × non-Claude` cell (forbidden in v1; the runner
+  `log()`s each skipped cell with the reason — no silent drops, per §5.1).
+- For each condition: instantiate an `AgenticCREAgent(use_harness=..., model=...,
+  base_url=..., role_agent_model=..., confirm_design_plan=False,
+  clarify_at_start=False, verbose=False, log_dir=<out>/<condition_id>)` **and
+  drive it via the instance one-shot path** (not the `run()` staticmethod alone),
+  so the runner can read both the `DesignResult` *and* the assembled final text
+  (see §5.4). `run()` is also extended with the new params for parity.
 - Artifacts per condition under `<out>/<condition_id>/`: the session log dir,
   `final_text.txt`, `design_result.json` (serialized `DesignResult`), and a
-  `run_meta.json` (condition fields, wall-time, exit status, token/usage if the
-  SDK `ResultMessage` exposes it, stderr tail on failure).
+  `run_meta.json` — **redacted condition metadata only**: `auth_token` is never
+  written; record `auth_token_present: true|false`. Plus wall-time, exit status,
+  token/usage if the SDK `ResultMessage` exposes it, and the stderr tail on
+  failure.
 - A top-level `manifest.json` / `manifest.csv` indexing every condition →
   artifact paths + status, so a later (separate) scoring step has a clean
   comparable table.
 
 CLI surface (argparse): `--task <prompt-or-file>`, `--organism`, `--models
 claude-opus-4-8,gpt-5,...`, `--harness on,off`, `--out <dir>`,
-`--max-turns`, `--dry-run` (mock mode for plumbing tests), `--repeats N`
-(optional, for later N-of-5 consistency).
+`--proxy-url`, `--proxy-token` (defaulting to the `ANTHROPIC_BASE_URL` /
+`ANTHROPIC_AUTH_TOKEN` env vars), `--max-turns`, `--dry-run` (mock mode for
+plumbing tests), `--repeats N` (optional, for later N-of-5 consistency).
+
+### 5.4 Supporting `agent.py` changes (surfaced by review)
+
+- **Always attach `stderr`.** Change `_build_options()` from
+  `stderr=self._handle_stderr if self.verbose else None` to
+  `stderr=self._handle_stderr` unconditionally. `_handle_stderr` already gates
+  *printing* on `self.verbose` (`agent.py:228–233`), so non-verbose batch runs
+  still capture stderr lines for the `run_meta.json` failure tail without adding
+  console noise.
+- **Public final-text accessor.** `_final_text` is private and the `run()`
+  staticmethod returns only a `DesignResult`. Add a read-only `final_text`
+  property on `AgenticCREAgent` so the runner (driving the instance) can persist
+  `final_text.txt` for both arms — including harness-off runs, where no master
+  report exists.
+- **`run()` param parity.** Thread `use_harness`, `base_url`, `auth_token`,
+  `small_fast_model`, `role_agent_model` through the `run()` staticmethod
+  (`agent.py:390`) as well as `__init__`, so the simple entry point stays usable
+  for one-off baseline runs.
 
 ## 6. Key Decisions (resolved during brainstorming)
 
@@ -208,10 +281,17 @@ claude-opus-4-8,gpt-5,...`, `--harness on,off`, `--out <dir>`,
 2. **Deliverable boundary:** capability **+** matrix runner. **No** scoring.
 3. **Model matrix:** Claude Opus 4.8 native now; GPT-5.x / Gemini / Qwen via the
    `sam.clusternet:8000` proxy, enabled later behind a per-provider smoke test.
-4. **Baseline prompt flavor:** **fair-minimal** (matched domain priming, zero
-   orchestration) — supports the cleanest "the scaffolding adds X" claim and
-   avoids conflating domain priming with orchestration the way a "bare" prompt
-   would.
+4. **Baseline prompt flavor:** **fair-minimal**, not "bare" — the baseline gets
+   `ORGANISM_CONTEXT` (basic organism facts, matched to the harness arm) so the
+   gap is never a trivial "didn't know the organism" artifact.
+5. **Gap attribution (full-harness claim):** the baseline gets organism context
+   + core tools but **no `REGULATORY_DESIGN_KNOWLEDGE`** (curated design priors)
+   and **no orchestration**. The measured gap is therefore *"the full AgenticCRE
+   harness — multi-agent orchestration **and** curated priors — beats a generic
+   agent with the same tools."* This is the leanest, two-arm design. A future
+   third arm (priors-matched, orchestration-stripped) would be needed only if the
+   paper later wants to attribute value to *orchestration alone*; the baseline
+   prompt builder is structured so that arm can be added without rework.
 
 ## 7. Data Flow
 
@@ -224,7 +304,7 @@ run_matrix.py
          └─ _build_options()  ── harness branch ──▶ ClaudeAgentOptions
               ├─ system_prompt = orchestrator | baseline
               ├─ agents        = role_agents | {}
-              ├─ allowed_tools = with "Task" | without "Task"
+              ├─ allowed_tools = HARNESS_TOOLS | BASELINE_TOOLS (no Task/synthesis/AskUserQuestion)
               └─ env           = {CLAUDECODE, SESSION_DIR, [ANTHROPIC_BASE_URL,
                                   ANTHROPIC_AUTH_TOKEN, ANTHROPIC_SMALL_FAST_MODEL]}
          └─ query(prompt=task, options) ─▶ messages ─▶ DesignResult
@@ -252,16 +332,29 @@ run_matrix.py
 ## 9. Testing
 
 **Unit (TEST_MODE=fast, no GPU/network):**
-- `_build_options(use_harness=False)` → `agents == {}`, `"Task" not in
-  allowed_tools`, `system_prompt == get_baseline_prompt_for_sdk(organism)`.
+- `_build_options(use_harness=False)` → `agents == {}`; `allowed_tools ==
+  BASELINE_TOOLS` — i.e. `"Task"`, `"AskUserQuestion"`, and `"mcp__synthesis__*"`
+  are **all absent**, while `Read` + the four core globs + `mcp__mammalian__*`
+  are present; `system_prompt == get_baseline_prompt_for_sdk(organism)`.
 - `_build_options(use_harness=True)` → unchanged from today (regression guard:
-  `"Task" in allowed_tools`, `agents` has 3 role agents).
-- `get_baseline_prompt_for_sdk()` asserts **absence** of each harness block
-  marker string (CLARIFICATION_AT_START sentinel, "Available Sub-Agents",
-  MASTER_REPORT_ASSEMBLY sentinel, …) and **presence** of organism context.
+  `"Task"` and `"mcp__synthesis__*"` present, `agents` has 3 role agents).
+- `get_baseline_prompt_for_sdk()` asserts **presence** of the organism-context
+  block and the non-interactive sentence; **absence** of each harness marker
+  string (CLARIFICATION_AT_START sentinel, "Available Sub-Agents",
+  MASTER_REPORT_ASSEMBLY sentinel, **and a REGULATORY_DESIGN_KNOWLEDGE sentinel**
+  e.g. "log_gap").
+- **Role-agent retarget:** `_build_options(use_harness=True,
+  role_agent_model="openai/gpt-5")` → every agent in `options.agents` has
+  `model == "openai/gpt-5"`. With `role_agent_model=None` (default) the models
+  stay `"opus"` (regression guard).
+- **Runner guard:** building the matrix with a non-Claude model + `harness=on`
+  yields **no** such condition and emits a logged skip line (assert the skip is
+  recorded, not silently dropped).
 - Provider env: `_build_options()` with `base_url`/`auth_token`/
   `small_fast_model` set → those keys present in `options.env`; absent when
-  unset.
+  unset. `stderr` is attached on `options` regardless of `verbose`.
+- **`run_meta.json` redaction:** serializer never emits an `auth_token` value;
+  it emits `auth_token_present: bool`.
 - Runner `--dry-run` builds the expected condition list and writes a manifest
   (mock agent).
 
@@ -269,17 +362,21 @@ run_matrix.py
 - Claude harness-**off** run completes end-to-end and invokes ≥1 MCP tool
   (proves base-LLM-with-tools path works).
 - Claude harness-**on** run still completes (regression).
-- *Gate for enabling each non-Claude provider:* one `gpt-5` (then `gemini`, then
-  `qwen`) harness-off run completes and successfully invokes ≥1 MCP tool through
-  the proxy — verifies tool-call translation fidelity before any provider's runs
-  are trusted.
+- *Gate for enabling each non-Claude provider* (`gpt-5`, then `gemini`, then a
+  `qwen`/`ollama` model), **harness-off**, with a **fixed low-risk task**: a
+  prompt that should drive (a) one celltype list/filter discovery call (e.g.
+  `mammalian_list_celltypes` / an atlas-search tool) **and** (b) one simple
+  prediction or analysis call. Pass = both tool calls round-trip through the
+  proxy with well-formed args and results. This verifies tool-call *translation
+  fidelity* — not just "≥1 tool" — before any of that provider's runs are
+  trusted.
 
 ## 10. File-Change Summary
 
 | File | Change |
 |------|--------|
-| `src/agenticcre/agent.py` | `__init__` gains `use_harness`, `base_url`, `auth_token`, `small_fast_model`; `_build_options()` branch + env injection. |
-| `src/agenticcre/sdk_agents.py` | New `get_baseline_prompt_for_sdk(organism)`. |
+| `src/agenticcre/agent.py` | `__init__` + `run()` gain `use_harness`, `base_url`, `auth_token`, `small_fast_model`, `role_agent_model`; `_build_options()` harness branch (explicit `HARNESS_TOOLS`/`BASELINE_TOOLS`, role-agent retarget) + env injection; `stderr` attached unconditionally; new read-only `final_text` property. |
+| `src/agenticcre/sdk_agents.py` | New `get_baseline_prompt_for_sdk(organism)` (organism context + non-interactive sentence; excludes curated priors). |
 | `scripts/no-harness-benchmark/run_matrix.py` | New matrix runner + `Condition` dataclass + model registry. |
 | `scripts/no-harness-benchmark/README.md` | How to run, proxy env, model names. |
 | `tests/unit/test_no_harness_toggle.py` | Unit tests in §9. |
@@ -294,12 +391,20 @@ run_matrix.py
 - **Token/cost capture:** depends on whether the SDK `ResultMessage` exposes
   usage when routed through the proxy; runner records it if present, omits
   otherwise (not a blocker).
-- **Flag naming:** `use_harness` chosen over `baseline`/`vanilla` for clarity at
-  call sites (`use_harness=False` reads unambiguously). Open to change during
-  plan review.
+- **Flag naming:** `use_harness` — **resolved, kept** (reads unambiguously at
+  call sites; confirmed in the 2026-06-02 review).
 - **"pro"/reasoning models** (e.g. an `o3`/`gpt-5-pro`-class endpoint) may have
   different tool-calling behavior through the proxy; treat as a separate enable
   step if needed.
+
+> **Revision note (2026-06-02):** this spec incorporates an external review
+> (GPT-5.5 pro). All claims were re-verified against `main` @ `60d19a9`. Changes:
+> baseline tool allow-list tightened (drop `Task`, `mcp__synthesis__*`,
+> `AskUserQuestion`); cross-provider harness-on confound documented + guarded
+> (`role_agent_model` override; v1 forbids harness-on×non-Claude); auth-token
+> redaction in artifacts; unconditional `stderr` capture; `run()` param parity +
+> public `final_text`; concrete provider smoke test; gap-attribution decision
+> recorded (§6.5, full-harness claim).
 
 ## 12. Isolation
 
