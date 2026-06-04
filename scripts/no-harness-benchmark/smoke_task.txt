@@ -1,0 +1,5 @@
+You are doing a tool-plumbing check. Do exactly two things and report the raw results:
+1. List the available zebrafish cell types and confirm "myotome" at 16hpf is present (use a discovery / list tool).
+2. Predict the activity of this exact 200 bp candidate sequence in myotome at 16hpf (use a prediction tool):
+GGTACCATGCAAGCTTGGCTCCAGTGAATTCGAGCTCGGTACCCGGGGATCCTCTAGAGTCGACCTGCAGGCATGCAAGCTTGGCACTGGCCGTCGTTTTACAACGTCGTGACTGGGAAAACCCTGGCGTTACCCAACTTAATCGCCTTGCAGCACATCCCCCTTTCGCCAGCTGGCGTAATAGCGAAGAGGCCCGCACC
+Make reasonable assumptions and state them. Do not ask clarifying questions.
