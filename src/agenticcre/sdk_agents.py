@@ -1095,6 +1095,53 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
 # Orchestrator prompt
 # ---------------------------------------------------------------------------
 
+def get_baseline_prompt_for_sdk(organism: str = "zebrafish") -> str:
+    """Fair-minimal system prompt for the no-harness baseline arm.
+
+    Gives the model the design task, matched organism *facts*, and a note
+    that MCP tools are available — but NONE of the harness scaffolding:
+    no sub-agents, no clarification/confirmation gates, no objective
+    tables, no curated design priors (``REGULATORY_DESIGN_KNOWLEDGE``),
+    no master-report logic.
+
+    The organism facts are composed from the structured ``ORGANISM_CONTEXT``
+    fields (name / genome / model / timepoints / example cell types) rather
+    than the free-form ``["context"]`` prose block: for human and mouse that
+    prose embeds the Census clarification gate (``AskUserQuestion`` mandate,
+    ``ToolSearch``, "Apply this gate"), which would leak orchestration into the
+    "no-harness" baseline *and* contradict the "do not ask clarifying
+    questions" instruction below. The structured fields are pure facts and
+    uniform across organisms.
+
+    See docs/superpowers/specs/2026-06-02-no-harness-baseline-design.md
+    (gap-attribution decision §6.5: full-harness claim).
+    """
+    org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
+    facts = (
+        "## Organism context\n"
+        f"- Organism: {org_info.get('name', organism)}\n"
+        f"- Genome assembly: {org_info.get('genome', 'n/a')}\n"
+        f"- Activity-prediction model: {org_info.get('model', 'n/a')}\n"
+        f"- Timepoints: {', '.join(org_info.get('timepoints') or ['n/a'])}\n"
+        f"- Example cell types: {', '.join(org_info.get('cell_types_example') or ['n/a'])}"
+    )
+    return f"""You are designing a cis-regulatory DNA sequence (an enhancer or \
+promoter) for the target cell type described in the user's request.
+
+{facts}
+
+You have access to MCP tools for activity prediction, sequence optimization, \
+motif/sequence analysis, and cell-type / genomic-region discovery. Use them as \
+you see fit to complete the task.
+
+This is a non-interactive benchmark run; do not ask clarifying questions — make \
+reasonable assumptions and state them explicitly.
+
+When finished, output the designed DNA sequence(s) and a brief rationale for \
+your design choices.
+"""
+
+
 def get_orchestrator_prompt_for_sdk(
     organism: str = "zebrafish",
     confirm_design_plan: bool = True,

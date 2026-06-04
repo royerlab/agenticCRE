@@ -192,10 +192,18 @@ New function `get_baseline_prompt_for_sdk(organism: str) -> str`, colocated with
 `get_orchestrator_prompt_for_sdk` for discoverability. It contains **only**:
 - one sentence on the task (design a cis-regulatory DNA sequence for the target
   cell type / organism),
-- the **same `ORGANISM_CONTEXT[organism]["context"]` block the harness arm uses**
-  (the organism facts: genome, prediction model, timepoints, example cell types).
-  This is *basic organism priming*, deliberately matched across both arms so the
-  gap is not a trivial "the baseline didn't even know the organism" artifact. It
+- **organism facts composed from the structured `ORGANISM_CONTEXT[organism]`
+  fields** (`name`, `genome`, `model`, `timepoints`, `cell_types_example`) — **not**
+  the free-form `["context"]` prose block. This is *basic organism priming*,
+  deliberately matched across arms so the gap is not a trivial "the baseline
+  didn't even know the organism" artifact. **Why structured fields, not the prose
+  block** (found by the 2026-06-02 implementation review): for `human`/`mouse` the
+  `["context"]` prose embeds the **Census clarification gate** (`AskUserQuestion`
+  mandate, `ToolSearch`, "Apply this gate", `coverage_summary`/`stage_breakdown`) —
+  i.e. orchestration. Interpolating it whole made the human baseline 5430 chars
+  that *leaked the gate while also saying "do not ask clarifying questions"* (a
+  self-contradiction; zebrafish was clean at 1241). The structured fields are pure
+  facts and uniform across organisms, so the baseline is leak-free everywhere. It
   is **not** the curated design priors — see the exclusion of
   `REGULATORY_DESIGN_KNOWLEDGE` below and the claim framing in §6.
 - a note that prediction / optimization / analysis / discovery MCP tools are
