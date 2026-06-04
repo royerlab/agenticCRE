@@ -44,7 +44,11 @@ from claude_agent_sdk import (
     query,
 )
 
-from agenticcre.sdk_agents import get_all_agents, get_orchestrator_prompt_for_sdk
+from agenticcre.sdk_agents import (
+    get_all_agents,
+    get_baseline_prompt_for_sdk,
+    get_orchestrator_prompt_for_sdk,
+)
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
@@ -121,6 +125,31 @@ def _find_claude_cli() -> Optional[str]:
     return None  # Let SDK try its bundled version
 
 
+HARNESS_TOOLS = [
+    "Task",
+    "AskUserQuestion",
+    "Read",
+    "mcp__prediction__*",
+    "mcp__optimization__*",
+    "mcp__analysis__*",
+    "mcp__discovery__*",
+    "mcp__synthesis__*",
+    "mcp__mammalian__*",
+]
+
+# Baseline = core scientific tools only. No Task (no sub-agents), no
+# AskUserQuestion (non-interactive), no synthesis (report/verify/record_step
+# are harness scaffolding, not science). See spec §5.1.
+BASELINE_TOOLS = [
+    "Read",
+    "mcp__prediction__*",
+    "mcp__optimization__*",
+    "mcp__analysis__*",
+    "mcp__discovery__*",
+    "mcp__mammalian__*",
+]
+
+
 class AgenticCREAgent:
     """
     Main agent client for regulatory element design using Claude Agent SDK.
@@ -169,6 +198,11 @@ class AgenticCREAgent:
         cli_path: Optional[str] = None,
         confirm_design_plan: bool = True,
         clarify_at_start: bool = True,
+        use_harness: bool = True,
+        base_url: Optional[str] = None,
+        auth_token: Optional[str] = None,
+        small_fast_model: Optional[str] = None,
+        role_agent_model: Optional[str] = None,
     ):
         self.organism = organism
         self.model = model
@@ -178,6 +212,11 @@ class AgenticCREAgent:
         self.cli_path = cli_path
         self.confirm_design_plan = confirm_design_plan
         self.clarify_at_start = clarify_at_start
+        self.use_harness = use_harness
+        self.base_url = base_url
+        self.auth_token = auth_token
+        self.small_fast_model = small_fast_model
+        self.role_agent_model = role_agent_model
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -225,6 +264,11 @@ class AgenticCREAgent:
         else:
             self._hooks = ReasoningCaptureHooks(session_id=self._session_id)
 
+    @property
+    def final_text(self) -> str:
+        """Final assistant text captured during the run (read-only)."""
+        return self._final_text
+
     def _handle_stderr(self, line: str) -> None:
         """Capture CLI stderr for debugging."""
         self._stderr_lines.append(line)
@@ -259,17 +303,36 @@ class AgenticCREAgent:
         if session_dir is not None:
             env["SESSION_DIR"] = str(session_dir)
 
+        # Cross-provider routing: inject proxy env only when configured.
+        # Non-Claude conditions route through the sam.clusternet proxy via
+        # these vars; Claude-native runs leave them unset (no routing).
+        if self.base_url:
+            env["ANTHROPIC_BASE_URL"] = self.base_url
+        if self.auth_token:
+            env["ANTHROPIC_AUTH_TOKEN"] = self.auth_token
+        if self.small_fast_model:
+            env["ANTHROPIC_SMALL_FAST_MODEL"] = self.small_fast_model
+
         # Build the orchestrator prompt + role agent definitions, then
         # substitute ${SESSION_DIR} placeholders with the concrete path.
         # This is required because Write / Read tools take literal path
         # strings — they do NOT shell-expand env vars. Without this
         # interpolation, role agents fall back to writing to cwd.
-        orchestrator_prompt = get_orchestrator_prompt_for_sdk(
-            self.organism,
-            confirm_design_plan=self.confirm_design_plan,
-            clarify_at_start=self.clarify_at_start,
-        )
-        role_agents = get_all_agents(self.organism)
+        if self.use_harness:
+            orchestrator_prompt = get_orchestrator_prompt_for_sdk(
+                self.organism,
+                confirm_design_plan=self.confirm_design_plan,
+                clarify_at_start=self.clarify_at_start,
+            )
+            role_agents = get_all_agents(self.organism)
+            if self.role_agent_model:
+                for agent_def in role_agents.values():
+                    agent_def.model = self.role_agent_model
+            allowed_tools = list(HARNESS_TOOLS)
+        else:
+            orchestrator_prompt = get_baseline_prompt_for_sdk(self.organism)
+            role_agents = {}
+            allowed_tools = list(BASELINE_TOOLS)
         if session_dir is not None:
             session_dir_str = str(session_dir)
             orchestrator_prompt = orchestrator_prompt.replace(
@@ -297,24 +360,12 @@ class AgenticCREAgent:
             # AgentDefinitions.
             agents=role_agents,
             hooks=self._hooks.as_sdk_hooks(),
-            allowed_tools=[
-                # Built-in tools for orchestration
-                "Task",
-                "AskUserQuestion",
-                "Read",
-                # All MCP tools
-                "mcp__prediction__*",
-                "mcp__optimization__*",
-                "mcp__analysis__*",
-                "mcp__discovery__*",
-                "mcp__synthesis__*",  # M3 (2026-05-04)
-                "mcp__mammalian__*",  # human/mouse high-level wrappers
-            ],
+            allowed_tools=allowed_tools,
             max_turns=self.max_turns,
             permission_mode="bypassPermissions",
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),
-            stderr=self._handle_stderr if self.verbose else None,
+            stderr=self._handle_stderr,
         )
 
         return options
@@ -387,6 +438,27 @@ class AgenticCREAgent:
     # Batch mode (one-shot)
     # -----------------------------------------------------------------
 
+    async def run_once(self, goal: str) -> DesignResult:
+        """Instance one-shot run: drives query(), populates this instance,
+        and returns the DesignResult.
+
+        Unlike the run() staticmethod, this leaves the populated instance
+        available to the caller — the benchmark runner reads
+        ``self.final_text`` and ``self.get_design_result()`` afterwards.
+        """
+        options = self._build_options(goal)
+        async for msg in query(prompt=goal, options=options):
+            self._messages.append(msg)
+            self._process_message(msg)
+            if self.verbose and isinstance(msg, AssistantMessage):
+                for block in msg.content:
+                    if isinstance(block, TextBlock):
+                        print(block.text[:200])
+        result = self.get_design_result(user_goal=goal)
+        if isinstance(self._hooks, FileLoggingHooks):
+            self._hooks.end_session(result)
+        return result
+
     @staticmethod
     async def run(
         goal: str,
@@ -398,34 +470,13 @@ class AgenticCREAgent:
         cli_path: Optional[str] = None,
         confirm_design_plan: bool = True,
         clarify_at_start: bool = True,
+        use_harness: bool = True,
+        base_url: Optional[str] = None,
+        auth_token: Optional[str] = None,
+        small_fast_model: Optional[str] = None,
+        role_agent_model: Optional[str] = None,
     ) -> DesignResult:
-        """
-        Run a one-shot design workflow and return results.
-
-        This is the simplest way to use AgenticCREAgent. Creates a new
-        session, runs to completion, and returns the DesignResult.
-
-        Uses ClaudeSDKClient (bidirectional mode) instead of query() to
-        ensure hooks work correctly (hooks require bidirectional IPC).
-
-        Args:
-            goal: Design goal
-            organism: Target organism
-            model: Claude model ID
-            verbose: Print progress
-            log_dir: Logging directory (None to disable)
-            max_turns: Maximum turns
-            cli_path: Path to Claude CLI
-            confirm_design_plan: Set False to suppress the
-                DESIGN_PLAN_CONFIRMATION gate (use for one-shot
-                ``query()`` runs where ``AskUserQuestion`` returns empty).
-            clarify_at_start: Set False to suppress the D-6
-                CLARIFICATION_AT_START 4-question gate (same one-shot
-                rationale).
-
-        Returns:
-            DesignResult with designed sequence, scores, and reasoning trace
-        """
+        """Run a one-shot design workflow and return results. (See run_once.)"""
         agent = AgenticCREAgent(
             organism=organism,
             model=model,
@@ -435,31 +486,13 @@ class AgenticCREAgent:
             cli_path=cli_path,
             confirm_design_plan=confirm_design_plan,
             clarify_at_start=clarify_at_start,
+            use_harness=use_harness,
+            base_url=base_url,
+            auth_token=auth_token,
+            small_fast_model=small_fast_model,
+            role_agent_model=role_agent_model,
         )
-
-        options = agent._build_options(goal)
-
-        # Use query() (streaming one-shot) — terminates cleanly after ResultMessage.
-        # ClaudeSDKClient.receive_response() was observed to hang on compute nodes.
-        # Hooks via IPC were already failing ("Stream closed") so no regression.
-        async for msg in query(prompt=goal, options=options):
-            agent._messages.append(msg)
-            agent._process_message(msg)
-
-            if verbose and isinstance(msg, AssistantMessage):
-                for block in msg.content:
-                    if isinstance(block, TextBlock):
-                        print(block.text[:200])
-
-        # Finalize — pass the user's goal so MasterReport.user_goal is
-        # populated. clarifications=None falls back to documented
-        # defaults inside _assemble_master_report (one-shot query()
-        # cannot capture AskUserQuestion answers).
-        result = agent.get_design_result(user_goal=goal)
-        if isinstance(agent._hooks, FileLoggingHooks):
-            agent._hooks.end_session(result)
-
-        return result
+        return await agent.run_once(goal)
 
     # -----------------------------------------------------------------
     # Result assembly
