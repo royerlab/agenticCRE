@@ -16,22 +16,38 @@
 |------|----------------|
 | `src/agenticcre/sdk_agents.py` | **Add** `get_baseline_prompt_for_sdk(organism)` — the fair-minimal system prompt (organism context + non-interactive sentence; no orchestration, no curated priors). |
 | `src/agenticcre/agent.py` | **Add** `HARNESS_TOOLS`/`BASELINE_TOOLS` module constants; new `__init__`/`run()` params (`use_harness`, `base_url`, `auth_token`, `small_fast_model`, `role_agent_model`); `_build_options()` harness branch + env injection + unconditional `stderr`; read-only `final_text` property; refactor `run()` to delegate to a new instance method `run_once()`. |
-| `scripts/no-harness-benchmark/run_matrix.py` | Standalone matrix runner: `Condition` dataclass, `MODEL_REGISTRY`, `build_conditions()` (with harness-on×non-Claude skip), `redact_condition()`, per-condition run + artifact dump, `write_manifest()`. |
+| `scripts/no-harness-benchmark/run_matrix.py` | Standalone matrix runner: `Condition` dataclass, `MODEL_REGISTRY` (with `harness_on_supported`), `build_conditions()` (skips harness-on for any non-production-harness model; requires proxy for non-Claude), `scrub_proxy_env()` (prevents proxy leak into Claude-native runs), `redact_condition()`, per-condition run + artifact dump (incl. `run_meta.json` with stderr tail), `write_manifest()`. |
 | `scripts/no-harness-benchmark/README.md` | How to run, proxy env, model names, artifact layout. |
 | `tests/unit/test_sdk_agents.py` | **Append** `TestBaselinePrompt` (Track 1). |
 | `tests/unit/test_no_harness_toggle.py` | **New** — `_build_options()` harness-off/on, env injection, `role_agent_model` retarget, `final_text` property (Track 2). |
 | `tests/unit/test_no_harness_runner.py` | **New** — `build_conditions()` skip logic, `redact_condition()` (Track 3). |
 
+## Execution Preamble (run before EVERY command in this plan)
+
+Two environment facts make this mandatory, not optional:
+1. The shell resets cwd to the **main** worktree between calls — commands must `cd` into this worktree.
+2. The `gReLu` env's editable `agenticcre` install points at a **different** worktree (`agenticCRE-eval-run`). So `import agenticcre` loads the wrong code unless `PYTHONPATH` is shadowed with *this* worktree's `src/`. `source scripts/activate_grelu.sh` (run from this worktree, no arg) does exactly that.
+
+```bash
+cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-no-harness-baseline
+source scripts/activate_grelu.sh   # module load anaconda + conda activate gReLu + LD_LIBRARY_PATH + PYTHONPATH shadow (this worktree's src)
+# Sanity check — MUST print this worktree's path, else edits under test are NOT loaded:
+python -c "import agenticcre, os; print(os.path.dirname(agenticcre.__file__))"
+# expected: /hpc/.../agenticCRE-no-harness-baseline/src/agenticcre
+```
+
+Every `pytest` / `python` command in the tasks below assumes this preamble has already run **in the same shell**.
+
 ## Parallel Execution Map
 
-The work splits into **three file-disjoint tracks** that can be implemented concurrently (e.g. one subagent each, or a dynamic Workflow fanning out 3 ways), then a final integration/smoke phase:
+**Task 1 is a serial prerequisite** (Track 2's `agent.py` imports `get_baseline_prompt_for_sdk`, created in Task 1, and Task 2's tests exercise it — so Track 2 cannot pass without Task 1). After Task 1 lands, two tracks fan out concurrently, then a final integration/smoke phase:
 
-- **Track 1 — baseline prompt:** Task 1. Touches `sdk_agents.py` + `tests/unit/test_sdk_agents.py`.
-- **Track 2 — agent toggle + routing:** Tasks 2–6. Touches `agent.py` + `tests/unit/test_no_harness_toggle.py`. (These are sequential *within* the track — same file/method — but independent of Tracks 1 & 3.)
-- **Track 3 — matrix runner:** Tasks 7–8. Touches `scripts/no-harness-benchmark/*` + `tests/unit/test_no_harness_runner.py`. Unit-tested with a mock agent, so no compile-time dependency on Track 2.
-- **Integration phase — Task 9:** wire runner → real agent + GPU/proxy smoke tests. Depends on Tracks 1+2+3.
+- **Prerequisite — Task 1 (baseline prompt):** `sdk_agents.py` + `test_sdk_agents.py`. Must merge first.
+- **Track 2 — agent toggle + routing:** Tasks 2–6. `agent.py` + `test_no_harness_toggle.py`. Depends on Task 1; tasks are sequential *within* the track (same file/method).
+- **Track 3 — matrix runner:** Tasks 7–8. `scripts/no-harness-benchmark/*` + `test_no_harness_runner.py`. Genuinely independent (unit tests mock / lazily import the agent), so it can run in parallel with Tracks 1 **and** 2.
+- **Integration phase — Task 9:** wire runner → real agent + GPU/proxy smoke. Depends on Tasks 1+2+3.
 
-No two tracks edit the same file, so they merge without conflict. Track 2's tasks must run in order (each edits `agent.py`).
+Dispatch order for a dynamic Workflow: **Task 1 first (barrier)** → fan out {Track 2, Track 3} → Task 9. Files are otherwise disjoint, so Tracks 2 & 3 merge without conflict.
 
 ---
 
@@ -80,7 +96,7 @@ class TestBaselinePrompt:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `module load anaconda && conda activate gReLu && TEST_MODE=fast pytest tests/unit/test_sdk_agents.py::TestBaselinePrompt -q`
+Run (after the Execution Preamble): `TEST_MODE=fast pytest tests/unit/test_sdk_agents.py::TestBaselinePrompt -q`
 Expected: FAIL — `ImportError: cannot import name 'get_baseline_prompt_for_sdk'`.
 
 - [ ] **Step 3: Write minimal implementation**
@@ -154,7 +170,10 @@ from agenticcre.agent import AgenticCREAgent, HARNESS_TOOLS, BASELINE_TOOLS
 
 
 def _build(agent):
-    """Build options with MCP config + get_all_agents patched out (no I/O)."""
+    """Build options with only the MCP-config factory patched out (it would
+    otherwise construct stdio server configs). get_all_agents() runs for real —
+    it's pure AgentDefinition/string construction, no GPU/network — so harness-on
+    assertions see the actual 3 role agents."""
     with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}):
         return agent._build_options("Design an enhancer for myotome at 16hpf")
 
@@ -612,6 +631,7 @@ Create `tests/unit/test_no_harness_runner.py`:
 """Unit tests for the no-harness matrix runner (pure functions only)."""
 
 import importlib.util
+import sys
 from pathlib import Path
 
 _SCRIPT = (
@@ -620,49 +640,81 @@ _SCRIPT = (
 )
 _spec = importlib.util.spec_from_file_location("run_matrix", _SCRIPT)
 run_matrix = importlib.util.module_from_spec(_spec)
+# Register BEFORE exec so dataclass / `from __future__ import annotations`
+# resolution and any self-reference work reliably.
+sys.modules["run_matrix"] = run_matrix
 _spec.loader.exec_module(run_matrix)
+
+PROXY = "http://sam.clusternet:8000"
 
 
 class TestBuildConditions:
-    def test_skips_harness_on_non_claude_and_logs(self):
+    def test_harness_on_only_for_production_model(self):
+        # claude-opus-4-8 is the only harness_on_supported entry; gpt-5 (and any
+        # non-Opus model) is skipped for harness-on in v1.
         conditions, skips = run_matrix.build_conditions(
             models=["claude-opus-4-8", "gpt-5"],
             harness_modes=[True, False],
-            proxy_url="http://sam.clusternet:8000",
-            proxy_token="sk-anything",
+            proxy_url=PROXY, proxy_token="sk-anything",
         )
         labels = {(c.model_name, c.use_harness) for c in conditions}
-        # claude: both arms; gpt-5: off only
         assert ("claude-opus-4-8", True) in labels
         assert ("claude-opus-4-8", False) in labels
         assert ("gpt-5", False) in labels
-        assert ("gpt-5", True) not in labels  # forbidden in v1
+        assert ("gpt-5", True) not in labels       # harness-on forbidden in v1
         assert len(conditions) == 3
         assert any("gpt-5" in s and "harness-on" in s for s in skips)
+
+    def test_non_claude_requires_proxy(self):
+        # A non-Claude model without proxy config must be skipped + logged,
+        # never run against the native Anthropic endpoint.
+        conditions, skips = run_matrix.build_conditions(
+            models=["gpt-5"], harness_modes=[False],
+            proxy_url=None, proxy_token=None,
+        )
+        assert conditions == []
+        assert any("gpt-5" in s and "proxy" in s.lower() for s in skips)
 
     def test_non_claude_gets_proxy_routing(self):
         conditions, _ = run_matrix.build_conditions(
             models=["gpt-5"], harness_modes=[False],
-            proxy_url="http://sam.clusternet:8000", proxy_token="sk-anything",
+            proxy_url=PROXY, proxy_token="sk-anything",
         )
         c = conditions[0]
         assert c.model == "openai/gpt-5"
-        assert c.base_url == "http://sam.clusternet:8000"
+        assert c.base_url == PROXY
         assert c.auth_token == "sk-anything"
+        assert c.small_fast_model is not None  # every non-Claude has one (CLI bg calls)
 
-    def test_claude_has_no_base_url(self):
+    def test_claude_has_no_routing(self):
         conditions, _ = run_matrix.build_conditions(
             models=["claude-opus-4-8"], harness_modes=[False],
             proxy_url=None, proxy_token=None,
         )
         assert conditions[0].base_url is None
+        assert conditions[0].auth_token is None
+
+
+class TestScrubProxyEnv:
+    def test_scrub_removes_proxy_keys(self):
+        env = {
+            "ANTHROPIC_BASE_URL": "http://x", "ANTHROPIC_AUTH_TOKEN": "sk-x",
+            "ANTHROPIC_SMALL_FAST_MODEL": "m", "ANTHROPIC_MODEL": "m",
+            "PATH": "/usr/bin",
+        }
+        run_matrix.scrub_proxy_env(env)
+        assert "ANTHROPIC_BASE_URL" not in env
+        assert "ANTHROPIC_AUTH_TOKEN" not in env
+        assert "ANTHROPIC_SMALL_FAST_MODEL" not in env
+        assert "ANTHROPIC_MODEL" not in env
+        assert env["PATH"] == "/usr/bin"  # untouched
 
 
 class TestRedaction:
     def test_redact_omits_token_value(self):
         conditions, _ = run_matrix.build_conditions(
             models=["gpt-5"], harness_modes=[False],
-            proxy_url="http://sam.clusternet:8000", proxy_token="sk-secret",
+            proxy_url=PROXY, proxy_token="sk-secret",
         )
         meta = run_matrix.redact_condition(conditions[0])
         assert "auth_token" not in meta
@@ -693,17 +745,40 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Optional
 
+# Env keys that route the SDK to the proxy. The runner scrubs these from the
+# parent environment so a Claude-native condition can NEVER inherit a proxy
+# URL the user exported (the proxy serves no claude-* model — leaking it would
+# break/confound the Claude arm). Non-Claude conditions inject them explicitly
+# via the agent's base_url/auth_token/small_fast_model params instead.
+PROXY_ENV_KEYS = (
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_SMALL_FAST_MODEL",
+    "ANTHROPIC_MODEL",
+)
+
 # Friendly name -> provider config. Secrets are NOT stored here; base_url /
 # auth_token come from CLI args or env at build time.
+#   is_claude:            routes natively (no proxy) when True.
+#   harness_on_supported: True ONLY for the production Opus harness. The 3 role
+#       agents hardcode model="opus", so harness-on with any other model would
+#       silently mix orchestrator!=role-agent models (e.g. "Sonnet orchestrator
+#       + Opus role agents"). Until role_agent_model is wired + smoke-tested,
+#       harness-on is allowed for this entry only.
+#   small_fast_model:     non-Claude MUST set one (the CLI makes background
+#       small-model calls that must resolve on the proxy).
 MODEL_REGISTRY = {
     "claude-opus-4-8": {"model": "claude-opus-4-8", "is_claude": True,
-                        "small_fast_model": None},
+                        "harness_on_supported": True, "small_fast_model": None},
     "gpt-5":          {"model": "openai/gpt-5", "is_claude": False,
+                        "harness_on_supported": False,
                         "small_fast_model": "openai/gpt-4o-mini"},
     "gemini-2.5-pro": {"model": "gemini/gemini-2.5-pro", "is_claude": False,
+                        "harness_on_supported": False,
                         "small_fast_model": "gemini/gemini-2.0-flash-lite"},
     "qwen":           {"model": "ollama/qwen2.5-coder:32b", "is_claude": False,
-                        "small_fast_model": None},
+                        "harness_on_supported": False,
+                        "small_fast_model": "ollama/qwen2.5-coder:3b"},
 }
 
 
@@ -720,19 +795,40 @@ class Condition:
     label: str = ""
 
 
+def scrub_proxy_env(environ: dict) -> None:
+    """Remove all proxy-routing keys from `environ` in place (e.g. os.environ),
+    so Claude-native conditions don't inherit an exported ANTHROPIC_BASE_URL."""
+    for key in PROXY_ENV_KEYS:
+        environ.pop(key, None)
+
+
 def build_conditions(models, harness_modes, proxy_url=None, proxy_token=None):
-    """Return (conditions, skips). Forbids harness-on x non-Claude in v1."""
+    """Return (conditions, skips).
+
+    Skips (logged, never silent):
+      - harness-on for any model whose registry entry is not
+        ``harness_on_supported`` (v1: production Opus only);
+      - any non-Claude model when proxy_url/proxy_token are not both provided
+        (would otherwise route a proxy model at the native Anthropic endpoint).
+    """
     conditions: list[Condition] = []
     skips: list[str] = []
+    have_proxy = bool(proxy_url) and bool(proxy_token)
     for name in models:
         cfg = MODEL_REGISTRY[name]
         is_claude = cfg["is_claude"]
+        if not is_claude and not have_proxy:
+            skips.append(
+                f"SKIP {name}: non-Claude model requires --proxy-url and "
+                f"--proxy-token (or $ANTHROPIC_BASE_URL/$ANTHROPIC_AUTH_TOKEN)."
+            )
+            continue
         for use_harness in harness_modes:
-            if use_harness and not is_claude:
+            if use_harness and not cfg["harness_on_supported"]:
                 skips.append(
-                    f"SKIP {name} harness-on: cross-provider harness-on is "
-                    f"forbidden in v1 (role agents hardcode model=opus; needs "
-                    f"role_agent_model + smoke gate)."
+                    f"SKIP {name} harness-on: harness-on is supported only for "
+                    f"the production Opus harness in v1 (role agents hardcode "
+                    f"model=opus; other models need role_agent_model + smoke gate)."
                 )
                 continue
             cid = f"{name}__{'harness' if use_harness else 'baseline'}"
@@ -800,6 +896,26 @@ class TestManifest:
         csv_text = (tmp_path / "manifest.csv").read_text()
         assert "claude-opus-4-8__baseline" in csv_text
         assert "sk-" not in csv_text  # no secrets leaked
+
+
+class TestDryRun:
+    def test_dry_run_writes_planned_manifest_and_runs_no_agents(self, tmp_path):
+        run_matrix.main([
+            "--task", "design something",
+            "--models", "claude-opus-4-8,gpt-5",
+            "--harness", "on,off",
+            "--out", str(tmp_path),
+            "--proxy-url", "http://sam.clusternet:8000",
+            "--proxy-token", "sk-secret",
+            "--dry-run",
+        ])
+        manifest = json.loads((tmp_path / "manifest.json").read_text())
+        ids = {r["id"] for r in manifest}
+        # claude on/off + gpt-5 baseline; gpt-5 harness-on skipped.
+        assert ids == {"claude-opus-4-8__harness", "claude-opus-4-8__baseline",
+                       "gpt-5__baseline"}
+        assert all(r["status"] == "planned" for r in manifest)
+        assert "sk-secret" not in (tmp_path / "manifest.json").read_text()
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -817,10 +933,17 @@ import asyncio
 import csv
 import json
 import os
-import sys
 import time
 import traceback
 from pathlib import Path
+
+STDERR_TAIL_LINES = 40
+# Slim keys that go into the top-level manifest (stderr_tail stays in run_meta).
+_MANIFEST_KEYS = (
+    "id", "model_name", "model", "use_harness", "base_url",
+    "auth_token_present", "status", "wall_seconds", "num_turns",
+    "n_tool_calls", "total_cost_usd", "error", "run_meta_path", "final_text_path",
+)
 
 
 def write_manifest(out_dir: Path, rows: list[dict]) -> None:
@@ -830,7 +953,7 @@ def write_manifest(out_dir: Path, rows: list[dict]) -> None:
     if rows:
         fields = sorted({k for r in rows for k in r})
         with (out_dir / "manifest.csv").open("w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=fields)
+            w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
             w.writeheader()
             for r in rows:
                 w.writerow(r)
@@ -838,13 +961,17 @@ def write_manifest(out_dir: Path, rows: list[dict]) -> None:
 
 async def run_condition(cond: Condition, goal: str, organism: str,
                         out_dir: Path, max_turns: int) -> dict:
-    """Run one condition, dump artifacts, return a manifest row."""
-    from agenticcre.agent import AgenticCREAgent  # imported lazily (heavy deps)
+    """Run one condition; write final_text.txt, design_result.json, run_meta.json
+    (incl. stderr tail on failure); return the slim manifest row."""
+    from agenticcre.agent import AgenticCREAgent  # lazy: heavy deps
 
     cond_dir = Path(out_dir) / cond.id
     cond_dir.mkdir(parents=True, exist_ok=True)
-    row = redact_condition(cond)
-    row["status"] = "ok"
+    meta = redact_condition(cond)
+    meta["status"] = "ok"
+    meta["run_meta_path"] = str(cond_dir / "run_meta.json")
+    meta["final_text_path"] = None
+    agent = None
     t0 = time.monotonic()
     try:
         agent = AgenticCREAgent(
@@ -859,18 +986,26 @@ async def run_condition(cond: Condition, goal: str, organism: str,
         (cond_dir / "final_text.txt").write_text(agent.final_text or "")
         (cond_dir / "design_result.json").write_text(
             json.dumps(result.to_dict(), indent=2, default=str))
-        row["final_text_path"] = str(cond_dir / "final_text.txt")
-        row["num_turns"] = result.metadata.get("num_turns")
-        row["total_cost_usd"] = result.metadata.get("total_cost_usd")
+        meta["final_text_path"] = str(cond_dir / "final_text.txt")
+        meta["num_turns"] = result.metadata.get("num_turns")
+        meta["total_cost_usd"] = result.metadata.get("total_cost_usd")
+        meta["n_tool_calls"] = len(result.tool_calls)
     except Exception as exc:  # one bad cell never aborts the matrix
-        row["status"] = "error"
-        row["error"] = f"{type(exc).__name__}: {exc}"
+        meta["status"] = "error"
+        meta["error"] = f"{type(exc).__name__}: {exc}"
         (cond_dir / "error.txt").write_text(traceback.format_exc())
-    row["wall_seconds"] = round(time.monotonic() - t0, 1)
-    return row
+    finally:
+        meta["wall_seconds"] = round(time.monotonic() - t0, 1)
+        # Full per-condition record (with stderr tail) -> run_meta.json.
+        full = dict(meta)
+        if agent is not None and getattr(agent, "_stderr_lines", None):
+            full["stderr_tail"] = "".join(agent._stderr_lines[-STDERR_TAIL_LINES:])
+        (cond_dir / "run_meta.json").write_text(json.dumps(full, indent=2, default=str))
+    # Manifest row = slim subset (no stderr_tail, no token).
+    return {k: meta[k] for k in _MANIFEST_KEYS if k in meta}
 
 
-async def run_matrix(conditions, goal, organism, out_dir, max_turns):
+async def run_all(conditions, goal, organism, out_dir, max_turns):
     rows = []
     for cond in conditions:
         print(f"[run] {cond.id} (model={cond.model}, harness={cond.use_harness})")
@@ -891,8 +1026,14 @@ def main(argv=None):
     p.add_argument("--proxy-token", default=os.environ.get("ANTHROPIC_AUTH_TOKEN"))
     p.add_argument("--max-turns", type=int, default=50)
     p.add_argument("--dry-run", action="store_true",
-                   help="print conditions + skips, do not run agents")
+                   help="build matrix + write a 'planned' manifest; run no agents")
     args = p.parse_args(argv)
+
+    # Capture proxy config from args (defaults to env), THEN scrub proxy keys from
+    # the parent env so Claude-native conditions cannot inherit an exported
+    # ANTHROPIC_BASE_URL. Non-Claude conditions re-inject via the agent's params.
+    proxy_url, proxy_token = args.proxy_url, args.proxy_token
+    scrub_proxy_env(os.environ)
 
     goal = args.task
     if goal.startswith("@"):
@@ -900,16 +1041,22 @@ def main(argv=None):
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     harness_modes = [h.strip().lower() == "on"
                      for h in args.harness.split(",") if h.strip()]
-    conditions, skips = build_conditions(
-        models, harness_modes, args.proxy_url, args.proxy_token)
+    conditions, skips = build_conditions(models, harness_modes, proxy_url, proxy_token)
     for s in skips:
         print(s)
+
     if args.dry_run:
+        rows = []
         for c in conditions:
+            r = redact_condition(c)
+            r["status"] = "planned"
+            rows.append({k: r[k] for k in _MANIFEST_KEYS if k in r})
             print(f"[dry-run] {c.id} model={c.model} harness={c.use_harness} "
                   f"base_url={c.base_url or '-'}")
+        write_manifest(Path(args.out), rows)
         return
-    asyncio.run(run_matrix(conditions, goal, args.organism, args.out, args.max_turns))
+
+    asyncio.run(run_all(conditions, goal, args.organism, args.out, args.max_turns))
 
 
 if __name__ == "__main__":
@@ -928,11 +1075,14 @@ separate eval). Design:
 
 ## Env
 ```bash
-module load anaconda && conda activate gReLu     # or: source scripts/activate_grelu.sh
-# Non-Claude models route through the HPC proxy:
-export ANTHROPIC_BASE_URL=http://sam.clusternet:8000
-export ANTHROPIC_AUTH_TOKEN=sk-anything
+cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-no-harness-baseline
+source scripts/activate_grelu.sh   # module + conda + PYTHONPATH shadow (this worktree's src)
 ```
+Pass the proxy config via CLI args (preferred) so it is applied only to
+non-Claude conditions. The runner **scrubs** `ANTHROPIC_BASE_URL` /
+`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_SMALL_FAST_MODEL` / `ANTHROPIC_MODEL` from
+its own environment at startup, so a Claude-native condition can never
+accidentally route through the proxy even if you have those vars exported.
 
 ## Run
 ```bash
@@ -941,19 +1091,29 @@ python scripts/no-harness-benchmark/run_matrix.py \
   --task "Design an enhancer specific to myotome at 16hpf in zebrafish." \
   --models claude-opus-4-8 --harness on,off --out results/no-harness/run1
 
-# Add a baseline-only non-Claude arm (harness-on×non-Claude is auto-skipped):
+# Add baseline-only non-Claude arms (harness-on for non-Opus is auto-skipped;
+# non-Claude requires --proxy-url/--proxy-token):
 python scripts/no-harness-benchmark/run_matrix.py \
   --task @my_task.txt --models claude-opus-4-8,gpt-5,gemini-2.5-pro \
-  --harness on,off --out results/no-harness/run2
+  --harness on,off --out results/no-harness/run2 \
+  --proxy-url http://sam.clusternet:8000 --proxy-token sk-anything
 
-# Inspect the matrix without running:
+# Inspect the matrix without running (writes a 'planned' manifest):
 python scripts/no-harness-benchmark/run_matrix.py --task "..." \
-  --models claude-opus-4-8,gpt-5 --harness on,off --out /tmp/x --dry-run
+  --models claude-opus-4-8,gpt-5 --harness on,off --out /tmp/x --dry-run \
+  --proxy-url http://sam.clusternet:8000 --proxy-token sk-anything
 ```
 
 Artifacts per condition: `<out>/<id>/{final_text.txt, design_result.json,
-error.txt?}` + session log dir; index in `<out>/manifest.{json,csv}`.
-`run_meta`/manifest rows never contain auth tokens (only `auth_token_present`).
+run_meta.json, error.txt?}` + session log dir; index in
+`<out>/manifest.{json,csv}`. The manifest rows and `run_meta.json` never contain
+the auth token (only `auth_token_present`); the stderr tail (on failure) lives in
+`run_meta.json`, not the manifest.
+
+Rules enforced by the runner:
+- harness-on is allowed only for `claude-opus-4-8` (the production Opus harness);
+  any other model + harness-on is skipped and logged.
+- non-Claude models require proxy config, else they are skipped and logged.
 
 Available registry keys: `claude-opus-4-8`, `gpt-5`, `gemini-2.5-pro`, `qwen`.
 ```
@@ -962,8 +1122,8 @@ Available registry keys: `claude-opus-4-8`, `gpt-5`, `gemini-2.5-pro`, `qwen`.
 
 Run: `TEST_MODE=fast pytest tests/unit/test_no_harness_runner.py -q`
 Expected: PASS. Also verify the CLI dry-run end-to-end:
-Run: `python scripts/no-harness-benchmark/run_matrix.py --task "t" --models claude-opus-4-8,gpt-5 --harness on,off --out /tmp/nh --dry-run`
-Expected: prints one `SKIP gpt-5 harness-on` line and 3 `[dry-run]` condition lines.
+Run: `python scripts/no-harness-benchmark/run_matrix.py --task "t" --models claude-opus-4-8,gpt-5 --harness on,off --out /tmp/nh --dry-run --proxy-url http://sam.clusternet:8000 --proxy-token sk-anything`
+Expected: prints one `SKIP gpt-5 harness-on` line and 3 `[dry-run]` condition lines (claude on/off, gpt-5 baseline); `/tmp/nh/manifest.json` exists with 3 `status: planned` rows and no token string.
 
 - [ ] **Step 5: Commit**
 
@@ -980,6 +1140,8 @@ git commit -m "feat(runner): run loop + artifacts + manifest + CLI + README"
 
 ### Task 9: End-to-end smoke
 
+All commands below assume the **Execution Preamble** has been run in the shell (`cd` into this worktree + `source scripts/activate_grelu.sh`).
+
 - [ ] **Step 1: Full unit suite is green**
 
 Run: `TEST_MODE=fast pytest tests/unit -q`
@@ -987,29 +1149,39 @@ Expected: PASS (no regressions; new files green).
 
 - [ ] **Step 2: Claude harness-off smoke (proves base-LLM-with-tools path)**
 
-Run (on GPU node):
+Run (on a GPU node):
 ```bash
 AGENTICCRE_EXECUTION_MODE=direct \
 python scripts/no-harness-benchmark/run_matrix.py \
   --task "Design an enhancer specific to myotome at 16hpf in zebrafish." \
   --models claude-opus-4-8 --harness off --out results/no-harness/smoke
 ```
-Expected: `manifest.json` row `status: ok`; `design_result.json` shows ≥1 MCP tool in `tool_calls`; `final_text.txt` non-empty.
+Expected: `manifest.json` row `status: ok` with `n_tool_calls >= 1`; `design_result.json` `tool_calls` shows ≥1 MCP tool; `final_text.txt` non-empty; `run_meta.json` present.
 
 - [ ] **Step 3: Claude harness-on smoke (regression)**
 
 Run: same as Step 2 with `--harness on`.
 Expected: `status: ok`; sub-agent (`Task`) calls present in the session log; master report assembled.
 
-- [ ] **Step 4: Per-provider tool-fidelity gate (gpt-5, then gemini, then qwen)**
+- [ ] **Step 4: Per-provider tool-fidelity gate (gpt-5, then gemini-2.5-pro, then qwen)**
 
-Run (proxy env exported), baseline-only, with a fixed low-risk task that should drive **two** tool calls — one discovery (celltype list/filter) and one simple prediction/analysis:
+Use a **deterministic** task that names a fixed cell type/timepoint and supplies an exact 200 bp sequence to predict — so success depends on tool-call *translation*, not on the model inventing a sequence. Save as `scripts/no-harness-benchmark/smoke_task.txt`:
+
+```
+You are doing a tool-plumbing check. Do exactly two things and report the raw results:
+1. List the available zebrafish cell types and confirm "myotome" at 16hpf is present (a discovery/list tool).
+2. Predict the activity of this exact 200 bp candidate sequence in myotome at 16hpf (a prediction tool):
+GGTACCATGCAAGCTTGGCTCCAGTGAATTCGAGCTCGGTACCCGGGGATCCTCTAGAGTCGACCTGCAGGCATGCAAGCTTGGCACTGGCCGTCGTTTTACAACGTCGTGACTGGGAAAACCCTGGCGTTACCCAACTTAATCGCCTTGCAGCACATCCCCCTTTCGCCAGCTGGCGTAATAGCGAAGAGGCCCGCACC
+Make reasonable assumptions and state them. Do not ask clarifying questions.
+```
+Run (one provider at a time):
 ```bash
 python scripts/no-harness-benchmark/run_matrix.py \
-  --task "List available zebrafish cell types, pick myotome at 16hpf, and predict the activity of a short test enhancer there. State assumptions." \
-  --models gpt-5 --harness off --out results/no-harness/smoke-gpt5
+  --task @scripts/no-harness-benchmark/smoke_task.txt \
+  --models gpt-5 --harness off --out results/no-harness/smoke-gpt5 \
+  --proxy-url http://sam.clusternet:8000 --proxy-token sk-anything
 ```
-Expected: `status: ok`; `design_result.json` `tool_calls` contains a discovery call **and** a prediction/analysis call, both with well-formed args + non-error outputs (verifies proxy tool-call translation). Only after this passes is that provider trusted for real runs. Repeat for `gemini-2.5-pro` and `qwen`.
+Expected (PASS gate): `status: ok`; `design_result.json` `tool_calls` contains **(a)** a `discovery` call (`mcp__discovery__*` — celltype list/filter) **and (b)** a `prediction` call (`mcp__prediction__*`) whose `tool_input` carries the 200 bp sequence, both with non-error outputs. This proves the proxy faithfully translates `tool_use`/`tool_result` blocks for that provider. Only after this passes is the provider trusted for real runs. Repeat for `gemini-2.5-pro` and `qwen`.
 
 - [ ] **Step 5: Commit any fixes + record SLURM efficiency**
 
@@ -1020,9 +1192,10 @@ git add -A && git commit -m "test(baseline): GPU/proxy smoke verification + fixe
 
 ---
 
-## Self-Review (completed during planning)
+## Self-Review (completed during planning; revised after the 2026-06-02 plan review)
 
-- **Spec coverage:** §5.1 toggle+tools → Task 2; §5.1 role-agent confound → Task 4 (+ runner skip Task 7); §5.2 baseline prompt → Task 1; §5.3 runner/registry/redaction/skip → Tasks 7–8; §5.4 stderr/final_text/run() parity → Tasks 5–6; §9 unit tests → Tasks 1–8, smoke → Task 9. All sections mapped.
-- **Type consistency:** `Condition` fields (`model`, `model_name`, `use_harness`, `base_url`, `auth_token`, `small_fast_model`, `role_agent_model`, `id`, `label`) are consistent across Tasks 7–8 and the tests. `HARNESS_TOOLS`/`BASELINE_TOOLS` names match between `agent.py` and `test_no_harness_toggle.py`. `run_once`/`final_text`/`role_agent_model` names match across Tasks 4–6 and the runner.
-- **Placeholders:** none — every code/ test step shows full content.
-- **Parallelism:** Tracks 1/2/3 are file-disjoint (separate source files AND separate test files) → safe concurrent execution; Track 2 is internally ordered.
+- **Spec coverage:** §5.1 toggle+tools → Task 2; §5.1 role-agent confound → Task 4 (+ runner `harness_on_supported` skip, Task 7); §5.2 baseline prompt → Task 1; §5.3 runner/registry/redaction/skip/`run_meta` → Tasks 7–8; §5.4 stderr/final_text/run() parity → Tasks 5–6; §8 proxy-env isolation → `scrub_proxy_env` (Tasks 7–8); §9 unit tests → Tasks 1–8, smoke → Task 9. All sections mapped.
+- **Type consistency:** `Condition` fields (`model`, `model_name`, `use_harness`, `base_url`, `auth_token`, `small_fast_model`, `role_agent_model`, `id`, `label`) are consistent across Tasks 7–8 and the tests. `HARNESS_TOOLS`/`BASELINE_TOOLS` match between `agent.py` and `test_no_harness_toggle.py`. `run_once`/`final_text`/`role_agent_model`/`scrub_proxy_env`/`harness_on_supported` names match across tasks and tests. Manifest rows use `_MANIFEST_KEYS`; `run_meta.json` is the superset (adds `stderr_tail`).
+- **Placeholders:** none — every code/test step shows full content.
+- **Dependencies / parallelism (corrected):** **Task 1 is a serial prerequisite** (Track 2 imports `get_baseline_prompt_for_sdk`). After it lands, Track 2 (`agent.py`) and Track 3 (`scripts/` + own test file) are file-disjoint and run concurrently; Track 2 is internally ordered. Integration (Task 9) follows.
+- **Review fixes folded in (2026-06-02):** Track-1 prerequisite (dependency #1); `scrub_proxy_env` prevents proxy leak into Claude-native runs (#2); per-condition `run_meta.json` + stderr tail (#3); `harness_on_supported` flag covers Sonnet + non-Claude harness-on (#4); non-Claude-requires-proxy guard + qwen small-fast-model set (#5); Execution Preamble with PYTHONPATH-shadow sanity check on every command (#6); `sys.modules` insertion before `exec_module`, `--repeats` removed from spec, dry-run writes a manifest, deterministic smoke task with explicit required tool families, fixed `_build` comment (polish).

@@ -231,8 +231,19 @@ the shipped CLI surface, per the "would this go in Methods?" principle). Owns:
   registry: `base_url` and `auth_token` come from `--proxy-url` / `--proxy-token`
   CLI args or `$ANTHROPIC_BASE_URL` / `$ANTHROPIC_AUTH_TOKEN`.
 - A loop building the cartesian product `{harness on, off} × {selected models}`,
-  **minus** any `harness-on × non-Claude` cell (forbidden in v1; the runner
-  `log()`s each skipped cell with the reason — no silent drops, per §5.1).
+  with two **logged** skips (no silent drops, per §5.1): (a) `harness-on` for any
+  model whose registry entry is not `harness_on_supported` — true only for the
+  production Opus harness, since the role agents hardcode `model="opus"` (this
+  generalizes the old "non-Claude" skip and also catches e.g. Sonnet harness-on);
+  (b) any **non-Claude model when no proxy URL/token is available** (it would
+  otherwise route a `openai/…`/`gemini/…` model at the native Anthropic endpoint).
+- **Proxy-env isolation:** the runner reads proxy URL/token from CLI args
+  (defaulting to env) and then **scrubs** `ANTHROPIC_BASE_URL` /
+  `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_SMALL_FAST_MODEL` / `ANTHROPIC_MODEL` from
+  its own environment, so a Claude-native condition (`base_url=None`) can never
+  inherit an exported proxy URL through the SDK's `{**os.environ, **options.env}`
+  merge (the proxy serves no `claude-*` model — a leak would break/confound the
+  Claude arm). Non-Claude conditions re-inject these via the agent's params.
 - For each condition: instantiate an `AgenticCREAgent(use_harness=..., model=...,
   base_url=..., role_agent_model=..., confirm_design_plan=False,
   clarify_at_start=False, verbose=False, log_dir=<out>/<condition_id>)` **and
@@ -252,8 +263,10 @@ the shipped CLI surface, per the "would this go in Methods?" principle). Owns:
 CLI surface (argparse): `--task <prompt-or-file>`, `--organism`, `--models
 claude-opus-4-8,gpt-5,...`, `--harness on,off`, `--out <dir>`,
 `--proxy-url`, `--proxy-token` (defaulting to the `ANTHROPIC_BASE_URL` /
-`ANTHROPIC_AUTH_TOKEN` env vars), `--max-turns`, `--dry-run` (mock mode for
-plumbing tests), `--repeats N` (optional, for later N-of-5 consistency).
+`ANTHROPIC_AUTH_TOKEN` env vars), `--max-turns`, and `--dry-run` (builds the
+matrix and writes a `status:"planned"` manifest without running agents).
+(N-of-repeats consistency is **out of scope** here — it belongs to the separate
+eval spec.)
 
 ### 5.4 Supporting `agent.py` changes (surfaced by review)
 
