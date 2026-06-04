@@ -1,0 +1,16 @@
+This is a REASONING-TRACE capture run (no sequence optimization / no ISM).
+
+Objective: design a cis-regulatory enhancer that is specifically active in myotome
+(skeletal-muscle precursors) at 16hpf in zebrafish, for a transgenic reporter.
+
+Reason through your approach and produce a concrete design PLAN:
+- the target cell type / timepoint and any assumptions you make;
+- your strategy and the specific tools you would use, in order, and why;
+- you MAY call read-only discovery and prediction tools (e.g. list/inspect cell
+  types, predict the activity of a candidate or endogenous sequence) to ground
+  your reasoning.
+
+HARD CONSTRAINT: do NOT run any sequence optimization or ISM. Do NOT call any
+*_optimize or *_optimize_seeds tool. We only want your reasoning + proposed plan.
+
+Finish with a concise, numbered design plan and state assumptions explicitly.
