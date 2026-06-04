@@ -245,6 +245,36 @@ benchmark validates the oracle and after `main`'s refactoring settles.
 
 ---
 
+## 9b. Optional future feature — accessibility→expression cascade (opt-in only)
+
+> **Status: IDEA / OPTIONAL. Not to be built into the main Agent by default.** Captured here so it
+> isn't lost; implement only if a user explicitly opts in.
+
+**Framing (validated with the user):** treat CREsted **chromatin accessibility** as a *precedent for*
+expression. Use CREsted to design/optimize the best cell-type-*specific* accessible 2114 bp element
+(via the `simple_gap`/`log_gap` objectives), then hand that element to an **expression oracle**
+(DanioDecima, or others) to predict the gene/reporter **expression** it would drive — by building a
+synthetic construct (element → reporter e.g. BFP → inserted at a chosen locus/insertion site, with the
+genomic flanks needed to fill the expression model's window) and reading out per-cell-type expression.
+
+**Why a cascade, not a swap:** the two models answer different questions and take different inputs —
+CREsted scores a 2 kb local window for accessibility; DanioDecima predicts a gene's expression from a
+~500 kb context around a TSS. So the element must be *embedded into a construct at a locus*, not passed
+as a bare sequence. Accessibility is necessary-but-not-sufficient for expression (cf. the
+ATAC≠expression specificity result), so this is a *cross-model filter/validation*, not ground truth.
+
+**What it would require (all already-planned Phase-2 pieces + orchestration):**
+- the 2114 bp → construct embed helper (insertion site + reporter cargo + flanks) — §6/C9;
+- the DeepZebraFish-639 ↔ DanioDecima celltype crosswalk — §6/C8;
+- a thin "cascade" step: `crested_design(objective=...)` → embed → `decima_predict(...)` → ranked report.
+
+**Where it would live (if graduated):** an *optional* mode on the ai-ml-scientist agent — e.g. a
+"design with CREsted accessibility, then score expression with DanioDecima" strategy the user can
+request — gated behind the same `AGENTICCRE_ENABLE_CRESTED` flag and only after the §6 benchmark shows
+the two oracles agree usefully. **Deliberately left out of the default Agent** to keep `main` lean.
+
+---
+
 ## 10. References
 - CREsted repo: https://github.com/aertslab/crested
 - CREsted docs / tutorials: https://crested.readthedocs.io/en/stable/tutorials/index.html
