@@ -27,11 +27,33 @@ existing `zebrafish_decima_tools.py` path.
 from __future__ import annotations
 
 import csv
+import os
 import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
+
+
+def _ensure_cuda_alloc_conf() -> None:
+    """Default the CUDA allocator to expandable_segments to cut fragmentation.
+
+    Large-context Borzoi (524 kb) ISM allocates and frees big activation
+    tensors every iteration; expandable_segments lets those regions be reused
+    instead of fragmenting, which helps the run fit on <141 GB GPUs.  An
+    operator-set PYTORCH_CUDA_ALLOC_CONF is respected (setdefault).
+    """
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
+
+# Set as early as possible — before any torch CUDA context is created.
+_ensure_cuda_alloc_conf()
+
+# Cap on grelu.design.evolve's batch_size for insertion-site (Borzoi 524 kb)
+# models.  Their per-iteration batched forward pass on the 524 kb context
+# otherwise allocates tens of GiB of VRAM (observed 32-64 GiB) and OOM-kills on
+# all but a 141 GB h200.  Override via AGENTICCRE_BORZOI_EVOLVE_BATCH.
+BORZOI_EVOLVE_BATCH_SIZE = max(1, int(os.environ.get("AGENTICCRE_BORZOI_EVOLVE_BATCH", "4")))
 
 
 # Model registry: (model_short_name, organism) -> config
@@ -363,11 +385,21 @@ class GReLUTools:
             model=self._model,
         )
 
+        # Insertion-site (Borzoi 524 kb) models must run a small evolve batch:
+        # the per-iteration batched forward pass on the full-length context
+        # otherwise allocates tens of GiB of VRAM and OOM-kills on <141 GB GPUs.
+        evolve_batch_size = (
+            min(int(batch_size), BORZOI_EVOLVE_BATCH_SIZE)
+            if self.config.get("needs_insertion_site")
+            else int(batch_size)
+        )
+
         if verbose:
             print(
                 f"Running grelu.design.evolve: model={self.model_name}/{self.organism}, "
                 f"max_iter={max_iterations}, positions={element_window}, "
-                f"target_tracks={len(target_idx)}, off_tracks={len(off_idx)}"
+                f"target_tracks={len(target_idx)}, off_tracks={len(off_idx)}, "
+                f"batch_size={evolve_batch_size}"
             )
 
         start_time = time.time()
@@ -380,17 +412,33 @@ class GReLUTools:
             positions=positions,
             devices=self.device,
             num_workers=num_workers,
-            batch_size=batch_size,
+            batch_size=evolve_batch_size,
             for_each=True,
             return_seqs="all",
-            return_preds=True,
+            # Do not ask gReLU to return predictions for every candidate mutant.
+            # For Borzoi, this can materialize thousands of 524 kb predictions
+            # during a post-evolve gather and OOM the job.  We only need the
+            # best sequence per iteration for the AgenticCRE trajectory CSV, so
+            # we re-predict that small list below.
+            return_preds=False,
             verbose=verbose,
         )
         elapsed = time.time() - start_time
 
         best_seqs_per_iter = self._extract_best_per_iter(evolve_df, start_sequence)
 
-        pred_batch = self._model.predict_on_seqs(best_seqs_per_iter, device=self.device)
+        # Release the VRAM the evolve loop cached before re-predicting.  The
+        # 2026-06-02 re-verify OOM'd here on a 40 GB GPU with ~37 GiB still
+        # held by the allocator after evolve, even though evolve itself fit.
+        self._free_cuda()
+
+        # predict_on_seqs retains far more per-sequence activation than evolve's
+        # inference path: a single 524 kb Borzoi forward needs ~9 GiB, so a
+        # batch of 4 (~37 GiB) OOMs a 40 GB GPU during the attention einsum
+        # (observed 2026-06-02).  Re-predict one sequence at a time for
+        # insertion-site models; the best-per-iter list is small.
+        eval_batch_size = 1 if self.config.get("needs_insertion_site") else int(batch_size)
+        pred_batch = self._predict_on_seqs_chunked(best_seqs_per_iter, batch_size=eval_batch_size)
         arr = np.asarray(pred_batch)  # (N_iters, Tasks, Length)
         pooled = arr.sum(axis=-1)  # (N_iters, Tasks)
         tm_vals = pooled[:, target_idx].mean(axis=1)
@@ -436,6 +484,38 @@ class GReLUTools:
             "model": self.model_name,
             "organism": self.organism,
         }
+
+    def _free_cuda(self) -> None:
+        """Release CUDA memory held after heavy forward passes.
+
+        No-op when CUDA is unavailable.  gReLU's evolve uses a PyTorch Lightning
+        Trainer internally, which leaves reference *cycles* (trainer<->model<->
+        callbacks) holding tens of GiB of live activations.  Plain refcounting
+        and ``empty_cache()`` cannot reclaim those — a ``gc.collect()`` first is
+        required to break the cycles so the memory returns to the allocator and
+        can then be released.  This is what lets the Borzoi 524 kb re-prediction
+        fit on <141 GB GPUs after the evolve loop.
+        """
+        import gc
+        gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+    def _predict_on_seqs_chunked(self, seqs: List[str], batch_size: int = 8):
+        """Predict sequences in small chunks to avoid Borzoi gather OOMs."""
+        chunks = []
+        batch_size = max(1, int(batch_size))
+        for start in range(0, len(seqs), batch_size):
+            chunk = seqs[start:start + batch_size]
+            chunks.append(np.asarray(self._model.predict_on_seqs(chunk, device=self.device)))
+            self._free_cuda()
+        if not chunks:
+            raise ValueError("No sequences to predict")
+        return np.concatenate(chunks, axis=0) if len(chunks) > 1 else chunks[0]
 
     @staticmethod
     def _extract_best_per_iter(evolve_df, start_sequence: str) -> List[str]:

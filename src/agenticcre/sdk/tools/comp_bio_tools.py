@@ -113,6 +113,15 @@ PWM_ENV_VARS: Dict[str, str] = {
     "vierstra_v2": "AGENTICCRE_VIERSTRA_V2_PWM_DIR",
 }
 
+#: Lab-local fallback directories. Env vars still take precedence; these only
+#: prevent zebrafish CisBP from degrading to JASPAR/basic mode on the CZ Biohub
+#: HPC where CellOracle data is installed in a stable shared path.
+DEFAULT_PWM_DIRS: Dict[str, Tuple[str, ...]] = {
+    "cisbp": (
+        "/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data",
+    ),
+}
+
 #: Public install URLs for each database (cited in the missing-data error).
 DB_INSTALL_URLS: Dict[str, str] = {
     "cisbp": (
@@ -373,28 +382,38 @@ def _scan_via_jaspar(
 # ---------------------------------------------------------------------------
 
 def _resolve_pwm_dir(motif_db: str) -> Path:
-    """Return the user-provided PWM directory for ``motif_db`` or raise."""
+    """Return the configured PWM directory for ``motif_db`` or raise."""
     env_var = PWM_ENV_VARS[motif_db]
     raw = os.environ.get(env_var, "").strip()
-    if not raw:
-        raise FileNotFoundError(
-            f"Motif database {motif_db!r} requires PWM data, but the "
-            f"environment variable {env_var} is unset.\n"
-            f"  1. Download the database from: "
-            f"{DB_INSTALL_URLS.get(motif_db, '<see HOCOMOCO/Vierstra docs>')}\n"
-            f"  2. Extract PWMs as one MEME-format file per TF "
-            f"(<tf_name>.meme) in a directory.\n"
-            f"  3. Export {env_var}=<that directory>.\n"
-            f"  Alternatively, retry with motif_db='jaspar_2024' (covers "
-            f"most vertebrate TFs but lacks zebrafish OTX/EN/GBX/LMX/DMBX/"
-            f"IRX -- see coverage_caveat in the response metadata)."
-        )
-    path = Path(raw)
-    if not path.is_dir():
+    checked: List[str] = []
+    if raw:
+        path = Path(raw)
+        checked.append(f"{env_var}={raw}")
+        if path.is_dir():
+            return path
         raise FileNotFoundError(
             f"{env_var}={raw!r} but that path is not a directory."
         )
-    return path
+
+    for default in DEFAULT_PWM_DIRS.get(motif_db, ()):  # lab-local fallback
+        path = Path(default)
+        checked.append(str(path))
+        if path.is_dir():
+            return path
+
+    raise FileNotFoundError(
+        f"Motif database {motif_db!r} requires PWM data, but the "
+        f"environment variable {env_var} is unset and no lab-local fallback "
+        f"directory was found. Checked: {checked or '<none>'}.\n"
+        f"  1. Download the database from: "
+        f"{DB_INSTALL_URLS.get(motif_db, '<see HOCOMOCO/Vierstra docs>')}\n"
+        f"  2. Extract PWMs as one MEME-format file per TF "
+        f"(<tf_name>.meme) in a directory.\n"
+        f"  3. Export {env_var}=<that directory>.\n"
+        f"  Alternatively, retry with motif_db='jaspar_2024' (covers "
+        f"most vertebrate TFs but lacks zebrafish OTX/EN/GBX/LMX/DMBX/"
+        f"IRX -- see coverage_caveat in the response metadata)."
+    )
 
 
 def _load_pwm_directory(

@@ -279,7 +279,7 @@ BIOLOGIST_AGENT_TOOLS = (
         "atac_check_availability", "atac_peaks_near_tss",
         "refine_promoter_boundaries",
         "de_analysis", "list_available_celltypes",
-        "extract_promoters", "get_tss_coordinates",
+        "extract_promoters", "extract_genomic_sequences", "get_tss_coordinates",
         "census_browse",
         # biologist-peaks-distal (2026-05-26): Zebrahub-Multiome V3 peaks parts list
         "peaks_from_de_genes",

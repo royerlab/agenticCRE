@@ -157,6 +157,12 @@ class AgenticCREAgent:
             falls back to documented defaults (zebrafish, transgenic
             reporter, balanced, log_gap) and announces them in its first
             reasoning turn.
+        enable_sdk_hooks: Register live Claude SDK hooks. Interactive
+            ``ClaudeSDKClient`` mode can use them, but one-shot ``query()``
+            mode often emits non-fatal "Stream closed" hook IPC errors. Batch
+            runs disable live hooks and rely on the message-stream fallback
+            reconstruction, which is already the authoritative path for
+            role-agent reasoning review.
     """
 
     def __init__(
@@ -169,6 +175,7 @@ class AgenticCREAgent:
         cli_path: Optional[str] = None,
         confirm_design_plan: bool = True,
         clarify_at_start: bool = True,
+        enable_sdk_hooks: bool = True,
     ):
         self.organism = organism
         self.model = model
@@ -178,6 +185,7 @@ class AgenticCREAgent:
         self.cli_path = cli_path
         self.confirm_design_plan = confirm_design_plan
         self.clarify_at_start = clarify_at_start
+        self.enable_sdk_hooks = enable_sdk_hooks
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -259,6 +267,42 @@ class AgenticCREAgent:
         if session_dir is not None:
             env["SESSION_DIR"] = str(session_dir)
 
+        # Preserve tool-data and reference-path configuration for MCP server
+        # subprocesses.  Claude Agent SDK's env overlay is explicit; without
+        # forwarding these, motif scans can silently degrade to tiny fallback
+        # databases and genome extraction can miss lab-local references.
+        import os
+        passthrough_env = [
+            "AGENTICCRE_CISBP_PWM_DIR",
+            "AGENTICCRE_HOCOMOCO_V12_PWM_DIR",
+            "AGENTICCRE_VIERSTRA_V2_PWM_DIR",
+            "AGENTICCRE_HUMAN_FASTA",
+            "AGENTICCRE_HUMAN_GTF",
+            "AGENTICCRE_HG38_FASTA",
+            "AGENTICCRE_HG38_GTF",
+            "AGENTICCRE_MOUSE_FASTA",
+            "AGENTICCRE_MOUSE_GTF",
+            "AGENTICCRE_GRCM39_FASTA",
+            "AGENTICCRE_GRCM39_GTF",
+            "AGENTICCRE_MM10_FASTA",
+            "AGENTICCRE_MM10_GTF",
+            "AGENTICCRE_SLURM_OUTPUT_DIR",
+            "AGENTICCRE_SLURM_CONSTRAINT",
+            "AGENTICCRE_SLURM_EXCLUDE",
+            "AGENTICCRE_BORZOI_EVOLVE_BATCH",
+            "AGENTICCRE_EXECUTION_MODE",
+            "AGENTICCRE_REPO_ROOT",
+            "AGENTICCRE_CENSUS_VERSION",
+        ]
+        for key in passthrough_env:
+            if os.environ.get(key):
+                env[key] = os.environ[key]
+        cisbp_default = Path(
+            "/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data"
+        )
+        if "AGENTICCRE_CISBP_PWM_DIR" not in env and cisbp_default.is_dir():
+            env["AGENTICCRE_CISBP_PWM_DIR"] = str(cisbp_default)
+
         # Build the orchestrator prompt + role agent definitions, then
         # substitute ${SESSION_DIR} placeholders with the concrete path.
         # This is required because Write / Read tools take literal path
@@ -296,7 +340,7 @@ class AgenticCREAgent:
             # so the SDK's Task tool can dispatch to the role-based
             # AgentDefinitions.
             agents=role_agents,
-            hooks=self._hooks.as_sdk_hooks(),
+            hooks=self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else None,
             allowed_tools=[
                 # Built-in tools for orchestration
                 "Task",
@@ -405,8 +449,10 @@ class AgenticCREAgent:
         This is the simplest way to use AgenticCREAgent. Creates a new
         session, runs to completion, and returns the DesignResult.
 
-        Uses ClaudeSDKClient (bidirectional mode) instead of query() to
-        ensure hooks work correctly (hooks require bidirectional IPC).
+        Uses ``query()`` streaming one-shot mode and disables live SDK hooks
+        to avoid non-fatal hook IPC "Stream closed" noise. Reasoning and
+        observation logs are rebuilt from the message stream and direct
+        ``record_step`` artifacts.
 
         Args:
             goal: Design goal
@@ -435,6 +481,7 @@ class AgenticCREAgent:
             cli_path=cli_path,
             confirm_design_plan=confirm_design_plan,
             clarify_at_start=clarify_at_start,
+            enable_sdk_hooks=False,
         )
 
         options = agent._build_options(goal)
@@ -890,6 +937,192 @@ class AgenticCREAgent:
             )
             return None
 
+    @staticmethod
+    def _stringify_notes(value: Any) -> str:
+        """Normalize role-report notes/caveats into a plain string."""
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, list):
+            return "\n".join(str(v) for v in value)
+        if isinstance(value, dict):
+            return json.dumps(value, indent=2, default=str)
+        return str(value)
+
+    @staticmethod
+    def _coerce_candidate_for_schema(candidate: Dict[str, Any]) -> Dict[str, Any]:
+        """Map common agent-emitted candidate aliases to CandidateSequence.
+
+        Live role agents sometimes emit richer, task-specific candidate JSON
+        (``source_gene``, ``marker_gene``, ``genomic_coords``) instead of the
+        strict dataclass fields (``gene``, ``coords``).  Master-report assembly
+        should preserve these reports rather than treating them as missing.
+        """
+        c = dict(candidate)
+        provenance = dict(c.get("provenance") or {})
+
+        gene = (
+            c.get("gene")
+            or c.get("source_gene")
+            or c.get("marker_gene")
+            or c.get("anchor_gene")
+            or c.get("gene_symbol")
+            or provenance.get("gene")
+            or provenance.get("source_gene")
+            or provenance.get("marker_gene")
+            or provenance.get("anchor_gene")
+        )
+        coords = (
+            c.get("coords")
+            or c.get("genomic_coords")
+            or c.get("genomic_coordinates")
+            or c.get("coordinate")
+        )
+        if not coords and all(k in c for k in ("chrom", "start", "end")):
+            coords = f"chr{str(c['chrom']).removeprefix('chr')}:{c['start']}-{c['end']}"
+
+        source = c.get("source") or c.get("anchor_type") or "literature"
+        if source not in {"atac_peak", "tss_proximal", "literature"}:
+            source = "literature" if "literature" in str(source).lower() else "tss_proximal"
+
+        # Keep the original identifiers and non-canonical fields available to
+        # downstream reviewers in provenance.
+        for key in (
+            "candidate_id", "id", "source_gene", "marker_gene", "anchor_gene",
+            "source_detail", "anchor_type", "genomic_coords",
+            "genomic_coordinates", "sequence_note", "baseline_prediction",
+        ):
+            if key in c and key not in provenance:
+                provenance[key] = c[key]
+
+        out: Dict[str, Any] = {
+            "sequence": c.get("sequence") or "",
+            "source": source,
+            "gene": gene,
+            "coords": coords,
+            "provenance": provenance,
+        }
+        if c.get("full_length_sequence") is not None:
+            out["full_length_sequence"] = c.get("full_length_sequence")
+        if c.get("chopped_500bp_windows") is not None:
+            out["chopped_500bp_windows"] = c.get("chopped_500bp_windows")
+        peak_meta_keys = (
+            "peak_id", "peak_type", "distance_to_tss", "tss_position",
+            "atac_top1_celltype", "atac_top1_z", "top1_celltype", "top1_z",
+        )
+        peak_metadata = dict(c.get("peak_metadata") or {})
+        for key in peak_meta_keys:
+            if key in c:
+                peak_metadata[key] = c[key]
+        if peak_metadata:
+            out["peak_metadata"] = peak_metadata
+        return out
+
+    @classmethod
+    def _coerce_biologist_report_data(cls, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Return data compatible with BiologistReport.from_dict()."""
+        out = dict(data)
+        out["organism"] = out.get("organism") or out.get("species") or "unknown"
+        out["celltype"] = out.get("celltype") or out.get("target_celltype") or out.get("target") or "unknown"
+        out["timepoint"] = out.get("timepoint") or out.get("stage") or "unknown"
+        out["de_genes"] = list(out.get("de_genes") or out.get("marker_genes_consulted") or [])
+        out["atac_available"] = bool(out.get("atac_available", False))
+        out["candidates"] = [
+            cls._coerce_candidate_for_schema(c)
+            for c in out.get("candidates", [])
+            if isinstance(c, dict)
+        ]
+        note_parts = [out.get("notes"), out.get("caveats"), out.get("model_notes")]
+        out["notes"] = "\n".join(cls._stringify_notes(p) for p in note_parts if p)
+        return out
+
+    @classmethod
+    def _coerce_ml_report_data(cls, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Return data compatible with MLPredictionReport.from_dict()."""
+        out = dict(data)
+        out["model_used"] = out.get("model_used") or out.get("model") or "unknown"
+        out["objective_function"] = (
+            out.get("objective_function")
+            or out.get("objective_used")
+            or out.get("objective")
+            or (out.get("de_novo_ism") or {}).get("objective")
+            or "unknown"
+        )
+        out["candidate_predictions"] = list(out.get("candidate_predictions") or [])
+
+        designs = list(out.get("ism_designs") or [])
+        for run in out.get("ism_runs") or []:
+            if isinstance(run, dict):
+                designs.append({
+                    "seed_source": run.get("seed_source", "random_seed"),
+                    "seed_index_or_id": run.get("seed") or run.get("seed_index_or_id"),
+                    "final_sequence": run.get("final_sequence") or run.get("best_sequence"),
+                    "final_score": run.get("final_score") or run.get("best_score"),
+                    "trajectory_csv": run.get("trajectory_csv") or run.get("output_csv"),
+                    "n_rounds": run.get("n_rounds") or run.get("max_iterations"),
+                    **run,
+                })
+        de_novo = out.get("de_novo_ism")
+        if isinstance(de_novo, dict):
+            final_summary = de_novo.get("final_summary") or {}
+            designs.append({
+                "seed_source": de_novo.get("seed_source", "random_seed"),
+                "seed_index_or_id": de_novo.get("seed"),
+                "final_sequence": de_novo.get("final_sequence") or de_novo.get("best_sequence"),
+                "final_score": (
+                    de_novo.get("final_score")
+                    or de_novo.get("best_score")
+                    or de_novo.get("optimizer_internal_best_score_log_gap_eps_0p1")
+                    or final_summary.get("log_gap_vs_bg_mean_eps_0p1")
+                    or final_summary.get("log_gap_vs_bg_mean_eps_1e6")
+                ),
+                "trajectory_csv": de_novo.get("trajectory_csv") or de_novo.get("output_csv"),
+                "n_rounds": de_novo.get("n_rounds_completed") or de_novo.get("max_iterations"),
+                **de_novo,
+            })
+        out["ism_designs"] = designs
+
+        note_parts = [
+            out.get("notes"), out.get("summary"), out.get("caveats"),
+            out.get("bounded_run_notes"), out.get("disclosure_text"),
+            out.get("methodology_notes"), out.get("tool_layer_limitations"),
+        ]
+        out["notes"] = "\n".join(cls._stringify_notes(p) for p in note_parts if p)
+        return out
+
+    @classmethod
+    def _coerce_interpretation_report_data(cls, data: Dict[str, Any]) -> Dict[str, Any]:
+        """Return data compatible with InterpretationReport.from_dict()."""
+        out = dict(data)
+        per_sequence = out.get("per_sequence")
+        if isinstance(per_sequence, dict):
+            out["per_sequence"] = [
+                ({"sequence_id": key, **value} if isinstance(value, dict) else {"sequence_id": key, "value": value})
+                for key, value in per_sequence.items()
+            ]
+        elif per_sequence is None:
+            out["per_sequence"] = []
+        else:
+            normalized = []
+            for idx, item in enumerate(per_sequence):
+                if isinstance(item, dict):
+                    normalized.append(item)
+                else:
+                    normalized.append({"sequence_id": str(idx), "value": item})
+            out["per_sequence"] = normalized
+
+        naturalness = out.get("naturalness_per_sequence") or {}
+        out["naturalness_per_sequence"] = naturalness if isinstance(naturalness, dict) else {}
+        out["has_blocking_issues"] = bool(out.get("has_blocking_issues", False))
+        out["blocking_issues"] = list(out.get("blocking_issues") or [])
+        note_parts = [
+            out.get("notes"), out.get("summary_notes"), out.get("coverage_caveat"),
+            out.get("disclosure_text"), out.get("tool_layer_limitations"),
+        ]
+        out["notes"] = "\n".join(cls._stringify_notes(p) for p in note_parts if p)
+        return out
+
     def _read_role_reports(
         self,
     ) -> tuple[
@@ -918,12 +1151,14 @@ class AgenticCREAgent:
             data = self._safe_load_json(bio_path)
             if data is not None:
                 try:
-                    biologist = BiologistReport.from_dict(data)
+                    biologist = BiologistReport.from_dict(
+                        self._coerce_biologist_report_data(data)
+                    )
                 except (KeyError, TypeError, ValueError) as e:
                     import sys
                     print(
                         f"[master-report] biologist_report.json failed "
-                        f"schema validation: {e}",
+                        f"schema validation after alias coercion: {e}",
                         file=sys.stderr,
                     )
 
@@ -932,12 +1167,14 @@ class AgenticCREAgent:
             data = self._safe_load_json(ml_path)
             if data is not None:
                 try:
-                    ml = MLPredictionReport.from_dict(data)
+                    ml = MLPredictionReport.from_dict(
+                        self._coerce_ml_report_data(data)
+                    )
                 except (KeyError, TypeError, ValueError) as e:
                     import sys
                     print(
                         f"[master-report] ml_prediction_report.json "
-                        f"failed schema validation: {e}",
+                        f"failed schema validation after alias coercion: {e}",
                         file=sys.stderr,
                     )
 
@@ -946,12 +1183,14 @@ class AgenticCREAgent:
             data = self._safe_load_json(interp_path)
             if data is not None:
                 try:
-                    interp = InterpretationReport.from_dict(data)
+                    interp = InterpretationReport.from_dict(
+                        self._coerce_interpretation_report_data(data)
+                    )
                 except (KeyError, TypeError, ValueError) as e:
                     import sys
                     print(
                         f"[master-report] interpretation_report.json "
-                        f"failed schema validation: {e}",
+                        f"failed schema validation after alias coercion: {e}",
                         file=sys.stderr,
                     )
 
