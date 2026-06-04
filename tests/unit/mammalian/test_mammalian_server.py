@@ -142,8 +142,9 @@ async def test_mammalian_optimize_mcp_borzoi_adds_construct_metadata() -> None:
         result = await mammalian_optimize_mcp.handler(args)
 
     parsed = json.loads(result["content"][0]["text"])
-    assert parsed["construct"]["insertion_site"] == "Rosa26_mouse"
+    assert parsed["construct"]["insertion_site"] == "Rosa26_mouse_GRCm39"
     assert parsed["construct"]["insertion_site_species"] == "mouse"
+    assert parsed["construct"]["assembly"] == "GRCm39"
 
 
 def test_mammalian_server_tool_count() -> None:

@@ -100,6 +100,13 @@ class TestBuildOptions:
             assert options.hooks is not None
             assert "PreToolUse" in options.hooks
 
+    def test_options_can_disable_sdk_hooks_for_query_mode(self):
+        agent = AgenticCREAgent(enable_sdk_hooks=False)
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
+             patch("agenticcre.agent.get_all_agents", return_value={}):
+            options = agent._build_options("Test goal")
+            assert options.hooks is None
+
     def test_options_have_allowed_tools(self):
         agent = AgenticCREAgent()
         with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \

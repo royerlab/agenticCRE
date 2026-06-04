@@ -129,12 +129,18 @@ def _mammalian_to_grelu_optimize_payload(
 
     metadata: Dict[str, Any] = {}
     if mdl == "borzoi":
-        metadata["construct"] = mod._resolve_borzoi_construct_metadata(
+        context_kwargs, construct_metadata = mod._prepare_borzoi_context_kwargs(
             org,
+            start_sequence=args.get("start_sequence"),
+            element_length=int(args.get("element_length", 200)),
+            element_window=args.get("element_window"),
             insertion_site=args.get("insertion_site"),
+            seed=args.get("seed"),
             fp_name=args.get("fp_name"),
             include_utr=bool(args.get("include_utr", False)),
         )
+        payload.update(context_kwargs)
+        metadata["construct"] = construct_metadata
     return payload, metadata
 
 

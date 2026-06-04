@@ -25,8 +25,9 @@ Usage:
 
 import gzip
 import os
+import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 import warnings
 
 
@@ -38,26 +39,58 @@ DEFAULT_GENOME_PATHS = {
         "assembly": "GRCz11",
     },
     "human": {
-        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/human_genome_GRCh38/fasta/genome.fa",
-        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/human_genome_GRCh38/genes/genes.gtf.gz",
+        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/fasta/genome.fa",
+        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/genes/genes.gtf.gz",
         "assembly": "GRCh38",
     },
     "mouse": {
-        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_GRCm39/fasta/genome.fa",
-        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_GRCm39/genes/genes.gtf.gz",
+        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/mouse_gencode_M31_GRCm39_cellranger/fasta/genome.fa",
+        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/mouse_gencode_M31_GRCm39_cellranger/genes/genes.gtf.gz",
         "assembly": "GRCm39",
     },
 }
 
+GENOME_PATH_ENV_VARS = {
+    "zebrafish": {
+        "fasta": ("AGENTICCRE_ZEBRAFISH_FASTA", "AGENTICCRE_GRCZ11_FASTA"),
+        "gtf": ("AGENTICCRE_ZEBRAFISH_GTF", "AGENTICCRE_GRCZ11_GTF"),
+    },
+    "human": {
+        "fasta": ("AGENTICCRE_HUMAN_FASTA", "AGENTICCRE_HG38_FASTA"),
+        "gtf": ("AGENTICCRE_HUMAN_GTF", "AGENTICCRE_HG38_GTF"),
+    },
+    "mouse": {
+        "fasta": ("AGENTICCRE_MOUSE_FASTA", "AGENTICCRE_GRCM39_FASTA", "AGENTICCRE_MM10_FASTA"),
+        "gtf": ("AGENTICCRE_MOUSE_GTF", "AGENTICCRE_GRCM39_GTF", "AGENTICCRE_MM10_GTF"),
+    },
+}
+
+
+def _first_existing_env_path(env_vars: Tuple[str, ...]) -> Optional[str]:
+    """Return first existing path named by env vars, or None if unset/missing."""
+    for env_var in env_vars:
+        raw = os.environ.get(env_var, "").strip()
+        if raw and Path(raw).exists():
+            return raw
+    return None
+
 
 def _get_genome_paths(species: str) -> Dict[str, str]:
-    """Get genome file paths for a species."""
+    """Get genome file paths for a species, honoring AGENTICCRE_* overrides."""
     if species not in DEFAULT_GENOME_PATHS:
         raise ValueError(
             f"Unknown species: {species}. "
             f"Available: {list(DEFAULT_GENOME_PATHS.keys())}"
         )
-    return DEFAULT_GENOME_PATHS[species]
+    paths = dict(DEFAULT_GENOME_PATHS[species])
+    envs = GENOME_PATH_ENV_VARS.get(species, {})
+    fasta_override = _first_existing_env_path(envs.get("fasta", ()))
+    gtf_override = _first_existing_env_path(envs.get("gtf", ()))
+    if fasta_override:
+        paths["fasta"] = fasta_override
+    if gtf_override:
+        paths["gtf"] = gtf_override
+    return paths
 
 
 def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
@@ -379,6 +412,104 @@ def extract_promoters(
     }
 
 
+def _parse_region(region: Union[str, Dict[str, Any]], one_based: bool = True) -> Dict[str, Any]:
+    """Parse a genomic region string/dict into chrom/start/end/strand/name.
+
+    String format is ``chr:start-end`` with commas allowed.  Coordinates are
+    interpreted as 1-based inclusive by default, matching common browser/GTF
+    notation; set ``one_based=False`` for 0-based half-open inputs.
+    """
+    if isinstance(region, dict):
+        chrom = str(region.get("chrom") or region.get("chromosome") or "")
+        start = int(region["start"])
+        end = int(region["end"])
+        strand = str(region.get("strand", "+"))
+        name = str(region.get("name") or region.get("id") or region.get("gene") or f"{chrom}:{start}-{end}")
+    elif isinstance(region, str):
+        m = re.match(r"^([^:]+):(\d[\d,]*)-(\d[\d,]*)(?:\(([+-])\))?$", region.strip())
+        if not m:
+            raise ValueError(
+                f"Invalid region {region!r}; expected 'chr:start-end' or dict with chrom/start/end"
+            )
+        chrom = m.group(1)
+        start = int(m.group(2).replace(",", ""))
+        end = int(m.group(3).replace(",", ""))
+        strand = m.group(4) or "+"
+        name = region
+    else:
+        raise ValueError(f"region must be string or dict, got {type(region).__name__}")
+
+    if end < start:
+        raise ValueError(f"Region end {end} is before start {start}: {region!r}")
+    start0 = start - 1 if one_based else start
+    end0 = end if one_based else end
+    return {"name": name, "chrom": chrom, "start0": start0, "end0": end0, "strand": strand}
+
+
+def extract_genomic_sequences(
+    regions: List[Union[str, Dict[str, Any]]],
+    species: str = "zebrafish",
+    genome: Optional[str] = None,
+    fasta_path: Optional[str] = None,
+    one_based: bool = True,
+) -> Dict[str, Any]:
+    """Extract arbitrary genomic intervals from a species FASTA.
+
+    Use this for literature/VISTA/known-CRE coordinates where the agent already
+    has a genomic interval and should not emit placeholder ``N`` sequences.
+    """
+    paths = _get_genome_paths(species)
+    if fasta_path is None:
+        fasta_path = paths["fasta"]
+    if genome is None:
+        genome = paths["assembly"]
+
+    if not Path(fasta_path).exists():
+        return {
+            "error": f"Genome FASTA not found: {fasta_path}",
+            "suggestion": "Set the species-specific AGENTICCRE_*_FASTA environment variable",
+            "species": species,
+            "genome": genome,
+        }
+
+    sequences = []
+    failed = []
+    for region in regions:
+        try:
+            parsed = _parse_region(region, one_based=one_based)
+            seq = _extract_sequence_from_fasta(
+                fasta_path,
+                parsed["chrom"],
+                parsed["start0"],
+                parsed["end0"],
+                parsed["strand"],
+            )
+            sequences.append({
+                "name": parsed["name"],
+                "sequence": seq,
+                "chrom": parsed["chrom"],
+                "start": parsed["start0"] + 1 if one_based else parsed["start0"],
+                "end": parsed["end0"] if one_based else parsed["end0"],
+                "start0": parsed["start0"],
+                "end0": parsed["end0"],
+                "strand": parsed["strand"],
+                "length": len(seq),
+            })
+        except Exception as e:
+            failed.append({"region": region, "error": str(e)})
+
+    return {
+        "sequences": sequences,
+        "genome": genome,
+        "species": species,
+        "fasta_path": fasta_path,
+        "coordinate_convention": "1-based inclusive" if one_based else "0-based half-open",
+        "n_found": len(sequences),
+        "n_failed": len(failed),
+        "failed_regions": failed,
+    }
+
+
 def batch_extract_promoters(
     gene_list_path: str,
     output_fasta: str,
@@ -467,6 +598,36 @@ PROMOTER_TOOL_SCHEMAS = [
         }
     },
     {
+        "name": "extract_genomic_sequences",
+        "description": (
+            "Extract DNA for arbitrary genomic intervals such as VISTA, ENCODE, "
+            "or literature-derived enhancer coordinates. Coordinates may be "
+            "strings like 'chr6:113043843-113054294' or dicts with chrom/start/end. "
+            "Default coordinate convention is 1-based inclusive."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "regions": {
+                    "type": "array",
+                    "items": {"type": ["string", "object"]},
+                    "description": "Genomic intervals to extract",
+                },
+                "species": {
+                    "type": "string",
+                    "enum": ["zebrafish", "human", "mouse"],
+                    "default": "zebrafish",
+                },
+                "one_based": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Interpret starts as 1-based inclusive coordinates (default true).",
+                },
+            },
+            "required": ["regions"],
+        },
+    },
+    {
         "name": "get_tss_coordinates",
         "description": (
             "Get TSS (Transcription Start Site) coordinates for a list of genes. "
@@ -500,6 +661,7 @@ PROMOTER_TOOL_SCHEMAS = [
 
 PROMOTER_TOOL_FUNCTIONS = {
     "extract_promoters": extract_promoters,
+    "extract_genomic_sequences": extract_genomic_sequences,
     "get_tss_coordinates": get_tss_coordinates,
 }
 
