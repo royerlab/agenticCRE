@@ -402,22 +402,11 @@ class AgenticCREAgent:
             # so the SDK's Task tool can dispatch to the role-based
             # AgentDefinitions.
             agents=role_agents,
-            hooks=self._hooks.as_sdk_hooks(),
-            allowed_tools=allowed_tools,
+            # Merge fix (eeacf36/#177): keep main's enable_sdk_hooks gate AND
+            # our use_harness-driven allowed_tools variable. The merge had
+            # duplicated both kwargs (one per side) → SyntaxError.
             hooks=self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else None,
-            allowed_tools=[
-                # Built-in tools for orchestration
-                "Task",
-                "AskUserQuestion",
-                "Read",
-                # All MCP tools
-                "mcp__prediction__*",
-                "mcp__optimization__*",
-                "mcp__analysis__*",
-                "mcp__discovery__*",
-                "mcp__synthesis__*",  # M3 (2026-05-04)
-                "mcp__mammalian__*",  # human/mouse high-level wrappers
-            ],
+            allowed_tools=allowed_tools,
             max_turns=self.max_turns,
             permission_mode="bypassPermissions",
             env=env,
