@@ -1,0 +1,125 @@
+"""Unit tests for the no-harness baseline toggle + provider routing (spec)."""
+
+from unittest.mock import patch, MagicMock
+
+from agenticcre.agent import AgenticCREAgent, HARNESS_TOOLS, BASELINE_TOOLS
+
+
+def _build(agent):
+    """Build options with only the MCP-config factory patched out (it would
+    otherwise construct stdio server configs). get_all_agents() runs for real —
+    it's pure AgentDefinition/string construction, no GPU/network — so harness-on
+    assertions see the actual 3 role agents."""
+    with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}):
+        return agent._build_options("Design an enhancer for myotome at 16hpf")
+
+
+class TestHarnessToggle:
+    def test_harness_off_has_no_subagents(self):
+        agent = AgenticCREAgent(use_harness=False)
+        options = _build(agent)
+        assert options.agents == {}
+
+    def test_harness_off_tool_list_is_baseline(self):
+        agent = AgenticCREAgent(use_harness=False)
+        options = _build(agent)
+        assert options.allowed_tools == BASELINE_TOOLS
+        # The three leak-prone capabilities are gone:
+        assert "Task" not in options.allowed_tools
+        assert "AskUserQuestion" not in options.allowed_tools
+        assert "mcp__synthesis__*" not in options.allowed_tools
+        # Core scientific tools remain:
+        assert "Read" in options.allowed_tools
+        assert "mcp__prediction__*" in options.allowed_tools
+        assert "mcp__mammalian__*" in options.allowed_tools
+
+    def test_harness_off_uses_baseline_prompt(self):
+        agent = AgenticCREAgent(use_harness=False)
+        options = _build(agent)
+        assert "do not ask clarifying questions" in options.system_prompt.lower()
+        assert "biologist-agent" not in options.system_prompt
+
+    def test_harness_on_is_unchanged(self):
+        agent = AgenticCREAgent(use_harness=True)  # default
+        options = _build(agent)
+        assert options.allowed_tools == HARNESS_TOOLS
+        assert "Task" in options.allowed_tools
+        assert "mcp__synthesis__*" in options.allowed_tools
+        assert len(options.agents) == 3  # biologist / ai-ml / comp-biologist
+
+
+class TestProviderRouting:
+    def test_no_routing_by_default(self):
+        agent = AgenticCREAgent()
+        options = _build(agent)
+        assert "ANTHROPIC_BASE_URL" not in options.env
+        assert "ANTHROPIC_AUTH_TOKEN" not in options.env
+        assert "ANTHROPIC_SMALL_FAST_MODEL" not in options.env
+
+    def test_env_injected_when_set(self):
+        agent = AgenticCREAgent(
+            model="openai/gpt-5",
+            base_url="http://sam.clusternet:8000",
+            auth_token="sk-anything",
+            small_fast_model="openai/gpt-4o-mini",
+        )
+        options = _build(agent)
+        assert options.env["ANTHROPIC_BASE_URL"] == "http://sam.clusternet:8000"
+        assert options.env["ANTHROPIC_AUTH_TOKEN"] == "sk-anything"
+        assert options.env["ANTHROPIC_SMALL_FAST_MODEL"] == "openai/gpt-4o-mini"
+        assert options.model == "openai/gpt-5"
+
+
+class TestRoleAgentModel:
+    def test_default_keeps_opus(self):
+        agent = AgenticCREAgent(use_harness=True)
+        options = _build(agent)
+        assert all(ad.model == "opus" for ad in options.agents.values())
+
+    def test_override_retargets_all_role_agents(self):
+        agent = AgenticCREAgent(use_harness=True, role_agent_model="openai/gpt-5")
+        options = _build(agent)
+        assert options.agents  # non-empty
+        assert all(ad.model == "openai/gpt-5" for ad in options.agents.values())
+
+
+class TestStderrAndFinalText:
+    def test_stderr_attached_even_when_not_verbose(self):
+        agent = AgenticCREAgent(verbose=False)
+        options = _build(agent)
+        assert options.stderr is not None  # captured for run_meta failure tails
+
+    def test_final_text_property_reads_internal(self):
+        agent = AgenticCREAgent()
+        assert agent.final_text == ""
+        agent._final_text = "DESIGNED SEQUENCE: ATCG"
+        assert agent.final_text == "DESIGNED SEQUENCE: ATCG"
+
+
+import pytest
+
+
+class TestRunOnce:
+    @pytest.mark.asyncio
+    async def test_run_once_populates_instance(self):
+        agent = AgenticCREAgent(use_harness=False, verbose=False)
+
+        async def fake_query(prompt, options):
+            # Simulate the SDK yielding nothing; _process_message untouched.
+            agent._final_text = "DESIGNED SEQUENCE: ACGT"
+            return
+            yield  # make this an async generator
+
+        with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
+             patch("agenticcre.agent.query", side_effect=fake_query):
+            result = await agent.run_once("design something")
+
+        assert result is not None
+        assert agent.final_text == "DESIGNED SEQUENCE: ACGT"
+
+    def test_run_signature_accepts_new_params(self):
+        import inspect
+        sig = inspect.signature(AgenticCREAgent.run)
+        for p in ("use_harness", "base_url", "auth_token",
+                  "small_fast_model", "role_agent_model"):
+            assert p in sig.parameters

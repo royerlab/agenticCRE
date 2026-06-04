@@ -15,6 +15,7 @@ from agenticcre.sdk_agents import (
     get_analysis_specialist,
     get_validation_specialist,
     get_orchestrator_prompt_for_sdk,
+    get_baseline_prompt_for_sdk,
     get_all_specialists,
     get_all_agents,
     DESIGN_SPECIALIST_TOOLS,
@@ -398,3 +399,44 @@ class TestCompBiologistVerdictLogic:
             p = fn("zebrafish").prompt
             assert "Uniform-endogenous-weakness pattern" not in p
             assert "model_resolution_uniform" not in p
+
+
+class TestBaselinePrompt:
+    """Fair-minimal no-harness baseline prompt (spec §5.2)."""
+
+    @pytest.mark.parametrize("organism,fact", [
+        ("zebrafish", "GRCz11"), ("human", "hg38"), ("mouse", "mm10"),
+    ])
+    def test_includes_organism_facts(self, organism, fact):
+        # Matched organism facts present for every organism.
+        assert fact in get_baseline_prompt_for_sdk(organism)
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_includes_non_interactive_sentence(self, organism):
+        prompt = get_baseline_prompt_for_sdk(organism)
+        assert "do not ask clarifying questions" in prompt.lower()
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_mentions_tools_and_output(self, organism):
+        prompt = get_baseline_prompt_for_sdk(organism)
+        assert "tool" in prompt.lower()
+        assert "sequence" in prompt.lower()
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_excludes_orchestration_blocks(self, organism):
+        # Must hold for EVERY organism. The human/mouse ORGANISM_CONTEXT
+        # ["context"] prose embeds the Census clarification gate, so these
+        # load-bearing sentinels (AskUserQuestion / ToolSearch / "Apply this
+        # gate" / "disambiguation") pin that the baseline uses facts-only and
+        # never leaks orchestration. They FAIL if the gate prose is reintroduced.
+        prompt = get_baseline_prompt_for_sdk(organism)
+        for sentinel in (
+            "biologist-agent", "Design Plan Confirmation", "Clarification gate",
+            "AskUserQuestion", "ToolSearch", "Apply this gate",
+            "log_gap",  # REGULATORY_DESIGN_KNOWLEDGE sentinel
+        ):
+            assert sentinel not in prompt, (
+                f"{sentinel!r} leaked into the {organism} baseline prompt"
+            )
+        assert "MASTER" not in prompt.upper()
+        assert "disambiguation" not in prompt.lower()
