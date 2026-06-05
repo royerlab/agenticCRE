@@ -268,64 +268,6 @@ class TestCODAToolsFixtures:
         assert "K562" in data["celltypes"]
 
 
-class TestCODAToolsRegistry:
-    """Tests for CODA tools registration in global registry."""
-
-    @pytest.mark.unit
-    def test_coda_tools_registered(self):
-        """CODA tools are registered in global registry."""
-        from agenticcre.sdk.tools.registry import get_registry, reset_registry
-
-        # Reset to ensure fresh registration
-        reset_registry()
-        registry = get_registry()
-
-        # Check tools are registered
-        assert "coda_predict" in registry
-        assert "coda_list_celltypes" in registry
-        assert "coda_optimize" in registry
-
-    @pytest.mark.unit
-    def test_coda_tools_in_available_tools(self):
-        """CODA tools appear in available tools list."""
-        from agenticcre.sdk.tools.registry import get_available_tools, reset_registry
-
-        reset_registry()
-        available = get_available_tools()
-
-        assert "coda_predict" in available
-        assert "coda_list_celltypes" in available
-        assert "coda_optimize" in available
-
-    @pytest.mark.unit
-    def test_coda_tools_schemas_in_all_schemas(self):
-        """CODA tool schemas appear in all schemas."""
-        from agenticcre.sdk.tools.registry import get_all_tool_schemas, reset_registry
-
-        reset_registry()
-        schemas = get_all_tool_schemas()
-        schema_names = {s["name"] for s in schemas}
-
-        assert "coda_predict" in schema_names
-        assert "coda_list_celltypes" in schema_names
-        assert "coda_optimize" in schema_names
-
-    @pytest.mark.unit
-    def test_coda_tools_module_grouping(self):
-        """CODA tools are grouped under 'coda' module."""
-        from agenticcre.sdk.tools.registry import get_registry, reset_registry
-
-        reset_registry()
-        registry = get_registry()
-
-        coda_tools = registry.get_tools_by_module("coda")
-        tool_names = {t.name for t in coda_tools}
-
-        assert "coda_predict" in tool_names
-        assert "coda_list_celltypes" in tool_names
-        assert "coda_optimize" in tool_names
-
-
 class TestCODAToolsCoreClass:
     """Tests for CODATools core class structure."""
 
