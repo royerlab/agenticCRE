@@ -672,6 +672,27 @@ class AgenticCREAgent:
                 msg_role = ""
                 msg_agent_id = ""
 
+            # DEFECT-1 (2026-06) — parallel-batch follower reasoning.
+            # A single AssistantMessage may carry preceding thinking/text
+            # then MULTIPLE ToolUseBlocks (a parallel tool batch). All of
+            # those calls share ONE block of model reasoning — the text the
+            # model emitted before deciding to fire the batch.
+            #
+            # Chosen semantics: CARRY. We snapshot the reasoning the first
+            # time a ToolUseBlock is hit in this message and reuse that same
+            # snapshot for every subsequent ToolUseBlock in the same message,
+            # so followers are not reason_len=0. We do NOT re-emit it into
+            # the next message's buffer (it is consumed by this batch), and
+            # we do NOT double-count: each call records the snapshot once.
+            #
+            # The buffer is cleared via ``buf.clear()`` (mutate in place) so
+            # the snapshot/clear works identically for the orchestrator's
+            # ``_pending_reasoning_blocks`` and a sub-agent's buffer — the
+            # previous code relied on a subtle list-aliasing side-effect of
+            # rebinding ``self._pending_reasoning_blocks = []`` while ``buf``
+            # still pointed at the old list, which happened to carry the
+            # reasoning to followers but was fragile and undocumented.
+            batch_reasoning: Optional[str] = None
             for block in msg.content:
                 if isinstance(block, TextBlock):
                     # Only let the orchestrator's text define the final-text
@@ -695,15 +716,16 @@ class AgenticCREAgent:
                             ) or "subagent"
                             self._subagent_role_by_parent[block.id] = child_role
 
-                    # Bind accumulated reasoning from this conversation's
-                    # buffer (orchestrator's, or this sub-agent's).
-                    reasoning = " \n\n".join(
-                        b.strip() for b in buf if b and b.strip()
-                    )
-                    if is_subagent_msg:
-                        self._subagent_pending_reasoning[parent_id] = []
-                    else:
-                        self._pending_reasoning_blocks = []
+                    # Snapshot the accumulated reasoning ONCE per message
+                    # (the lead's reasoning) and reuse it for all followers.
+                    if batch_reasoning is None:
+                        batch_reasoning = " \n\n".join(
+                            b.strip() for b in buf if b and b.strip()
+                        )
+                        # Clear in place so the snapshot isn't re-consumed by
+                        # the next message; works for both buffer kinds.
+                        buf.clear()
+                    reasoning = batch_reasoning
 
                     self._result.tool_calls.append({
                         "tool_name": block.name,
@@ -1611,6 +1633,13 @@ class AgenticCREAgent:
 
         # Attach reasoning trace
         self._result.reasoning = self.get_reasoning_trace()
+
+        # DEFECT-1: hand the orchestrator's final SDK text to the hooks so
+        # ``end_session`` persists it as ``final_text.md``. Done here (the
+        # single result-assembly path called before every ``end_session``)
+        # rather than in each ``end_session`` caller.
+        if isinstance(self._hooks, FileLoggingHooks):
+            self._hooks.set_final_text(self._final_text)
 
         # PR-F (D-4, D-5): assemble master report from on-disk per-role
         # reports. Returns None when the session didn't produce any
