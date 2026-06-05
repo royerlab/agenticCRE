@@ -386,6 +386,66 @@ class ReasoningCaptureHooks:
                 break
         return {}
 
+    @staticmethod
+    def _has_live_reasoning(tool_calls: list) -> bool:
+        """True iff at least one recorded tool call carries non-empty live
+        reasoning text captured by ``AgenticCREAgent._process_message``.
+
+        This is the signal DEFECT-1 hinges on: in ``query()`` one-shot mode
+        the SDK IPC hooks fire "Stream closed" so ``self._trace`` is empty,
+        but the genuine per-call reasoning was still captured live and lives
+        on each ``tool_calls[*]["reasoning"]``. When present we build a
+        FAITHFUL trace from it instead of the boilerplate fallback.
+        """
+        return any(
+            (call.get("reasoning") or "").strip() for call in tool_calls
+        )
+
+    def build_trace_from_live_tool_calls(self, tool_calls: list) -> None:
+        """Populate the ReasoningTrace from LIVE per-call reasoning.
+
+        Faithful counterpart to ``rebuild_from_tool_calls``: each step's
+        ``tool_rationale`` is the actual text/thinking the model emitted
+        before the call (captured by ``_process_message`` into
+        ``tool_calls[*]["reasoning"]``), NOT the
+        "Reconstructed from message stream (IPC hooks inactive ...)"
+        boilerplate.
+
+        No-op when the trace already has steps (live IPC hooks fired) so it
+        never clobbers a genuinely-captured trace.
+        """
+        if self._trace.steps:
+            return
+
+        for i, call in enumerate(tool_calls, start=1):
+            tool_name = call.get("tool_name", "unknown")
+            bare_name = _strip_mcp_prefix(tool_name)
+            risk_tier = TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM")
+
+            raw_output = call.get("tool_output")
+            if isinstance(raw_output, dict) and "error" in raw_output:
+                outcome = "failure"
+            elif raw_output is not None:
+                outcome = "success"
+            else:
+                outcome = "pending"
+
+            reasoning = (call.get("reasoning") or "").strip()
+            tool_rationale = reasoning if reasoning else (
+                f"(no reasoning captured for this call; risk: {risk_tier})"
+            )
+
+            step = ReasoningStep(
+                step_number=i,
+                task_category=_categorize_tool(tool_name),
+                specific_goal=f"Call {bare_name}",
+                chosen_tool=bare_name,
+                tool_rationale=tool_rationale,
+                risk_tier=risk_tier,
+                outcome=outcome,
+            )
+            self._trace.add_step(step)
+
     def rebuild_from_tool_calls(self, tool_calls: list) -> None:
         """Rebuild ReasoningTrace from recorded tool calls (IPC-free fallback).
 
@@ -393,12 +453,25 @@ class ReasoningCaptureHooks:
         Reconstructs ReasoningStep entries from tool call records captured
         directly from SDK AssistantMessage / UserMessage parsing.
 
+        DEFECT-1 (2026-06): prefer the FAITHFUL live-reasoning path when any
+        tool call carries genuine captured reasoning — see
+        ``build_trace_from_live_tool_calls``. The boilerplate
+        ("Reconstructed from message stream (IPC hooks inactive ...)") is
+        emitted ONLY as the last-resort fallback when no live reasoning was
+        captured at all.
+
         If the trace already has steps (IPC hooks fired successfully), this
         method is a no-op — it never overwrites live hook data.
         """
         if self._trace.steps:
             return  # IPC hooks populated the trace — nothing to do
 
+        # Faithful path: live per-call reasoning was captured.
+        if self._has_live_reasoning(tool_calls):
+            self.build_trace_from_live_tool_calls(tool_calls)
+            return
+
+        # Last-resort fallback: no live reasoning anywhere → boilerplate.
         for i, call in enumerate(tool_calls, start=1):
             tool_name = call.get("tool_name", "unknown")
             bare_name = _strip_mcp_prefix(tool_name)
@@ -473,6 +546,12 @@ class FileLoggingHooks:
         self.session_dir: Optional[Path] = None
         self.tool_calls_file: Optional[Path] = None
         self.observation_log_file: Optional[Path] = None  # M2
+
+        # DEFECT-1 (2026-06): the orchestrator's final SDK assistant text.
+        # AgenticCREAgent pushes this via ``set_final_text`` before
+        # ``end_session`` so the answer survives as ``final_text.md`` even
+        # without the matrix runner (which previously was the only writer).
+        self.final_text: str = ""
 
         # Delegate reasoning capture
         self._reasoning = ReasoningCaptureHooks(session_id=session_id, goal=goal)
@@ -600,8 +679,27 @@ class FileLoggingHooks:
     ) -> Dict[str, Any]:
         return await self._reasoning.on_subagent_stop(input_data, tool_use_id, context)
 
+    def set_final_text(self, text: Optional[str]) -> None:
+        """Record the orchestrator's final SDK assistant text (DEFECT-1).
+
+        Called by ``AgenticCREAgent`` right before ``end_session`` so the
+        final answer is persisted as ``final_text.md``. Safe with None /
+        empty (stays empty → no file written).
+        """
+        if text:
+            self.final_text = text
+
     def save_trace(self):
-        """Save reasoning trace and summaries to session directory."""
+        """Save reasoning trace and summaries to session directory.
+
+        DEFECT-1 (2026-06): also writes a human-readable
+        ``reasoning_trace.md``. Because ``get_reasoning_trace`` populates
+        ``self._reasoning.trace`` from the LIVE per-call reasoning before
+        ``end_session`` runs, both ``reasoning_trace.json`` and
+        ``reasoning_trace.md`` are FAITHFUL (real model reasoning), not the
+        "Reconstructed from message stream (IPC hooks inactive)" boilerplate
+        — unless no live reasoning was captured at all.
+        """
         if not self.session_dir:
             return
 
@@ -609,6 +707,11 @@ class FileLoggingHooks:
         trace.complete()
 
         trace.save(self.session_dir / "reasoning_trace.json")
+
+        # Human-readable faithful trace (DEFECT-1). Reuses the existing
+        # markdown renderer so each step shows its real ``tool_rationale``.
+        with open(self.session_dir / "reasoning_trace.md", "w") as f:
+            f.write(trace.to_transcript_markdown())
 
         with open(self.session_dir / "transcript.md", "w") as f:
             f.write(trace.to_transcript_markdown())
@@ -634,6 +737,19 @@ class FileLoggingHooks:
                 metadata["status"] = result.status
             with open(metadata_file, "w") as f:
                 json.dump(metadata, f, indent=2)
+
+        # DEFECT-1 (2026-06): persist the orchestrator's final SDK assistant
+        # text so it survives without the matrix runner. Written whenever a
+        # non-empty final text was captured (via set_final_text).
+        if self.final_text:
+            try:
+                (self.session_dir / "final_text.md").write_text(self.final_text)
+            except OSError as e:
+                import sys
+                print(
+                    f"[logging] final_text.md write failed: {e}",
+                    file=sys.stderr,
+                )
 
         # Save result summary
         if result:
