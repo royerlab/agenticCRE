@@ -691,6 +691,11 @@ class ZebrafishDecimaTools:
             print(f"Using log-gap objective:")
             print(f"  epsilon={ratio_epsilon}")
 
+        # Target-only objective: maximize MHB activity, ignore background.
+        use_target_only = (objective_mode == "target_only") and not use_temporal
+        if use_target_only and verbose:
+            print("Using target-only objective: score = target_mean")
+
         # Temporal log-gap objective: cell-type specificity + temporal penalty
         use_temporal_log_gap = (objective_mode == "temporal_log_gap") and not use_temporal
         temporal_offtarget_indices = None
@@ -928,6 +933,11 @@ class ZebrafishDecimaTools:
                         target_mean = predictions[target_indices].mean()
                         background_mean = predictions[background_indices].mean()
                         score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                    elif use_target_only:
+                        # Target-only objective: maximize MHB activity, ignore background
+                        target_mean = predictions[target_indices].mean()
+                        background_mean = predictions[background_indices].mean()
+                        score = target_mean
                     else:
                         # Simple single-timepoint specificity (default)
                         target_mean = predictions[target_indices].mean()
@@ -1119,11 +1129,15 @@ class ZebrafishDecimaTools:
             score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
         elif objective_mode == "simple":
             score = target_mean - background_mean
+        elif objective_mode == "target_only":
+            score = target_mean
         elif objective_mode == "hybrid_ratio" or objective_mode == "hybrid_weighted_ratio":
             score = target_mean / (background_mean + ratio_epsilon)
         else:
-            # Default to simple gap
-            score = target_mean - background_mean
+            raise ValueError(
+                f"unknown objective_mode {objective_mode!r} in _compute_objective; "
+                "supported: log_gap, simple, target_only, hybrid_ratio"
+            )
 
         return score, target_mean, background_mean
 
@@ -2199,6 +2213,8 @@ class ZebrafishDecimaTools:
                         k = min(min_gap_top_k, len(bg_acts))
                         bg_worst = np.partition(bg_acts, -k)[-k:].mean()
                         hard_score = target_mean - lambda_offtarget * bg_worst
+                    elif objective_mode == "target_only":
+                        hard_score = target_mean
                     else:
                         hard_score = target_mean - bg_mean
 

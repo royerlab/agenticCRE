@@ -1153,6 +1153,38 @@ def _normalize_for_json(value: Any) -> Any:
     return value
 
 
+import math
+
+
+def make_per_sequence_entry(
+    sequence_id: str,
+    source: str,                      # "endogenous" | "ism"
+    target_mean: float,
+    background_mean: float,
+    motifs: Optional[List[Dict[str, Any]]] = None,
+    tfs: Optional[List[str]] = None,
+    tf_roles: Optional[List[Dict[str, Any]]] = None,
+    off_target_celltypes: Optional[List[str]] = None,
+    ratio_epsilon: float = 0.1,
+) -> Dict[str, Any]:
+    """Build one ``InterpretationReport.per_sequence`` entry with first-class
+    profile fields so Step 3 produces a uniform, schematized profile for BOTH
+    endogenous candidates and ISM designs (not ad-hoc keys on one sequence)."""
+    offs = off_target_celltypes or []
+    return {
+        "sequence_id": sequence_id,
+        "source": source,
+        "motifs": motifs or [],
+        "tfs": tfs or [],
+        "tf_roles": tf_roles or [],
+        "target_mean": float(target_mean),
+        "background_mean": float(background_mean),
+        "log_gap": math.log(target_mean + ratio_epsilon) - math.log(background_mean + ratio_epsilon),
+        "off_target_flag": bool(offs),
+        "off_target_celltypes": offs,
+    }
+
+
 @dataclass
 class InterpretationReport:
     """
@@ -1167,13 +1199,20 @@ class InterpretationReport:
     2 revisions per D-4).
 
     Args:
-        per_sequence: Per-design interpretation. Each entry has shape::
+        per_sequence: Per-design interpretation. Build entries via
+            ``make_per_sequence_entry`` so the schema is uniform across
+            BOTH endogenous candidates and ISM designs. Each entry has
+            shape::
 
                 {
                     "sequence_id": str,
+                    "source": str,                   # "endogenous" | "ism"
                     "motifs": List[Dict],            # FIMO matches
                     "tfs": List[str],                # detected TF names
                     "tf_roles": List[Dict],          # classify_tfs output
+                    "target_mean": float,            # re-scored target activity
+                    "background_mean": float,        # re-scored background activity
+                    "log_gap": float,                # log(T+eps) - log(B+eps)
                     "off_target_flag": bool,
                     "off_target_celltypes": List[str],
                 }
@@ -1292,7 +1331,10 @@ class MasterReport:
     revise_history: List[Dict[str, Any]] = field(default_factory=list)
     summary_markdown: str = ""
     audit_json: Dict[str, Any] = field(default_factory=dict)
-    master_report_schema_version: str = "1.0"
+    pareto_front: List[Dict[str, Any]] = field(default_factory=list)
+    ranked_candidates: List[Dict[str, Any]] = field(default_factory=list)
+    final_picks: List[Dict[str, Any]] = field(default_factory=list)
+    master_report_schema_version: str = "1.1"
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-serializable dict representation."""
@@ -1308,6 +1350,11 @@ class MasterReport:
                 _normalize_for_json(r) for r in self.revise_history
             ],
             "summary_markdown": self.summary_markdown,
+            "pareto_front": [_normalize_for_json(r) for r in self.pareto_front],
+            "ranked_candidates": [
+                _normalize_for_json(r) for r in self.ranked_candidates
+            ],
+            "final_picks": [_normalize_for_json(r) for r in self.final_picks],
             "audit_json": _normalize_for_json(self.audit_json),
             "master_report_schema_version": self.master_report_schema_version,
         }
@@ -1342,6 +1389,11 @@ class MasterReport:
             interpretation=interpretation,
             revise_history=[dict(r) for r in data.get("revise_history", [])],
             summary_markdown=data.get("summary_markdown", ""),
+            pareto_front=[dict(r) for r in data.get("pareto_front", [])],
+            ranked_candidates=[
+                dict(r) for r in data.get("ranked_candidates", [])
+            ],
+            final_picks=[dict(r) for r in data.get("final_picks", [])],
             audit_json=dict(data.get("audit_json", {})),
             master_report_schema_version=data.get(
                 "master_report_schema_version", "1.0"

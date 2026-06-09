@@ -439,7 +439,7 @@ class TestMasterReport:
     def test_revise_history_defaults_to_empty(self):
         report = MasterReport(user_goal="Design an MHB enhancer at 16hpf")
         assert report.revise_history == []
-        assert report.master_report_schema_version == "1.0"
+        assert report.master_report_schema_version == "1.1"  # bumped: pareto_front/ranked_candidates/final_picks
 
     def test_minimal_round_trip(self):
         report = MasterReport(

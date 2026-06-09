@@ -407,7 +407,7 @@ Background tasks:  {N_background} cell types
 |-----------------|---------------------------|----------------------------------------|
 | Timepoint       | 16hpf                     | User specifies different timepoint     |
 | Length           | 200bp                     | User specifies different length        |
-| Objective        | log_gap                   | User requests max expression (→simple) |
+| Objective        | log_gap                   | User requests pure max activity (→target_only) or specificity gap (→simple) |
 | Optimizer       | decima_optimize (ISM)     | User has existing sequence (→similarity_optimize) |
 | Iterations      | 100                       | User requests quick test (→25) or thorough (→200) |
 | Reporter        | EBFP @ MHB_default        | User specifies different FP or site    |
@@ -504,11 +504,22 @@ Whether or not revise rounds occurred, assemble the master report:
   4. Print the ``summary_markdown`` text as your last assistant
      message. The parent reads it from your final text and stores it
      in the master report.
+  5. **Pareto ranking (MHB demo, D-4 extension).** The parent has already
+     computed a Pareto front over the union of endogenous candidates +
+     ISM designs (``MasterReport.pareto_front`` / ``ranked_candidates`` /
+     ``final_picks``). In your ``summary_markdown`` you MUST present the
+     agent's own ranked top-3: pick one Pareto-optimal high-activity
+     design, one MHB-grammar leader, and one balanced knee-point, and
+     JUSTIFY each in 1-2 sentences from the per-sequence profiles and the
+     Pareto position. This is the one place you DO reason across the
+     population rather than relay.
 
 ### Pitfalls
 
-- Don't re-interpret reports yourself. Trust the comp-biologist's
-  ``has_blocking_issues`` signal even if you would disagree.
+- Don't re-interpret the comp-biologist's per-sequence verdicts or its
+  ``has_blocking_issues`` signal. EXCEPTION: the Step-5 Pareto ranking
+  IS your own cross-population judgement — make it explicitly, citing
+  the frontier and profiles.
 - Don't skip revise rounds for "speed" — the revise loop is the
   primary mechanism by which the agent demonstrates "responsible
   agentic design" (the manuscript framing).

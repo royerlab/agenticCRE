@@ -131,8 +131,8 @@ def _get_multi_init():
             "objective_mode": {
                 "type": "string",
                 "enum": [
-                    "simple", "log_gap", "similarity_weighted", "min_gap",
-                    "hybrid_weighted_ratio", "two_phase",
+                    "simple", "log_gap", "target_only", "similarity_weighted",
+                    "min_gap", "hybrid_weighted_ratio", "two_phase",
                 ],
                 "description": (
                     "Objective function for optimization. Default: log_gap "
@@ -281,6 +281,20 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
                             "type": "string",
                             "description": "Path to save this seed's optimization history CSV.",
                         },
+                        "objective_mode": {
+                            "type": "string",
+                            "enum": [
+                                "simple", "log_gap", "target_only",
+                                "similarity_weighted", "min_gap",
+                                "hybrid_weighted_ratio", "two_phase",
+                            ],
+                            "description": (
+                                "Per-seed objective override. Omit to use the "
+                                "top-level objective_mode. Set DIFFERENT objectives "
+                                "across seeds that share a start_sequence to run a "
+                                "same-seed objective sweep."
+                            ),
+                        },
                     },
                 },
                 "minItems": 1,
@@ -298,8 +312,8 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             "objective_mode": {
                 "type": "string",
                 "enum": [
-                    "simple", "log_gap", "similarity_weighted", "min_gap",
-                    "hybrid_weighted_ratio", "two_phase",
+                    "simple", "log_gap", "target_only", "similarity_weighted",
+                    "min_gap", "hybrid_weighted_ratio", "two_phase",
                 ],
                 "description": "Objective function shared across all seeds (default: log_gap)",
                 "default": "log_gap",
@@ -343,9 +357,15 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         seed_args["max_iterations"] = seed.get("max_iterations", 100)
         if "start_sequence" in seed:
             seed_args["start_sequence"] = seed["start_sequence"]
+        # Per-seed objective override → enables a seed × objective grid.
+        seed_obj = seed.get("objective_mode", base_args["objective_mode"])
+        seed_args["objective_mode"] = seed_obj
         csv_path = seed.get(
             "output_csv",
-            os.path.join(output_dir, f"seed_{i}_{target_celltype}_{timestamp}_optimization.csv"),
+            os.path.join(
+                output_dir,
+                f"seed_{i}_{seed_obj}_{target_celltype}_{timestamp}_optimization.csv",
+            ),
         )
         seed_args["output_csv"] = csv_path
         csv_paths.append(csv_path)
