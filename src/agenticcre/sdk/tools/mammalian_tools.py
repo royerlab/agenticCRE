@@ -22,6 +22,7 @@ from agenticcre.data.mammalian_atlases import (
 )
 from agenticcre.oracles import MammalianDecimaLoader
 from agenticcre.sdk.tools.census_tools import census_browse
+from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
 from agenticcre.sdk.tools.grelu_tools import (
     grelu_list_celltypes,
     grelu_optimize,
@@ -284,6 +285,7 @@ def mammalian_optimize(
     Human Decima optimization is out of scope for Phase 4; use Decima as a
     prediction oracle only once the HF env is available.
     """
+    max_iterations = clamp_opt_iterations(max_iterations)
     org = normalise_mammalian_organism(organism)
     mdl = _normalise_model(model)
     if mdl in CENSUS_LIST_MODELS:

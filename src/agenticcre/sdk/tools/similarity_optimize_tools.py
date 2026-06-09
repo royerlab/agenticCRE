@@ -30,6 +30,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
+
 
 def _load_similarity_data(project_root: Optional[Path] = None):
     """
@@ -220,6 +222,7 @@ def similarity_optimize(
         ... )
         >>> print(f"Score: {result['best_score']:.4f}")
     """
+    max_iterations = clamp_opt_iterations(max_iterations)
     from agenticcre.sdk.tools.decima_tools import (
         get_tools_instance,
         generate_random_sequence

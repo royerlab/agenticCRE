@@ -36,6 +36,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
+
 
 def _optimize_single_sequence(
     args: Tuple[Dict[str, str], str, str, int, bool, float, float]
@@ -168,6 +170,7 @@ def multi_init_optimize(
         ... )
         >>> print(f"Best: {result['best_candidate']['gene']}")
     """
+    max_iterations = clamp_opt_iterations(max_iterations)
     if not start_sequences:
         return {
             "error": "No starting sequences provided",
