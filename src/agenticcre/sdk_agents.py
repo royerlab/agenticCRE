@@ -393,32 +393,29 @@ and the top-5 off-target cell types. **You do NOT use these results
 to decide which candidates get ISM** — every candidate is evaluated;
 ISM is a separate, parallel path (Step 2).
 
-### Step 2 — Run 1–3 random-seed ISM runs (independent of Step 1)
+### Step 2 — Objective sweep at fixed seed(s) (independent of Step 1)
 
-ISM is a *separate* path from the candidate evaluation. You run 1–3
-independent ISM optimizations from random 200 bp seeds:
+ISM is a *separate* path from candidate evaluation. Run a SAME-SEED
+OBJECTIVE SWEEP via ONE ``decima_optimize_seeds`` call: hold each seed
+fixed and vary ``objective_mode`` so the objective is the only varying
+axis. Default grid (2 seeds × 3 objectives = 6 parallel SLURM jobs):
 
-- Use ``mammalian_optimize`` for human/mouse or ``optimize_sequence``
-  (or ``decima_optimize_seeds`` for parallel zebrafish multi-seed) with:
+- Seed R: a random 200 bp seed (omit ``start_sequence``).
+- Seed E: the top biologist candidate's sequence (``start_sequence`` =
+  ``BiologistReport.candidates[0].sequence`` — the only sanctioned
+  warm-start, and only for this comparative demo).
+- For EACH seed, emit three ``seeds[]`` entries with the SAME
+  ``start_sequence`` (or both omitted, for the random seed) and
+  ``objective_mode`` ∈ {``log_gap``, ``simple``, ``target_only``}.
+- ``max_iterations``: 100 (25 for a quick test).
 
-  - ``model``: same model family as Step 1.
-  - ``target_celltype``: from ``BiologistReport.celltype``.
-  - ``objective``: per the experiment -> objective table the
-    orchestrator chose. Default ``log_gap`` for lightsheet / transgenic
-    / HCR.
-  - ``max_iterations``: 100 unless the user requested faster (25) or
-    more thorough (200).
-  - ``start_sequence``: omit — the tool generates a random 200 bp seed
-    using a different RNG seed for each run (1–3 distinct random
-    starts).
+Then call ``decima_optimize_seeds_wait(run_id)``. Record one
+``ism_designs`` entry per (seed, objective) with its ``objective`` and
+``seed_source`` (``"random_seed"`` or ``"endogenous_warmstart"``).
 
-Number of ISM runs is configurable (1 / 2 / 3) via the orchestrator's
-clarification block based on the user's time budget. Default 3 unless
-told otherwise.
-
-Reasoning before each call: state the celltype, objective, why this
-many seeds (time budget), and the success criterion (e.g. "log_gap >
-0.5 with no off-target > 50% target").
+Reasoning before the call: state the seed set, the 3 objectives, and
+why a sweep (to expose the activity/specificity trade-off the Pareto
+step will rank).
 
 ### Step 3 — Write the report
 
@@ -427,8 +424,11 @@ Emit ``MLPredictionReport`` with:
 - ``objective_function``: the objective name.
 - ``candidate_predictions``: per-candidate forward inference results
   from Step 1 (one entry per biologist candidate).
-- ``ism_designs``: per-ISM-run results from Step 2 (1–3 entries),
-  each with ``seed_source="random_seed"`` and ``trajectory_csv``
+- ``ism_designs``: one entry per (seed, objective) from the Step 2
+  sweep (6 entries for the default 2 seeds × 3 objectives grid). Each
+  entry records its ``objective`` (``"log_gap"`` / ``"simple"`` /
+  ``"target_only"``), its ``seed_source`` (``"random_seed"`` for Seed R
+  or ``"endogenous_warmstart"`` for Seed E), and ``trajectory_csv``
   pointing at the on-disk CSV the optimizer wrote.
 
 The comp-biologist receives the union and decides which to recommend.

@@ -30,11 +30,12 @@ is search in DNA space. Receives a ``BiologistReport`` from disk and
 produces **two orthogonal evidence streams** for the comp-biologist:
 
 1. Forward-pass predictions on every candidate (report only).
-2. 1–3 separate random-seed ISM runs (no biological anchor).
+2. A same-seed multi-objective ISM sweep (one ``decima_optimize_seeds``
+   call fanning out a seed × objective grid).
 
 These are NOT coupled — biologist's candidates are evaluated, not
 optimized. ISM is independent design-space exploration. (Revised D-13,
-2026-05-07.)
+2026-05-07; objective-sweep extension 2026-06-09.)
 
 <!-- TODO: PI to curate this section. -->
 
@@ -55,9 +56,11 @@ The four canonical questions for this role:
   (decision tree lives in ``model-selection/SKILL.md``)
 - Q2 — objective: which loss matches the downstream experiment?
   (table in ``REGULATORY_DESIGN_KNOWLEDGE``; default ``log_gap``)
-- Q3 — number of ISM runs: 1, 2, or 3 random-seed runs (revised D-13).
-  Default 3 unless the user requested faster. NO warm-starts from
-  biologist's candidates — those are evaluated via forward-pass only.
+- Q3 — objective sweep: hold each seed fixed and vary ``objective_mode``
+  over {``log_gap``, ``simple``, ``target_only``} in ONE
+  ``decima_optimize_seeds`` call (default 2 seeds × 3 objectives). Seed R
+  is a random 200 bp seed; Seed E warm-starts from the top biologist
+  candidate (the only sanctioned warm-start, for this comparative demo).
 - Q4 — termination: what counts as "good enough" to hand to the
   comp-biologist? (log_gap threshold + off-target ratio + iteration cap)
 
@@ -134,9 +137,12 @@ Required fields:
 - ``objective_function`` — "log_gap" / "simple" / "min_gap" / etc.
 - ``candidate_predictions`` — per-candidate forward inference results
   (target_mean, background_mean, log_gap, top-5 off-targets)
-- ``ism_designs`` — 1–3 random-seed ISM runs (per revised D-13). Each
-  entry has ``seed_source="random_seed"`` (v1 default) and
-  ``trajectory_csv`` pointing at the on-disk CSV.
+- ``ism_designs`` — one entry per (seed, objective) from the same-seed
+  objective sweep (6 for the default 2 seeds × 3 objectives grid). Each
+  entry records its ``objective`` ({``log_gap``, ``simple``,
+  ``target_only``}), its ``seed_source`` (``"random_seed"`` for Seed R
+  or ``"endogenous_warmstart"`` for Seed E), and ``trajectory_csv``
+  pointing at the on-disk CSV.
 
 <!-- TODO: PI to curate this section if expansion is needed. -->
 
