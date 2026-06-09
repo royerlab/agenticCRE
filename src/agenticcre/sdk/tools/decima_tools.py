@@ -34,6 +34,8 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
+from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
+
 
 # =============================================================================
 # EBFP CARGO SEQUENCE (717bp)
@@ -396,6 +398,7 @@ def decima_optimize(
         ...     max_iterations=30
         ... )
     """
+    max_iterations = clamp_opt_iterations(max_iterations)
     # Resolve cargo from construct registry if fp_name provided
     if fp_name is not None and cargo_seq:
         raise ValueError("Cannot specify both fp_name and cargo_seq. Use one or the other.")

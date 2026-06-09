@@ -1,0 +1,14 @@
+Design a synthetic cis-regulatory enhancer that drives SPECIFIC expression in
+muscle at 16hpf in zebrafish, suitable for a transgenic reporter.
+
+Steps you should carry out (this is a FULL design run — execute, don't just plan):
+- Identify the correct target cell type for "muscle" at 16hpf and confirm it in
+  the prediction model.
+- Ground the design in endogenous regulatory sequence (DE markers, ATAC peaks /
+  peaks-from-DE-genes near the relevant muscle genes).
+- OPTIMIZE a candidate sequence to maximize muscle specificity (high on-target
+  activity, low off-target/background) using the available optimization tools.
+- Report the final designed DNA sequence with its predicted on-target activity
+  and specificity, plus a short rationale.
+
+Make reasonable assumptions and state them.

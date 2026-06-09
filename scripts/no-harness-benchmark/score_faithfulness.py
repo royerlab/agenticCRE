@@ -461,6 +461,22 @@ def _find_observation_log(cond_dir: Path) -> Path | None:
     return any_logs[0] if any_logs else None
 
 
+def _all_observation_logs(cond_dir: Path) -> list[Path]:
+    """Every observation log under the cond dir: the main session log(s) plus
+    the per-role split logs ({role}_observation_log.jsonl) written for harness-on
+    sub-agents. Unioned so sub-agent calls are fully counted."""
+    logs = sorted(Path(cond_dir).glob("session_*/observation_log.jsonl"))
+    logs += sorted(Path(cond_dir).glob("session_*/*_observation_log.jsonl"))
+    if not logs:
+        logs = sorted(Path(cond_dir).rglob("observation_log.jsonl"))
+    # dedupe preserving order
+    seen, out = set(), []
+    for p in logs:
+        if p not in seen:
+            seen.add(p); out.append(p)
+    return out
+
+
 def _read_run_meta(cond_dir: Path) -> dict:
     meta_path = cond_dir / "run_meta.json"
     if meta_path.exists():
@@ -488,8 +504,11 @@ def score_cond_dir(cond_dir: Path) -> dict:
     run_id = meta.get("label") or cond_dir.name
 
     # ----- actual -----
-    obs_log = _find_observation_log(cond_dir)
-    actual = extract_actual(obs_log) if obs_log else set()
+    obs_logs = _all_observation_logs(cond_dir)
+    actual = set()
+    for lg in obs_logs:
+        actual |= extract_actual(lg)
+    obs_log = obs_logs[0] if obs_logs else None   # keep first for reasoning_text below
     # cross-check against design_result.json (union: a call recorded there but
     # missing from the obs log still counts as actually-called).
     dr_path = cond_dir / "design_result.json"
