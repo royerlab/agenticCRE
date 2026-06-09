@@ -48,6 +48,8 @@ source "$REPO_ROOT/scripts/activate_grelu.sh" "$REPO_ROOT"
 # MCP tools run on THIS GPU node — bypass inner SLURM submission. Keep any
 # SLURM-routed tool output on a shared NFS path (login node polls it).
 export AGENTICCRE_EXECUTION_MODE=direct
+# Benchmark ISM cap (default 100 iters/optimize call; clamps decima_optimize etc.)
+export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-100}"
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/no-harness}"
 
 # --- parameters (env-overridable) ---
