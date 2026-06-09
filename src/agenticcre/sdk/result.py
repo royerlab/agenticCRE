@@ -1331,7 +1331,10 @@ class MasterReport:
     revise_history: List[Dict[str, Any]] = field(default_factory=list)
     summary_markdown: str = ""
     audit_json: Dict[str, Any] = field(default_factory=dict)
-    master_report_schema_version: str = "1.0"
+    pareto_front: List[Dict[str, Any]] = field(default_factory=list)
+    ranked_candidates: List[Dict[str, Any]] = field(default_factory=list)
+    final_picks: List[Dict[str, Any]] = field(default_factory=list)
+    master_report_schema_version: str = "1.1"
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-serializable dict representation."""
@@ -1347,6 +1350,11 @@ class MasterReport:
                 _normalize_for_json(r) for r in self.revise_history
             ],
             "summary_markdown": self.summary_markdown,
+            "pareto_front": [_normalize_for_json(r) for r in self.pareto_front],
+            "ranked_candidates": [
+                _normalize_for_json(r) for r in self.ranked_candidates
+            ],
+            "final_picks": [_normalize_for_json(r) for r in self.final_picks],
             "audit_json": _normalize_for_json(self.audit_json),
             "master_report_schema_version": self.master_report_schema_version,
         }
@@ -1381,6 +1389,11 @@ class MasterReport:
             interpretation=interpretation,
             revise_history=[dict(r) for r in data.get("revise_history", [])],
             summary_markdown=data.get("summary_markdown", ""),
+            pareto_front=[dict(r) for r in data.get("pareto_front", [])],
+            ranked_candidates=[
+                dict(r) for r in data.get("ranked_candidates", [])
+            ],
+            final_picks=[dict(r) for r in data.get("final_picks", [])],
             audit_json=dict(data.get("audit_json", {})),
             master_report_schema_version=data.get(
                 "master_report_schema_version", "1.0"
