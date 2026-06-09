@@ -1148,6 +1148,61 @@ class AgenticCREAgent:
             "objective": "log_gap",
         }
 
+    @staticmethod
+    def _build_candidate_union(ml) -> List[Dict[str, Any]]:
+        """Flatten candidate_predictions (endogenous) + ism_designs (optimized)
+        into one population for pareto_rank. Tolerates missing means (skips)."""
+        union: List[Dict[str, Any]] = []
+        if ml is None:
+            return union
+        for src, rows in (("endogenous", ml.candidate_predictions),
+                          ("ism", ml.ism_designs)):
+            for r in rows:
+                if r.get("target_mean") is None or r.get("background_mean") is None:
+                    continue
+                union.append({
+                    "seq_id": r.get("sequence_id") or r.get("seq_id") or f"{src}_{len(union)}",
+                    "sequence": r.get("sequence") or r.get("best_sequence") or "",
+                    "target_mean": float(r["target_mean"]),
+                    "background_mean": float(r["background_mean"]),
+                    "source": src,
+                    "objective": r.get("objective"),
+                })
+        return union
+
+    @staticmethod
+    def _write_final_sequences(session_dir, ranked_candidates, final_picks):
+        """Persist final designed sequences (endogenous + ISM) as FASTA + a
+        ranked CSV next to the master report, so designs survive on disk
+        independent of the JSON report (Output-persistence requirement)."""
+        import csv as _csv
+        pick_role = {p["seq_id"]: p.get("role", "") for p in (final_picks or [])}
+        cols = ["seq_id", "source", "objective", "target_mean", "background_mean",
+                "simple_gap", "log_gap", "on_pareto_simple", "on_pareto_log",
+                "below_floor", "mhb_score", "pick_role"]
+        with (session_dir / "ranked_candidates.csv").open("w", newline="") as f:
+            w = _csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+            w.writeheader()
+            for r in ranked_candidates:
+                row = dict(r)
+                row["pick_role"] = pick_role.get(r["seq_id"], "")
+                w.writerow(row)
+        with (session_dir / "final_sequences.fasta").open("w") as f:
+            for r in ranked_candidates:
+                seq = r.get("sequence") or ""
+                if not seq:
+                    continue
+                f.write(
+                    f">{r['seq_id']} source={r.get('source')} "
+                    f"objective={r.get('objective')} "
+                    f"T={float(r.get('target_mean', 0)):.4f} "
+                    f"B={float(r.get('background_mean', 0)):.4f} "
+                    f"log_gap={float(r.get('log_gap', 0)):.4f} "
+                    f"on_pareto_log={r.get('on_pareto_log')} "
+                    f"pick={pick_role.get(r['seq_id'], '')}\n"
+                )
+                f.write(seq + "\n")
+
     def _assemble_master_report(
         self,
         user_goal: str,
@@ -1207,6 +1262,24 @@ class AgenticCREAgent:
                 user_goal, biologist, ml, interp, revise_history
             )
 
+        # Step 4 (MHB demo): cross-sequence Pareto + ranked picks.
+        pareto_front: List[Dict[str, Any]] = []
+        ranked_candidates: List[Dict[str, Any]] = []
+        final_picks: List[Dict[str, Any]] = []
+        union = self._build_candidate_union(ml)
+        if union:
+            try:
+                from agenticcre.sdk.tools.pareto_tools import rank_pareto
+                res = rank_pareto(union)
+                ranked_candidates = res["ranked"]
+                pareto_front = [r for r in res["ranked"]
+                                if r.get("on_pareto_log") or r.get("on_pareto_simple")]
+                final_picks = [{"seq_id": sid, "role": role}
+                               for role, sid in res["picks"].items() if sid]
+            except Exception as e:  # never let ranking break report assembly
+                import sys
+                print(f"[master-report] pareto_rank failed: {e}", file=sys.stderr)
+
         audit_json: Dict[str, Any] = {
             "biologist": biologist.to_dict() if biologist else None,
             "ml": ml.to_dict() if ml else None,
@@ -1229,6 +1302,9 @@ class AgenticCREAgent:
             interpretation=interp,
             revise_history=revise_history,
             summary_markdown=summary_md,
+            pareto_front=pareto_front,
+            ranked_candidates=ranked_candidates,
+            final_picks=final_picks,
             audit_json=audit_json,
         )
 
@@ -1238,6 +1314,8 @@ class AgenticCREAgent:
                 master.to_json()
             )
             (session_dir / "master_report.md").write_text(summary_md)
+            if ranked_candidates:
+                self._write_final_sequences(session_dir, ranked_candidates, final_picks)
         except OSError as e:
             import sys
             print(
