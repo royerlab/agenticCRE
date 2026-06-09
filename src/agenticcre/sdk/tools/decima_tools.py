@@ -170,7 +170,9 @@ def decima_predict(
     fp_name: Optional[str] = None,
     insertion_site: Optional[str] = None,
     include_utr: bool = False,
-    return_full: bool = False
+    return_full: bool = False,
+    target_celltype: Optional[str] = None,
+    timepoint: str = "16hpf",
 ) -> Dict[str, Any]:
     """
     Predict regulatory activity across 304 zebrafish cell types.
@@ -190,6 +192,12 @@ def decima_predict(
         include_utr: Whether to append SV40 polyA UTR after the FP cargo.
                     Only used when fp_name is provided.
         return_full: If True, include full predictions array (large!)
+        target_celltype: Optional target cell type (e.g., 'midbrain hindbrain
+                        boundary'). When provided, the predictions are split into
+                        target vs background tasks and target_mean/background_mean/
+                        log_gap are added to the result.
+        timepoint: Developmental timepoint used for celltype filtering when
+                  target_celltype is provided (default: '16hpf').
 
     Returns:
         Dict with:
@@ -199,12 +207,21 @@ def decima_predict(
             - min: Minimum activity
             - std: Standard deviation
             - predictions: Full array (only if return_full=True)
+            - target_mean / background_mean / log_gap (only when target_celltype
+              is provided): celltype-specific target-vs-background summary
 
     Example:
         >>> result = decima_predict("ATCGATCG" * 25)
         >>> print(f"Mean activity: {result['mean']:.4f}")
         >>> # Using construct registry
         >>> result = decima_predict("ATCGATCG" * 25, fp_name="EBFP")
+        >>> # Celltype-aware target-vs-background
+        >>> result = decima_predict(
+        ...     "ATCGATCG" * 25,
+        ...     target_celltype="midbrain hindbrain boundary",
+        ...     timepoint="16hpf",
+        ... )
+        >>> print(f"log_gap: {result['log_gap']:.4f}")
     """
     # Resolve cargo from construct registry if fp_name provided
     if fp_name is not None and cargo_seq:
@@ -228,6 +245,28 @@ def decima_predict(
         "min": float(np.min(predictions)),
         "std": float(np.std(predictions)),
     }
+
+    # Celltype-aware target-vs-background summary (real MHB T/B/log_gap).
+    if target_celltype is not None:
+        target_tasks, background_tasks = tools.filter_celltypes(
+            target_celltype=target_celltype,
+            timepoint=timepoint,
+        )
+        target_idx = target_tasks.index.values
+        background_idx = background_tasks.index.values
+        target_mean = float(np.mean(predictions[target_idx]))
+        background_mean = float(np.mean(predictions[background_idx]))
+        result["target_celltype"] = target_celltype
+        result["timepoint"] = timepoint
+        result["target_count"] = int(len(target_idx))
+        result["background_count"] = int(len(background_idx))
+        result["target_mean"] = target_mean
+        result["background_mean"] = background_mean
+        # log_gap = log of target-vs-background expression ratio (positive when
+        # the sequence is more active in the target than the background).
+        result["log_gap"] = float(
+            np.log2(max(target_mean, 1e-8) / max(background_mean, 1e-8))
+        )
 
     if return_full:
         result["predictions"] = predictions.tolist()
