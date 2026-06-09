@@ -1,0 +1,110 @@
+"""Cross-sequence Pareto ranking + MHB-grammar scoring.
+
+Ported from the standalone scripts/pareto_master_mhb/{02_plot_scatter,
+05_mhb_grammar_scan}.py so the agent can compute the frontier + ranked
+picks itself (Step 4 of the MHB demo) instead of relying on offline scripts.
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Any, Dict, List
+
+EPS = 0.1
+
+# -- MHB-grammar pattern dictionary (from 05_mhb_grammar_scan.py) --------------
+MHB_POSITIVE = [
+    ("PAX",        re.compile(r"^PAX|^NPAS_PAX|^PAX_PHOX2", re.I), 3.0),
+    ("MEIS_PKNOX", re.compile(r"^MEIS|^PKNOX",              re.I), 2.0),
+    ("HES_BHLH",   re.compile(r"^HES|^BHLHE|^HEY|^NEUROD",  re.I), 2.0),
+    ("LEF_TCF",    re.compile(r"^LEF|^TCF",                 re.I), 1.5),
+    ("BARHL",      re.compile(r"^BARH",                     re.I), 1.5),
+    ("LHX_ISL",    re.compile(r"^LHX|^ISL",                 re.I), 1.0),
+    ("POU",        re.compile(r"^POU",                      re.I), 1.0),
+    ("SOX",        re.compile(r"^SOX|^DMRT_SOX",            re.I), 1.0),
+    ("IRX",        re.compile(r"^IRX",                      re.I), 1.0),
+]
+MHB_ANTI = [
+    ("HOX",        re.compile(r"^HOX|^CDX|HOX[A-D]",        re.I), 2.0),
+    ("GATA",       re.compile(r"^GATA",                     re.I), 1.5),
+    ("RHOX_GFI",   re.compile(r"^RHOX|^GFI",                re.I), 1.0),
+    ("IRF_NFKB",   re.compile(r"^IRF|^NFK|^REL",            re.I), 1.0),
+]
+
+
+def _classify_hit(tf_name: Any) -> float:
+    if not isinstance(tf_name, str):
+        return 0.0
+    for _, pat, w in MHB_POSITIVE:
+        if pat.search(tf_name):
+            return +w
+    for _, pat, w in MHB_ANTI:
+        if pat.search(tf_name):
+            return -w
+    return 0.0
+
+
+def mhb_grammar_score(motif_hits: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """mhb_score = sum(signed weights) over motif hits (tf_name keyed)."""
+    weights = [_classify_hit(h.get("tf_name")) for h in (motif_hits or [])]
+    return {
+        "mhb_score": float(sum(weights)),
+        "n_positive": int(sum(1 for w in weights if w > 0)),
+        "n_anti": int(sum(1 for w in weights if w < 0)),
+        "n_total": len(weights),
+    }
+
+
+def _pareto_front(points: List[tuple]) -> List[int]:
+    """Indices not dominated on both axes (larger x AND larger y). Ported from
+    02_plot_scatter.py::pareto_indices (no numpy dependency)."""
+    keep = []
+    for i, (xi, yi) in enumerate(points):
+        dominated = any(xj > xi and yj > yi for j, (xj, yj) in enumerate(points) if j != i)
+        if not dominated:
+            keep.append(i)
+    return keep
+
+
+def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
+                ratio_epsilon: float = EPS) -> Dict[str, Any]:
+    """Compute simple_gap/log_gap, Pareto-front membership on both planes, and
+    highlight picks. Applies a hard target_mean floor BEFORE ranking
+    (feedback_grammar_t_gate). Each population item needs seq_id, target_mean,
+    background_mean; optional sequence/source/objective/motif_hits."""
+    ranked = []
+    for p in population:
+        t = float(p["target_mean"]); b = float(p["background_mean"])
+        row = dict(p)
+        row["simple_gap"] = t - b
+        row["log_gap"] = math.log(t + ratio_epsilon) - math.log(b + ratio_epsilon)
+        row["below_floor"] = t < target_floor
+        if "motif_hits" in p:
+            row.update(mhb_grammar_score(p["motif_hits"]))
+        ranked.append(row)
+
+    eligible = [r for r in ranked if not r["below_floor"]]
+    for r in ranked:
+        r["on_pareto_simple"] = False
+        r["on_pareto_log"] = False
+    for plane, flag in (("simple_gap", "on_pareto_simple"), ("log_gap", "on_pareto_log")):
+        pts = [(r[plane], r["target_mean"]) for r in eligible]
+        for idx in _pareto_front(pts):
+            eligible[idx][flag] = True
+
+    def _best(key):
+        return max(eligible, key=lambda r: r[key])["seq_id"] if eligible else None
+
+    picks = {
+        "max_activity": _best("target_mean"),
+        "max_log_gap": _best("log_gap"),
+        "max_simple_gap": _best("simple_gap"),
+    }
+    if any("mhb_score" in r for r in eligible):
+        picks["max_mhb_grammar"] = max(
+            (r for r in eligible if "mhb_score" in r),
+            key=lambda r: r["mhb_score"], default={"seq_id": None},
+        )["seq_id"]
+
+    return {"ranked": ranked, "picks": picks,
+            "n_total": len(ranked), "n_above_floor": len(eligible)}

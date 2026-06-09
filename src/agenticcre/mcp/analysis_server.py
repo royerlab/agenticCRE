@@ -877,6 +877,36 @@ async def score_motif_windows_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+@tool(
+    "pareto_rank",
+    enrich_description(
+        "Rank a population of candidate sequences by a 2D Pareto front "
+        "(specificity gap vs target activity), applying a target_mean floor "
+        "before ranking, and return highlight picks (max activity / max log_gap "
+        "/ max simple_gap / max MHB-grammar)",
+        "pareto_rank",
+        when_to_use="Use in the master-report step to rank endogenous + ISM sequences together",
+        risk_tier="LOW",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "population": {
+                "type": "array",
+                "description": "Each item: {seq_id, target_mean, background_mean, optional sequence/source/objective/motif_hits}",
+                "items": {"type": "object"},
+            },
+            "target_floor": {"type": "number", "default": 0.5},
+        },
+        "required": ["population"],
+    },
+)
+async def pareto_rank_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    from agenticcre.sdk.tools.pareto_tools import rank_pareto
+    result = rank_pareto(args["population"], target_floor=args.get("target_floor", 0.5))
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
 # ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
@@ -903,5 +933,6 @@ def create_analysis_server():
             fimo_scan_mcp,         # PR-E.2 (2026-05-07)
             classify_tfs_mcp,      # PR-E.2 (2026-05-07)
             score_motif_windows_mcp,  # biologist-peaks-distal (2026-05-26)
+            pareto_rank_mcp,          # mhb-demo Pareto ranking (2026-06-09)
         ],
     )
