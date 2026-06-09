@@ -1153,6 +1153,38 @@ def _normalize_for_json(value: Any) -> Any:
     return value
 
 
+import math
+
+
+def make_per_sequence_entry(
+    sequence_id: str,
+    source: str,                      # "endogenous" | "ism"
+    target_mean: float,
+    background_mean: float,
+    motifs: Optional[List[Dict[str, Any]]] = None,
+    tfs: Optional[List[str]] = None,
+    tf_roles: Optional[List[Dict[str, Any]]] = None,
+    off_target_celltypes: Optional[List[str]] = None,
+    ratio_epsilon: float = 0.1,
+) -> Dict[str, Any]:
+    """Build one ``InterpretationReport.per_sequence`` entry with first-class
+    profile fields so Step 3 produces a uniform, schematized profile for BOTH
+    endogenous candidates and ISM designs (not ad-hoc keys on one sequence)."""
+    offs = off_target_celltypes or []
+    return {
+        "sequence_id": sequence_id,
+        "source": source,
+        "motifs": motifs or [],
+        "tfs": tfs or [],
+        "tf_roles": tf_roles or [],
+        "target_mean": float(target_mean),
+        "background_mean": float(background_mean),
+        "log_gap": math.log(target_mean + ratio_epsilon) - math.log(background_mean + ratio_epsilon),
+        "off_target_flag": bool(offs),
+        "off_target_celltypes": offs,
+    }
+
+
 @dataclass
 class InterpretationReport:
     """
@@ -1167,13 +1199,20 @@ class InterpretationReport:
     2 revisions per D-4).
 
     Args:
-        per_sequence: Per-design interpretation. Each entry has shape::
+        per_sequence: Per-design interpretation. Build entries via
+            ``make_per_sequence_entry`` so the schema is uniform across
+            BOTH endogenous candidates and ISM designs. Each entry has
+            shape::
 
                 {
                     "sequence_id": str,
+                    "source": str,                   # "endogenous" | "ism"
                     "motifs": List[Dict],            # FIMO matches
                     "tfs": List[str],                # detected TF names
                     "tf_roles": List[Dict],          # classify_tfs output
+                    "target_mean": float,            # re-scored target activity
+                    "background_mean": float,        # re-scored background activity
+                    "log_gap": float,                # log(T+eps) - log(B+eps)
                     "off_target_flag": bool,
                     "off_target_celltypes": List[str],
                 }

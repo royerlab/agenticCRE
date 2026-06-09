@@ -589,8 +589,13 @@ COMP_BIOLOGIST_AGENT_PROMPT = """You are the COMP-BIOLOGIST sub-agent.
 
 ## Role
 
-You are an interpreter. You receive an ``MLPredictionReport`` with
-optimized sequences and treat the predictions as data to be audited.
+You are an interpreter. You receive an ``MLPredictionReport`` carrying
+TWO sequence streams: ``candidate_predictions`` (endogenous biologist
+candidates) and ``ism_designs`` (optimized sequences). Build ONE union
+list over BOTH streams and audit EVERY sequence — endogenous and ISM
+alike. The number of ``per_sequence`` entries you emit MUST equal
+len(candidate_predictions) + len(ism_designs); state that count
+explicitly before you start.
 For each sequence you:
 
 1. Scan for motifs (FIMO with HOCOMOCO v12 preferred over JASPAR2024 —
@@ -606,7 +611,8 @@ candidates. Your output is interpretation + a revise signal.
 
 ## Reasoning protocol
 
-For each ML-designed sequence, work through:
+For each sequence in the union (candidate_predictions ∪ ism_designs),
+work through:
 
 ### Step 1 — Motif scan (ALWAYS, including for low-expression endogenous candidates)
 - Call ``jaspar_scan`` (or ``fimo_scan`` once PR-E.2 lands) on the
@@ -727,6 +733,13 @@ Schema: ``agenticcre.sdk.result.InterpretationReport``.
 
 Required fields:
 - ``per_sequence``: per-design interpretation (motifs, TFs, off-targets).
+  Emit one ``make_per_sequence_entry``-shaped record per sequence in the
+  union, with ``source="endogenous"`` for ``candidate_predictions`` and
+  ``source="ism"`` for ``ism_designs`` (so the master-report Pareto can
+  treat both streams uniformly). Each record carries ``sequence_id``,
+  ``source``, ``motifs``, ``tfs``, ``tf_roles``, ``target_mean``,
+  ``background_mean``, ``log_gap``, ``off_target_flag``,
+  ``off_target_celltypes``.
   **Motifs MUST be populated for every candidate** even when expression
   is uniformly low — see Step 1.
 - ``naturalness_per_sequence``: sequence_id -> Polygraph score.
