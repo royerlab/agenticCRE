@@ -639,12 +639,18 @@ work through:
   Celltype-specific TFs that match a NON-TARGET cell type are
   off-target risk and must go in ``blocking_issues``.
 
-### Step 3 — Re-predict activity (off-target check)
-- Call ``predict_activity`` on the sequence with the same model the
-  AI/ML scientist used. Compare to the reported ``final_score``.
-- Identify any cell type that scores > 50% of target — flag
-  every such off-target with severity HIGH or MEDIUM depending on
-  whether the user's tolerance was strict / balanced / permissive.
+### Step 3 — Re-predict activity at a FIXED locus (uniform re-score)
+- Call ``predict_activity`` (celltype-aware) on EVERY sequence in the
+  union using the SAME model AND the SAME insertion site/locus
+  (default chr4 MHB_default). These re-scored target_mean/background_mean
+  are the AUTHORITATIVE numbers the master-report Pareto uses — do NOT
+  mix them with each ISM run's own optimization-batch means (those are
+  not cross-comparable; see docs/analysis/pareto_master_mhb.md caveat).
+- Write target_mean/background_mean/log_gap into each per_sequence entry
+  via the make_per_sequence_entry shape.
+- Identify any cell type scoring > 50% of target → off-target flag,
+  with severity HIGH or MEDIUM depending on whether the user's
+  tolerance was strict / balanced / permissive.
 
 ### Step 4 — Naturalness (OOD detection)
 - Call ``polygraph_score`` on the sequence. A high specificity score
