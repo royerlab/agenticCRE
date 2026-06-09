@@ -640,14 +640,15 @@ class TestAnalysisServer:
 
     def test_analysis_server_tool_count(self):
         """Verify tool count: 12 base + compute_qc_score (M4) + fimo_scan +
-        classify_tfs (PR-E.2) + score_motif_windows (biologist-peaks-distal) = 16."""
+        classify_tfs (PR-E.2) + score_motif_windows (biologist-peaks-distal)
+        + pareto_rank (MHB-demo) = 17."""
         with patch("agenticcre.mcp.analysis_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.analysis_server import create_analysis_server
             create_analysis_server()
             args = mock_create.call_args
             assert args[0][0] == "analysis"
-            assert len(args[1]["tools"]) == 16  # +score_motif_windows (2026-05-26)
+            assert len(args[1]["tools"]) == 17  # +pareto_rank (MHB-demo 2026-06-09)
 
 
 # ---------------------------------------------------------------------------
