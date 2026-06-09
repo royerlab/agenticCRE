@@ -407,7 +407,7 @@ Background tasks:  {N_background} cell types
 |-----------------|---------------------------|----------------------------------------|
 | Timepoint       | 16hpf                     | User specifies different timepoint     |
 | Length           | 200bp                     | User specifies different length        |
-| Objective        | log_gap                   | User requests max expression (→simple) |
+| Objective        | log_gap                   | User requests pure max activity (→target_only) or specificity gap (→simple) |
 | Optimizer       | decima_optimize (ISM)     | User has existing sequence (→similarity_optimize) |
 | Iterations      | 100                       | User requests quick test (→25) or thorough (→200) |
 | Reporter        | EBFP @ MHB_default        | User specifies different FP or site    |

@@ -131,8 +131,8 @@ def _get_multi_init():
             "objective_mode": {
                 "type": "string",
                 "enum": [
-                    "simple", "log_gap", "similarity_weighted", "min_gap",
-                    "hybrid_weighted_ratio", "two_phase",
+                    "simple", "log_gap", "target_only", "similarity_weighted",
+                    "min_gap", "hybrid_weighted_ratio", "two_phase",
                 ],
                 "description": (
                     "Objective function for optimization. Default: log_gap "
@@ -298,8 +298,8 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             "objective_mode": {
                 "type": "string",
                 "enum": [
-                    "simple", "log_gap", "similarity_weighted", "min_gap",
-                    "hybrid_weighted_ratio", "two_phase",
+                    "simple", "log_gap", "target_only", "similarity_weighted",
+                    "min_gap", "hybrid_weighted_ratio", "two_phase",
                 ],
                 "description": "Objective function shared across all seeds (default: log_gap)",
                 "default": "log_gap",
