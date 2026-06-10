@@ -115,3 +115,50 @@ def test_per_role_token_tally_and_breakdown():
         v["est_cost_usd"] for v in cb["per_role"].values()
     )
     assert abs(total_attributed - 10.0) < 0.01
+
+
+def test_end_session_persists_cost_breakdown(tmp_path):
+    """CI2: FileLoggingHooks.end_session writes cost_breakdown.json and embeds
+    cost_breakdown + usage in metadata.json when the result carries them."""
+    import json
+
+    from agenticcre.hooks import FileLoggingHooks
+
+    hooks = FileLoggingHooks(log_dir=str(tmp_path), session_id="ci2", goal="g")
+    hooks.start_session(session_id="ci2", goal="g", model="claude-opus-4-7")
+    assert hooks.session_dir is not None
+    assert (hooks.session_dir / "metadata.json").exists()
+
+    result = DesignResult(
+        metadata={
+            "total_cost_usd": 3.0,
+            "usage": {"output_tokens": 10},
+            "cost_breakdown": {
+                "total_cost_usd": 3.0,
+                "per_role": {
+                    "biologist": {
+                        "turns": 2,
+                        "est_output_tokens": 100,
+                        "est_result_tokens": 50,
+                        "volume_share": 1.0,
+                        "est_cost_usd": 3.0,
+                    }
+                },
+            },
+        },
+        status="completed",
+    )
+
+    hooks.end_session(result)
+
+    cb_path = hooks.session_dir / "cost_breakdown.json"
+    assert cb_path.exists()
+    with open(cb_path) as f:
+        cb = json.load(f)
+    assert cb["per_role"]["biologist"]["est_cost_usd"] == 3.0
+
+    with open(hooks.session_dir / "metadata.json") as f:
+        metadata = json.load(f)
+    assert "cost_breakdown" in metadata
+    assert metadata["cost_breakdown"]["per_role"]["biologist"]["est_cost_usd"] == 3.0
+    assert metadata["usage"]["output_tokens"] == 10

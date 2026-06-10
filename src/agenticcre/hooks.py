@@ -632,6 +632,16 @@ class FileLoggingHooks:
             metadata["end_time"] = datetime.now().isoformat()
             if result:
                 metadata["status"] = result.status
+            if result is not None and getattr(result, "metadata", None):
+                cb = result.metadata.get("cost_breakdown")
+                if cb is not None:
+                    metadata["cost_breakdown"] = cb
+                    metadata["usage"] = result.metadata.get("usage")
+                    try:
+                        with open(self.session_dir / "cost_breakdown.json", "w") as f:
+                            json.dump(cb, f, indent=2, default=str)
+                    except OSError:
+                        pass
             with open(metadata_file, "w") as f:
                 json.dump(metadata, f, indent=2)
 
