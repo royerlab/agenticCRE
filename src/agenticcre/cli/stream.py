@@ -280,6 +280,9 @@ class StreamingUI:
             self.console.print(
                 f"[dim]Session logs: {agent._hooks.session_dir}[/dim]"
             )
+        # Return the result so callers (e.g. `agenticcre design --engine sdk`)
+        # can persist flat artifacts; the `stream` command ignores the return.
+        return result
 
     async def _poll_viewers_background(self, live) -> None:
         """Background task: polls all ISM viewers every 2s regardless of SDK messages.
