@@ -1,36 +1,180 @@
-PACKAGE_NAME := agenticcre
+# ===========================================================================
+# AgenticCRE — developer & environment Makefile
+#
+#   make help     →  list every target (default)
+#   make doctor   →  check your environment (HPC or laptop), PASS/FAIL per item
+#
+# AgenticCRE runs on one of three Python environments depending on what you do:
+#
+#   ENV name          where        what it covers
+#   ---------------   ----------   --------------------------------------------
+#   gReLu             HPC (GPU)    zebrafish Decima + gReLU human/mouse
+#                                  (Borzoi / ATAC-CATlas / MPRA-Gosai), agent
+#                                  orchestration, SLURM-routed optimization
+#   agenticcre-local  laptop/CPU   agent orchestration + Census discovery +
+#                                  motif analysis + dry-runs + tests
+#                                  (NO GPU forward passes / no SLURM)
+#   gReLu-decima-hf   HPC (GPU)    isolated env for the mammalian (human) HF
+#                                  Decima checkpoint loader only
+#
+# IMPORTANT — Makefiles cannot `conda activate` / `source` into your shell.
+# Each recipe line is a throwaway subshell, so env-dependent targets run via
+# `conda run -n <env>`, and the `activate` target only PRINTS the command for
+# you to source yourself. On HPC, run `module load anaconda` first so that
+# `conda` is on your PATH before invoking env-dependent targets.
+# ===========================================================================
+
+PACKAGE_NAME   := agenticcre
+
+# --- environment selection (override on the CLI, e.g. `make test ENV=gReLu`) -
+LAPTOP_ENV     ?= agenticcre-local
+DECIMA_HF_ENV  ?= gReLu-decima-hf
+PYVER          ?= 3.10
+
+# --- detect HPC (module system / SLURM) vs laptop to pick a sane default ENV -
+HPC := $(shell { [ -n "$$MODULESHOME" ] || command -v sbatch >/dev/null 2>&1 ; } && echo 1)
+GPU := $(shell command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1 && echo 1)
+
+ifeq ($(HPC),1)
+ENV ?= gReLu
+else
+ENV ?= $(LAPTOP_ENV)
+endif
+
+# Run a command inside ENV without mutating the parent shell.
+CONDA_RUN := conda run --no-capture-output -n $(ENV)
+
+.DEFAULT_GOAL := help
+
+# ===========================================================================
+# Help & diagnostics
+# ===========================================================================
+.PHONY: help
+help:  ## Show this help (default target)
+	@echo "AgenticCRE Makefile  —  detected: HPC=$(if $(HPC),yes,no)  GPU=$(if $(GPU),yes,no)  ENV=$(ENV)"
+	@echo ""
+	@echo "Usage:  make <target> [ENV=<conda-env>]"
+	@echo ""
+	@grep -E '^[a-zA-Z0-9_.-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+	@echo ""
+	@echo "New here?  Run 'make doctor' to check your setup, then 'make env-hpc' or 'make env-laptop'."
+
+.PHONY: doctor
+doctor:  ## Check environment: module/conda/GPU/SLURM/API key/Claude CLI/import (never aborts)
+	@echo "── AgenticCRE environment check (ENV=$(ENV)) ──────────────────────────"
+	@printf "  module system : "; [ -n "$$MODULESHOME" ] && echo "PASS (HPC, MODULESHOME=$$MODULESHOME)" || echo "absent (laptop / not loaded)"
+	@printf "  conda         : "; command -v conda >/dev/null 2>&1 && echo "PASS ($$(conda --version 2>/dev/null))" || echo "FAIL  → on HPC run 'module load anaconda'; on laptop install miniconda"
+	@printf "  env '$(ENV)'   : "; conda env list 2>/dev/null | awk '{print $$1}' | grep -qx '$(ENV)' && echo "PASS" || echo "MISSING → run 'make env-hpc' or 'make env-laptop'"
+	@printf "  GPU           : "; command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1 && echo "PASS ($$(nvidia-smi -L 2>/dev/null | head -1))" || echo "none (CPU-only; GPU tools must run on HPC/SLURM)"
+	@printf "  SLURM (sbatch): "; command -v sbatch >/dev/null 2>&1 && echo "PASS" || echo "absent (no SLURM offload)"
+	@printf "  ANTHROPIC key : "; [ -n "$$ANTHROPIC_API_KEY" ] && echo "PASS (set)" || echo "FAIL  → export ANTHROPIC_API_KEY=sk-ant-..."
+	@printf "  Claude CLI    : "; command -v claude >/dev/null 2>&1 && echo "PASS ($$(command -v claude))" || echo "FAIL  → npm install -g @anthropic-ai/claude-code"
+	@printf "  agenticcre    : "; conda run -n $(ENV) python -c 'import agenticcre,sys; print("PASS", agenticcre.__file__)' 2>/dev/null || echo "FAIL  → run 'make install ENV=$(ENV)'"
+	@echo "──────────────────────────────────────────────────────────────────────"
+
+.PHONY: activate
+activate:  ## Print the shell command to activate the env (cannot be done from make)
+	@echo "# A Makefile cannot activate into your shell — run ONE of these yourself:"
+	@echo ""
+	@echo "  # HPC (zebrafish + gReLU human/mouse), one-step helper:"
+	@echo "  source scripts/activate_grelu.sh"
+	@echo ""
+	@echo "  # Laptop (CPU):"
+	@echo "  conda activate $(LAPTOP_ENV)"
+	@echo ""
+	@echo "  # Mammalian HF Decima (human), isolated env:"
+	@echo "  module load anaconda && conda activate $(DECIMA_HF_ENV)"
+
+.PHONY: api-key-check
+api-key-check:  ## Fail fast if ANTHROPIC_API_KEY is unset (guard before live agent runs)
+	@[ -n "$$ANTHROPIC_API_KEY" ] || { echo "ERROR: ANTHROPIC_API_KEY is not set.  export ANTHROPIC_API_KEY=sk-ant-..."; exit 1; }
+	@echo "ANTHROPIC_API_KEY is set."
+
+# ===========================================================================
+# Environment setup
+# ===========================================================================
+.PHONY: env-hpc
+env-hpc:  ## HPC: verify the shared 'gReLu' env, refresh the editable install, print activate cmd
+	@command -v module >/dev/null 2>&1 || [ -n "$$MODULESHOME" ] || { echo "env-hpc needs the HPC module system (run 'module load anaconda' first)"; exit 1; }
+	@conda env list 2>/dev/null | awk '{print $$1}' | grep -qx 'gReLu' || { echo "'gReLu' env not found — it is the shared project env on HPC; ask the maintainer to provision it."; exit 1; }
+	@conda run -n gReLu python -c 'import torch; print("torch", torch.__version__, "cuda", torch.cuda.is_available())' || true
+	@$(MAKE) install ENV=gReLu
+	@echo ""
+	@echo "Done. Activate with:  source scripts/activate_grelu.sh"
+
+.PHONY: env-laptop
+env-laptop:  ## Laptop: create a CPU conda env (agenticcre-local) and install with dev extras
+	@command -v conda >/dev/null 2>&1 || { echo "conda not found — install miniconda first."; exit 1; }
+	conda create -y -n $(LAPTOP_ENV) python=$(PYVER) pip
+	conda run -n $(LAPTOP_ENV) pip install -e .'[dev]'
+	conda run -n $(LAPTOP_ENV) pre-commit install
+	@echo ""
+	@echo "Activate with:  conda activate $(LAPTOP_ENV)"
+	@echo "Live agent runs also need the Claude Code CLI:  npm install -g @anthropic-ai/claude-code"
+	@echo "GPU forward passes (decima/grelu/borzoi) are NOT available on a laptop — run those on HPC."
+
+.PHONY: env-decima-hf
+env-decima-hf:  ## HPC: create/update the isolated mammalian HF Decima env (gReLu-decima-hf)
+	@[ -f scripts/envs/create_grelu_decima_hf.sh ] || { echo "scripts/envs/create_grelu_decima_hf.sh not found"; exit 1; }
+	bash scripts/envs/create_grelu_decima_hf.sh
+	@echo ""
+	@echo "Activate with:  module load anaconda && conda activate $(DECIMA_HF_ENV)"
+	@echo "  (see docs/envs/grelu-decima-hf.md for the LD_LIBRARY_PATH JVM-path caveat)"
+
+.PHONY: install
+install:  ## Editable install + dev extras + pre-commit hooks into ENV (alias: setup-develop)
+	$(CONDA_RUN) pip install -e .'[dev]'
+	$(CONDA_RUN) pre-commit install
 
 .PHONY: setup-develop
-setup-develop:
-	pip install -e .'[dev]'
-	pre-commit install
+setup-develop: install  ## (kept for back-compat) same as `make install`
 
 .PHONY: uninstall
-uninstall:
-	pip uninstall -y $(PACKAGE_NAME)
+uninstall:  ## Uninstall the agenticcre package from ENV
+	$(CONDA_RUN) pip uninstall -y $(PACKAGE_NAME)
 
-.PHONY: lint
-lint:
-	flake8 src/agenticcre/ tests/ --count --statistics --max-line-length 120
-	black --check .
-	python -m pylint $(PACKAGE_NAME)
+# ===========================================================================
+# Run
+# ===========================================================================
+.PHONY: dry-run
+dry-run:  ## Smoke-test the agent with mock tools (no GPU, no SLURM; laptop-safe)
+	$(CONDA_RUN) agenticcre design --dry-run "Design an eye-specific enhancer at 24hpf"
 
-.PHONY: pre-commit
-pre-commit:
-	pre-commit run --all-files
+# ===========================================================================
+# Quality: tests / lint / build
+# ===========================================================================
+.PHONY: test-fast
+test-fast:  ## Fast unit tests, everything mocked (<1s feedback loop)
+	$(CONDA_RUN) env TEST_MODE=fast pytest tests/unit -x -q
 
 .PHONY: test
-test:
-	pytest -v
+test:  ## Pre-commit test sweep (excludes e2e + slow)
+	$(CONDA_RUN) pytest tests/ -m 'not e2e and not slow' -v
+
+.PHONY: test-e2e
+test-e2e:  ## Full GPU E2E suite — submitted as a SLURM job (HPC only)
+	@command -v sbatch >/dev/null 2>&1 || { echo "sbatch not found — e2e tests require HPC/SLURM."; exit 1; }
+	sbatch tests/run_e2e_slurm.sh
+
+.PHONY: lint
+lint:  ## flake8 + black --check + pylint (run inside ENV)
+	$(CONDA_RUN) flake8 src/agenticcre/ tests/ --count --statistics --max-line-length 120
+	$(CONDA_RUN) black --check .
+	$(CONDA_RUN) python -m pylint $(PACKAGE_NAME)
+
+.PHONY: pre-commit
+pre-commit:  ## Run all pre-commit hooks against the whole tree
+	$(CONDA_RUN) pre-commit run --all-files
 
 .PHONY: setup-build
-setup-build:
-	pip install -e .'[build]'
+setup-build:  ## Install build/publish tooling into ENV
+	$(CONDA_RUN) pip install -e .'[build]'
 
 .PHONY: build
-build:
-	python -m build
+build:  ## Build the wheel/sdist
+	$(CONDA_RUN) python -m build
 
 .PHONY: publish
-publish:
-	twine upload dist/*
+publish:  ## Upload built artifacts to PyPI (twine)
+	$(CONDA_RUN) twine upload dist/*
