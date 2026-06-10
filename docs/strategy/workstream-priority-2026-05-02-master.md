@@ -2,8 +2,8 @@
 
 Generated: 2026-05-02. **Updated: 2026-05-04** (PI feedback round 2).
 
-> Single source of truth. Supersedes the rev 0 (`workstream-priority-2026-05-02.md`)
-> and rev 1 (`workstream-priority-2026-05-02-rev1.md`) drafts.
+> Single source of truth. Supersedes the rev 0 (`../archive/superseded-plans/workstream-priority-2026-05-02.md`)
+> and rev 1 (`../archive/superseded-plans/workstream-priority-2026-05-02-rev1.md`) drafts (archived 2026-06).
 >
 > Re-framed around **verifiable milestone gates** rather than calendar days,
 > because most implementation will run through AI coding agents (Claude Code,

@@ -179,6 +179,9 @@ configs/*.local.yaml
 .mypy_cache/
 .dmypy.json
 
+# pytest
+.pytest_cache/
+
 # SLURM job logs
 *.err
 slurm_*.out

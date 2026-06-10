@@ -35,7 +35,6 @@ Navigation hub for all project documentation.
 ### [design/](design/) — Active Plans
 - **[P0_IMPROVEMENT_PLAN.md](design/P0_IMPROVEMENT_PLAN.md)** — Priority improvements roadmap
 - **[LLM_BACKEND_ABSTRACTION.md](design/LLM_BACKEND_ABSTRACTION.md)** — Multi-provider LLM support
-- **[coda_implementation.md](design/coda_implementation.md)** — CODA/Malinois human MPRA model
 - **[per-gene-design-plan.md](design/per-gene-design-plan.md)** — Per-gene design strategy
 - **[auto-design-brainstorm.md](design/auto-design-brainstorm.md)** — AutoDesign exploration
 - **[sequence-optimization-algorithms-survey.md](design/sequence-optimization-algorithms-survey.md)** — Algorithm survey

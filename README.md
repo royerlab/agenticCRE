@@ -2,7 +2,7 @@
 
 **Agentic toolkit for data-driven cis-regulatory element design using Claude AI.**
 
-AgenticCRE designs synthetic regulatory DNA sequences (enhancers, promoters) with precise cell-type specificity and temporal control. It uses Claude as an orchestrating agent that reasons about biology, selects tools autonomously, and coordinates specialist sub-agents for design, analysis, and validation.
+AgenticCRE designs synthetic regulatory DNA sequences (enhancers, promoters) with precise cell-type specificity and temporal control. It uses Claude as an orchestrating agent that reasons about biology, selects tools autonomously, and delegates to role-based specialist sub-agents for design, prediction, and interpretation.
 
 ## Architecture
 
@@ -12,19 +12,21 @@ User: "Design a muscle-specific enhancer at 16hpf"
     v
 AgenticCREAgent (Claude Agent SDK)
     |
-    +-- Orchestrator (Claude Sonnet/Opus)
+    +-- Orchestrator (Claude Opus, default claude-opus-4-7)
     |       Uses AskUserQuestion to clarify goals
-    |       Delegates to specialists via Task tool
+    |       Delegates to role agents via the Task tool, then assembles a MasterReport
     |
-    +-- design-specialist        --> prediction + optimization MCP servers
-    +-- analysis-specialist      --> analysis + prediction MCP servers
-    +-- validation-specialist    --> prediction + analysis MCP servers
+    +-- biologist-agent        --> discovery + (read-only) prediction   (BiologistReport)
+    +-- ai-ml-scientist-agent  --> prediction + optimization             (MLPredictionReport)
+    +-- comp-biologist-agent   --> analysis + (read-only) prediction     (InterpretationReport)
     |
-    +-- 4 MCP Servers (41 tools)
-    |   +-- prediction:   decima_predict, coda_predict, list_celltypes, ...
-    |   +-- optimization: decima_optimize, coda_optimize, ledidi, ... (SLURM-routed)
-    |   +-- analysis:     jaspar_scan, tfmodisco, polygraph, ...
-    |   +-- discovery:    de_analysis, extract_promoters, atlas_search, ...
+    +-- 6 MCP Servers (58 tools)
+    |   +-- prediction (8):   decima_predict, grelu_predict, predict_activity, list_celltypes
+    |   +-- optimization (13):optimize_sequence, decima_optimize, grelu_optimize, ledidi_optimize  (SLURM-routed)
+    |   +-- analysis (16):    fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score, score_motif_windows
+    |   +-- discovery (14):   census_browse, de_analysis, peaks_from_de_genes, extract_promoters
+    |   +-- synthesis (3):    report_subagent, verification_subagent, record_step
+    |   +-- mammalian (4):    mammalian_predict, mammalian_optimize, mammalian_list_celltypes, mammalian_known_cres
     |
     +-- Hooks: ReasoningCapture + FileLogging (audit trail)
     |
@@ -33,18 +35,48 @@ DesignResult
     +-- designed_sequence: "ATCGATCG..."
     +-- scores: {specificity: 0.72, target_mean: 0.85, ...}
     +-- reasoning: ReasoningTrace (publication-ready methods)
+    +-- master_report: MasterReport assembled from the three per-role JSON reports
+                       (biologist_report.json / ml_prediction_report.json /
+                        interpretation_report.json) persisted to the session dir
 ```
 
 ## Quick Start
 
 ### Environment Setup
 
+AgenticCRE runs on one of three environments depending on what you do (HPC GPU, laptop CPU, or the isolated mammalian HF Decima env). The `make` targets configure all three; run `make doctor` first to see what your machine has.
+
 ```bash
-# On CZ Biohub HPC
+# Check your environment (module/conda/GPU/SLURM/API key/Claude CLI/import)
+make doctor
+
+# --- On CZ Biohub HPC (full zebrafish + human/mouse support) ---
+# One-step helper: module load + conda activate gReLu + LD_LIBRARY_PATH + PYTHONPATH shadow
+source scripts/activate_grelu.sh
+make env-hpc            # verify the shared gReLu env + (re)install the editable package
+
+# ...or the manual equivalent:
 module load anaconda && module load data.science
 conda activate gReLu
-echo $ANTHROPIC_API_KEY  # verify it's set
+pip install -e .'[dev]'
+
+# --- On a laptop (CPU: agent planning, discovery, motif analysis, dry-runs, tests) ---
+make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
+
+# Set your Claude API key (required for any live, non-dry-run agent call)
+export ANTHROPIC_API_KEY=sk-ant-...
+
+# Live agent runs also need the Claude Code CLI on PATH:
+#   npm install -g @anthropic-ai/claude-code
 ```
+
+> **Mammalian (human) native HF Decima** checkpoints use a **separate** conda env, created with
+> `make env-decima-hf` (`gReLu-decima-hf`). See [docs/envs/grelu-decima-hf.md](docs/envs/grelu-decima-hf.md)
+> and [docs/reference/mammalian-caveats.md](docs/reference/mammalian-caveats.md).
+>
+> **Laptops have no GPU/SLURM**, so the heavy forward passes and SLURM-routed optimizers
+> (`decima_predict`, `decima_optimize`, `grelu_optimize`, `ledidi_*`) must run on HPC. Use a laptop
+> for design planning, `--dry-run`, Census discovery, motif analysis, and development/tests.
 
 ### Python API
 
@@ -56,61 +88,75 @@ from agenticcre.agent import AgenticCREAgent
 result = asyncio.run(AgenticCREAgent.run(
     "Design a muscle-specific enhancer at 16hpf",
     organism="zebrafish",
-    model="claude-sonnet-4-5",
+    model="claude-opus-4-7",   # default; omit to use it
     log_dir="logs/",
 ))
 
 print(result.designed_sequence)
 print(result.scores)
 print(result.reasoning.generate_methods_summary())  # for papers
+print(result.master_report.summary_markdown)        # role-based MasterReport
 ```
 
-### Terminal UI
+### Command-line interface
 
 ```bash
-# Stream agent with full UI (reasoning, tool calls, ISM viewer)
+# Primary entry: run the full role-based design pipeline
+agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
+agenticcre design --dry-run "Design an eye enhancer at 24hpf"     # mock tools, no GPU (laptop-safe)
+
+# Predict / browse cell types
+agenticcre predict <sequence>
+agenticcre list-celltypes
+
+# Stream the SDK-native agent with full terminal UI (reasoning, tool calls, ISM viewer)
 agenticcre stream "Design a muscle-specific enhancer at 16hpf"
 
-# Watch a running ISM optimization
+# Watch / replay optimizations
 agenticcre watch results/optimization_history.csv
-
-# Replay an optimization round-by-round
 agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5
-
-# Multi-seed comparison
 agenticcre seeds-demo results/seed-exploration/ --speed 10 --metric log_gap
+
+# Review & replay a completed session
+agenticcre review logs/session_.../
+agenticcre replay logs/session_.../ --length-seconds 300
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full Terminal UI documentation.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for full Terminal UI documentation. Role/model **skills** under
+`src/agenticcre/skills/` are loaded automatically by `AgenticCREAgent` at runtime via the skill registry —
+they are not invoked as slash commands (the legacy Claude-Code-plugin distribution was archived to
+`_archive/plugin-skills-2026-01/`).
 
-### Claude Code Skills
+### Running tests
 
 ```bash
-claude --plugin-dir /path/to/agenticCRE
-
-# Available skills
-/agenticcre:cre-design
-/agenticcre:decima-predict
-/agenticcre:decima-optimize
+make test-fast            # fast unit tests, everything mocked (<1s)
+make test                 # pre-commit sweep (excludes e2e + slow)
+make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
 
 ## Supported Organisms
 
-| Organism | Model | Cell Types | Status |
-|----------|-------|------------|--------|
-| Zebrafish | Decima (DanioDecima) | 304 per timepoint | Full support |
-| Human | CODA/Malinois | K562, HepG2, SKNSH | Prediction + optimization |
-| Mouse | -- | -- | Planned |
+| Organism  | Model | Cell Types | Status |
+|-----------|-------|------------|--------|
+| Zebrafish | Decima (DanioDecima) | 304 per timepoint | Full support (predict + optimize) |
+| Human     | mammalian server — gReLU Borzoi / ATAC-CATlas / MPRA-Gosai, plus HF Decima (prediction-only oracle, `gReLu-decima-hf` env) | CZ CELLxGENE Census discovery | Full support (predict + optimize) |
+| Mouse     | gReLU Borzoi (`model="borzoi"`) | CZ CELLxGENE Census discovery | Supported (predict + optimize) |
+
+> Note: Census-based cell-type discovery and Borzoi's 524 kb genomic-flank synthesis are not yet fully
+> automatic — the construct registry resolves the `AAVS1_human` / `Rosa26_mouse` safe-harbor anchors but
+> does not by itself synthesize the flanking sequence.
 
 ## References
 
-- **DanioDecima**: Zebrafish regulatory activity prediction from scRNA-seq
-- **CODA/Malinois**: Gosai et al., "Machine-guided design of cell-type-targeting cis-regulatory elements." Nature 634, 1211-1220 (2024)
-- **gReLU**: Sequence design toolkit ([bioRxiv](https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1))
-- **Claude Agent SDK**: [docs.claude.com](https://docs.claude.com/en/agent-sdk/overview)
+- **DanioDecima**: Zebrafish regulatory activity prediction from scRNA-seq.
+- **MPRA-Gosai (via gReLU)**: Gosai et al., "Machine-guided design of cell-type-targeting cis-regulatory elements." *Nature* 634, 1211–1220 (2024).
+- **gReLU**: Sequence design toolkit ([bioRxiv](https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1)).
+- **Claude Agent SDK**: [docs.claude.com](https://docs.claude.com/en/agent-sdk/overview).
 
 ## Documentation
 
+- **[ONBOARDING.md](ONBOARDING.md)** — New-teammate onboarding guide
 - **[docs/](docs/README.md)** — Full documentation index
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — Developer guide (project structure, tools, CLI, testing)
 - **[CLAUDE.md](CLAUDE.md)** — Development context for AI assistants

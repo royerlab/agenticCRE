@@ -12,9 +12,12 @@ This directory contains documentation for objective functions used in sequence o
 
 | Document | Description |
 |----------|-------------|
-| [OBJECTIVE_FUNCTIONS.md](OBJECTIVE_FUNCTIONS.md) | Core objective functions (SimpleLoss, SimilarityWeightedLoss, MultiTissueLoss) |
-| [TEMPORAL_OBJECTIVE_STRATEGIES.md](TEMPORAL_OBJECTIVE_STRATEGIES.md) | Strategies for encoding temporal dynamics (smoothness, patterns, Soft-DTW) |
-| [ISM_OPTIMIZATION_CAVEATS.md](ISM_OPTIMIZATION_CAVEATS.md) | Diagnosis of issues with simple `target - background` objectives |
+| [OBJECTIVE_FUNCTION_REFERENCE.md](OBJECTIVE_FUNCTION_REFERENCE.md) | Canonical reference for the implemented objective functions |
+| [MATHEMATICAL_RATIONALE.md](MATHEMATICAL_RATIONALE.md) | Derivations and rationale behind the objective formulations |
+| [MULTI_TISSUE_LOSS_PLAN.md](MULTI_TISSUE_LOSS_PLAN.md) | MultiTissueLoss design plan |
+| [TEMPORAL_OBJECTIVE_IMPLEMENTATION.md](TEMPORAL_OBJECTIVE_IMPLEMENTATION.md) | Temporal objective implementation notes |
+| [OBJECTIVE_FUNCTIONS.md](../../archive/OBJECTIVE_FUNCTIONS.md) *(archived)* | Core objective functions (SimpleLoss, SimilarityWeightedLoss, MultiTissueLoss) |
+| [TEMPORAL_OBJECTIVE_STRATEGIES.md](../../archive/TEMPORAL_OBJECTIVE_STRATEGIES.md) *(archived)* | Strategies for encoding temporal dynamics (smoothness, patterns, Soft-DTW) |
 
 ## Quick Reference
 
@@ -56,5 +59,5 @@ score = specificity - λ_shape * SoftDTW(trajectory, template)
 
 ## See Also
 
-- [ISM_caveats.md](../../ISM_caveats.md) - Original diagnosis document
-- [MULTI_TISSUE_LOSS_PLAN.md](../../MULTI_TISSUE_LOSS_PLAN.md) - MultiTissueLoss design plan
+- [MULTI_TISSUE_LOSS_PLAN.md](MULTI_TISSUE_LOSS_PLAN.md) - MultiTissueLoss design plan
+- [../MHB-benchmark.md](../MHB-benchmark.md) - 8-way objective function comparison
