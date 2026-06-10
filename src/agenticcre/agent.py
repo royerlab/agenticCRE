@@ -1472,24 +1472,54 @@ class AgenticCREAgent:
         }
 
     @staticmethod
-    def _build_candidate_union(ml) -> List[Dict[str, Any]]:
-        """Flatten candidate_predictions (endogenous) + ism_designs (optimized)
-        into one population for pareto_rank. Tolerates missing means (skips)."""
+    def _build_candidate_union(ml, interp=None) -> List[Dict[str, Any]]:
+        """Flatten uniformly re-scored sequences into one population for
+        pareto_rank. PREFERS the comp-biologist interpretation_report
+        per_sequence (the uniform re-score is the authoritative, cross-
+        comparable scoring); falls back to the ML report streams. Tolerant of
+        the live-agent key variants (best_target_mean, sequence_id, etc.)."""
+        def _pick(d, *keys):
+            for k in keys:
+                v = d.get(k)
+                if v is not None:
+                    return v
+            return None
+
         union: List[Dict[str, Any]] = []
-        if ml is None:
-            return union
-        for src, rows in (("endogenous", ml.candidate_predictions),
-                          ("ism", ml.ism_designs)):
-            for r in rows:
-                if r.get("target_mean") is None or r.get("background_mean") is None:
+        per_seq = getattr(interp, "per_sequence", None) if interp is not None else None
+        if per_seq:
+            for r in per_seq:
+                t = _pick(r, "target_mean", "best_target_mean")
+                b = _pick(r, "background_mean", "best_background_mean")
+                if t is None or b is None:
                     continue
                 union.append({
-                    "seq_id": r.get("sequence_id") or r.get("seq_id") or f"{src}_{len(union)}",
-                    "sequence": r.get("sequence") or r.get("best_sequence") or "",
-                    "target_mean": float(r["target_mean"]),
-                    "background_mean": float(r["background_mean"]),
-                    "source": src,
-                    "objective": r.get("objective"),
+                    "seq_id": _pick(r, "sequence_id", "seq_id", "id") or f"seq_{len(union)}",
+                    "sequence": _pick(r, "sequence", "final_sequence") or "",
+                    "target_mean": float(t),
+                    "background_mean": float(b),
+                    "source": _pick(r, "source") or "unknown",
+                    "objective": _pick(r, "objective", "objective_mode"),
+                })
+            if union:
+                return union
+
+        if ml is None:
+            return union
+        for src, rows in (("endogenous", getattr(ml, "candidate_predictions", []) or []),
+                          ("ism", getattr(ml, "ism_designs", []) or [])):
+            for r in rows:
+                t = _pick(r, "target_mean", "best_target_mean")
+                b = _pick(r, "background_mean", "best_background_mean")
+                if t is None or b is None:
+                    continue
+                union.append({
+                    "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"{src}_{len(union)}",
+                    "sequence": _pick(r, "sequence", "final_sequence") or "",
+                    "target_mean": float(t),
+                    "background_mean": float(b),
+                    "source": _pick(r, "source") or src,
+                    "objective": _pick(r, "objective", "objective_mode"),
                 })
         return union
 
@@ -1589,7 +1619,7 @@ class AgenticCREAgent:
         pareto_front: List[Dict[str, Any]] = []
         ranked_candidates: List[Dict[str, Any]] = []
         final_picks: List[Dict[str, Any]] = []
-        union = self._build_candidate_union(ml)
+        union = self._build_candidate_union(ml, interp)
         if union:
             try:
                 from agenticcre.sdk.tools.pareto_tools import rank_pareto
