@@ -80,7 +80,7 @@ SLURM_TOOL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "partition": "gpu",
         "gpus": 1,
         "memory": "32G",
-        "time": "3:00:00",
+        "time": "6:00:00",
         "cpus_per_task": 4,
     },
     "decima_predict": {
