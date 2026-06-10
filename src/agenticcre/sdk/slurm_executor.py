@@ -284,10 +284,12 @@ class SLURMToolExecutor:
         except subprocess.TimeoutExpired:
             raise RuntimeError("sbatch command timed out")
 
-        # Rename temp dir to job-ID-based name — guaranteed unique even for
-        # concurrent submissions of the same tool within the same second.
-        job_dir = self.output_dir / f"agenticcre_{tool_name}_{job_id}"
-        tmp_dir.rename(job_dir)
+        # Keep the staging dir as the job dir. We MUST NOT rename it after
+        # submission: the sbatch command already baked in the input/output
+        # paths under tmp_dir, so renaming invalidates them and the child job
+        # dies with "Input file not found". mkdtemp already guarantees a unique
+        # name, so no rename is needed. [MHB-demo bugfix 2026-06-09]
+        job_dir = tmp_dir
 
         # Create job state
         state = JobState(
