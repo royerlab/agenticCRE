@@ -50,6 +50,10 @@ source "$REPO_ROOT/scripts/activate_grelu.sh" "$REPO_ROOT"
 export AGENTICCRE_EXECUTION_MODE=direct
 # Benchmark ISM cap (default 100 iters/optimize call; clamps decima_optimize etc.)
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-100}"
+# Benchmark seed cap: number of multi-init seeds. Total ISM cost = #seeds x
+# iters, so the iters cap alone leaves #seeds unbounded (job 33901511 hung on
+# ~15 seeds x 100 iters -> ~5.75h -> 6h wall). Empty = no cap (production default).
+export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-}"
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/no-harness}"
 
 # --- parameters (env-overridable) ---
@@ -77,6 +81,7 @@ fi
 echo "GPU check:"
 python -c "import torch; print('  cuda:', torch.cuda.is_available(), '|', (torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none'))"
 
+echo "ISM caps: iters<=${AGENTICCRE_MAX_OPT_ITERS} seeds<=${AGENTICCRE_MAX_OPT_INITS:-<uncapped>}"
 echo "Running: models=$MODELS harness=$HARNESS organism=$ORGANISM out=$OUT"
 python scripts/no-harness-benchmark/run_matrix.py \
   --task "$TASK" \
