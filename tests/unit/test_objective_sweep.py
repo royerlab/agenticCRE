@@ -31,7 +31,9 @@ from unittest.mock import patch, AsyncMock
 from agenticcre.mcp import optimization_server as opt
 
 
-def test_decima_optimize_seeds_fans_out_per_seed_objective():
+@pytest.mark.asyncio
+async def test_decima_optimize_seeds_fans_out_per_seed_objective():
+    import json
     captured = []
 
     async def fake_exec(tool_name, args):
@@ -44,12 +46,14 @@ def test_decima_optimize_seeds_fans_out_per_seed_objective():
     ]
     with patch.object(opt, "execute_with_slurm", side_effect=fake_exec):
         # @tool wraps the async fn in an SdkMcpTool whose .handler is callable.
-        out = asyncio.get_event_loop().run_until_complete(
-            opt.decima_optimize_seeds_mcp.handler({
-                "target_celltype": "midbrain hindbrain boundary",
-                "seeds": seeds, "objective_mode": "log_gap",
-            })
-        )
+        sub = await opt.decima_optimize_seeds_mcp.handler({
+            "target_celltype": "midbrain hindbrain boundary",
+            "seeds": seeds, "objective_mode": "log_gap",
+        })
+        # The handler fires background asyncio tasks and returns immediately;
+        # await them deterministically so this test isn't order/loop-dependent.
+        run_id = json.loads(sub["content"][0]["text"])["run_id"]
+        await asyncio.gather(*opt._pending_seed_tasks.get(run_id, []))
     objs = sorted(a["objective_mode"] for a in captured)
     assert objs == ["log_gap", "simple", "target_only"]   # per-seed override wins
     assert len(captured) == 3
