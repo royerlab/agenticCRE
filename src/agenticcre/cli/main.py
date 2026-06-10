@@ -65,10 +65,12 @@ def design(
         "--organism", "-o",
         help="Target organism"
     ),
-    model: str = typer.Option(
-        "claude-opus-4-6",
+    model: Optional[str] = typer.Option(
+        None,
         "--model", "-m",
-        help="Claude model to use"
+        help="Claude model (default: claude-opus-4-7 for --engine sdk; "
+             "claude-opus-4-6 for --engine legacy / --dry-run, which send a "
+             "temperature that newer models reject)",
     ),
     max_turns: int = typer.Option(
         20,
@@ -130,6 +132,14 @@ def design(
         "--slurm-poll",
         help="SLURM job polling interval in seconds"
     ),
+    engine: str = typer.Option(
+        "sdk",
+        "--engine",
+        help="Orchestration engine: 'sdk' (SDK-native AgenticCREAgent, default; "
+             "role agents + MCP servers + eval-gradable session logs) or 'legacy' "
+             "(custom-loop AgenticCREClient; multi-provider LLM backends). "
+             "Ignored by --dry-run and --demo.",
+    ),
 ):
     """
     Design a cis-regulatory element from a natural language goal.
@@ -180,13 +190,21 @@ def design(
     if output:
         output.mkdir(parents=True, exist_ok=True)
 
+    # Resolve the default model per engine. The legacy AgenticCREClient (used by
+    # --engine legacy and --dry-run) sends a `temperature`, which newer models
+    # (e.g. claude-opus-4-7) reject; default those paths to a temperature-safe
+    # model. The SDK-native path (claude_agent_sdk) sends no raw temperature.
+    if model is None:
+        uses_legacy = dry_run or engine == "legacy"
+        model = "claude-opus-4-6" if uses_legacy else "claude-opus-4-7"
+
     # Run with or without UI
     if dry_run:
         _run_dry_run(goal, organism, model, max_turns, output, verbose, use_ui=not no_ui)
     elif no_ui:
-        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll)
+        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine)
     else:
-        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll)
+        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine)
 
 
 def _run_demo_mode(
@@ -395,8 +413,57 @@ def _run_with_ui(
     verbose: bool,
     execution_mode: str = "auto",
     slurm_poll_interval: float = 30.0,
+    engine: str = "sdk",
 ):
-    """Run design with rich UI."""
+    """Run design with rich UI.
+
+    engine="sdk" (default) runs the SDK-native AgenticCREAgent via the same
+    StreamingUI used by `agenticcre stream` (role agents + MCP servers +
+    eval-gradable session logs). engine="legacy" keeps the previous
+    CLIOrchestrator/AgenticCREClient path (with its [TASKS] task-list panel
+    and multi-provider LLM backends).
+    """
+    if engine == "sdk":
+        import os
+        import asyncio
+
+        from .stream import StreamingUI
+
+        # SLURM routing has no AgenticCREAgent constructor kwarg — bridge via env
+        # (read by slurm_wrapper.get_router; inherited by MCP subprocesses).
+        if execution_mode != "auto":
+            os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
+        log_dir = str(output) if output else None
+
+        ui = StreamingUI(console=console, show_reasoning=True, interactive=True)
+        try:
+            result = asyncio.run(ui.run_agent(
+                prompt=goal,
+                organism=organism,
+                model=model,
+                max_turns=max_turns,
+                log_dir=log_dir,
+                repl=False,
+            ))
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Design cancelled by user[/yellow]")
+            raise typer.Exit(130)
+        except Exception as e:
+            console.print(f"\n[red]Error: {e}[/red]")
+            if verbose:
+                import traceback
+                console.print(traceback.format_exc())
+            raise typer.Exit(1)
+
+        # StreamingUI already prints the result + session-log location and
+        # FileLoggingHooks persists the eval bundle under <output>/session_*/.
+        # Also write the design command's flat artifacts (design_result.json etc.).
+        if output and result is not None:
+            _save_results(result, output)
+            console.print(f"\n[green]Results saved to {output}[/green]")
+        return
+
+    # --- legacy CLIOrchestrator/AgenticCREClient path (--engine legacy) ---
     display = AgenticCREDisplay(console=console)
 
     try:
@@ -445,8 +512,54 @@ def _run_plain(
     verbose: bool,
     execution_mode: str = "auto",
     slurm_poll_interval: float = 30.0,
+    engine: str = "sdk",
 ):
-    """Run design without rich UI."""
+    """Run design without rich UI.
+
+    engine="sdk" (default) runs the SDK-native AgenticCREAgent in one-shot
+    batch mode. The interactive AskUserQuestion gates (design-plan
+    confirmation, start-of-run clarification) are disabled because --no-ui
+    batch mode has no human to answer them. engine="legacy" runs the previous
+    custom-loop AgenticCREClient.
+    """
+    if engine == "sdk":
+        import os
+        import asyncio
+
+        from agenticcre.agent import AgenticCREAgent
+
+        console.print(f"Organism: {organism}")
+        console.print(f"Model: {model}")
+        console.print(f"Execution mode: {execution_mode}")
+        console.print(f"Goal: {goal}")
+        console.print()
+
+        if execution_mode != "auto":
+            os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
+        log_dir = str(output) if output else None
+
+        result = asyncio.run(AgenticCREAgent.run(
+            goal=goal,
+            organism=organism,
+            model=model,
+            verbose=True,
+            log_dir=log_dir,
+            max_turns=max_turns,
+            confirm_design_plan=False,
+            clarify_at_start=False,
+        ))
+
+        if output:
+            _save_results(result, output)
+            console.print(f"\nResults saved to {output}")
+
+        console.print("\n" + "=" * 60)
+        console.print("RESULT")
+        console.print("=" * 60)
+        console.print(result.summary())
+        return
+
+    # --- legacy AgenticCREClient path (--engine legacy) ---
     from agenticcre.sdk.client import AgenticCREClient
 
     console.print(f"Organism: {organism}")
