@@ -6,6 +6,9 @@ results/
 videos/
 analysis/biologist_peaks_distal_mhb/
 
+# per-theme raw/heavy run outputs (kept local in the worktree, never committed)
+analysis/*/outputs/
+
 # Local worktree salvage (per-worktree, not for upstream)
 archive/
 
@@ -202,6 +205,12 @@ lightning_logs/
 logs/
 prediction/
 reports/
+
+# Curated analysis-theme figures ARE committable (artifact-promotion target),
+# despite the generic `figures/` rule above. Must come AFTER it to win.
+# Raw/heavy outputs still go to the ignored analysis/*/outputs/.
+!analysis/*/figures/
+!analysis/*/figures/**
 
 # Retired code: tracked under src/agenticcre/_retired/ for reference
 # (preserved per D-3 in the role-based agent refactor).
