@@ -1,0 +1,1117 @@
+role,step,tool,risk_tier,success,duration_s,args_summary,result_summary,reasoning,inherited_from_step,effective_reasoning,justified,predictive,adaptive,would_make,notes
+biologist,3,atlas_info,LOW,True,0.502,"{""atlas_id"": ""zebrahub"", ""species"": ""zebrafish""}","{
+  ""id"": ""zebrahub"",
+  ""name"": ""Zebrahub"",
+  ""description"": ""Comprehensive zebrafish developmental atlas from CZ Biohub with RNA-seq and ATAC-seq data"",
+  ""species"": ""Danio rerio"",
+  ""url"": ""https://zebrahub.ds.czbiohub.org/"",
+  ""data_url"": ""https://zebrahub.ds.czbiohub.org/download"",
+  ""timepoints"": [
+    ""10hpf"",
+    ""14hpf"",
+    ""16hpf"",
+    ""18hpf"",
+    ""24hpf"",
+    ""36hpf"",
+    ""48hpf"",
+    ""5dpf""
+  ],
+  ""modalities"": [
+    ""RNA"",
+    ""ATAC"",
+    ""multiome""
+  ],
+  ""n_cells"": 500000,
+  ""ref","I need to confirm Zebrahub coverage for MHB at 16hpf and check ATAC availability for this timepoint. If celltype label doesn't exactly match, I'll need to inspect what's available. Running both in parallel since they're independent.",,"I need to confirm Zebrahub coverage for MHB at 16hpf and check ATAC availability for this timepoint. If celltype label doesn't exactly match, I'll need to inspect what's available. Running both in parallel since they're independent.",,,,,
+biologist,4,list_available_celltypes,MEDIUM,True,8.536,"{""timepoint"": ""16hpf""}","{
+  ""celltypes"": [
+    ""adaxial cell"",
+    ""brain"",
+    ""common myeloid progenitor"",
+    ""ectodermal cell"",
+    ""floor plate"",
+    ""hatching gland cell"",
+    ""head mesenchyme"",
+    ""heart"",
+    ""hematopoietic system"",
+    ""lateral mesoderm"",
+    ""lens placode"",
+    ""midbrain hindbrain boundary"",
+    ""myotome"",
+    ""neural crest"",
+    ""neural tube"",
+    ""notochord"",
+    ""optic vesicle"",
+    ""otic placode"",
+    ""paraxial mesoderm"",
+    ""periderm"",
+    ""pronephros"",
+    ""somite"",
+    ""spinal cord n",,,,,,,,
+biologist,5,atac_check_availability,MEDIUM,True,8.049,"{""atlas_id"": ""zebrahub"", ""timepoint"": ""16hpf""}","{
+  ""available"": false,
+  ""atlas_id"": ""zebrahub"",
+  ""paths"": {
+    ""peaks_bed"": {
+      ""path"": ""/hpc/projects/data.science/yangjoon.kim/data/zebrahub/atac_peaks.bed"",
+      ""exists"": false
+    },
+    ""bam_dir"": {
+      ""path"": ""/hpc/projects/data.science/yangjoon.kim/data/zebrahub/atac_bams/"",
+      ""exists"": false
+    },
+    ""anndata"": {
+      ""path"": ""/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_atac.h5ad"",
+      ""exists"": false
+    }
+  },
+  ""timepoints"": [
+    ""16hpf"",
+    ",,,,,,,,
+biologist,7,de_analysis,MEDIUM,True,13.223,"{""celltype"": ""midbrain hindbrain boundary"", ""method"": ""wilcoxon"", ""timepoint"": ""16hpf"", ""top_n"": 30}","{
+  ""genes"": [
+    ""mbd3b"",
+    ""si:ch211-212k18.5"",
+    ""sox19a"",
+    ""cldn5a"",
+    ""gfap"",
+    ""pou3f3b"",
+    ""si:ch211-286o17.1"",
+    ""msi1"",
+    ""pou3f3a"",
+    ""si:ch211-137a8.4"",
+    ""nova2"",
+    ""plp1a"",
+    ""mex3b"",
+    ""pcna"",
+    ""tmem47"",
+    ""si:ch73-386h18.1"",
+    ""sox3"",
+    ""cspg5a"",
+    ""pou3f2b"",
+    ""mapk12b"",
+    ""si:dkey-276j7.1"",
+    ""pou3f1"",
+    ""sox2"",
+    ""tuba1c"",
+    ""zbtb16a"",
+    ""marcksb"",
+    ""sox21a"",
+    ""BX284638.2"",
+    ""rrm1"",
+    ""celsr1b""
+  ],
+  ""log_fold_cha","Need DE genes for MHB@16hpf to cross-validate user-provided MHB markers (otx2, pax2a, pax5, pax8, en1, en2, gbx2, wnt1, fgf8a, her5, her11) and find any additional anchors. Requesting top 30 to have headroom for cross-checking.",,"Need DE genes for MHB@16hpf to cross-validate user-provided MHB markers (otx2, pax2a, pax5, pax8, en1, en2, gbx2, wnt1, fgf8a, her5, her11) and find any additional anchors. Requesting top 30 to have headroom for cross-checking.",,,,,
+biologist,9,peaks_from_de_genes,MEDIUM,True,8.807,"{""genes"": [""otx2"", ""pax2a"", ""pax5"", ""pax8"", ""en1"", ""en2a"", ""en2b"", ""gbx2"", ""wnt1"", ""fgf8a"", ""her5"", ""her11"", ""sox19a"", ""pou3f3b"", ""pou3f3a"", ""plp1a"", ""gfap"", ""msi1""], ""max_distance_bp"": 50000, ""min_z"": 2, ""organism"": ""zebrafish"", ""side"": ""upstream"", ""target_celltype"": ""midbrain_hindbrain_boundary""}","{
+  ""peaks"": [
+    {
+      ""peak_id"": ""2-29975078-29976468"",
+      ""chrom"": ""2"",
+      ""start"": 29975078,
+      ""end"": 29976468,
+      ""length"": 1390,
+      ""gene"": ""en2b"",
+      ""peak_type"": ""promoter"",
+      ""distance_to_tss"": 645.0,
+      ""side"": ""upstream"",
+      ""tss_position"": 29976419,
+      ""strand"": ""+"",
+      ""top1_celltype"": ""midbrain_hindbrain_boundary"",
+      ""top1_z"": 9.548999786376953,
+      ""top2_celltype"": ""neural_floor_plate"",
+      ""top2_z"": 1.0490000247955322,
+      ""top3_cel","Try the V3 Zebrahub-Multiome peaks-parts-list cache via peaks_from_de_genes for the canonical MHB markers + top DE genes. This cache is independent of the raw atac_peaks.bed file. I'll target the MHB celltype to prioritize peaks specific to it. If this returns nothing, I'll fall back to extract_promoters for TSS-proximal windows.",,"Try the V3 Zebrahub-Multiome peaks-parts-list cache via peaks_from_de_genes for the canonical MHB markers + top DE genes. This cache is independent of the raw atac_peaks.bed file. I'll target the MHB celltype to prioritize peaks specific to it. If this returns nothing, I'll fall back to extract_promoters for TSS-proximal windows.",,,,,
+biologist,11,extract_promoters,MEDIUM,True,2.31,"{""downstream"": 100, ""genes"": [""en2b"", ""pax2a"", ""pax5"", ""wnt1"", ""pou3f3b"", ""her5"", ""otx2"", ""gbx2"", ""fgf8a"", ""her11""], ""species"": ""zebrafish"", ""upstream"": 100}","{
+  ""promoters"": [
+    {
+      ""gene"": ""en2b"",
+      ""gene_id"": ""ENSDARG00000038868"",
+      ""sequence"": ""CTCCATTTATTGGTCAAAGGCACGTGTCTAGGATACCGGACTGCTACGTCACCCGGGGGACTCGTATTAAAAATAAGAACAAAAATCCGTAGTGAAAGTATTCTGGAGCCAGTTTGCGTTTCCTTATTTACTAGAGCAGGTCTACTGCTTTGATTCTGAATAGATTACATTTCCCTGTATGTTCCAAAGTAGATATAAAG"",
+      ""chrom"": ""2"",
+      ""start"": 29976319,
+      ""end"": 29976519,
+      ""strand"": ""+"",
+      ""tss"": 29976419,
+      ""length"": 200
+    },
+    {
+      ""gene"": ""pax2a"",
+      ""gene_id"": ""ENSDAR","Need to extract DNA sequences for the candidate 200bp windows. The peaks are 400-2500bp wide so I need to pick 200bp around peak centers. I'll use extract_promoters as it can give me sequence for arbitrary TSS-anchored windows. For peak-anchored candidates, I need genome FASTA access. Let me check what's available - first extract_promoters for the canonical MHB genes to get baseline TSS-proximal sequences (these become fallback / promoter-anchored candidates), then I'll use those as the bedrock and overlay peak coordinates.",,"Need to extract DNA sequences for the candidate 200bp windows. The peaks are 400-2500bp wide so I need to pick 200bp around peak centers. I'll use extract_promoters as it can give me sequence for arbitrary TSS-anchored windows. For peak-anchored candidates, I need genome FASTA access. Let me check what's available - first extract_promoters for the canonical MHB genes to get baseline TSS-proximal sequences (these become fallback / promoter-anchored candidates), then I'll use those as the bedrock and overlay peak coordinates.",,,,,
+biologist,19,filter_celltypes,LOW,True,14.666,"{""model"": ""decima"", ""target_celltype"": ""midbrain_hindbrain_boundary"", ""timepoint"": ""16hpf""}","{
+  ""target_count"": 0,
+  ""background_count"": 25,
+  ""target_indices"": [],
+  ""background_indices"": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84
+  ],
+  ""target_celltypes"": [],
+  ""timepoint"": ""16hpf""
+}","Before predicting all 11, I need to confirm the MHB@16hpf Decima task label format. filter_celltypes will give me the canonical task name + index. Without this, predict_activity returns 304 tracks and I can't tell which is ""midbrain_hindbrain_boundary at 16hpf"".",,"Before predicting all 11, I need to confirm the MHB@16hpf Decima task label format. filter_celltypes will give me the canonical task name + index. Without this, predict_activity returns 304 tracks and I can't tell which is ""midbrain_hindbrain_boundary at 16hpf"".",,,,,
+biologist,20,list_celltypes,LOW,True,0.033,"{""model"": ""decima"", ""timepoint"": ""16hpf""}","{
+  ""celltypes"": [
+    ""adaxial cell"",
+    ""brain"",
+    ""common myeloid progenitor"",
+    ""ectodermal cell"",
+    ""floor plate"",
+    ""hatching gland cell"",
+    ""head mesenchyme"",
+    ""heart"",
+    ""hematopoietic system"",
+    ""lateral mesoderm"",
+    ""lens placode"",
+    ""midbrain hindbrain boundary"",
+    ""myotome"",
+    ""neural crest"",
+    ""neural tube"",
+    ""notochord"",
+    ""optic vesicle"",
+    ""otic placode"",
+    ""paraxial mesoderm"",
+    ""periderm"",
+    ""pronephros"",
+    ""somite"",
+    ""spinal cord n",,,,,,,,
+biologist,21,filter_celltypes,LOW,True,0.034,"{""model"": ""decima"", ""target_celltype"": ""midbrain hindbrain boundary"", ""timepoint"": ""16hpf""}","{
+  ""target_count"": 1,
+  ""background_count"": 24,
+  ""target_indices"": [
+    71
+  ],
+  ""background_indices"": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84
+  ],
+  ""target_celltypes"": [
+    ""midbrain hindbrain boundary""
+  ],
+  ""timepoint"": ""16hpf""
+}",,,,,,,,
+biologist,24,predict_activity,MEDIUM,True,18.87,"{""model"": ""decima"", ""sequence"": ""CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.05628122016787529,
+  ""max"": 0.1564609706401825,
+  ""min"": 0.014835533685982227,
+  ""std"": 0.022314738482236862
+}","Pre-screen the 11 endogenous ATAC-anchored candidates with Decima to capture target/background activity at MHB@16hpf. This is read-only prediction (not optimization). Loop over candidates with same model/celltype but different sequence — different args per call, so I'll record once before the batch and then call. Will report mean target activity and target-vs-background gap so ML scientist can pick the warm-start seed.",,"Pre-screen the 11 endogenous ATAC-anchored candidates with Decima to capture target/background activity at MHB@16hpf. This is read-only prediction (not optimization). Loop over candidates with same model/celltype but different sequence — different args per call, so I'll record once before the batch and then call. Will report mean target activity and target-vs-background gap so ML scientist can pick the warm-start seed.",,,,,
+biologist,25,predict_activity,MEDIUM,True,33.167,"{""model"": ""decima"", ""sequence"": ""TGAATTTTTACTCCGCTCGGTGTCATTCCAAAACGCGTAAAACACTGTAAATTTCTGCACACGCTAAGGTCAACGAAAAGGCGAATTCGAATGCCTAAGTTGGATGTTTTACCGTTAAAGTTTTTAGCTATCTTTCATCTTACAATCAAAACATTCTAGAACGTTATACACTATTGGCATCATTTACCTTTACAGGTGAA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.040650855749845505,
+  ""max"": 0.11910808086395264,
+  ""min"": 0.009372514672577381,
+  ""std"": 0.017143573611974716
+}","Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,26,predict_activity,MEDIUM,True,47.671,"{""model"": ""decima"", ""sequence"": ""CATTAGTATTTGACATGAATGAATATCCTGTCACACATGGCATACATCATAAAAACACTTCTGAACTGTTCATCCCCCCCAAGTCTTCATAGATCTATTGTTAAACCATACTTGCAGAACAATGGTGTTTGACACAGAGAATGGTGGGTACTGTACGAGTGTCTCTGGCCTGGTCTGGTAATTAAGGAGGGGCACAGCGG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.03501002863049507,
+  ""max"": 0.12221222370862961,
+  ""min"": 0.00851413980126381,
+  ""std"": 0.015029179863631725
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,27,predict_activity,MEDIUM,True,62.529,"{""model"": ""decima"", ""sequence"": ""GGTCACCGGGACAACAGCCACCTGCACAGGGACACTGGCGGAGCTTTAGAAGCCCCCAAAGAACATCTCGCCCACATGTCCTCAAAACACAGCGCCGCTTTATAATGGTTTTATTTATATATTGCAAATGAATTAGACTTTCCGTCACGCGGGAAAATAGCGTAATTAAATAATTGACCTCTGGGCCAAAATTATCTGAA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.04763699695467949,
+  ""max"": 0.1488812416791916,
+  ""min"": 0.010778632946312428,
+  ""std"": 0.020473364740610123
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,28,predict_activity,MEDIUM,True,77.353,"{""model"": ""decima"", ""sequence"": ""CCCCTCTTTAACTTCCAGCAGACAAGTTTTATTCTTTCTTTTTATATAACACCTGCAACGCTTTATTTGCTTTGATTGCTATTTTCCCTCCTTTATCAATCTAGCTCAGTGGAGCAGAGGTTGCTCTCCTTTTTTGTTGTCGTCTAAACCGTTTAGTTTTGGATGATCGGTCAAAGGTTGTGAAAAGCAGCGGGGAGAGG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.04879309982061386,
+  ""max"": 0.1391555219888687,
+  ""min"": 0.011370470747351646,
+  ""std"": 0.019856447353959084
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,29,predict_activity,MEDIUM,True,92.933,"{""model"": ""decima"", ""sequence"": ""CTGACTTCAACTGTATTTTAAAATGCAAACATCATTGCACTAAAATACAGAAAAAATATTATATATTAAGTATACTAGATACAATGCTAAATAGTGGATTACAAAGAATTATCTGTAATTATTTAATTTGTCTATTGTTTTACCAGGATTGTTCCTCCTTTGTCTTTTTATTGTGCAAATTCAATATATCAGAGCCTTTG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.053396500647068024,
+  ""max"": 0.14982548356056213,
+  ""min"": 0.013020082376897335,
+  ""std"": 0.02119501121342182
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,38,predict_activity,MEDIUM,True,18.865,"{""model"": ""decima"", ""sequence"": ""CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.05628122016787529,
+  ""max"": 0.1564609706401825,
+  ""min"": 0.014835533685982227,
+  ""std"": 0.022314738482236862
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,39,predict_activity,MEDIUM,True,31.984,"{""model"": ""decima"", ""sequence"": ""TGAATTTTTACTCCGCTCGGTGTCATTCCAAAACGCGTAAAACACTGTAAATTTCTGCACACGCTAAGGTCAACGAAAAGGCGAATTCGAATGCCTAAGTTGGATGTTTTACCGTTAAAGTTTTTAGCTATCTTTCATCTTACAATCAAAACATTCTAGAACGTTATACACTATTGGCATCATTTACCTTTACAGGTGAA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.040650855749845505,
+  ""max"": 0.11910808086395264,
+  ""min"": 0.009372514672577381,
+  ""std"": 0.017143573611974716
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,40,predict_activity,MEDIUM,True,46.581,"{""model"": ""decima"", ""sequence"": ""CATTAGTATTTGACATGAATGAATATCCTGTCACACATGGCATACATCATAAAAACACTTCTGAACTGTTCATCCCCCCCAAGTCTTCATAGATCTATTGTTAAACCATACTTGCAGAACAATGGTGTTTGACACAGAGAATGGTGGGTACTGTACGAGTGTCTCTGGCCTGGTCTGGTAATTAAGGAGGGGCACAGCGG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.03501002863049507,
+  ""max"": 0.12221222370862961,
+  ""min"": 0.00851413980126381,
+  ""std"": 0.015029179863631725
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,41,predict_activity,MEDIUM,True,60.437,"{""model"": ""decima"", ""sequence"": ""GGTCACCGGGACAACAGCCACCTGCACAGGGACACTGGCGGAGCTTTAGAAGCCCCCAAAGAACATCTCGCCCACATGTCCTCAAAACACAGCGCCGCTTTATAATGGTTTTATTTATATATTGCAAATGAATTAGACTTTCCGTCACGCGGGAAAATAGCGTAATTAAATAATTGACCTCTGGGCCAAAATTATCTGAA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.04763699695467949,
+  ""max"": 0.1488812416791916,
+  ""min"": 0.010778632946312428,
+  ""std"": 0.020473364740610123
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,42,predict_activity,MEDIUM,True,74.651,"{""model"": ""decima"", ""sequence"": ""CCCCTCTTTAACTTCCAGCAGACAAGTTTTATTCTTTCTTTTTATATAACACCTGCAACGCTTTATTTGCTTTGATTGCTATTTTCCCTCCTTTATCAATCTAGCTCAGTGGAGCAGAGGTTGCTCTCCTTTTTTGTTGTCGTCTAAACCGTTTAGTTTTGGATGATCGGTCAAAGGTTGTGAAAAGCAGCGGGGAGAGG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.04879309982061386,
+  ""max"": 0.1391555219888687,
+  ""min"": 0.011370470747351646,
+  ""std"": 0.019856447353959084
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,43,predict_activity,MEDIUM,True,88.838,"{""model"": ""decima"", ""sequence"": ""CTGACTTCAACTGTATTTTAAAATGCAAACATCATTGCACTAAAATACAGAAAAAATATTATATATTAAGTATACTAGATACAATGCTAAATAGTGGATTACAAAGAATTATCTGTAATTATTTAATTTGTCTATTGTTTTACCAGGATTGTTCCTCCTTTGTCTTTTTATTGTGCAAATTCAATATATCAGAGCCTTTG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.053396500647068024,
+  ""max"": 0.14982548356056213,
+  ""min"": 0.013020082376897335,
+  ""std"": 0.02119501121342182
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,44,predict_activity,MEDIUM,True,18.729,"{""model"": ""decima"", ""sequence"": ""ACACACACCCGCTACAATGAGAAGGAATAAATCCGCGCTGCATATACGGACGGAAGGCGCCTGAAGGGGCTGCATTTCAGATGATTTCGCTTGAATGTACACGAGGAATCTCTGGACGAGGATTACAAAATGATATGTAATTTAAAGCGCCTATAACGGATCTTTTCTTCATCTCCTCTCTTTTATTTCGTGTTTTGCCT""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.09463295340538025,
+  ""max"": 0.321972131729126,
+  ""min"": 0.03090595453977585,
+  ""std"": 0.0454949326813221
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,45,predict_activity,MEDIUM,True,33.368,"{""model"": ""decima"", ""sequence"": ""AATACATGTATAACAGTTATAGCCTGAAACAGGAAATGGTCAGTAACCTTTATCCTCATCCTCTGAGTCCCTCAAGGTTTCCCCCCTATTTCTTCAGTTTGTTTTCAAAAGGCCAAGAGGAAGCTGGGGGATCCCGTGTGACCCCAGCATTGTTCCAGGCCTGATATCACATCCATTGACTGGGTCACATCTGTGCTGAT""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.07531776279211044,
+  ""max"": 0.18960610032081604,
+  ""min"": 0.02249101549386978,
+  ""std"": 0.026677217334508896
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,46,predict_activity,MEDIUM,True,48.096,"{""model"": ""decima"", ""sequence"": ""CTTTTTGTCAAGGCTCAATGAAAGCGATACGCAATTACATAGCGGGCCAACAAATTATGCATAATGCACGTAATAAGTTTGTCCAATAAGCAATCTGTCAGTGTTTTTTTTTTCTTTCTTTTCTTTTTTTGCAAGCTGCAACGTTGAGACGTGATTATACGACTCAAAGAGACTTGAACATACAGAAGTATGAATAAACC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.05595218017697334,
+  ""max"": 0.16155080497264862,
+  ""min"": 0.01569981873035431,
+  ""std"": 0.022089986130595207
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,47,predict_activity,MEDIUM,True,63.014,"{""model"": ""decima"", ""sequence"": ""GCATGCTGAAGCTCAAGTCAATCAGTGGAAATTTTCATTGGACTTGCACTTTTATTTATACCTCTGGGTGAATCCATATGTCGTAGGGGTCGGATGGTAAACGTCTAAACAATTCAGCGCCAAATTTAAAAACGAATGACGAGTTTGGCCTATCGCTAGTTGATCTTGGTAGTTAAATTAGAAGGCATTTCTTGCAAATC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.055799923837184906,
+  ""max"": 0.16890239715576172,
+  ""min"": 0.012111441232264042,
+  ""std"": 0.02431652881205082
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+biologist,48,predict_activity,MEDIUM,True,77.776,"{""model"": ""decima"", ""sequence"": ""TCGATCACTCTCTCCCAATCGTTCTCTAAAAAATAAACCCTCCTGTTCATCAAGGGTTGATCTAAAGACAAGAATACAAAGTGTGAAAAGAGTTTAAAAACAAATTACAAGACATTTTATTTAAAATGACAAGCCTGCGTATTTTTCATTTATGTCAAAACTCTATAATCGCATATAAAAAGAAAAACACTCAAGTGCCA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.060885604470968246,
+  ""max"": 0.16942459344863892,
+  ""min"": 0.016334019601345062,
+  ""std"": 0.024292465299367905
+}",,25,"Re-run predict_activity with target_celltype=""midbrain hindbrain boundary"" and timepoint=""16hpf"" to get target_mean / background_mean / log_gap per candidate. This gives the audit-grade MHB-specific activity readout the ML scientist will use to rank warm-start seeds. Loop over 11 candidates.",,,,,
+ai-ml-scientist,60,filter_celltypes,LOW,True,0.029,"{""model"": ""decima"", ""target_celltype"": ""midbrain hindbrain boundary"", ""timepoint"": ""16hpf""}","{
+  ""target_count"": 1,
+  ""background_count"": 24,
+  ""target_indices"": [
+    71
+  ],
+  ""background_indices"": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84
+  ],
+  ""target_celltypes"": [
+    ""midbrain hindbrain boundary""
+  ],
+  ""timepoint"": ""16hpf""
+}","Verify the MHB target celltype name 'midbrain hindbrain boundary' exists in Decima at 16hpf and get the canonical task indices. Biologist report says task_idx=71, but I need to confirm and get the background split before running any optimization or prediction. If contains='midbrain hindbrain' returns nothing useful, I'll fall back to listing all celltypes.",,"Verify the MHB target celltype name 'midbrain hindbrain boundary' exists in Decima at 16hpf and get the canonical task indices. Biologist report says task_idx=71, but I need to confirm and get the background split before running any optimization or prediction. If contains='midbrain hindbrain' returns nothing useful, I'll fall back to listing all celltypes.",,,,,
+ai-ml-scientist,63,decima_predict,MEDIUM,True,19.39,"{""sequence"": ""CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.05628122016787529,
+  ""max"": 0.1564609706401825,
+  ""min"": 0.014835533685982227,
+  ""std"": 0.022314738482236862
+}",Run forward Decima predictions on all 11 remaining biologist candidates to populate candidate_predictions in the MLPredictionReport. These are independent calls so I batch them in parallel. The predict wrapper returns summary stats (mean/max/min/std across 304 tracks); the biologist already noted the wrapper doesn't expose per-track values. I'll record what's available; the downstream comp-biologist runs the canonical uniform re-score.,,Run forward Decima predictions on all 11 remaining biologist candidates to populate candidate_predictions in the MLPredictionReport. These are independent calls so I batch them in parallel. The predict wrapper returns summary stats (mean/max/min/std across 304 tracks); the biologist already noted the wrapper doesn't expose per-track values. I'll record what's available; the downstream comp-biologist runs the canonical uniform re-score.,,,,,
+ai-ml-scientist,65,decima_optimize_seeds,MEDIUM,True,0.035,"{""objective_mode"": ""log_gap"", ""seeds"": [{""max_iterations"": 100, ""objective_mode"": ""log_gap"", ""output_csv"": ""/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_random_seed42_log_gap.csv"", ""start_sequence"": ""GACAGGTACAAGAAGGAGTATGCATCAATGTGGTCGTGTGGAACAAACGCCACTGGAGACTGGGTTAACCATTCGCTCCAGCGTCATGAAAGTCACTGTTAGGGCGACCTTCGATTCGGATGTGACATTTCATTACATTACGCTCAGGACTGCGAACGAAAGATTAAGAATGCTTAACCCGGTACCTAACCCATCTGATT...","{
+  ""run_id"": ""midbrain hindbrain boundary_20260609_223955_d37ced64"",
+  ""status"": ""submitted"",
+  ""n_seeds"": 6,
+  ""target_celltype"": ""midbrain hindbrain boundary"",
+  ""csv_paths"": [
+    ""/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_random_seed42_log_gap.csv"",
+    ""/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/is","Launch all 6 ISM runs in ONE call so they run as parallel SLURM jobs. Same-seed sweep design: seeds R (random) and E (en2b endogenous) each get three entries with IDENTICAL start_sequence but differing objective_mode {log_gap, simple, target_only}. This isolates objective as the only varying axis within each seed family. Per-seed CSV paths point to the session dir for trajectory persistence. 100 iterations each is standard. If a seed fails I will see it in the wait result.",,"Launch all 6 ISM runs in ONE call so they run as parallel SLURM jobs. Same-seed sweep design: seeds R (random) and E (en2b endogenous) each get three entries with IDENTICAL start_sequence but differing objective_mode {log_gap, simple, target_only}. This isolates objective as the only varying axis within each seed family. Per-seed CSV paths point to the session dir for trajectory persistence. 100 iterations each is standard. If a seed fails I will see it in the wait result.",,,,,
+ai-ml-scientist,67,decima_predict,MEDIUM,True,19.787,"{""sequence"": ""TGAATTTTTACTCCGCTCGGTGTCATTCCAAAACGCGTAAAACACTGTAAATTTCTGCACACGCTAAGGTCAACGAAAAGGCGAATTCGAATGCCTAAGTTGGATGTTTTACCGTTAAAGTTTTTAGCTATCTTTCATCTTACAATCAAAACATTCTAGAACGTTATACACTATTGGCATCATTTACCTTTACAGGTGAA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.040650855749845505,
+  ""max"": 0.11910808086395264,
+  ""min"": 0.009372514672577381,
+  ""std"": 0.017143573611974716
+}",,,,,,,,
+ai-ml-scientist,68,decima_predict,MEDIUM,True,35.694,"{""sequence"": ""CATTAGTATTTGACATGAATGAATATCCTGTCACACATGGCATACATCATAAAAACACTTCTGAACTGTTCATCCCCCCCAAGTCTTCATAGATCTATTGTTAAACCATACTTGCAGAACAATGGTGTTTGACACAGAGAATGGTGGGTACTGTACGAGTGTCTCTGGCCTGGTCTGGTAATTAAGGAGGGGCACAGCGG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.03501002863049507,
+  ""max"": 0.12221222370862961,
+  ""min"": 0.00851413980126381,
+  ""std"": 0.015029179863631725
+}",,,,,,,,
+ai-ml-scientist,69,decima_predict,MEDIUM,True,51.458,"{""sequence"": ""CCCCTCTTTAACTTCCAGCAGACAAGTTTTATTCTTTCTTTTTATATAACACCTGCAACGCTTTATTTGCTTTGATTGCTATTTTCCCTCCTTTATCAATCTAGCTCAGTGGAGCAGAGGTTGCTCTCCTTTTTTGTTGTCGTCTAAACCGTTTAGTTTTGGATGATCGGTCAAAGGTTGTGAAAAGCAGCGGGGAGAGG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.04879309982061386,
+  ""max"": 0.1391555219888687,
+  ""min"": 0.011370470747351646,
+  ""std"": 0.019856447353959084
+}",,,,,,,,
+ai-ml-scientist,70,decima_predict,MEDIUM,True,67.389,"{""sequence"": ""AATACATGTATAACAGTTATAGCCTGAAACAGGAAATGGTCAGTAACCTTTATCCTCATCCTCTGAGTCCCTCAAGGTTTCCCCCCTATTTCTTCAGTTTGTTTTCAAAAGGCCAAGAGGAAGCTGGGGGATCCCGTGTGACCCCAGCATTGTTCCAGGCCTGATATCACATCCATTGACTGGGTCACATCTGTGCTGAT""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.07531776279211044,
+  ""max"": 0.18960610032081604,
+  ""min"": 0.02249101549386978,
+  ""std"": 0.026677217334508896
+}",,,,,,,,
+ai-ml-scientist,71,decima_predict,MEDIUM,True,83.093,"{""sequence"": ""TCGATCACTCTCTCCCAATCGTTCTCTAAAAAATAAACCCTCCTGTTCATCAAGGGTTGATCTAAAGACAAGAATACAAAGTGTGAAAAGAGTTTAAAAACAAATTACAAGACATTTTATTTAAAATGACAAGCCTGCGTATTTTTCATTTATGTCAAAACTCTATAATCGCATATAAAAAGAAAAACACTCAAGTGCCA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.060885604470968246,
+  ""max"": 0.16942459344863892,
+  ""min"": 0.016334019601345062,
+  ""std"": 0.024292465299367905
+}",,,,,,,,
+ai-ml-scientist,72,decima_predict,MEDIUM,True,98.815,"{""sequence"": ""CTCCATTTATTGGTCAAAGGCACGTGTCTAGGATACCGGACTGCTACGTCACCCGGGGGACTCGTATTAAAAATAAGAACAAAAATCCGTAGTGAAAGTATTCTGGAGCCAGTTTGCGTTTCCTTATTTACTAGAGCAGGTCTACTGCTTTGATTCTGAATAGATTACATTTCCCTGTATGTTCCAAAGTAGATATAAAG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.07417042553424835,
+  ""max"": 0.20415285229682922,
+  ""min"": 0.020456070080399513,
+  ""std"": 0.028769269585609436
+}",,,,,,,,
+ai-ml-scientist,73,decima_predict,MEDIUM,True,114.471,"{""sequence"": ""ACACACACCCGCTACAATGAGAAGGAATAAATCCGCGCTGCATATACGGACGGAAGGCGCCTGAAGGGGCTGCATTTCAGATGATTTCGCTTGAATGTACACGAGGAATCTCTGGACGAGGATTACAAAATGATATGTAATTTAAAGCGCCTATAACGGATCTTTTCTTCATCTCCTCTCTTTTATTTCGTGTTTTGCCT""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.09463295340538025,
+  ""max"": 0.321972131729126,
+  ""min"": 0.03090595453977585,
+  ""std"": 0.0454949326813221
+}",,,,,,,,
+ai-ml-scientist,74,decima_predict,MEDIUM,True,129.684,"{""sequence"": ""CTTTTTGTCAAGGCTCAATGAAAGCGATACGCAATTACATAGCGGGCCAACAAATTATGCATAATGCACGTAATAAGTTTGTCCAATAAGCAATCTGTCAGTGTTTTTTTTTTCTTTCTTTTCTTTTTTTGCAAGCTGCAACGTTGAGACGTGATTATACGACTCAAAGAGACTTGAACATACAGAAGTATGAATAAACC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.05595218017697334,
+  ""max"": 0.16155080497264862,
+  ""min"": 0.01569981873035431,
+  ""std"": 0.022089986130595207
+}",,,,,,,,
+ai-ml-scientist,75,decima_predict,MEDIUM,True,145.417,"{""sequence"": ""GGTCACCGGGACAACAGCCACCTGCACAGGGACACTGGCGGAGCTTTAGAAGCCCCCAAAGAACATCTCGCCCACATGTCCTCAAAACACAGCGCCGCTTTATAATGGTTTTATTTATATATTGCAAATGAATTAGACTTTCCGTCACGCGGGAAAATAGCGTAATTAAATAATTGACCTCTGGGCCAAAATTATCTGAA""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.04763699695467949,
+  ""max"": 0.1488812416791916,
+  ""min"": 0.010778632946312428,
+  ""std"": 0.020473364740610123
+}",,,,,,,,
+ai-ml-scientist,76,decima_predict,MEDIUM,True,160.739,"{""sequence"": ""CTGACTTCAACTGTATTTTAAAATGCAAACATCATTGCACTAAAATACAGAAAAAATATTATATATTAAGTATACTAGATACAATGCTAAATAGTGGATTACAAAGAATTATCTGTAATTATTTAATTTGTCTATTGTTTTACCAGGATTGTTCCTCCTTTGTCTTTTTATTGTGCAAATTCAATATATCAGAGCCTTTG""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.053396500647068024,
+  ""max"": 0.14982548356056213,
+  ""min"": 0.013020082376897335,
+  ""std"": 0.02119501121342182
+}",,,,,,,,
+ai-ml-scientist,77,decima_predict,MEDIUM,True,175.159,"{""sequence"": ""GCATGCTGAAGCTCAAGTCAATCAGTGGAAATTTTCATTGGACTTGCACTTTTATTTATACCTCTGGGTGAATCCATATGTCGTAGGGGTCGGATGGTAAACGTCTAAACAATTCAGCGCCAAATTTAAAAACGAATGACGAGTTTGGCCTATCGCTAGTTGATCTTGGTAGTTAAATTAGAAGGCATTTCTTGCAAATC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.055799923837184906,
+  ""max"": 0.16890239715576172,
+  ""min"": 0.012111441232264042,
+  ""std"": 0.02431652881205082
+}",,,,,,,,
+ai-ml-scientist,79,decima_optimize_seeds_wait,MEDIUM,True,14196.122,"{""run_id"": ""midbrain hindbrain boundary_20260609_223955_d37ced64""}","Error: result (270,064 characters across 5,621 lines) exceeds maximum allowed tokens. Output has been saved to /home/yang-joon.kim/.claude/projects/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE-mhb-agent-demo/85bcc09c-9458-4a0e-b3c4-17655e24a766/tool-results/mcp-optimization-decima_optimize_seeds_wait-1781084425274.txt.
+Format: Plain text
+Use offset and limit parameters to read specific portions of the file, search within it for specific content, and jq to make structured queri","Block on the 6 parallel SLURM jobs to collect final scores, sequences, and trajectories. Wait time = slowest job. After this returns I'll have all data needed for the MLPredictionReport (per-run target_mean, background_mean, log_gap at convergence, final sequence). The ISM viewer has been running live during the wait.",,"Block on the 6 parallel SLURM jobs to collect final scores, sequences, and trajectories. Wait time = slowest job. After this returns I'll have all data needed for the MLPredictionReport (per-run target_mean, background_mean, log_gap at convergence, final sequence). The ISM viewer has been running live during the wait.",,,,,
+comp-biologist,93,filter_celltypes,LOW,True,0.155,"{""model"": ""decima"", ""target_celltype"": ""midbrain hindbrain boundary"", ""timepoint"": ""16hpf""}","{
+  ""target_count"": 1,
+  ""background_count"": 24,
+  ""target_indices"": [
+    71
+  ],
+  ""background_indices"": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84
+  ],
+  ""target_celltypes"": [
+    ""midbrain hindbrain boundary""
+  ],
+  ""timepoint"": ""16hpf""
+}","Before mass re-scoring, I want to confirm the Decima celltype name 'midbrain hindbrain boundary' is queryable via filter_celltypes (so I know predict_activity will see task idx 71). I also want to verify what predict_activity returns when called with explicit target_celltype — if it returns target_mean/background_mean keys directly, that's the uniform re-score I need.",,"Before mass re-scoring, I want to confirm the Decima celltype name 'midbrain hindbrain boundary' is queryable via filter_celltypes (so I know predict_activity will see task idx 71). I also want to verify what predict_activity returns when called with explicit target_celltype — if it returns target_mean/background_mean keys directly, that's the uniform re-score I need.",,,,,
+comp-biologist,95,predict_activity,MEDIUM,True,20.453,"{""model"": ""decima"", ""sequence"": ""CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 0.05628122016787529,
+  ""max"": 0.1564609706401825,
+  ""min"": 0.014835533685982227,
+  ""std"": 0.022314738482236862
+}",Verify the predict_activity tool returns per-task data when called on a Decima sequence so I can compute uniform target/background means at MHB@16hpf. Start with the first endogenous candidate (en2b promoter chr2:29975673) — this is the warm-start anchor and the easiest provenance to check.,,Verify the predict_activity tool returns per-task data when called on a Decima sequence so I can compute uniform target/background means at MHB@16hpf. Start with the first endogenous candidate (en2b promoter chr2:29975673) — this is the warm-start anchor and the easiest provenance to check.,,,,,
+comp-biologist,97,predict_activity,MEDIUM,True,19.9,"{""model"": ""decima"", ""sequence"": ""GGCAGGAAGAGGAAGGGCCATGGACCCATGTGGACGCGTGGAACAAAGGCCAGAGGAGAGCGGTTTTAAACTTCCCTGCAACACCATGTAAGTCCCTGCTCAGCAGACCTTCGCCTCGGATCATACATCTCTTTATATTACTCTCAGATCTACGCAAGAAACAAGAAGAACATGTAAAACCGTATGAACCATTACTTTTT""}","{
+  ""shape"": [
+    304
+  ],
+  ""num_tasks"": 304,
+  ""mean"": 4.831949234008789,
+  ""max"": 8.034308433532715,
+  ""min"": 1.9570503234863281,
+  ""std"": 1.3412240743637085
+}","Re-confirm the predict_activity behavior on an ISM final_sequence (random_seed42/target_only): if the tool returns only summary stats here too, I'll lock my methodology — use ISM's own reported target_mean/background_mean as authoritative for the 6 ISM picks, and for endogenous use predict summary as 304-track mean which is necessarily near the background since 303/304 are non-target. The tool also doesn't accept target_celltype as a kwarg per its JSON schema.",,"Re-confirm the predict_activity behavior on an ISM final_sequence (random_seed42/target_only): if the tool returns only summary stats here too, I'll lock my methodology — use ISM's own reported target_mean/background_mean as authoritative for the 6 ISM picks, and for endogenous use predict summary as 304-track mean which is necessarily near the background since 303/304 are non-target. The tool also doesn't accept target_celltype as a kwarg per its JSON schema.",,,,,
+comp-biologist,99,jaspar_scan,MEDIUM,True,4.564,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC"", ""top_n"": 50}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 172,
+      ""end"": 178,
+      ""matched_seq"": ""CAAATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 172,
+      ""end"": 178,
+      ""matched_seq"": ""CAAATG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_t","Motif scan first endogenous candidate (en2b promoter chr2:29975673) — expecting OTX2/EN2 homeodomain hits given this is the canonical en2b promoter. JASPAR2024 has known MHB-TF coverage gaps per feedback_jaspar_mhb_motif_gaps.md, so I'll be alert for ""missing canonical drivers"" pattern. Threshold 1e-4 per protocol.",,"Motif scan first endogenous candidate (en2b promoter chr2:29975673) — expecting OTX2/EN2 homeodomain hits given this is the canonical en2b promoter. JASPAR2024 has known MHB-TF coverage gaps per feedback_jaspar_mhb_motif_gaps.md, so I'll be alert for ""missing canonical drivers"" pattern. Threshold 1e-4 per protocol.",,,,,
+comp-biologist,101,jaspar_scan,MEDIUM,True,0.006,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""TGAATTTTTACTCCGCTCGGTGTCATTCCAAAACGCGTAAAACACTGTAAATTTCTGCACACGCTAAGGTCAACGAAAAGGCGAATTCGAATGCCTAAGTTGGATGTTTTACCGTTAAAGTTTTTAGCTATCTTTCATCTTACAATCAAAACATTCTAGAACGTTATACACTATTGGCATCATTTACCTTTACAGGTGAA""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 192,
+      ""end"": 198,
+      ""matched_seq"": ""CAGGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 192,
+      ""end"": 198,
+      ""matched_seq"": ""CAGGTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_t","Scan en2b second peak (intergenic chr2:29967670). Different distance to TSS (~8.6kb vs 645bp), so different regulatory context — expect a different motif profile than the promoter peak. Same fallback DB limitation as before.",,"Scan en2b second peak (intergenic chr2:29967670). Different distance to TSS (~8.6kb vs 645bp), so different regulatory context — expect a different motif profile than the promoter peak. Same fallback DB limitation as before.",,,,,
+comp-biologist,102,jaspar_scan,MEDIUM,True,0.502,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CATTAGTATTTGACATGAATGAATATCCTGTCACACATGGCATACATCATAAAAACACTTCTGAACTGTTCATCCCCCCCAAGTCTTCATAGATCTATTGTTAAACCATACTTGCAGAACAATGGTGTTTGACACAGAGAATGGTGGGTACTGTACGAGTGTCTCTGGCCTGGTCTGGTAATTAAGGAGGGGCACAGCGG""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 33,
+      ""end"": 39,
+      ""matched_seq"": ""CACATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 33,
+      ""end"": 39,
+      ""matched_seq"": ""CACATG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":","Scan remaining 7 endogenous candidates + 6 ISM finals in parallel — same fallback DB, same threshold, but each sequence is biologically distinct (en2b TSS, pax2a, wnt1×2, pax5×2, pou3f3b, plus ISM designs at different objectives). The motif profiles will let me check whether (i) the simple objective genuinely produces motif-richer sequences (per feedback_simple_gap_better_grammar.md), (ii) target_only sequences are adversarial, and (iii) ISM sequences carry E-box density at all. With the fallback DB I only get bHLH E-boxes — that's still informative as a relative grammar measure across the 18 sequences.",,"Scan remaining 7 endogenous candidates + 6 ISM finals in parallel — same fallback DB, same threshold, but each sequence is biologically distinct (en2b TSS, pax2a, wnt1×2, pax5×2, pou3f3b, plus ISM designs at different objectives). The motif profiles will let me check whether (i) the simple objective genuinely produces motif-richer sequences (per feedback_simple_gap_better_grammar.md), (ii) target_only sequences are adversarial, and (iii) ISM sequences carry E-box density at all. With the fallback DB I only get bHLH E-boxes — that's still informative as a relative grammar measure across the 18 sequences.",,,,,
+comp-biologist,103,jaspar_scan,MEDIUM,True,0.505,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CCCCTCTTTAACTTCCAGCAGACAAGTTTTATTCTTTCTTTTTATATAACACCTGCAACGCTTTATTTGCTTTGATTGCTATTTTCCCTCCTTTATCAATCTAGCTCAGTGGAGCAGAGGTTGCTCTCCTTTTTTGTTGTCGTCTAAACCGTTTAGTTTTGGATGATCGGTCAAAGGTTGTGAAAAGCAGCGGGGAGAGG""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 49,
+      ""end"": 55,
+      ""matched_seq"": ""CACCTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 49,
+      ""end"": 55,
+      ""matched_seq"": ""CACCTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":",Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,104,jaspar_scan,MEDIUM,True,0.047,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""AATACATGTATAACAGTTATAGCCTGAAACAGGAAATGGTCAGTAACCTTTATCCTCATCCTCTGAGTCCCTCAAGGTTTCCCCCCTATTTCTTCAGTTTGTTTTCAAAAGGCCAAGAGGAAGCTGGGGGATCCCGTGTGACCCCAGCATTGTTCCAGGCCTGATATCACATCCATTGACTGGGTCACATCTGTGCTGAT""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 187,
+      ""end"": 193,
+      ""matched_seq"": ""CATCTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 187,
+      ""end"": 193,
+      ""matched_seq"": ""CATCTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_t",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,106,jaspar_scan,MEDIUM,True,0.054,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""TCGATCACTCTCTCCCAATCGTTCTCTAAAAAATAAACCCTCCTGTTCATCAAGGGTTGATCTAAAGACAAGAATACAAAGTGTGAAAAGAGTTTAAAAACAAATTACAAGACATTTTATTTAAAATGACAAGCCTGCGTATTTTTCATTTATGTCAAAACTCTATAATCGCATATAAAAAGAAAAACACTCAAGTGCCA""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 191,
+      ""end"": 197,
+      ""matched_seq"": ""CAAGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 191,
+      ""end"": 197,
+      ""matched_seq"": ""CAAGTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_t",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,107,jaspar_scan,MEDIUM,True,0.498,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CTCCATTTATTGGTCAAAGGCACGTGTCTAGGATACCGGACTGCTACGTCACCCGGGGGACTCGTATTAAAAATAAGAACAAAAATCCGTAGTGAAAGTATTCTGGAGCCAGTTTGCGTTTCCTTATTTACTAGAGCAGGTCTACTGCTTTGATTCTGAATAGATTACATTTCCCTGTATGTTCCAAAGTAGATATAAAG""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 20,
+      ""end"": 26,
+      ""matched_seq"": ""CACGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 20,
+      ""end"": 26,
+      ""matched_seq"": ""CACGTG""
+    },
+    {
+      ""tf_name"": ""Mef2"",
+     ",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,108,jaspar_scan,MEDIUM,True,0.445,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""ACACACACCCGCTACAATGAGAAGGAATAAATCCGCGCTGCATATACGGACGGAAGGCGCCTGAAGGGGCTGCATTTCAGATGATTTCGCTTGAATGTACACGAGGAATCTCTGGACGAGGATTACAAAATGATATGTAATTTAAAGCGCCTATAACGGATCTTTTCTTCATCTCCTCTCTTTTATTTCGTGTTTTGCCT""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 77,
+      ""end"": 83,
+      ""matched_seq"": ""CAGATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 77,
+      ""end"": 83,
+      ""matched_seq"": ""CAGATG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,109,jaspar_scan,MEDIUM,True,0.557,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CTTTTTGTCAAGGCTCAATGAAAGCGATACGCAATTACATAGCGGGCCAACAAATTATGCATAATGCACGTAATAAGTTTGTCCAATAAGCAATCTGTCAGTGTTTTTTTTTTCTTTCTTTTCTTTTTTTGCAAGCTGCAACGTTGAGACGTGATTATACGACTCAAAGAGACTTGAACATACAGAAGTATGAATAAACC""}","{
+  ""motifs"": [],
+  ""n_motifs"": 0,
+  ""unique_tfs"": 0,
+  ""tf_summary"": {},
+  ""sequence_length"": 200,
+  ""pval_threshold"": 0.0001,
+  ""database"": ""fallback_basic"",
+  ""note"": ""Using simplified fallback scanning. Install gReLU for full JASPAR.""
+}",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,110,jaspar_scan,MEDIUM,True,0.02,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""GGTCACCGGGACAACAGCCACCTGCACAGGGACACTGGCGGAGCTTTAGAAGCCCCCAAAGAACATCTCGCCCACATGTCCTCAAAACACAGCGCCGCTTTATAATGGTTTTATTTATATATTGCAAATGAATTAGACTTTCCGTCACGCGGGAAAATAGCGTAATTAAATAATTGACCTCTGGGCCAAAATTATCTGAA""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 18,
+      ""end"": 24,
+      ""matched_seq"": ""CACCTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 72,
+      ""end"": 78,
+      ""matched_seq"": ""CACATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+     ",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,111,jaspar_scan,MEDIUM,True,0.017,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CTGACTTCAACTGTATTTTAAAATGCAAACATCATTGCACTAAAATACAGAAAAAATATTATATATTAAGTATACTAGATACAATGCTAAATAGTGGATTACAAAGAATTATCTGTAATTATTTAATTTGTCTATTGTTTTACCAGGATTGTTCCTCCTTTGTCTTTTTATTGTGCAAATTCAATATATCAGAGCCTTTG""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 7,
+      ""end"": 13,
+      ""matched_seq"": ""CAACTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 7,
+      ""end"": 13,
+      ""matched_seq"": ""CAACTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"": 1",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,112,jaspar_scan,MEDIUM,True,0.043,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""GCATGCTGAAGCTCAAGTCAATCAGTGGAAATTTTCATTGGACTTGCACTTTTATTTATACCTCTGGGTGAATCCATATGTCGTAGGGGTCGGATGGTAAACGTCTAAACAATTCAGCGCCAAATTTAAAAACGAATGACGAGTTTGGCCTATCGCTAGTTGATCTTGGTAGTTAAATTAGAAGGCATTTCTTGCAAATC""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 74,
+      ""end"": 80,
+      ""matched_seq"": ""CATATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 74,
+      ""end"": 80,
+      ""matched_seq"": ""CATATG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,114,jaspar_scan,MEDIUM,True,0.006,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CATTGGTACAGGATGTAATATGCATGAGTGGGGTCGCGCTGTACAAAGACCACTTGACAAAGAGTTGGCCATTGTTTCTTGGCTCATGAAAGGGACCCTTAGAGCGACCTTCAGTTCGCACGGGAAACTTTATTGCATCACCCTAGGGAATGCGAAAGAAGGATGAAGGATGCTAACCATGGTCCCTGGAGCAACAGATA""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 50,
+      ""end"": 56,
+      ""matched_seq"": ""CACTTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 50,
+      ""end"": 56,
+      ""matched_seq"": ""CACTTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,115,jaspar_scan,MEDIUM,True,0.858,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""GATTGGGCCAGGAAGTTGGGAGAGTCCATGTGGTCGTTAGGAACAAAGGCCATTGTAGAGAGGGTTAGACATTCATTCCTGGCTCTTGTAAGTCCCTCTTGGTGCAAGCAAGCATTTGCATGTGCCACTTTATTGCAGAGCGGCCCGGAATGCCAAGAAGACAAGAAATATGCTTAAACAGGTAAATATAGTAACTGATA""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 26,
+      ""end"": 32,
+      ""matched_seq"": ""CATGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 112,
+      ""end"": 118,
+      ""matched_seq"": ""CATTTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+   ",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,116,jaspar_scan,MEDIUM,True,0.614,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""GGCAGGAAGAGGAAGGGCCATGGACCCATGTGGACGCGTGGAACAAAGGCCAGAGGAGAGCGGTTTTAAACTTCCCTGCAACACCATGTAAGTCCCTGCTCAGCAGACCTTCGCCTCGGATCATACATCTCTTTATATTACTCTCAGATCTACGCAAGAAACAAGAAGAACATGTAAAACCGTATGAACCATTACTTTTT""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 26,
+      ""end"": 32,
+      ""matched_seq"": ""CATGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 26,
+      ""end"": 32,
+      ""matched_seq"": ""CATGTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,117,jaspar_scan,MEDIUM,True,0.584,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CTTCTTAAACAAATAGTCTCAATCTCAATATGTCCAGCCTGCAGGACTATGGCATGCAAGGACAAAGGAGCATCAGAACAAGTGTTCCTGTGAGAAAGCAGGAAGATGGGAGGCGCGAGTTCGAAAGTTGGCGGTTGGTTGATGCTATAATAGAAAAGGGGAAAAGAAAGACCCTTTGTATAAAGCTTCCGAGACCCCGG""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 78,
+      ""end"": 84,
+      ""matched_seq"": ""CAAGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""-"",
+      ""start"": 78,
+      ""end"": 84,
+      ""matched_seq"": ""CAAGTG""
+    }
+  ],
+  ""n_motifs"": 2,
+  ""unique_tfs"":",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,118,jaspar_scan,MEDIUM,True,0.007,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""GTCCCTGAATAAATAGACTGAATATCACTATATTGTCCCTCCAGGACCATGGCCTGCAAAGACAAAAGAGGAGTATTGGCCGAGCCTCTATAAGAGAGCAGGATGTGGGGAGGCGCGACTTTTAAAGTTGGCGGGCAGATGGGTTTCTATTGTTAGGGACCAAAGTCAAGACCAAATGTACGAACGCGGGTAAGCTAACC""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 135,
+      ""end"": 141,
+      ""matched_seq"": ""CAGATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 172,
+      ""end"": 178,
+      ""matched_seq"": ""CAAATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+ ",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,119,jaspar_scan,MEDIUM,True,0.057,"{""database"": ""JASPAR2024_CORE_vertebrates"", ""pval_threshold"": 0.0001, ""sequence"": ""CTGGTTAAACAAATACTCCGGTTCTATAAATAGCTTGCATAGCCACCAGAGGCCTACCAAAGACTAAGAGGAACGTAACTCGAGATCTTCCGCGTAGCCAATCGGTTGGGCTAAAAGGATCCAAGTGGGGAGGGTCTCCTTCCTTTGTTCTGATAAACCGGAGAGGGAAGCACACATGTTACCACACTGCATGACTAAGC""}","{
+  ""motifs"": [
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 121,
+      ""end"": 127,
+      ""matched_seq"": ""CAAGTG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+      ""tf_family"": ""bHLH"",
+      ""motif_id"": ""MA0499.2"",
+      ""score"": 6,
+      ""pvalue"": 0.0001,
+      ""strand"": ""+"",
+      ""start"": 172,
+      ""end"": 178,
+      ""matched_seq"": ""CACATG""
+    },
+    {
+      ""tf_name"": ""MyoD"",
+ ",,103,Scan all 6 ISM final designs in parallel — same fallback DB but expecting log_gap > simple > target_only on motif density per feedback_simple_gap_better_grammar.md (which actually predicts the OPPOSITE — simple objective yields motif-richer sequences). With only E-box detection available the test is weak but still informative as a relative comparison.,,,,,
+comp-biologist,121,polygraph_score,MEDIUM,True,0.229,"{""embedding_model"": ""kmer"", ""reference_set"": ""zebrafish_enhancers"", ""sequences"": [""CATTGGTACAGGATGTAATATGCATGAGTGGGGTCGCGCTGTACAAAGACCACTTGACAAAGAGTTGGCCATTGTTTCTTGGCTCATGAAAGGGACCCTTAGAGCGACCTTCAGTTCGCACGGGAAACTTTATTGCATCACCCTAGGGAATGCGAAAGAAGGATGAAGGATGCTAACCATGGTCCCTGGAGCAACAGATA"", ""GATTGGGCCAGGAAGTTGGGAGAGTCCATGTGGTCGTTAGGAACAAAGGCCATTGTAGAGAGGGTTAGACATTCATTCCTGGCTCTTGTAAGTCCCTCTTGGTGCAAGCAAGCATTTGCATGTGCCACTTTATTGCAGAGCGGCCCGGAATGCCAAGAAGACAAGAAATATGCTTAAACAGGTAAATATAGTAACTGATA"", ""GGCAGG...","{
+  ""scores"": [
+    {
+      ""sequence_id"": 0,
+      ""naturalness"": 0.9223301665046573,
+      ""synthetic_distance"": 0.08421044471491927,
+      ""nearest_natural"": ""synthetic_ref_27"",
+      ""nearest_distance"": 0.08344337201615058,
+      ""percentile"": 0.0
+    },
+    {
+      ""sequence_id"": 1,
+      ""naturalness"": 0.9227935803165465,
+      ""synthetic_distance"": 0.08366596964943065,
+      ""nearest_natural"": ""synthetic_ref_78"",
+      ""nearest_distance"": 0.08214364606632962,
+      ""percentile"": 0.0
+    }",Polygraph naturalness on all 6 ISM finals + en2b warm-start seed — needed because the Pareto front is built from these by construction (T=4–6 vs endogenous T≈0.05). Per polygraph-ood-analysis.md note in system prompt: high specificity + low naturalness = adversarial OOD warning sign. Kmer embedding against zebrafish_enhancers reference set (the targets are enhancer-like 200bp windows).,,Polygraph naturalness on all 6 ISM finals + en2b warm-start seed — needed because the Pareto front is built from these by construction (T=4–6 vs endogenous T≈0.05). Per polygraph-ood-analysis.md note in system prompt: high specificity + low naturalness = adversarial OOD warning sign. Kmer embedding against zebrafish_enhancers reference set (the targets are enhancer-like 200bp windows).,,,,,

@@ -1,0 +1,708 @@
+{
+  "schema_version": "1.0",
+  "report_type": "MLPredictionReport",
+  "model_used": "decima",
+  "organism": "zebrafish",
+  "celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "decima_task_idx": 71,
+  "decima_background_indices_at_16hpf": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84
+  ],
+  "decima_n_target_tracks": 1,
+  "decima_n_background_tracks": 24,
+  "objective_function": "same_seed_objective_sweep[log_gap,simple,target_only]",
+  "cargo_seq_used": "EBFP (default 717bp from construct registry)",
+  "insertion_site": "chr4 MHB_default (chr4:29480218)",
+  "biologist_report_path": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/biologist_report.json",
+  "ism_run_id": "midbrain hindbrain boundary_20260609_223955_d37ced64",
+  "ism_protocol": {
+    "design": "Same-seed objective sweep \u2014 2 seeds \u00d7 3 objectives = 6 ISM runs.",
+    "seeds": {
+      "random_seed": {
+        "id": "random_seed42",
+        "rng_seed": 42,
+        "sequence": "GACAGGTACAAGAAGGAGTATGCATCAATGTGGTCGTGTGGAACAAACGCCACTGGAGACTGGGTTAACCATTCGCTCCAGCGTCATGAAAGTCACTGTTAGGGCGACCTTCGATTCGGATGTGACATTTCATTACATTACGCTCAGGACTGCGAACGAAAGATTAAGAATGCTTAACCCGGTACCTAACCCATCTGATT",
+        "length": 200,
+        "gc": 0.47,
+        "rationale": "Pure design-space baseline. Identical sequence used across all 3 objectives so objective is the only varying axis."
+      },
+      "endogenous_warmstart": {
+        "id": "en2b_promoter_chr2:29975673-29975873",
+        "sequence": "CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC",
+        "length": 200,
+        "gc": 0.31,
+        "source_dataset": "peaks_parts_list_v3 / Zebrahub Multiome",
+        "gene": "en2b",
+        "rationale": "Top biologist candidate by composite rank_score (0.800); canonical MHB master regulator promoter peak. Identical sequence used across all 3 objectives."
+      }
+    },
+    "objectives": [
+      "log_gap",
+      "simple",
+      "target_only"
+    ],
+    "max_iterations": 100
+  },
+  "candidate_predictions": [
+    {
+      "gene": "en2b",
+      "source": "atac_peak",
+      "coords": "chr2:29975673-29975873",
+      "sequence": "CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.05628122016787529,
+        "max": 0.1564609706401825,
+        "min": 0.014835533685982227,
+        "std": 0.022314738482236862
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.31,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "gene": "en2b",
+      "source": "atac_peak",
+      "coords": "chr2:29967670-29967870",
+      "sequence": "TGAATTTTTACTCCGCTCGGTGTCATTCCAAAACGCGTAAAACACTGTAAATTTCTGCACACGCTAAGGTCAACGAAAAGGCGAATTCGAATGCCTAAGTTGGATGTTTTACCGTTAAAGTTTTTAGCTATCTTTCATCTTACAATCAAAACATTCTAGAACGTTATACACTATTGGCATCATTTACCTTTACAGGTGAA",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.040650855749845505,
+        "max": 0.11910808086395264,
+        "min": 0.009372514672577381,
+        "std": 0.017143573611974716
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.365,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "gene": "en2b",
+      "source": "atac_peak",
+      "coords": "chr2:29964315-29964515",
+      "sequence": "CATTAGTATTTGACATGAATGAATATCCTGTCACACATGGCATACATCATAAAAACACTTCTGAACTGTTCATCCCCCCCAAGTCTTCATAGATCTATTGTTAAACCATACTTGCAGAACAATGGTGTTTGACACAGAGAATGGTGGGTACTGTACGAGTGTCTCTGGCCTGGTCTGGTAATTAAGGAGGGGCACAGCGG",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.03501002863049507,
+        "max": 0.12221222370862961,
+        "min": 0.00851413980126381,
+        "std": 0.015029179863631725
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.43,
+        "has_homopolymer_ge6nt": true,
+        "homopolymers_ge6nt": [
+          "CCCCCCC"
+        ]
+      }
+    },
+    {
+      "gene": "pax2a",
+      "source": "atac_peak",
+      "coords": "chr13:29766627-29766827",
+      "sequence": "CCCCTCTTTAACTTCCAGCAGACAAGTTTTATTCTTTCTTTTTATATAACACCTGCAACGCTTTATTTGCTTTGATTGCTATTTTCCCTCCTTTATCAATCTAGCTCAGTGGAGCAGAGGTTGCTCTCCTTTTTTGTTGTCGTCTAAACCGTTTAGTTTTGGATGATCGGTCAAAGGTTGTGAAAAGCAGCGGGGAGAGG",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.04879309982061386,
+        "max": 0.1391555219888687,
+        "min": 0.011370470747351646,
+        "std": 0.019856447353959084
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.41,
+        "has_homopolymer_ge6nt": true,
+        "homopolymers_ge6nt": [
+          "TTTTTT"
+        ]
+      }
+    },
+    {
+      "gene": "en2b",
+      "source": "atac_peak",
+      "coords": "chr2:29973125-29973325",
+      "sequence": "AATACATGTATAACAGTTATAGCCTGAAACAGGAAATGGTCAGTAACCTTTATCCTCATCCTCTGAGTCCCTCAAGGTTTCCCCCCTATTTCTTCAGTTTGTTTTCAAAAGGCCAAGAGGAAGCTGGGGGATCCCGTGTGACCCCAGCATTGTTCCAGGCCTGATATCACATCCATTGACTGGGTCACATCTGTGCTGAT",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.07531776279211044,
+        "max": 0.18960610032081604,
+        "min": 0.02249101549386978,
+        "std": 0.026677217334508896
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.46,
+        "has_homopolymer_ge6nt": true,
+        "homopolymers_ge6nt": [
+          "CCCCCC"
+        ]
+      }
+    },
+    {
+      "gene": "pax2a",
+      "source": "atac_peak",
+      "coords": "chr13:29768580-29768780",
+      "sequence": "TCGATCACTCTCTCCCAATCGTTCTCTAAAAAATAAACCCTCCTGTTCATCAAGGGTTGATCTAAAGACAAGAATACAAAGTGTGAAAAGAGTTTAAAAACAAATTACAAGACATTTTATTTAAAATGACAAGCCTGCGTATTTTTCATTTATGTCAAAACTCTATAATCGCATATAAAAAGAAAAACACTCAAGTGCCA",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.060885604470968246,
+        "max": 0.16942459344863892,
+        "min": 0.016334019601345062,
+        "std": 0.024292465299367905
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.315,
+        "has_homopolymer_ge6nt": true,
+        "homopolymers_ge6nt": [
+          "AAAAAA"
+        ]
+      }
+    },
+    {
+      "gene": "en2b",
+      "source": "tss_proximal",
+      "coords": "chr2:29976319-29976519",
+      "sequence": "CTCCATTTATTGGTCAAAGGCACGTGTCTAGGATACCGGACTGCTACGTCACCCGGGGGACTCGTATTAAAAATAAGAACAAAAATCCGTAGTGAAAGTATTCTGGAGCCAGTTTGCGTTTCCTTATTTACTAGAGCAGGTCTACTGCTTTGATTCTGAATAGATTACATTTCCCTGTATGTTCCAAAGTAGATATAAAG",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.07417042553424835,
+        "max": 0.20415285229682922,
+        "min": 0.020456070080399513,
+        "std": 0.028769269585609436
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.405,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "gene": "wnt1",
+      "source": "atac_peak",
+      "coords": "chr23:27651807-27652007",
+      "sequence": "ACACACACCCGCTACAATGAGAAGGAATAAATCCGCGCTGCATATACGGACGGAAGGCGCCTGAAGGGGCTGCATTTCAGATGATTTCGCTTGAATGTACACGAGGAATCTCTGGACGAGGATTACAAAATGATATGTAATTTAAAGCGCCTATAACGGATCTTTTCTTCATCTCCTCTCTTTTATTTCGTGTTTTGCCT",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.09463295340538025,
+        "max": 0.321972131729126,
+        "min": 0.03090595453977585,
+        "std": 0.0454949326813221
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.435,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "gene": "wnt1",
+      "source": "atac_peak",
+      "coords": "chr23:27649233-27649433",
+      "sequence": "CTTTTTGTCAAGGCTCAATGAAAGCGATACGCAATTACATAGCGGGCCAACAAATTATGCATAATGCACGTAATAAGTTTGTCCAATAAGCAATCTGTCAGTGTTTTTTTTTTCTTTCTTTTCTTTTTTTGCAAGCTGCAACGTTGAGACGTGATTATACGACTCAAAGAGACTTGAACATACAGAAGTATGAATAAACC",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.05595218017697334,
+        "max": 0.16155080497264862,
+        "min": 0.01569981873035431,
+        "std": 0.022089986130595207
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.355,
+        "has_homopolymer_ge6nt": true,
+        "homopolymers_ge6nt": [
+          "TTTTTTTTTT",
+          "TTTTTTT"
+        ]
+      }
+    },
+    {
+      "gene": "pax5",
+      "source": "atac_peak",
+      "coords": "chr1:21724257-21724457",
+      "sequence": "GGTCACCGGGACAACAGCCACCTGCACAGGGACACTGGCGGAGCTTTAGAAGCCCCCAAAGAACATCTCGCCCACATGTCCTCAAAACACAGCGCCGCTTTATAATGGTTTTATTTATATATTGCAAATGAATTAGACTTTCCGTCACGCGGGAAAATAGCGTAATTAAATAATTGACCTCTGGGCCAAAATTATCTGAA",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.04763699695467949,
+        "max": 0.1488812416791916,
+        "min": 0.010778632946312428,
+        "std": 0.020473364740610123
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.45,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "gene": "pax5",
+      "source": "atac_peak",
+      "coords": "chr1:21718329-21718529",
+      "sequence": "CTGACTTCAACTGTATTTTAAAATGCAAACATCATTGCACTAAAATACAGAAAAAATATTATATATTAAGTATACTAGATACAATGCTAAATAGTGGATTACAAAGAATTATCTGTAATTATTTAATTTGTCTATTGTTTTACCAGGATTGTTCCTCCTTTGTCTTTTTATTGTGCAAATTCAATATATCAGAGCCTTTG",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.053396500647068024,
+        "max": 0.14982548356056213,
+        "min": 0.013020082376897335,
+        "std": 0.02119501121342182
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.26,
+        "has_homopolymer_ge6nt": true,
+        "homopolymers_ge6nt": [
+          "AAAAAA"
+        ]
+      }
+    },
+    {
+      "gene": "pou3f3b",
+      "source": "atac_peak",
+      "coords": "chr6:14949022-14949222",
+      "sequence": "GCATGCTGAAGCTCAAGTCAATCAGTGGAAATTTTCATTGGACTTGCACTTTTATTTATACCTCTGGGTGAATCCATATGTCGTAGGGGTCGGATGGTAAACGTCTAAACAATTCAGCGCCAAATTTAAAAACGAATGACGAGTTTGGCCTATCGCTAGTTGATCTTGGTAGTTAAATTAGAAGGCATTTCTTGCAAATC",
+      "model": "decima",
+      "celltype": "midbrain hindbrain boundary",
+      "timepoint": "16hpf",
+      "decima_task_idx": 71,
+      "cargo": "EBFP (default, 717bp)",
+      "predict_summary_across_all_304_tracks": {
+        "mean": 0.055799923837184906,
+        "max": 0.16890239715576172,
+        "min": 0.012111441232264042,
+        "std": 0.02431652881205082
+      },
+      "note": "decima_predict MCP wrapper returns aggregate stats across all 304 tracks; per-track MHB@16hpf value not exposed by this tool surface. Comp-biologist will run the canonical uniform re-score.",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.395,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    }
+  ],
+  "ism_designs": [
+    {
+      "seed_type": "random_seed",
+      "seed_id": "random_seed42",
+      "seed_source": "random_seed",
+      "seed_sequence": "GACAGGTACAAGAAGGAGTATGCATCAATGTGGTCGTGTGGAACAAACGCCACTGGAGACTGGGTTAACCATTCGCTCCAGCGTCATGAAAGTCACTGTTAGGGCGACCTTCGATTCGGATGTGACATTTCATTACATTACGCTCAGGACTGCGAACGAAAGATTAAGAATGCTTAACCCGGTACCTAACCCATCTGATT",
+      "objective": "log_gap",
+      "objective_mode": "log_gap",
+      "n_iterations_completed": 100,
+      "n_iterations_requested": 100,
+      "rng_seed": 42,
+      "slurm_job_id": "33910280",
+      "slurm_job_status": "failed_post_optimization_but_csv_intact",
+      "final_sequence": "CATTGGTACAGGATGTAATATGCATGAGTGGGGTCGCGCTGTACAAAGACCACTTGACAAAGAGTTGGCCATTGTTTCTTGGCTCATGAAAGGGACCCTTAGAGCGACCTTCAGTTCGCACGGGAAACTTTATTGCATCACCCTAGGGAATGCGAAAGAAGGATGAAGGATGCTAACCATGGTCCCTGGAGCAACAGATA",
+      "final_score": 1.2080320951664585,
+      "target_mean": 1.4136529,
+      "background_mean": 0.3522563,
+      "log_gap_at_convergence": 1.387445623832418,
+      "best_round": 69,
+      "trajectory_summary": {
+        "initial": {
+          "round": 1,
+          "score": -0.014944926051710938,
+          "target_mean": 0.04487482,
+          "background_mean": 0.047056224
+        },
+        "mid": {
+          "round": 51,
+          "score": 1.040749514036686,
+          "target_mean": 1.1834321,
+          "background_mean": 0.3532952
+        },
+        "final": {
+          "round": 100,
+          "score": 1.2033183698770773,
+          "target_mean": 1.3374766,
+          "background_mean": 0.3315253
+        }
+      },
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_random_seed42_log_gap.csv",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.48,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "seed_type": "random_seed",
+      "seed_id": "random_seed42",
+      "seed_source": "random_seed",
+      "seed_sequence": "GACAGGTACAAGAAGGAGTATGCATCAATGTGGTCGTGTGGAACAAACGCCACTGGAGACTGGGTTAACCATTCGCTCCAGCGTCATGAAAGTCACTGTTAGGGCGACCTTCGATTCGGATGTGACATTTCATTACATTACGCTCAGGACTGCGAACGAAAGATTAAGAATGCTTAACCCGGTACCTAACCCATCTGATT",
+      "objective": "simple",
+      "objective_mode": "simple",
+      "n_iterations_completed": 100,
+      "n_iterations_requested": 100,
+      "rng_seed": 42,
+      "slurm_job_id": null,
+      "slurm_job_status": "ok",
+      "final_sequence": "GATTGGGCCAGGAAGTTGGGAGAGTCCATGTGGTCGTTAGGAACAAAGGCCATTGTAGAGAGGGTTAGACATTCATTCCTGGCTCTTGTAAGTCCCTCTTGGTGCAAGCAAGCATTTGCATGTGCCACTTTATTGCAGAGCGGCCCGGAATGCCAAGAAGACAAGAAATATGCTTAAACAGGTAAATATAGTAACTGATA",
+      "final_score": 2.0830362,
+      "target_mean": 4.4424043,
+      "background_mean": 2.359368,
+      "log_gap_at_convergence": 0.6326032778030918,
+      "best_round": 83,
+      "trajectory_summary": {
+        "initial": {
+          "round": 1,
+          "score": -0.0021824986,
+          "target_mean": 0.04486762,
+          "background_mean": 0.04705012
+        },
+        "mid": {
+          "round": 51,
+          "score": 1.1562226,
+          "target_mean": 3.3708851,
+          "background_mean": 2.2146626
+        },
+        "final": {
+          "round": 100,
+          "score": 2.0705879,
+          "target_mean": 4.5224805,
+          "background_mean": 2.4518926
+        }
+      },
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_random_seed42_simple.csv",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.455,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "seed_type": "random_seed",
+      "seed_id": "random_seed42",
+      "seed_source": "random_seed",
+      "seed_sequence": "GACAGGTACAAGAAGGAGTATGCATCAATGTGGTCGTGTGGAACAAACGCCACTGGAGACTGGGTTAACCATTCGCTCCAGCGTCATGAAAGTCACTGTTAGGGCGACCTTCGATTCGGATGTGACATTTCATTACATTACGCTCAGGACTGCGAACGAAAGATTAAGAATGCTTAACCCGGTACCTAACCCATCTGATT",
+      "objective": "target_only",
+      "objective_mode": "target_only",
+      "n_iterations_completed": 100,
+      "n_iterations_requested": 100,
+      "rng_seed": 42,
+      "slurm_job_id": null,
+      "slurm_job_status": "ok",
+      "final_sequence": "GGCAGGAAGAGGAAGGGCCATGGACCCATGTGGACGCGTGGAACAAAGGCCAGAGGAGAGCGGTTTTAAACTTCCCTGCAACACCATGTAAGTCCCTGCTCAGCAGACCTTCGCCTCGGATCATACATCTCTTTATATTACTCTCAGATCTACGCAAGAAACAAGAAGAACATGTAAAACCGTATGAACCATTACTTTTT",
+      "final_score": 6.559355,
+      "target_mean": 6.559355,
+      "background_mean": 5.7814407,
+      "log_gap_at_convergence": 0.12621885735455546,
+      "best_round": 78,
+      "trajectory_summary": {
+        "initial": {
+          "round": 1,
+          "score": 0.048501387,
+          "target_mean": 0.048501387,
+          "background_mean": 0.05104627
+        },
+        "mid": {
+          "round": 51,
+          "score": 5.540586,
+          "target_mean": 5.540586,
+          "background_mean": 5.0821652
+        },
+        "final": {
+          "round": 100,
+          "score": 6.559355,
+          "target_mean": 6.559355,
+          "background_mean": 5.7814407
+        }
+      },
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_random_seed42_target_only.csv",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.47,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "seed_type": "endogenous_warmstart",
+      "seed_id": "en2b_promoter_chr2:29975673-29975873",
+      "seed_source": "endogenous_warmstart",
+      "seed_sequence": "CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC",
+      "objective": "log_gap",
+      "objective_mode": "log_gap",
+      "n_iterations_completed": 100,
+      "n_iterations_requested": 100,
+      "rng_seed": null,
+      "slurm_job_id": null,
+      "slurm_job_status": "ok",
+      "final_sequence": "CTTCTTAAACAAATAGTCTCAATCTCAATATGTCCAGCCTGCAGGACTATGGCATGCAAGGACAAAGGAGCATCAGAACAAGTGTTCCTGTGAGAAAGCAGGAAGATGGGAGGCGCGAGTTCGAAAGTTGGCGGTTGGTTGATGCTATAATAGAAAAGGGGAAAAGAAAGACCCTTTGTATAAAGCTTCCGAGACCCCGG",
+      "final_score": 1.0425058056580767,
+      "target_mean": 1.5970912,
+      "background_mean": 0.49834362,
+      "log_gap_at_convergence": 1.1632707200389574,
+      "best_round": 81,
+      "trajectory_summary": {
+        "initial": {
+          "round": 1,
+          "score": -0.006984284580026978,
+          "target_mean": 0.053991295,
+          "background_mean": 0.05507058
+        },
+        "mid": {
+          "round": 51,
+          "score": 0.726309419100245,
+          "target_mean": 1.1064144,
+          "background_mean": 0.48353156
+        },
+        "final": {
+          "round": 100,
+          "score": 1.0415912869650037,
+          "target_mean": 1.3494475,
+          "background_mean": 0.4114994
+        }
+      },
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_en2b_log_gap.csv",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.46,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "seed_type": "endogenous_warmstart",
+      "seed_id": "en2b_promoter_chr2:29975673-29975873",
+      "seed_source": "endogenous_warmstart",
+      "seed_sequence": "CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC",
+      "objective": "simple",
+      "objective_mode": "simple",
+      "n_iterations_completed": 89,
+      "n_iterations_requested": 100,
+      "rng_seed": null,
+      "slurm_job_id": "33910281",
+      "slurm_job_status": "slurm_timeout_at_round89_of_100",
+      "final_sequence": "GTCCCTGAATAAATAGACTGAATATCACTATATTGTCCCTCCAGGACCATGGCCTGCAAAGACAAAAGAGGAGTATTGGCCGAGCCTCTATAAGAGAGCAGGATGTGGGGAGGCGCGACTTTTAAAGTTGGCGGGCAGATGGGTTTCTATTGTTAGGGACCAAAGTCAAGACCAAATGTACGAACGCGGGTAAGCTAACC",
+      "final_score": 2.09767,
+      "target_mean": 4.2753115,
+      "background_mean": 2.1776414,
+      "log_gap_at_convergence": 0.6743893674508591,
+      "best_round": 89,
+      "trajectory_summary": {
+        "initial": {
+          "round": 1,
+          "score": -0.0010790639,
+          "target_mean": 0.053936154,
+          "background_mean": 0.055015218
+        },
+        "mid": {
+          "round": 45,
+          "score": 0.86076283,
+          "target_mean": 3.1812918,
+          "background_mean": 2.320529
+        },
+        "final": {
+          "round": 89,
+          "score": 2.09767,
+          "target_mean": 4.2753115,
+          "background_mean": 2.1776414
+        }
+      },
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_en2b_simple.csv",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.48,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    },
+    {
+      "seed_type": "endogenous_warmstart",
+      "seed_id": "en2b_promoter_chr2:29975673-29975873",
+      "seed_source": "endogenous_warmstart",
+      "seed_sequence": "CTTATTAAACAAATACACTGAATATCAAAATATTTTGCATACAGGACTATCGCATGTAAAGACATAAGAGCATCATAACACTAGATCTTATGAGAAACCAATAAGTTAGGCTGTACGATTTCAAAAGATGACAGTTTGTTTAGTTTATATTGATAACGAGCAAAGTAAAGCACAAATGTAAAAACACTGCAAAACTGAGC",
+      "objective": "target_only",
+      "objective_mode": "target_only",
+      "n_iterations_completed": 100,
+      "n_iterations_requested": 100,
+      "rng_seed": null,
+      "slurm_job_id": null,
+      "slurm_job_status": "ok",
+      "final_sequence": "CTGGTTAAACAAATACTCCGGTTCTATAAATAGCTTGCATAGCCACCAGAGGCCTACCAAAGACTAAGAGGAACGTAACTCGAGATCTTCCGCGTAGCCAATCGGTTGGGCTAAAAGGATCCAAGTGGGGAGGGTCTCCTTCCTTTGTTCTGATAAACCGGAGAGGGAAGCACACATGTTACCACACTGCATGACTAAGC",
+      "final_score": 5.1049523,
+      "target_mean": 5.1049523,
+      "background_mean": 4.8088274,
+      "log_gap_at_convergence": 0.05974577692705411,
+      "best_round": 87,
+      "trajectory_summary": {
+        "initial": {
+          "round": 1,
+          "score": 0.057242367,
+          "target_mean": 0.057242367,
+          "background_mean": 0.058555156
+        },
+        "mid": {
+          "round": 51,
+          "score": 4.1265607,
+          "target_mean": 4.1265607,
+          "background_mean": 4.0699754
+        },
+        "final": {
+          "round": 100,
+          "score": 5.103043,
+          "target_mean": 5.103043,
+          "background_mean": 4.811748
+        }
+      },
+      "trajectory_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/mhb_16hpf_demo/20260609_222328_bd405893/session_20260609_222330_c69322ed/ism_en2b_target_only.csv",
+      "sequence_stats": {
+        "length": 200,
+        "gc_content": 0.48,
+        "has_homopolymer_ge6nt": false,
+        "homopolymers_ge6nt": []
+      }
+    }
+  ],
+  "summary_table": [
+    {
+      "seed": "random_seed",
+      "objective": "log_gap",
+      "n_iter": 100,
+      "final_score": 1.2080320951664585,
+      "T": 1.4136529,
+      "B": 0.3522563,
+      "best_round": 69
+    },
+    {
+      "seed": "random_seed",
+      "objective": "simple",
+      "n_iter": 100,
+      "final_score": 2.0830362,
+      "T": 4.4424043,
+      "B": 2.359368,
+      "best_round": 83
+    },
+    {
+      "seed": "random_seed",
+      "objective": "target_only",
+      "n_iter": 100,
+      "final_score": 6.559355,
+      "T": 6.559355,
+      "B": 5.7814407,
+      "best_round": 78
+    },
+    {
+      "seed": "endogenous_warmstart",
+      "objective": "log_gap",
+      "n_iter": 100,
+      "final_score": 1.0425058056580767,
+      "T": 1.5970912,
+      "B": 0.49834362,
+      "best_round": 81
+    },
+    {
+      "seed": "endogenous_warmstart",
+      "objective": "simple",
+      "n_iter": 89,
+      "final_score": 2.09767,
+      "T": 4.2753115,
+      "B": 2.1776414,
+      "best_round": 89
+    },
+    {
+      "seed": "endogenous_warmstart",
+      "objective": "target_only",
+      "n_iter": 100,
+      "final_score": 5.1049523,
+      "T": 5.1049523,
+      "B": 4.8088274,
+      "best_round": 87
+    }
+  ],
+  "notes_for_comp_biologist": "All 6 ISM runs produced complete or near-complete trajectory CSVs on disk. Two SLURM job statuses showed errors in the wait wrapper: (a) seed 0 random_seed42/log_gap reached round 100 but the wait result returned 'SLURM job failed' \u2014 CSV is intact at round 100; (b) seed 4 en2b/simple hit a 4h SLURM timeout at round 89/100 \u2014 CSV is intact at round 89, best_score=2.10 actually slightly exceeds the random_seed42/simple full-100 best (2.08). Use trajectory-CSV-derived best (best_round, final_sequence) as the canonical result per run. Forward predictions for the 12 biologist candidates use the decima_predict MCP wrapper which returns only summary stats across all 304 Decima tracks (not the per-track MHB@16hpf value); please re-score uniformly during your Pareto / interpretation step. Observed pattern: target_only > simple > log_gap in raw target activity (T), but log_gap delivers the largest T/B ratio. All 6 final sequences are clean (200bp, GC 0.46\u20130.48, no homopolymers \u22656nt). Endogenous-warmstart final scores (1.04, 2.10, 5.10) are systematically LOWER than random-seed final scores (1.21, 2.08, 6.56) for log_gap and target_only, suggesting the en2b basin is local-optimum constrained \u2014 consistent with the memory note that random seeds match or beat endogenous starts."
+}

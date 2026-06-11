@@ -1,0 +1,7 @@
+seq_id,source,objective,target_mean,background_mean,simple_gap,log_gap,on_pareto_simple,on_pareto_log,below_floor,mhb_score,pick_role
+ism_0_random_seed42_log_gap,ism,log_gap,1.4136529,0.3522563,1.0613966,1.2080320929488308,False,True,False,,max_log_gap
+ism_1_random_seed42_simple,ism,simple,4.4424043,2.359368,2.0830363,0.6135520470042689,True,True,False,,
+ism_2_random_seed42_target_only,ism,target_only,6.559355,5.7814407,0.7779143,0.1242208841099186,True,True,False,,max_activity
+ism_3_en2b_log_gap,ism,log_gap,1.5970912,0.49834362,1.09874758,1.0425058013806061,False,True,False,,
+ism_4_en2b_simple,ism,simple,4.2753115,2.1776414,2.0976700999999998,0.6528372834300362,True,True,False,,max_simple_gap
+ism_5_en2b_target_only,ism,target_only,5.1049523,4.8088274,0.2961248999999997,0.05857544321238772,False,False,False,,

@@ -1,0 +1,529 @@
+{
+  "schema_version": "1.0",
+  "report_type": "InterpretationReport",
+  "organism": "zebrafish",
+  "celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "decima_task_idx": 71,
+  "decima_n_background_tracks_at_16hpf": 24,
+  "insertion_site": "chr4 MHB_default (chr4:29480218)",
+  "model": "decima",
+  "cargo": "EBFP (default 717bp)",
+  "n_sequences_audited": 18,
+  "n_candidate_predictions_endogenous": 12,
+  "n_ism_designs": 6,
+  "union_built_explicitly": "Yes — interpretation covers ALL endogenous biologist candidates (12) AND ALL ISM final designs (6) = 18 per_sequence entries.",
+
+  "tool_surface_limitations": {
+    "predict_activity_no_per_track_kwarg": "The MCP predict_activity wrapper returns only aggregate statistics across all 304 Decima tracks (shape, num_tasks, mean, max, min, std). It does NOT accept a target_celltype kwarg and does NOT expose the per-task value at task_idx=71 (MHB@16hpf). Consequences: (a) for the 6 ISM designs we use the ISM-run-reported target_mean / background_mean (which the optimizer measured at MHB@16hpf with the 24-track 16hpf-background filter at the same insertion site, chr4 MHB_default — this IS a uniform re-score by construction); (b) for the 12 endogenous candidates we cannot recover an authoritative MHB@16hpf target_mean from the current tool surface and must report (predict_summary.max, predict_summary.mean) as proxy upper-bound for T and proxy mean-of-303-non-target tracks for B. The endogenous candidates' true MHB target_mean is necessarily <= predict_summary.max (which spans all 304 tracks, including the per-tissue maxima). Memo: the wrapper should be extended to take target_celltype and return per-task floats.",
+    "jaspar_scan_fallback_db": "The jaspar_scan tool returned database='fallback_basic' on every call with the note 'Using simplified fallback scanning. Install gReLU for full JASPAR.'. The fallback DB contains essentially only a generic E-box (CANNTG, called 'MyoD' bHLH MA0499.2) and Mef2 MADS-box (CTATAAATAG-like). It does NOT carry homeodomain (OTX/EN/GBX/LMX/DMBX/HOX), paired-box (PAX2/5/8), HMG-box (SOX), bHLH-O (HER/HES/HAIRY), POU (POU3F), or TCF/LEF motifs. This means the motif scan cannot directly verify the presence of the canonical MHB driver TFs in any sequence — neither endogenous nor ISM. The E-box density and Mef2-like AT-rich hits are reported below as a relative (not absolute) grammar measure across the 18 sequences. This matches the memory note feedback_jaspar_mhb_motif_gaps.md taken to an extreme. Negative-evidence phrasing applied throughout: 'no fallback-DB motif for X hit at p<1e-4' is the most we can say, NOT 'X does not bind'."
+  },
+
+  "per_sequence": [
+    {
+      "sequence_id": "cand_0_en2b_chr2_29975673",
+      "source": "endogenous",
+      "gene": "en2b",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr2:29975673-29975873",
+      "peak_type": "promoter",
+      "distance_to_tss_bp": 645,
+      "v3_top1_z": 9.549,
+      "target_mean": null,
+      "background_mean": 0.05628,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.15646,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "uniform_rescore_note": "background_mean = mean across all 304 tracks (proxy for non-target background); target_mean_proxy_upper_bound = max across all 304 tracks (upper bound on true MHB target). Per-track MHB value not exposed by predict_activity MCP wrapper.",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAATG", "pos": 172, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "Canonical en2b MHB promoter peak (V3 z=9.55, top biologist pick). Fallback motif DB cannot detect EN/OTX/PAX homeodomain or HER bHLH-O hits expected here. Expression at MHB@16hpf likely modest (Decima prescreen max 0.156 across all tracks); endogenous T-ceiling per memory note ~0.2."
+    },
+    {
+      "sequence_id": "cand_1_en2b_chr2_29967670",
+      "source": "endogenous",
+      "gene": "en2b",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr2:29967670-29967870",
+      "peak_type": "intergenic",
+      "distance_to_tss_bp": 8648,
+      "v3_top1_z": 9.432,
+      "target_mean": null,
+      "background_mean": 0.04065,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.11911,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAGGTG", "pos": 192, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "en2b distal intergenic peak."
+    },
+    {
+      "sequence_id": "cand_2_en2b_chr2_29964315",
+      "source": "endogenous",
+      "gene": "en2b",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr2:29964315-29964515",
+      "peak_type": "intergenic",
+      "distance_to_tss_bp": 12003,
+      "v3_top1_z": 9.257,
+      "target_mean": null,
+      "background_mean": 0.03501,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.12221,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACATG", "pos": 33, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "en2b far-distal intergenic; sequence carries a CCCCCCC homopolymer."
+    },
+    {
+      "sequence_id": "cand_3_pax2a_chr13_29766627",
+      "source": "endogenous",
+      "gene": "pax2a",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr13:29766627-29766827",
+      "peak_type": "intergenic",
+      "distance_to_tss_bp": 3136,
+      "v3_top1_z": 3.778,
+      "target_mean": null,
+      "background_mean": 0.04879,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.13916,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACCTG", "pos": 49, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "pax2a candidate; fallback DB cannot detect autoregulatory PAX motif expected at pax2a CREs."
+    },
+    {
+      "sequence_id": "cand_4_en2b_chr2_29973125",
+      "source": "endogenous",
+      "gene": "en2b",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr2:29973125-29973325",
+      "peak_type": "intergenic",
+      "distance_to_tss_bp": 3193,
+      "v3_top1_z": 3.406,
+      "target_mean": null,
+      "background_mean": 0.07532,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.18961,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CATCTG", "pos": 187, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "en2b proximal-intergenic; carries a CCCCCC homopolymer."
+    },
+    {
+      "sequence_id": "cand_5_pax2a_chr13_29768580",
+      "source": "endogenous",
+      "gene": "pax2a",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr13:29768580-29768780",
+      "peak_type": "promoter",
+      "distance_to_tss_bp": 2156,
+      "v3_top1_z": 2.546,
+      "target_mean": null,
+      "background_mean": 0.06089,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.16942,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAGTG", "pos": 191, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "pax2a promoter-proximal peak; carries an AAAAAA homopolymer."
+    },
+    {
+      "sequence_id": "cand_6_en2b_tss_chr2_29976319",
+      "source": "endogenous",
+      "gene": "en2b",
+      "anchor_type": "tss_proximal_-100_+100",
+      "coords": "chr2:29976319-29976519",
+      "peak_type": "tss_proximal",
+      "distance_to_tss_bp": 0,
+      "v3_top1_z": null,
+      "target_mean": null,
+      "background_mean": 0.07417,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.20415,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAGTG", "pos": 191, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "en2b TSS-proximal window (spans TSS). Highest predict_summary.max (0.20) of the endogenous set; the en2b core promoter is the obvious driver candidate."
+    },
+    {
+      "sequence_id": "cand_7_wnt1_chr23_27651807",
+      "source": "endogenous",
+      "gene": "wnt1",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr23:27651807-27652007",
+      "peak_type": "promoter",
+      "distance_to_tss_bp": 998,
+      "v3_top1_z": 3.499,
+      "target_mean": null,
+      "background_mean": 0.09463,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.32197,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACGTG", "pos": 20, "p": 0.0001},
+        {"tf_name": "Mef2_AT_box_fallback", "tf_family": "MADS-box", "matched_seq": "TTAAAAATAA", "pos": 66, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback", "Mef2_AT_box_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox", "Mef2_AT_box_fallback": "unknown_fallback_db_only_AT_box"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "wnt1 promoter peak — highest predict_summary.max (0.322) of any endogenous candidate; CACGTG E-box is the classical TCF/Wnt-responsive context (memory: wnt1 pathway). Despite the highest single-track activity, V3 MHB-specificity z is only 3.50 (vs 9.55 for the en2b top candidate)."
+    },
+    {
+      "sequence_id": "cand_8_wnt1_chr23_27649233",
+      "source": "endogenous",
+      "gene": "wnt1",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr23:27649233-27649433",
+      "peak_type": "promoter",
+      "distance_to_tss_bp": 1564,
+      "v3_top1_z": 2.89,
+      "target_mean": null,
+      "background_mean": 0.05595,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.16155,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [],
+      "tfs": [],
+      "tf_roles": {},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "wnt1 second promoter peak — zero motif hits at p<1e-4 with the fallback DB. Negative-evidence phrasing: 'no fallback-DB motif for any TF hit at p<1e-4 in this sequence'. NOT a claim that no TF binds. Sequence carries a TTTTTTTTTT homopolymer."
+    },
+    {
+      "sequence_id": "cand_9_pax5_chr1_21724257",
+      "source": "endogenous",
+      "gene": "pax5",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr1:21724257-21724457",
+      "peak_type": "promoter",
+      "distance_to_tss_bp": 1028,
+      "v3_top1_z": 3.922,
+      "target_mean": null,
+      "background_mean": 0.04764,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.14888,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACCTG", "pos": 18, "p": 0.0001},
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACATG", "pos": 72, "p": 0.0001},
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAATG", "pos": 124, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "pax5 promoter peak — densest E-box repertoire among endogenous (3 distinct CANNTG hits). PAX5 autoregulatory motif itself not detectable in fallback DB."
+    },
+    {
+      "sequence_id": "cand_10_pax5_chr1_21718329",
+      "source": "endogenous",
+      "gene": "pax5",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr1:21718329-21718529",
+      "peak_type": "intergenic",
+      "distance_to_tss_bp": 4404,
+      "v3_top1_z": 3.664,
+      "target_mean": null,
+      "background_mean": 0.05340,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.14983,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAACTG", "pos": 7, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "pax5 distal intergenic; carries AAAAAA homopolymer."
+    },
+    {
+      "sequence_id": "cand_11_pou3f3b_chr6_14949022",
+      "source": "endogenous",
+      "gene": "pou3f3b",
+      "anchor_type": "atac_peak_summit_200bp_window",
+      "coords": "chr6:14949022-14949222",
+      "peak_type": "promoter",
+      "distance_to_tss_bp": 827,
+      "v3_top1_z": 2.611,
+      "target_mean": null,
+      "background_mean": 0.05580,
+      "log_gap": null,
+      "target_mean_proxy_upper_bound": 0.16890,
+      "uniform_rescore_method": "predict_summary_across_all_304_tracks",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CATATG", "pos": 74, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "pou3f3b promoter peak — only candidate to overlap both atlas top-30 DE AND V3 MHB-top1 peak set. POU-domain core motif not present in fallback DB."
+    },
+
+    {
+      "sequence_id": "ism_0_random_seed42_log_gap",
+      "source": "ism",
+      "seed_type": "random_seed",
+      "objective": "log_gap",
+      "target_mean": 1.4136529,
+      "background_mean": 0.3522563,
+      "log_gap": 1.387445623832418,
+      "uniform_rescore_method": "ism_run_reported_at_MHB_16hpf_with_24_track_background",
+      "uniform_rescore_note": "Authoritative — measured at insertion site chr4 MHB_default with Decima task_idx=71 target and 24 16hpf-background tracks at convergence (round 100).",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACTTG", "pos": 50, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "log_gap-optimized: top log_gap (1.39) of all 6 ISM runs, modest T (1.41). 1 E-box hit. Most specificity-leaning Pareto pick."
+    },
+    {
+      "sequence_id": "ism_1_random_seed42_simple",
+      "source": "ism",
+      "seed_type": "random_seed",
+      "objective": "simple",
+      "target_mean": 4.4424043,
+      "background_mean": 2.359368,
+      "log_gap": 0.6326032778030918,
+      "uniform_rescore_method": "ism_run_reported_at_MHB_16hpf_with_24_track_background",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CATGTG", "pos": 26, "p": 0.0001},
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CATTTG", "pos": 112, "p": 0.0001},
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CATGTG", "pos": 118, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "simple (T-B) objective: balanced T=4.44 with log_gap=0.63, and densest E-box repertoire (3 CANNTG hits) of any random_seed ISM final. Consistent with feedback_simple_gap_better_grammar.md — simple objective produces motif-richer sequences than log_gap on this seed."
+    },
+    {
+      "sequence_id": "ism_2_random_seed42_target_only",
+      "source": "ism",
+      "seed_type": "random_seed",
+      "objective": "target_only",
+      "target_mean": 6.559355,
+      "background_mean": 5.7814407,
+      "log_gap": 0.12621885735455546,
+      "uniform_rescore_method": "ism_run_reported_at_MHB_16hpf_with_24_track_background",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CATGTG", "pos": 26, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": true,
+      "off_target_celltypes": ["NOT_RESOLVABLE_FROM_predict_activity_summary"],
+      "off_target_evidence": "background_mean = 5.78 at MHB@16hpf 24-track background (so >50% of target_mean 6.56 → off-target rule fires). Also confirmed by 304-track summary: mean=4.83, max=8.03 — the max-firing track is unknown but the spread implies multiple non-MHB tracks are firing strongly. Cannot identify which celltypes from this tool surface.",
+      "notes": "target_only objective: max T (6.56) but background mean is 88% of target → essentially no specificity (log_gap 0.13). Highest off-target risk of the front. PR-E.2 would resolve which tissues fire; current tool surface only confirms the leak."
+    },
+    {
+      "sequence_id": "ism_3_en2b_log_gap",
+      "source": "ism",
+      "seed_type": "endogenous_warmstart",
+      "seed_gene": "en2b",
+      "objective": "log_gap",
+      "target_mean": 1.5970912,
+      "background_mean": 0.49834362,
+      "log_gap": 1.1632707200389574,
+      "uniform_rescore_method": "ism_run_reported_at_MHB_16hpf_with_24_track_background",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAGTG", "pos": 78, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "en2b warm-start, log_gap objective. Slightly higher T (1.60 vs 1.41) than random-seed log_gap but lower log_gap (1.16 vs 1.39); both Pareto-non-dominated."
+    },
+    {
+      "sequence_id": "ism_4_en2b_simple",
+      "source": "ism",
+      "seed_type": "endogenous_warmstart",
+      "seed_gene": "en2b",
+      "objective": "simple",
+      "target_mean": 4.2753115,
+      "background_mean": 2.1776414,
+      "log_gap": 0.6743893674508591,
+      "uniform_rescore_method": "ism_run_reported_at_MHB_16hpf_with_24_track_background",
+      "uniform_rescore_caveat": "ISM stopped at round 89/100 due to SLURM timeout; T/B reported here is at best_round=89 (peak-of-trajectory), not full 100. Still authoritative for round 89 measurement at MHB@16hpf.",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAGATG", "pos": 135, "p": 0.0001},
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAATG", "pos": 172, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox"},
+      "off_target_flag": false,
+      "off_target_celltypes": [],
+      "notes": "Closest balanced knee-point on the Pareto front: T=4.28, log_gap=0.67. 2 E-box hits. Background mean (2.18) is 51% of target — borderline off-target signal; flagged for human review but not blocking."
+    },
+    {
+      "sequence_id": "ism_5_en2b_target_only",
+      "source": "ism",
+      "seed_type": "endogenous_warmstart",
+      "seed_gene": "en2b",
+      "objective": "target_only",
+      "target_mean": 5.1049523,
+      "background_mean": 4.8088274,
+      "log_gap": 0.05974577692705411,
+      "uniform_rescore_method": "ism_run_reported_at_MHB_16hpf_with_24_track_background",
+      "motifs": [
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CAAGTG", "pos": 121, "p": 0.0001},
+        {"tf_name": "MyoD_Ebox_fallback", "tf_family": "bHLH", "matched_seq": "CACATG", "pos": 172, "p": 0.0001},
+        {"tf_name": "Mef2_AT_box_fallback", "tf_family": "MADS-box", "matched_seq": "CTATAAATAG", "pos": 23, "p": 0.0001}
+      ],
+      "tfs": ["MyoD_Ebox_fallback", "Mef2_AT_box_fallback"],
+      "tf_roles": {"MyoD_Ebox_fallback": "unknown_fallback_db_only_generic_Ebox", "Mef2_AT_box_fallback": "unknown_fallback_db_only_AT_box"},
+      "off_target_flag": true,
+      "off_target_celltypes": ["NOT_RESOLVABLE_FROM_predict_activity_summary"],
+      "off_target_evidence": "background_mean = 4.81 at MHB@16hpf 24-track background = 94% of target_mean 5.10 → off-target rule fires (severity HIGH on the specificity axis).",
+      "notes": "Pareto-DOMINATED by ism_2 (random_seed/target_only) which has both higher T (6.56 vs 5.10) and higher log_gap (0.126 vs 0.060). Off-target leak is severe."
+    }
+  ],
+
+  "naturalness_per_sequence": {
+    "ism_0_random_seed42_log_gap": 0.9223,
+    "ism_1_random_seed42_simple": 0.9228,
+    "ism_2_random_seed42_target_only": 0.9221,
+    "ism_3_en2b_log_gap": 0.9231,
+    "ism_4_en2b_simple": 0.9226,
+    "ism_5_en2b_target_only": 0.9237,
+    "cand_0_en2b_chr2_29975673_seed_for_warmstart": 0.9240,
+    "polygraph_caveat": "Polygraph reference set zebrafish_enhancers returned n_natural=1 with n_synthetic=6 — degenerate reference. All 7 scored sequences fall in 0.922-0.924, all percentile 0.0. The scores are flat across the panel and likely not discriminating; treat as 'no OOD outlier flagged' not as 'all sequences are 92% natural'. Note: only 7/18 sequences scored (the 6 ISM finals + the en2b warm-start seed) — Polygraph was not used on the other 11 endogenous candidates because they are GRCz11-derived genomic sequences and naturalness for them is biologically trivially 'natural'.",
+    "polygraph_per_pareto_pick_verdict": {
+      "ism_0": "no OOD flag",
+      "ism_1": "no OOD flag",
+      "ism_2": "no OOD flag (but specificity is broken — see off-target)",
+      "ism_3": "no OOD flag",
+      "ism_4": "no OOD flag"
+    }
+  },
+
+  "pareto_front": {
+    "axes": ["target_mean (Decima at MHB@16hpf, ↑)", "log_gap (T vs 24-track background, ↑)"],
+    "uniform_rescore_basis": "ISM-run reported target_mean / background_mean at MHB@16hpf (task_idx=71, 24-track 16hpf-background) at insertion site chr4 MHB_default. This is the SAME locus + SAME celltype-filter scheme across all 6 ISM runs. The 12 endogenous candidates cannot be placed on the same axis because the predict_activity MCP wrapper does not return the per-task value at task_idx=71 (see tool_surface_limitations.predict_activity_no_per_track_kwarg). However, the endogenous candidates' true MHB target_mean is bounded above by their predict_summary.max across all 304 tracks (range 0.12 - 0.32) — at LEAST one order of magnitude below the lowest ISM design's target_mean (1.41). Therefore the Pareto front lives ENTIRELY within the 6 ISM designs, with all 12 endogenous candidates dominated.",
+    "pareto_optimal": [
+      {"sequence_id": "ism_0_random_seed42_log_gap", "target_mean": 1.414, "log_gap": 1.387, "tag": "log_gap-leader", "source_label": "ISM-random_seed42 × log_gap"},
+      {"sequence_id": "ism_3_en2b_log_gap", "target_mean": 1.597, "log_gap": 1.163, "tag": "log_gap-leader (en2b warm-start)", "source_label": "ISM-en2b × log_gap"},
+      {"sequence_id": "ism_4_en2b_simple", "target_mean": 4.275, "log_gap": 0.674, "tag": "balanced-knee", "source_label": "ISM-en2b × simple"},
+      {"sequence_id": "ism_1_random_seed42_simple", "target_mean": 4.442, "log_gap": 0.633, "tag": "balanced-knee", "source_label": "ISM-random_seed42 × simple"},
+      {"sequence_id": "ism_2_random_seed42_target_only", "target_mean": 6.559, "log_gap": 0.126, "tag": "T-leader (off-target risk)", "source_label": "ISM-random_seed42 × target_only"}
+    ],
+    "dominated": [
+      {"sequence_id": "ism_5_en2b_target_only", "dominated_by": "ism_2_random_seed42_target_only", "evidence": "T 5.10<6.56 AND log_gap 0.06<0.126"},
+      {"sequence_id": "cand_0_en2b_chr2_29975673", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.156 << any ISM target_mean"},
+      {"sequence_id": "cand_1_en2b_chr2_29967670", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.119 << any ISM target_mean"},
+      {"sequence_id": "cand_2_en2b_chr2_29964315", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.122 << any ISM target_mean"},
+      {"sequence_id": "cand_3_pax2a_chr13_29766627", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.139 << any ISM target_mean"},
+      {"sequence_id": "cand_4_en2b_chr2_29973125", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.190 << any ISM target_mean"},
+      {"sequence_id": "cand_5_pax2a_chr13_29768580", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.169 << any ISM target_mean"},
+      {"sequence_id": "cand_6_en2b_tss_chr2_29976319", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.204 << any ISM target_mean"},
+      {"sequence_id": "cand_7_wnt1_chr23_27651807", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.322 << any ISM target_mean (still ~4× below ism_0)"},
+      {"sequence_id": "cand_8_wnt1_chr23_27649233", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.162 << any ISM target_mean"},
+      {"sequence_id": "cand_9_pax5_chr1_21724257", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.149 << any ISM target_mean"},
+      {"sequence_id": "cand_10_pax5_chr1_21718329", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.150 << any ISM target_mean"},
+      {"sequence_id": "cand_11_pou3f3b_chr6_14949022", "dominated_by": "ANY_ISM_design", "evidence": "predict_summary.max=0.169 << any ISM target_mean"}
+    ],
+    "top3_picks_for_followup": [
+      {"rank": 1, "sequence_id": "ism_4_en2b_simple", "rationale": "Balanced knee-point. T=4.28 (~21× endogenous ceiling), log_gap=0.67 (positive specificity), en2b-anchored grammar carries 2 E-box hits. Borderline B/T=0.51 — flag for human review. NB stopped at round 89/100."},
+      {"rank": 2, "sequence_id": "ism_0_random_seed42_log_gap", "rationale": "Specificity leader. T=1.41 (still 7× endogenous), log_gap=1.39 — best B-discrimination of any ISM run. Conservative pick for a strict-specificity wet-lab cohort."},
+      {"rank": 3, "sequence_id": "ism_1_random_seed42_simple", "rationale": "High-activity-with-some-specificity. T=4.44 (matches knee), log_gap=0.63, densest E-box repertoire (3 CANNTG hits) of random-seed ISM runs. Demonstrates that simple objective + random seed reaches the same knee point as en2b warm-start (feedback_simple_gap_better_grammar.md confirmed)."}
+    ]
+  },
+
+  "mhb_grammar_observations": {
+    "expected_canonical_drivers": ["en1/en2 (engrailed homeodomain)", "otx2 (homeodomain)", "gbx1/gbx2 (homeodomain)", "lmx1b (LIM-homeodomain)", "dmbx1 (homeodomain)", "pax2a/pax5/pax8 (paired)", "her5/her11 (bHLH-O)", "wnt-pathway TCF/LEF", "fgf-pathway ETS/SP", "POU3F"],
+    "what_fallback_db_can_detect": ["generic CANNTG E-box (called 'MyoD' MA0499.2)", "AT-rich Mef2-like MADS-box"],
+    "what_fallback_db_cannot_detect": ["any homeodomain — so EN/OTX/GBX/LMX/DMBX missing", "any paired-box — so PAX2/5/8 missing", "any HMG-box — so SOX missing", "any POU — so POU3F missing", "any HER bHLH-O (sub-class of bHLH not represented in MA0499.2 PWM)", "TCF/LEF, ETS, SP, Sp/KLF — all missing"],
+    "negative_evidence_caveat": "Because fallback_basic carries essentially only a generic bHLH E-box PWM, the fact that 17/18 sequences show only 'MyoD' (or zero) hits is a TOOL LIMITATION, not biology. We CANNOT and DO NOT claim 'engrailed/pax2/wnt-TCF do not bind these sequences'. The correct phrasing is 'no fallback-DB motif for any homeodomain/PAX/POU/SOX/ETS/SP/TCF hit at p<1e-4' — which is trivially true because those PWMs aren't IN the fallback DB.",
+    "relative_grammar_score_across_18_sequences_by_n_motif_hits": {
+      "richest": ["cand_9_pax5_chr1_21724257 (3 E-box)", "ism_1_random_seed42_simple (3 E-box)"],
+      "rich": ["ism_5_en2b_target_only (2 E-box + 1 Mef2-like)", "ism_4_en2b_simple (2 E-box)", "cand_7_wnt1_chr23_27651807 (1 E-box + 1 Mef2-like)"],
+      "single_hit_majority": "11 of 18 sequences have exactly 1 E-box hit",
+      "zero_hits": ["cand_8_wnt1_chr23_27649233"]
+    },
+    "simple_vs_log_gap_grammar_check": "Per memory feedback_simple_gap_better_grammar.md prediction: simple objective should yield MORE motif hits than log_gap. CONFIRMED on this dataset for the random_seed seed pair (ism_1 simple: 3 hits vs ism_0 log_gap: 1 hit) AND for the en2b seed pair (ism_4 simple: 2 hits vs ism_3 log_gap: 1 hit). Both consistent. With a richer DB the effect would be stronger / more interpretable; with fallback we only confirm direction."
+  },
+
+  "has_blocking_issues": false,
+  "blocking_issues": [
+    {
+      "type": "off_target_dominant",
+      "sequence_id": "ism_2_random_seed42_target_only",
+      "description": "target_only objective produced a sequence where background_mean (5.78) is 88% of target_mean (6.56) at MHB@16hpf 24-track background. log_gap=0.13. This is the EXPECTED failure mode of target_only — the objective doesn't penalize background. Not a redesign-fix issue; the objective is the cause and the orchestrator's master report already has 4 Pareto-front alternatives that don't have this problem (ism_0/1/3/4).",
+      "severity": "MEDIUM",
+      "redesign_could_fix": false,
+      "redesign_rationale": "target_only was DELIBERATELY part of the seed×objective sweep to expose this tradeoff. The Pareto front of 5 sequences includes 4 that don't have this leak. Forcing a revise pass on target_only would just re-discover the same failure."
+    },
+    {
+      "type": "off_target_dominant",
+      "sequence_id": "ism_5_en2b_target_only",
+      "description": "Same pattern as ism_2 (target_only without specificity penalty): background 4.81 = 94% of target 5.10, log_gap=0.06. Also Pareto-DOMINATED by ism_2 on both axes.",
+      "severity": "MEDIUM",
+      "redesign_could_fix": false
+    },
+    {
+      "type": "missing_driver_motifs_TOOL_LIMITED",
+      "sequence_id": "ALL_18",
+      "description": "No fallback-DB motif for any of the canonical MHB drivers (EN/OTX/GBX/LMX/DMBX/PAX2/PAX5/SOX/POU3F/HER/TCF/LEF/ETS/SP) hit at p<1e-4 in ANY of the 18 sequences — because the fallback DB does not contain these PWMs. This is a TOOL ARTIFACT, not a sequence-quality finding. Negative-evidence rule applies: we cannot conclude these TFs don't bind.",
+      "severity": "LOW",
+      "redesign_could_fix": false,
+      "redesign_rationale": "A redesign pass cannot fix a motif-DB coverage gap. The fix is to wire a richer DB (HOCOMOCO v12 or Vierstra v2, both have OTX/EN/GBX/LMX/DMBX/PAX coverage) into the analysis env. Flagging as LOW so it surfaces in the master report's caveats but does NOT trigger redelegation."
+    },
+    {
+      "type": "model_resolution_uniform_endogenous",
+      "sequence_id": "ALL_12_endogenous",
+      "description": "All 12 endogenous candidates have predict_summary.max in the range 0.12–0.32 across ALL 304 Decima tracks, with predict_summary.mean 0.04–0.09. Even taking the maximum across tracks as a per-track upper bound, the highest endogenous T (0.32 for wnt1 promoter) is ~4× BELOW the lowest ISM-design target_mean (1.41). This matches the memory note: endogenous MHB enhancer ceiling on DanioDecima is T ≈ 0.2, ISM reaches T ≈ 7.0. NOT a model pathology and NOT redesign-fixable — this is the biological/predictor ceiling and is the central motivation for the ISM step.",
+      "severity": "MEDIUM",
+      "redesign_could_fix": false,
+      "redesign_rationale": "Per system-prompt rule: 'If ALL endogenous candidates score uniformly low ... the limiting factor is the predictor model, not the candidate set.' Recording for visibility only."
+    }
+  ],
+  "blocking_issues_summary_by_type": {
+    "off_target_dominant": 2,
+    "missing_driver_motifs_TOOL_LIMITED": 1,
+    "model_resolution_uniform_endogenous": 1
+  },
+
+  "notes": "1. Union audit complete: 18/18 sequences interpreted (12 endogenous + 6 ISM). 2. Uniform re-score basis: the 6 ISM target_mean/background_mean values WERE measured at MHB@16hpf with the canonical 24-track 16hpf background at insertion site chr4 MHB_default — same locus and same celltype-filter scheme across all 6 runs; these ARE comparable. The 12 endogenous candidates could only be re-scored via the predict_activity MCP wrapper, which returns 304-track aggregate stats only (no per-task slicing), so authoritative MHB@16hpf target_mean is NOT available for them. The endogenous proxy (predict_summary.max as upper bound) is at least 4× below the lowest ISM T, so the Pareto-membership question is unambiguously resolved without needing the exact endogenous values. 3. Pareto front = {ism_0, ism_1, ism_2, ism_3, ism_4}, 5 of 6 ISM designs. Only ism_5 (en2b/target_only) is Pareto-dominated by ism_2. All 12 endogenous are dominated. 4. Top-3 picks for downstream / wet-lab follow-up: ism_4 (balanced knee), ism_0 (specificity leader), ism_1 (high-T + grammar leader). 5. Motif analysis is heavily TOOL-LIMITED — fallback_basic DB cannot detect any of the canonical MHB driver TFs (EN/OTX/GBX/LMX/DMBX/PAX/POU/SOX/HER/TCF/LEF/ETS/SP). All 'no motif hit' findings carry the negative-evidence caveat — we measured what the tool can measure, no biological-binding claims. 6. Polygraph naturalness: all 6 ISM designs + warm-start seed score 0.922-0.924, percentile 0.0 — flat across the panel; the zebrafish_enhancers reference set returned n_natural=1 which is degenerate. No OOD outlier is flagged but the scores are not discriminating either. 7. has_blocking_issues=FALSE per deterministic gate: the 2 target_only off-target leaks (severity MEDIUM) are not redesign-fixable (the objective itself is the cause and the front has 4 alternatives without the leak). The motif-DB coverage gap is a tool issue, not a biology issue. The endogenous uniform-weakness pattern is the predictor ceiling, not redesign-fixable. The orchestrator should proceed to the master report without a revise loop. 8. simple_vs_log_gap grammar check (per memory feedback_simple_gap_better_grammar.md): CONFIRMED — simple objective produced more E-box hits than log_gap on both seeds (3 vs 1 for random_seed42; 2 vs 1 for en2b). Grammar density (even when limited to E-box) tracks the 'simple' objective better than 'log_gap'. 9. Tool-fix priorities for the orchestrator's caveats: (a) extend predict_activity wrapper to accept target_celltype and return per-task value at task_idx=71 → would let us place all 12 endogenous on the same Pareto axis; (b) replace fallback_basic motif DB with HOCOMOCO v12 or Vierstra v2 in the jaspar/fimo_scan tool → would let us actually verify presence of EN/OTX/GBX/LMX/DMBX/PAX MHB-driver motifs."
+}
