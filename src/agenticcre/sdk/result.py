@@ -896,8 +896,8 @@ class CandidateSequence:
         )
         return cls(
             sequence=data["sequence"],
-            source=data["source"],
-            gene=data.get("gene"),
+            source=data.get("source") or data.get("candidate_type") or "endogenous",
+            gene=data.get("gene") or data.get("anchor_gene"),
             coords=data.get("coords"),
             provenance=dict(data.get("provenance", {})),
             full_length_sequence=data.get("full_length_sequence"),

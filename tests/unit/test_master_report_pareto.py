@@ -59,3 +59,30 @@ def test_write_final_sequences_emits_fasta_and_csv(tmp_path):
     assert fasta.count(">") == 2 and "C"*200 in fasta and "pick=max_log_gap" in fasta
     csv_txt = (tmp_path / "ranked_candidates.csv").read_text()
     assert "ism_loggap" in csv_txt and "pick_role" in csv_txt and "below_floor" in csv_txt
+
+
+def test_build_candidate_union_prefers_interp_per_sequence():
+    class I: pass
+    interp = I(); interp.per_sequence = [
+        {"sequence_id":"ism_log","source":"ism","target_mean":7.0,"background_mean":1.0,"sequence":"C"*200,"objective_mode":"log_gap"},
+        {"sequence_id":"endo1","source":"endogenous","target_mean":0.2,"background_mean":0.2,"sequence":"A"*200},
+    ]
+    union = AgenticCREAgent._build_candidate_union(None, interp)
+    ids = {u["seq_id"] for u in union}
+    assert ids == {"ism_log","endo1"}
+    assert all("target_mean" in u for u in union)
+    assert next(u for u in union if u["seq_id"]=="ism_log")["objective"] == "log_gap"
+
+
+def test_build_candidate_union_ml_fallback_best_keys():
+    class M: pass
+    ml = M(); ml.candidate_predictions = []
+    ml.ism_designs = [{"sequence_id":"ism_simple","best_target_mean":6.0,"best_background_mean":0.5,"final_sequence":"G"*200,"objective":"simple"}]
+    union = AgenticCREAgent._build_candidate_union(ml, None)
+    assert len(union)==1 and union[0]["target_mean"]==6.0 and union[0]["seq_id"]=="ism_simple"
+
+
+def test_candidate_sequence_from_dict_tolerates_v2_schema():
+    from agenticcre.sdk.result import CandidateSequence
+    c = CandidateSequence.from_dict({"sequence":"A"*200,"anchor_gene":"pax2a","candidate_type":"atac_peak"})
+    assert c.source == "atac_peak" and c.gene == "pax2a"

@@ -81,7 +81,62 @@ def _cand_cells(c: dict) -> dict:
     }
 
 
+def _master_deliverable_html(report: dict) -> str:
+    """Deliverable section for a full-pipeline master_report (Pareto + picks)."""
+    pareto = report.get("pareto_front", []) or []
+    picks = report.get("final_picks", []) or []
+    ranked = report.get("ranked_candidates", []) or []
+    summary = report.get("summary_markdown", "") or ""
+    cb = report.get("cost_breakdown")
+
+    def _num(v):
+        return f"{v:.4f}" if isinstance(v, (int, float)) else "—"
+
+    pick_rows = "".join(
+        f"<tr><td>{i}</td><td><strong>{html.escape(str(p.get('seq_id', '?')))}</strong></td>"
+        f"<td>{html.escape(str(p.get('role') or p.get('why') or ''))}</td></tr>"
+        for i, p in enumerate(picks, 1)
+    )
+    front_rows = "".join(
+        "<tr>"
+        f"<td><strong>{html.escape(str(r.get('seq_id', '?')))}</strong></td>"
+        f"<td>{html.escape(str(r.get('source', '')))}</td>"
+        f"<td>{html.escape(str(r.get('objective', '')))}</td>"
+        f"<td>{_num(r.get('target_mean'))}</td>"
+        f"<td>{_num(r.get('background_mean'))}</td>"
+        f"<td>{_num(r.get('log_gap'))}</td>"
+        f"<td>{'✓' if r.get('on_pareto_log') else ''}</td>"
+        f"<td>{'✓' if r.get('on_pareto_simple') else ''}</td>"
+        "</tr>"
+        for r in pareto
+    )
+    cost_block = ""
+    if cb:
+        cost_block = (
+            '<div class="section-label" style="margin-top:1rem">Cost breakdown</div>'
+            f'<pre class="result">{html.escape(json.dumps(cb, indent=2)[:1800])}</pre>'
+        )
+    return f"""
+  <h2>Deliverable — master report (Pareto + ranked picks)</h2>
+  <h3>Agent's ranked top-3 picks</h3>
+  <table class="summary"><thead><tr><th>#</th><th>seq_id</th><th>role / rationale</th></tr></thead>
+  <tbody>{pick_rows or '<tr><td colspan="3">(none)</td></tr>'}</tbody></table>
+
+  <h3 style="margin-top:1.2rem">Pareto front ({len(pareto)} of {len(ranked)} ranked)</h3>
+  <table class="summary"><thead><tr>
+    <th>seq_id</th><th>source</th><th>objective</th><th>T</th><th>B</th><th>log_gap</th>
+    <th>Pareto (log)</th><th>Pareto (simple)</th>
+  </tr></thead><tbody>{front_rows or '<tr><td colspan="8">(none)</td></tr>'}</tbody></table>
+  {cost_block}
+
+  <div class="section-label" style="margin-top:1rem">Agent's summary (master_report.md)</div>
+  <pre class="goal-box" style="max-height:none">{html.escape(summary)}</pre>
+"""
+
+
 def _deliverable_html(report: dict) -> str:
+    if any(k in report for k in ("pareto_front", "final_picks", "ranked_candidates")):
+        return _master_deliverable_html(report)
     de_genes = report.get("de_genes", [])
     cands = report.get("candidates", [])
     de_chips = " ".join(
@@ -130,10 +185,11 @@ def _deliverable_html(report: dict) -> str:
 """
 
 
-def _steps_html(records: list) -> str:
+def _steps_html(records: list, all_roles: bool = False) -> str:
     parts = []
     for rec in records:
-        if rec.get("agent_role") not in (None, "", "biologist"):
+        role = rec.get("agent_role") or "orchestrator"
+        if not all_roles and rec.get("agent_role") not in (None, "", "biologist"):
             continue
         step = rec.get("step", "?")
         tool = rec.get("tool", "?")
@@ -145,6 +201,7 @@ def _steps_html(records: list) -> str:
         head = (
             '<div class="step-head">'
             f'<span class="step-num">Step {html.escape(str(step))}</span>'
+            f'<span class="badge badge-med">{html.escape(role)}</span>'
             f'<span class="tool-name">{html.escape(str(tool))}</span>'
             f'{_risk_badge(rec.get("risk_tier", ""))}{_ok_badge(rec.get("success"))}'
             f'<span class="timing">{html.escape(str(rec.get("timestamp", "")))} &middot; {timing}</span>'
@@ -177,6 +234,13 @@ def main() -> int:
     ap.add_argument("--out", required=True, help="output .html path")
     ap.add_argument("--log-file", default="biologist_observation_log.jsonl")
     ap.add_argument("--report", default="biologist_report.json")
+    ap.add_argument("--all-roles", action="store_true",
+                    help="render steps from ALL roles (full pipeline), not biologist-only")
+    ap.add_argument("--title",
+                    default="Zebrafish MHB @ 16hpf — Biologist Pre-ISM Reasoning Trace")
+    ap.add_argument("--subtitle",
+                    default="Endogenous-anchored candidate discovery (DE genes + ATAC peaks). "
+                            "Stops before ISM/optimization. No GPU / no model scoring.")
     args = ap.parse_args()
 
     sess = Path(args.session).resolve()
@@ -194,7 +258,7 @@ def main() -> int:
         ("Started", meta.get("start_time", "")),
         ("Ended", meta.get("end_time", "")),
         ("Status", meta.get("status", "")),
-        ("Biologist tool calls", str(len(records))),
+        ("Tool calls", str(len(records))),
         ("Calls with recorded reasoning", str(n_reason)),
     ]
     meta_rows = "".join(
@@ -204,10 +268,10 @@ def main() -> int:
 
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
-<title>MHB @ 16hpf — Biologist Pre-ISM Reasoning Trace</title>
+<title>{html.escape(args.title)}</title>
 <style>{CSS}</style></head><body><div class="wrap">
-  <h1>Zebrafish MHB @ 16hpf — Biologist Pre-ISM Reasoning Trace</h1>
-  <p class="meta">Endogenous-anchored candidate discovery (DE genes + ATAC peaks). Stops before ISM/optimization. No GPU / no model scoring.</p>
+  <h1>{html.escape(args.title)}</h1>
+  <p class="meta">{html.escape(args.subtitle)}</p>
   <div class="meta meta-grid">{meta_rows}</div>
 
   <h2>Goal</h2>
@@ -216,7 +280,7 @@ def main() -> int:
   {_deliverable_html(report)}
 
   <h2>Step-by-step reasoning trace ({len(records)} call{"" if len(records) == 1 else "s"}, {n_reason} with recorded reasoning)</h2>
-  {_steps_html(records) or '<p>No steps recorded.</p>'}
+  {_steps_html(records, all_roles=args.all_roles) or '<p>No steps recorded.</p>'}
 
   <div class="footer">Generated by render_mhb_trace_html.py · source: <code>{html.escape(str(sess))}</code></div>
 </div></body></html>

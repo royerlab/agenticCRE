@@ -252,6 +252,11 @@ class AgenticCREAgent:
         self._subagent_pending_reasoning: Dict[str, List[str]] = {}
         self._subagent_role_by_parent: Dict[str, str] = {}
 
+        # Per-role token-volume ESTIMATE for cost attribution (the SDK bills
+        # only an aggregate in one-shot query() mode). role -> {out_tokens,
+        # result_tokens, turns}. Tokens approximated as chars/4.
+        self._role_usage_est: Dict[str, Dict[str, int]] = {}
+
         # Stderr capture for debugging CLI issues
         self._stderr_lines: List[str] = []
 
@@ -500,6 +505,9 @@ class AgenticCREAgent:
                 for block in msg.content:
                     if isinstance(block, TextBlock):
                         print(block.text[:200])
+        self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
+        if self.verbose:
+            print(self._format_cost_breakdown(self._result.metadata["cost_breakdown"]))
         result = self.get_design_result(user_goal=goal)
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.end_session(result)
@@ -646,8 +654,74 @@ class AgenticCREAgent:
         obs["success"] = not is_error
         obs["duration_s"] = duration_s
         obs["result_summary"] = _summarize_result(content)
+        self._tally(obs.get("agent_role", ""), result=self._est_tokens(str(content)))
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.write_observation(obs)
+
+    # -----------------------------------------------------------------
+    # Cost / token instrumentation
+    # -----------------------------------------------------------------
+
+    @staticmethod
+    def _est_tokens(text: Any) -> int:
+        """Rough token estimate (~4 chars/token). Used only for relative
+        per-role cost attribution, not billing."""
+        if not text:
+            return 0
+        return (len(str(text)) + 3) // 4
+
+    def _tally(self, role: str, *, out: int = 0, result: int = 0, turn: bool = False) -> None:
+        rec = self._role_usage_est.setdefault(
+            role or "orchestrator", {"out_tokens": 0, "result_tokens": 0, "turns": 0}
+        )
+        rec["out_tokens"] += out
+        rec["result_tokens"] += result
+        if turn:
+            rec["turns"] += 1
+
+    _COST_OUT_WEIGHT = 5.0   # opus output:input price ratio ~ 5:1
+    _COST_IN_WEIGHT = 1.0
+
+    def _compute_cost_breakdown(self) -> Dict[str, Any]:
+        total = self._result.metadata.get("total_cost_usd")
+        weights = {
+            r: self._COST_OUT_WEIGHT * v.get("out_tokens", 0) + self._COST_IN_WEIGHT * v.get("result_tokens", 0)
+            for r, v in self._role_usage_est.items()
+        }
+        wsum = sum(weights.values()) or 1.0
+        per_role = {}
+        for r, v in self._role_usage_est.items():
+            share = weights[r] / wsum
+            per_role[r] = {
+                "turns": v.get("turns", 0),
+                "est_output_tokens": int(v.get("out_tokens", 0)),
+                "est_result_tokens": int(v.get("result_tokens", 0)),
+                "volume_share": round(share, 4),
+                "est_cost_usd": round(total * share, 4) if isinstance(total, (int, float)) else None,
+            }
+        return {
+            "total_cost_usd": total,
+            "aggregate_usage": self._result.metadata.get("usage"),
+            "attribution_note": (
+                "ESTIMATED per-role: the SDK bills only an aggregate in one-shot "
+                "query() mode. Shares = weighted token volume (output x5 + result-input x1, "
+                "~opus price ratio); tokens approximated as chars/4. total_cost_usd is exact."
+            ),
+            "per_role": per_role,
+        }
+
+    @staticmethod
+    def _format_cost_breakdown(cb: Dict[str, Any]) -> str:
+        lines = [f"COST BREAKDOWN (total ${cb.get('total_cost_usd')}):"]
+        u = cb.get("aggregate_usage") or {}
+        if u:
+            lines.append(f"  aggregate tokens: in={u.get('input_tokens')} out={u.get('output_tokens')} "
+                         f"cache_read={u.get('cache_read_input_tokens')} cache_write={u.get('cache_creation_input_tokens')}")
+        for role, v in sorted(cb.get("per_role", {}).items(), key=lambda kv: -(kv[1].get('volume_share') or 0)):
+            lines.append(f"  {role:16s} turns={v['turns']:>4} out~{v['est_output_tokens']:>8} "
+                         f"res~{v['est_result_tokens']:>9} share={v['volume_share']*100:5.1f}% est=${v['est_cost_usd']}")
+        lines.append("  (per-role is ESTIMATED; total is exact)")
+        return "\n".join(lines)
 
     def _process_message(self, msg: Any) -> None:
         """Process a message and extract results.
@@ -693,6 +767,8 @@ class AgenticCREAgent:
             # still pointed at the old list, which happened to carry the
             # reasoning to followers but was fragile and undocumented.
             batch_reasoning: Optional[str] = None
+            self._tally(msg_role, turn=True)
+
             for block in msg.content:
                 if isinstance(block, TextBlock):
                     # Only let the orchestrator's text define the final-text
@@ -701,6 +777,7 @@ class AgenticCREAgent:
                         self._final_text = block.text
                     if block.text and block.text.strip():
                         buf.append(block.text)
+                    self._tally(msg_role, out=self._est_tokens(block.text))
                 elif isinstance(block, ToolUseBlock):
                     # If the orchestrator is emitting a Task/Agent tool_use,
                     # capture the sub-agent role from its `subagent_type`
@@ -761,6 +838,7 @@ class AgenticCREAgent:
                         self._result.reasoning_trace.append(block.thinking)
                     if block.thinking and block.thinking.strip():
                         buf.append(block.thinking)
+                    self._tally(msg_role, out=self._est_tokens(block.thinking))
                 elif isinstance(block, ToolResultBlock):
                     # Capture tool output — match back to the originating tool call
                     tool_use_id = getattr(block, "tool_use_id", None)
@@ -839,6 +917,14 @@ class AgenticCREAgent:
             self._result.metadata["num_turns"] = getattr(msg, "num_turns", None)
             self._result.metadata["duration_ms"] = getattr(msg, "duration_ms", None)
             self._result.metadata["session_id"] = getattr(msg, "session_id", None)
+            usage = getattr(msg, "usage", None)
+            if usage is not None:
+                if not isinstance(usage, dict):
+                    usage = {k: getattr(usage, k) for k in
+                             ("input_tokens", "output_tokens",
+                              "cache_creation_input_tokens", "cache_read_input_tokens")
+                             if hasattr(usage, k)}
+                self._result.metadata["usage"] = dict(usage)
 
     def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
         """Parse raw tool output into a dict.
@@ -1472,24 +1558,54 @@ class AgenticCREAgent:
         }
 
     @staticmethod
-    def _build_candidate_union(ml) -> List[Dict[str, Any]]:
-        """Flatten candidate_predictions (endogenous) + ism_designs (optimized)
-        into one population for pareto_rank. Tolerates missing means (skips)."""
+    def _build_candidate_union(ml, interp=None) -> List[Dict[str, Any]]:
+        """Flatten uniformly re-scored sequences into one population for
+        pareto_rank. PREFERS the comp-biologist interpretation_report
+        per_sequence (the uniform re-score is the authoritative, cross-
+        comparable scoring); falls back to the ML report streams. Tolerant of
+        the live-agent key variants (best_target_mean, sequence_id, etc.)."""
+        def _pick(d, *keys):
+            for k in keys:
+                v = d.get(k)
+                if v is not None:
+                    return v
+            return None
+
         union: List[Dict[str, Any]] = []
-        if ml is None:
-            return union
-        for src, rows in (("endogenous", ml.candidate_predictions),
-                          ("ism", ml.ism_designs)):
-            for r in rows:
-                if r.get("target_mean") is None or r.get("background_mean") is None:
+        per_seq = getattr(interp, "per_sequence", None) if interp is not None else None
+        if per_seq:
+            for r in per_seq:
+                t = _pick(r, "target_mean", "best_target_mean")
+                b = _pick(r, "background_mean", "best_background_mean")
+                if t is None or b is None:
                     continue
                 union.append({
-                    "seq_id": r.get("sequence_id") or r.get("seq_id") or f"{src}_{len(union)}",
-                    "sequence": r.get("sequence") or r.get("best_sequence") or "",
-                    "target_mean": float(r["target_mean"]),
-                    "background_mean": float(r["background_mean"]),
-                    "source": src,
-                    "objective": r.get("objective"),
+                    "seq_id": _pick(r, "sequence_id", "seq_id", "id") or f"seq_{len(union)}",
+                    "sequence": _pick(r, "sequence", "final_sequence") or "",
+                    "target_mean": float(t),
+                    "background_mean": float(b),
+                    "source": _pick(r, "source") or "unknown",
+                    "objective": _pick(r, "objective", "objective_mode"),
+                })
+            if union:
+                return union
+
+        if ml is None:
+            return union
+        for src, rows in (("endogenous", getattr(ml, "candidate_predictions", []) or []),
+                          ("ism", getattr(ml, "ism_designs", []) or [])):
+            for r in rows:
+                t = _pick(r, "target_mean", "best_target_mean")
+                b = _pick(r, "background_mean", "best_background_mean")
+                if t is None or b is None:
+                    continue
+                union.append({
+                    "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"{src}_{len(union)}",
+                    "sequence": _pick(r, "sequence", "final_sequence") or "",
+                    "target_mean": float(t),
+                    "background_mean": float(b),
+                    "source": _pick(r, "source") or src,
+                    "objective": _pick(r, "objective", "objective_mode"),
                 })
         return union
 
@@ -1589,7 +1705,7 @@ class AgenticCREAgent:
         pareto_front: List[Dict[str, Any]] = []
         ranked_candidates: List[Dict[str, Any]] = []
         final_picks: List[Dict[str, Any]] = []
-        union = self._build_candidate_union(ml)
+        union = self._build_candidate_union(ml, interp)
         if union:
             try:
                 from agenticcre.sdk.tools.pareto_tools import rank_pareto
