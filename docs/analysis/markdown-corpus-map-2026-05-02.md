@@ -199,7 +199,7 @@ Total markdown files indexed: **220** (excluding `.git`, `logs`, `.pytest_cache`
 - `docs/archive/migration_to_agent_sdk.md` — **Migration to Claude Agent SDK: Analysis & Plan**
 - `docs/archive/muscle_jobs_nov21.md` — **Muscle Enhancer Design Jobs - Submission Summary**
 - `docs/archive/organism_naming_clarification.md` — **Organism Naming Clarification - Updates Summary**
-- `docs/archive/pre-sdk-migration/AGENT_ARCHITECTURE.md` — **Agent Architecture: Workflow vs True Agent**
+- `docs/archive/pre-sdk-migration/agent_architecture_workflow_vs_true_agent.md` — **Agent Architecture: Workflow vs True Agent**
 - `docs/archive/pre-sdk-migration/ARCHITECTURE.md` — **AgenticCRE: Technical Details & Architecture**
 - `docs/archive/pre-sdk-migration/FRAMEWORK_COMPARISON.md` — **Agentic Framework Architecture Analysis**
 - `docs/archive/pre-sdk-migration/ORCHESTRATION_IMPLEMENTATION.md` — **Orchestration Agent Improvement - Implementation Summary**
