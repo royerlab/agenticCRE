@@ -169,6 +169,29 @@ def _matches_includes(name: str, includes) -> bool:
     return any(fnmatch(name, pat) for pat in includes)
 
 
+def _git_tracked_paths(source_root: Path) -> set:
+    """Return resolved absolute paths of git-tracked files under source_root.
+
+    Empty set if source_root is not a git work tree (or git fails) — in that
+    case nothing is treated as tracked.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(source_root), "ls-files", "-z"],
+            capture_output=True,
+            text=True,
+        )
+        if out.returncode != 0:
+            return set()
+        return {
+            (source_root / rel).resolve()
+            for rel in out.stdout.split("\0")
+            if rel
+        }
+    except Exception:
+        return set()
+
+
 def build_plan(source: str, theme: str, dest: str, includes):
     """Return an ordered list of plan entries.
 
@@ -181,10 +204,14 @@ def build_plan(source: str, theme: str, dest: str, includes):
     --includes restricts FIGUREs by basename; bundles are always kept.
 
     This function performs NO writes and does not create any directories.
+
+    Files already tracked by git in the source worktree are skipped — only
+    stranded / uncommitted artifacts are considered.
     """
     source_root = Path(source).resolve()
     dest_root = Path(dest).resolve()
     theme_root = source_root / "analysis" / theme
+    tracked = _git_tracked_paths(source_root)
 
     plan = []
     for dirpath, dirnames, filenames in os.walk(source_root):
@@ -207,6 +234,10 @@ def build_plan(source: str, theme: str, dest: str, includes):
 
             # scope: top segment must be allowed
             if not _in_scan_scope(rel_parts):
+                continue
+
+            # skip files already committed to git (not stranded artifacts)
+            if fpath.resolve() in tracked:
                 continue
 
             # skip our own output: anything under <source>/analysis/<theme>/

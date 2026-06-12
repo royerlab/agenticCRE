@@ -9,6 +9,7 @@ All tests use tmp dirs and --no-git-add so nothing touches a real git tree.
 import hashlib
 import importlib.util
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,25 @@ def _snapshot_tree(root: Path) -> dict:
         if p.is_file():
             out[str(p.relative_to(root))] = _sha256(p)
     return out
+
+
+def test_build_plan_skips_git_tracked_files(tmp_path):
+    """Files already committed to git are not stranded -> excluded from the plan."""
+    src = tmp_path / "src"
+    _write(src / "results" / "run" / "tracked.png", b"a")
+    _write(src / "results" / "run" / "stranded.png", b"b")
+    subprocess.run(["git", "init", "-q", str(src)], check=True)
+    subprocess.run(
+        ["git", "-C", str(src), "add", "results/run/tracked.png"], check=True
+    )
+    subprocess.run(
+        ["git", "-C", str(src), "-c", "user.email=t@e", "-c", "user.name=t",
+         "commit", "-qm", "init"],
+        check=True,
+    )
+    names = {Path(e["src"]).name for e in sync.build_plan(str(src), "t", str(src), None)}
+    assert "stranded.png" in names
+    assert "tracked.png" not in names
 
 
 # ---------------------------------------------------------------------------
