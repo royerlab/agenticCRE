@@ -194,7 +194,7 @@ def _git_tracked_paths(source_root: Path) -> set:
         return set()
 
 
-def build_plan(source: str, theme: str, dest: str, includes):
+def build_plan(source: str, theme: str, dest: str, includes, unders=None):
     """Return an ordered list of plan entries.
 
     Each entry is a dict: {"src": <abs source path>, "category": <CATEGORY>,
@@ -236,6 +236,13 @@ def build_plan(source: str, theme: str, dest: str, includes):
 
             # scope: top segment must be allowed
             if not _in_scan_scope(rel_parts):
+                continue
+
+            # optional: restrict to explicit source-relative path prefixes
+            # (used to carve one worktree's many areas into focused themes)
+            if unders is not None and not any(
+                rel.as_posix().startswith(u) for u in unders
+            ):
                 continue
 
             # skip files already committed to git (not stranded artifacts)
@@ -495,6 +502,12 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="glob restricting promoted FIGURES (by basename); repeatable",
     )
+    p.add_argument(
+        "--under",
+        action="append",
+        default=None,
+        help="restrict scan to these source-relative path prefixes; repeatable",
+    )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--plan", dest="mode", action="store_const", const="plan")
     mode.add_argument("--apply", dest="mode", action="store_const", const="apply")
@@ -510,7 +523,7 @@ def main(argv=None) -> int:
     theme = args.theme
     includes = args.include
 
-    plan = build_plan(source, theme, dest, includes)
+    plan = build_plan(source, theme, dest, includes, unders=args.under)
 
     if args.mode == "plan":
         _print_plan(plan, theme)

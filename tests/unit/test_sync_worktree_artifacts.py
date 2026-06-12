@@ -73,6 +73,17 @@ def test_build_plan_skips_git_tracked_files(tmp_path):
     assert "tracked.png" not in names
 
 
+def test_under_restricts_scan_to_path_prefixes(tmp_path):
+    """--under carves one worktree's many areas into focused themes."""
+    src = tmp_path / "wt"
+    _write(src / "results" / "areaA" / "x.png", b"A")
+    _write(src / "results" / "areaB" / "y.png", b"B")
+    plan = sync.build_plan(str(src), "t", str(src), None, unders=["results/areaA"])
+    names = {Path(e["src"]).name for e in plan}
+    assert "x.png" in names
+    assert "y.png" not in names
+
+
 # ---------------------------------------------------------------------------
 # classify_file — categories + precedence
 # ---------------------------------------------------------------------------
