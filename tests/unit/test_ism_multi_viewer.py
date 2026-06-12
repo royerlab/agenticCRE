@@ -301,7 +301,6 @@ def test_render_ism_viewers_multi_before_lock_all_compact():
             # Write fewer rows than LEAD_LOCK_ROUND
             _write_csv(paths[-1], n=LEAD_LOCK_ROUND - 1)
 
-            from agenticcre.cli.ism_viewer import ISMViewer
             viewer = ISMViewer(paths[-1], label=f"Seed {i}", compact=True)
             viewer.poll_once()
             ui._ism_viewers[f"Seed {i}"] = viewer
@@ -328,7 +327,6 @@ def test_render_ism_viewers_multi_locks_best_at_round_10():
             # Write >= LEAD_LOCK_ROUND rows so lock-in triggers
             _write_csv(paths[-1], n=LEAD_LOCK_ROUND + 2)
 
-            from agenticcre.cli.ism_viewer import ISMViewer
             viewer = ISMViewer(paths[-1], label=f"Seed {i}", compact=True)
             viewer.poll_once()
             # Inflate score of seed 1 to make it the best at round 10
@@ -360,7 +358,6 @@ def test_lead_stays_locked_after_other_seed_improves():
                 paths.append(f.name)
             _write_csv(paths[-1], n=LEAD_LOCK_ROUND + 2)
 
-            from agenticcre.cli.ism_viewer import ISMViewer
             viewer = ISMViewer(paths[-1], label=f"Seed {i}", compact=True)
             viewer.poll_once()
             if i == 0 and viewer.state.rounds:

@@ -658,7 +658,7 @@ class ZebrafishDecimaTools:
                 pred_clip_max = 10.0
             if not use_bent_min_gap:
                 # Define bending function if not already defined by bent_min_gap
-                def _bend(x):
+                def _bend(x):  # noqa: F811  (guarded; identical to the first def)
                     return x - bending_factor * (np.exp(-x) - 1)
             if verbose:
                 print(f"Using bent mean-gap objective:")
@@ -675,7 +675,7 @@ class ZebrafishDecimaTools:
             if pred_clip_max is None:
                 pred_clip_max = 10.0
             if not use_bent_min_gap and not use_bent_mean_gap:
-                def _bend(x):
+                def _bend(x):  # noqa: F811  (guarded; identical to the first def)
                     return x - bending_factor * (np.exp(-x) - 1)
             if verbose:
                 print(f"Using bent offtarget-gap objective (one-sided bending):")

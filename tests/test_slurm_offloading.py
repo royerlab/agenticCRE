@@ -134,6 +134,10 @@ class TestExecutionRouter:
             "decima_predict",
             "multi_init_optimize",
             "similarity_optimize",
+            "grelu_optimize",
+            "ledidi_edit",
+            "ledidi_optimize",
+            "ledidi_compare_to_ism",
         }
         assert SLURM_ELIGIBLE_TOOLS == expected_tools
 

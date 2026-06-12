@@ -6,6 +6,10 @@ from pathlib import Path
 
 import pytest
 
+# Biopython (Bio.Entrez/SeqIO) is an optional dependency (annotations/ncbi_rfe.py
+# imports it under try/except). Skip when unavailable, e.g. in CI's plain-pip env.
+pytest.importorskip("Bio")
+
 from agenticcre.annotations.gene_coords import GeneWindow
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "mammalian"

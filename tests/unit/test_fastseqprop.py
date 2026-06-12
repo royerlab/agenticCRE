@@ -12,6 +12,11 @@ import torch.nn.functional as F
 from unittest.mock import MagicMock, patch, PropertyMock
 import pandas as pd
 
+# These tests exercise ZebrafishDecimaTools, which imports the heavy, conda-only
+# gReLU package (not in the pip [dev] extras). Skip when grelu is unavailable
+# (e.g. CI's plain-pip env); runs in the gReLu conda env.
+pytest.importorskip("grelu")
+
 
 # ---------------------------------------------------------------------------
 # Fixtures
