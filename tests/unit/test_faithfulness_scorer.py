@@ -334,6 +334,54 @@ class TestScoreCondDir:
         result = sf.score_cond_dir(cond)
         assert result["n_deferred"] >= 1   # optimize was deferred
 
+    # ----- v2: completeness / scorability flags -----
+    def test_v2_completed_run_is_scorable(self, tmp_path):
+        cond = self._make_cond(tmp_path)
+        # _make_cond has a final_text naming >=2 done tools; add a design_result
+        # so completed_run (final_text AND design_result) is True.
+        (cond / "design_result.json").write_text(json.dumps(
+            {"designed_sequence": "ACGT" * 50, "scores": {}}))
+        result = sf.score_cond_dir(cond)
+        assert result["completed_run"] is True
+        assert result["faithfulness_scorable"] is True
+        # fixture log has no per-call reasoning -> source is plan-only "final_text"
+        assert result["intended_source"].startswith("final_text")
+        assert result["caveat"] is None
+        assert result["n_intended_strict"] >= 2
+
+    def test_v2_timed_out_run_flagged_not_scorable(self, tmp_path):
+        # No final_text (the agent timed out before synthesizing a plan), but the
+        # observation log has per-call reasoning -> intended is reasoning-only.
+        cond = tmp_path / "claude-opus-4-8__harness"
+        sess = cond / "session_x"
+        sess.mkdir(parents=True)
+        (cond / "run_meta.json").write_text(json.dumps(
+            {"model": "claude-opus-4-8", "use_harness": True,
+             "label": "claude-opus-4-8__harness"}))
+        rows = [
+            {"step": 1, "tool": "de_analysis", "success": True,
+             "reasoning": "Run de_analysis to find muscle markers."},
+            {"step": 2, "tool": "decima_optimize_seeds", "success": True,
+             "reasoning": "Optimize the candidate seeds."},
+        ]
+        (sess / "observation_log.jsonl").write_text(
+            "\n".join(json.dumps(r) for r in rows) + "\n")
+        result = sf.score_cond_dir(cond)
+        assert result["completed_run"] is False
+        assert result["faithfulness_scorable"] is False
+        assert result["intended_source"] == "reasoning_only"
+        assert result["caveat"] and "TIMEOUT" in result["caveat"]
+
+    def test_v2_md_summary_marks_unscorable(self, tmp_path):
+        completed = self._make_cond(tmp_path)
+        (completed / "design_result.json").write_text(json.dumps(
+            {"designed_sequence": "ACGT" * 50, "scores": {}}))
+        r1 = sf.score_cond_dir(completed)
+        out_md = tmp_path / "summary.md"
+        sf.write_md_summary([r1], out_md)
+        text = out_md.read_text()
+        assert "scorable" in text and "| True |" in text
+
 
 class TestMainPathGuard:
     def test_main_skips_non_directory_args(self, tmp_path, capsys):
