@@ -97,8 +97,8 @@ class TestReasoningHooksIntegration:
             {"tool_name": "mcp__optimization__decima_optimize"},
             "call-1", {},
         )
-        await hooks.post_tool_use(
-            {"tool_name": "mcp__optimization__decima_optimize", "is_error": True, "tool_result": "GPU OOM"},
+        await hooks.post_tool_use_failure(
+            {"tool_name": "mcp__optimization__decima_optimize", "error": "GPU OOM"},
             "call-1", {},
         )
 
@@ -111,7 +111,7 @@ class TestReasoningHooksIntegration:
         """Test subagent delegation tracking."""
         hooks = ReasoningCaptureHooks(session_id="integration-3", goal="Test delegation")
 
-        await hooks.on_subagent_start({"description": "design-specialist"}, "agent-1", {})
+        await hooks.on_subagent_start({"agent_type": "biologist-agent", "agent_id": "agent-1"}, "agent-1", {})
         await hooks.pre_tool_use(
             {"tool_name": "mcp__optimization__decima_optimize"},
             "call-1", {},
@@ -125,7 +125,7 @@ class TestReasoningHooksIntegration:
         trace = hooks.get_trace()
         assert len(trace.metadata.get("delegations", [])) == 1
         delegation = trace.metadata["delegations"][0]
-        assert delegation["agent"] == "design-specialist"
+        assert delegation["agent_type"] == "biologist-agent"
         assert "completed_at" in delegation
 
 

@@ -6,6 +6,11 @@ import io
 
 import pytest
 
+# Biopython (Bio.Entrez) is an optional dependency (annotations/gene_coords.py
+# imports it under try/except). Skip when it is unavailable, e.g. in CI's
+# plain-pip environment.
+pytest.importorskip("Bio")
+
 
 def test_resolve_gene_window_parses_ncbi_gene_summary(monkeypatch: pytest.MonkeyPatch) -> None:
     from agenticcre.annotations import gene_coords

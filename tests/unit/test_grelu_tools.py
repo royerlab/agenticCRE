@@ -16,6 +16,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+# gReLU is a heavy, conda-only dependency (not in the pip [dev] extras). Skip
+# this module when it is unavailable — e.g. in CI's plain-pip environment. It
+# still runs in the gReLu conda env where grelu is installed.
+pytest.importorskip("grelu")
+
 
 # ---------------------------------------------------------------------------
 # Fixtures

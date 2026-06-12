@@ -33,7 +33,6 @@ from agenticcre.mcp import optimization_server as opt
 
 @pytest.mark.asyncio
 async def test_decima_optimize_seeds_fans_out_per_seed_objective():
-    import json
     captured = []
 
     async def fake_exec(tool_name, args):
