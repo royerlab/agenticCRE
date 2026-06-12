@@ -38,6 +38,7 @@ from claude_agent_sdk import tool, create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
+from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
 
 
 # Lazy imports for CPU-only tools that run in-process
@@ -335,6 +336,16 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     """
     target_celltype = args["target_celltype"]
     seeds = args["seeds"]
+
+    # Benchmark guardrail: cap the number of seeds (total ISM cost scales with
+    # #seeds via GPU contention; in full_exec3 6 uncapped seeds timed out the
+    # harness arm). AGENTICCRE_MAX_OPT_INITS empty/unset => no cap (production
+    # default). Keep the first N (agent-ordered: warmstart picks come first).
+    _kept = clamp_opt_inits(len(seeds))
+    if _kept < len(seeds):
+        print(f"[AGENTICCRE_MAX_OPT_INITS] decima_optimize_seeds capping "
+              f"{len(seeds)} -> {_kept} seeds")
+        seeds = seeds[:_kept]
 
     base_args: Dict[str, Any] = {
         "target_celltype": target_celltype,

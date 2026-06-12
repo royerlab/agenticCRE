@@ -45,3 +45,14 @@ def test_multi_init_wires_the_inits_clamp():
     src = (base / "multi_init_tools.py").read_text()
     assert "clamp_opt_inits(len(start_sequences))" in src
     assert "start_sequences = start_sequences[:_kept]" in src
+
+def test_decima_optimize_seeds_wires_the_inits_clamp():
+    # guard: decima_optimize_seeds (the tool the harness ai-ml-scientist actually
+    # uses for multi-seed full design — NOT multi_init_optimize) must also cap its
+    # seed count. In full_exec3 it ran 6 uncapped seeds -> 6-way GPU contention
+    # -> ~15.7 min/round -> harness arm timed out before synthesis.
+    base = Path(__file__).resolve().parents[2] / "src/agenticcre/mcp"
+    src = (base / "optimization_server.py").read_text()
+    assert "clamp_opt_inits" in src, "import missing"
+    assert "clamp_opt_inits(len(seeds))" in src
+    assert "seeds = seeds[:_kept]" in src
