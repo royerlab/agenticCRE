@@ -267,3 +267,16 @@ Output that **does** belong in the worktree (don't ask):
 - Branch-scoped scratch that is intentionally isolated
 
 When unsure, ask. Cost of asking is one extra prompt; cost of silently leaving a paper-ready document in the wrong worktree is finding it months later.
+
+### Artifact promotion rule (worktree → main at PR time)
+
+When wrapping up a feature worktree / opening a PR, run the finish-worktree skill (`scripts/sync_worktree_artifacts.py`) to promote durable knowledge onto the **feature branch** so the PR carries it into `main`:
+- **Analysis docs** — theme README local in `analysis/<theme>/README.md`; cross-cutting lessons → `docs/`.
+- **Curated headline figures** → `analysis/<theme>/figures/`.
+- **Small design bundles** (`final_sequences.fasta`, `master_report.*`, `ranked_candidates.csv`) → `analysis/<theme>/sequences/`.
+
+Heavy regenerable data (npz / h5ad / large CSV / SLURM logs) stays gitignored in the worktree under `analysis/<theme>/outputs/` (rule: `analysis/*/outputs/`) and is recorded in the theme README with a regen command.
+
+Promotion **copies** (never moves) artifacts; worktrees are **never** deleted.
+
+Spec: `docs/superpowers/specs/2026-06-11-worktree-artifact-promotion-design.md`.
