@@ -4,6 +4,10 @@ For each figure PDF referenced from the LaTeX manuscript, this file records the 
 script, dataset, key parameters, and the producing commit. Update this whenever a
 figure PDF in `agenticCRE-manuscript/figures/` is regenerated or replaced.
 
+> **Scope.** This file covers only the *final assembled manuscript composites* (the `Fig_*` PDFs).
+> For the broad catalog of *source analysis plots* (where each raw figure lives, committed under
+> `analysis/<theme>/`), see [`docs/manuscript-figure-index.md`](../manuscript-figure-index.md).
+
 **Format.** One section per figure. Keep entries dated. If a figure is later replaced,
 keep the old entry and add a new dated entry below it (do not delete history).
 
