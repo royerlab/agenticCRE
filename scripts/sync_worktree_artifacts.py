@@ -249,12 +249,24 @@ def build_plan(source: str, theme: str, dest: str, includes):
 
             category = classify_file(str(fpath))
 
+            # provenance = intermediate dirs below the top scan segment (excludes
+            # the top segment and the filename). Preserved under figures/ |
+            # sequences/ so aggregating many analysis areas into one theme does
+            # not collide on shared basenames (e.g. two areas' 01_trajectory.png).
+            prov = rel_parts[1:-1]
+
             if category == "FIGURE":
                 if not _matches_includes(fname, includes):
                     continue
-                dest_path = str(dest_root / "analysis" / theme / "figures" / fname)
+                sub = prov[:-1] if (prov and prov[-1] == "figures") else prov
+                dest_path = str(
+                    dest_root.joinpath("analysis", theme, "figures", *sub, fname)
+                )
             elif category == "BUNDLE":
-                dest_path = str(dest_root / "analysis" / theme / "sequences" / fname)
+                sub = prov[:-1] if (prov and prov[-1] == "sequences") else prov
+                dest_path = str(
+                    dest_root.joinpath("analysis", theme, "sequences", *sub, fname)
+                )
             elif category == "HEAVY":
                 dest_path = ""  # not copied; recorded in manifest/README
             elif category == "DOC":

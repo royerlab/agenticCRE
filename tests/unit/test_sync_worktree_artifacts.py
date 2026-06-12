@@ -262,6 +262,25 @@ def test_apply_copies_figures_and_bundles_and_writes_readme(tmp_path):
     assert "seqs.fasta" in readme
 
 
+def test_apply_preserves_subpath_no_basename_collision(tmp_path):
+    """Same basename in two source areas must not collide -> sub-path preserved."""
+    src = tmp_path / "wt"
+    dest = tmp_path / "destwt"
+    dest.mkdir()
+    _write(src / "results" / "areaA" / "figures" / "01_x.png", b"A")
+    _write(src / "results" / "areaB" / "figures" / "01_x.png", b"B")
+    assert sync.main(
+        ["--source", str(src), "--dest", str(dest), "--theme", "t",
+         "--apply", "--no-git-add"]
+    ) == 0
+    a = dest / "analysis" / "t" / "figures" / "areaA" / "01_x.png"
+    b = dest / "analysis" / "t" / "figures" / "areaB" / "01_x.png"
+    assert a.exists() and a.read_bytes() == b"A"
+    assert b.exists() and b.read_bytes() == b"B"
+    # trailing 'figures' provenance segment is stripped (no figures/areaA/figures/)
+    assert not (dest / "analysis" / "t" / "figures" / "areaA" / "figures").exists()
+
+
 def test_apply_idempotent_no_dup_readme_rows_no_exception(tmp_path):
     src = tmp_path / "wt"
     dest = tmp_path / "destwt"
