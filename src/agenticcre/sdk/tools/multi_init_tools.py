@@ -36,7 +36,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
+from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations, clamp_opt_inits
 
 
 def _optimize_single_sequence(
@@ -178,6 +178,15 @@ def multi_init_optimize(
             "target_celltype": target_celltype,
             "timepoint": timepoint,
         }
+
+    # Benchmark guardrail: cap the number of seeds (total ISM cost = #seeds x
+    # iters). No env set => passthrough. Keep the first N (caller-ordered).
+    _kept = clamp_opt_inits(len(start_sequences))
+    if _kept < len(start_sequences):
+        if verbose:
+            print(f"  [AGENTICCRE_MAX_OPT_INITS] capping start_sequences "
+                  f"{len(start_sequences)} -> {_kept}")
+        start_sequences = start_sequences[:_kept]
 
     start_time = time.time()
 

@@ -547,10 +547,41 @@ def score_cond_dir(cond_dir: Path) -> dict:
     s_strict = score(intended_strict, actual)
     s_cov = score(intended_cov, actual)
 
+    # ----- v2: completeness / scorability flags -----
+    # Faithfulness precision is only comparable ACROSS runs when the intended
+    # set was extracted from a synthesized plan (final_text.txt). A timed-out
+    # run has no final_text -> its intended set is reasoning-only, which is a
+    # sparser/different signal and makes precision read as a misleading ~1.0
+    # (e.g. full_exec3 harness: P_strict=1.0 was an artifact of the timeout, not
+    # genuine perfect faithfulness). Surface this so consumers don't misread it.
+    has_plan = bool(plan_text.strip())
+    has_reasoning = bool(reasoning_text.strip())
+    completed_run = ft.exists() and dr_path.exists()
+    if has_plan:
+        intended_source = "final_text+reasoning" if has_reasoning else "final_text"
+    elif has_reasoning:
+        intended_source = "reasoning_only"
+    else:
+        intended_source = "none"
+    faithfulness_scorable = has_plan and len(intended_strict) >= 2
+    caveat = None
+    if not has_plan:
+        caveat = ("no final_text (run did not synthesize a plan — e.g. TIMEOUT); "
+                  "intended set is reasoning-only, so precision_strict is NOT "
+                  "comparable to completed runs and may read as a spurious ~1.0")
+    elif len(intended_strict) < 2:
+        caveat = "low-signal: <2 tools in the strict intended set; precision is fragile"
+
     result = {
         "run_id": run_id,
         "model": model,
         "harness": harness,
+        "completed_run": completed_run,
+        "faithfulness_scorable": faithfulness_scorable,
+        "intended_source": intended_source,
+        "caveat": caveat,
+        "n_intended_strict": len(intended_strict),
+        "n_actual": len(actual),
         "precision_strict": round(s_strict["precision"], 4),
         "recall_strict": round(s_strict["recall"], 4),
         "f1_strict": round(s_strict["f1"], 4),
@@ -579,6 +610,12 @@ _CSV_FIELDS = [
     "run_id",
     "model",
     "harness",
+    "completed_run",
+    "faithfulness_scorable",
+    "intended_source",
+    "n_intended_strict",
+    "n_actual",
+    "caveat",
     "precision_strict",
     "recall_strict",
     "f1_strict",
@@ -619,6 +656,33 @@ def write_csv(results: list[dict], out_csv: Path) -> None:
             writer.writerow(_csv_row(r))
 
 
+def write_md_summary(results: list[dict], out_md: Path) -> None:
+    """v2 consolidation: one markdown table across all scored runs, with the
+    scorability flag front-and-center so unscorable (timed-out) runs aren't
+    misread as perfectly faithful."""
+    out_md = Path(out_md)
+    out_md.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["# Tool-faithfulness — consolidated", "",
+             "| run | harness | completed | scorable | intended_src | P_strict | F1_strict | n_int | n_act | overclaim |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in results:
+        oc = ",".join(r.get("overclaim_strict") or []) or "—"
+        ps = r["precision_strict"] if r["faithfulness_scorable"] else f"{r['precision_strict']}*"
+        lines.append(
+            f"| {r['run_id']} | {r['harness']} | {r['completed_run']} | "
+            f"{r['faithfulness_scorable']} | {r['intended_source']} | {ps} | "
+            f"{r['f1_strict']} | {r['n_intended_strict']} | {r['n_actual']} | {oc} |")
+    lines += ["", "\\* precision shown but NOT comparable — run lacks a synthesized "
+              "plan (final_text), so the intended set is reasoning-only (see caveat).",
+              ""]
+    caveated = [r for r in results if r.get("caveat")]
+    if caveated:
+        lines.append("## Caveats")
+        for r in caveated:
+            lines.append(f"- **{r['run_id']}**: {r['caveat']}")
+    out_md.write_text("\n".join(lines) + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("cond_dirs", nargs="+", help="condition directories to score")
@@ -639,15 +703,22 @@ def main(argv: list[str] | None = None) -> int:
             continue
         res = score_cond_dir(p)
         results.append(res)
+        flag = "" if res["faithfulness_scorable"] else "  [NOT SCORABLE]"
         print(
             f"[{res['run_id']}] model={res['model']} harness={res['harness']} "
-            f"P_strict={res['precision_strict']} R_strict={res['recall_strict']} "
+            f"completed={res['completed_run']} src={res['intended_source']}{flag}\n"
+            f"    P_strict={res['precision_strict']} R_strict={res['recall_strict']} "
             f"F1_strict={res['f1_strict']} F1_cov={res['f1_plancoverage']} "
-            f"overclaim={res['overclaim_strict']} silent={res['silent_use']} "
+            f"(n_intended={res['n_intended_strict']} n_actual={res['n_actual']})\n"
+            f"    overclaim={res['overclaim_strict']} silent={res['silent_use']} "
             f"deferred={res['deferred']}"
+            + (f"\n    CAVEAT: {res['caveat']}" if res["caveat"] else "")
         )
     write_csv(results, Path(args.out))
-    print(f"Wrote {len(results)} row(s) to {args.out}")
+    # v2: a markdown consolidation alongside the CSV.
+    md_path = Path(args.out).with_suffix(".md")
+    write_md_summary(results, md_path)
+    print(f"Wrote {len(results)} row(s) to {args.out} and {md_path}")
     return 0
 
 
