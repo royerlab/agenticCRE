@@ -25,10 +25,10 @@ Precedence, highest to lowest:
     SCRATCH > BUNDLE > HEAVY > FIGURE > DOC > OTHER
 
   SCRATCH : basename endswith .lock or .pyc, OR '__pycache__' in path parts,
-            OR ext == .tmp
+            OR ext in {.tmp, .out, .err, .log}  (SLURM/run logs are scratch)
   BUNDLE  : basename in {master_report.json, master_report.md,
             ranked_candidates.csv, manifest.csv, metrics.csv} OR ext == .fasta
-  HEAVY   : ext in {.npz,.h5ad,.mp4,.cast,.out,.err,.log}
+  HEAVY   : ext in {.npz,.h5ad,.mp4,.cast}  (genuine regenerable data)
             OR (ext == .csv AND size >= 5*1024*1024)
   FIGURE  : ext in {.png,.pdf,.svg}
   DOC     : ext == .md
@@ -95,7 +95,9 @@ BUNDLE_BASENAMES = {
     "manifest.csv",
     "metrics.csv",
 }
-HEAVY_EXTS = {".npz", ".h5ad", ".mp4", ".cast", ".out", ".err", ".log"}
+HEAVY_EXTS = {".npz", ".h5ad", ".mp4", ".cast"}
+# SLURM / run logs carry no regenerate-value as a manifest pointer -> scratch.
+SCRATCH_EXTS = {".tmp", ".out", ".err", ".log"}
 FIGURE_EXTS = {".png", ".pdf", ".svg"}
 
 REGEN_PLACEHOLDER = "# regenerate: TODO"
@@ -122,7 +124,7 @@ def classify_file(path: str) -> str:
         return "SCRATCH"
     if "__pycache__" in parts:
         return "SCRATCH"
-    if ext == ".tmp":
+    if ext in SCRATCH_EXTS:
         return "SCRATCH"
 
     # --- BUNDLE ---

@@ -109,9 +109,16 @@ def test_classify_bundle_fasta(tmp_path):
 
 
 def test_classify_heavy_extensions(tmp_path):
-    for ext in (".npz", ".h5ad", ".mp4", ".cast", ".out", ".err", ".log"):
+    for ext in (".npz", ".h5ad", ".mp4", ".cast"):
         f = _write(tmp_path / "results" / ("h" + ext))
         assert sync.classify_file(str(f)) == "HEAVY", ext
+
+
+def test_classify_slurm_logs_are_scratch(tmp_path):
+    # SLURM/run logs carry no regenerate-value as a manifest pointer -> SCRATCH
+    for ext in (".out", ".err", ".log"):
+        f = _write(tmp_path / "results" / ("slurm-1" + ext))
+        assert sync.classify_file(str(f)) == "SCRATCH", ext
 
 
 def test_classify_heavy_large_csv(tmp_path):
@@ -286,7 +293,7 @@ def test_apply_idempotent_no_dup_readme_rows_no_exception(tmp_path):
     dest = tmp_path / "destwt"
     dest.mkdir()
     _write(src / "results" / "fig.png", b"PNGDATA")
-    _write(src / "results" / "run.log", b"logbytes")  # heavy
+    _write(src / "results" / "run.npz", b"npzbytes")  # heavy
 
     args = [
         "--source", str(src),
