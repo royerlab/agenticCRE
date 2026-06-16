@@ -3,8 +3,9 @@
 Head-to-head of **six** sequence-optimization methods on **one matched problem** — only the
 optimizer varies. Answers "which optimizer is best for CRE design?" with an apples-to-apples figure.
 
-**Figure:** `figures/unified_optimizer_mhb.{png,pdf}` — (A) final log_gap bars, (B) convergence vs
-native step, (C) final target-vs-background scatter.
+**Figure:** `figures/unified_optimizer_mhb.{png,pdf}` (2×2) — (A) final log_gap bars, (B) convergence
+vs native step, (C) convergence vs **wall-clock** (comparable cost axis), (D) final
+target-vs-background scatter.
 
 ## Result (final hard-sequence log_gap, ε=0.1)
 
@@ -23,10 +24,11 @@ native step, (C) final target-vs-background scatter.
 objective on this rugged, low-baseline landscape — consistent with the prior AdaLead-fails and
 weak-Ledidi findings.
 
-> **⚠ Read panel B with the wall-clock column.** The convergence x-axis is each method's *native step*
-> (ISM round ≠ SA iter ≠ AdaLead generation ≠ gradient step) — **not comparable across methods**, and
-> it visually makes ISM look fast (100 rounds) when it is in fact the **slowest in wall-clock (~5 h)**.
-> The rigorous comparison is panel A (final score) + this table (final score **and** wall-clock).
+> **⚠ Panel B vs Panel C.** Panel B's x-axis is each method's *native step* (ISM round ≠ SA iter ≠
+> AdaLead generation ≠ gradient step) — **not comparable**, and it makes ISM look fast (100 rounds)
+> when it is the **slowest in wall-clock (~5 h)**. **Panel C plots the same convergence vs wall-clock
+> time** (log scale) — the comparable cost axis: in the 10²–10³ s window FastSeqProp-STE dominates,
+> and ISM only overtakes after hours. The rigorous comparisons are panels A + C and the table.
 
 ## Matched configuration (held constant; only the optimizer varies)
 
