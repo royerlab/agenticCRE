@@ -13,6 +13,9 @@
 > `analysis/<theme>/figures/` (paths below are repo-relative). A few sets were deliberately **not**
 > promoted (broken runs, bulky exploratory sweeps, structured-output sessions, composites) — those
 > are marked **⚠ worktree-only** with their home worktree.
+>
+> **Layout:** at most one subfolder under `figures/` (the analysis area); any deeper nesting is
+> flattened into the filename with `__` (e.g. `benchmark/ism_adalead_mhb__fig2_ism_vs_adalead.png`).
 
 ## TL;DR — where the good stuff lives (committed paths)
 
@@ -22,7 +25,7 @@
 | **MHB — objective × seed sweep** | `analysis/seed-exploration/figures/pareto-sweep-midbrain_hindbrain_boundary/` | `seed-exploration` |
 | **Adaxial / muscle (seeds)** | `analysis/seed-exploration/figures/seed-exploration-log-gap-adaxial_cell/` | `seed-exploration` |
 | **Objective functions** | `analysis/seed-exploration/figures/sequence-length-mhb-{log,simple}-gap/` | `seed-exploration` |
-| **Optimizer comparison (ISM/AdaLead/SA)** | `analysis/autodesign-mhb/figures/benchmark/ism_adalead_mhb/` | `auto-design` |
+| **Optimizer comparison (ISM/AdaLead/SA)** | `analysis/autodesign-mhb/figures/benchmark/` (files `ism_adalead_mhb__*`) | `auto-design` |
 | **FastSeqProp** | `analysis/fastseqprop-optimization/figures/` | `agenticCRE` (main) |
 | **Ledidi** | `analysis/ledidi-vs-ism/figures/` | `agenticCRE` (main) |
 | **MHB Pareto landscape (MHB+adaxial)** | `analysis/mhb-pareto-landscape/figures/pareto-{landscape,analysis}/` | `agenticCRE` (main) |
@@ -97,7 +100,7 @@
 ## E. Optimization-method comparison (ISM / FastSeqProp / Ledidi / AdaLead / SA)
 
 ### E1. ISM vs AdaLead vs SA benchmark — the method-comparison set
-`analysis/autodesign-mhb/figures/benchmark/ism_adalead_mhb/` (origin: `auto-design`; 2026-04-08)
+`analysis/autodesign-mhb/figures/benchmark/` (files prefixed `ism_adalead_mhb__`; origin: `auto-design`; 2026-04-08)
 - `fig2_ism_vs_adalead.png`, `fig6_pareto_scatter.png`, `fig1_score_diversity.png` (diversity collapse 8→1 by gen 30), `fig3/fig4_*_mutation_map.png`, `fig5_hamming_distances.png`; 80-seed AdaLead `adalead_pareto80/pareto_scatter_adalead.{png,pdf}`.
 - **Finding: crossover never beats ISM** — single-objective elitist selection kills off-objective diversity. (Per-method trajectory CSVs `benchmark/seed42_mhb/` are ⚠ worktree-only.)
 
