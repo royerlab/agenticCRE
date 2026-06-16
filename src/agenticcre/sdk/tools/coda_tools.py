@@ -86,10 +86,7 @@ def get_coda_tools_instance(
 
         # Get artifact path from env var if not provided
         if artifact_path is None:
-            artifact_path = os.environ.get(
-                "CODA_ARTIFACT_PATH",
-                "/hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz"
-            )
+            artifact_path = os.environ.get("CODA_ARTIFACT_PATH", "")
 
         _tools_instance = CODATools(
             artifact_path=artifact_path,

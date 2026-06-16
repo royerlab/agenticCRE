@@ -22,19 +22,35 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from agenticcre.data import paths
 
+
+_MULTIOME_DIR = paths.resolve("zebrahub_multiome_dir")
 _MARKER_UTIL_DIR = (
-    "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/"
-    "zebrahub-multiome-analysis/scripts/utils"
+    os.path.join(_MULTIOME_DIR, "zebrahub-multiome-analysis", "scripts", "utils")
+    if _MULTIOME_DIR
+    else None
 )
 _DEFAULT_CACHE = (
-    "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/"
-    "zebrahub-multiome-analysis/notebooks/EDA_peak_parts_list/outputs/V3/"
-    "peak_metadata_cache.parquet"
+    os.path.join(
+        _MULTIOME_DIR,
+        "zebrahub-multiome-analysis",
+        "notebooks",
+        "EDA_peak_parts_list",
+        "outputs",
+        "V3",
+        "peak_metadata_cache.parquet",
+    )
+    if _MULTIOME_DIR
+    else None
 )
+_REFERENCE_ROOT = paths.resolve("reference_root")
 _DEFAULT_GTF = (
-    "/hpc/reference/sequencing_alignment/alignment_references/"
-    "zebrafish_genome_GRCz11/genes/genes.gtf.gz"
+    os.path.join(
+        _REFERENCE_ROOT, "zebrafish_genome_GRCz11", "genes", "genes.gtf.gz"
+    )
+    if _REFERENCE_ROOT
+    else None
 )
 
 
@@ -42,7 +58,7 @@ _TSS_CACHE: Dict[str, Tuple[str, int, str]] = {}
 
 
 def _load_marker_utility():
-    if _MARKER_UTIL_DIR not in sys.path:
+    if _MARKER_UTIL_DIR and _MARKER_UTIL_DIR not in sys.path:
         sys.path.insert(0, _MARKER_UTIL_DIR)
     from marker_gene_peaks import peaks_for_genes  # type: ignore
 
@@ -57,6 +73,8 @@ def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, 
     """
     if gene in _TSS_CACHE:
         return _TSS_CACHE[gene]
+    if not gtf_path:
+        return None
 
     needle = f'gene_name "{gene}"'
     try:

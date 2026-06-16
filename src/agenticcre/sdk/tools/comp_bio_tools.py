@@ -60,6 +60,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from agenticcre.data import paths
+
 
 # ---------------------------------------------------------------------------
 # Caveat strings (single source of truth — referenced from tool schema +
@@ -113,22 +115,18 @@ PWM_ENV_VARS: Dict[str, str] = {
     "vierstra_v2": "AGENTICCRE_VIERSTRA_V2_PWM_DIR",
 }
 
-#: Lab-local fallback directories. Env vars still take precedence; these only
-#: prevent zebrafish CisBP from degrading to JASPAR/basic mode on the CZ Biohub
-#: HPC where CellOracle data is installed in a stable shared path.
+#: Fallback directories resolved via env / configs/paths.yaml. Env vars still
+#: take precedence; this only prevents zebrafish CisBP from degrading to
+#: JASPAR/basic mode when a CellOracle motif_data directory is configured.
 DEFAULT_PWM_DIRS: Dict[str, Tuple[str, ...]] = {
-    "cisbp": (
-        "/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data",
-    ),
+    "cisbp": (lambda _d: (_d,) if _d else ())(paths.resolve("cisbp_pwm_dir")),
 }
 
 #: Public install URLs for each database (cited in the missing-data error).
 DB_INSTALL_URLS: Dict[str, str] = {
     "cisbp": (
         "CellOracle ships CisBP_ver2_<species>.pfm + .motif2factors.txt; "
-        "see https://morris-lab.github.io/CellOracle.documentation/. "
-        "Lab path on this HPC: "
-        "/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data/"
+        "see https://morris-lab.github.io/CellOracle.documentation/."
     ),
     "hocomoco_v12": (
         "https://hocomoco12.autosome.org/downloads/HOCOMOCOv12_H_full_meme.txt"

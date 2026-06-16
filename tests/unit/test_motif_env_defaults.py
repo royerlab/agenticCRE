@@ -7,16 +7,14 @@ from pathlib import Path
 import pytest
 
 
-def test_cisbp_lab_default_resolves_when_present(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cisbp_resolves_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """CisBP PWM dir is resolved from AGENTICCRE_CISBP_PWM_DIR (no baked-in default)."""
     import agenticcre.sdk.tools.comp_bio_tools as cb
 
-    monkeypatch.delenv("AGENTICCRE_CISBP_PWM_DIR", raising=False)
-    default = Path("/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data")
-    if not default.is_dir():
-        pytest.skip("lab-local CisBP motif directory not present")
+    monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", str(tmp_path))
 
     resolved = cb._resolve_pwm_dir("cisbp")
-    assert resolved == default
+    assert str(resolved) == str(tmp_path)
 
 
 def test_agent_options_forward_motif_and_reference_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -24,15 +22,14 @@ def test_agent_options_forward_motif_and_reference_env(monkeypatch: pytest.Monke
 
     monkeypatch.setenv("AGENTICCRE_MOUSE_FASTA", "/tmp/mouse.fa")
     monkeypatch.setenv("AGENTICCRE_HOCOMOCO_V12_PWM_DIR", "/tmp/hocomoco")
+    monkeypatch.setenv("AGENTICCRE_CISBP_PWM_DIR", "/tmp/cisbp")
     agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
 
     opts = agent._build_options("test env propagation")
 
     assert opts.env["AGENTICCRE_MOUSE_FASTA"] == "/tmp/mouse.fa"
     assert opts.env["AGENTICCRE_HOCOMOCO_V12_PWM_DIR"] == "/tmp/hocomoco"
-    default_cisbp = Path("/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data")
-    if default_cisbp.is_dir():
-        assert opts.env["AGENTICCRE_CISBP_PWM_DIR"] == str(default_cisbp)
+    assert opts.env["AGENTICCRE_CISBP_PWM_DIR"] == "/tmp/cisbp"
 
 
 def test_agent_options_forward_slurm_gpu_steering_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

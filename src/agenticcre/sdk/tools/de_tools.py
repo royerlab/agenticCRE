@@ -28,11 +28,13 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from agenticcre.data import paths
+
 
 # Default atlas paths (can be overridden via environment variables)
 DEFAULT_ATLAS_PATHS = {
-    "zebrahub": "/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/data/zebrahub_master.h5ad",
-    "zebrahub_rna": "/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/data/zebrahub_master.h5ad",
+    "zebrahub": paths.resolve("zebrahub_master"),
+    "zebrahub_rna": paths.resolve("zebrahub_master"),
 }
 
 

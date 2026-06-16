@@ -30,13 +30,15 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from agenticcre.data import paths
 
-# Default paths for ATAC data
+
+# Default paths for ATAC data (resolved via env / configs/paths.yaml; may be None)
 DEFAULT_ATAC_PATHS = {
     "zebrahub": {
-        "peaks_bed": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/atac_peaks.bed",
-        "bam_dir": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/atac_bams/",
-        "anndata": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_atac.h5ad",
+        "peaks_bed": paths.resolve("atac_peaks_bed"),
+        "bam_dir": paths.resolve("atac_bam_dir"),
+        "anndata": paths.resolve("zebrahub_atac"),
     }
 }
 
@@ -69,12 +71,25 @@ def atac_check_availability(
 
     atac_paths = DEFAULT_ATAC_PATHS[atlas_id]
 
+    # If no ATAC paths are configured (env / configs/paths.yaml unset), the
+    # resolved values are None — degrade gracefully instead of Path(None).
+    if not any(atac_paths.values()):
+        return {
+            "available": False,
+            "atlas_id": atlas_id,
+            "reason": (
+                "ATAC data not configured; set AGENTICCRE_ATAC_* / "
+                "configs/paths.yaml (see docs/reference/DATA.md)"
+            ),
+            "paths": {dt: {"path": p, "exists": False} for dt, p in atac_paths.items()},
+        }
+
     # Check which files exist
     available_paths = {}
     any_available = False
 
     for data_type, path in atac_paths.items():
-        exists = Path(path).exists()
+        exists = bool(path) and Path(path).exists()
         available_paths[data_type] = {
             "path": path,
             "exists": exists,
@@ -219,7 +234,7 @@ def _load_and_query_atac_peaks(
     atac_paths = DEFAULT_ATAC_PATHS.get(atlas_id, {})
     peaks_path = atac_paths.get("peaks_bed", "")
 
-    if not Path(peaks_path).exists():
+    if not peaks_path or not Path(peaks_path).exists():
         # Return simulated peaks for demonstration
         # In production, this would raise FileNotFoundError
         return _simulate_atac_peaks(tss_coords, window, min_accessibility)

@@ -163,6 +163,7 @@ api_keys.txt
 configs/llm.yaml
 configs/llm.local.yaml
 configs/*.local.yaml
+configs/paths.yaml
 
 # Spyder project settings
 .spyderproject

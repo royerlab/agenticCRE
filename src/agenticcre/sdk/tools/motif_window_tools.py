@@ -14,17 +14,28 @@ interpretation (role-boundary rule in the biologist SKILL).
 
 from __future__ import annotations
 
+import os
 import re
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from agenticcre.data import paths
 
-_CISBP_DANIO_PATH = (
-    "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/data/"
-    "annotated_data/objects_v2/info_cisBP_v2_danio_rerio_motif_factors_consensus.csv"
-)
+
+def _cisbp_danio_path() -> Optional[str]:
+    """cisBP_v2_danio_rerio consensus CSV under the zebrahub multiome dir."""
+    base = paths.resolve("zebrahub_multiome_dir")
+    if not base:
+        return None
+    return os.path.join(
+        base,
+        "data",
+        "annotated_data",
+        "objects_v2",
+        "info_cisBP_v2_danio_rerio_motif_factors_consensus.csv",
+    )
 
 
 _IUPAC_TO_REGEX = {
@@ -72,7 +83,7 @@ def _load_cisbp_zebrafish() -> List[Dict[str, Any]]:
 
     Motifs whose consensus contains unknown characters are skipped.
     """
-    df = pd.read_csv(_CISBP_DANIO_PATH)
+    df = pd.read_csv(_cisbp_danio_path())
     out: List[Dict[str, Any]] = []
     for _, row in df.iterrows():
         cons = str(row["consensus"])

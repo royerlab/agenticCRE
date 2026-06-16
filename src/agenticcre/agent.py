@@ -44,6 +44,7 @@ from claude_agent_sdk import (
     query,
 )
 
+from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
     get_baseline_prompt_for_sdk,
@@ -108,15 +109,20 @@ def _find_claude_cli() -> Optional[str]:
     import shutil
     import os
 
+    # Explicit override
+    override = os.environ.get("AGENTICCRE_CLAUDE_BIN")
+    if override and os.path.isfile(override) and os.access(override, os.X_OK):
+        return override
+
     # Check if already on PATH
     found = shutil.which("claude")
     if found:
         return found
 
-    # Check known HPC locations
+    # Check known install locations (set AGENTICCRE_CLAUDE_BIN for custom paths)
     candidates = [
         os.path.expanduser("~/claude-code/bin/claude"),
-        "/hpc/mydata/yang-joon.kim/claude-code/bin/claude",
+        os.path.expanduser("~/.local/bin/claude"),
     ]
     for path in candidates:
         if os.path.isfile(path) and os.access(path, os.X_OK):
@@ -355,10 +361,13 @@ class AgenticCREAgent:
         for key in passthrough_env:
             if os.environ.get(key):
                 env[key] = os.environ[key]
-        cisbp_default = Path(
-            "/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data"
-        )
-        if "AGENTICCRE_CISBP_PWM_DIR" not in env and cisbp_default.is_dir():
+        _cd = paths.resolve("cisbp_pwm_dir")
+        cisbp_default = Path(_cd) if _cd else None
+        if (
+            cisbp_default
+            and "AGENTICCRE_CISBP_PWM_DIR" not in env
+            and cisbp_default.is_dir()
+        ):
             env["AGENTICCRE_CISBP_PWM_DIR"] = str(cisbp_default)
 
         # Build the orchestrator prompt + role agent definitions, then

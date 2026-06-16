@@ -1,0 +1,44 @@
+# External data & model paths
+
+AgenticCRE needs several external datasets and model checkpoints that are **not
+committed to this repository** (they are large and/or third-party). The shipped
+source contains no machine-specific paths — instead, each dataset is resolved at
+run time from an **environment variable** or a local **`configs/paths.yaml`**
+(copy `configs/paths.example.yaml`). Repo-internal data under `data/` is found
+automatically relative to the repo root.
+
+Resolution order for every entry: **environment variable → `configs/paths.yaml`
+→ built-in default / clear error.** See `src/agenticcre/data/paths.py`.
+
+## Quick start
+
+```bash
+cp configs/paths.example.yaml configs/paths.yaml   # then edit paths, OR:
+export DECIMA_CHECKPOINT_DIR=/path/to/decima/checkpoint/version_0
+export AGENTICCRE_CISBP_PWM_DIR=/path/to/celloracle/motif_data
+# ... (see the table below)
+```
+
+## Datasets
+
+| Key (`paths.yaml`) / env var | What it is | Where to get it |
+|---|---|---|
+| `decima_checkpoint` / `DECIMA_CHECKPOINT_DIR` | Decima model checkpoint directory (contains `version_0/`). Required for zebrafish Decima prediction/optimization. | Decima (Genentech) checkpoint; the zebrafish-finetuned checkpoint is lab-internal — see `docs/reference/decima-checkpoints.md`. |
+| `decima_src` / `DECIMA_SRC_DIR` | `src/` of the `decima` package, prepended to `PYTHONPATH` for the V3 task-schema checkpoint. | Clone of the `decima` package (see `docs/reference/`). |
+| `cisbp_pwm_dir` / `AGENTICCRE_CISBP_PWM_DIR` | CisBP v2 motif PWMs (`CisBP_ver2_<species>.pfm` + `.motif2factors.txt`) for comp-biologist motif scans. | CellOracle: <https://morris-lab.github.io/CellOracle.documentation/> |
+| `zebrahub_rna` / `AGENTICCRE_ZEBRAHUB_RNA` | Zebrahub RNA `.h5ad` (Decima-ready). | Zebrahub: <https://zebrahub.ds.czbiohub.org/> |
+| `zebrahub_atac` / `AGENTICCRE_ZEBRAHUB_ATAC`, `atac_peaks_bed`, `atac_bam_dir` | Zebrahub multiome ATAC (`.h5ad`, peaks BED, BAMs). | Zebrahub (as above). |
+| `zebrahub_master` / `AGENTICCRE_ZEBRAHUB_MASTER` | Zebrahub master `.h5ad` for DE analysis. | Zebrahub (as above). |
+| `zebrahub_multiome_dir` / `AGENTICCRE_ZEBRAHUB_MULTIOME_DIR` | Zebrahub-Multiome V3 peak-metadata cache (`all_peaks_annotated.csv`, …). | Lab-internal multiome processing. |
+| `zebrafish_fasta` / `AGENTICCRE_ZEBRAFISH_FASTA`, `zebrafish_gtf` / `_GTF` | GRCz11 genome FASTA + GTF. | Ensembl GRCz11. |
+| Human/mouse genomes: `AGENTICCRE_HUMAN_FASTA`/`_GTF`, `AGENTICCRE_HG38_FASTA`/`_GTF`, `AGENTICCRE_MOUSE_FASTA`/`_GTF`, `AGENTICCRE_GRCM39_FASTA`/`_GTF`, `AGENTICCRE_MM10_FASTA`/`_GTF` | Reference genomes for the mammalian (Borzoi) path. | Ensembl / GENCODE. |
+| `ledidi_repo` / `LEDIDI_REPO_DIR` | Local clone of `ledidi` (only if using the ledidi optimizer from source). | <https://github.com/jmschrei/ledidi> |
+
+Repo-internal data resolved automatically (no env var needed) under `data/`:
+`data/atlases/atlas_registry.json`, `data/references/*` (genomic/embedding
+references shipped with the repo).
+
+## Notes
+- On the CZ Biohub HPC, `source scripts/activate_grelu.sh` sets up the conda env;
+  data paths can be exported there or in `configs/paths.yaml`.
+- CODA/Malinois is deprecated; its checkpoint path is not required.
