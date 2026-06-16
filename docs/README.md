@@ -7,23 +7,33 @@ Navigation hub for all project documentation.
 ## Directory Structure
 
 ### [guides/](guides/) — How-To Guides
-- **[QUICK_START.md](guides/QUICK_START.md)** — Get started in 5 minutes
+- **[QUICK_START.md](guides/QUICK_START.md)** — SDK-native quick start (env setup, Python API, CLI)
 - **[HOW_TO_RUN_EXPERIMENTS.md](guides/HOW_TO_RUN_EXPERIMENTS.md)** — Design regulatory sequences step by step
 - **[HOW_TO_RUN_AGENT.md](guides/HOW_TO_RUN_AGENT.md)** — Run the agentic design system
 - **[SEQUENCE_EVALUATION_GUIDE.md](guides/SEQUENCE_EVALUATION_GUIDE.md)** — TF motif scanning and biological interpretation
 - **[GENOME_WIDE_ANALYSIS.md](guides/GENOME_WIDE_ANALYSIS.md)** — Genome-wide promoter activity prediction
 - **[WORKFLOW.md](guides/WORKFLOW.md)** — Complete 3-phase pipeline
 - **[SDK_HOOKS.md](guides/SDK_HOOKS.md)** — SDK hooks for customization
-- **[REASONING_SYSTEM_GUIDE.md](guides/REASONING_SYSTEM_GUIDE.md)** — Meta-Agent reasoning system
 
 ### [architecture/](architecture/) — Current System Architecture
-- **[sdk-architecture.md](architecture/sdk-architecture.md)** — Agent SDK integration, MCP servers, hooks, data model
+- **[sdk-architecture.md](architecture/sdk-architecture.md)** — Agent SDK integration, 6 MCP servers, role sub-agents, hooks, data model
 - **[execution-model.md](architecture/execution-model.md)** — Login-node vs SLURM routing
 - **[hook-ipc-modes.md](architecture/hook-ipc-modes.md)** — Hook IPC options and workarounds
-- **[celltype-cli-comp.md](architecture/celltype-cli-comp.md)** — Cell type CLI comparison
+
+### [reference/](reference/) — Stable Reference Material
+- **[DATA.md](reference/DATA.md)** — External datasets & model checkpoint paths (env vars / `configs/paths.yaml`)
+- **[CELLTYPE_TISSUE_GROUPING_VALIDATION.md](reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md)** — 14 zebrafish tissue groups (biological validation)
+- **[ORGANISM_NAMING_CLARIFICATION.md](reference/ORGANISM_NAMING_CLARIFICATION.md)** — Zebrafish vs human model naming
+- **[decima-checkpoints.md](reference/decima-checkpoints.md)** — DanioDecima model checkpoints
+- **[decima_zebrahub_finetuned_checkpoint.md](reference/decima_zebrahub_finetuned_checkpoint.md)** — Zebrahub finetuned checkpoint
+- **[ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md)** — Full genomic context approach
+- **[census-doc.md](reference/census-doc.md)** — CZ CELLxGENE Census discovery tools
+- **[grelu-doc.md](reference/grelu-doc.md)** — gReLU mammalian (Borzoi / ATAC-CATlas / MPRA-Gosai) support
+- **[mammalian-caveats.md](reference/mammalian-caveats.md)** — Human/mouse support caveats
 
 ### [research/](research/) — Experiment Results & Analysis
 - **[MHB-benchmark.md](research/MHB-benchmark.md)** — 8-way objective function comparison
+- **[pareto-master-mhb.md](research/pareto-master-mhb.md)** — Pareto-Master MHB: 146 candidates × 4 schemes
 - **[fastseqprop-sweep.md](research/fastseqprop-sweep.md)** — FastSeqProp hyperparameter sweep
 - **[seed-exploration.md](research/seed-exploration.md)** — Seed strategy analysis
 - **[objective-function-for-lightsheet.md](research/objective-function-for-lightsheet.md)** — Lightsheet imaging objectives
@@ -32,24 +42,21 @@ Navigation hub for all project documentation.
 - **[objective-functions/](research/objective-functions/)** — Canonical objective function reference (4 files)
 - **[reproduce_daniodecima/](research/reproduce_daniodecima/)** — DanioDecima reproduction infrastructure
 
-### [design/](design/) — Active Plans
-- **[P0_IMPROVEMENT_PLAN.md](design/P0_IMPROVEMENT_PLAN.md)** — Priority improvements roadmap
-- **[LLM_BACKEND_ABSTRACTION.md](design/LLM_BACKEND_ABSTRACTION.md)** — Multi-provider LLM support
-- **[per-gene-design-plan.md](design/per-gene-design-plan.md)** — Per-gene design strategy
-- **[auto-design-brainstorm.md](design/auto-design-brainstorm.md)** — AutoDesign exploration
-- **[sequence-optimization-algorithms-survey.md](design/sequence-optimization-algorithms-survey.md)** — Algorithm survey
-
-### [reference/](reference/) — Stable Reference Material
-- **[CELLTYPE_TISSUE_GROUPING_VALIDATION.md](reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md)** — 14 zebrafish tissue groups (biological validation)
-- **[ORGANISM_NAMING_CLARIFICATION.md](reference/ORGANISM_NAMING_CLARIFICATION.md)** — Zebrafish vs human model naming
-- **[decima-checkpoints.md](reference/decima-checkpoints.md)** — DanioDecima model checkpoints
-- **[ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md)** — Full genomic context approach
-- **[decima_zebrahub_finetuned_checkpoint.md](reference/decima_zebrahub_finetuned_checkpoint.md)** — Zebrahub finetuned checkpoint
-
 ### [lessons/](lessons/) — Critical Protocols
 - **[objective-function-evaluation-protocol.md](lessons/objective-function-evaluation-protocol.md)** — **MANDATORY** per-celltype analysis protocol
 
-### [slides/](slides/) — Presentations
+### [manuscript/](manuscript/) — Paper Drafts & Audits
+- **[README.md](manuscript/README.md)** — Manuscript workspace overview
+- **[paper-plan.md](manuscript/paper-plan.md)** — Paper plan
+- **[manuscript-code-audit-2026-06-16.md](manuscript/manuscript-code-audit-2026-06-16.md)** — Manuscript-vs-code adversarial audit (authoritative architecture correction source)
+- **[figure-provenance.md](manuscript/figure-provenance.md)** — Figure provenance
+- **[sections/](manuscript/sections/)** — Draft sections (abstract, intro, methods, results, discussion, supplementary)
+
+### [demos/](demos/) — Worked Examples
+- **[mhb-16hpf-biologist-reasoning-trace.md](demos/mhb-16hpf-biologist-reasoning-trace.md)** — Annotated biologist reasoning trace (MHB @ 16hpf)
+
+### [envs/](envs/) — Environment Setup
+- **[grelu-decima-hf.md](envs/grelu-decima-hf.md)** — Isolated `gReLu-decima-hf` env for mammalian HF Decima
 
 ### [archive/](archive/) — Historical Records
 ~45 files organized into subfolders:
@@ -82,8 +89,7 @@ Navigation hub for all project documentation.
 
 - **Main README**: [`../README.md`](../README.md)
 - **Contributing**: [`../CONTRIBUTING.md`](../CONTRIBUTING.md)
-- **Claude Code Guide**: [`../CLAUDE.md`](../CLAUDE.md)
 
 ---
 
-*Last updated: March 2026*
+*Last updated: 2026-06*

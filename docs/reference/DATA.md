@@ -42,3 +42,23 @@ references shipped with the repo).
 - On the CZ Biohub HPC, `source scripts/activate_grelu.sh` sets up the conda env;
   data paths can be exported there or in `configs/paths.yaml`.
 - CODA/Malinois is deprecated; its checkpoint path is not required.
+
+## Reproduction-script overrides
+
+The paper-reproduction scripts under `scripts/` resolve the repo root from
+`$SLURM_SUBMIT_DIR` (or relative to the script) and read the same env vars as
+the package, plus a few script-only overrides (all default to a path under the
+repo's `results/`, so they work from a fresh clone):
+
+| Env var | Default | Used by |
+|---|---|---|
+| `DECIMA_CHECKPOINT_DIR` | (required) | run-ISM / fastseqprop / m6 design scripts |
+| `AGENTICCRE_SLURM_OUTPUT_DIR` / `M6_SCRATCH_BASE` | `<repo>/results[/m6]` | SLURM submitters, m6 |
+| `AGENTICCRE_AUTODESIGN_DIR` | `<repo>/results/auto_design` | pareto_master_mhb |
+| `AGENTICCRE_SEED_EXPLORATION_DIR` / `_ROOT` | `<repo>/results` | pareto_master_mhb, peaks_parts_list |
+| `AGENTICCRE_DANIOCELL_EXPLORATION_DIR` | `<repo>/results/ISM-design-daniocell` | peaks_parts_list |
+| `AGENTICCRE_CROSS_LOCUS_DIR` | `<repo>/results/ism-constructs-piglet/...` | pareto_master_mhb |
+| `AGENTICCRE_MOTIF_SCANNER` / `_JASPAR_MEME` / `_PYTHON` | repo scanner / grelu MEME / `sys.executable` | pareto grammar scan |
+
+Scripts outside the paper-critical set may still contain machine-specific paths
+(a documented follow-up); they are not required to reproduce the manuscript.
