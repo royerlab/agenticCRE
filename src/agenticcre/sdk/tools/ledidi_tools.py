@@ -74,6 +74,27 @@ def _check_ledidi_available() -> bool:
     return _ledidi_available
 
 
+def _neg_specificity(target_mean, bg_mean, objective_mode="simple", ratio_epsilon=0.1):
+    """Negative specificity to MINIMIZE (lower loss = more target-specific).
+
+    ``target_mean`` / ``bg_mean`` are (differentiable) tensors: the mean predicted
+    activity in the target cell type and across the background set.
+
+    - ``"simple"``  -> ``-(T - B)``                        (legacy default)
+    - ``"log_gap"`` -> ``-(log(T + eps) - log(B + eps))``  (matches the ISM/FastSeqProp
+      benchmark objective so Ledidi can be compared head-to-head)
+    """
+    import torch
+
+    if objective_mode == "log_gap":
+        return -(torch.log(target_mean + ratio_epsilon) - torch.log(bg_mean + ratio_epsilon))
+    if objective_mode == "simple":
+        return -(target_mean - bg_mean)
+    raise ValueError(
+        f"unknown objective_mode: {objective_mode!r} (use 'simple' or 'log_gap')"
+    )
+
+
 def _get_decima_model():
     """Get the Decima model for use with Ledidi."""
     global _decima_model
@@ -156,6 +177,8 @@ def ledidi_edit(
     batch_size: int = 2,  # Small batch due to large 524kb genomic context
     early_stopping_iter: int = 100,
     eps: float = 0.01,  # Higher eps=0.01 reduces base flip difficulty (4.6 vs 9.2 logits)
+    objective_mode: str = "simple",  # "simple" (T-B) or "log_gap" (log(T+e)-log(B+e))
+    ratio_epsilon: float = 0.1,  # epsilon used by the log_gap objective
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -276,8 +299,11 @@ def ledidi_edit(
         not the full 524kb context. We handle the edit penalty ourselves because
         Ledidi's internal input_loss counts ALL positions.
         """
-        def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot, edit_lambda):
+        def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot, edit_lambda,
+                     objective_mode="simple", ratio_epsilon=0.1):
             super().__init__()
+            self.objective_mode = objective_mode
+            self.ratio_epsilon = ratio_epsilon
             self.tools = tools_instance
             self.tss_offset = tools_instance.tss_offset
             self.window_size = tools_instance.window_size
@@ -319,7 +345,9 @@ def ledidi_edit(
             # Calculate specificity (negative because we minimize)
             target_mean = pred[:, self.target_idx].mean(dim=1, keepdim=True)
             bg_mean = pred[:, self.bg_idx].mean(dim=1, keepdim=True)
-            neg_specificity = -(target_mean - bg_mean)
+            neg_specificity = _neg_specificity(
+                target_mean, bg_mean, self.objective_mode, self.ratio_epsilon
+            )
 
             # Compute element-region-only edit penalty
             # Extract element region from current sequence
@@ -346,6 +374,8 @@ def ledidi_edit(
         background_indices,
         original_element_onehot,
         edit_lambda=l,  # Pass our lambda to the wrapper
+        objective_mode=objective_mode,
+        ratio_epsilon=ratio_epsilon,
     ).to(device)
 
     # Prepare full-length input sequence (element embedded in genomic context)
