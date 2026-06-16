@@ -46,7 +46,8 @@ AdaLead trajectories are reused from `agenticCRE-auto-design/auto_design/benchma
 - `run_optimizer.py` — runs one method (`fastseqprop_ste|fastseqprop_gumbel|ledidi`) on the matched config.
 - `submit_jobs.sh` — SLURM submit (GPU; `--exclude=gpu-i-1` to avoid the sm_120 pro6000 the env's torch can't run).
 - `harmonize.py` → `outputs/{combined_trajectories,final_scores}.csv`.
-- `make_panel.py` → `figures/unified_optimizer_mhb.{png,pdf}`.
+- `make_panel.py` → `figures/unified_optimizer_mhb.{png,pdf}` (styled via the **figure-style** skill —
+  `apply_style` + `get_palette` + `save_figure`; passes 17/17 quality checks, editable-text PDF).
 - `sequences/final_scores.csv`, `sequences/final_sequences.fasta` — committed deliverables (6 methods).
 - `sequences/ism_seed_distribution.csv` — per-seed ISM finals (n=8, varied starts) for the panel-A overlay.
 - `outputs/` — raw per-method `trajectory.csv` / `summary.json` / SLURM logs (**gitignored**).

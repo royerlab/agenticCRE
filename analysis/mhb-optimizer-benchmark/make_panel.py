@@ -1,32 +1,39 @@
 #!/usr/bin/env python3
 """Render the unified optimizer head-to-head figure for MHB@16hpf (log_gap, seed42).
 
-2x2 panels:
-  A) final log_gap per method (bars)            -- the rigorous head-to-head
-  B) convergence vs native optimization step    -- dynamics (units differ per method)
-  C) convergence vs WALL-CLOCK time (log x)      -- comparable cost axis (ISM is slowest)
-  D) final target vs background scatter          -- how each method got its specificity
-
-Reads combined_trajectories.csv + final_scores.csv (from harmonize.py).
+Styled via the figure-style skill (apply_style + get_palette + save_figure → PNG+PDF
+with the 18-check verification harness). 2x2 panels:
+  A) final log_gap per method (bars) + ISM seed-spread overlay
+  B) convergence vs native optimization step (per-method units)
+  C) convergence vs wall-clock time (log x) — comparable cost axis
+  D) final target vs background scatter
 """
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
+# --- figure-style helpers (skill Step 1) ---
+_helpers_dirs = [
+    *Path.home().glob(".claude/plugins/marketplaces/*/plugins/figure-style/scripts"),
+    *Path.home().glob(".claude/plugins/cache/*/figure-style/*/scripts"),
+]
+for _d in _helpers_dirs:
+    if (_d / "figure_helpers.py").exists():
+        sys.path.insert(0, str(_d))
+        break
+from figure_helpers import apply_style, get_palette, save_figure  # noqa: E402
+
+apply_style()
+
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-COLORS = {
-    "ISM": "#0072B2",
-    "SA": "#E69F00",
-    "AdaLead": "#009E73",
-    "FastSeqProp-STE": "#D55E00",
-    "FastSeqProp-Gumbel": "#CC79A7",
-    "Ledidi": "#56B4E9",
-}
+# stable colorblind-safe color per method (qualitative palette)
+_METHOD_ORDER = ["ISM", "FastSeqProp-STE", "SA", "FastSeqProp-Gumbel", "AdaLead", "Ledidi"]
+_PALETTE = get_palette(len(_METHOD_ORDER), "qual")
+COLORS = dict(zip(_METHOD_ORDER, _PALETTE))
 _DEFAULT = "#777777"
 
 
@@ -34,86 +41,82 @@ def _color(method: str) -> str:
     return COLORS.get(method, _DEFAULT)
 
 
-def render(combined: pd.DataFrame, final: pd.DataFrame, out_png: Path, out_pdf: Path,
-           ism_seed_dist: "pd.DataFrame | None" = None) -> None:
+def render(combined: pd.DataFrame, final: pd.DataFrame, out_png: Path, out_pdf=None,
+           ism_seed_dist: "pd.DataFrame | None" = None, halt_on_fail: bool = True) -> None:
     final = final.sort_values("final_log_gap", ascending=False).reset_index(drop=True)
     endpoints = final[final["has_trajectory"] == False]  # noqa: E712
-    fig, axes = plt.subplots(2, 2, figsize=(14, 9))
+    methods = list(final["method"])
+    fig, axes = plt.subplots(2, 2, figsize=(11, 8), constrained_layout=True)
     axA, axB = axes[0]
     axC, axD = axes[1]
 
-    # --- A: final log_gap bars ---
-    colors = [_color(m) for m in final["method"]]
-    bars = axA.bar(range(len(final)), final["final_log_gap"], color=colors)
+    # --- A: final log_gap bars (+ ISM seed-spread overlay) ---
+    bars = axA.bar(range(len(final)), final["final_log_gap"], color=[_color(m) for m in methods])
     axA.set_xticks(range(len(final)))
-    axA.set_xticklabels(final["method"], rotation=30, ha="right", fontsize=9)
-    axA.set_ylabel("final log_gap  (log(T+ε) − log(B+ε), ε=0.1)")
-    axA.set_title("A. Final specificity per optimizer\n(hard-sequence eval — rigorous head-to-head)", fontsize=10)
+    axA.set_xticklabels(methods, rotation=30, ha="right")
+    axA.set_xlabel("optimizer")
+    axA.set_ylabel("final log_gap = log(t+ε) − log(b+ε), ε=0.1")
+    axA.set_title("a. final specificity per optimizer (matched seed42)")
     for rect, v in zip(bars, final["final_log_gap"]):
         axA.text(rect.get_x() + rect.get_width() / 2, v, f"{v:.2f}", ha="center",
-                 va="bottom" if v >= 0 else "top", fontsize=8)
-    axA.axhline(0, color="k", lw=0.6)
-    # Overlay ISM's seed distribution (varied starts) on the ISM bar: the matched
-    # seed42 bar is one start; ISM across seeds reaches higher (and is robust).
-    methods = list(final["method"])
+                 va="bottom" if v >= 0 else "top")
+    axA.axhline(0, color="k", lw=0.4)
     if ism_seed_dist is not None and len(ism_seed_dist) and "ISM" in methods:
         ix = methods.index("ISM")
         ys = ism_seed_dist["final_log_gap"].tolist()
         n = len(ys)
         xs = [ix + (i - (n - 1) / 2) * 0.05 for i in range(n)]
-        axA.scatter(xs, ys, s=18, color="black", alpha=0.85, zorder=6)
-        axA.plot([ix, ix], [min(ys), max(ys)], color="black", lw=1.0, zorder=5)
-        axA.annotate(f"ISM across n={n} seeds\n(varied starts): {min(ys):.2f}–{max(ys):.2f}",
-                     (ix, max(ys)), fontsize=6.5, ha="center", va="bottom",
-                     xytext=(0, 3), textcoords="offset points")
+        axA.scatter(xs, ys, s=10, color="black", alpha=0.85, zorder=6)
+        axA.plot([ix, ix], [min(ys), max(ys)], color="black", lw=0.8, zorder=5)
+        axA.annotate(f"ism across n={n} seeds\n(varied starts): {min(ys):.2f}–{max(ys):.2f}",
+                     (ix, max(ys)), ha="center", va="bottom", xytext=(0, 3),
+                     textcoords="offset points")
 
     # --- B: convergence vs native step ---
     if len(combined):
         for method, g in combined.groupby("method"):
             g = g.sort_values("step")
-            axB.plot(g["step"], g["log_gap"], color=_color(method), label=method, lw=1.6)
+            axB.plot(g["step"], g["log_gap"], color=_color(method), label=method)
     for _, row in endpoints.iterrows():
-        axB.axhline(row["final_log_gap"], color=_color(row["method"]), ls="--", lw=1.3,
+        axB.axhline(row["final_log_gap"], color=_color(row["method"]), ls="--",
                     label=f"{row['method']} (final)")
-    axB.set_xlabel("optimization step  (method-native units — NOT comparable)")
+    axB.set_xlabel("optimization step (method-native units, not comparable)")
     axB.set_ylabel("log_gap")
-    axB.set_title("B. Convergence vs native step\n(per-method units — see panel C for the fair axis)", fontsize=10)
-    axB.legend(fontsize=7, loc="lower right")
+    axB.set_title("b. convergence vs native step")
+    axB.legend(loc="lower right", frameon=False)
 
-    # --- C: convergence vs WALL-CLOCK time (the comparable cost axis) ---
+    # --- C: convergence vs wall-clock (comparable cost axis) ---
     if len(combined):
         for method, g in combined.groupby("method"):
-            g = g.sort_values("time_s")
-            g = g[g["time_s"] > 0]
-            axC.plot(g["time_s"], g["log_gap"], color=_color(method), label=method, lw=1.6)
+            g = g[g["time_s"] > 0].sort_values("time_s")
+            axC.plot(g["time_s"], g["log_gap"], color=_color(method), label=method)
     for _, row in endpoints.iterrows():
         axC.scatter([row["wall_s"]], [row["final_log_gap"]], color=_color(row["method"]),
-                    marker="*", s=150, edgecolor="k", linewidth=0.5, zorder=5,
-                    label=f"{row['method']} (final)")
+                    marker="*", s=90, zorder=5, label=f"{row['method']} (final)")
     axC.set_xscale("log")
+    if len(combined):
+        _tmax = max(combined["time_s"].max(), endpoints["wall_s"].max() if len(endpoints) else 0)
+        axC.set_xlim(max(combined[combined["time_s"] > 0]["time_s"].min() * 0.6, 1), _tmax * 1.6)
+        axC.set_xticks([1e2, 1e3, 1e4])  # meaningful decades; avoids a stray 10^6 tick
     axC.set_xlabel("wall-clock time (s, log scale)")
     axC.set_ylabel("log_gap")
-    axC.set_title("C. Convergence vs wall-clock\n(comparable cost — ISM best but ~55× slower)", fontsize=10)
-    axC.legend(fontsize=7, loc="lower right")
+    axC.set_title("c. convergence vs wall-clock (ism best but ~55× slower)")
+    axC.legend(loc="lower right", frameon=False)
 
     # --- D: final target vs background ---
     for _, row in final.iterrows():
-        axD.scatter(row["background_mean"], row["target_mean"], s=70, color=_color(row["method"]),
-                    label=row["method"], edgecolor="k", linewidth=0.5)
-        axD.annotate(row["method"], (row["background_mean"], row["target_mean"]),
-                     fontsize=7, xytext=(4, 4), textcoords="offset points")
+        axD.scatter(row["background_mean"], row["target_mean"], s=45, color=_color(row["method"]),
+                    label=row["method"])
     lim = max(final["target_mean"].max(), final["background_mean"].max()) * 1.15 + 1e-6
-    axD.plot([0, lim], [0, lim], ls=":", color="k", lw=0.8)
+    axD.plot([0, lim], [0, lim], ls=":", color="k", lw=0.6)
     axD.set_xlim(0, lim); axD.set_ylim(0, lim)
-    axD.set_xlabel("background mean activity (B)")
-    axD.set_ylabel("target mean activity (T)")
-    axD.set_title("D. Target vs background (final)\n(above diagonal = target-specific)", fontsize=10)
+    axD.set_xlabel("background mean activity (b)")
+    axD.set_ylabel("target mean activity (t)")
+    axD.set_title("d. target vs background (above diagonal = specific)")
+    axD.legend(loc="upper left", frameon=False)
 
-    fig.suptitle("MHB @ 16hpf · log_gap · seed42 — unified optimizer benchmark", fontsize=13, y=1.0)
-    fig.tight_layout()
-    out_png.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_png, dpi=200, bbox_inches="tight")
-    fig.savefig(out_pdf, bbox_inches="tight")
+    fig.suptitle("mhb @ 16hpf · log_gap · seed42 — unified optimizer benchmark", fontsize=8)
+    save_figure(fig, str(out_png), dpi=300, halt_on_fail=halt_on_fail)
     plt.close(fig)
 
 
@@ -124,13 +127,12 @@ def main(argv=None) -> int:
     ap.add_argument("--final", default=str(here / "outputs" / "final_scores.csv"))
     ap.add_argument("--ism-seeddist", default=str(here / "outputs" / "ism_seed_distribution.csv"))
     ap.add_argument("--out-png", default=str(here / "figures" / "unified_optimizer_mhb.png"))
-    ap.add_argument("--out-pdf", default=str(here / "figures" / "unified_optimizer_mhb.pdf"))
     args = ap.parse_args(argv)
     combined = pd.read_csv(args.combined) if Path(args.combined).exists() else pd.DataFrame()
     final = pd.read_csv(args.final)
     ism_dist = pd.read_csv(args.ism_seeddist) if Path(args.ism_seeddist).exists() else None
-    render(combined, final, Path(args.out_png), Path(args.out_pdf), ism_seed_dist=ism_dist)
-    print(f"wrote {args.out_png} and {args.out_pdf}")
+    render(combined, final, Path(args.out_png), ism_seed_dist=ism_dist)
+    print(f"wrote {args.out_png} (+ .pdf)")
     return 0
 
 

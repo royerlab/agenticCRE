@@ -92,6 +92,6 @@ def test_make_panel_render_smoke(tmp_path):
     ])
     png = tmp_path / "fig.png"
     pdf = tmp_path / "fig.pdf"
-    mp.render(combined, final, png, pdf)
+    mp.render(combined, final, png, pdf, halt_on_fail=False)  # tiny fixture: don't halt on style WARN/FAIL
     assert png.exists() and png.stat().st_size > 0
     assert pdf.exists() and pdf.stat().st_size > 0
