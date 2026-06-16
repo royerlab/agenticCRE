@@ -1,0 +1,67 @@
+# MHB unified optimizer benchmark (seed42, log_gap)
+
+Head-to-head of **six** sequence-optimization methods on **one matched problem** — only the
+optimizer varies. Answers "which optimizer is best for CRE design?" with an apples-to-apples figure.
+
+**Figure:** `figures/unified_optimizer_mhb.{png,pdf}` — (A) final log_gap bars, (B) convergence vs
+native step, (C) final target-vs-background scatter.
+
+## Result (final hard-sequence log_gap, ε=0.1)
+
+| Method | log_gap | T | B | wall-clock |
+|---|---|---|---|---|
+| **ISM** (greedy) | **0.99** | 1.29 | 0.42 | **~5.1 h** |
+| **FastSeqProp-STE** (gradient) | **0.54** | 0.70 | 0.37 | ~5.5 min |
+| SA (simulated annealing) | 0.38 | 0.27 | 0.15 | ~39 min |
+| FastSeqProp-Gumbel | 0.06 | 0.13 | 0.12 | ~6.8 min |
+| AdaLead (evolutionary) | 0.04 | 0.04 | 0.03 | ~1.2 min |
+| Ledidi (gradient editing) | −0.02 | 0.045 | 0.048 | ~6.4 min (155 edits, no gain) |
+
+**Takeaways.** (1) Greedy **ISM wins** on final specificity, but is **~55× slower** than the runner-up.
+(2) **FastSeqProp-STE is the strong, cheap runner-up** (54% of ISM's log_gap in 0.1% of the wall-time).
+(3) The population/gradient-editing methods (AdaLead, FastSeqProp-Gumbel, Ledidi) barely move the
+objective on this rugged, low-baseline landscape — consistent with the prior AdaLead-fails and
+weak-Ledidi findings.
+
+> **⚠ Read panel B with the wall-clock column.** The convergence x-axis is each method's *native step*
+> (ISM round ≠ SA iter ≠ AdaLead generation ≠ gradient step) — **not comparable across methods**, and
+> it visually makes ISM look fast (100 rounds) when it is in fact the **slowest in wall-clock (~5 h)**.
+> The rigorous comparison is panel A (final score) + this table (final score **and** wall-clock).
+
+## Matched configuration (held constant; only the optimizer varies)
+
+target `midbrain hindbrain boundary` @ 16hpf · objective **log_gap** ε=0.1 · background = mean of all
+other 16hpf cell types · **seed42** 200 bp start (read from the canonical `config_ism.json`) · 200 bp
+element + **EBFP** (717 bp) cargo · locus chr4:29,480,218 · Zebrahub DanioDecima checkpoint. ISM/SA/
+AdaLead trajectories are reused from `agenticCRE-auto-design/auto_design/benchmark/seed42_mhb/`.
+
+## Layout
+
+- `run_optimizer.py` — runs one method (`fastseqprop_ste|fastseqprop_gumbel|ledidi`) on the matched config.
+- `submit_jobs.sh` — SLURM submit (GPU; `--exclude=gpu-i-1` to avoid the sm_120 pro6000 the env's torch can't run).
+- `harmonize.py` → `outputs/{combined_trajectories,final_scores}.csv`.
+- `make_panel.py` → `figures/unified_optimizer_mhb.{png,pdf}`.
+- `sequences/final_scores.csv`, `sequences/final_sequences.fasta` — committed deliverables (6 methods).
+- `outputs/` — raw per-method `trajectory.csv` / `summary.json` / SLURM logs (**gitignored**).
+
+## Regenerate
+
+```bash
+# 1. run the 3 new methods on GPU (ISM/SA/AdaLead reused from auto-design):
+bash analysis/mhb-optimizer-benchmark/submit_jobs.sh
+# 2. once done:
+python analysis/mhb-optimizer-benchmark/harmonize.py
+python analysis/mhb-optimizer-benchmark/make_panel.py
+```
+
+## Caveats
+
+- **Single seed (seed42)** head-to-head; multi-seed replication is a follow-up.
+- ISM/SA/AdaLead edit discrete sequences; FastSeqProp/Ledidi optimize a continuous relaxation then
+  hard-decode. **All final scores are hard-sequence log_gap evals** at the matched locus (with cargo),
+  so endpoints are comparable.
+- Ledidi was extended to optimize log_gap + insert the EBFP cargo (it previously did neither) so it
+  could join the matched comparison; see `src/agenticcre/sdk/tools/ledidi_tools.py`.
+- Ledidi appears as an endpoint (panel B): its library logs a composite loss, not per-step log_gap.
+
+Spec: `docs/superpowers/specs/2026-06-16-mhb-optimizer-benchmark-design.md`.
