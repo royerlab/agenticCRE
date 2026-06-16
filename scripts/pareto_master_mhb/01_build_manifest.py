@@ -18,41 +18,40 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import Iterator
 
-# -- Source paths (absolute to other worktrees / scratch) --------------------
+# -- Source paths ------------------------------------------------------------
+# Inputs come from upstream design runs that may live in sibling worktrees or
+# on scratch. Each is overridable by an environment variable so a public clone
+# can point them at wherever the upstream artifacts were materialised; the
+# defaults assume everything was produced under this repo's results/ tree.
+# Every consumer below guards with `.is_dir()`, so missing inputs are skipped.
 
-V9_PHASE1 = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE-auto-design/auto_design/v9/phase1"
-)
-V9_EXPLOIT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE-auto-design/auto_design/v9/exploit"
-)
-V9_EXPLOIT2 = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE-auto-design/auto_design/v9/exploit2"
-)
+REPO_ROOT = Path(os.environ.get("AGENTICCRE_REPO_ROOT", Path(__file__).resolve().parents[2]))
 AUTO_DESIGN_ROOT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE-auto-design/auto_design"
+    os.environ.get("AGENTICCRE_AUTODESIGN_DIR", REPO_ROOT / "results" / "auto_design")
 )
-ISM_SEED_DIR = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE/results/seed-exploration-mhb"
+SEED_EXPLORATION_RESULTS = Path(
+    os.environ.get("AGENTICCRE_SEED_EXPLORATION_DIR", REPO_ROOT / "results")
 )
-PARETO_SWEEP_DIR = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE-seed-exploration/results/"
-    "pareto-sweep-midbrain_hindbrain_boundary"
+
+V9_PHASE1 = AUTO_DESIGN_ROOT / "v9" / "phase1"
+V9_EXPLOIT = AUTO_DESIGN_ROOT / "v9" / "exploit"
+V9_EXPLOIT2 = AUTO_DESIGN_ROOT / "v9" / "exploit2"
+ISM_SEED_DIR = REPO_ROOT / "results" / "seed-exploration-mhb"
+PARETO_SWEEP_DIR = (
+    SEED_EXPLORATION_RESULTS / "pareto-sweep-midbrain_hindbrain_boundary"
 )
 CROSS_LOCUS_DIR = Path(
-    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/"
-    "ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary"
+    os.environ.get(
+        "AGENTICCRE_CROSS_LOCUS_DIR",
+        REPO_ROOT / "results" / "ism-constructs-piglet"
+        / "cross-locus" / "midbrain_hindbrain_boundary",
+    )
 )
 
 OUT_PATH = Path("analysis/pareto_master_mhb/manifest.csv")

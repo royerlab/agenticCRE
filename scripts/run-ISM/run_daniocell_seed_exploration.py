@@ -7,12 +7,13 @@ Usage:
       --seed 42 \
       --target_celltype "midbrain-hindbrain boundary" \
       --timepoint "14-21" \
-      --output_dir /hpc/scratch/.../seed_42 \
+      --output_dir results/seed_exploration/seed_42 \
       --rounds 100
 """
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -34,11 +35,9 @@ EBFP_SEQ = (
     'CCTGCTGGAGTTCGTGACCGCCGCCGGCATCACTCACGGCATGGACGAGCTGTACAAG'
 )
 
-DANIOCELL_CHECKPOINT_DIR = (
-    "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/"
-    "daniocell_experiments_20260406_114453/"
-    "pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-)
+# DanioCell-trained Decima checkpoint. Defaults to $DECIMA_CHECKPOINT_DIR
+# (see docs/reference/DATA.md); override per-run with --checkpoint_dir.
+DANIOCELL_CHECKPOINT_DIR = os.environ.get("DECIMA_CHECKPOINT_DIR")
 
 
 def parse_args():

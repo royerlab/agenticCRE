@@ -51,15 +51,30 @@ ALL_HITS = ALL_SCAN_DIR / "motif_hits_per_sequence.csv"
 
 FAMILY_OUT = OUT_DIR / "motif_family"
 
-MOTIF_SCANNER = (
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/"
-    "agenticCRE-peaks-parts-list/scripts/motif_scan/motif_scanner.py"
+_REPO_ROOT = Path(os.environ.get("AGENTICCRE_REPO_ROOT", Path(__file__).resolve().parents[2]))
+
+# This repo ships the same motif scanner under scripts/motif_scan/.
+MOTIF_SCANNER = os.environ.get(
+    "AGENTICCRE_MOTIF_SCANNER",
+    str(_REPO_ROOT / "scripts" / "motif_scan" / "motif_scanner.py"),
 )
-JASPAR_MEME = (
-    "/home/yang-joon.kim/.conda/envs/gReLu/lib/python3.10/"
-    "site-packages/grelu/resources/meme/jaspar_2024_consensus.meme"
-)
-PYTHON = "/home/yang-joon.kim/.conda/envs/gReLu/bin/python"
+
+
+def _default_jaspar_meme() -> str:
+    """JASPAR 2024 consensus MEME shipped inside the gReLu package resources."""
+    try:
+        import grelu  # noqa: WPS433 (local import; only needed for the default)
+
+        return str(
+            Path(grelu.__file__).resolve().parent
+            / "resources" / "meme" / "jaspar_2024_consensus.meme"
+        )
+    except Exception:
+        return ""
+
+
+JASPAR_MEME = os.environ.get("AGENTICCRE_JASPAR_MEME") or _default_jaspar_meme()
+PYTHON = os.environ.get("AGENTICCRE_PYTHON", sys.executable)
 
 
 # -- MHB-grammar pattern dictionary -----------------------------------------
@@ -157,10 +172,10 @@ def run_full_scan() -> None:
         "--fdr", "0.05",
     ]
     env = os.environ.copy()
-    env["LD_LIBRARY_PATH"] = (
-        "/home/yang-joon.kim/.conda/envs/gReLu/lib:"
-        + env.get("LD_LIBRARY_PATH", "")
-    )
+    # Pin the active conda env's libstdc++ ahead of anything else (GLIBCXX).
+    conda_prefix = env.get("CONDA_PREFIX", "")
+    conda_lib = f"{conda_prefix}/lib:" if conda_prefix else ""
+    env["LD_LIBRARY_PATH"] = conda_lib + env.get("LD_LIBRARY_PATH", "")
     print(f"Running motif scan on full manifest -> {ALL_SCAN_DIR}")
     subprocess.run(cmd, env=env, check=True)
 

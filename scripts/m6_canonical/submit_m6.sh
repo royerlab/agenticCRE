@@ -6,8 +6,10 @@
 # 16G headroom over observed peak 6.7G (job 32644217); ISM round count does not scale memory because ISM runs as a separate inner job.
 #SBATCH --mem=16G
 #SBATCH --time=8:00:00
-#SBATCH --output=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.out
-#SBATCH --error=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_%j.err
+# Logs go to a repo-relative dir (resolved relative to the submission cwd).
+# `mkdir -p logs/m6` before sbatch, or pass --output/--error on the CLI.
+#SBATCH --output=logs/m6/slurm_%j.out
+#SBATCH --error=logs/m6/slurm_%j.err
 
 # M6 — Canonical zebrafish E2E demo
 #
@@ -15,13 +17,13 @@
 # free-text MHB-enhancer prompt; we monitor the reasoning trace via the
 # observation log as it progresses.
 #
-# Output goes to scratch:
-#   /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_${SLURM_JOB_ID}/
+# Output goes under $M6_SCRATCH_BASE (default: $REPO_ROOT/results/m6):
+#   ${M6_SCRATCH_BASE}/run_${SLURM_JOB_ID}/
 #
 # Monitor:
 #   squeue -u $USER
-#   tail -f /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/slurm_${JOBID}.out
-#   tail -f /hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6/run_${JOBID}/session_*/observation_log.jsonl
+#   tail -f logs/m6/slurm_${JOBID}.out
+#   tail -f ${M6_SCRATCH_BASE}/run_${JOBID}/session_*/observation_log.jsonl
 #
 # After completion (success/fail):
 #   seff ${JOBID}
@@ -53,7 +55,9 @@ while [ ! -f "$REPO_ROOT/pyproject.toml" ] && [ "$REPO_ROOT" != "/" ]; do
     REPO_ROOT="$(dirname "$REPO_ROOT")"
 done
 
-SCRATCH_BASE=/hpc/scratch/group.data.science/yang-joon.kim/agenticcre/m6
+# Run artifacts base. Defaults to a repo-relative results dir; override with
+# $M6_SCRATCH_BASE (e.g. a scratch path) for large/transient runs.
+SCRATCH_BASE="${M6_SCRATCH_BASE:-${REPO_ROOT}/results/m6}"
 RUN_DIR="${SCRATCH_BASE}/run_${SLURM_JOB_ID:-local$$}"
 mkdir -p "$RUN_DIR"
 
@@ -97,7 +101,7 @@ export AGENTICCRE_SLURM_OUTPUT_DIR="${RUN_DIR}"
 # Default for zebrafish; CellOracle ships the .pfm + .motif2factors.txt
 # pair on this HPC. Override via M6_CISBP_DIR if needed; otherwise the
 # tool will error helpfully when motif_db="cisbp" is requested.
-export AGENTICCRE_CISBP_PWM_DIR="${M6_CISBP_DIR:-/hpc/projects/data.science/yangjoon.kim/celloracle_data/motif_data}"
+export AGENTICCRE_CISBP_PWM_DIR="${M6_CISBP_DIR:-${AGENTICCRE_CISBP_PWM_DIR:-}}"
 
 # Sanity checks
 echo
@@ -183,7 +187,7 @@ echo
 echo "========================================"
 echo "M6 driver exit code: ${EXIT_CODE}"
 echo "Run dir            : ${RUN_DIR}"
-echo "Slurm out          : ${SCRATCH_BASE}/slurm_${SLURM_JOB_ID:-local}.out"
+echo "Slurm out          : logs/m6/slurm_${SLURM_JOB_ID:-local}.out"
 echo "========================================"
 
 exit ${EXIT_CODE}

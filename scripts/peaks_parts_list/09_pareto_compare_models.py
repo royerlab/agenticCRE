@@ -5,10 +5,10 @@ Reads predictions from:
   - results/peaks-parts-list/{tissue}/decima_validation_zebrahub.csv
   - results/peaks-parts-list/{tissue}/decima_validation_daniocell.csv
 
-ISM trajectories from:
-  - Zebrahub: agenticCRE-seed-exploration/results/seed-exploration-log-gap-{slug}/
+ISM trajectories from (paths overridable via env vars; see below):
+  - Zebrahub: $AGENTICCRE_SEED_EXPLORATION_DIR/seed-exploration-log-gap-{slug}/
               (random_seed*, endogenous_*)
-  - DanioCell: /hpc/scratch/.../ISM-design-daniocell/seed_exploration_mhb/
+  - DanioCell: $AGENTICCRE_DANIOCELL_EXPLORATION_DIR/seed_exploration_mhb/
                (seed_*, endogenous_*)
 
 Saves the figure to results/peaks-parts-list/{tissue}/figures/
@@ -21,6 +21,7 @@ Usage:
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -34,11 +35,17 @@ import yaml
 
 EPSILON = 0.01
 
+# ISM trajectory dirs (per model). These often live in sibling worktrees /
+# scratch. Each base has a tissue slug appended below; override via env var.
+_REPO_ROOT = Path(os.environ.get("AGENTICCRE_REPO_ROOT", Path(__file__).resolve().parents[2]))
 ZEBRAHUB_EXPLORATION_BASE = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results"
+    os.environ.get("AGENTICCRE_SEED_EXPLORATION_DIR", _REPO_ROOT / "results")
 )
 DANIOCELL_EXPLORATION_BASE = Path(
-    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell"
+    os.environ.get(
+        "AGENTICCRE_DANIOCELL_EXPLORATION_DIR",
+        _REPO_ROOT / "results" / "ISM-design-daniocell",
+    )
 )
 
 # tissue → directory slug mapping per model
