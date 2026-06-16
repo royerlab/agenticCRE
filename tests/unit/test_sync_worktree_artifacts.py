@@ -299,6 +299,22 @@ def test_apply_preserves_subpath_no_basename_collision(tmp_path):
     assert not (dest / "analysis" / "t" / "figures" / "areaA" / "figures").exists()
 
 
+def test_apply_keeps_one_subfolder_flattens_deeper(tmp_path):
+    """Deeper-than-one-level provenance collapses into the filename with '__'."""
+    src = tmp_path / "wt"
+    dest = tmp_path / "destwt"
+    dest.mkdir()
+    # results/area/sub/deep.png -> provenance (area, sub): keep 'area', flatten 'sub'
+    _write(src / "results" / "area" / "sub" / "deep.png", b"D")
+    assert sync.main(
+        ["--source", str(src), "--dest", str(dest), "--theme", "t",
+         "--apply", "--no-git-add"]
+    ) == 0
+    assert (dest / "analysis" / "t" / "figures" / "area" / "sub__deep.png").exists()
+    # nothing deeper than one subfolder under figures/
+    assert not (dest / "analysis" / "t" / "figures" / "area" / "sub").exists()
+
+
 def test_apply_idempotent_no_dup_readme_rows_no_exception(tmp_path):
     src = tmp_path / "wt"
     dest = tmp_path / "destwt"

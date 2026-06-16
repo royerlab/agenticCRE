@@ -194,6 +194,20 @@ def _git_tracked_paths(source_root: Path) -> set:
         return set()
 
 
+def _flatten_keep_one(sub, fname):
+    """Place a promoted file under at most ONE subfolder.
+
+    `sub` is the tuple of intermediate provenance dirs. Keep the first as a
+    subfolder; flatten any deeper dirs into the filename joined by '__'. So
+    figures/a/b/c/x.png -> figures/a/b__c__x.png ; figures/a/x.png stays.
+    Returns the path components to append under figures/ or sequences/.
+    """
+    sub = list(sub)
+    if len(sub) >= 2:
+        return [sub[0], "__".join(sub[1:] + [fname])]
+    return sub + [fname]
+
+
 def build_plan(source: str, theme: str, dest: str, includes, unders=None):
     """Return an ordered list of plan entries.
 
@@ -259,22 +273,25 @@ def build_plan(source: str, theme: str, dest: str, includes, unders=None):
             category = classify_file(str(fpath))
 
             # provenance = intermediate dirs below the top scan segment (excludes
-            # the top segment and the filename). Preserved under figures/ |
-            # sequences/ so aggregating many analysis areas into one theme does
-            # not collide on shared basenames (e.g. two areas' 01_trajectory.png).
+            # the top segment and the filename). Keep at most ONE subfolder under
+            # figures/ | sequences/; flatten any deeper dirs into the filename
+            # with '__' — easy to navigate, still collision-free (e.g. two areas'
+            # 01_trajectory.png).
             prov = rel_parts[1:-1]
 
             if category == "FIGURE":
                 if not _matches_includes(fname, includes):
                     continue
                 sub = prov[:-1] if (prov and prov[-1] == "figures") else prov
+                tail = _flatten_keep_one(sub, fname)
                 dest_path = str(
-                    dest_root.joinpath("analysis", theme, "figures", *sub, fname)
+                    dest_root.joinpath("analysis", theme, "figures", *tail)
                 )
             elif category == "BUNDLE":
                 sub = prov[:-1] if (prov and prov[-1] == "sequences") else prov
+                tail = _flatten_keep_one(sub, fname)
                 dest_path = str(
-                    dest_root.joinpath("analysis", theme, "sequences", *sub, fname)
+                    dest_root.joinpath("analysis", theme, "sequences", *tail)
                 )
             elif category == "HEAVY":
                 dest_path = ""  # not copied; recorded in manifest/README
