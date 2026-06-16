@@ -25,7 +25,7 @@
 | **MHB — objective × seed sweep** | `analysis/seed-exploration/figures/pareto-sweep-midbrain_hindbrain_boundary/` | `seed-exploration` |
 | **Adaxial / muscle (seeds)** | `analysis/seed-exploration/figures/seed-exploration-log-gap-adaxial_cell/` | `seed-exploration` |
 | **Objective functions** | `analysis/seed-exploration/figures/sequence-length-mhb-{log,simple}-gap/` | `seed-exploration` |
-| **Optimizer comparison (ISM/AdaLead/SA)** | `analysis/autodesign-mhb/figures/benchmark/` (files `ism_adalead_mhb__*`) | `auto-design` |
+| **Optimizer head-to-head (6 methods, matched)** | `analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.{png,pdf}` | `mhb-optimizer-benchmark` |
 | **FastSeqProp** | `analysis/fastseqprop-optimization/figures/` | `agenticCRE` (main) |
 | **Ledidi** | `analysis/ledidi-vs-ism/figures/` | `agenticCRE` (main) |
 | **MHB Pareto landscape (MHB+adaxial)** | `analysis/mhb-pareto-landscape/figures/pareto-{landscape,analysis}/` | `agenticCRE` (main) |
@@ -98,6 +98,12 @@
 - ⚠ worktree-only: AutoDesign Phase-1 seed screening (28 seeds) `agenticCRE-auto-design/auto_design/v9/phase1/*/trajectory.csv` (CSV, no PNG).
 
 ## E. Optimization-method comparison (ISM / FastSeqProp / Ledidi / AdaLead / SA)
+
+### E0. Unified head-to-head (matched) — THE optimizer-comparison figure
+`analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.{png,pdf}` (origin: `mhb-optimizer-benchmark`; PRs #197/#198; 2026-06-16)
+- All 6 methods on ONE matched problem (seed42 · MHB@16hpf · log_gap ε=0.1 · EBFP cargo · chr4 locus · Zebrahub oracle); only the optimizer varies. 2×2 panels: (A) final-score bars **+ ISM seed-spread overlay**, (B) native-step convergence, (C) **wall-clock** convergence, (D) target-vs-background. Rendered via the figure-style skill (17/17 checks, editable-text PDF).
+- **Result: ISM 0.99 (slowest, ~5 h) > FastSeqProp-STE 0.54 (~55× faster) > SA 0.38 > FSP-Gumbel 0.06 ≈ AdaLead 0.04 > Ledidi −0.02.** ISM robust across 8 seeds (1.06–1.18). Bundles: `analysis/mhb-optimizer-benchmark/sequences/{final_scores.csv, final_sequences.fasta, ism_seed_distribution.csv}`; README + spec under that dir.
+- **E1–E3 below are the source / earlier per-method runs** that feed (ISM/SA/AdaLead, FastSeqProp) or predate (Ledidi) this matched figure.
 
 ### E1. ISM vs AdaLead vs SA benchmark — the method-comparison set
 `analysis/autodesign-mhb/figures/benchmark/` (files prefixed `ism_adalead_mhb__`; origin: `auto-design`; 2026-04-08)
