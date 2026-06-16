@@ -69,6 +69,28 @@ def _endpoint_final(summary: dict, method: str) -> dict:
     }
 
 
+# Existing multi-seed ISM/MHB/log_gap run (varied random+endogenous starts) — used to
+# overlay ISM's seed spread on the figure. NOTE: these used different start sequences
+# than the matched seed42 head-to-head, so they characterise ISM's seed distribution,
+# not a matched error bar for the other methods.
+ISM_SEEDDIST_CSV = (
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/"
+    "results/seed-exploration-log-gap-midbrain_hindbrain_boundary/figures/seed_exploration_summary.csv"
+)
+
+
+def load_ism_seed_distribution(path) -> pd.DataFrame:
+    """Per-seed ISM final log_gap from the seed-exploration summary (column final_specificity)."""
+    df = pd.read_csv(path)
+    return pd.DataFrame({
+        "seed": df["label"].astype(str),
+        "type": df["type"],
+        "final_log_gap": df["final_specificity"].astype(float),
+        "target_mean": df["target_mean"].astype(float),
+        "background_mean": df["background_mean"].astype(float),
+    })
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -117,6 +139,16 @@ def main(argv=None) -> int:
     combined = pd.concat(tidy_frames, ignore_index=True) if tidy_frames else pd.DataFrame()
     combined.to_csv(outdir / "combined_trajectories.csv", index=False)
     pd.DataFrame(finals).to_csv(outdir / "final_scores.csv", index=False)
+
+    # ISM seed distribution (varied starts) for the Panel-A overlay
+    if Path(ISM_SEEDDIST_CSV).exists():
+        isd = load_ism_seed_distribution(ISM_SEEDDIST_CSV)
+        isd.to_csv(outdir / "ism_seed_distribution.csv", index=False)
+        print(f"wrote {outdir/'ism_seed_distribution.csv'} (ISM n={len(isd)} seeds, "
+              f"log_gap {isd['final_log_gap'].min():.2f}–{isd['final_log_gap'].max():.2f}, "
+              f"mean {isd['final_log_gap'].mean():.2f})")
+    else:
+        print(f"  WARN: ISM seed-distribution CSV not found: {ISM_SEEDDIST_CSV}")
 
     print(f"wrote {outdir/'combined_trajectories.csv'} ({len(combined)} rows, "
           f"{combined['method'].nunique() if len(combined) else 0} methods with curves)")

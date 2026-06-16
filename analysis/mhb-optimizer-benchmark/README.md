@@ -3,9 +3,9 @@
 Head-to-head of **six** sequence-optimization methods on **one matched problem** — only the
 optimizer varies. Answers "which optimizer is best for CRE design?" with an apples-to-apples figure.
 
-**Figure:** `figures/unified_optimizer_mhb.{png,pdf}` (2×2) — (A) final log_gap bars, (B) convergence
-vs native step, (C) convergence vs **wall-clock** (comparable cost axis), (D) final
-target-vs-background scatter.
+**Figure:** `figures/unified_optimizer_mhb.{png,pdf}` (2×2) — (A) final log_gap bars **+ ISM seed-spread
+overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (comparable cost axis),
+(D) final target-vs-background scatter.
 
 ## Result (final hard-sequence log_gap, ε=0.1)
 
@@ -22,7 +22,11 @@ target-vs-background scatter.
 (2) **FastSeqProp-STE is the strong, cheap runner-up** (54% of ISM's log_gap in 0.1% of the wall-time).
 (3) The population/gradient-editing methods (AdaLead, FastSeqProp-Gumbel, Ledidi) barely move the
 objective on this rugged, low-baseline landscape — consistent with the prior AdaLead-fails and
-weak-Ledidi findings.
+weak-Ledidi findings. (4) **ISM is robust across seeds**: an existing 8-seed ISM/MHB/log_gap sweep
+(5 random + 3 endogenous starts, `seed-exploration`) spans **1.06–1.18 (mean 1.14)** — overlaid on the
+ISM bar in panel A. NB those seeds used *varied* starts, so the matched seed42 bar (0.99) is one
+specific (low-end) start, not the seed mean; only ISM is multi-seeded here, the other methods are
+single-seed42. Source: `sequences/ism_seed_distribution.csv`.
 
 > **⚠ Panel B vs Panel C.** Panel B's x-axis is each method's *native step* (ISM round ≠ SA iter ≠
 > AdaLead generation ≠ gradient step) — **not comparable**, and it makes ISM look fast (100 rounds)
@@ -42,8 +46,10 @@ AdaLead trajectories are reused from `agenticCRE-auto-design/auto_design/benchma
 - `run_optimizer.py` — runs one method (`fastseqprop_ste|fastseqprop_gumbel|ledidi`) on the matched config.
 - `submit_jobs.sh` — SLURM submit (GPU; `--exclude=gpu-i-1` to avoid the sm_120 pro6000 the env's torch can't run).
 - `harmonize.py` → `outputs/{combined_trajectories,final_scores}.csv`.
-- `make_panel.py` → `figures/unified_optimizer_mhb.{png,pdf}`.
+- `make_panel.py` → `figures/unified_optimizer_mhb.{png,pdf}` (styled via the **figure-style** skill —
+  `apply_style` + `get_palette` + `save_figure`; passes 17/17 quality checks, editable-text PDF).
 - `sequences/final_scores.csv`, `sequences/final_sequences.fasta` — committed deliverables (6 methods).
+- `sequences/ism_seed_distribution.csv` — per-seed ISM finals (n=8, varied starts) for the panel-A overlay.
 - `outputs/` — raw per-method `trajectory.csv` / `summary.json` / SLURM logs (**gitignored**).
 
 ## Regenerate
