@@ -65,28 +65,83 @@ def _make_tools():
     )
 
 
-def run_fastseqprop(method: str, outdir: Path) -> dict:
+# --- per-method FastSeqProp hyperparameter blocks ---------------------------
+# STE values are FROZEN: they match the seed42/MHB@16hpf/log_gap benchmark run.
+# Gumbel is a SEPARATE block so it can be tuned independently (STE HPs are a
+# known-bad starting point for Gumbel -- never reuse STE HPs for Gumbel).
+_STE_HPARAMS = {
+    "max_iterations": 500,
+    "learning_rate": 0.01,
+    "temperature": 1.0,
+    "temperature_anneal": 0.995,
+    "entropy_weight": 0.01,
+    "eval_every": 10,
+    "early_stopping_patience": 50,
+    "logit_normalization": True,
+    "use_gumbel": False,
+}
+_GUMBEL_HPARAMS = {
+    "max_iterations": 500,
+    "learning_rate": 0.01,
+    "temperature": 1.0,
+    "temperature_anneal": 0.995,
+    "entropy_weight": 0.01,
+    "eval_every": 10,
+    "early_stopping_patience": 50,
+    "logit_normalization": True,
+    "use_gumbel": True,
+}
+# Only these keys may be overridden from the CLI.
+_ALLOWED_OVERRIDE_KEYS = frozenset(
+    {
+        "learning_rate",
+        "temperature",
+        "temperature_anneal",
+        "entropy_weight",
+        "max_iterations",
+        "early_stopping_patience",
+    }
+)
+
+
+def _fsp_hparams(method: str, overrides: dict | None = None) -> dict:
+    """Return the per-method FastSeqProp kwargs for optimize_sequence_gradient.
+
+    ``method`` selects the frozen STE block or the separate Gumbel block.
+    ``overrides`` updates the returned dict for ALLOWED keys only; an unknown
+    key raises ValueError. The base blocks are never mutated (a copy is made).
+    """
+    if method == "fastseqprop_ste":
+        hparams = dict(_STE_HPARAMS)
+    elif method == "fastseqprop_gumbel":
+        hparams = dict(_GUMBEL_HPARAMS)
+    else:
+        raise ValueError(f"unknown FastSeqProp method: {method!r}")
+
+    for key, value in (overrides or {}).items():
+        if key not in _ALLOWED_OVERRIDE_KEYS:
+            raise ValueError(
+                f"unknown override key {key!r}; allowed: {sorted(_ALLOWED_OVERRIDE_KEYS)}"
+            )
+        hparams[key] = value
+    return hparams
+
+
+def run_fastseqprop(method: str, outdir: Path, overrides: dict | None = None) -> dict:
     tools = _make_tools()
     start = _load_start_sequence()
     cargo = _ebfp_cargo()
+    hparams = _fsp_hparams(method, overrides)
     res = tools.optimize_sequence_gradient(
         start_sequence=start,
         target_celltype=TARGET_CELLTYPE,
         timepoint=TIMEPOINT,
         cargo_seq=cargo,
-        max_iterations=500,
-        learning_rate=0.01,
         objective_mode="log_gap",
-        temperature=1.0,
-        temperature_anneal=0.995,
-        logit_normalization=True,
-        entropy_weight=0.01,
-        eval_every=10,
-        early_stopping_patience=50,
-        use_gumbel=(method == "fastseqprop_gumbel"),
         output_csv=str(outdir / "trajectory.csv"),
         verbose=True,
         ratio_epsilon=RATIO_EPSILON,
+        **hparams,
     )
     return {
         "best_score": float(res["best_score"]),
@@ -97,6 +152,7 @@ def run_fastseqprop(method: str, outdir: Path) -> dict:
         "num_eval_steps": int(res.get("num_iterations", -1)),
         "wall_time_s": float(res.get("wall_time", 0.0)),
         "start_sequence": start,
+        "hparams": hparams,
     }
 
 
@@ -152,13 +208,36 @@ def main(argv=None) -> int:
         choices=["fastseqprop_ste", "fastseqprop_gumbel", "ledidi"],
     )
     ap.add_argument("--outdir", required=True)
+    # Optional FastSeqProp hparam overrides. Default None => omit from the
+    # overrides dict so no-flag behavior is byte-identical to the frozen run.
+    ap.add_argument("--lr", type=float, default=None, dest="learning_rate")
+    ap.add_argument("--temperature", type=float, default=None)
+    ap.add_argument("--temp-anneal", type=float, default=None, dest="temperature_anneal")
+    ap.add_argument("--entropy-weight", type=float, default=None, dest="entropy_weight")
+    ap.add_argument("--max-iter", type=int, default=None, dest="max_iterations")
+    ap.add_argument("--patience", type=int, default=None, dest="early_stopping_patience")
+    ap.add_argument("--tag", type=str, default=None, help="free-text label recorded in summary.json")
     args = ap.parse_args(argv)
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
 
+    # Build overrides from only the flags the user actually passed (non-None).
+    overrides = {
+        key: getattr(args, key)
+        for key in (
+            "learning_rate",
+            "temperature",
+            "temperature_anneal",
+            "entropy_weight",
+            "max_iterations",
+            "early_stopping_patience",
+        )
+        if getattr(args, key) is not None
+    }
+
     t0 = time.time()
     if args.method.startswith("fastseqprop"):
-        summary = run_fastseqprop(args.method, outdir)
+        summary = run_fastseqprop(args.method, outdir, overrides)
     else:
         summary = run_ledidi(outdir)
 
@@ -170,6 +249,7 @@ def main(argv=None) -> int:
         ratio_epsilon=RATIO_EPSILON,
         seed=42,
         elapsed_s=time.time() - t0,
+        tag=args.tag,
     )
     (outdir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(

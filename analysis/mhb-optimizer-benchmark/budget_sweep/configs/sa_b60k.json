@@ -1,0 +1,13 @@
+{
+  "start_sequence": "GCAGGCAAGTGGGGCACCCGTATCCTTTCCAACTTACAAGGGTCCCCGTTGTGCGCCAGAGGAAGTCACTTTATATCCGCGCACGGTACTCCTTTTTCTAGTTCTTTCTGCGCTGCATCACATGACTACCCAAAGAAAGACACCCGGGACGGAGATGTACGACCTACGGTCAGCCTGGAGAGTGAATGGTGGAGGTTCAG",
+  "optimizer": "sa",
+  "objective": "log_gap",
+  "ratio_epsilon": 0.1,
+  "seed": 42,
+  "mutations_per_step": 3,
+  "proposals_per_step": 8,
+  "temp_init": 1.0,
+  "temp_exponent": 0.5,
+  "max_iterations": 7500,
+  "budget_calls": 60000
+}

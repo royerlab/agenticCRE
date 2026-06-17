@@ -1,0 +1,13 @@
+{
+  "start_sequence": "GCAGGCAAGTGGGGCACCCGTATCCTTTCCAACTTACAAGGGTCCCCGTTGTGCGCCAGAGGAAGTCACTTTATATCCGCGCACGGTACTCCTTTTTCTAGTTCTTTCTGCGCTGCATCACATGACTACCCAAAGAAAGACACCCGGGACGGAGATGTACGACCTACGGTCAGCCTGGAGAGTGAATGGTGGAGGTTCAG",
+  "optimizer": "adalead",
+  "objective": "log_gap",
+  "ratio_epsilon": 0.1,
+  "seed": 42,
+  "n_population": 8,
+  "mutations_per_offspring": 3,
+  "recombination_rate": 0.1,
+  "top_k": 4,
+  "n_generations": 250,
+  "budget_calls": 2000
+}
