@@ -26,6 +26,7 @@
 | **Adaxial / muscle (seeds)** | `analysis/seed-exploration/figures/seed-exploration-log-gap-adaxial_cell/` | `seed-exploration` |
 | **Objective functions** | `analysis/seed-exploration/figures/sequence-length-mhb-{log,simple}-gap/` | `seed-exploration` |
 | **Optimizer head-to-head (6 methods, matched)** | `analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.{png,pdf}` | `mhb-optimizer-benchmark` |
+| **Optimizer compute-budget ladder (iso-compute)** | `analysis/mhb-optimizer-benchmark/figures/budget_vs_score_mhb.{png,pdf}` | `optimizer-deep-dive` |
 | **FastSeqProp** | `analysis/fastseqprop-optimization/figures/` | `agenticCRE` (main) |
 | **Ledidi** | `analysis/ledidi-vs-ism/figures/` | `agenticCRE` (main) |
 | **MHB Pareto landscape (MHB+adaxial)** | `analysis/mhb-pareto-landscape/figures/pareto-{landscape,analysis}/` | `agenticCRE` (main) |
@@ -103,7 +104,13 @@
 `analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.{png,pdf}` (origin: `mhb-optimizer-benchmark`; PRs #197/#198; 2026-06-16)
 - All 6 methods on ONE matched problem (seed42 · MHB@16hpf · log_gap ε=0.1 · EBFP cargo · chr4 locus · Zebrahub oracle); only the optimizer varies. 2×2 panels: (A) final-score bars **+ ISM seed-spread overlay**, (B) native-step convergence, (C) **wall-clock** convergence, (D) target-vs-background. Rendered via the figure-style skill (17/17 checks, editable-text PDF).
 - **Result: ISM 0.99 (slowest, ~5 h) > FastSeqProp-STE 0.54 (~55× faster) > SA 0.38 > FSP-Gumbel 0.06 ≈ AdaLead 0.04 > Ledidi −0.02.** ISM robust across 8 seeds (1.06–1.18). Bundles: `analysis/mhb-optimizer-benchmark/sequences/{final_scores.csv, final_sequences.fasta, ism_seed_distribution.csv}`; README + spec under that dir.
+- **⚠ Iso-compute caveat — the discrete-method scores are single-operating-point, NOT equal-budget.** ISM/SA/AdaLead ran at very different oracle-call budgets here (ISM ~60k, SA ~8k, AdaLead ~240), so SA's 0.38 and AdaLead's 0.04 are **budget-starved**, not an intrinsic method gap. At *matched* budget (see **E0b**) the ranking collapses — SA→0.96, AdaLead→0.89 at 60k (vs ISM 0.99), and at ~20k both slightly **exceed** ISM. Read E0's bars as "each method at its default setting," not "iso-compute." (FSP-STE/Gumbel/Ledidi are gradient methods — a different regime, not on the budget ladder.)
 - **E1–E3 below are the source / earlier per-method runs** that feed (ISM/SA/AdaLead, FastSeqProp) or predate (Ledidi) this matched figure.
+
+### E0b. Compute-budget ladder (ISM/SA/AdaLead) — the iso-compute correction to E0
+`analysis/mhb-optimizer-benchmark/figures/budget_vs_score_mhb.{png,pdf}` (origin: `optimizer-deep-dive`; 2026-06-17)
+- Best log_gap vs oracle-call budget (log-x), ISM/SA/AdaLead each at {2k, 8k, 20k, 60k}; the ★ stars mark E0's three (unequal-budget) operating points. Figure-style 17/17, editable PDF. Data `analysis/mhb-optimizer-benchmark/sequences/budget_scores.csv`; write-up `analysis/mhb-optimizer-benchmark/budget_sweep/README.md`.
+- **Finding: E0's ISM ≫ SA ≫ AdaLead ordering is largely a budget artifact.** AdaLead 0.04→0.89 and SA 0.38→0.96 when given ISM's 60k budget; **budget crossover** at low compute (AdaLead > SA > ISM at ≤8k; SA/AdaLead > ISM at 20k). Honest claim: *ISM wins given a large oracle budget; AdaLead/SA are more budget-efficient when calls are limited.* Caveats: single seed42; AdaLead's "60k" is approximate (offspring).
 
 ### E1. ISM vs AdaLead vs SA benchmark — the method-comparison set
 `analysis/autodesign-mhb/figures/benchmark/` (files prefixed `ism_adalead_mhb__`; origin: `auto-design`; 2026-04-08)
