@@ -10,15 +10,18 @@
 ```
 AgenticCREAgent
   ├── ClaudeSDKClient (manages conversation)
-  ├── 4 MCP Servers (stdio transport, 41 tools total)
-  │   ├── prediction_server (5 tools)
-  │   ├── optimization_server (12 tools, SLURM-routed)
-  │   ├── analysis_server (12 tools)
-  │   └── discovery_server (12 tools)
-  ├── 3 AgentDefinitions (subagents)
-  │   ├── design-specialist (15 tools)
-  │   ├── analysis-specialist (12 tools)
-  │   └── validation-specialist (subset)
+  ├── 6 MCP Servers (stdio transport, 58 tools total)
+  │   ├── prediction_server (8 tools)
+  │   ├── optimization_server (13 tools, SLURM-routed)
+  │   ├── analysis_server (16 tools)
+  │   ├── discovery_server (14 tools)
+  │   ├── synthesis_server (3 tools)
+  │   └── mammalian_server (4 tools)
+  ├── 3 role AgentDefinitions (subagents)
+  │   ├── biologist-agent        → discovery + (read-only) prediction
+  │   ├── ai-ml-scientist-agent  → prediction + optimization
+  │   └── comp-biologist-agent   → analysis + (read-only) prediction
+  │       (orchestrator assembles their reports into a MasterReport)
   └── 2 Hook Classes (audit trail)
       ├── ReasoningCaptureHooks (in-memory trace)
       └── FileLoggingHooks (disk: session logs + tool_calls.jsonl)
@@ -56,17 +59,17 @@ async with AgenticCREAgent(organism="zebrafish") as agent:
 
 **Critical detail:** The SDK delivers tool results in three formats depending on version and run mode. `_parse_tool_output()` normalizes all three. Never use `isinstance(tool_output, dict)` alone.
 
-### Specialist AgentDefinitions (`sdk_agents.py`)
+### Role AgentDefinitions (`sdk_agents.py`)
 
-Three `AgentDefinition` subagents the orchestrator can delegate to:
+Three role-based `AgentDefinition` subagents the orchestrator can delegate to via the Task tool. Each produces a structured per-role report; the orchestrator assembles all three into a single `MasterReport` persisted to the session dir.
 
-| Specialist | Tools | Scope |
-|-----------|-------|-------|
-| **Design** | 15 (prediction + optimization) | Sequence optimization, prediction, candidate comparison |
-| **Analysis** | 12 (analysis server) | Motif scanning, TFModISCo, naturalness scoring |
-| **Validation** | Subset of prediction | QC predictions on designed sequences |
+| Role agent | Tools | Scope | Report |
+|-----------|-------|-------|--------|
+| **biologist-agent** | discovery + (read-only) prediction | Atlas/Census discovery, DE genes, peaks, candidate biology | `BiologistReport` |
+| **ai-ml-scientist-agent** | prediction + optimization | Forward-pass prediction, sequence optimization, candidate comparison | `MLPredictionReport` |
+| **comp-biologist-agent** | analysis + (read-only) prediction | Motif scanning, TFModISCo, naturalness/QC scoring, interpretation | `InterpretationReport` |
 
-Helper functions: `get_design_specialist(organism)`, `get_analysis_specialist(organism)`, `get_validation_specialist(organism)`, `get_orchestrator_prompt_for_sdk(organism)`.
+The three reports (`biologist_report.json` / `ml_prediction_report.json` / `interpretation_report.json`) are combined into the final `MasterReport`. The default orchestrator model is `claude-opus-4-7`.
 
 ### Hooks (`hooks.py`)
 
@@ -83,15 +86,17 @@ Helper functions: `get_design_specialist(organism)`, `get_analysis_specialist(or
 
 ## MCP Server Topology
 
-Four in-process servers, each wrapping a group of tool functions:
+Six in-process servers, each wrapping a group of tool functions:
 
-| Server | Tools | Count |
-|--------|-------|-------|
-| **Prediction** | decima_predict, decima_filter_tasks, decima_list_celltypes, coda_predict, coda_list_celltypes | 5 |
-| **Optimization** | decima_optimize, decima_optimize_seeds, decima_optimize_seeds_wait, similarity_optimize, get_similarity_weights, multi_init_optimize, compare_candidates, rank_candidates, coda_optimize, ledidi_edit, ledidi_optimize, ledidi_compare_to_ism | 12 |
-| **Analysis** | jaspar_scan, get_jaspar_motif_info, summarize_motif_hits, tfmodisco_discover, interpret_tfmodisco_results, validate_motifs, get_known_markers, compare_to_literature, polygraph_score, compare_naturalness, motif_scan, motif_interpret | 12 |
-| **Discovery** | atlas_search, atlas_info, atlas_check_local, atlas_download, list_available_species, atac_check_availability, atac_peaks_near_tss, refine_promoter_boundaries, de_analysis, list_available_celltypes, extract_promoters, get_tss_coordinates | 12 |
-| **Total** | | **41** |
+| Server | Representative tools | Count |
+|--------|---------------------|-------|
+| **Prediction** | decima_predict, grelu_predict, predict_activity, list_celltypes (3 Decima + 2 gReLU + 3 dispatchers) | 8 |
+| **Optimization** | optimize_sequence (dispatcher), decima_optimize, decima_optimize_seeds[_wait], grelu_optimize, ledidi_optimize, multi_init_optimize, compare_candidates, rank_candidates | 13 |
+| **Analysis** | fimo_scan, jaspar_scan, tfmodisco_discover, interpret_tfmodisco_results, polygraph_score, compare_naturalness, compute_qc_score, score_motif_windows | 16 |
+| **Discovery** | census_browse, census_validate_expression, census_de_genes, atlas_search, atac_peaks_near_tss, peaks_from_de_genes, extract_promoters, get_tss_coordinates | 14 |
+| **Synthesis** | report_subagent, verification_subagent, record_step | 3 |
+| **Mammalian** | mammalian_predict, mammalian_optimize, mammalian_list_celltypes, mammalian_known_cres | 4 |
+| **Total** | | **58** |
 
 **Architecture notes:**
 - Each server module exports `create_<server>_server()` for the stdio runner
@@ -147,12 +152,14 @@ See `execution-model.md` for the full diagram. Key points:
 | File | Purpose |
 |------|---------|
 | `src/agenticcre/agent.py` | `AgenticCREAgent` — primary entry point |
-| `src/agenticcre/sdk_agents.py` | 3 specialist `AgentDefinition`s + orchestrator prompt |
+| `src/agenticcre/sdk_agents.py` | 3 role `AgentDefinition`s (biologist / ai-ml-scientist / comp-biologist) + orchestrator prompt |
 | `src/agenticcre/hooks.py` | `ReasoningCaptureHooks` + `FileLoggingHooks` |
 | `src/agenticcre/mcp/server_runner.py` | Stdio transport + server launcher |
-| `src/agenticcre/mcp/prediction_server.py` | 5 prediction/lookup tools |
-| `src/agenticcre/mcp/optimization_server.py` | 12 optimization tools |
-| `src/agenticcre/mcp/analysis_server.py` | 12 motif/naturalness tools |
-| `src/agenticcre/mcp/discovery_server.py` | 12 data/atlas/promoter tools |
-| `src/agenticcre/sdk/result.py` | `DesignResult`, `ReasoningTrace`, `ReasoningStep` |
+| `src/agenticcre/mcp/prediction_server.py` | 8 prediction/lookup tools |
+| `src/agenticcre/mcp/optimization_server.py` | 13 optimization tools |
+| `src/agenticcre/mcp/analysis_server.py` | 16 motif/naturalness/QC tools |
+| `src/agenticcre/mcp/discovery_server.py` | 14 data/atlas/Census/promoter tools |
+| `src/agenticcre/mcp/synthesis_server.py` | 3 sub-agent report/verification/record_step tools |
+| `src/agenticcre/mcp/mammalian_server.py` | 4 human/mouse (Borzoi + HF Decima) tools |
+| `src/agenticcre/sdk/result.py` | `DesignResult`, `MasterReport`, `ReasoningTrace`, `ReasoningStep` |
 | `src/agenticcre/sdk/prompts.py` | Tool risk classification, organism context |

@@ -25,7 +25,8 @@ echo "Start Time: $(date)"
 echo "=============================================="
 echo ""
 
-PROJECT_DIR=/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-obj-functions
+PROJECT_DIR="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+: "${DECIMA_CHECKPOINT_DIR:?set DECIMA_CHECKPOINT_DIR (see docs/reference/DATA.md)}"
 
 # Create directories
 mkdir -p $PROJECT_DIR/reports/mhb_similarity_weighted

@@ -34,6 +34,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
+from agenticcre.data import paths
 from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
 
 
@@ -138,12 +139,11 @@ def get_tools_instance(
 
         from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
-        # Get checkpoint dir from env var if not provided
+        # Get checkpoint dir from env var / configs (already reads
+        # DECIMA_CHECKPOINT_DIR); may be None -> downstream load surfaces a
+        # clear error.
         if checkpoint_dir is None:
-            checkpoint_dir = os.environ.get(
-                "DECIMA_CHECKPOINT_DIR",
-                "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-            )
+            checkpoint_dir = paths.resolve("decima_checkpoint")
 
         _tools_instance = ZebrafishDecimaTools(
             checkpoint_dir=checkpoint_dir,

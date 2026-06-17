@@ -1,0 +1,35 @@
+# AgenticCRE external-data paths — EXAMPLE
+#
+# Copy this file to `configs/paths.yaml` (git-ignored) and fill in the paths
+# for your machine, OR set the corresponding environment variable (which takes
+# precedence). Anything left blank/absent falls back to a built-in default or
+# raises a clear error at use time. See docs/reference/DATA.md for what each
+# dataset is and where to obtain it.
+#
+# key:                 <path>                              # env var override
+
+# --- model checkpoints / external code ---
+decima_checkpoint:     ""   # DECIMA_CHECKPOINT_DIR   (Decima model checkpoint dir, contains version_0/)
+decima_src:            ""   # DECIMA_SRC_DIR          (decima package src/, for the V3 task-schema checkpoint)
+ledidi_repo:           ""   # LEDIDI_REPO_DIR         (local clone of the ledidi repo, if used)
+
+# --- motif PWM databases ---
+cisbp_pwm_dir:         ""   # AGENTICCRE_CISBP_PWM_DIR (CellOracle CisBP_ver2_<species> motif data dir)
+
+# --- single-cell atlases (zebrahub) ---
+zebrahub_rna:          ""   # AGENTICCRE_ZEBRAHUB_RNA          (zebrahub RNA .h5ad for Decima)
+zebrahub_atac:         ""   # AGENTICCRE_ZEBRAHUB_ATAC         (zebrahub ATAC .h5ad)
+zebrahub_master:       ""   # AGENTICCRE_ZEBRAHUB_MASTER       (zebrahub master .h5ad for DE analysis)
+zebrahub_multiome_dir: ""   # AGENTICCRE_ZEBRAHUB_MULTIOME_DIR (zebrahub multiome V3 peak-metadata dir)
+atac_peaks_bed:        ""   # AGENTICCRE_ATAC_PEAKS_BED
+atac_bam_dir:          ""   # AGENTICCRE_ATAC_BAM_DIR
+
+# --- reference genomes ---
+zebrafish_fasta:       ""   # AGENTICCRE_ZEBRAFISH_FASTA  (GRCz11 genome.fa)
+zebrafish_gtf:         ""   # AGENTICCRE_ZEBRAFISH_GTF    (GRCz11 genes.gtf.gz)
+reference_root:        ""   # AGENTICCRE_REFERENCE_ROOT   (root of shared alignment references, optional)
+
+# Human/mouse genome FASTAs/GTFs are read directly from these env vars by the
+# agent (no key needed here): AGENTICCRE_HUMAN_FASTA / _GTF, AGENTICCRE_HG38_FASTA /
+# _GTF, AGENTICCRE_MOUSE_FASTA / _GTF, AGENTICCRE_GRCM39_FASTA / _GTF,
+# AGENTICCRE_MM10_FASTA / _GTF. See docs/reference/DATA.md.

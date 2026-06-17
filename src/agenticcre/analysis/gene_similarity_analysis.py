@@ -65,7 +65,9 @@ sns.set_palette("husl")
 
 # %%
 # Paths
-PROJECT_ROOT = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE")
+from agenticcre.data import paths
+
+PROJECT_ROOT = paths.repo_root()
 DATA_DIR = PROJECT_ROOT / "results/all_promoters_analysis"
 OUTPUT_DIR = DATA_DIR / "similarity_analysis"
 

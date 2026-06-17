@@ -47,8 +47,10 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
-# Path to local ledidi installation
-LEDIDI_PATH = "/hpc/projects/data.science/yangjoon.kim/github_repos/ledidi"
+from agenticcre.data import paths
+
+# Path to local ledidi installation (env / configs/paths.yaml; may be None)
+LEDIDI_PATH = paths.resolve("ledidi_repo")
 
 # Lazy imports to avoid loading heavy dependencies at module import
 _ledidi_available: Optional[bool] = None
@@ -64,7 +66,7 @@ def _check_ledidi_available() -> bool:
             _ledidi_available = True
         except ImportError:
             # Try adding local path
-            if LEDIDI_PATH not in sys.path:
+            if LEDIDI_PATH and LEDIDI_PATH not in sys.path:
                 sys.path.insert(0, LEDIDI_PATH)
             try:
                 import ledidi

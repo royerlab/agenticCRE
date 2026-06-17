@@ -22,8 +22,10 @@ module load anaconda
 module load data.science
 set +e; conda activate gReLu; set -e
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
-# Same V3-schema PYTHONPATH override as the SLURM script:
-export PYTHONPATH="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ISM-design-daniocell/src:${PYTHONPATH:-}"
+# Same V3-schema PYTHONPATH override as the SLURM script. The V3 DanioCell task
+# schema is supported by this repo's src; override AGENTICCRE_SRC_OVERRIDE to
+# point elsewhere (e.g. a worktree holding a different schema).
+export PYTHONPATH="${AGENTICCRE_SRC_OVERRIDE:-$REPO_DIR/src}:${PYTHONPATH:-}"
 
 for t in "${TISSUES[@]}"; do
     z=results/peaks-parts-list/$t/decima_validation_zebrahub.csv

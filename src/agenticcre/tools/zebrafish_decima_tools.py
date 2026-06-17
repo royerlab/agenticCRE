@@ -13,7 +13,7 @@ Key differences from GReLUTools:
 - Custom ISM that processes one sequence at a time
 - Filters tasks by cell type name instead of task indices
 
-Based on: /hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/
+Based on the Decima applications sequence-design notebooks.
 """
 
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -28,6 +28,8 @@ from pathlib import Path
 from tqdm import tqdm
 import time
 from collections import deque
+
+from agenticcre.data import paths
 
 # Import temporal objective (lazy to avoid circular imports)
 _TemporalSpecificityObjective = None
@@ -147,9 +149,9 @@ class ZebrafishDecimaTools:
             model_params = model_params.copy()  # Don't modify original
             model_params['init_mode'] = 'random'
 
-            # Add decima source to path
-            decima_src = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
-            if decima_src not in sys.path:
+            # Add decima source to path (env / configs/paths.yaml; may be None)
+            decima_src = paths.resolve("decima_src")
+            if decima_src and decima_src not in sys.path:
                 sys.path.insert(0, decima_src)
 
             # Import after adding to path
@@ -734,12 +736,11 @@ class ZebrafishDecimaTools:
                           if c in self.task_df.columns)
             tp_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
 
-            # Load precomputed baseline
-            baseline_path = os.path.join(
-                os.path.dirname(os.environ.get("BASELINE_MHB_PATH",
-                    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell/baseline_mhb_temporal.json")),
-                os.path.basename(os.environ.get("BASELINE_MHB_PATH",
-                    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ISM-design-daniocell/baseline_mhb_temporal.json")))
+            # Load precomputed baseline (repo-relative default; BASELINE_MHB_PATH overrides)
+            _baseline_default = str(
+                paths.repo_root() / "results" / "ISM-design-daniocell" / "baseline_mhb_temporal.json"
+            )
+            baseline_path = os.environ.get("BASELINE_MHB_PATH", _baseline_default)
             with open(baseline_path) as _f:
                 baseline_data = _json.load(_f)
 

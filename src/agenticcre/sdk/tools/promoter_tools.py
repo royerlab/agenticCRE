@@ -30,22 +30,26 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 import warnings
 
+from agenticcre.data import paths as _paths
 
-# Default paths for genome files (HPC reference paths)
+
+# Default genome file paths resolved via env / configs/paths.yaml (no personal
+# or absolute lab paths baked in). Values may be None; AGENTICCRE_* env-var
+# overrides in GENOME_PATH_ENV_VARS still take precedence at lookup time.
 DEFAULT_GENOME_PATHS = {
     "zebrafish": {
-        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/fasta/genome.fa",
-        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/genes/genes.gtf.gz",
+        "fasta": _paths.resolve("zebrafish_fasta"),
+        "gtf": _paths.resolve("zebrafish_gtf"),
         "assembly": "GRCz11",
     },
     "human": {
-        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/fasta/genome.fa",
-        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/genes/genes.gtf.gz",
+        "fasta": os.environ.get("AGENTICCRE_HUMAN_FASTA") or os.environ.get("AGENTICCRE_HG38_FASTA"),
+        "gtf": os.environ.get("AGENTICCRE_HUMAN_GTF") or os.environ.get("AGENTICCRE_HG38_GTF"),
         "assembly": "GRCh38",
     },
     "mouse": {
-        "fasta": "/hpc/reference/sequencing_alignment/alignment_references/mouse_gencode_M31_GRCm39_cellranger/fasta/genome.fa",
-        "gtf": "/hpc/reference/sequencing_alignment/alignment_references/mouse_gencode_M31_GRCm39_cellranger/genes/genes.gtf.gz",
+        "fasta": os.environ.get("AGENTICCRE_MOUSE_FASTA") or os.environ.get("AGENTICCRE_GRCM39_FASTA") or os.environ.get("AGENTICCRE_MM10_FASTA"),
+        "gtf": os.environ.get("AGENTICCRE_MOUSE_GTF") or os.environ.get("AGENTICCRE_GRCM39_GTF") or os.environ.get("AGENTICCRE_MM10_GTF"),
         "assembly": "GRCm39",
     },
 }
@@ -101,7 +105,7 @@ def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
     """
     gene_annotations = {}
 
-    if not Path(gtf_path).exists():
+    if not gtf_path or not Path(gtf_path).exists():
         raise FileNotFoundError(
             f"GTF file not found: {gtf_path}. "
             "Please download the annotation file first."
@@ -238,6 +242,21 @@ def get_tss_coordinates(
         paths = _get_genome_paths(species)
         gtf_path = paths["gtf"]
 
+    # No reference configured -> graceful error instead of Path(None) / raise.
+    if not gtf_path:
+        return {
+            "error": (
+                f"{species} reference genome not configured; set "
+                f"AGENTICCRE_{species.upper()}_FASTA/_GTF or configs/paths.yaml "
+                f"— see docs/reference/DATA.md"
+            ),
+            "tss_coords": [],
+            "found": 0,
+            "missing": list(genes),
+            "n_missing": len(genes),
+            "species": species,
+        }
+
     # Load annotations
     annotations = _load_gene_annotations(gtf_path)
 
@@ -325,8 +344,21 @@ def extract_promoters(
     if genome is None:
         genome = paths["assembly"]
 
+    # No reference configured (env / configs/paths.yaml unset) -> graceful error
+    # rather than constructing Path(None) downstream.
+    if not fasta_path or not gtf_path:
+        return {
+            "error": (
+                f"{species} reference genome not configured; set "
+                f"AGENTICCRE_{species.upper()}_FASTA/_GTF or configs/paths.yaml "
+                f"— see docs/reference/DATA.md"
+            ),
+            "species": species,
+            "genome": genome,
+        }
+
     # Check if files exist
-    if not Path(fasta_path).exists():
+    if not fasta_path or not Path(fasta_path).exists():
         return {
             "error": f"Genome FASTA not found: {fasta_path}",
             "suggestion": "Download the genome file or set GENOME_FASTA_PATH environment variable",
@@ -334,7 +366,7 @@ def extract_promoters(
             "genome": genome,
         }
 
-    if not Path(gtf_path).exists():
+    if not gtf_path or not Path(gtf_path).exists():
         return {
             "error": f"Annotation GTF not found: {gtf_path}",
             "suggestion": "Download the GTF file or set GENOME_GTF_PATH environment variable",
@@ -463,6 +495,17 @@ def extract_genomic_sequences(
         fasta_path = paths["fasta"]
     if genome is None:
         genome = paths["assembly"]
+
+    if not fasta_path:
+        return {
+            "error": (
+                f"{species} reference genome not configured; set "
+                f"AGENTICCRE_{species.upper()}_FASTA/_GTF or configs/paths.yaml "
+                f"— see docs/reference/DATA.md"
+            ),
+            "species": species,
+            "genome": genome,
+        }
 
     if not Path(fasta_path).exists():
         return {

@@ -6,6 +6,7 @@ Gradient-based optimization (500 steps) using the same starting sequence
 (grelu seed=42) and EBFP cargo as all ISM benchmarks for fair comparison.
 """
 
+import os
 import sys
 import json
 import time
@@ -22,10 +23,12 @@ from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 # Configuration (matches the ISM benchmarks exactly)
 # ============================================================================
 
-CHECKPOINT_DIR = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
-    "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-)
+CHECKPOINT_DIR = os.environ.get("DECIMA_CHECKPOINT_DIR")
+if not CHECKPOINT_DIR:
+    raise SystemExit(
+        "DECIMA_CHECKPOINT_DIR is not set. Point it at the Decima checkpoint "
+        "directory (the trained-weights folder). See docs/reference/DATA.md."
+    )
 
 TARGET_CELLTYPE = "adaxial cell"
 TIMEPOINT = "16hpf"

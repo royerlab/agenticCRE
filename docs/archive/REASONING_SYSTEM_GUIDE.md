@@ -1,5 +1,14 @@
 # Meta-Agent Reasoning System - Implementation Guide
 
+> **⚠️ DEPRECATED — historical context only.**
+> This document describes the **retired pre-SDK "Meta-Agent" reasoning system**
+> (`MetaAgent` / `TaskPlanner` / `ToolDiscovery` / `coordinator`), which has been
+> removed. The current system is the **SDK-native `AgenticCREAgent`**, built on
+> `claude-agent-sdk`, with reasoning captured by `ReasoningCaptureHooks` rather than a
+> custom planner. See [`../architecture/sdk-architecture.md`](../architecture/sdk-architecture.md)
+> for the current architecture and [`QUICK_START.md`](QUICK_START.md) for usage.
+> This file is kept for historical reference and does **not** reflect the codebase.
+
 **Status:** ✅ Complete - Ready to use
 
 ## Overview

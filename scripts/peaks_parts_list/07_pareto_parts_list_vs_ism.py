@@ -17,11 +17,12 @@ Usage:
 Required inputs (produced by the earlier pipeline steps):
   - results/peaks-parts-list/{tissue}/decima_validation.csv (from 03)
   - results/peaks-parts-list/{tissue}/seeds.json (from 02; used for gene labels)
-  - agenticCRE-seed-exploration/.../seed-exploration-log-gap-{celltype}/   (ISM baselines)
+  - $AGENTICCRE_SEED_EXPLORATION_DIR/seed-exploration-log-gap-{celltype}/   (ISM baselines)
 """
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -34,8 +35,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
+# ISM seed-exploration baselines may live in a sibling worktree. This is the
+# worktree/repo ROOT; the code below appends "results/seed-exploration-...".
+# Override with $AGENTICCRE_SEED_EXPLORATION_ROOT; defaults to this repo root.
+_REPO_ROOT = Path(os.environ.get("AGENTICCRE_REPO_ROOT", Path(__file__).resolve().parents[2]))
 SEED_EXPLORATION_ROOT = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration"
+    os.environ.get("AGENTICCRE_SEED_EXPLORATION_ROOT", _REPO_ROOT)
 )
 
 # V3 celltype → directory-name slug used by seed-exploration

@@ -7,10 +7,18 @@ from pathlib import Path
 from agenticcre.sdk.tools.promoter_tools import _get_genome_paths, extract_promoters, get_tss_coordinates
 
 
-def test_mouse_default_reference_points_to_grcm39_cellranger() -> None:
+def test_mouse_reference_has_no_hardcoded_default(monkeypatch) -> None:
+    """With env unset, mouse fasta/gtf resolve to None (no personal default baked in)."""
+    monkeypatch.delenv("AGENTICCRE_MOUSE_FASTA", raising=False)
+    monkeypatch.delenv("AGENTICCRE_GRCM39_FASTA", raising=False)
+    monkeypatch.delenv("AGENTICCRE_MM10_FASTA", raising=False)
+    monkeypatch.delenv("AGENTICCRE_MOUSE_GTF", raising=False)
+    monkeypatch.delenv("AGENTICCRE_GRCM39_GTF", raising=False)
+    monkeypatch.delenv("AGENTICCRE_MM10_GTF", raising=False)
+
     paths = _get_genome_paths("mouse")
-    assert "mouse_gencode_M31_GRCm39_cellranger" in paths["fasta"]
-    assert "mouse_gencode_M31_GRCm39_cellranger" in paths["gtf"]
+    assert paths["fasta"] is None
+    assert paths["gtf"] is None
     assert paths["assembly"] == "GRCm39"
 
 
@@ -30,7 +38,12 @@ def test_reference_env_overrides(monkeypatch, tmp_path: Path) -> None:
 def test_mouse_grcm39_reference_extracts_real_promoters_if_available() -> None:
     """HPC integration smoke for the provided GRCm39 CellRanger reference."""
     paths = _get_genome_paths("mouse")
-    if not Path(paths["fasta"]).exists() or not Path(paths["gtf"]).exists():
+    if (
+        not paths.get("fasta")
+        or not paths.get("gtf")
+        or not Path(paths["fasta"]).exists()
+        or not Path(paths["gtf"]).exists()
+    ):
         return
 
     tss = get_tss_coordinates(["Mnx1", "Olig2", "Sox10", "Gt(ROSA)26Sor"], species="mouse")

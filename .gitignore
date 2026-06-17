@@ -163,6 +163,7 @@ api_keys.txt
 configs/llm.yaml
 configs/llm.local.yaml
 configs/*.local.yaml
+configs/paths.yaml
 
 # Spyder project settings
 .spyderproject
@@ -266,3 +267,7 @@ docs/slides/*.pptx
 
 # SLURM output files
 slurm-*.out
+
+# Internal AI-dev / onboarding docs — kept locally, not shipped in the public repo
+CLAUDE.md
+ONBOARDING.md

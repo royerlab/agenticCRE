@@ -12,7 +12,7 @@ chooses many preliminary tools).
 
 Usage:
     python -m scripts.m6_canonical.run_canonical_demo \\
-        --output-dir /hpc/scratch/.../agenticcre/m6/run_<TIMESTAMP> \\
+        --output-dir results/m6/run_<TIMESTAMP> \\
         --prompt "Design a midbrain-hindbrain-boundary enhancer at 16hpf with 3 seeds" \\
         --max-turns 20 \\
         --model claude-sonnet-4-5

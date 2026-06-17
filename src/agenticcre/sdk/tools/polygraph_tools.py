@@ -26,11 +26,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from agenticcre.data import paths
 
-# Default paths for precomputed embeddings
+
+# Default paths for precomputed embeddings (committed to this repo under data/)
 DEFAULT_EMBEDDING_PATHS = {
-    "zebrafish_promoters": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/references/zebrafish_promoters_embeddings.pkl",
-    "zebrafish_enhancers": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/references/zebrafish_enhancers_embeddings.pkl",
+    "zebrafish_promoters": str(paths.repo_path("data", "references", "zebrafish_promoters_embeddings.pkl")),
+    "zebrafish_enhancers": str(paths.repo_path("data", "references", "zebrafish_enhancers_embeddings.pkl")),
 }
 
 

@@ -40,7 +40,7 @@ export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 # install currently points at agenticCRE-support-mammalian (older schema). Prepending
 # the daniocell src dir to PYTHONPATH overrides for this run only — does not modify
 # the shared env. AGENTICCRE_SRC_OVERRIDE can be set externally to switch.
-AGENTICCRE_SRC_OVERRIDE="${AGENTICCRE_SRC_OVERRIDE:-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ISM-design-daniocell/src}"
+AGENTICCRE_SRC_OVERRIDE="${AGENTICCRE_SRC_OVERRIDE:-$REPO_DIR/src}"
 if [ -d "$AGENTICCRE_SRC_OVERRIDE" ]; then
     export PYTHONPATH="$AGENTICCRE_SRC_OVERRIDE:${PYTHONPATH:-}"
     echo "PYTHONPATH override: $AGENTICCRE_SRC_OVERRIDE (V3 daniocell schema)"

@@ -25,9 +25,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 import requests
 
+from agenticcre.data import paths
 
-# Default path to atlas registry
-DEFAULT_REGISTRY_PATH = "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/atlases/atlas_registry.json"
+
+# Default path to atlas registry (committed to this repo)
+DEFAULT_REGISTRY_PATH = str(paths.repo_path("data", "atlases", "atlas_registry.json"))
 
 
 def _load_registry(registry_path: Optional[str] = None) -> Dict[str, Any]:
@@ -59,8 +61,8 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "n_cells": 500000,
                 "reference": "Farrell et al., Science 2018",
                 "local_paths": {
-                    "RNA": "/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_rna_for_decima.h5ad",
-                    "multiome": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/data/atlases/zebrahub_multiome_processed.h5ad"
+                    "RNA": paths.resolve("zebrahub_rna"),
+                    "multiome": str(paths.repo_path("data", "atlases", "zebrahub_multiome_processed.h5ad"))
                 }
             },
             "daniocell": {
@@ -347,7 +349,7 @@ def atlas_download(
         "instructions": [
             f"1. Visit {info.get('url', 'the atlas website')}",
             "2. Download the H5AD file for your timepoint of interest",
-            f"3. Place the file in: {output_dir or '/hpc/projects/.../data/atlases/'}",
+            f"3. Place the file in: {output_dir or 'data/atlases/'}",
             "4. Update atlas_registry.json with the local path",
         ],
         "note": "Automated download not implemented - manual download required",

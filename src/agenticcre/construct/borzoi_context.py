@@ -19,29 +19,24 @@ from agenticcre.construct.registry import InsertionSite, get_insertion_site
 BORZOI_CONTEXT_LENGTH = 524_288
 BORZOI_DEFAULT_ELEMENT_LENGTH = 200
 
-# Defaults reflect the lab HPC layout.  Environment variables take precedence;
+# Default FASTA candidates are sourced from environment variables (no personal
+# or absolute lab paths are baked in).  Environment variables take precedence;
 # mouse mm10 is intentionally not silently redirected to GRCm39 because the
 # Rosa26 coordinate in configs/constructs.yaml is mm10.
-_DEFAULT_FASTA_BY_ASSEMBLY = {
-    "hg38": [
-        "/hpc/reference/sequencing_alignment/alignment_references/human_genome_GRCh38/fasta/genome.fa",
-        "/hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/fasta/genome.fa",
-    ],
-    "grch38": [
-        "/hpc/reference/sequencing_alignment/alignment_references/human_genome_GRCh38/fasta/genome.fa",
-        "/hpc/reference/sequencing_alignment/alignment_references/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/fasta/genome.fa",
-    ],
-    # Keep mm10 separate from GRCm39: the construct registry's Rosa26_mouse
-    # coordinate is mm10, and silently fetching GRCm39 flanks would be an
-    # assembly mismatch.
-    "mm10": [
-        "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_mm10/fasta/genome.fa",
-    ],
-    "grcm39": [
-        "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_GRCm39/fasta/genome.fa",
-        "/hpc/reference/sequencing_alignment/alignment_references/mouse_gencode_M31_GRCm39_cellranger/fasta/genome.fa",
-    ],
-}
+def _default_fasta_by_assembly() -> dict[str, list[str]]:
+    def _env_paths(*names: str) -> list[str]:
+        return [v for v in (os.environ.get(n) for n in names) if v]
+
+    human = _env_paths("AGENTICCRE_HG38_FASTA", "AGENTICCRE_HUMAN_FASTA")
+    return {
+        "hg38": list(human),
+        "grch38": list(human),
+        # Keep mm10 separate from GRCm39: the construct registry's Rosa26_mouse
+        # coordinate is mm10, and silently fetching GRCm39 flanks would be an
+        # assembly mismatch.
+        "mm10": _env_paths("AGENTICCRE_MM10_FASTA", "AGENTICCRE_MOUSE_FASTA"),
+        "grcm39": _env_paths("AGENTICCRE_GRCM39_FASTA", "AGENTICCRE_MOUSE_FASTA"),
+    }
 
 _ENV_BY_SPECIES = {
     "human": ("AGENTICCRE_HUMAN_FASTA", "AGENTICCRE_HG38_FASTA"),
@@ -110,7 +105,7 @@ def resolve_borzoi_fasta_path(
             if path.exists():
                 return path
 
-    for default in _DEFAULT_FASTA_BY_ASSEMBLY.get(site.assembly.lower(), []):
+    for default in _default_fasta_by_assembly().get(site.assembly.lower(), []):
         path = Path(default)
         checked.append(str(path))
         if path.exists():
