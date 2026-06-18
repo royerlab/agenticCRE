@@ -156,6 +156,22 @@ BASELINE_TOOLS = [
 ]
 
 
+# Injected as the next user turn when the agent calls AskUserQuestion during a
+# headless (non-interactive) run_once. In query()/one-shot mode AskUserQuestion
+# returns an empty answer and the agent stalls mid-plan; this hands it an honest
+# "no human available — decide and document" signal so its own reasoning carries
+# it to a complete, auditable plan instead of hanging on the unanswered question.
+HEADLESS_ASKUSER_SENTINEL = (
+    "No interactive user is available to answer (this is a headless, automated "
+    "run). Do not ask again. Proceed with the most scientifically defensible "
+    "choice for the question(s) you just raised, using the Census/atlas evidence "
+    "you already gathered. Explicitly record, in your final plan, (a) the "
+    "assumption you made, (b) the alternatives you considered, and (c) what you "
+    "would have asked a human — so the decision is auditable. Then complete the "
+    "full design plan."
+)
+
+
 class AgenticCREAgent:
     """
     Main agent client for regulatory element design using Claude Agent SDK.
@@ -216,6 +232,7 @@ class AgenticCREAgent:
         small_fast_model: Optional[str] = None,
         role_agent_model: Optional[str] = None,
         enable_sdk_hooks: bool = True,
+        headless_auto_answer: bool = True,
     ):
         self.organism = organism
         self.model = model
@@ -231,6 +248,11 @@ class AgenticCREAgent:
         self.small_fast_model = small_fast_model
         self.role_agent_model = role_agent_model
         self.enable_sdk_hooks = enable_sdk_hooks
+        # When True, run_once() drives a bidirectional ClaudeSDKClient and
+        # auto-answers any AskUserQuestion with HEADLESS_ASKUSER_SENTINEL
+        # instead of letting the one-shot query() path return an empty answer
+        # (which makes the agent stall mid-plan). See run_once().
+        self.headless_auto_answer = headless_auto_answer
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -498,22 +520,55 @@ class AgenticCREAgent:
     # Batch mode (one-shot)
     # -----------------------------------------------------------------
 
+    @staticmethod
+    def _msg_has_askuserquestion(msg: Any) -> bool:
+        """True if an AssistantMessage contains an AskUserQuestion tool use.
+
+        Mirrors ``StreamingUI._should_handle_question`` so the headless
+        driver detects the gate the same way the interactive UI does.
+        """
+        if not isinstance(msg, AssistantMessage):
+            return False
+        for block in getattr(msg, "content", []) or []:
+            if isinstance(block, ToolUseBlock) and block.name == "AskUserQuestion":
+                return True
+        return False
+
+    def _ingest_message(self, msg: Any) -> None:
+        """Shared per-message handling for both run_once transports."""
+        self._messages.append(msg)
+        self._process_message(msg)
+        if self.verbose and isinstance(msg, AssistantMessage):
+            for block in msg.content:
+                if isinstance(block, TextBlock):
+                    print(block.text[:200])
+
     async def run_once(self, goal: str) -> DesignResult:
-        """Instance one-shot run: drives query(), populates this instance,
-        and returns the DesignResult.
+        """Instance one-shot run: populates this instance and returns the
+        DesignResult.
+
+        Transport depends on ``self.headless_auto_answer``:
+
+        - **True (default)** — drives a bidirectional ``ClaudeSDKClient`` and,
+          whenever the agent calls ``AskUserQuestion`` (e.g. the Census
+          disambiguation gate fires), auto-injects ``HEADLESS_ASKUSER_SENTINEL``
+          as the next user turn. Without this, the one-shot ``query()`` path
+          returns an empty AskUserQuestion answer and the agent stalls mid-plan
+          (observed 2/5 in the neutral headless baseline). The sentinel hands
+          the agent an honest "no interactive user — decide and document"
+          signal so its own reasoning carries it to a complete plan.
+        - **False** — legacy one-shot ``query()`` (no AskUserQuestion recovery).
 
         Unlike the run() staticmethod, this leaves the populated instance
         available to the caller — the benchmark runner reads
         ``self.final_text`` and ``self.get_design_result()`` afterwards.
         """
         options = self._build_options(goal)
-        async for msg in query(prompt=goal, options=options):
-            self._messages.append(msg)
-            self._process_message(msg)
-            if self.verbose and isinstance(msg, AssistantMessage):
-                for block in msg.content:
-                    if isinstance(block, TextBlock):
-                        print(block.text[:200])
+        if self.headless_auto_answer:
+            await self._run_once_bidirectional(goal, options)
+        else:
+            async for msg in query(prompt=goal, options=options):
+                self._ingest_message(msg)
         self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
         if self.verbose:
             print(self._format_cost_breakdown(self._result.metadata["cost_breakdown"]))
@@ -521,6 +576,30 @@ class AgenticCREAgent:
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.end_session(result)
         return result
+
+    async def _run_once_bidirectional(self, goal: str, options: Any) -> None:
+        """Drive a bidirectional ``ClaudeSDKClient`` for one headless run,
+        auto-answering any ``AskUserQuestion`` with ``HEADLESS_ASKUSER_SENTINEL``.
+
+        One loop iteration per agent turn (mirrors ``StreamingUI.run_agent``'s
+        turn loop, minus the human prompt). A turn that ends having called
+        AskUserQuestion gets the sentinel injected as the next user turn;
+        otherwise the run is complete. Bounded by ``max_turns`` as a backstop.
+        """
+        async with ClaudeSDKClient(options=options) as client:
+            await client.query(goal)
+            for _turn in range(self.max_turns + 5):
+                asked = False
+                async for msg in client.receive_response():
+                    self._ingest_message(msg)
+                    if self._msg_has_askuserquestion(msg):
+                        asked = True
+                if not asked:
+                    break
+                if self.verbose:
+                    print("[headless] AskUserQuestion raised — injecting "
+                          "no-human sentinel and continuing.")
+                await client.query(HEADLESS_ASKUSER_SENTINEL)
 
     @staticmethod
     async def run(
