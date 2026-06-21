@@ -78,6 +78,63 @@ export ANTHROPIC_API_KEY=sk-ant-...
 > (`decima_predict`, `decima_optimize`, `grelu_optimize`, `ledidi_*`) must run on HPC. Use a laptop
 > for design planning, `--dry-run`, Census discovery, motif analysis, and development/tests.
 
+#### Local Mac (Apple Silicon) — `uv`, no conda
+
+On a Mac without conda, use [`uv`](https://docs.astral.sh/uv/) instead of `make env-laptop`. This
+provisions the same **laptop CPU** environment (agent orchestration, Census discovery, motif
+analysis, `--dry-run`, tests) — GPU forward passes and SLURM optimizers still require HPC.
+
+```bash
+# 0. Prerequisite: uv (https://astral.sh/uv).  Check / install:
+uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# 1. Create a virtual environment (uv downloads CPython 3.12 automatically if needed)
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+
+# 2. Editable install with dev extras.
+#    NOTE: uv venvs ship no `pip` module — use `uv pip` (not `python -m pip`).
+uv pip install --python .venv/bin/python -e '.[dev]'
+```
+
+**Authentication.** Live agent runs go through the Claude Code CLI (`claude` on PATH; install with
+`npm install -g @anthropic-ai/claude-code` if you don't already have it). On macOS the CLI
+authenticates one of two ways:
+
+- **Your logged-in Claude account** — if you already use Claude Code, the SDK-native agent
+  (`agenticcre design` / `agenticcre stream`) runs with **no API key** (credentials live in the
+  macOS Keychain).
+- **An Anthropic API key** — required for `--dry-run` and any direct/programmatic (`anthropic`
+  SDK) use. On zsh (the macOS default), add it to `~/.zshrc`:
+
+```bash
+echo 'export ANTHROPIC_API_KEY="sk-ant-..."' >> ~/.zshrc   # NOT ~/.bashrc on macOS
+chmod 600 ~/.zshrc                                          # keep it private
+source ~/.zshrc
+```
+
+> For a secret you'd rather not keep in plaintext, store it in the macOS Keychain
+> (`security add-generic-password -a "$USER" -s ANTHROPIC_API_KEY -w`) and have `~/.zshrc`
+> export it via `security find-generic-password -a "$USER" -s ANTHROPIC_API_KEY -w`.
+
+**Verify the install:**
+
+```bash
+source .venv/bin/activate
+
+# Fast unit tests (everything mocked — no API key needed)
+env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
+
+# Laptop-safe agent smoke test (mock tools; requires ANTHROPIC_API_KEY)
+agenticcre design --dry-run "Design an eye-specific enhancer at 24hpf"
+```
+
+> `make doctor` is conda-oriented: on a `uv` setup its `conda` / `env` / `agenticcre` lines read
+> FAIL even when the install is healthy — rely on the two checks above instead.
+>
+> **Windows:** native Windows setup is not yet documented (TODO). Use WSL2 and follow these
+> Linux/`uv` steps in the meantime.
+
 ### Python API
 
 ```python
