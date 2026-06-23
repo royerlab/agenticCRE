@@ -1,0 +1,122 @@
+# External data & model setup
+
+How AgenticCRE makes its datasets (Zebrahub / DanioCell) and model checkpoints
+(DanioDecima, plus the already-public Borzoi / Decima / ATAC-CATlas / MPRA-Gosai)
+available to users outside the lab — without hosting a GPU service.
+
+> **Status:** scaffolding landed (this branch). Artifact *uploads*, the per-tool
+> *rewiring*, and checksum population are follow-ups — see [Roadmap](#roadmap).
+
+## Strategy: registry-first, tiered, local cache
+
+Bring the data to the user via **public registries + a local cache**, rather
+than hosting a server:
+
+- **Models** mostly already live on **HuggingFace** (`Genentech/*`) and are pulled
+  on demand by the gReLU / `hf_hub_download` loaders — nothing to host. The one
+  exception is **DanioDecima**, which must be uploaded to HF (it currently lives
+  on a non-backed-up `/hpc/scratch` path).
+- **Reference genomes** come straight from **Ensembl / GENCODE / UCSC**.
+- **Lab-generated data** (atlases, ATAC, the V3 peak cache, embeddings) goes to
+  **Zenodo** (citable DOI + checksums) — unless already on **CZ CELLxGENE Census**.
+- **Small config/sequence files** ship **inside the package**.
+
+A hosted MCP/GPU inference server is intentionally *not* the default (open-ended
+cost, uptime, and security burden). If GPU-less access is needed later, prefer a
+**serverless** endpoint (Modal / Replicate / HF Inference Endpoints) behind one
+tool — see [Roadmap](#roadmap).
+
+## How resolution works
+
+`agenticcre.paths.resolve()` is the single source of truth. For any artifact it
+returns the **first existing path** by precedence:
+
+1. **Env override** — the artifact's env var(s), e.g. `AGENTICCRE_GRCZ11_FASTA`,
+   `DECIMA_CHECKPOINT_DIR`, `ZEBRAHUB_ATLAS_PATH`. *(HPC sets these → unchanged.)*
+2. **Local cache** — `AGENTICCRE_DATA_DIR/<dest>` (default: the platform cache
+   dir, e.g. `~/Library/Caches/agenticcre`). This is where `fetch-data` writes.
+3. **Legacy default** — the original lab/HPC path, so existing HPC runs keep
+   working with zero changes.
+
+```python
+from agenticcre import paths
+fasta = paths.resolve(
+    "zebrafish_grcz11_fasta",
+    env_vars=("AGENTICCRE_GRCZ11_FASTA", "AGENTICCRE_ZEBRAFISH_FASTA"),
+    legacy_default="/hpc/reference/.../zebrafish_genome_GRCz11/fasta/genome.fa",
+    require=True,
+)
+```
+
+The catalog of artifacts (source, dest, env var, legacy path, tier, license,
+sha256) lives in `src/agenticcre/data/data_manifest.yaml`.
+
+## Tiers of accessibility
+
+| Tier | Setup | Unlocks |
+|------|-------|---------|
+| **0** | `pip install` only | construct design, **CZ CELLxGENE Census** discovery, JASPAR scans, in-package configs |
+| **1** | `agenticcre fetch-data --tier 1` (CPU) | genomes + motif DBs + atlases + peak cache → promoter/TSS, peaks-from-DE, motif scoring, polygraph, DE |
+| **2** | `fetch-data --tier 2` + **CUDA GPU** | DanioDecima / Borzoi predict + ISM/optimization |
+
+## `agenticcre fetch-data`
+
+```bash
+agenticcre fetch-data --list                 # show every artifact + resolution status
+agenticcre fetch-data --tier 1 --dry-run     # what tier-1 would download (no network)
+agenticcre fetch-data --tier 1               # stage CPU data into the cache
+agenticcre fetch-data --artifact daniodecima_checkpoint
+agenticcre fetch-data --check                # verify sha256 of cached artifacts
+agenticcre fetch-data --data-dir /scratch/agenticcre --tier 1   # custom cache root
+```
+
+Anything already satisfied by an env var or the legacy path is **skipped**.
+`managed-grelu` artifacts (Borzoi etc.) are reported but not pre-staged — gReLU
+fetches them at model-load time. Backends: `hf_model`/`hf_dataset` →
+`hf_hub_download`; `url` → streaming HTTP (+gunzip); `zenodo` → DOI→file;
+`census_api` → no download. Gated HF repos honor `HF_TOKEN`.
+
+## Roadmap
+
+**Phase 1 — scaffolding (this branch).** `agenticcre/paths.py`, the draft
+`data_manifest.yaml`, the `fetch-data` CLI, and tests. Additive and safe — no
+existing tool behavior changes (everything still falls back to env/legacy paths).
+
+**Phase 2 — rewire tools through `paths.resolve()`** (keep env overrides as top
+precedence). Files: `sdk/tools/promoter_tools.py`, `construct/borzoi_context.py`,
+`sdk/tools/peaks_parts_list_tools.py`, `motif_window_tools.py`, `comp_bio_tools.py`,
+`atlas_tools.py`, `de_tools.py`, `atac_tools.py`, `polygraph_tools.py`,
+`tools/zebrafish_decima_tools.py` (+ **HF-first** checkpoint loading),
+`sdk/tools/decima_tools.py`, and `agent.py`'s MCP `passthrough_env` block. Also
+fix paths that are really **repo-relative files referenced by absolute `/hpc`
+paths** (atlas registry, multiome h5ad, embeddings) to use `importlib.resources`.
+
+**Phase 3 — publish artifacts + fill the manifest.** Upload DanioDecima to HF;
+deposit atlases/peak-cache/embeddings on Zenodo (or confirm Census); set real
+URLs, `sha256`, `size`, `license`, and HF `repo_id`/Zenodo `doi`.
+
+**Phase 4 (optional) — remote inference** for GPU-less users via a serverless
+endpoint behind the prediction tool (Tier 2b).
+
+## Open decisions (block Phase 3)
+
+- **DanioDecima HF org + license** (`czbiohub-sf/` vs `royerlab/`). Highest
+  priority — the scratch checkpoint is not backed up.
+- **Is Zebrahub RNA already on CZ CELLxGENE Census?** If yes, use the Census API
+  and skip hosting multi-GB h5ad.
+- **Atlas sizes** → Zenodo (≤50 GB/record) vs HF dataset vs bucket.
+- **Per-artifact licenses** (Genentech redistribution terms, Zebrahub release,
+  derived embeddings/parquet).
+- **Genome pinning** — lab Cellranger FASTAs vs vanilla Ensembl/GENCODE; verify
+  whether Borzoi/Decima expect **mm10 vs GRCm39** (both appear in the code).
+- **Vendor** the cisBP-Danio 115-motif consensus CSV in-package? (<1 MB, yes.)
+- **CODA/Malinois** (deprecated) — Zenodo for benchmark reproducibility, or leave
+  HPC-only?
+- **Checksums** — compute `sha256` for every published artifact and bake into the
+  manifest so `--check` is enforceable.
+
+## GPU note
+
+Even with weights staged locally, **Tier-2 forward passes (DanioDecima, Borzoi)
+need a CUDA GPU**; CPU/MPS works but is slow. Borzoi additionally wants
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments`.
