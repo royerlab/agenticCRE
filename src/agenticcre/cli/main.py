@@ -1219,6 +1219,11 @@ def main(
         console.print("Use [bold]agenticcre design --help[/bold] to start designing.\n")
 
 
+# Register `agenticcre fetch-data` (manifest-driven external-data downloader).
+from agenticcre.cli.fetch_data import register as _register_fetch_data  # noqa: E402
+_register_fetch_data(app)
+
+
 def cli():
     """Entry point for the CLI."""
     app()
