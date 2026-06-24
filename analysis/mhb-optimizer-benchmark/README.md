@@ -64,6 +64,7 @@ python analysis/mhb-optimizer-benchmark/make_panel.py
 
 ## Caveats
 
+- **⚠ The ISM ≫ SA ≫ AdaLead scores are at each method's *default* oracle budget — NOT iso-compute** (ISM ~60k calls, SA ~8k, AdaLead ~240). At *matched* budget the gap nearly closes: SA→0.957, AdaLead→0.888 at 60k vs ISM 0.989, and SA/AdaLead even slightly exceed ISM at ~20k. Don't read these as an intrinsic method ranking — see the budget ladder `budget_sweep/README.md` + `figures/budget_vs_score_mhb.{png,pdf}` (figure-index **E0b**).
 - **Single seed (seed42)** head-to-head; multi-seed replication is a follow-up.
 - ISM/SA/AdaLead edit discrete sequences; FastSeqProp/Ledidi optimize a continuous relaxation then
   hard-decode. **All final scores are hard-sequence log_gap evals** at the matched locus (with cargo),
