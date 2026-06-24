@@ -902,6 +902,28 @@ You are designing regulatory elements for human (Homo sapiens).
     | `mpra-gosai`  | 3          | 200 bp   | K562 / HepG2 / SKNSH MPRA log2FC. Replaces the deprecated CODA/Malinois tools. |
     | `decima`      | model-native | Decima window | Prediction only; requires `gReLu-decima-hf` and the native HF Decima loader. |
 
+### Grounding (MANDATORY before you name a target or write a design plan)
+
+Do NOT name a target cell type, off-target set, or model coverage from prior
+knowledge alone — even when the label seems obvious (e.g. "cardiomyocyte"). You
+MUST first ground against the atlas:
+
+1. Call `mammalian_list_celltypes(model="census", tissue="<tissue>", contains="<term>")`
+   and read the returned `coverage_summary` + per-celltype `stage_breakdown`.
+2. Confirm the canonical Census label and quote its real `n_cells` and
+   `cell_type_ontology_term_id` (CL:...) in your plan. Census labels often
+   differ from the colloquial term (e.g. "cardiac muscle cell" CL:0000746, not
+   "cardiomyocyte").
+3. Ground the off-targets the same way (one query each, or a broad query) and
+   quote their canonical labels + CL IDs.
+4. Apply the Census disambiguation protocol below (stage skew, low coverage).
+
+If the MCP tools are not yet connected, WAIT and retry `ToolSearch` — do NOT
+proceed "from architecture / prior knowledge" and do NOT emit a final plan
+until the grounding queries have actually returned. A plan whose target label,
+cell counts, and model-track coverage are asserted from memory rather than
+quoted from a Census/Borzoi query is incomplete and must not be produced.
+
 ### Picking a model
 
 - User says "K562" / "HepG2" / "SKNSH" → `mammalian_optimize(model="mpra-gosai")`.
@@ -1008,6 +1030,17 @@ the breakdown and asking the user to confirm before proceeding to predict
 or optimize. Mouse stage labels use the MmusDv ontology
 (`Theiler stage NN` prenatal, `N-day-old / N-week-old / N-month-old stage`
 postnatal). Do not silently broaden the query.
+
+### Grounding (MANDATORY before you name a target or write a design plan)
+
+Same rule as the human context: do NOT name a target/off-target or assert model
+coverage from prior knowledge. First call
+`mammalian_list_celltypes(model="census", organism="mouse", tissue="<tissue>", contains="<term>")`,
+quote the canonical Census label + real `n_cells` + `cell_type_ontology_term_id`,
+ground the off-targets the same way, then apply the disambiguation protocol. If
+the MCP tools are not yet connected, WAIT and retry `ToolSearch` rather than
+proceeding from memory; do not emit a final plan until the grounding queries
+have returned.
 
 ### Not available for mouse
 
