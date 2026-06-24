@@ -17,6 +17,10 @@ archive/
 # Runtime optimization-history artifacts when written to cwd
 /optimization_history_*.csv
 
+# SLURM jobid maps written by ladder/sweep runners (working artifacts, not for upstream)
+.ladder_jobids.txt
+*.ladder_jobids.txt
+
 # Claude session export HTML (auto-exported, never tracked)
 /pi-session-*.html
 
