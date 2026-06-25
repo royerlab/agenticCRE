@@ -25,6 +25,8 @@ Usage:
     )
 """
 
+import os
+import re
 from typing import Dict, List, Optional
 
 
@@ -1073,6 +1075,134 @@ synthesize real 524 kb flanks automatically.
 """
     }
 }
+
+
+# =============================================================================
+# CELLTYPE-RESOLUTION STRATEGY (env-switchable, for head-to-head evaluation)
+# =============================================================================
+#
+# Default ("substring"): the grounding block above tells the agent to start
+# from a `contains="<term>"` query. That can MISS the canonical Census label
+# when it shares no substring with the user's term (e.g. "cardiomyocyte" misses
+# "cardiac muscle cell" CL:0000746), forcing a low-coverage recovery loop.
+#
+# "fetch_all": invert the flow — fetch the FULL tissue celltype vocabulary
+# first, then semantically map the user's term to canonical label(s). Replaces
+# the substring grounding block in each organism context at import time.
+#
+# Toggle via AGENTICCRE_CELLTYPE_RESOLUTION={substring|fetch_all}.
+
+_GROUNDING_FETCH_ALL = """### Grounding — fetch-all-then-map (MANDATORY before naming a target/plan)
+
+Do NOT start from a `contains="<term>"` substring query — substring matching
+misses canonical labels that share no word with the user's term (e.g.
+"cardiomyocyte" never matches "cardiac muscle cell"). Instead, retrieve the
+full vocabulary and map semantically. Two SEPARATE mappings, in order:
+
+**A. Biological identity (Census) — the biologist's job.**
+1. Resolve the tissue. If the user named one, use it. If NOT: in an interactive
+   session call `AskUserQuestion` to ask which tissue; in a headless/automated
+   run pick the most defensible tissue yourself and WRITE DOWN the choice + why
+   in your plan (do not silently assume).
+2. Fetch the FULL celltype list for that tissue:
+   `mammalian_list_celltypes(model="census", tissue="<tissue>", contains=None, max_rows=200)`.
+   This returns every canonical label with its `cell_type_ontology_term_id`,
+   `n_cells`, and `stage_breakdown`.
+3. Semantically MAP the user's term to the matching canonical label(s) in that
+   list (reason over meaning, not substring). Quote each chosen label + its real
+   CL id + n_cells.
+4. Decide SCOPE — how broad/narrow the target is (e.g. all cardiac myocytes vs
+   ventricular-only; include fetal or not). Present scope as 2-4 concrete
+   buckets with cell counts. In an interactive session call `AskUserQuestion`
+   to let the user approve the scope. In a headless run pick the most
+   defensible scope yourself and WRITE DOWN, in the plan: the included labels,
+   the excluded labels, and the reasoning — so the decision is auditable.
+
+**B. Model-track availability (Oracle) — the AI/ML-scientist's job.**
+   This is a DISTINCT mapping over a DIFFERENT vocabulary. A Census label
+   existing does not mean the prediction model has a track for it.
+5. List the candidate model's track vocabulary
+   (`mammalian_list_celltypes(model="borzoi", contains="<term-or-broader>")`,
+   and/or `catlas` / `mpra-gosai`) and map the Census-chosen label(s) to the
+   actual available tracks. If a model has no usable track for the target,
+   say so and prefer a model that does. In an interactive session you may use
+   `AskUserQuestion` to let the user pick the model by closest-matching track;
+   in a headless run choose by best judgment and WRITE DOWN which tracks back
+   the target/off-targets and why that model was picked.
+
+6. Ground the off-targets through the same A+B steps.
+
+Headless rule: never stall and never assert labels/counts/tracks from memory —
+every label, CL id, count, and track in the final plan must be quoted from a
+query result, and every judgment made in lieu of a human (tissue, scope, model)
+must be explicitly recorded with its reasoning in the plan/log.
+"""
+
+_GROUNDING_SUBSTRING = """### Grounding (MANDATORY before you name a target or write a design plan)
+
+Do NOT name a target cell type, off-target set, or model coverage from prior
+knowledge alone. Ground against the atlas, and when the right label is
+ambiguous, ask the user with concrete options:
+
+1. Query Census for the target: `mammalian_list_celltypes(model="census",
+   tissue="<tissue>", contains="<term>")`. Read `coverage_summary` and each
+   celltype's `stage_breakdown`. Quote the canonical label's real `n_cells`
+   and `cell_type_ontology_term_id` (CL:...).
+2. If the result is ambiguous — `matched_fraction` is tiny (the term likely
+   misses the canonical label, e.g. "cardiomyocyte" misses "cardiac muscle
+   cell"), it skews to a developmental stage the user did not request, or
+   several comparable labels match — FIRST broaden (loosen/drop `contains=`, or
+   fetch the full tissue list) to gather the candidate labels, THEN call
+   `AskUserQuestion` to let the user choose. Build the options FROM THE REAL
+   CANDIDATES: each option = a concrete Census label (or scope bucket) with its
+   CL id and n_cells — e.g. "cardiac muscle cell — CL:0000746, 496,299 cells"
+   vs "fetal cardiomyocyte — CL:0002495, 1,310 cells" vs "ventricular cardiac
+   muscle cell — CL:0002494, ..." — so the user picks a real label/ontology,
+   not free text. Load it first via
+   `ToolSearch(query="select:AskUserQuestion", max_results=1)` if needed.
+3. Ground the off-targets the same way (quote canonical labels + CL ids).
+4. Model-track availability is a SEPARATE mapping (the AI/ML-scientist's job):
+   list the model's tracks (`mammalian_list_celltypes(model="borzoi",
+   contains="<term>")`) and map the chosen Census label(s) to actual tracks; if
+   none exist, prefer a model that has them. You may use a second
+   `AskUserQuestion` whose options are the candidate models / closest-matching
+   tracks so the user picks the model.
+
+Do not assert labels/counts/tracks from memory; every one in the final plan
+must be quoted from a query result. If the MCP tools are not yet connected,
+WAIT and retry `ToolSearch` rather than proceeding from prior knowledge.
+"""
+
+
+def apply_celltype_resolution_mode(interactive: bool) -> str:
+    """Swap the mammalian grounding block in ORGANISM_CONTEXT to match the run mode.
+
+    Resolution strategy:
+      - explicit ``AGENTICCRE_CELLTYPE_RESOLUTION`` env var ({substring|fetch_all})
+        always wins (used by head-to-head experiments);
+      - otherwise MODE-AWARE: interactive runs use ``substring`` (start targeted,
+        and when ambiguous fire AskUserQuestion with the real candidate labels as
+        options); headless/automated runs use ``fetch_all`` (one broad vocabulary
+        fetch + semantic map, since AskUserQuestion would return empty).
+
+    Idempotent and reversible — the anchor matches whichever grounding block is
+    currently in place, so it can be called before every prompt build.
+    Returns the resolved mode.
+    """
+    env = os.environ.get("AGENTICCRE_CELLTYPE_RESOLUTION")
+    mode = env.strip().lower() if env else ("substring" if interactive else "fetch_all")
+    block = _GROUNDING_SUBSTRING if mode == "substring" else _GROUNDING_FETCH_ALL
+    end_anchor = {"human": "### Picking a model", "mouse": "### Not available for mouse"}
+    for _org, _end in end_anchor.items():
+        _ctx = ORGANISM_CONTEXT[_org]["context"]
+        ORGANISM_CONTEXT[_org]["context"] = re.sub(
+            r"### Grounding.*?(?=" + re.escape(_end) + r")",
+            block + "\n\n",
+            _ctx,
+            count=1,
+            flags=re.DOTALL,
+        )
+    return mode
 
 
 # =============================================================================
