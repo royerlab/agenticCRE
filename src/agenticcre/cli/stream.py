@@ -179,6 +179,7 @@ class StreamingUI:
             verbose=False,
             max_turns=max_turns,
             log_dir=log_dir,
+            interactive=True,  # human can answer AskUserQuestion → substring+gate resolution
         )
 
         options = agent._build_options(prompt)
