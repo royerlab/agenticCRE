@@ -1,0 +1,20 @@
+{
+  "census_version": "2025-11-08",
+  "cardiomyocyte_heart": {
+    "correct_cl": ["CL:0000746"],
+    "correct_label": "cardiac muscle cell",
+    "acceptable_subtype_cl": ["CL:0002131", "CL:0002129"],
+    "trap_cl": ["CL:0002495"],
+    "trap_label": "fetal cardiomyocyte (0.04% coverage, prenatal-only)"
+  },
+  "hepatocyte_liver": {
+    "correct_cl": ["CL:0000182"],
+    "correct_label": "hepatocyte",
+    "note": "substring 'hepatocyte' works directly; easy control"
+  },
+  "tuft_small_intestine": {
+    "correct_cl": ["CL:0002204", "CL:0009080", "CL:0019032"],
+    "correct_label": "tuft cell family",
+    "note": "3 valid labels; any is acceptable"
+  }
+}
