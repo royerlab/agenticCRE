@@ -52,7 +52,10 @@ from agenticcre.sdk_agents import (
 )
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
-from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
+from agenticcre.sdk.prompts import (
+    TOOL_RISK_CLASSIFICATION,
+    apply_celltype_resolution_mode,
+)
 from agenticcre.sdk.result import (
     BiologistReport,
     DesignResult,
@@ -233,6 +236,7 @@ class AgenticCREAgent:
         role_agent_model: Optional[str] = None,
         enable_sdk_hooks: bool = True,
         headless_auto_answer: bool = True,
+        interactive: bool = False,
     ):
         self.organism = organism
         self.model = model
@@ -253,6 +257,11 @@ class AgenticCREAgent:
         # instead of letting the one-shot query() path return an empty answer
         # (which makes the agent stall mid-plan). See run_once().
         self.headless_auto_answer = headless_auto_answer
+        # Whether a human can actually answer AskUserQuestion this run. Drives
+        # the mode-aware celltype-resolution strategy (interactive=substring +
+        # gate with real candidate labels as options; headless=fetch-all-then-map).
+        # The streaming CLI sets this True; batch/headless runs leave it False.
+        self.interactive = interactive
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -319,6 +328,12 @@ class AgenticCREAgent:
 
     def _build_options(self, goal: str = "") -> ClaudeAgentOptions:
         """Build ClaudeAgentOptions with MCP servers, agents, and hooks."""
+        # Select the mammalian celltype-resolution strategy for this run BEFORE
+        # the orchestrator/role prompts are assembled (they read ORGANISM_CONTEXT
+        # at call time). Mode-aware: interactive -> substring+gate; headless ->
+        # fetch-all-then-map. Env var override wins (head-to-head experiments).
+        apply_celltype_resolution_mode(self.interactive)
+
         # Initialize hooks session — this resolves session_dir on disk.
         if isinstance(self._hooks, FileLoggingHooks):
             self._hooks.start_session(self._session_id, goal, self.model)
