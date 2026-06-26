@@ -275,3 +275,11 @@ slurm-*.out
 # Internal AI-dev / onboarding docs — kept locally, not shipped in the public repo
 CLAUDE.md
 ONBOARDING.md
+
+# Public-repo hygiene (CLAUDE.md "Artifact centralization & public-repo hygiene"):
+# committed examples are summaries only (HTML/.md/.csv/.fasta + master_report.json);
+# raw JSON logs/reports stay gitignored (kept on HPC), but ANY master_report.json
+# remains committed (useful for downstream LLM parsing).
+examples/**/*.jsonl
+examples/**/*.json
+!examples/**/master_report.json

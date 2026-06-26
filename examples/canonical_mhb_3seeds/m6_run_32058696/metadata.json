@@ -1,8 +1,0 @@
-{
-  "session_id": "1c59071f",
-  "goal": "Design a midbrain-hindbrain-boundary (MHB) enhancer for zebrafish at 16 hours post fertilization. Target ~200bp. Use whichever objective and seed strategy you judge most appropriate, citing the domain context for your reasoning. After optimization, validate with motif scanning + Polygraph OOD + the QC framework, then call report_subagent and verification_subagent on the session directory.",
-  "model": "claude-sonnet-4-5",
-  "start_time": "2026-05-04T16:44:22.654228",
-  "end_time": "2026-05-04T16:46:12.710513",
-  "status": "completed"
-}
