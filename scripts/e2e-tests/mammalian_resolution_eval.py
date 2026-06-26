@@ -54,6 +54,20 @@ PROMPTS = [
         "celltype": "tuft cell", "tissue": "small intestine",
         "off_targets": "enterocyte, goblet cell, Paneth cell, enteroendocrine cell",
     },
+    # Substring TRAP cells (added for the powered eval): the colloquial term
+    # substring-misses the canonical Census label and matches the WRONG cells
+    # (beta -> alpha-beta T cells) or NOTHING (pneumocyte -> 0). These stress
+    # whether substring commits to a wrong label vs recovers.
+    {
+        "id": "beta_cell_pancreas",
+        "celltype": "beta cell", "tissue": "pancreas",
+        "off_targets": "pancreatic A cell (alpha), pancreatic D cell (delta), pancreatic acinar cell",
+    },
+    {
+        "id": "pneumocyte_lung",
+        "celltype": "pneumocyte", "tissue": "lung",
+        "off_targets": "alveolar macrophage, fibroblast, endothelial cell",
+    },
 ]
 
 
@@ -102,15 +116,22 @@ async def main():
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--max-turns", type=int, default=20)
     ap.add_argument("--only", help="run only this prompt id")
+    ap.add_argument("--cells", help="comma-separated prompt ids to run (subset)")
+    ap.add_argument("--log-base", default="mammalian_eval",
+                    help="logs/<base>/<mode>/<cell>/ (use a fresh base for separate eval runs)")
     args = ap.parse_args()
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("ERROR: ANTHROPIC_API_KEY not set", file=sys.stderr)
         return 1
 
-    prompts = [p for p in PROMPTS if args.only is None or p["id"] == args.only]
+    if args.cells:
+        wanted = {c.strip() for c in args.cells.split(",")}
+        prompts = [p for p in PROMPTS if p["id"] in wanted]
+    else:
+        prompts = [p for p in PROMPTS if args.only is None or p["id"] == args.only]
     all_summary = {}
     for p in prompts:
-        log_dir = str(_REPO_ROOT / "logs" / "mammalian_eval" / _MODE / p["id"])
+        log_dir = str(_REPO_ROOT / "logs" / args.log_base / _MODE / p["id"])
         Path(log_dir).mkdir(parents=True, exist_ok=True)
         print(f"\n=== MODE={_MODE} PROMPT={p['id']} (N={args.trials}) ===")
         recs = []
@@ -119,7 +140,7 @@ async def main():
         all_summary[p["id"]] = recs
         (Path(log_dir) / "eval_runs.json").write_text(json.dumps(recs, indent=2))
 
-    out = _REPO_ROOT / "logs" / "mammalian_eval" / f"{_MODE}_summary.json"
+    out = _REPO_ROOT / "logs" / args.log_base / f"{_MODE}_{'-'.join(p['id'] for p in prompts)}_summary.json"
     out.write_text(json.dumps(all_summary, indent=2))
     print(f"\nMODE {_MODE} done. Summary: {out}")
     return 0
