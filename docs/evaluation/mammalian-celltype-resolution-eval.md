@@ -1,5 +1,11 @@
 # Mammalian celltype-resolution eval: substring vs fetch-all
 
+> ⚠️ **Superseded in part by the powered N=15 eval (see "Powered eval" section
+> at the bottom).** The N=5 result below reported "fetch_all more reproducible";
+> at N=15 that **reverses** (substring is more reproducible on the multi-label
+> tuft case) and **no wrong-label commitments occur in either mode**. Read the
+> powered section for the corrected conclusions.
+
 **Date:** 2026-06-25 · **Census:** 2025-11-08 · **Model:** claude-sonnet-4-5 · **Mode:** headless
 
 Quantifies the two mammalian celltype-resolution strategies introduced in PR #206
@@ -87,3 +93,65 @@ AGENTICCRE_CELLTYPE_RESOLUTION=fetch_all python scripts/e2e-tests/mammalian_reso
 # scoring: extract each run's final target CL from logs/mammalian_eval/<mode>/<cell>/session_*/final_text.md,
 # then per (mode,cell): reproducibility = modal-CL agreement; accuracy = membership in ground_truth correct set.
 ```
+
+---
+
+# Powered eval (N=15) — supersedes the N=5 reproducibility claim
+
+**Date:** 2026-06-26 · 4 cells × 2 modes × **N=15** = 120 headless runs. Added two
+substring-TRAP cells designed to make substring fail: **beta cell / pancreas**
+(`contains="beta"` matches the wrong `alpha-beta T cell` lineage, not the canonical
+`type B pancreatic cell` CL:0000169) and **pneumocyte / lung** (`contains="pneumocyte"`
+matches **nothing**; canonical is `pulmonary alveolar type 2 cell` CL:0002063).
+Harness: `mammalian_resolution_eval.py --cells ... --log-base mammalian_eval_powered`.
+
+| cell | mode | reproducibility [95% CI] | accuracy [95% CI] | wrong-commits |
+|---|---|---|---|---|
+| cardiomyocyte | substring | 1.00 [.80,1] | 1.00 [.80,1] | 0 |
+| cardiomyocyte | fetch_all | 1.00 [.80,1] | 1.00 [.80,1] | 0 |
+| tuft | substring | **0.93** [.70,.99] | 1.00 [.80,1] | 0 |
+| tuft | fetch_all | **0.40** [.20,.64] | 0.87 [.62,.96] | 0 |
+| beta cell | substring | 1.00 [.80,1] | 1.00 [.80,1] | 0 |
+| beta cell | fetch_all | 1.00 [.80,1] | 1.00 [.80,1] | 0 |
+| pneumocyte | substring | 0.67 [.42,.85] | **0.67** [.42,.85] | 0 |
+| pneumocyte | fetch_all | 1.00 [.80,1] | **1.00** [.80,1] | 0 |
+
+## Findings (corrected)
+
+1. **Zero wrong-label commitments in all 120 runs, both modes.** The "substring
+   commits to a wrong label" hypothesis is **refuted**. The beta-cell trap never
+   fired — substring resolved `type B pancreatic cell` (CL:0000169) 15/15,
+   identical to fetch_all. Both modes *recover* from bad substring matches.
+2. **substring's failure mode is abstention, not error.** On pneumocyte
+   (no literal match), substring produced an ungrounded plan ("NONE") in 5/15
+   runs → accuracy 0.67; fetch_all grounded 15/15 → 1.00. This is fetch_all's
+   *only* accuracy win and it is **borderline** (Fisher one-sided p≈0.043,
+   two-sided p≈0.07) — a recall/coverage gap, not a correctness hazard.
+3. **Reproducibility REVERSED on tuft** vs the N=5 fluke: substring 0.93 vs
+   fetch_all 0.40. fetch_all scatters across the 3 *valid* tuft labels
+   (granularity churn among correct synonyms; accuracy still 0.87), substring
+   converges on CL:0009080. A bigger candidate pool fragments the modal vote.
+4. cardiomyocyte: 15/15 both modes — the recovering trap never fired.
+
+## Corrected bottom line
+
+**Neither mode dominates.** fetch_all trades reproducibility for **coverage**
+(never abstains; catches the no-substring-match cell; less reproducible where
+multiple valid labels exist). substring trades coverage for **modal stability**
+(rock-solid with a literal match; silently abstains as "NONE" without one).
+**No wrong-commitment risk in either mode (0/120).**
+
+For the **headless default**, fetch_all is still defensible — an ungrounded NONE
+plan is worse than picking one of several correct tuft synonyms — but the
+justification is **coverage + directness** (the head-to-head's ~5× fewer Census
+calls), **not reproducibility**, which at N=15 favors substring on multi-label
+families.
+
+## Methodological caveat
+
+The reproducibility metric (modal-CL agreement) penalizes fetch_all for picking
+*different-but-all-valid* tuft labels (CL:0002204 / CL:0009080 / CL:0019032 are
+the same biological target at different ontology granularity). Defining a tuft
+equivalence class in ground truth would reclassify most of fetch_all's tuft
+"churn" as benign. Treat the tuft reproducibility gap as an ontology-granularity
+artifact, not a resolver defect.
