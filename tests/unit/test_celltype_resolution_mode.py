@@ -32,6 +32,25 @@ def _human():
     return P.ORGANISM_CONTEXT["human"]["context"]
 
 
+def test_headless_block_has_commitment_rule():
+    # fetch_all (headless) must forbid prose-asks/deferral and require committing
+    # to a single grounded target under sub-type ambiguity (pneumocyte fix).
+    P.apply_celltype_resolution_mode(interactive=False)
+    h = _human()
+    assert "Commit, never defer" in h
+    assert "do NOT pose the question as plain prose" in h
+    assert "type II pneumocyte" in h  # the AT1/AT2 worked example
+
+
+def test_substring_block_requires_tool_not_prose():
+    # substring (interactive) must route disambiguation through the
+    # AskUserQuestion TOOL (not a prose question) and commit if non-interactive.
+    P.apply_celltype_resolution_mode(interactive=True)
+    h = _human()
+    assert "Ask via the tool, not prose" in h
+    assert "COMMIT to the single most-defensible target" in h
+
+
 def test_interactive_uses_substring_with_candidate_options():
     mode = P.apply_celltype_resolution_mode(interactive=True)
     assert mode == "substring"
