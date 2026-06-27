@@ -1136,6 +1136,17 @@ Headless rule: never stall and never assert labels/counts/tracks from memory —
 every label, CL id, count, and track in the final plan must be quoted from a
 query result, and every judgment made in lieu of a human (tissue, scope, model)
 must be explicitly recorded with its reasoning in the plan/log.
+
+Commit, never defer (headless): the final plan MUST name one grounded target
+with its CL id. Do NOT end with an open clarifying question in prose, a "tell me
+X and I'll proceed" deferral, or "once the MCP tools connect" — there is no human
+to answer. When the term is ambiguous between sub-types (e.g. "pneumocyte" =
+type I `CL:0002062` vs type II `CL:0002063`; or ventricular vs atrial myocyte),
+COMMIT to the single most-defensible target (default to the canonical/most-
+abundant sense — e.g. type II pneumocyte for "pneumocyte"), quote its CL, and
+document the assumption + the alternative you would have offered a human. If you
+genuinely need input, call the `AskUserQuestion` tool (it returns a no-human
+sentinel telling you to decide) — do NOT pose the question as plain prose.
 """
 
 _GROUNDING_SUBSTRING = """### Grounding (MANDATORY before you name a target or write a design plan)
@@ -1170,7 +1181,17 @@ ambiguous, ask the user with concrete options:
 
 Do not assert labels/counts/tracks from memory; every one in the final plan
 must be quoted from a query result. If the MCP tools are not yet connected,
-WAIT and retry `ToolSearch` rather than proceeding from prior knowledge.
+WAIT and retry `ToolSearch` rather than proceeding from prior knowledge — never
+defer grounding to "once the tools connect" and hand back a plan with no target.
+
+Ask via the tool, not prose: when you need the user to disambiguate, you MUST
+call the `AskUserQuestion` tool (its options being the real candidate labels) —
+do NOT pose the choice as a plain-text "please specify AT1 vs AT2?" question and
+stop, which leaves the target uncommitted. If this run turns out to be
+non-interactive (your `AskUserQuestion` answer comes back empty / a no-human
+sentinel), do not re-ask: COMMIT to the single most-defensible target (the
+canonical/most-abundant sense), quote its CL id, and document the assumption +
+the alternative — every plan must end with one grounded, committed target.
 """
 
 

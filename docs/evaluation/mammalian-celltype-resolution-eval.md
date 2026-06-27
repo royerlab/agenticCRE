@@ -155,3 +155,31 @@ the same biological target at different ontology granularity). Defining a tuft
 equivalence class in ground truth would reclassify most of fetch_all's tuft
 "churn" as benign. Treat the tuft reproducibility gap as an ontology-granularity
 artifact, not a resolver defect.
+
+---
+
+# Follow-up fix: headless commitment rule (pneumocyte abstention)
+
+**Date:** 2026-06-26. The powered eval found substring's only real deficit was
+**abstention** on pneumocyte (5/15 ungrounded "NONE"). Reading those traces
+revised the root cause: the agents **did** broaden past the empty `pneumocyte`
+query and find both `CL:0002062` (AT1) and `CL:0002063` (AT2) — they then
+**asked the user in prose** ("please specify AT1 vs AT2?") or deferred, and
+stopped without committing. The headless sentinel (PR #206) never intercepted
+because it only fires on an `AskUserQuestion` *tool* call, not a prose question.
+
+**Fix (prompt-level, not the originally-proposed tool fallback — which the
+traces showed would not have helped):** both grounding blocks now carry a
+**commit-never-defer** rule — no prose clarifying questions, no
+"once-tools-connect" deferrals; under sub-type ambiguity (AT1 vs AT2; ventricular
+vs atrial myocyte) commit to the most-defensible single target (canonical/most-
+abundant sense), quote its CL, and document the alternative; if input is truly
+needed, call the `AskUserQuestion` tool, never prose.
+
+**Re-validation (substring × pneumocyte, N=15):** NONE **5/15 → 1/15**;
+committed-grounding **10/15 → 14/15**; all 14 commits pick AT2 (`CL:0002063`)
+and document the AT1 alternative (`CL:0002062`). The lone holdout still defers —
+a residual soft-prompt limitation (prompts aren't 100% enforceable). The
+production headless default (`fetch_all`) already scored 15/15 on pneumocyte;
+this rule hardens both paths against the prose-ask/defer failure on other
+ambiguous-subtype cells.
