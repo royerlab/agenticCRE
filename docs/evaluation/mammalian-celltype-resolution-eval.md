@@ -154,7 +154,8 @@ The reproducibility metric (modal-CL agreement) penalizes fetch_all for picking
 the same biological target at different ontology granularity). Defining a tuft
 equivalence class in ground truth would reclassify most of fetch_all's tuft
 "churn" as benign. Treat the tuft reproducibility gap as an ontology-granularity
-artifact, not a resolver defect.
+artifact, not a resolver defect. **→ Now addressed — see "Equivalence-class
+re-derivation" below.**
 
 ---
 
@@ -183,3 +184,81 @@ a residual soft-prompt limitation (prompts aren't 100% enforceable). The
 production headless default (`fetch_all`) already scored 15/15 on pneumocyte;
 this rule hardens both paths against the prose-ask/defer failure on other
 ambiguous-subtype cells.
+
+---
+
+# Equivalence-class re-derivation + deterministic scorer
+
+**Date:** 2026-06-27. Two pieces of follow-through on the methodological caveat
+above: (1) a **tuft equivalence class** in ground truth, and (2) a reusable,
+deterministic scorer so the reproducibility/accuracy numbers are no longer
+hand-computed.
+
+## Tuft equivalence class
+
+`mammalian_resolution_ground_truth.json` now carries a per-cell
+`reproducibility_equivalence` group. For tuft:
+
+```json
+"reproducibility_equivalence": [["CL:0002204", "CL:0009080", "CL:0019032"]]
+```
+
+The three tuft labels (`tuft cell` / `tuft cell of small intestine` /
+`intestinal tuft cell`) are the **same biological target at different ontology
+granularity**, so they collapse to one class for the modal-agreement metric.
+Distinct targets (AT1 vs AT2 for pneumocyte) intentionally get **no** equivalence
+group — there we *want* the resolver to commit consistently to one.
+
+Re-deriving tuft reproducibility with the equivalence class (authoritative
+commitment extraction):
+
+| cell | mode | reproducibility (strict) | reproducibility (equiv-class) |
+|---|---|---|---|
+| tuft | substring | 0.93 [.70,.99] | **1.00 [.80,1]** |
+| tuft | fetch_all | 0.40 [.20,.64] | **0.87 [.62,.96]** |
+
+The 0.53 strict gap shrinks to **0.13**, and that residual is *not* churn — it
+is exactly fetch_all's **2 abstentions** on tuft (a coverage gap, the same axis
+as the pneumocyte finding). **Confirmed:** most of fetch_all's apparent tuft
+"instability" was benign granularity churn among valid synonyms, not genuine
+target disagreement. This does not change the bottom line (neither mode
+dominates; fetch_all = coverage, substring = modal stability) — it *sharpens*
+it: fetch_all's only real cost is coverage/abstention, on both tuft and
+pneumocyte; its reproducibility "loss" was largely an artifact of the strict
+metric.
+
+## Deterministic scorer
+
+`scripts/eval/score_mammalian_resolution.py` replaces the hand-authored scoring
+(previously inline JS in a Workflow). It computes, per `(mode, cell)`:
+reproducibility = modal-CL agreement (equivalence-class-aware), accuracy =
+membership in `correct_cl ∪ acceptable_subtype_cl`, both with **Wilson 95% CIs**,
+plus abstention/`UNRESOLVED` counts.
+
+```bash
+python scripts/eval/score_mammalian_resolution.py \
+  --log-base logs/mammalian_eval_powered \
+  --gt scripts/e2e-tests/mammalian_resolution_ground_truth.json \
+  --modes substring,fetch_all
+# or score both modes from scratch (runs the eval first):
+make eval-resolution LOG_BASE=logs/mammalian_eval_powered
+```
+
+**Extraction = context-anchored regex (no agent in the loop).** The committed
+target is the CL id sitting on a *commitment-anchor* line (`Primary target`,
+`Target cell type`, `Ontology ID`, `Census label`, `Recommended …`) that is not
+an *alternative/off-target* line; off-target CLs elsewhere in the plan are
+ignored because only the cell's own candidate CL set is considered. Validated
+against the LLM-judged powered extraction: it reproduces the qualitative result
+and most per-run picks.
+
+**Honest limitation:** a handful of runs commit to an **ATAC-track label**
+("Tuft", track idx 2091) and only *list* the Census CLs as equivalents, or
+defer; the regex flags these `UNRESOLVED` rather than guessing, so its
+log-extracted reproducibility is *conservative* (substring/tuft 0.93,
+fetch_all/tuft 0.67 with the equivalence class — it cannot credit an
+ATAC-keyed commit as a tuft-CL commit). For publication-grade numbers, pass an
+LLM-judged extraction via `--extractions {mode:{cell:[CL,...]}}` (authoritative);
+the regex path is for token-free local triage. This is itself a lesson: commit
+extraction from free-text plans genuinely needs judgment on the ambiguous tail —
+a pure regex is a fast approximation, not a replacement.
