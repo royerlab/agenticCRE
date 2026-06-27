@@ -161,6 +161,23 @@ test-e2e:  ## Full GPU E2E suite — submitted as a SLURM job (HPC only)
 	@command -v sbatch >/dev/null 2>&1 || { echo "sbatch not found — e2e tests require HPC/SLURM."; exit 1; }
 	sbatch tests/run_e2e_slurm.sh
 
+# --- mammalian celltype-resolution eval ------------------------------------
+LOG_BASE ?= logs/mammalian_eval_powered
+
+.PHONY: eval-resolution
+eval-resolution:  ## Run substring + fetch_all resolution eval (HPC/GPU) then score (override LOG_BASE=...)
+	source scripts/activate_grelu.sh && \
+	AGENTICCRE_CELLTYPE_RESOLUTION=substring python scripts/e2e-tests/mammalian_resolution_eval.py --log-base $(LOG_BASE) && \
+	AGENTICCRE_CELLTYPE_RESOLUTION=fetch_all  python scripts/e2e-tests/mammalian_resolution_eval.py --log-base $(LOG_BASE)
+	$(MAKE) score-resolution LOG_BASE=$(LOG_BASE)
+
+.PHONY: score-resolution
+score-resolution:  ## Score an existing resolution-eval log tree (deterministic, no GPU)
+	$(CONDA_RUN) python scripts/eval/score_mammalian_resolution.py \
+		--log-base $(LOG_BASE) \
+		--gt scripts/e2e-tests/mammalian_resolution_ground_truth.json \
+		--modes substring,fetch_all
+
 .PHONY: lint
 lint:  ## flake8 (blocking) + black --check & pylint (advisory, non-fatal)
 	$(CONDA_RUN) flake8 src/agenticcre/ tests/ --count --statistics --max-line-length 120
