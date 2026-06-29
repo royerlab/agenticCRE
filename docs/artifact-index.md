@@ -17,26 +17,42 @@ Each `analysis/<theme>/README.md` records the regen command for its `outputs/`.
 
 ## Committed analysis themes (`analysis/<theme>/`)
 
-Each is a promoted effort: `README.md` + curated `figures/` (committed); heavy raw under that theme's `outputs/` (gitignored, in the source worktree). "✓seq" = committed `sequences/` bundle.
+Each is a promoted effort: `README.md` + curated `figures/` (committed); heavy raw data is **gitignored** at the verified path below. "✓seq" = committed `sequences/` bundle. **Source-worktree mappings below are verified** (git provenance of the promoting commit + on-disk `results/`/`outputs/`, 2026-06-27), not name-matched. Note: committed `figures/` auto-centralize to *every* worktree via `git pull` once merged, so the presence of a theme's `figures/` in a worktree does **not** identify its source — the gitignored heavy data does.
 
-| Theme | What it is | Committed | Source worktree / heavy outputs |
+### Group A — ran in the **main worktree** (`agenticCRE/`), promoted by `3dd0304`
+
+Heavy data lives under `agenticCRE/results/…` (gitignored).
+
+| Theme | What it is | Committed | Heavy data (verified, gitignored) |
 |---|---|---|---|
-| `autodesign-mhb` | AutoDesign V3–V9 (LLM-outer + ISM-inner) MHB designs | README, figures, ✓seq | `agenticCRE-auto-design` (`wip/v9-archive`); `auto_design/`, `results/` |
-| `biologist-peaks-distal` | `peaks_from_de_genes` + `score_motif_windows`; pax2a recovery | README, figures | `agenticCRE-biologist-peaks-distal`; `analysis/biologist-peaks-distal/outputs/` |
-| `crested` | CREsted DeepZebraFish accessibility oracle (gated, Phase-2) | README, ✓seq | `agenticCRE-crested`; `results/` |
-| `design-seq-examples` | LPM/drl, notochord/tbxta, hematopoietic designs (paper tissues) | README, figures, ✓seq | `agenticCRE-design-seq-examples`; `results/` |
 | `directed-evo-celltypes` | directed-evolution celltype designs @16hpf | README, figures | `results/directed_evo_celltypes_16hpf/` |
-| `endogenous-promoter-baseline` | endogenous promoter baseline (paper baseline #68) | README, figures | `results/all_promoters_*_analysis/` |
-| `eye-enhancer-neuron` | eye/neuron enhancer designs @24hpf (paper tissue #65) | README, figures, ✓seq | `results/eye_enhancer_24hpf*/` (several versions) |
-| `fastseqprop-optimization` | FastSeqProp (STE/Gumbel) vs ISM | README, figures | main worktree; `results/fastseqprop_*` |
-| `ledidi-vs-ism` | Ledidi vs ISM optimizer comparison | README, figures | `agenticCRE-optimizer-deep-dive` / benchmark worktrees |
-| `mhb-motif-scan` | MHB TF-grammar motif scan (SOX/HMX/TCF-LEF) | README, figures | `mhb-motif-scan` outputs |
-| `mhb-optimizer-benchmark` | unified 6-method optimizer head-to-head (PR #197) | README, figures, ✓seq | `agenticCRE-mhb-optimizer-benchmark` / `optimizer-deep-dive` |
-| `mhb-pareto-landscape` | MHB Pareto landscape (146-candidate master) | README, figures | `agenticCRE-pareto-mhb` (`pareto-master-mhb`) |
-| `mhb-seed-exploration` | MHB seed study (16 conditions) | README, figures | `agenticCRE-seed-exploration` |
-| `pareto_master_mhb` | original master-Pareto pipeline + 3 wet-lab picks | (legacy, no README) | `agenticCRE-pareto-mhb`; `analysis/pareto_master_mhb/` |
-| `peaks-parts-list` | V3 motif-centered 200bp × 7 tissues × 2 checkpoints | README, figures, ✓seq | `agenticCRE-peaks-parts-list` |
-| `seed-exploration` | seed-exploration Pareto sweep (20 seeds × 4 obj) | README, figures | `agenticCRE-seed-exploration` (`seed-exploration-pareto`) |
+| `endogenous-promoter-baseline` | endogenous promoter baseline (paper baseline #68) | README, figures | `results/all_promoters_{200bp,1kb,2kb}_analysis/`, `results/all_promoters_analysis_comp/` |
+| `eye-enhancer-neuron` | eye/neuron enhancer designs @24hpf (paper tissue #65) | README, figures, ✓seq | `results/eye_enhancer_24hpf{,_1kb,_SDK_v1..v5,_agentV2}/` |
+| `fastseqprop-optimization` | FastSeqProp (STE/Gumbel) vs ISM | README, figures | `results/fastseqprop_{adaxial,mhb,sweep,gumbel_test,gumbel_v2,multirestart}/` |
+| `ledidi-vs-ism` | Ledidi vs ISM optimizer comparison | README, figures | regenerable — raw runs not retained; final FASTAs committed under `sequences/results/ledidi_*` |
+| `mhb-motif-scan` | MHB TF-grammar motif scan (SOX/HMX/TCF-LEF) | README, figures | `results/motif_scan/` |
+| `mhb-pareto-landscape` | MHB Pareto landscape (146-candidate master) | README, figures | `results/pareto-landscape/`, `results/pareto-analysis/` |
+| `mhb-seed-exploration` | MHB seed study (16 conditions) | README, figures | `results/seed-exploration-mhb/`, `results/seed-exploration-midbrain_hindbrain_boundary-extended-seeds/` |
+
+### Group B — ran in a **feature worktree**, promoted by `3a94567` (PR #190)
+
+Heavy data lives in that worktree (paths relative to the worktree root).
+
+| Theme | What it is | Committed | Source worktree → heavy data (verified) |
+|---|---|---|---|
+| `autodesign-mhb` | AutoDesign V3–V9 (LLM-outer + ISM-inner) MHB designs | README, figures, ✓seq | `agenticCRE-auto-design` (`wip/v9-archive`) → `results/auto-design/` |
+| `biologist-peaks-distal` | `peaks_from_de_genes` + `score_motif_windows`; pax2a recovery | README, figures | `agenticCRE-biologist-peaks-distal` → `analysis/biologist_peaks_distal_mhb/` (in-worktree dir uses underscores; holds `agent_run_v2_with_de/`, `daniodecima_validation/`, `zebrahub_decima_validation/`) |
+| `crested` | CREsted DeepZebraFish accessibility oracle (gated, Phase-2) | README, ✓seq | `agenticCRE-crested` → `results/crested_mhb_16hpf/`, `results/crested_mhb_objectives/` |
+| `design-seq-examples` | LPM/drl, notochord/tbxta, hematopoietic designs (paper tissues) | README, figures, ✓seq | `agenticCRE-design-seq-examples` → final seqs committed; raw regenerable (no top-level `results/`) |
+| `peaks-parts-list` | V3 motif-centered 200bp × 7 tissues × 2 checkpoints | README, figures, ✓seq | `agenticCRE-peaks-parts-list` → `results/peaks-parts-list/` |
+| `seed-exploration` | seed-exploration Pareto sweep (length × objective) | README, figures | `agenticCRE-seed-exploration` (`seed-exploration-pareto`) → `results/{sequence-length-mhb-log-gap,sequence-length-mhb-simple-gap,seed-exploration-log-gap-*,pareto-sweep-midbrain_hindbrain_boundary}/` |
+
+### Group C — other
+
+| Theme | What it is | Committed | Source worktree → heavy data (verified) |
+|---|---|---|---|
+| `mhb-optimizer-benchmark` | unified 6-method optimizer head-to-head (PR #197, commit `2da7fb7`) | README, figures, ✓seq | `agenticCRE-optimizer-deep-dive` → `analysis/mhb-optimizer-benchmark/outputs/` (65 files; gitignored). Also partially in `agenticCRE-mhb-optimizer-benchmark` (16 files) |
+| `pareto_master_mhb` | original master-Pareto pipeline + 3 wet-lab picks | (legacy, no README) | `agenticCRE-pareto-mhb` (`pareto-master-mhb`); see `analysis/pareto_master_mhb/`, `scripts/pareto_master_mhb/` |
 
 ## Committed example demos (`examples/<demo>/`)
 
