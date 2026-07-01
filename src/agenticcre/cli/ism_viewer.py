@@ -28,17 +28,28 @@ from rich.table import Table
 from rich.text import Text
 from rich.rule import Rule
 
+from agenticcre.cli.theme import make_console
 
-# DNA base colors (user preference)
+
+# DNA base colors — LOCKED to the shared handoff palette (red/green/amber/blue).
+# Kept in sync with agcre.{A,T,G,C} in cli/theme.py for sequence legibility.
 BASE_COLORS = {
-    "A": "dark_red",
-    "T": "dark_green",
-    "G": "dark_goldenrod",
-    "C": "dark_blue",
+    "A": "#ef5a60",  # red
+    "T": "#57c873",  # green
+    "G": "#e6a94b",  # amber
+    "C": "#5b8def",  # blue
 }
 
-# Highlighted mutation style: bold + reverse video
-MUTATION_STYLE = "bold reverse"
+# Highlighted mutation style: violet highlight (agcre.mut intent)
+MUTATION_STYLE = "bold #0c0a12 on #9d7bff"
+
+# Trend-arrow color map — single source shared by render_metrics + render_compact
+TREND_STYLES = {
+    "↑": "agcre.ok",
+    "↓": "agcre.bad",
+    "→": "agcre.warn",
+    "—": "agcre.dim",
+}
 
 # Supported metric modes
 METRIC_MODES = ("simple", "log_gap", "ratio")
@@ -134,7 +145,7 @@ class ISMViewer:
     ):
         self.csv_path = csv_path
         self.poll_interval = poll_interval
-        self.console = console or Console()
+        self.console = console or make_console()
         self.state = ISMState()
         self._last_byte_offset = 0
         self._header_parsed = False
@@ -323,11 +334,11 @@ class ISMViewer:
         """
         Render a DNA sequence with selective base coloring.
 
-        Unmutated bases are shown in dim white (default terminal color).
+        Unmutated bases are shown in faint secondary text.
         Bases at positions that have been mutated in any prior round are
-        shown in their nucleotide color (A=dark_red, T=dark_green,
-        G=dark_yellow, C=dark_blue). The current round's mutation is
-        additionally highlighted with bold reverse.
+        shown in their nucleotide color (A=#ef5a60 red, T=#57c873 green,
+        G=#e6a94b amber, C=#5b8def blue). The current round's mutation is
+        additionally highlighted with the violet mutation style.
 
         Displays as 4 lines of 50bp with a position ruler above each line.
         """
@@ -349,7 +360,7 @@ class ISMViewer:
                 pos = line_idx + i
                 label = str(pos)
                 ruler_str += label + " " * (10 - len(label))
-            ruler.append(ruler_str[:len(chunk)], style="dim")
+            ruler.append(ruler_str[:len(chunk)], style="agcre.dim")
             result.append_text(ruler)
             result.append("\n")
 
@@ -358,15 +369,14 @@ class ISMViewer:
                 abs_pos = line_idx + i
 
                 if highlight_pos is not None and abs_pos == highlight_pos:
-                    # Current round's mutation: bold reverse + nucleotide color
-                    color = BASE_COLORS.get(base.upper(), "white")
-                    style = f"{MUTATION_STYLE} {color}"
+                    # Current round's mutation: violet highlight
+                    style = MUTATION_STYLE
                 elif abs_pos in mutated_positions:
                     # Previously mutated position: nucleotide color
-                    style = BASE_COLORS.get(base.upper(), "white")
+                    style = BASE_COLORS.get(base.upper(), "agcre.txt")
                 else:
-                    # Unmutated: dim white (default terminal text)
-                    style = "dim"
+                    # Unmutated: dim secondary text
+                    style = "agcre.base.untouched"
 
                 result.append(base, style=style)
 
@@ -378,7 +388,7 @@ class ISMViewer:
                 marker_line = " " * marker_offset + "▲"
                 if old_base and new_base:
                     marker_line += f" {old_base}→{new_base}"
-                result.append(marker_line, style="bold white")
+                result.append(marker_line, style="agcre.accent2")
                 result.append("\n")
 
             result.append("\n")
@@ -388,11 +398,11 @@ class ISMViewer:
     def render_metrics(self) -> Panel:
         """Render specificity, target, and background metrics with trend."""
         if not self.state.rounds:
-            return Panel("[dim]Waiting for data...[/dim]", title="[bold]Metrics[/bold]")
+            return Panel("[agcre.dim]Waiting for data...[/agcre.dim]", title="[agcre.title]Metrics[/agcre.title]")
 
         latest = self.state.rounds[-1]
         trend = self.state.specificity_trend
-        trend_color = {"↑": "green", "↓": "red", "→": "yellow", "—": "dim"}.get(trend, "dim")
+        trend_color = TREND_STYLES.get(trend, "agcre.dim")
 
         lines = []
 
@@ -407,7 +417,7 @@ class ISMViewer:
                 elapsed_str = f"{int(elapsed_sec // 3600)}h {int((elapsed_sec % 3600) // 60)}m"
         except (ValueError, TypeError):
             elapsed_str = str(latest.time_elapsed)
-        lines.append(Text(f"Round {latest.round_num}  ({elapsed_str})", style="bold white"))
+        lines.append(Text(f"Round {latest.round_num}  ({elapsed_str})", style="agcre.txt"))
         lines.append(Text(""))
 
         # Target vs Background bars
@@ -418,17 +428,17 @@ class ISMViewer:
         bg_filled = int(bar_width * latest.background_mean / (max_val * 1.2))
 
         target_text = Text()
-        target_text.append("Target:     ", style="white")
-        target_text.append("█" * target_filled, style="green")
-        target_text.append("░" * (bar_width - target_filled), style="dim")
-        target_text.append(f" {latest.target_mean:.3f}", style="green")
+        target_text.append("Target:     ", style="agcre.txt")
+        target_text.append("█" * target_filled, style="agcre.bar.target")
+        target_text.append("░" * (bar_width - target_filled), style="agcre.bar.empty")
+        target_text.append(f" {latest.target_mean:.3f}", style="agcre.bar.target")
         lines.append(target_text)
 
         bg_text = Text()
-        bg_text.append("Background: ", style="white")
-        bg_text.append("█" * bg_filled, style="red")
-        bg_text.append("░" * (bar_width - bg_filled), style="dim")
-        bg_text.append(f" {latest.background_mean:.3f}", style="red")
+        bg_text.append("Background: ", style="agcre.txt")
+        bg_text.append("█" * bg_filled, style="agcre.bar.bg")
+        bg_text.append("░" * (bar_width - bg_filled), style="agcre.bar.empty")
+        bg_text.append(f" {latest.background_mean:.3f}", style="agcre.bar.bg")
         lines.append(bg_text)
 
         lines.append(Text(""))
@@ -436,10 +446,10 @@ class ISMViewer:
         # Gap with trend arrow (recomputed using selected metric)
         metric_val = self._compute_metric(latest.target_mean, latest.background_mean)
         gap_text = Text()
-        gap_text.append(f"{self._metric_label}: ", style="white")
-        gap_color = "green" if metric_val > 0 else "red"
-        gap_text.append(f"{metric_val:.4f} ", style=f"bold {gap_color}")
-        gap_text.append(trend, style=f"bold {trend_color}")
+        gap_text.append(f"{self._metric_label}: ", style="agcre.txt")
+        gap_color = "agcre.ok" if metric_val > 0 else "agcre.bad"
+        gap_text.append(f"{metric_val:.4f} ", style=gap_color)
+        gap_text.append(trend, style=trend_color)
         lines.append(gap_text)
 
         # Sparkline below the gap
@@ -451,22 +461,22 @@ class ISMViewer:
         # Convergence assessment
         if self.state.is_converged:
             lines.append(Text(""))
-            lines.append(Text("Status: converged (plateau)", style="bold yellow"))
+            lines.append(Text("Status: converged (plateau)", style="agcre.warn"))
         elif latest.convergence_status != "continuing":
             lines.append(Text(""))
-            lines.append(Text(f"Status: {latest.convergence_status}", style="bold green"))
+            lines.append(Text(f"Status: {latest.convergence_status}", style="agcre.ok"))
 
         return Panel(
             Group(*lines),
-            title="[bold]Metrics[/bold]",
-            border_style="cyan",
+            title="[agcre.title]Metrics[/agcre.title]",
+            border_style="agcre.border",
             padding=(0, 1),
         )
 
     def render_round_log(self, max_entries: int = 8) -> Panel:
         """Render a scrolling log of recent mutations."""
         if not self.state.rounds:
-            return Panel("[dim]No rounds yet...[/dim]", title="[bold]Mutation Log[/bold]")
+            return Panel("[agcre.dim]No rounds yet...[/agcre.dim]", title="[agcre.title]Mutation Log[/agcre.title]")
 
         recent = self.state.rounds[-max_entries:]
 
@@ -481,12 +491,12 @@ class ISMViewer:
             round_str = f"R{r.round_num:3d}"
 
             # Mutation description
-            old_color = BASE_COLORS.get(r.old_base.upper(), "white")
-            new_color = BASE_COLORS.get(r.base.upper(), "white")
+            old_color = BASE_COLORS.get(r.old_base.upper(), "agcre.txt")
+            new_color = BASE_COLORS.get(r.base.upper(), "agcre.txt")
             mutation = Text()
-            mutation.append(f"pos {r.position:3d} ", style="dim")
+            mutation.append(f"pos {r.position:3d} ", style="agcre.dim")
             mutation.append(r.old_base, style=old_color)
-            mutation.append("→", style="white")
+            mutation.append("→", style="agcre.txt")
             mutation.append(r.base, style=new_color)
 
             # Delta in the selected metric
@@ -501,19 +511,19 @@ class ISMViewer:
 
             delta = Text()
             if delta_metric >= 0:
-                delta.append(f"+{delta_metric:.4f}", style="green")
+                delta.append(f"+{delta_metric:.4f}", style="agcre.ok")
             else:
-                delta.append(f"{delta_metric:.4f}", style="red")
+                delta.append(f"{delta_metric:.4f}", style="agcre.bad")
 
             # Specificity value in selected metric
-            spec = Text(f"{metric_val:.4f}", style="cyan")
+            spec = Text(f"{metric_val:.4f}", style="agcre.accent2")
 
             table.add_row(round_str, mutation, delta, spec)
 
         return Panel(
             table,
-            title="[bold]Mutation Log[/bold]",
-            border_style="blue",
+            title="[agcre.title]Mutation Log[/agcre.title]",
+            border_style="agcre.border",
             padding=(0, 1),
         )
 
@@ -541,13 +551,13 @@ class ISMViewer:
             sampled = [specs[int(i * step)] for i in range(width)]
 
         spark = Text()
-        spark.append(f"{self._metric_label}: ", style="dim")
+        spark.append(f"{self._metric_label}: ", style="agcre.dim")
         for val in sampled:
             level = int((val - min_s) / spread * 7)
             level = max(0, min(7, level))
-            spark.append(chars[level], style="cyan")
+            spark.append(chars[level], style="agcre.spark")
 
-        spark.append(f" ({min_s:.3f}→{max_s:.3f})", style="dim")
+        spark.append(f" ({min_s:.3f}→{max_s:.3f})", style="agcre.dim")
         return spark
 
     def render_compact(self) -> Panel:
@@ -560,33 +570,33 @@ class ISMViewer:
         """
         title_parts = []
         if self.label:
-            title_parts.append(f"[bold cyan]{self.label}[/bold cyan]")
+            title_parts.append(f"[agcre.title]{self.label}[/agcre.title]")
         else:
-            title_parts.append("[bold cyan]ISM[/bold cyan]")
+            title_parts.append("[agcre.title]ISM[/agcre.title]")
 
         if not self.state.rounds:
             return Panel(
-                Text("Waiting for data...", style="dim"),
+                Text("Waiting for data...", style="agcre.dim"),
                 title=" ".join(title_parts),
-                border_style="dim",
+                border_style="agcre.border",
                 padding=(0, 1),
             )
 
         latest = self.state.rounds[-1]
         metric_val = self._compute_metric(latest.target_mean, latest.background_mean)
         trend = self.state.specificity_trend
-        trend_color = {"↑": "green", "↓": "red", "→": "yellow", "—": "dim"}.get(trend, "dim")
+        trend_color = TREND_STYLES.get(trend, "agcre.dim")
 
         title_parts.append(f"  R{latest.round_num}")
         if self._done:
-            title_parts.append("  [bold green]✓ done[/bold green]")
+            title_parts.append("  [agcre.foot.done]✓ done[/agcre.foot.done]")
 
         body = Text()
-        gap_color = "green" if metric_val > 0 else "red"
-        body.append(f"{self._metric_label}: ", style="white")
-        body.append(f"{metric_val:.4f} ", style=f"bold {gap_color}")
-        body.append(trend, style=f"bold {trend_color}")
-        body.append(f"  T:{latest.target_mean:.3f} B:{latest.background_mean:.3f}", style="dim")
+        gap_color = "agcre.ok" if metric_val > 0 else "agcre.bad"
+        body.append(f"{self._metric_label}: ", style="agcre.txt")
+        body.append(f"{metric_val:.4f} ", style=gap_color)
+        body.append(trend, style=trend_color)
+        body.append(f"  T:{latest.target_mean:.3f} B:{latest.background_mean:.3f}", style="agcre.dim")
 
         sparkline = self.render_specificity_sparkline(width=40)
         if sparkline.plain:
@@ -596,7 +606,7 @@ class ISMViewer:
         return Panel(
             body,
             title=" ".join(title_parts),
-            border_style="cyan" if not self._done else "green",
+            border_style="agcre.border" if not self._done else "agcre.border.ok",
             padding=(0, 1),
         )
 
@@ -607,15 +617,15 @@ class ISMViewer:
         # Header
         header = Text()
         if self.label:
-            header.append(f"{self.label} — ", style="bold cyan")
-        header.append("ISM Optimization Viewer", style="bold cyan")
-        header.append(f"  {self.csv_path}", style="dim")
+            header.append(f"{self.label} — ", style="agcre.accent")
+        header.append("ISM Optimization Viewer", style="agcre.accent")
+        header.append(f"  {self.csv_path}", style="agcre.dim")
         if self.metric != "simple":
-            header.append(f"  metric: {self.metric}", style="dim italic")
-        components.append(Panel(header, border_style="cyan", padding=(0, 1)))
+            header.append(f"  metric: {self.metric}", style="agcre.reason")
+        components.append(Panel(header, border_style="agcre.border.accent", padding=(0, 1)))
 
         if not self.state.rounds:
-            components.append(Panel("[dim]Waiting for optimization data...[/dim]", border_style="dim"))
+            components.append(Panel("[agcre.dim]Waiting for optimization data...[/agcre.dim]", border_style="agcre.border"))
             return Group(*components)
 
         latest = self.state.rounds[-1]
@@ -629,8 +639,8 @@ class ISMViewer:
                 new_base=latest.base,
                 mutated_positions=self.state.mutated_positions,
             ),
-            title=f"[bold]Sequence (200bp) — Round {latest.round_num}[/bold]",
-            border_style="green",
+            title=f"[agcre.title]Sequence (200bp) — Round {latest.round_num}[/agcre.title]",
+            border_style="agcre.border.accent",
             padding=(0, 1),
         )
         components.append(seq_panel)
@@ -650,9 +660,9 @@ class ISMViewer:
                     Text(
                         f"Optimization complete! Final {self._metric_label.lower()}: {final_metric:.4f} "
                         f"(Target: {final.target_mean:.3f}, Background: {final.background_mean:.3f})",
-                        style="bold green",
+                        style="agcre.ok",
                     ),
-                    border_style="green",
+                    border_style="agcre.border.ok",
                     padding=(0, 1),
                 )
             )
@@ -661,8 +671,8 @@ class ISMViewer:
 
     def run_standalone(self):
         """Run the ISM viewer as a standalone Rich Live display."""
-        self.console.print(f"[cyan]Watching:[/cyan] {self.csv_path}")
-        self.console.print(f"[dim]Poll interval: {self.poll_interval}s — Press Ctrl+C to stop[/dim]")
+        self.console.print(f"[agcre.accent]Watching:[/agcre.accent] {self.csv_path}")
+        self.console.print(f"[agcre.dim]Poll interval: {self.poll_interval}s — Press Ctrl+C to stop[/agcre.dim]")
         self.console.print()
 
         # Do an initial poll
@@ -701,7 +711,7 @@ class ISMViewer:
                 live.update(self.render())
 
             except KeyboardInterrupt:
-                self.console.print("\n[yellow]Viewer stopped.[/yellow]")
+                self.console.print("\n[agcre.warn]Viewer stopped.[/agcre.warn]")
 
         # Print final summary
         if self.state.rounds:
@@ -719,15 +729,15 @@ class ISMViewer:
         last_metric = self._compute_metric(last.target_mean, last.background_mean)
 
         self.console.print()
-        self.console.print(Rule("[bold]Optimization Summary[/bold]", style="cyan"))
+        self.console.print(Rule("[agcre.title]Optimization Summary[/agcre.title]", style="agcre.border.accent"))
         self.console.print(f"  Rounds:      {len(self.state.rounds)}")
-        self.console.print(f"  {self._metric_label}: {first_metric:.4f} → [bold cyan]{last_metric:.4f}[/bold cyan]")
-        self.console.print(f"  Target:      {first.target_mean:.4f} → [green]{last.target_mean:.4f}[/green]")
-        self.console.print(f"  Background:  {first.background_mean:.4f} → [red]{last.background_mean:.4f}[/red]")
+        self.console.print(f"  {self._metric_label}: {first_metric:.4f} → [agcre.accent2]{last_metric:.4f}[/agcre.accent2]")
+        self.console.print(f"  Target:      {first.target_mean:.4f} → [agcre.ok]{last.target_mean:.4f}[/agcre.ok]")
+        self.console.print(f"  Background:  {first.background_mean:.4f} → [agcre.bad]{last.background_mean:.4f}[/agcre.bad]")
         self.console.print(f"  Time:        {last.time_elapsed}")
         self.console.print()
 
         # Final sequence
-        self.console.print("[bold]Final optimized sequence:[/bold]")
+        self.console.print("[agcre.title]Final optimized sequence:[/agcre.title]")
         self.console.print_json(data={"sequence": last.sequence, "length": len(last.sequence)})
         self.console.print()

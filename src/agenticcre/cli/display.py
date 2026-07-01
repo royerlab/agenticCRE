@@ -25,6 +25,8 @@ from rich.layout import Layout
 from rich.syntax import Syntax
 from rich.markdown import Markdown
 
+from agenticcre.cli.theme import make_console
+
 
 class TaskStatus(Enum):
     """Status of a task in the task list."""
@@ -87,13 +89,13 @@ class SLURMJobDisplay:
     def status_icon(self) -> str:
         """Get status icon."""
         icons = {
-            "pending": "[dim]⏳[/dim]",
-            "submitted": "[yellow]📤[/yellow]",
-            "running": "[cyan]🔄[/cyan]",
-            "completed": "[green]✓[/green]",
-            "failed": "[red]✗[/red]",
+            "pending": "[agcre.faint]⏳[/agcre.faint]",
+            "submitted": "[agcre.warn]📤[/agcre.warn]",
+            "running": "[agcre.info]🔄[/agcre.info]",
+            "completed": "[agcre.ok]✓[/agcre.ok]",
+            "failed": "[agcre.bad]✗[/agcre.bad]",
         }
-        return icons.get(self.status, "[dim]?[/dim]")
+        return icons.get(self.status, "[agcre.faint]?[/agcre.faint]")
 
 
 @dataclass
@@ -163,24 +165,24 @@ class AgenticCREDisplay:
 
     # Status icons
     ICONS = {
-        TaskStatus.PENDING: "[dim]○[/dim]",
-        TaskStatus.IN_PROGRESS: "[bold cyan]▶[/bold cyan]",
-        TaskStatus.COMPLETED: "[bold green]✓[/bold green]",
-        TaskStatus.FAILED: "[bold red]✗[/bold red]",
-        TaskStatus.SKIPPED: "[dim]⊘[/dim]",
+        TaskStatus.PENDING: "[agcre.faint]○[/agcre.faint]",
+        TaskStatus.IN_PROGRESS: "[agcre.info]▶[/agcre.info]",
+        TaskStatus.COMPLETED: "[agcre.ok]✓[/agcre.ok]",
+        TaskStatus.FAILED: "[agcre.bad]✗[/agcre.bad]",
+        TaskStatus.SKIPPED: "[agcre.faint]⊘[/agcre.faint]",
     }
 
     STATUS_LABELS = {
-        TaskStatus.PENDING: "[dim]pending[/dim]",
-        TaskStatus.IN_PROGRESS: "[cyan]running[/cyan]",
-        TaskStatus.COMPLETED: "[green]done[/green]",
-        TaskStatus.FAILED: "[red]failed[/red]",
-        TaskStatus.SKIPPED: "[dim]skipped[/dim]",
+        TaskStatus.PENDING: "[agcre.faint]pending[/agcre.faint]",
+        TaskStatus.IN_PROGRESS: "[agcre.info]running[/agcre.info]",
+        TaskStatus.COMPLETED: "[agcre.ok]done[/agcre.ok]",
+        TaskStatus.FAILED: "[agcre.bad]failed[/agcre.bad]",
+        TaskStatus.SKIPPED: "[agcre.faint]skipped[/agcre.faint]",
     }
 
     def __init__(self, console: Optional[Console] = None):
         """Initialize the display."""
-        self.console = console or Console()
+        self.console = console or make_console()
         self._live: Optional[Live] = None
 
         # State
@@ -439,20 +441,20 @@ class AgenticCREDisplay:
     def _render_header(self) -> Panel:
         """Render the header panel."""
         header_text = Text()
-        header_text.append("🧬 AgenticCRE", style="bold cyan")
+        header_text.append("🧬 AgenticCRE", style="agcre.title")
 
         if self.session_id:
-            header_text.append(f"  Session: {self.session_id}", style="dim")
+            header_text.append(f"  Session: {self.session_id}", style="agcre.dim")
 
         content = Group(
             header_text,
-            Rule(style="dim"),
-            Text(f"Goal: {self.goal or '(no goal set)'}", style="white"),
+            Rule(style="agcre.dim"),
+            Text(f"Goal: {self.goal or '(no goal set)'}", style="agcre.txt"),
         )
 
         return Panel(
             content,
-            border_style="cyan",
+            border_style="agcre.border.accent",
             padding=(0, 1),
         )
 
@@ -460,9 +462,9 @@ class AgenticCREDisplay:
         """Render the task list panel."""
         if not self.tasks:
             return Panel(
-                "[dim]No tasks yet...[/dim]",
-                title="[bold]Tasks[/bold]",
-                border_style="blue",
+                "[agcre.dim]No tasks yet...[/agcre.dim]",
+                title="[agcre.title]Tasks[/agcre.title]",
+                border_style="agcre.border",
                 padding=(0, 1),
             )
 
@@ -475,17 +477,17 @@ class AgenticCREDisplay:
             icon = self.ICONS[task.status]
             desc = task.description
             if task.substatus:
-                desc = f"{desc}\n    [dim]└─ {task.substatus}[/dim]"
+                desc = f"{desc}\n    [agcre.dim]└─ {task.substatus}[/agcre.dim]"
             if task.result and task.status == TaskStatus.COMPLETED:
-                desc = f"{desc}\n    [dim green]└─ {task.result}[/dim green]"
+                desc = f"{desc}\n    [agcre.ok]└─ {task.result}[/agcre.ok]"
             status_label = self.STATUS_LABELS[task.status]
 
             table.add_row(icon, desc, f"[{status_label}]")
 
         return Panel(
             table,
-            title="[bold]Tasks[/bold]",
-            border_style="blue",
+            title="[agcre.title]Tasks[/agcre.title]",
+            border_style="agcre.border",
             padding=(0, 1),
         )
 
@@ -494,15 +496,15 @@ class AgenticCREDisplay:
         if not self.current_operation:
             return None
 
-        lines = [Text(f"⣾ {self.current_operation}", style="bold yellow")]
+        lines = [Text(f"⣾ {self.current_operation}", style="agcre.info")]
 
         for key, value in self.current_operation_details.items():
-            lines.append(Text(f"  {key}: {value}", style="dim"))
+            lines.append(Text(f"  {key}: {value}", style="agcre.dim"))
 
         return Panel(
             Group(*lines),
-            title="[bold]Current Operation[/bold]",
-            border_style="yellow",
+            title="[agcre.title]Current Operation[/agcre.title]",
+            border_style="agcre.border",
             padding=(0, 1),
         )
 
@@ -519,64 +521,64 @@ class AgenticCREDisplay:
         # Phase indicator if available
         phase_label = step.phase.upper() if step.phase else "TOOL SELECTION"
         header = Text()
-        header.append(f"[Step {step.step_number}] ", style="bold white")
-        header.append(phase_label, style="bold cyan")
+        header.append(f"[Step {step.step_number}] ", style="agcre.txt")
+        header.append(phase_label, style="agcre.title")
         lines.append(header)
         lines.append(Text(""))  # spacing
 
         # Show tools being considered (if available)
         if step.tools_considered:
             tools_header = Text()
-            tools_header.append("Tools considered:", style="bold cyan")
+            tools_header.append("Tools considered:", style="agcre.title")
             lines.append(tools_header)
             for tool in step.tools_considered:
                 tool_line = Text()
                 if tool == step.tool_name:
-                    tool_line.append("  → ", style="bold green")
-                    tool_line.append(tool, style="bold green")
-                    tool_line.append(" ✓", style="bold green")
+                    tool_line.append("  → ", style="agcre.ok")
+                    tool_line.append(tool, style="agcre.ok")
+                    tool_line.append(" ✓", style="agcre.ok")
                 else:
-                    tool_line.append("  ○ ", style="dim")
-                    tool_line.append(tool, style="dim")
+                    tool_line.append("  ○ ", style="agcre.dim")
+                    tool_line.append(tool, style="agcre.dim")
                 lines.append(tool_line)
             lines.append(Text(""))  # spacing
 
         # Show decision factors (if available)
         if step.decision_factors:
             factors_header = Text()
-            factors_header.append("Decision factors:", style="bold yellow")
+            factors_header.append("Decision factors:", style="agcre.warn")
             lines.append(factors_header)
             for factor in step.decision_factors:
                 factor_line = Text()
-                factor_line.append("  • ", style="yellow")
-                factor_line.append(factor, style="white")
+                factor_line.append("  • ", style="agcre.warn")
+                factor_line.append(factor, style="agcre.txt")
                 lines.append(factor_line)
             lines.append(Text(""))  # spacing
 
         # Selected tool
         selected = Text()
-        selected.append("Selected: ", style="white")
-        selected.append(step.tool_name, style="bold cyan")
+        selected.append("Selected: ", style="agcre.txt")
+        selected.append(step.tool_name, style="agcre.accent")
         lines.append(selected)
 
         # Rationale
         if step.rationale:
             rationale = Text()
-            rationale.append("Rationale: ", style="white")
-            rationale.append(step.rationale, style="dim")
+            rationale.append("Rationale: ", style="agcre.txt")
+            rationale.append(step.rationale, style="agcre.reason")
             lines.append(rationale)
 
         # Confidence
         conf = Text()
-        conf.append("Confidence: ", style="white")
-        conf_style = "bold green" if step.confidence == "HIGH" else "bold yellow"
+        conf.append("Confidence: ", style="agcre.txt")
+        conf_style = "agcre.ok" if step.confidence == "HIGH" else "agcre.warn"
         conf.append(step.confidence, style=conf_style)
         lines.append(conf)
 
         return Panel(
             Group(*lines),
-            title="[bold]Chain of Thought[/bold]",
-            border_style="cyan",
+            title="[agcre.title]Chain of Thought[/agcre.title]",
+            border_style="agcre.border.accent",
             padding=(0, 1),
         )
 
@@ -584,7 +586,7 @@ class AgenticCREDisplay:
         """Render status message."""
         if not self.status_message:
             return None
-        return Text(f"\n{self.status_message}", style="dim")
+        return Text(f"\n{self.status_message}", style="agcre.dim")
 
     def _render_slurm_panel(self) -> Optional[Panel]:
         """Render the SLURM job status panel."""
@@ -593,23 +595,23 @@ class AgenticCREDisplay:
 
         job = self.slurm_job
         status_color = {
-            "pending": "dim",
-            "submitted": "yellow",
-            "running": "cyan",
-            "completed": "green",
-            "failed": "red",
-        }.get(job.status, "dim")
+            "pending": "agcre.faint",
+            "submitted": "agcre.warn",
+            "running": "agcre.info",
+            "completed": "agcre.ok",
+            "failed": "agcre.bad",
+        }.get(job.status, "agcre.faint")
 
         content = Group(
             Text(f"{job.status_icon} SLURM Job: {job.job_id}", style="bold"),
-            Text(f"Tool: {job.tool_name}", style="dim"),
+            Text(f"Tool: {job.tool_name}", style="agcre.dim"),
             Text(f"Status: [{status_color}]{job.status}[/{status_color}]"),
-            Text(f"Elapsed: {job.elapsed_formatted}", style="dim"),
+            Text(f"Elapsed: {job.elapsed_formatted}", style="agcre.dim"),
         )
 
         return Panel(
             content,
-            title="[bold]Compute Job[/bold]",
+            title="[agcre.title]Compute Job[/agcre.title]",
             border_style=status_color,
             padding=(0, 1),
         )
@@ -625,15 +627,15 @@ class AgenticCREDisplay:
         bar_width = 40
         filled = int(bar_width * ism.current_round / max(ism.total_rounds, 1))
         empty = bar_width - filled
-        progress_bar = f"[bold cyan]{'█' * filled}[/bold cyan][dim]{'░' * empty}[/dim]"
+        progress_bar = f"[agcre.bar.target]{'█' * filled}[/agcre.bar.target][agcre.bar.empty]{'░' * empty}[/agcre.bar.empty]"
 
         lines = [
             Text(""),  # spacing
             Text(f"{progress_bar} {ism.current_round}/{ism.total_rounds}"),
             Text(""),  # spacing
-            Text(f"Specificity: [bold cyan]{ism.current_specificity:.4f}[/bold cyan]"),
-            Text(f"  Target mean:     [green]{ism.target_mean:.4f}[/green]"),
-            Text(f"  Background mean: [red]{ism.background_mean:.4f}[/red]"),
+            Text(f"Specificity: [agcre.accent2]{ism.current_specificity:.4f}[/agcre.accent2]"),
+            Text(f"  Target mean:     [agcre.bar.target]{ism.target_mean:.4f}[/agcre.bar.target]"),
+            Text(f"  Background mean: [agcre.bar.bg]{ism.background_mean:.4f}[/agcre.bar.bg]"),
         ]
 
         # Add last change info if available
@@ -642,7 +644,7 @@ class AgenticCREDisplay:
             delta_str = ""
             if ism.delta_specificity is not None:
                 sign = "+" if ism.delta_specificity >= 0 else ""
-                color = "green" if ism.delta_specificity >= 0 else "red"
+                color = "agcre.ok" if ism.delta_specificity >= 0 else "agcre.bad"
                 delta_str = f" ([{color}]Δ specificity: {sign}{ism.delta_specificity:.4f}[/{color}])"
             lines.append(
                 Text(f"Round {ism.current_round}: Position {ism.last_change_position} → {ism.last_change_base}{delta_str}")
@@ -652,8 +654,8 @@ class AgenticCREDisplay:
 
         return Panel(
             content,
-            title="[bold]ISM Optimization Progress[/bold]",
-            border_style="cyan",
+            title="[agcre.title]ISM Optimization Progress[/agcre.title]",
+            border_style="agcre.border.accent",
             padding=(0, 1),
         )
 
@@ -718,19 +720,19 @@ class AgenticCREDisplay:
 
             options_text = Text()
             for i, opt in enumerate(options, 1):
-                marker = "[bold cyan]→[/bold cyan]" if opt.recommended else " "
+                marker = "[agcre.accent]→[/agcre.accent]" if opt.recommended else " "
                 rec = " (recommended)" if opt.recommended else ""
                 options_text.append(f"  {marker} [{i}] {opt.label}{rec}\n")
                 if opt.description:
-                    options_text.append(f"      [dim]{opt.description}[/dim]\n")
+                    options_text.append(f"      [agcre.dim]{opt.description}[/agcre.dim]\n")
 
             if allow_custom:
-                options_text.append(f"  [dim]  [{len(options) + 1}] Other (custom input)...[/dim]\n")
+                options_text.append(f"  [agcre.dim]  [{len(options) + 1}] Other (custom input)...[/agcre.dim]\n")
 
             panel = Panel(
                 Group(question_text, options_text),
-                title="[bold yellow]Question[/bold yellow]",
-                border_style="yellow",
+                title="[agcre.warn]Question[/agcre.warn]",
+                border_style="agcre.warn",
                 padding=(0, 1),
             )
             self.console.print(panel)
@@ -745,7 +747,7 @@ class AgenticCREDisplay:
 
             # Validate
             if choice < 1 or choice > max_choice:
-                self.console.print("[red]Invalid choice, using default[/red]")
+                self.console.print("[agcre.bad]Invalid choice, using default[/agcre.bad]")
                 choice = 1
 
             # Handle custom input
@@ -769,7 +771,7 @@ class AgenticCREDisplay:
         try:
             self.console.print()
             result = Prompt.ask(
-                f"[yellow]{message}[/yellow] [dim]({'Y/n' if default else 'y/N'})[/dim]",
+                f"[agcre.warn]{message}[/agcre.warn] [agcre.dim]({'Y/n' if default else 'y/N'})[/agcre.dim]",
                 console=self.console,
                 default="y" if default else "n",
             )
@@ -804,7 +806,7 @@ class AgenticCREDisplay:
             task_id = self._parallel_tasks[job_id]
             self._progress.update(task_id, completed=100)
             if result:
-                self._progress.update(task_id, description=f"[green]✓[/green] {result}")
+                self._progress.update(task_id, description=f"[agcre.ok]✓[/agcre.ok] {result}")
             del self._parallel_tasks[job_id]
             self._refresh()
 
@@ -820,8 +822,8 @@ class AgenticCREDisplay:
         self.console.print()
         self.console.print(Panel(
             str(result),
-            title=f"[bold green]{title}[/bold green]",
-            border_style="green",
+            title=f"[agcre.ok]{title}[/agcre.ok]",
+            border_style="agcre.border.ok",
             padding=(1, 2),
         ))
 
@@ -836,8 +838,8 @@ class AgenticCREDisplay:
         self.console.print()
         self.console.print(Panel(
             str(error),
-            title=f"[bold red]{title}[/bold red]",
-            border_style="red",
+            title=f"[agcre.bad]{title}[/agcre.bad]",
+            border_style="agcre.bad",
             padding=(1, 2),
         ))
 
@@ -857,8 +859,8 @@ class AgenticCREDisplay:
         self.console.print()
         self.console.print(Panel(
             Syntax(formatted, "text", theme="monokai"),
-            title=f"[bold cyan]{title}[/bold cyan] ({len(sequence)} bp)",
-            border_style="cyan",
+            title=f"[agcre.title]{title}[/agcre.title] ({len(sequence)} bp)",
+            border_style="agcre.border.accent",
             padding=(1, 2),
         ))
 
