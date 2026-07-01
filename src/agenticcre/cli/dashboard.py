@@ -52,7 +52,8 @@ SPARK = "▁▂▃▄▅▆▇█"
 class RunState:
     """Plain display state the dashboard reads. Populated by ``StreamingUI``."""
 
-    status: str = ""                          # status-bar breadcrumb
+    goal: str = ""                            # the design prompt — pinned at the very top, whole run
+    status: str = ""                          # status-bar breadcrumb (live/phase)
     reasoning: str = ""                       # streamed thinking (caller caps ~12 lines)
     tools: List[dict] = field(default_factory=list)
     # each tool: dict(name, risk in {high,med,low}, state in {pending,running,done},
@@ -62,6 +63,7 @@ class RunState:
     slurm: Optional[dict] = None              # dict(job_id, partition, status, elapsed) or None
     target: Optional[float] = None
     background: Optional[float] = None
+    gap: Optional[float] = None               # explicit objective/specificity; falls back to target-background
     gap_history: List[float] = field(default_factory=list)
     sequence: str = ""
     mutated_positions: set = field(default_factory=set)
@@ -84,6 +86,7 @@ def build_dashboard() -> Layout:
     ::
 
         root
+        ├─ goal     (size 1)   the pinned prompt — always visible
         ├─ status   (size 1)
         ├─ body     (ratio 1)  → left (ratio 2) + right (ratio 1)
         │  ├─ left  → reasoning (ratio 1) + tools (ratio 1)
@@ -93,6 +96,7 @@ def build_dashboard() -> Layout:
     """
     root = Layout(name="root")
     root.split_column(
+        Layout(name="goal", size=1),
         Layout(name="status", size=1),
         Layout(name="body", ratio=1),
         Layout(name="ism", size=12),
@@ -226,17 +230,19 @@ def render_sequence(seq: str, *, mutated_positions: Optional[set] = None,
 
 
 def scores_block(target: Optional[float], background: Optional[float],
-                 gap_history: List[float]) -> Text:
+                 gap_history: List[float], gap: Optional[float] = None) -> Text:
     """Target/background bars + specificity gap + gap sparkline.
 
-    Empty-safe: returns a dim placeholder when both target and background are
-    ``None``.
+    ``gap`` is the headline objective value. When ``None`` it falls back to
+    ``target - background``; pass it explicitly for objectives that are not a
+    simple difference (e.g. log_gap). Empty-safe: returns a dim placeholder when
+    target, background, and gap are all ``None``.
     """
-    if target is None and background is None:
+    if target is None and background is None and gap is None:
         return Text("no scores yet", style="agcre.faint")
     tval = 0.0 if target is None else float(target)
     bval = 0.0 if background is None else float(background)
-    gap = tval - bval
+    gap = (tval - bval) if gap is None else float(gap)
     # Compact layout: the Scores panel lives in the narrow right column
     # (~30-36 cols at 100-140 total width), so use a short bar + short labels
     # (matches the handoff mock "Target ████░ .88") so the value never truncates.
@@ -263,6 +269,18 @@ _TASK_ICON = {
     "running": ("⠿", "agcre.accent"),
     "pending": ("○", "agcre.faint"),
 }
+
+
+def _goal_text(state: RunState) -> Text:
+    """The pinned prompt line at the very top — always visible so the audience
+    sees what was asked for the whole run. Truncates with an ellipsis if long."""
+    t = Text(overflow="ellipsis", no_wrap=True)
+    t.append("⌬ ", style="agcre.accent")
+    t.append("agenticCRE", style="agcre.title")
+    if state.goal:
+        t.append("  ▸  ", style="agcre.faint")
+        t.append(f'"{state.goal}"', style="agcre.accent2")
+    return t
 
 
 def _status_text(state: RunState) -> Text:
@@ -342,10 +360,13 @@ def _slurm_panel(state: RunState) -> Panel:
 
 
 def _scores_panel(state: RunState) -> Panel:
-    body = scores_block(state.target, state.background, state.gap_history)
-    gap = None
-    if state.target is not None and state.background is not None:
+    body = scores_block(state.target, state.background, state.gap_history, gap=state.gap)
+    if state.gap is not None:
+        gap = float(state.gap)
+    elif state.target is not None and state.background is not None:
         gap = float(state.target) - float(state.background)
+    else:
+        gap = None
     return panel(body, "Scores", ok=(gap is not None and gap > 0))
 
 
@@ -422,6 +443,7 @@ def render_dashboard(state: RunState, *, width: int) -> Layout:
     empty-safe, so a partially-filled :class:`RunState` never raises.
     """
     layout = build_dashboard()
+    layout["goal"].update(_goal_text(state))
     layout["status"].update(_status_text(state))
     layout["reasoning"].update(_reasoning_panel(state))
     layout["tools"].update(_tools_panel(state))
@@ -458,6 +480,7 @@ if __name__ == "__main__":  # pragma: no cover
 
     seq = "ATGCGATCGTAGCTAGCTAGGCTATCGATCGATCGTAGCTAGCATCGATCGTAGCTAGCTA"
     demo = RunState(
+        goal="Design an MHB-specific synthetic enhancer at 16hpf",
         status="designing MHB enhancer @ 16hpf",
         reasoning="Resolving MHB target celltype…\nSelecting log_gap objective…\nSeeding ISM at chr4:29480218.",
         tools=[

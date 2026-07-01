@@ -23,6 +23,7 @@ from agenticcre.cli.theme import make_console
 # Region names that build_dashboard() must expose (spec §4.4). These are
 # load-bearing: StreamingUI + render_dashboard() address regions by name.
 REGION_NAMES = [
+    "goal",
     "status",
     "body",
     "left",
@@ -43,6 +44,7 @@ def _populated_state() -> RunState:
     """A richly-populated RunState touching every panel path."""
     seq = "ATGCGATCGTAGCTAGCTAGGCTATCGATCGATCGTAGCTAGCATCGATCGTAGCTAGCTA"
     return RunState(
+        goal="Design an MHB-specific synthetic enhancer at 16hpf",
         status="designing MHB enhancer @ 16hpf",
         reasoning="Resolving MHB target celltype…\nSelecting log_gap objective…",
         tools=[
@@ -104,10 +106,10 @@ class TestBuildDashboard:
             assert region.name == name
 
     def test_root_column_children(self):
-        """Top-level split_column order: status / body / ism / footer."""
+        """Top-level split_column order: goal / status / body / ism / footer."""
         layout = build_dashboard()
         children = [child.name for child in layout.children]
-        assert children == ["status", "body", "ism", "footer"]
+        assert children == ["goal", "status", "body", "ism", "footer"]
 
     def test_body_row_children(self):
         layout = build_dashboard()
@@ -174,6 +176,22 @@ class TestRenderDashboard:
         text = _export(state, width=120)
         assert "25381638" in text  # slurm job id
         assert "0.740" in text     # target value formatted in scores block
+
+    def test_goal_pinned_at_top(self):
+        """The prompt/goal is rendered in the top goal region."""
+        state = _populated_state()
+        text = _export(state, width=140)
+        assert "agenticCRE" in text
+        assert "synthetic enhancer at 16hpf" in text
+        # empty goal is safe (wordmark still shows)
+        empty_text = _export(RunState(), width=140)
+        assert "agenticCRE" in empty_text
+
+    def test_explicit_gap_override(self):
+        """RunState.gap overrides the target-background difference in Scores."""
+        st = RunState(target=0.99, background=2.42, gap=1.70, gap_history=[0.1, 0.8, 1.7])
+        text = _export(st, width=140)
+        assert "+1.700" in text  # explicit objective shown, not the negative diff
 
 
 # ── Width matrix ──────────────────────────────────────────────────────
