@@ -139,10 +139,12 @@ def test_render_full_includes_label_when_set():
         viewer.poll_once()
         group = viewer.render()
         # Render to string and check label appears
-        from rich.console import Console
+        from agenticcre.cli.theme import make_console
         import io
         buf = io.StringIO()
-        console = Console(file=buf, width=200, no_color=True)
+        # Renderables now reference the shared agcre.* theme styles, which only
+        # resolve on a themed console (every production print path uses make_console).
+        console = make_console(no_color=True, file=buf, width=200)
         console.print(group)
         output = buf.getvalue()
         assert "Lead" in output

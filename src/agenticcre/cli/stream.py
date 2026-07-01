@@ -36,15 +36,16 @@ from rich.prompt import Prompt
 from rich.rule import Rule
 from rich.text import Text
 
+from agenticcre.cli.theme import make_console
 from agenticcre.hooks import _strip_mcp_prefix
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 
 
 # Risk tier styling
 RISK_STYLES = {
-    "HIGH": ("bold red", "red"),
-    "MEDIUM": ("bold yellow", "yellow"),
-    "LOW": ("bold green", "green"),
+    "HIGH": ("agcre.risk.high", "agcre.bad"),
+    "MEDIUM": ("agcre.risk.med", "agcre.warn"),
+    "LOW": ("agcre.risk.low", "agcre.ok"),
 }
 
 
@@ -91,7 +92,7 @@ class StreamingUI:
         show_reasoning: bool = True,
         interactive: bool = True,
     ):
-        self.console = console or Console()
+        self.console = console or make_console()
         self.show_reasoning = show_reasoning
         self.interactive = interactive
 
@@ -153,23 +154,23 @@ class StreamingUI:
                         "  Design a synthetic enhancer for zebrafish at 16hpf\n"
                         "  Design a muscle-specific enhancer at 16hpf\n"
                         "  List zebrafish cell types at 24hpf",
-                        style="dim",
+                        style="agcre.dim",
                     ),
-                    title="[bold cyan]AgenticCRE[/bold cyan]",
-                    border_style="cyan",
+                    title="[agcre.title]AgenticCRE[/agcre.title]",
+                    border_style="agcre.border.accent",
                 )
             )
-            prompt = Prompt.ask("[bold cyan]Goal[/bold cyan]", console=self.console).strip()
+            prompt = Prompt.ask("[agcre.accent]Goal[/agcre.accent]", console=self.console).strip()
             if not prompt:
-                self.console.print("[yellow]No goal entered — exiting.[/yellow]")
+                self.console.print("[agcre.warn]No goal entered — exiting.[/agcre.warn]")
                 return
             self.console.print()
         else:
             self.console.print(
                 Panel(
-                    Text(f"Goal: {prompt}", style="bold white"),
-                    title="[bold cyan]AgenticCRE[/bold cyan]",
-                    border_style="cyan",
+                    Text(f"Goal: {prompt}", style="agcre.txt"),
+                    title="[agcre.title]AgenticCRE[/agcre.title]",
+                    border_style="agcre.border.accent",
                 )
             )
 
@@ -185,7 +186,7 @@ class StreamingUI:
         options = agent._build_options(prompt)
         if log_dir:
             self.console.print(
-                f"[dim]Logging session to: {agent._hooks.session_dir}[/dim]\n"
+                f"[agcre.dim]Logging session to: {agent._hooks.session_dir}[/agcre.dim]\n"
             )
 
         with Live(
@@ -241,13 +242,13 @@ class StreamingUI:
 
                         live.stop()
                         self.console.print()
-                        self.console.print(Rule("[dim]Task complete[/dim]", style="dim"))
+                        self.console.print(Rule("[agcre.dim]Task complete[/agcre.dim]", style="agcre.dim"))
                         self.console.print(
-                            "[dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/dim]"
+                            "[agcre.dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/agcre.dim]"
                         )
                         try:
                             next_prompt = Prompt.ask(
-                                "[bold cyan]>[/bold cyan]",
+                                "[agcre.accent]>[/agcre.accent]",
                                 default="",
                                 console=self.console,
                             ).strip()
@@ -262,7 +263,7 @@ class StreamingUI:
                             live.start()
 
             except KeyboardInterrupt:
-                self.console.print("\n[yellow]Agent stopped by user.[/yellow]")
+                self.console.print("\n[agcre.warn]Agent stopped by user.[/agcre.warn]")
             finally:
                 poll_task.cancel()
                 try:
@@ -279,7 +280,7 @@ class StreamingUI:
         self._print_final_result(result)
         if log_dir and getattr(agent._hooks, "session_dir", None):
             self.console.print(
-                f"[dim]Session logs: {agent._hooks.session_dir}[/dim]"
+                f"[agcre.dim]Session logs: {agent._hooks.session_dir}[/agcre.dim]"
             )
         # Return the result so callers (e.g. `agenticcre design --engine sdk`)
         # can persist flat artifacts; the `stream` command ignores the return.
@@ -439,12 +440,12 @@ class StreamingUI:
                 self.console.print(
                     Panel(
                         Text(question, style="bold"),
-                        title="[bold yellow]Agent Question[/bold yellow]",
-                        border_style="yellow",
+                        title="[agcre.warn]Agent Question[/agcre.warn]",
+                        border_style="agcre.warn",
                         padding=(1, 2),
                     )
                 )
-                answer = Prompt.ask("[yellow]Your answer[/yellow]", console=self.console)
+                answer = Prompt.ask("[agcre.warn]Your answer[/agcre.warn]", console=self.console)
                 self.console.print()
                 return answer
 
@@ -464,9 +465,9 @@ class StreamingUI:
 
                 components.append(
                     Panel(
-                        Text(latest, style="dim italic"),
-                        title="[bold]Reasoning[/bold]",
-                        border_style="cyan",
+                        Text(latest, style="agcre.reason"),
+                        title="[agcre.title]Reasoning[/agcre.title]",
+                        border_style="agcre.border.accent",
                         padding=(0, 1),
                     )
                 )
@@ -488,8 +489,8 @@ class StreamingUI:
                 components.append(
                     Panel(
                         Markdown(text),
-                        title="[bold]Agent Output[/bold]",
-                        border_style="green",
+                        title="[agcre.title]Agent Output[/agcre.title]",
+                        border_style="agcre.border.ok",
                         padding=(0, 1),
                     )
                 )
@@ -497,19 +498,19 @@ class StreamingUI:
             # Status footer
             if self._done:
                 footer = Text()
-                footer.append(f"Done  ", style="bold green")
-                footer.append(f"Turns: {self._num_turns}  ", style="dim")
-                footer.append(f"Cost: ${self._cost_usd:.4f}", style="dim")
+                footer.append(f"Done  ", style="agcre.foot.done")
+                footer.append(f"Turns: {self._num_turns}  ", style="agcre.dim")
+                footer.append(f"Cost: ${self._cost_usd:.4f}", style="agcre.dim")
                 components.append(footer)
             elif self._tool_events:
                 running = [e for e in self._tool_events if e.status == "running"]
                 if running:
                     footer = Text()
-                    footer.append(f"Running: {running[-1].bare_name} ({running[-1].elapsed_str})", style="yellow")
+                    footer.append(f"Running: {running[-1].bare_name} ({running[-1].elapsed_str})", style="agcre.info")
                     components.append(footer)
 
         if not components:
-            components.append(Text("[dim]Waiting for agent response...[/dim]"))
+            components.append(Text("Waiting for agent response...", style="agcre.dim"))
 
         return Group(*components)
 
@@ -577,50 +578,50 @@ class StreamingUI:
         for event in self._tool_events[-8:]:
             # Status icon
             if event.status == "running":
-                icon = Text("⣾", style="bold cyan")
+                icon = Text("⣾", style="agcre.info")
             elif event.status == "success":
-                icon = Text("✓", style="bold green")
+                icon = Text("✓", style="agcre.ok")
             else:
-                icon = Text("✗", style="bold red")
+                icon = Text("✗", style="agcre.bad")
 
             # Tool name
-            tool_text = Text(event.bare_name, style="bold white")
+            tool_text = Text(event.bare_name, style="agcre.txt")
 
             # Risk tier
-            risk_style, _ = RISK_STYLES.get(event.risk_tier, ("dim", "dim"))
+            risk_style, _ = RISK_STYLES.get(event.risk_tier, ("agcre.dim", "agcre.dim"))
             risk_text = Text(event.risk_tier, style=risk_style)
 
             # Elapsed time
-            time_text = Text(event.elapsed_str, style="dim")
+            time_text = Text(event.elapsed_str, style="agcre.dim")
 
             # Detail: brief input summary
             detail = Text()
             if event.bare_name in ("decima_optimize", "similarity_optimize"):
                 target = event.tool_input.get("target_celltype", "?")
-                detail.append(f"target={target}", style="dim")
+                detail.append(f"target={target}", style="agcre.dim")
             elif event.bare_name == "decima_optimize_seeds":
                 n_seeds = event.tool_input.get("n_seeds", len(event.tool_input.get("seeds", [])) or 3)
                 target = event.tool_input.get("target_celltype", "?")
-                detail.append(f"{n_seeds} seeds, target={target}", style="dim")
+                detail.append(f"{n_seeds} seeds, target={target}", style="agcre.dim")
             elif event.bare_name == "decima_predict":
                 seq = event.tool_input.get("sequence", "")
-                detail.append(f"seq={seq[:20]}...", style="dim") if seq else None
+                detail.append(f"seq={seq[:20]}...", style="agcre.dim") if seq else None
             elif event.result_summary:
-                detail.append(event.result_summary[:40], style="dim")
+                detail.append(event.result_summary[:40], style="agcre.dim")
 
             table.add_row(icon, tool_text, risk_text, time_text, detail)
 
         return Panel(
             table,
-            title="[bold]Tool Calls[/bold]",
-            border_style="blue",
+            title="[agcre.title]Tool Calls[/agcre.title]",
+            border_style="agcre.border",
             padding=(0, 1),
         )
 
     def _print_final_result(self, result) -> None:
         """Print the final design result."""
         self.console.print()
-        self.console.print(Rule("[bold]Result[/bold]", style="green"))
+        self.console.print(Rule("[agcre.title]Result[/agcre.title]", style="agcre.border.ok"))
 
         if result.designed_sequence:
             self.console.print(f"[bold]Status:[/bold] {result.status}")
@@ -630,7 +631,7 @@ class StreamingUI:
             from agenticcre.cli.ism_viewer import BASE_COLORS
             seq_text = Text()
             for i, base in enumerate(result.designed_sequence):
-                color = BASE_COLORS.get(base.upper(), "white")
+                color = BASE_COLORS.get(base.upper(), "agcre.txt")
                 seq_text.append(base, style=color)
                 if (i + 1) % 60 == 0:
                     seq_text.append("\n")
@@ -640,11 +641,11 @@ class StreamingUI:
                 self.console.print()
                 for key, val in result.scores.items():
                     if isinstance(val, float):
-                        self.console.print(f"  {key}: [cyan]{val:.4f}[/cyan]")
+                        self.console.print(f"  {key}: [agcre.accent2]{val:.4f}[/agcre.accent2]")
                     else:
-                        self.console.print(f"  {key}: [cyan]{val}[/cyan]")
+                        self.console.print(f"  {key}: [agcre.accent2]{val}[/agcre.accent2]")
         else:
             self.console.print(f"[bold]Status:[/bold] {result.status}")
-            self.console.print("[dim]No designed sequence extracted.[/dim]")
+            self.console.print("[agcre.dim]No designed sequence extracted.[/agcre.dim]")
 
         self.console.print()
