@@ -36,6 +36,7 @@ from rich.prompt import Prompt
 from rich.rule import Rule
 from rich.text import Text
 
+from agenticcre.cli import dashboard
 from agenticcre.cli.theme import make_console
 from agenticcre.hooks import _strip_mcp_prefix
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
@@ -91,10 +92,17 @@ class StreamingUI:
         console: Optional[Console] = None,
         show_reasoning: bool = True,
         interactive: bool = True,
+        layout: str = "auto",
     ):
         self.console = console or make_console()
         self.show_reasoning = show_reasoning
         self.interactive = interactive
+        # Streaming layout mode: auto|dashboard|adaptive|calm.
+        #   auto      -> dashboard when width >= NARROW_THRESHOLD, else adaptive
+        #   dashboard -> always the mission-control Layout
+        #   adaptive  -> the existing stacked single-column Group view
+        #   calm      -> adaptive for now (see _render TODO)
+        self.layout = layout
 
         # Display state (updated by message processing)
         self._reasoning_text: List[str] = []
@@ -451,8 +459,130 @@ class StreamingUI:
 
         return ""
 
-    def _render(self) -> Group:
-        """Render the complete streaming UI."""
+    def _resolve_layout_mode(self) -> str:
+        """Resolve the effective layout branch for :meth:`_render`.
+
+        Returns one of ``"dashboard"`` or ``"adaptive"``:
+
+        * ``auto``      -> ``dashboard`` if the console is at least
+          :data:`dashboard.NARROW_THRESHOLD` cols wide, else ``adaptive``.
+        * ``dashboard`` -> always ``dashboard``.
+        * ``adaptive`` / ``calm`` -> ``adaptive`` (calm == adaptive for now;
+          # TODO: dedicated calm focal view).
+        """
+        mode = (self.layout or "auto").lower()
+        if mode == "dashboard":
+            return "dashboard"
+        if mode in ("adaptive", "calm"):
+            return "adaptive"
+        # auto (and any unknown value): decide by width
+        if self.console.size.width >= dashboard.NARROW_THRESHOLD:
+            return "dashboard"
+        return "adaptive"
+
+    def _lead_ism_viewer(self):
+        """Return the ISMViewer whose state should feed the dashboard ISM slice.
+
+        Mirrors the lead choice used by :meth:`_render_ism_viewers`: the single
+        viewer when there is exactly one, else the locked-in lead label if any,
+        else the first viewer. Returns ``None`` when no viewer exists.
+        """
+        viewers = self._ism_viewers
+        if not viewers:
+            return None
+        if len(viewers) == 1:
+            return next(iter(viewers.values()))
+        if self._ism_lead_label and self._ism_lead_label in viewers:
+            return viewers[self._ism_lead_label]
+        return next(iter(viewers.values()))
+
+    def _dashboard_snapshot(self) -> "dashboard.RunState":
+        """Build a :class:`dashboard.RunState` from the current display state.
+
+        Called under ``self._lock``. Maps StreamingUI's existing fields onto the
+        shared dashboard contract; the ISM slice comes from the lead ISMViewer's
+        ``.state`` (empty-safe when no optimization is running yet).
+        """
+        # Reasoning: latest thinking block, capped to the last ~12 lines.
+        reasoning = ""
+        if self.show_reasoning and self._reasoning_text:
+            reasoning = "\n".join(self._reasoning_text[-1].splitlines()[-12:])
+
+        # Tool events -> dashboard tool rows.
+        tools: List[dict] = []
+        for event in self._tool_events:
+            if event.status == "running":
+                state = "running"
+            else:  # success / failure
+                state = "done"
+            detail = event.result_summary or ""
+            if not detail and event.tool_input:
+                detail = str(event.tool_input)
+            if len(detail) > 60:
+                detail = detail[:57] + "..."
+            tools.append(dict(
+                name=event.bare_name,
+                risk=event.risk_tier.lower(),
+                state=state,
+                detail=detail,
+                duration=event.elapsed_str,
+            ))
+
+        # Status breadcrumb: name of the currently running tool, if any.
+        status = ""
+        running = [e for e in self._tool_events if e.status == "running"]
+        if running:
+            status = running[-1].bare_name
+
+        snap = dashboard.RunState(
+            status=status,
+            reasoning=reasoning,
+            tools=tools,
+            tasks=[],  # TODO(follow-up): StreamingUI has no task plan yet.
+            turns=self._num_turns,
+            cost=f"${self._cost_usd:.4f}" if self._cost_usd else "",
+            model="",  # StreamingUI does not currently track the model string.
+            done=self._done,
+        )
+
+        # ISM slice from the lead viewer's accumulated state.
+        viewer = self._lead_ism_viewer()
+        if viewer is not None and viewer.state.rounds:
+            state = viewer.state
+            last = state.rounds[-1]
+            snap.sequence = state.current_sequence or ""
+            snap.mutated_positions = set(state.mutated_positions)
+            snap.current_pos = last.position
+            snap.target = last.target_mean
+            snap.background = last.background_mean
+            snap.gap_history = [
+                r.target_mean - r.background_mean for r in state.rounds
+            ]
+            snap.mutation_log = [
+                dict(round=r.round_num, pos=r.position, old=r.old_base,
+                     new=r.base, delta=r.delta_specificity)
+                for r in state.rounds
+            ]
+
+        return snap
+
+    def _render(self):
+        """Render the streaming UI.
+
+        Branches on :meth:`_resolve_layout_mode`:
+
+        * ``"dashboard"`` -> a populated ``dashboard.render_dashboard`` Layout
+          built from a :class:`dashboard.RunState` snapshot.
+        * ``"adaptive"``  -> the existing stacked ``Group`` view (unchanged).
+        """
+        if self._resolve_layout_mode() == "dashboard":
+            with self._lock:
+                snapshot = self._dashboard_snapshot()
+            return dashboard.render_dashboard(
+                snapshot, width=self.console.size.width
+            )
+
+        # --- adaptive branch: the existing Group view (unchanged) ---
         components = []
 
         with self._lock:
