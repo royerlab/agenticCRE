@@ -115,6 +115,7 @@ class StreamingUI:
         self._ism_viewers: Dict[str, Any] = {}
         self._ism_lead_label: Optional[str] = None  # label of seed shown in full render
         self._done = False
+        self._goal = ""  # the design prompt — pinned at the very top of the dashboard
         self._lock = threading.Lock()
 
     async def run_agent(
@@ -181,6 +182,8 @@ class StreamingUI:
                     border_style="agcre.border.accent",
                 )
             )
+
+        self._goal = prompt or ""  # pin the prompt at the top of the dashboard for the whole run
 
         agent = AgenticCREAgent(
             organism=organism,
@@ -535,6 +538,7 @@ class StreamingUI:
             status = running[-1].bare_name
 
         snap = dashboard.RunState(
+            goal=self._goal,
             status=status,
             reasoning=reasoning,
             tools=tools,
