@@ -44,7 +44,12 @@ console = make_console()
 # Module-level UI options set by the `main()` callback so that
 # `print_banner()` and the shared `console` reflect the global flags
 # (`--quiet`, `--big`, `--no-color`) regardless of which subcommand runs.
-_UI_OPTS: Dict[str, bool] = {"quiet": False, "big": False, "no_color": False}
+_UI_OPTS: Dict[str, object] = {
+    "quiet": False,
+    "big": False,
+    "no_color": False,
+    "layout": "auto",
+}
 
 
 def print_banner():
@@ -442,7 +447,12 @@ def _run_with_ui(
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
         log_dir = str(output) if output else None
 
-        ui = StreamingUI(console=console, show_reasoning=True, interactive=True)
+        ui = StreamingUI(
+            console=console,
+            show_reasoning=True,
+            interactive=True,
+            layout=_UI_OPTS.get("layout", "auto"),
+        )
         try:
             result = asyncio.run(ui.run_agent(
                 prompt=goal,
@@ -894,6 +904,7 @@ def stream_design(
         console=console,
         show_reasoning=show_reasoning,
         interactive=interactive,
+        layout=_UI_OPTS.get("layout", "auto"),
     )
 
     asyncio.run(
@@ -1225,6 +1236,13 @@ def main(
         "--no-color",
         help="Disable colored output (also honors the NO_COLOR env var)"
     ),
+    layout: str = typer.Option(
+        "auto",
+        "--layout",
+        help="Streaming layout for `stream` / `design --engine sdk`: "
+             "'dashboard' (mission-control grid), 'adaptive' (single-column), "
+             "'calm' (minimal), or 'auto' (default: pick by terminal width)."
+    ),
 ):
     """
     AgenticCRE - Agentic toolkit for cis-regulatory element design.
@@ -1236,6 +1254,16 @@ def main(
     # Record banner-variant preferences for print_banner() to read.
     _UI_OPTS["quiet"] = quiet
     _UI_OPTS["big"] = big
+
+    # Record streaming-layout preference for StreamingUI to read.
+    layout = (layout or "auto").lower()
+    if layout not in {"dashboard", "adaptive", "calm", "auto"}:
+        console.print(
+            f"[red]Error: invalid --layout '{layout}'. "
+            "Choose one of: dashboard, adaptive, calm, auto.[/red]"
+        )
+        raise typer.Exit(2)
+    _UI_OPTS["layout"] = layout
 
     # Rebuild the shared console with color disabled when requested via the
     # flag or the NO_COLOR environment variable. make_console() already
