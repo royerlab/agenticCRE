@@ -122,16 +122,22 @@ class TestMakeConsole:
         assert console.no_color is True
 
     def test_no_color_disables_color(self):
-        """no_color=True drops color SGR codes (bold/italic attributes may
-        remain — NO_COLOR concerns color, not all styling)."""
-        console = make_console(no_color=True, record=True, width=80)
+        """no_color strips color from the ACTUAL terminal output (bold/italic
+        attributes may remain — NO_COLOR concerns color, not all styling).
+
+        We assert against the real written output: export_text(styles=True)
+        re-encodes the record buffer and keeps color regardless of no_color.
+        """
+        import io
+
+        buf = io.StringIO()
+        console = make_console(no_color=True, file=buf, force_terminal=True, width=80)
         console.print("[agcre.accent]hello[/] [agcre.risk.high]HIGH[/]")
-        exported = console.export_text(styles=True)
-        # The theme is truecolor (hex) -> color shows up as 38;2/48;2 SGR.
-        assert "\x1b[38" not in exported  # no foreground color
-        assert "\x1b[48" not in exported  # no background color
-        assert "hello" in exported
-        assert "HIGH" in exported
+        out = buf.getvalue()
+        assert "\x1b[38" not in out  # no foreground color
+        assert "\x1b[48" not in out  # no background color
+        assert "hello" in out
+        assert "HIGH" in out
 
     def test_color_path_can_emit_ansi(self):
         """Sanity check: with color enabled the styled output carries ANSI."""
