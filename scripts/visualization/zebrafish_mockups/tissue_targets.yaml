@@ -1,0 +1,105 @@
+version: 1
+default_stage: 24hpf
+default_scale_bar_um: 200
+default_orientation: lateral embryo, head left, tail right, belly/yolk down
+default_style: grayscale transmitted-light or brightfield embryo with green GFP overlay
+
+tissues:
+  MHB:
+    markers:
+      - pax2a
+      - fgf8a
+      - wnt1
+      - engrailed-region reporters
+    localization: >
+      Compact green band or cluster at the midbrain-hindbrain boundary, dorsal/anterior,
+      behind the eye and above the yolk.
+  notochord:
+    markers:
+      - shha
+      - col2a1a
+      - noto-related notochord reporters
+    localization: >
+      Long narrow axial rod through trunk and tail, ventral to neural tube/somites and
+      dorsal to the yolk extension.
+  heart:
+    markers:
+      - myl7/cmlc2
+      - nkx2.5
+      - tnnt2a
+    localization: >
+      Compact curved tube or chamber cluster in the ventral anterior embryo, below and
+      behind the eye at the front edge of the yolk.
+  vasculature:
+    markers:
+      - kdrl/flk1
+      - fli1a
+      - etv2
+    localization: >
+      Thin vessel lines, including dorsal aorta/cardinal vein along trunk and tail,
+      intersegmental branches between somites, and a small cranial plexus.
+  somites:
+    markers:
+      - myod1
+      - myog
+      - mylpfa
+      - actc1b
+    localization: >
+      Repeating chevron-shaped or block-like segmental domains along the trunk and tail;
+      keep the yolk and eye non-green.
+  retina:
+    markers:
+      - rx3/rax
+      - vsx2
+      - atoh7/ath5
+      - cryaa
+    localization: >
+      Ring or crescent around the visible eye/optic cup; avoid filling the whole head.
+  neural_crest:
+    markers:
+      - sox10
+      - foxd3
+      - crestin
+    localization: >
+      Punctate cells and short migratory streams around the dorsal head, periocular and
+      craniofacial region, pharyngeal arches, plus a sparse dorsal trunk chain.
+  CNS_neurons:
+    markers:
+      - elavl3/HuC
+      - neurod1
+      - tubb
+    localization: >
+      Green brain domains above and behind the eye plus a narrow dorsal spinal cord or
+      neural tube line with punctate neuronal cell bodies.
+  pronephros:
+    markers:
+      - pax2a
+      - wt1a/wt1b
+      - cdh17
+    localization: >
+      Thin pronephric duct lines along the ventrolateral trunk below somites and above
+      the yolk extension, with an anterior pronephric or glomerular cluster.
+
+additional_candidates:
+  blood:
+    markers:
+      - gata1a
+      - globin reporters
+    localization: >
+      Punctate or cellular signal in circulation paths and intermediate cell mass; can
+      be harder to distinguish without time-series context.
+  floor_plate:
+    markers:
+      - shha
+      - foxa2
+    localization: >
+      Thin midline stripe in the ventral neural tube; specify dorsal/ventral relation to
+      the notochord carefully.
+  lateral_line:
+    markers:
+      - cxcr4b
+      - cldnb
+      - eya1
+    localization: >
+      Small migrating primordium or puncta along the posterior lateral line trajectory;
+      often clearer slightly later than early 24 hpf.

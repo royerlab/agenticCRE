@@ -233,6 +233,11 @@ analysis/mhb-optimizer-benchmark/figures/*.png
 analysis/mhb-optimizer-benchmark/figures/*.pdf
 analysis/mhb-optimizer-benchmark/figures/*.svg
 
+# AI-generated microscopy mockups are planning artifacts, not source figures.
+analysis/*/figures/**/imagegen/
+analysis/*/figures/**/imagegen/**
+analysis/*/figures/**/.DS_Store
+
 # Retired code: tracked under src/agenticcre/_retired/ for reference
 # (preserved per D-3 in the role-based agent refactor).
 # Untracked scratch only when needed:

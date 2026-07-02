@@ -45,7 +45,7 @@ Not role-specific — shared helpers, evaluation framework, and execution glue.
 | [`slurm/`](slurm/) | Shared SLURM wrappers and submission helpers (post-`module load data.science` retirement). |
 | [`utils/`](utils/) | Shared helpers used across pipelines. |
 | [`verify/`](verify/) | Verification scripts (e.g., for the M3 synthesis server, PR #107). |
-| [`visualization/`](visualization/) | Plotting helpers (lightsheet objective comparisons, etc.). |
+| [`visualization/`](visualization/) | Plotting helpers, publication figure utilities, and zebrafish mockup validation tools. |
 
 ## Loose files at scripts/ root
 
