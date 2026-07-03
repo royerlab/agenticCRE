@@ -78,3 +78,65 @@ def test_get_tools_instance_defaults_to_piglet14a(monkeypatch):
     dt.get_tools_instance(insertion_site=None, device="cpu")
     assert captured["tss"] == ("14", 32826253)
     dt.reset_tools_instance()
+
+
+def test_decima_optimize_default_applies_scaffold(monkeypatch):
+    """decima_optimize default path sets the beta-globin minP + transcript-body cargo
+    on the tools instance; legacy_scaffold=True reverts to bare EBFP, no promoter."""
+    import numpy as np
+    import pandas as pd
+    from agenticcre.sdk.tools import decima_tools as dt
+    from agenticcre.construct import build_scaffold
+    from agenticcre.construct.registry import get_minimal_promoter
+
+    class _FakeTools:
+        def __init__(self):
+            self.minimal_promoter_seq = ""
+            self.cap = {}
+
+        def predict_activity(self, element_sequence, cargo_seq="", **kw):
+            self.cap["mp_at_call"] = self.minimal_promoter_seq
+            self.cap["cargo"] = cargo_seq
+            return np.zeros(5)
+
+        def filter_celltypes(self, ct, tp):
+            return pd.DataFrame(), pd.DataFrame()  # empty target => early return
+
+    fake = _FakeTools()
+    monkeypatch.setattr(dt, "get_tools_instance", lambda **kw: fake)
+
+    dt.decima_optimize(target_celltype="notochord", start_sequence="A" * 200)
+    assert fake.cap["mp_at_call"] == get_minimal_promoter("beta_globin_min").sequence
+    assert fake.cap["cargo"] == build_scaffold().transcript_body
+
+    fake.cap.clear()
+    dt.decima_optimize(target_celltype="notochord", start_sequence="A" * 200, legacy_scaffold=True)
+    assert fake.cap["mp_at_call"] == ""
+    assert fake.cap["cargo"] == dt.EBFP_CARGO_SEQ
+
+
+def test_decima_predict_default_applies_scaffold_per_call(monkeypatch):
+    """decima_predict passes the scaffold per-call (immune to singleton leakage) and
+    models the same default construct as decima_optimize."""
+    import numpy as np
+    from agenticcre.sdk.tools import decima_tools as dt
+    from agenticcre.construct.registry import get_minimal_promoter
+
+    class _FakeTools:
+        def __init__(self):
+            self.minimal_promoter_seq = ""
+            self.cap = {}
+
+        def predict_activity(self, element_sequence, cargo_seq="", minimal_promoter_seq=None, **kw):
+            self.cap["mp"] = minimal_promoter_seq
+            return np.zeros(5)
+
+    fake = _FakeTools()
+    monkeypatch.setattr(dt, "get_tools_instance", lambda **kw: fake)
+
+    dt.decima_predict("A" * 200)
+    assert fake.cap["mp"] == get_minimal_promoter("beta_globin_min").sequence
+
+    fake.cap.clear()
+    dt.decima_predict("A" * 200, legacy_scaffold=True)
+    assert fake.cap["mp"] == ""

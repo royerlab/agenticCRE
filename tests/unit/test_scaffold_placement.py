@@ -38,6 +38,12 @@ def test_upstream_overflow_raises():
         assemble_scaffolded_window("N" * W, "A" * 200, "C" * 300, "G" * 10, 400, W)  # 500 > 400
 
 
+def test_downstream_overflow_raises():
+    # element(50)+minP(20) upstream => loc=30; combined=30..1000 exceeds the 200bp window
+    with pytest.raises(ValueError):
+        assemble_scaffolded_window("N" * 200, "A" * 50, "C" * 20, "G" * 900, 100, 200)
+
+
 def test_predict_activity_uses_instance_scaffold(monkeypatch):
     """Optimizers call self.predict_activity() with no scaffold arg → the instance
     scaffold must be applied by default, and only the enhancer is the element."""

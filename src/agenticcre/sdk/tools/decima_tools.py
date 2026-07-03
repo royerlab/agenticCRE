@@ -156,6 +156,10 @@ def get_tools_instance(
             **kwargs
         )
 
+    # Reset per-call scaffold state so it never leaks across tool calls (a prior
+    # decima_optimize must not silently scaffold a later decima_predict). Each tool
+    # sets its own scaffold after obtaining the instance.
+    _tools_instance.minimal_promoter_seq = ""
     return _tools_instance
 
 
@@ -178,6 +182,7 @@ def decima_predict(
     return_full: bool = False,
     target_celltype: Optional[str] = None,
     timepoint: str = "16hpf",
+    legacy_scaffold: bool = False,
 ) -> Dict[str, Any]:
     """
     Predict regulatory activity across 304 zebrafish cell types.
@@ -237,9 +242,24 @@ def decima_predict(
         cargo_seq = construct.cargo_sequence
 
     tools = get_tools_instance(insertion_site=insertion_site)
+
+    # Realistic reporter scaffold (default), consistent with decima_optimize: score
+    # the enhancer UPSTREAM of the beta-globin minimal promoter driving mNeonGreen +
+    # SV40 polyA. An explicit fp_name/cargo_seq or legacy_scaffold=True reverts to the
+    # legacy element-at-TSS EBFP model. Passed PER-CALL so it never depends on
+    # leftover singleton state.
+    from agenticcre.construct import build_scaffold
+    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
+    if legacy_scaffold or explicit_cargo:
+        mp_seq = ""
+    else:
+        scaffold = build_scaffold()
+        cargo_seq = scaffold.transcript_body
+        mp_seq = scaffold.minimal_promoter_seq
     predictions = tools.predict_activity(
         element_sequence=sequence,
-        cargo_seq=cargo_seq
+        cargo_seq=cargo_seq,
+        minimal_promoter_seq=mp_seq,
     )
 
     result = {
@@ -459,8 +479,10 @@ def decima_optimize(
     # Realistic reporter scaffold (default): model the enhancer UPSTREAM of a
     # minimal promoter driving FP+polyA, matching the wet-lab reporter. An explicit
     # fp_name/cargo_seq, or legacy_scaffold=True, reproduces the pre-2026-07
-    # element-at-TSS EBFP model (no minimal promoter). Set on the tools instance so
-    # every optimizer variant inherits it; ISM still mutates only the enhancer.
+    # element-at-TSS EBFP model (no minimal promoter). Set on the tools instance; the
+    # ISM optimize_sequence inherits it (the gradient/FastSeqProp path uses legacy
+    # placement and is scaffold-unaware). ISM still mutates only the enhancer.
+    # get_tools_instance() resets this to '' on entry, so it never leaks across tools.
     from agenticcre.construct import build_scaffold
     explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
     if legacy_scaffold or explicit_cargo:

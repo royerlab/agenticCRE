@@ -80,6 +80,11 @@ def assemble_scaffolded_window(full_seq, element, minimal_promoter_seq, cargo_se
     else:
         combined = element + cargo_seq
         loc = tss_offset
+    if loc + len(combined) > window_size:
+        raise ValueError(
+            f"scaffolded insert (loc={loc} + {len(combined)}bp) exceeds "
+            f"window_size ({window_size})"
+        )
     inserted = full_seq[:loc] + combined + full_seq[loc + len(combined):]
     mask[loc:loc + len(combined)] = 1
     return inserted, mask
@@ -138,8 +143,10 @@ class ZebrafishDecimaTools:
         self.full_sequence = None
 
         # Scaffold: minimal promoter placed between the (mutable) enhancer and the
-        # TSS. '' => legacy element-at-TSS behavior. Read by predict_activity /
-        # predict_activity_batch as the default, so every optimizer inherits it.
+        # TSS. '' => legacy element-at-TSS behavior. predict_activity /
+        # predict_activity_batch read it as the per-instance default, so the ISM
+        # optimize_sequence inherits it. NOTE: the gradient/FastSeqProp optimizer
+        # (_build_gradient_input) is scaffold-unaware and uses legacy placement.
         self.minimal_promoter_seq: str = ''
 
     @classmethod
