@@ -117,11 +117,14 @@ def get_tools_instance(
     """
     global _tools_instance
 
-    # Resolve insertion site from registry if provided
-    if insertion_site is not None:
-        from agenticcre.construct import get_insertion_site
-        site = get_insertion_site(insertion_site)
-        tss_location = site.tss_location
+    # Resolve insertion site. When unspecified, use the registry default
+    # (pIGLET14a) instead of the hardcoded chr4 fallback, keeping the two
+    # defaults in sync with configs/constructs.yaml.
+    from agenticcre.construct import get_insertion_site
+    from agenticcre.construct.registry import _get_registry
+    if insertion_site is None:
+        insertion_site = _get_registry().get_default_insertion_site_name()
+    tss_location = get_insertion_site(insertion_site).tss_location
 
     # Invalidate singleton if tss_location changed
     if _tools_instance is not None:
@@ -351,6 +354,9 @@ def decima_optimize(
     peak_timepoint: Optional[str] = None,
     # Objective function mode
     objective_mode: str = "log_gap",
+    # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
+    # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
+    legacy_scaffold: bool = False,
 ) -> Dict[str, Any]:
     """
     Optimize DNA sequence for target cell type specificity.
@@ -449,6 +455,26 @@ def decima_optimize(
             print(f"Using {fp_name} cargo from construct registry ({len(cargo_seq)} bp)")
 
     tools = get_tools_instance(insertion_site=insertion_site)
+
+    # Realistic reporter scaffold (default): model the enhancer UPSTREAM of a
+    # minimal promoter driving FP+polyA, matching the wet-lab reporter. An explicit
+    # fp_name/cargo_seq, or legacy_scaffold=True, reproduces the pre-2026-07
+    # element-at-TSS EBFP model (no minimal promoter). Set on the tools instance so
+    # every optimizer variant inherits it; ISM still mutates only the enhancer.
+    from agenticcre.construct import build_scaffold
+    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
+    if legacy_scaffold or explicit_cargo:
+        tools.minimal_promoter_seq = ''
+    else:
+        scaffold = build_scaffold()
+        cargo_seq = scaffold.transcript_body
+        tools.minimal_promoter_seq = scaffold.minimal_promoter_seq
+        if verbose:
+            print(
+                f"Using realistic scaffold: {scaffold.minimal_promoter.full_name} "
+                f"+ {scaffold.fp.name} + SV40 polyA "
+                f"(minP {len(scaffold.minimal_promoter_seq)}bp, cargo {len(cargo_seq)}bp)"
+            )
 
     # Generate random sequence if not provided
     if start_sequence is None:
