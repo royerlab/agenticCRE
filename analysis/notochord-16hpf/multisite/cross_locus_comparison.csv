@@ -1,0 +1,5 @@
+warmstart,insertion_site,target_mean,background_mean,simple_gap,log_gap,num_iterations,T_vs_MHB_default
+col2a1b,pIGLET14a,3.098,1.526,1.573,0.708,100,0.41x
+col2a1b,pIGLET24b,2.240,1.103,1.137,0.708,100,0.30x
+ihhb,pIGLET14a,3.271,1.843,1.428,0.574,97,0.32x
+ihhb,pIGLET24b,1.804,1.012,0.792,0.578,100,0.17x
