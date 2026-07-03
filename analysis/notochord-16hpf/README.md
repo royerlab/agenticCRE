@@ -1,0 +1,45 @@
+# Notochord enhancer @ 16hpf — agentic design
+
+Headless AgenticCRE run for the goal **"design synthetic enhancer for zebrafish notochord in 16hpf stage"**.
+
+- **Organism / assembly:** *Danio rerio* (GRCz11) · **Target:** notochord · **Timepoint:** 16hpf
+- **Engine:** SDK-native `AgenticCREAgent` (biologist → ai-ml-scientist → comp-biologist), `--engine sdk --no-ui`, model `claude-opus-4-7`
+- **Coordinator job:** SLURM `34656296` (CPU coordinator + child GPU ISM jobs), wall 9h09m, COMPLETED
+- **Insertion site of this run:** Decima **default MHB locus** (chr4:29480218) — see caveat #1
+
+## Recommended designs (agent's cross-population ranking)
+
+| Rank | Design | Warm-start | T_mean | log_gap | Worst off-target | Verdict |
+|------|--------|-----------|-------:|--------:|------------------|---------|
+| 1 | `r1_seedY_ihhb` | *ihhb* (Indian Hedgehog b) | **10.36** (~207× endogenous) | 1.09 | adaxial 47.7% ✅ | **Ship to Vera** |
+| 2 | `r1_seedX_col2a1b` | *col2a1b* (notochord ECM) | 7.59 | 1.03 | paraxial mesoderm 49.4% ✅ | Backup / diversifier |
+| 3 | `r1_seedZ_tbxta` | *tbxta* (Brachyury) | 1.6 | 0.76 | 3/5 off-targets >50% ❌ | Diagnostic only — do not ship |
+
+Pipeline ran **1 revise round**: Round-0 random-seed `log_gap` ISM was rejected by the comp-biologist for off-target dominance (paraxial mesoderm 73% of target) + RNG seed collapse; Round-1 used endogenous warm-starts + `min_gap` → `has_blocking_issues` 3→0. The 20 endogenous candidates all sit at T≈0.05 (expected ~200× endogenous ceiling, not a defect).
+
+## Caveats before wet-lab
+1. **Insertion site** — all ISM ran at the Decima default MHB locus, **not** pIGLET14a/24b. Re-optimize at the intended safe-harbor site before cloning (sequences diverge). → **Cross-locus follow-up done: [`multisite/`](multisite/)** (SLURM array `34658342`, pIGLET14a + pIGLET24b). Finding: safe-harbor activity is **2–6× lower** than the MHB numbers here (MHB is an unusually favorable context — T=10.36 overpromises for a pIGLET knock-in); **pIGLET14a preferred**, best `col2a1b_pIGLET14a` (T=3.10).
+2. **Motif-DB gap** — only JASPAR2024 was available; T-box/Fox/Sox9 (notochord-canonical) could not be scanned. QC WARN reflects this coverage gap, not negative biology.
+
+## Artifacts
+
+**Committed here (public-safe summaries):**
+- `master_report.md` — full agent report (population summary, top-3, evidence, caveats)
+- `methods_summary.md` — methods paragraph
+- `reasoning_trace.html` — browsable reasoning/observation trace (485 KB, self-contained)
+- `sequences/final_sequences.fasta` — 23 sequences (20 endogenous @ T≈0.05 + 3 ISM designs), headers carry T/B/log_gap/pareto flags
+- `sequences/ranked_candidates.csv` — ranked table with target/background/gap metrics
+- `run_notochord_16hpf.sbatch` — the exact coordinator launch script (reproducibility)
+
+**Gitignored, on HPC scratch** (raw logs / heavy / regenerable):
+`/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/job_34656296/`
+- `session_.../{reasoning_trace.json, transcript.md, observation_log.jsonl, tool_calls.jsonl, *_reasoning.jsonl, *_reasoning_review.md, reasoning_grading.csv}` — full raw trace + review artifacts
+- `session_.../{master_report.json, qc_report.json, biologist_report.json, ml_prediction_report*.json, interpretation_report*.json, full_profiles.json}` — raw report JSON
+- `session_.../ism_random_seed{A,B,C}_v3.csv` (Round-0 log_gap, rejected) + `ism_r1_seed{X,Y,Z}_*_mingap.csv` (Round-1, accepted) — ISM trajectories
+- `ism_csv/` — child ISM SLURM job dirs (`slurm_%j.out/.err`) + `mcp_diagnostics.log`
+
+## Reproduce
+```bash
+cd <this worktree>
+sbatch analysis/notochord-16hpf/run_notochord_16hpf.sbatch   # coordinator; child GPU jobs auto-submitted
+```
