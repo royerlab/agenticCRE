@@ -58,6 +58,38 @@ def _get_similarity_loss_class():
     return _SimilarityWeightedLoss, _load_similarity_data_fn
 
 
+def assemble_scaffolded_window(full_seq, element, minimal_promoter_seq, cargo_seq,
+                               tss_offset, window_size):
+    """Place a (scaffolded) construct into the genomic window; return (inserted, mask).
+
+    Promoter-anchored (``minimal_promoter_seq`` non-empty): ``element + minimal_promoter_seq``
+    ends AT ``tss_offset`` (the minP 3' end ~= the +1), and ``cargo_seq`` (the transcript
+    body: leader + FP + polyA) starts AT ``tss_offset``. Legacy (empty): ``element + cargo_seq``
+    starts AT ``tss_offset`` -- the pre-2026-07 element-at-TSS behavior. Substitution
+    semantics + total length match ``ZebrafishDecimaTools._place_sequence``.
+    """
+    mask = np.zeros(window_size)
+    if minimal_promoter_seq:
+        upstream = element + minimal_promoter_seq
+        combined = upstream + cargo_seq
+        loc = tss_offset - len(upstream)
+        if loc < 0:
+            raise ValueError(
+                f"scaffold upstream ({len(upstream)} bp) exceeds tss_offset ({tss_offset})"
+            )
+    else:
+        combined = element + cargo_seq
+        loc = tss_offset
+    if loc + len(combined) > window_size:
+        raise ValueError(
+            f"scaffolded insert (loc={loc} + {len(combined)}bp) exceeds "
+            f"window_size ({window_size})"
+        )
+    inserted = full_seq[:loc] + combined + full_seq[loc + len(combined):]
+    mask[loc:loc + len(combined)] = 1
+    return inserted, mask
+
+
 class ZebrafishDecimaTools:
     """
     Wrapper around zebrafish-specific Decima for genomic context design.
@@ -109,6 +141,13 @@ class ZebrafishDecimaTools:
         self.data_params = None
         self.task_df = None
         self.full_sequence = None
+
+        # Scaffold: minimal promoter placed between the (mutable) enhancer and the
+        # TSS. '' => legacy element-at-TSS behavior. predict_activity /
+        # predict_activity_batch read it as the per-instance default, so the ISM
+        # optimize_sequence inherits it. NOTE: the gradient/FastSeqProp optimizer
+        # (_build_gradient_input) is scaffold-unaware and uses legacy placement.
+        self.minimal_promoter_seq: str = ''
 
     @classmethod
     def from_construct(cls, construct, checkpoint_dir: str, **kwargs):
@@ -232,7 +271,8 @@ class ZebrafishDecimaTools:
         self,
         element_sequence: str,
         cargo_seq: str = '',
-        return_numpy: bool = True
+        return_numpy: bool = True,
+        minimal_promoter_seq: Optional[str] = None,
     ) -> np.ndarray:
         """
         Predict regulatory activity with genomic context.
@@ -249,15 +289,12 @@ class ZebrafishDecimaTools:
 
         from grelu.sequence.format import strings_to_one_hot
 
-        # Combine element + cargo
-        full_element = element_sequence + cargo_seq
-
-        # Place in genomic context
-        full_inserted = self._place_sequence(full_element, self.tss_offset)
-
-        # Create mask indicating element location
-        mask = np.zeros(self.window_size)
-        mask[self.tss_offset:self.tss_offset + len(full_element)] = 1
+        # Assemble the (scaffolded) construct into genomic context. minimal_promoter_seq
+        # defaults to the instance scaffold; '' => legacy element-at-TSS behavior.
+        mp_seq = self.minimal_promoter_seq if minimal_promoter_seq is None else minimal_promoter_seq
+        full_inserted, mask = assemble_scaffolded_window(
+            self._get_full_sequence(), element_sequence, mp_seq, cargo_seq,
+            self.tss_offset, self.window_size)
 
         # One-hot encode sequence
         seq_one_hot = strings_to_one_hot(full_inserted, add_batch_axis=False)
@@ -283,6 +320,7 @@ class ZebrafishDecimaTools:
         element_sequences: list,
         cargo_seq: str = '',
         batch_size: int = 32,
+        minimal_promoter_seq: Optional[str] = None,
     ) -> np.ndarray:
         """Predict activity for multiple element sequences in batched GPU forward passes.
 
@@ -307,17 +345,18 @@ class ZebrafishDecimaTools:
         if n_seqs == 0:
             return np.empty((0, 0))
 
-        # Build full genomic context strings
+        # Build full genomic context strings + a shared mask (element length is fixed
+        # across the batch, so the scaffolded insert occupies the same span).
+        mp_seq = self.minimal_promoter_seq if minimal_promoter_seq is None else minimal_promoter_seq
         full_strings = []
+        mask = None
         for elem_seq in element_sequences:
-            full_element = elem_seq + cargo_seq
-            full_inserted = self._place_sequence(full_element, self.tss_offset)
+            full_inserted, m = assemble_scaffolded_window(
+                self._get_full_sequence(), elem_seq, mp_seq, cargo_seq,
+                self.tss_offset, self.window_size)
             full_strings.append(full_inserted)
-
-        # Create mask (same for all sequences — element is at same position)
-        elem_len = len(element_sequences[0]) + len(cargo_seq)
-        mask = np.zeros(self.window_size)
-        mask[self.tss_offset:self.tss_offset + elem_len] = 1
+            if mask is None:
+                mask = m
         mask_tensor = torch.tensor(mask.reshape(1, -1)).float()
 
         # Process in batches

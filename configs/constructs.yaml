@@ -52,6 +52,13 @@ utr_sequences:
     SV40_polyA:
       full_name: "SV40 Late Polyadenylation Signal (135bp)"
 
+minimal_promoters:
+  fasta_file: "data/minimal_promoters.fa"
+  entries:
+    beta_globin_min:
+      full_name: "mouse beta-globin minimal promoter"
+      source: "Biohub V2 reporter plasmids (Tol2+attB mNeonGreen); parsed 2026-07-03"
+
 insertion_sites:
   MHB_default:
     chromosome: "4"
@@ -102,6 +109,8 @@ insertion_sites:
     source: "GENCODE M31 genes.gtf.gz: Gt(ROSA)26Sor transcript TSS chr6:113053325 (- strand); proxy, verify canonical cut-site before production"
 
 defaults:
-  fluorescent_protein: "EBFP"
-  insertion_site: "MHB_default"
-  include_utr: false
+  fluorescent_protein: "mNeonGreen"
+  insertion_site: "pIGLET14a"
+  minimal_promoter: "beta_globin_min"
+  transcript_leader: "GGAGCGCCAGCTGGAGGTGCAGGTGCAGCA"
+  include_utr: true

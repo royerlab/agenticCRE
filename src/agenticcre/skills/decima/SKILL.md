@@ -27,12 +27,15 @@ artifact path).
   passes a bare 200 bp string.
 - **Organism:** zebrafish only. For human / mouse, use ``grelu-borzoi``,
   ``grelu-catlas``, or ``grelu-mpra-gosai``.
-- **Cargo / construct:** the registry default is EBFP at the
-  ``MHB_default`` (chr4:29480218) insertion site. Per
-  ``configs/constructs.yaml``, alternatives include pIGLET14a
-  (chr14:32826253) and pIGLET24b (chr24:26386749). Cross-locus
-  transfer is **not** reliable — optimize at the intended insertion
-  site (per the cross-locus comparison memory note).
+- **Cargo / construct (default updated 2026-07-03):** the default models the
+  real wet-lab reporter — the enhancer is optimized **upstream of a mouse
+  β-globin minimal promoter** (which is the TSS) driving **mNeonGreen + SV40
+  polyA**, integrated at **pIGLET14a** (chr14:32826253, φC31 attP). ISM mutates
+  **only the enhancer**; the minimal promoter + reporter are fixed context. Per
+  ``configs/constructs.yaml``, pIGLET24b (chr24:26386749) is the alternate
+  safe-harbor site; cross-locus transfer is **not** reliable — optimize at the
+  intended insertion site. Reproduce the legacy chr4/EBFP-at-TSS model with
+  ``decima_optimize(insertion_site='MHB_default', legacy_scaffold=True)``.
 - **Cell type names:** must match ``decima_list_celltypes()``
   canonical taxonomy (304 celltype × timepoint pairs derived from
   Zebrahub). Names that don't round-trip through ``filter_celltypes``

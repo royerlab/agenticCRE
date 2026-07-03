@@ -39,6 +39,14 @@ optimized. ISM is independent design-space exploration. (Revised D-13,
 
 <!-- TODO: PI to curate this section. -->
 
+**Default reporter scaffold (2026-07-03):** ISM optimizes the enhancer **upstream
+of a mouse β-globin minimal promoter** (the TSS) driving **mNeonGreen + SV40
+polyA**, integrated at **pIGLET14a**. Only the enhancer is mutated; the minimal
+promoter + reporter are fixed context. Reproduce the legacy chr4/EBFP-at-TSS model
+with ``decima_optimize(insertion_site='MHB_default', legacy_scaffold=True)``. See
+``decima/SKILL.md`` and
+``docs/superpowers/specs/2026-07-03-mlscientist-scaffold-defaults-design.md``.
+
 ## 2. Reasoning protocol
 
 Decision-question framing — for each ISM call, state which model,

@@ -250,7 +250,7 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 ### Do NOT Ask When (use defaults):
 - **Timepoint not specified** → default to 16hpf
 - **Sequence length not specified** → default to 200bp
-- **Reporter/cargo not specified** → default to EBFP @ MHB_default
+- **Reporter/cargo not specified** → default to the realistic scaffold: mNeonGreen + mouse β-globin minimal promoter + SV40 polyA @ pIGLET14a (enhancer optimized upstream of the promoter). Legacy EBFP @ MHB via legacy_scaffold=True.
 - **Objective function not specified** → default to log_gap
 - **Specificity level not specified** → default to high specificity
 - **Element type not specified** → default to enhancer
@@ -398,7 +398,7 @@ Sequence length:   {length}bp (default: 200)
 Objective:         {objective_mode} (default: log_gap)
 Optimizer:         {optimizer} (default: decima_optimize ISM, 100 rounds)
 Starting sequence: {random / user-provided / from DE gene}
-Reporter:          {fp_name} @ {insertion_site} (default: EBFP @ MHB_default)
+Reporter:          {fp_name} @ {insertion_site} (default: mNeonGreen + β-globin minP + SV40 polyA @ pIGLET14a)
 
 Target tasks:      {N_target} cell types matched
 Background tasks:  {N_background} cell types
@@ -413,7 +413,7 @@ Background tasks:  {N_background} cell types
 | Objective        | log_gap                   | User requests pure max activity (→target_only) or specificity gap (→simple) |
 | Optimizer       | decima_optimize (ISM)     | User has existing sequence (→similarity_optimize) |
 | Iterations      | 100                       | User requests quick test (→25) or thorough (→200) |
-| Reporter        | EBFP @ MHB_default        | User specifies different FP or site    |
+| Reporter        | mNeonGreen + β-globin minP @ pIGLET14a | Different FP/site, or legacy_scaffold=True (EBFP @ MHB) |
 
 ### Rules
 - You MAY call `decima_filter_tasks` before presenting the plan to populate
@@ -686,8 +686,8 @@ reasoning, name the source doc.
   — marked MANDATORY in the codebase.)
 
 ### Insertion sites (zebrafish)
-- MHB locus default: chr4:29480218.
-- pIGLET14a (safe-harbor attP): chr14:32826253.
+- Default insertion site: pIGLET14a (safe-harbor attP): chr14:32826253.
+- MHB locus (legacy, chr4:29480218) — use legacy_scaffold=True to reproduce.
 - pIGLET24b (safe-harbor attP): chr24:26386749.
 - Source: CLAUDE.md Construct Registry; configs/constructs.yaml.
 

@@ -104,7 +104,7 @@ def _get_multi_init():
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
+                "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (mouse beta-globin minimal promoter + mNeonGreen + SV40 polyA at pIGLET14a; the enhancer is optimized UPSTREAM of the promoter). Passing any cargo_seq (or fp_name) disables the scaffold and reverts to the legacy element-at-TSS model.",
             },
             "output_csv": {
                 "type": "string",
@@ -321,7 +321,7 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo sequence appended after element. Defaults to EBFP.",
+                "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (beta-globin minP + mNeonGreen + SV40 polyA at pIGLET14a). Passing cargo_seq disables the scaffold (legacy element-at-TSS).",
             },
         },
         "required": ["target_celltype", "seeds"],

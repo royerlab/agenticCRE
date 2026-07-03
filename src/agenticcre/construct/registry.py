@@ -68,6 +68,19 @@ class UTRSequence:
 
 
 @dataclass(frozen=True)
+class MinimalPromoter:
+    """A minimal/core promoter driving basal transcription of the reporter."""
+    name: str
+    sequence: str
+    full_name: str = ""
+    source: str = ""
+
+    @property
+    def length(self) -> int:
+        return len(self.sequence)
+
+
+@dataclass(frozen=True)
 class Construct:
     """A complete construct: FP + optional UTR + insertion site."""
     fp: FluorescentProtein
@@ -85,6 +98,41 @@ class Construct:
     def tss_location(self) -> Tuple[str, int]:
         """Return insertion site coordinates as (chromosome, position) tuple."""
         return self.insertion_site.tss_location
+
+
+@dataclass(frozen=True)
+class Scaffold:
+    """Reporter scaffold around a (variable) enhancer element for Decima ISM.
+
+    Promoter-anchored (default): enhancer sits upstream of `minimal_promoter`
+    (the TSS), and the transcript body (`leader` + FP + polyA) is downstream.
+    Legacy: no minimal promoter; `transcript_body` is a bare FP cargo (EBFP),
+    reproducing the pre-2026-07 element-at-TSS model.
+    """
+    fp: FluorescentProtein
+    minimal_promoter: Optional["MinimalPromoter"] = None
+    utr: Optional[UTRSequence] = None
+    leader: str = ""
+    legacy: bool = False
+
+    @property
+    def is_legacy(self) -> bool:
+        return self.legacy or self.minimal_promoter is None
+
+    @property
+    def minimal_promoter_seq(self) -> str:
+        """Sequence placed between the enhancer and the TSS ('' in legacy mode)."""
+        return "" if self.is_legacy else self.minimal_promoter.sequence
+
+    @property
+    def transcript_body(self) -> str:
+        """Downstream transcript: leader + FP + polyA (bare FP cargo in legacy)."""
+        if self.is_legacy:
+            return self.fp.sequence
+        body = self.leader + self.fp.sequence
+        if self.utr is not None:
+            body += self.utr.sequence
+        return body
 
 
 def _parse_fasta(fasta_path: Path) -> Dict[str, str]:
@@ -125,6 +173,7 @@ class ConstructRegistry:
         self._fps: Optional[Dict[str, FluorescentProtein]] = None
         self._insertion_sites: Optional[Dict[str, InsertionSite]] = None
         self._utrs: Optional[Dict[str, UTRSequence]] = None
+        self._minimal_promoters: Optional[Dict[str, MinimalPromoter]] = None
 
     def _get_project_root(self) -> Path:
         """Find the project root (directory containing configs/)."""
@@ -261,6 +310,48 @@ class ConstructRegistry:
         config = self._load_config()
         return config.get("defaults", {}).get("insertion_site", "MHB_default")
 
+    def get_default_minimal_promoter_name(self) -> Optional[str]:
+        """Get the default minimal promoter name from config (None if unset)."""
+        return self._load_config().get("defaults", {}).get("minimal_promoter")
+
+    def get_default_leader(self) -> str:
+        """Get the default transcript leader (5'UTR) from config."""
+        return self._load_config().get("defaults", {}).get("transcript_leader", "")
+
+    def _load_minimal_promoters(self) -> Dict[str, MinimalPromoter]:
+        if self._minimal_promoters is None:
+            config = self._load_config()
+            root = self._config_path.parent.parent
+            fasta_path = root / config["minimal_promoters"]["fasta_file"]
+            sequences = _parse_fasta(fasta_path)
+            self._minimal_promoters = {}
+            for name, meta in config["minimal_promoters"]["entries"].items():
+                if name not in sequences:
+                    raise ValueError(
+                        f"minimal promoter '{name}' listed in constructs.yaml "
+                        f"but not found in {fasta_path}"
+                    )
+                self._minimal_promoters[name] = MinimalPromoter(
+                    name=name,
+                    sequence=sequences[name],
+                    full_name=meta.get("full_name", ""),
+                    source=meta.get("source", ""),
+                )
+        return self._minimal_promoters
+
+    def get_minimal_promoter(self, name: str) -> MinimalPromoter:
+        """Get a minimal promoter by name."""
+        mps = self._load_minimal_promoters()
+        if name not in mps:
+            raise KeyError(
+                f"Unknown minimal promoter: '{name}'. Available: {sorted(mps.keys())}"
+            )
+        return mps[name]
+
+    def list_minimal_promoters(self) -> list:
+        """List all available minimal promoter names."""
+        return sorted(self._load_minimal_promoters().keys())
+
 
 # Module-level singleton
 _registry: Optional[ConstructRegistry] = None
@@ -332,3 +423,46 @@ def build_construct(
     utr = registry.get_utr("SV40_polyA") if include_utr else None
 
     return Construct(fp=fp, insertion_site=site, utr=utr)
+
+
+def get_minimal_promoter(name: str) -> MinimalPromoter:
+    """Get a minimal promoter object by name."""
+    return _get_registry().get_minimal_promoter(name)
+
+
+def list_minimal_promoters() -> list:
+    """List all available minimal promoter names."""
+    return _get_registry().list_minimal_promoters()
+
+
+def build_scaffold(
+    minimal_promoter: Optional[str] = "__default__",
+    fp_name: Optional[str] = None,
+    include_polya: Optional[bool] = None,
+    leader: Optional[str] = None,
+    legacy: bool = False,
+) -> Scaffold:
+    """Build a reporter Scaffold (minimal promoter + FP + polyA) around an enhancer.
+
+    Defaults come from configs/constructs.yaml. ``legacy=True`` reproduces the
+    pre-2026-07 model: bare EBFP cargo, no minimal promoter (element-at-TSS).
+    Pass ``minimal_promoter=None`` to drop the promoter while keeping a modern FP.
+    """
+    reg = _get_registry()
+    if legacy:
+        return Scaffold(
+            fp=reg.get_fp("EBFP"), minimal_promoter=None, utr=None, leader="", legacy=True
+        )
+    if fp_name is None:
+        fp_name = reg.get_default_fp_name()
+    if minimal_promoter == "__default__":
+        minimal_promoter = reg.get_default_minimal_promoter_name()
+    if leader is None:
+        leader = reg.get_default_leader()
+    if include_polya is None:
+        include_polya = reg._load_config().get("defaults", {}).get("include_utr", False)
+    mp = reg.get_minimal_promoter(minimal_promoter) if minimal_promoter else None
+    utr = reg.get_utr("SV40_polyA") if include_polya else None
+    return Scaffold(
+        fp=reg.get_fp(fp_name), minimal_promoter=mp, utr=utr, leader=leader, legacy=False
+    )
