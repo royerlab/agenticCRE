@@ -31,13 +31,51 @@ complete and valid.
 2. **pIGLET14a > pIGLET24b** for both warm-starts (higher T and simple_gap). pIGLET14a is the better safe-harbor choice for notochord@16hpf.
 3. **col2a1b holds discrimination better.** log_gap at both loci is 0.708 for col2a1b vs 0.574–0.578 for ihhb. ihhb has marginally higher raw T at pIGLET14a (3.27 vs 3.10) but weaker specificity.
 
-## Recommendation
+## Off-target audit (comp-biologist Q3) — BOTH pIGLET14a designs FAIL
 
-Ship at **pIGLET14a**. Best balance: **`col2a1b_pIGLET14a`** (T=3.10, best log_gap=0.708). If maximizing raw target activity, `ihhb_pIGLET14a` (T=3.27) is a close alternative with weaker discrimination. Both are far above the endogenous ceiling.
+Re-predicted each pIGLET14a winner at its own locus context (same legacy EBFP
+cargo) and applied the mandatory 50%-of-target rule. The audit re-predicted
+target_mean matches the optimization's recorded T **exactly** (rel.err 0.000),
+so the verdict is trustworthy.
 
-## Caveats / next steps
-- Coarse discrimination only (T / B / gap). The full **per-celltype off-target audit** (50%-of-target rule) + Polygraph naturalness + QC were NOT run here (direct ISM, no comp-biologist). Recommend a comp-biologist re-score on `col2a1b_pIGLET14a` (+ `ihhb_pIGLET14a`) before cloning.
-- `min_gap` top_k=1 objective (matches the MHB-default Round-1 recipe).
+| Design | target_mean | worst off-target | #celltypes >50% of target | Verdict |
+|--------|------------:|------------------|:-------------------------:|:-------:|
+| `ihhb_pIGLET14a` | 3.27 | brain 64.9% | **20 / 24** | **FAIL** |
+| `col2a1b_pIGLET14a` | 3.10 | head mesenchyme 59.5% | **12 / 24** | **FAIL** |
+
+**This overturns the earlier "ship col2a1b_pIGLET14a" recommendation.** Neither
+locus-matched design is specific enough: a broad shoulder of 12–20 cell types
+sits at 50–65% of the notochord target. col2a1b is the *less* bad of the two.
+
+**Why it looked fine but isn't:** the aggregate `log_gap` (0.708) and mean
+`background_mean` (~1.5) looked healthy, but the per-celltype audit exposes many
+individual off-targets just above 50%. Classic "never judge specificity by
+aggregate metrics" (docs/lessons/objective-function-evaluation-protocol.md).
+`min_gap` with `top_k=1` only penalizes the single worst off-target each step,
+leaving the rest of the background as an unsuppressed shoulder — and at pIGLET14a
+the absolute target (~3) is 3× lower than at MHB, so that shoulder clears 50%.
+
+Contrast: the MHB-default winner (`r1_seedY_ihhb`, T=10.36) passed (worst
+off-target adaxial 47.7%). Specificity was achievable at MHB but collapsed when
+re-optimized at the safe-harbor locus.
+
+Artifact: `offtarget_audit.json`; launcher `run_offtarget_audit.py` +
+`submit_offtarget_audit.sh` (SLURM 34675013).
+
+## Recommendation / next steps
+
+**Do NOT ship either pIGLET14a design as-is.** Options:
+1. **Re-optimize at pIGLET14a with a specificity-focused objective** — `min_gap`
+   with larger `top_k` (penalize the top-N worst, not just top-1), or
+   `bent_offtarget_gap` / `similarity_weighted`, plus a hard per-celltype cap
+   (<50% of target) as an acceptance gate. `col2a1b` is the better warm-start
+   (closest to passing).
+2. **Re-audit pIGLET24b + the MHB winner** for a complete specificity picture
+   (pIGLET24b's even lower T likely fails worse).
+3. If the experiment can tolerate the MHB locus, `r1_seedY_ihhb` is the only
+   design that currently passes the audit — but it is optimized at chr4, not a
+   safe-harbor site.
+- Polygraph naturalness / OOD not yet run (separate check).
 
 ## Artifacts
 - `cross_locus_comparison.csv` — the table above
