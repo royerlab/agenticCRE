@@ -7,6 +7,32 @@ import pytest
 from agenticcre import paths
 
 
+@pytest.fixture
+def neutralize_legacy_default(monkeypatch):
+    """Strip the manifest ``legacy_default`` so 'absent everywhere' cases are
+    machine-independent.
+
+    Some artifacts (e.g. ``peak_metadata_cache_v3``) ship a legacy ``/hpc/...``
+    default so existing HPC deployments keep working. On the real HPC filesystem
+    that file EXISTS, so ``resolve()`` / ``artifact_status()`` find it and the
+    "nothing is present" tests fail — even though they pass in CI (no ``/hpc``).
+    Both code paths read the record via ``paths.artifact``; patch it to drop
+    ``legacy_default`` (keeping ``dest``/``env_var``/etc.) for the test.
+    """
+    _real_artifact = paths.artifact
+
+    def _artifact(name):
+        rec = _real_artifact(name)
+        if not rec:
+            return rec
+        rec = dict(rec)
+        rec.pop("legacy_default", None)
+        return rec
+
+    monkeypatch.setattr(paths, "artifact", _artifact)
+    return _artifact
+
+
 # --------------------------------------------------------------------------- #
 # data_dir / manifest
 # --------------------------------------------------------------------------- #
@@ -75,13 +101,13 @@ def test_resolve_legacy_default_last(monkeypatch, tmp_path):
     assert got == legacy
 
 
-def test_resolve_none_when_absent(monkeypatch, tmp_path):
+def test_resolve_none_when_absent(monkeypatch, tmp_path, neutralize_legacy_default):
     monkeypatch.delenv("AGENTICCRE_PEAK_CACHE", raising=False)
     monkeypatch.setenv(paths.ENV_DATA_DIR, str(tmp_path / "empty"))
     assert paths.resolve("peak_metadata_cache_v3") is None
 
 
-def test_resolve_require_raises(monkeypatch, tmp_path):
+def test_resolve_require_raises(monkeypatch, tmp_path, neutralize_legacy_default):
     monkeypatch.setenv(paths.ENV_DATA_DIR, str(tmp_path / "empty"))
     with pytest.raises(FileNotFoundError):
         paths.resolve("peak_metadata_cache_v3", require=True)
@@ -103,11 +129,11 @@ def test_fetch_status_managed_and_in_package():
     assert fd.artifact_status("cisbp_danio_consensus_csv")["status"] == "in-package"
 
 
-def test_fetch_status_transitions(monkeypatch, tmp_path):
+def test_fetch_status_transitions(monkeypatch, tmp_path, neutralize_legacy_default):
     from agenticcre.cli import fetch_data as fd
     monkeypatch.delenv("AGENTICCRE_PEAK_CACHE", raising=False)
     monkeypatch.setenv(paths.ENV_DATA_DIR, str(tmp_path))
-    # nothing present (legacy /hpc path absent on this machine) -> needs-download
+    # nothing present (legacy_default neutralized so this holds on HPC too) -> needs-download
     assert fd.artifact_status("peak_metadata_cache_v3")["status"] == "needs-download"
     # populate cache -> cached
     cp = paths.cache_path("peak_metadata_cache_v3")
