@@ -1,10 +1,13 @@
 # AgenticCRE external-data paths — EXAMPLE
 #
-# Copy this file to `configs/paths.yaml` (git-ignored) and fill in the paths
-# for your machine, OR set the corresponding environment variable (which takes
-# precedence). Anything left blank/absent falls back to a built-in default or
-# raises a clear error at use time. See docs/reference/DATA.md for what each
-# dataset is and where to obtain it.
+# Copy this file to `configs/paths.yaml` (git-ignored, per-worktree) OR — to
+# share ONE config across ALL git worktrees — to
+# `~/.config/agenticcre/paths.yaml` (or wherever `$AGENTICCRE_PATHS_FILE` points).
+# `configs/paths.yaml` does NOT propagate between worktrees; the shared config does.
+# Env vars take precedence over both. Resolution order: env var -> per-worktree
+# configs/paths.yaml -> shared config -> built-in default / clear error.
+# A REQUIRED path left blank/absent raises a clear, actionable error at use time.
+# See docs/reference/DATA.md for what each dataset is and where to obtain it.
 #
 # key:                 <path>                              # env var override
 

@@ -1,0 +1,70 @@
+"""Tests for agenticcre.data.paths shared-config fallback + require() clear error.
+
+This is the KEYS-based resolver used by the Decima tools (get_tools_instance),
+distinct from the manifest resolver in test_paths.py. The shared user-level
+config lets ONE config serve every git worktree (the per-worktree
+configs/paths.yaml is git-ignored and does not propagate).
+"""
+import pytest
+
+from agenticcre.data import paths as dpaths
+
+
+@pytest.fixture(autouse=True)
+def _isolate(monkeypatch, tmp_path):
+    # Point repo_root at an empty dir so no real per-worktree configs/paths.yaml
+    # leaks in; clear env overrides + the config caches before and after.
+    (tmp_path / "repo" / "configs").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AGENTICCRE_REPO_ROOT", str(tmp_path / "repo"))
+    monkeypatch.delenv("DECIMA_CHECKPOINT_DIR", raising=False)
+    # Isolate from the real user-level ~/.config/agenticcre/paths.yaml by pointing
+    # the shared config at a guaranteed-absent file (tests that need a shared config
+    # override AGENTICCRE_PATHS_FILE with their own temp file).
+    monkeypatch.setenv("AGENTICCRE_PATHS_FILE", str(tmp_path / "no_shared_config.yaml"))
+    dpaths.reset_cache()
+    yield
+    dpaths.reset_cache()
+
+
+def test_shared_config_fallback_resolves(monkeypatch, tmp_path):
+    shared = tmp_path / "shared.yaml"
+    shared.write_text('decima_checkpoint: "/data/ckpt/version_0"\n')
+    monkeypatch.setenv("AGENTICCRE_PATHS_FILE", str(shared))
+    dpaths.reset_cache()
+    assert dpaths.resolve("decima_checkpoint") == "/data/ckpt/version_0"
+
+
+def test_env_var_wins_over_shared(monkeypatch, tmp_path):
+    shared = tmp_path / "shared.yaml"
+    shared.write_text('decima_checkpoint: "/shared/ck"\n')
+    monkeypatch.setenv("AGENTICCRE_PATHS_FILE", str(shared))
+    monkeypatch.setenv("DECIMA_CHECKPOINT_DIR", "/env/ck")
+    dpaths.reset_cache()
+    assert dpaths.resolve("decima_checkpoint") == "/env/ck"
+
+
+def test_local_worktree_config_wins_over_shared(monkeypatch, tmp_path):
+    (tmp_path / "repo" / "configs" / "paths.yaml").write_text('decima_checkpoint: "/local/ck"\n')
+    shared = tmp_path / "shared.yaml"
+    shared.write_text('decima_checkpoint: "/shared/ck"\n')
+    monkeypatch.setenv("AGENTICCRE_PATHS_FILE", str(shared))
+    dpaths.reset_cache()
+    assert dpaths.resolve("decima_checkpoint") == "/local/ck"
+
+
+def test_require_raises_clear_error_when_unconfigured():
+    dpaths.reset_cache()
+    with pytest.raises(RuntimeError) as ei:
+        dpaths.require("decima_checkpoint")
+    msg = str(ei.value)
+    assert "decima_checkpoint" in msg
+    assert "DECIMA_CHECKPOINT_DIR" in msg
+    assert "configs/paths.yaml" in msg
+    # must NOT be the cryptic NoneType error the guard replaces
+    assert "NoneType" not in msg
+
+
+def test_require_returns_value_when_set(monkeypatch):
+    monkeypatch.setenv("DECIMA_CHECKPOINT_DIR", "/env/ck")
+    dpaths.reset_cache()
+    assert dpaths.require("decima_checkpoint") == "/env/ck"
