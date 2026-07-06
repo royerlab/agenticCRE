@@ -168,7 +168,9 @@ async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     enrich_description(
         "Wait for parallel seeds submitted by decima_optimize_seeds to finish "
         "and return their final scores. Blocks until all SLURM jobs complete. "
-        "Returns per-seed results and the best-performing seed",
+        "Returns per-seed results and the best-performing seed. MANDATORY after "
+        "decima_optimize_seeds — calling it is the ONLY way ISM results become "
+        "available; there is no background-completion notification.",
         "decima_optimize_seeds_wait",
         when_to_use=(
             "Call this after decima_optimize_seeds once you are ready to use "
@@ -249,7 +251,13 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "decima_optimize_seeds",
         when_to_use=(
             "Use when you want to compare multiple seeds or need robustness evidence. "
-            "Seeds run in parallel (not sequentially) — wall time equals the slowest seed"
+            "Seeds run in parallel (not sequentially) — wall time equals the slowest seed. "
+            "NON-BLOCKING: returns a run_id immediately. You MUST then call "
+            "decima_optimize_seeds_wait(run_id) to block until the jobs finish — there is "
+            "NO background-completion notification and NO way to be 'woken up'. If you end "
+            "your turn (or 'arm a background waiter') without calling "
+            "decima_optimize_seeds_wait, the run terminates and the ISM results are lost. "
+            "Never fire-and-forget."
         ),
         prerequisites="Run decima_filter_tasks first to verify cell type exists",
     ),
