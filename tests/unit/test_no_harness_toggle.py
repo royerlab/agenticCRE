@@ -102,7 +102,10 @@ import pytest
 class TestRunOnce:
     @pytest.mark.asyncio
     async def test_run_once_populates_instance(self):
-        agent = AgenticCREAgent(use_harness=False, verbose=False)
+        # headless_auto_answer=False so run_once takes the query() one-shot path
+        # this test mocks; the default (True) drives an unpatched ClaudeSDKClient
+        # which would attempt a real connection (fails "Not logged in" in CI).
+        agent = AgenticCREAgent(use_harness=False, verbose=False, headless_auto_answer=False)
 
         async def fake_query(prompt, options):
             # Simulate the SDK yielding nothing; _process_message untouched.
