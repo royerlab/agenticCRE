@@ -72,7 +72,14 @@ def test_make_panel_render_smoke(tmp_path):
     )
     spec = importlib.util.spec_from_file_location("make_panel_ut", _mp_path)
     mp = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mp)
+    try:
+        spec.loader.exec_module(mp)
+    except ModuleNotFoundError as e:
+        # make_panel.py imports the figure-style skill's figure_helpers at module
+        # load (sys.path-injected from a Claude plugin dir); absent in CI/plain-pip.
+        if "figure_helpers" in str(e):
+            pytest.skip("figure-style skill (figure_helpers) not installed in this env")
+        raise
 
     combined = pd.DataFrame({
         "method": ["ISM", "ISM", "FastSeqProp-STE", "FastSeqProp-STE"],

@@ -409,7 +409,7 @@ class TestDisplay:
         assert job.tool_name == "decima_optimize"
         assert job.status == "running"
         assert "2m" in job.elapsed_formatted
-        assert job.status_icon == "[cyan]🔄[/cyan]"
+        assert job.status_icon == "[agcre.info]🔄[/agcre.info]"
 
     def test_display_set_slurm_status(self):
         """Test setting SLURM status on display."""
