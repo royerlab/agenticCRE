@@ -65,3 +65,41 @@ Unlike notochord (which mostly passed the 50%-rule), **every MHB design fails th
 - **`motif` QC component ≈ 0.04–0.08** = only 1–2 of 24 *canonical MHB marker TF names* matched by exact name (same artifact as notochord). The CisBP scan DID detect real MHB/midbrain driver families — **SIX (six7 ×9–13), PAX (×4–9), IRX (×1–2)** — so the low motif score is a name-list-coverage artifact, not an absence of MHB grammar.
 - **Absolute activity T≈0.9–1.1** is the realistic pIGLET14a scaffold level (vs the old inflated chr4 T=10.36).
 - **seed42 ≈ seed137 ≈ seed888** all converge to the same six7/pax/irx neural grammar and the same telencephalon-leak failure mode — this is a systematic specificity limitation for MHB at this locus, not a per-seed fluke.
+
+## Re-optimization for the telencephalon off-target (min_gap) — 2026-07-06
+
+The original designs used the `log_gap` objective (`log T − log(mean background)`), which
+penalizes the *mean* over 24 background celltypes and therefore dilutes any single leaky
+neighbor — the reason telencephalon slipped through. We re-optimized with the
+**off-target-penalized `min_gap`** objective (`target − λ·mean(top-K worst background)`,
+`top_k=4`, `λ=1.5`), which puts the penalty directly on the worst off-targets
+(telencephalon + neural tube + spinal cord + optic vesicle). Batched scaffold-aware ISM,
+5 seeds (3 warm-starts from the designs above + 2 random), SLURM array 34680818.
+
+| Design | T (was) | telencephalon (was) | neural tube | log_gap | QC | 50%-rule |
+|---|--:|--:|--:|--:|---|:--:|
+| `reopt_ism_seed42` | 0.782 (1.124) | 0.847× (1.025) | 0.594× | 1.252 | WARN (was FAIL) | ❌ |
+| `reopt_ism_seed137` | 0.697 (0.944) | 0.803× (1.031) | 0.626× | **1.317** | WARN (was FAIL) | ❌ |
+| `reopt_ism_seed888` | 0.635 (0.963) | 0.911× (1.055) | 0.606× | 1.248 | WARN (was FAIL) | ❌ |
+
+Sequences: `sequences/mhb_reopt_sequences.fasta`; summary: `sequences/mhb_reopt_ranked.csv`.
+
+**Outcome — partial win, then a genuine ceiling.** `min_gap` removed the *hard* fail on all
+3 warm-starts: telencephalon dropped from *above* target (1.03–1.06×) to *below* it
+(0.80–0.91×), so the "off-target exceeds target" blocking issue cleared and **QC improved
+FAIL → WARN**. But no design clears the full 50%-rule: telencephalon and neural tube plateau
+at **0.6–0.9× target** by ~round 20 and won't go lower without further target loss (the two
+random seeds collapsed to T ≈ 0.001 — the trivial "silence everything" min_gap solution,
+which is why a target floor / warm-start is required). Knocking telencephalon down promoted
+**neural tube** to the new co-limiting off-target — whack-a-mole *within* the anterior-neural
+cluster. `six7` remained 11–13 hits after optimization: the Six/neural grammar drives both
+MHB and forebrain, so it cannot be removed without killing the target.
+
+**Interpretation — a real MHB specificity ceiling at this locus.** Telencephalon and neural
+tube share too much regulatory grammar with the MHB target for Decima to separate them beyond
+~1.2–1.6× on this scaffold. This is biology (pan-neural-plate TF code; Six3-family motifs
+anchor anterior forebrain), not an optimization bug. **Decision (2026-07-06): accept the
+ceiling.** Keep `reopt_ism_seed42` (most target retained, T=0.782, telencephalon below target)
+and `reopt_ism_seed137` (highest log_gap, 1.317) as the more-specific variants. For lightsheet
+imaging this may be acceptable if MHB is spatially resolvable from forebrain/neural tube.
+Regenerate: `campaigns_scaffold/reopt/mhb_reopt.sbatch` (batched min_gap ISM + audit).
