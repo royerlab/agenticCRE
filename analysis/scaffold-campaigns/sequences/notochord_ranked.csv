@@ -1,0 +1,7 @@
+id,source,target_mean,background_mean,log_gap,passes_50pct,worst_offtarget,polygraph,qc_status,verdict
+ISM_random_seed_42,ism_random,1.1187,0.1994,1.7247,True,floor plate,0.924,,pass
+ISM_random_seed_777,ism_random,1.1182,0.1993,1.7247,True,floor plate,0.924,,pass
+ISM_NOTO16_C02_noto_v2,ism_warmstart,1.0583,0.1902,1.7164,True,floor plate,0.923,,pass
+ISM_NOTO16_C03_foxa2,ism_warmstart,1.0309,0.2168,1.5592,True,floor plate,0.922,,pass
+ISM_random_seed_1337,ism_random,0.9047,0.2293,1.3725,True,floor plate,0.922,,pass
+ISM_NOTO16_C01_tbxta,ism_warmstart,0.8004,0.1712,1.5422,False,floor plate,0.924,,caveat
