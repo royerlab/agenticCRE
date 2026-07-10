@@ -47,6 +47,16 @@ write-up in `mhb_report.md` § *Re-optimization*.
 - `sequences/{notochord,mhb}_ranked.csv` — ranked summary tables.
 - `sequences/mhb_reopt_sequences.fasta` + `mhb_reopt_ranked.csv` — the min_gap-re-optimized,
   more-specific MHB variants (`reopt_ism_seed42/137/888`).
+- `figures/noto_temporal_specificity.png` (+ `.pdf`) + `sequences/noto_temporal_daniocell.csv` —
+  notochord temporal-specificity check on the independent DanioCell DanioDecima checkpoint
+  (see notochord_report.md § *Temporal robustness*).
+
+**Notochord temporal robustness (DanioCell, job 34784867):** the 3 notochord leads (designed at
+16 hpf on Zebrahub) were forward-passed on the independent DanioCell checkpoint (3–120 hpf).
+Specificity **holds and strengthens across 16→48 hpf** (only ~4–9% of cell types >50% of target;
+log_gap 1.7–2.2) with activity rising over the window — a genuine cross-model robustness result.
+It **collapses ≥60 hpf** (25–39% off-target load; pigment lineage + RPE bleed-through), so these
+are validated as **early-to-mid embryonic (≤48–58 hpf) tools**.
 
 ## MHB comp-bio provenance (important)
 
