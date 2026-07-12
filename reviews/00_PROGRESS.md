@@ -132,6 +132,24 @@ Completed reviews/05_CODE_QUALITY_TESTS_REPRO.md and executed the documented imp
 
 - Audit documentation accuracy, security boundaries, credentials, dependencies, and data-path safety.
 
+## Phase 5 — Documentation, security, and dependencies
+
+### 2026-07-11 — Phase 5 checkpoint
+
+Completed reviews/06_DOCS_SECURITY_DEPS.md and a sanitized current-tree/history credential scan that emitted no candidate values.
+
+**Key conclusions**
+
+- No high-confidence committed credential signature was found, and YAML/subprocess handling has several sound defaults.
+- LLM-controlled synthesis paths permit traversal or arbitrary writes outside the session directory; this is an unambiguous safe-fix candidate with regression tests.
+- Role agents have raw Read/Write/Bash under SDK bypassPermissions, and every MCP subprocess inherits the entire parent environment, including credentials it does not need.
+- Public docs link missing or ignored onboarding files and materially misstate server/tool counts, skill loading, test isolation, supported capabilities, and Borzoi context behavior.
+- Broad dependency bounds, undeclared capability libraries, two data resolvers, and a draft unhashed manifest prevent a clean clone from being a scientific reproduction environment.
+
+**Next**
+
+- Apply only conservative safe fixes with focused tests and atomic commits.
+
 ## Deliverables
 
 The final table of contents will be completed during Phase 7.
@@ -142,6 +160,6 @@ The final table of contents will be completed during Phase 7.
 - `03_MODULE_MAP.md` — complete
 - `04_DEPRECATION_AUDIT.md` — complete
 - `05_CODE_QUALITY_TESTS_REPRO.md` — complete
-- `06_DOCS_SECURITY_DEPS.md` — pending
+- `06_DOCS_SECURITY_DEPS.md` — complete
 - `07_RECOMMENDATIONS.md` — pending
 - `08_CHANGES_MADE.md` — pending
