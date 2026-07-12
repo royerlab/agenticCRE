@@ -78,6 +78,24 @@ Completed reviews/02_ARCHITECTURE.md with the reconstructed primary and legacy r
 
 - Complete the module inventory and deprecation/dead-code audit, including CODA bending code and duplicated orchestration/tool generations.
 
+## Phase 2 — Module-by-module deep review
+
+### 2026-07-11 — Phase 2 checkpoint
+
+Completed reviews/03_MODULE_MAP.md with a package-wide inventory of runtime, transport, scientific, data, compatibility, prototype, and research surfaces.
+
+**Key conclusions**
+
+- Six integration hotspots contain roughly one quarter of package code and combine concerns that need separate ownership: oracle/optimizer implementation, Agent SDK lifecycle, prompt policy, role definitions, result schemas, and the legacy client.
+- The repository contains three agent taxonomies, two real orchestration engines, two tool registries, two path resolvers, and multiple objective implementations.
+- The strongest current seams are MCP transport, structured role reports, construct handling, SLURM routing, and dated Census access.
+- The riskiest module behavior is silent synthetic fallback in live Polygraph and ATAC paths, inconsistent objective semantics, unconstrained synthesis output paths, and incomplete half-migrations.
+- Failed scientific experiments such as CODA bending and alternative optimizers are not ordinary dead code: they are manuscript-reproduction assets and should be quarantined, not erased.
+
+**Next**
+
+- Complete the evidence-based deprecation register and disposition recommendations.
+
 ## Deliverables
 
 The final table of contents will be completed during Phase 7.
@@ -85,7 +103,7 @@ The final table of contents will be completed during Phase 7.
 - `00_PROGRESS.md` — this running log
 - `01_EXECUTIVE_SUMMARY.md` — pending
 - `02_ARCHITECTURE.md` — complete
-- `03_MODULE_MAP.md` — pending
+- `03_MODULE_MAP.md` — complete
 - `04_DEPRECATION_AUDIT.md` — pending
 - `05_CODE_QUALITY_TESTS_REPRO.md` — pending
 - `06_DOCS_SECURITY_DEPS.md` — pending
