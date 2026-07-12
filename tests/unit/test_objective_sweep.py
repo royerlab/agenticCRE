@@ -17,6 +17,42 @@ def test_target_only_scores_target_mean():
     assert score == pytest.approx(5.0)  # target_only ignores background
 
 
+
+def test_simple_objective_uses_target_minus_mean_background():
+    d = _designer()
+    preds = np.array([4.0, 2.0, 1.0, 3.0])
+
+    score, target_mean, background_mean = d._compute_objective(
+        preds, np.array([0, 1]), np.array([2, 3]), objective_mode="simple"
+    )
+
+    assert target_mean == pytest.approx(3.0)
+    assert background_mean == pytest.approx(2.0)
+    assert score == pytest.approx(1.0)
+
+
+def test_log_gap_uses_natural_log_and_default_epsilon_point_one():
+    d = _designer()
+    preds = np.array([2.0, 0.5])
+
+    score, _, _ = d._compute_objective(
+        preds, np.array([0]), np.array([1]), objective_mode="log_gap"
+    )
+
+    assert score == pytest.approx(np.log(2.0 + 0.1) - np.log(0.5 + 0.1))
+
+
+@pytest.mark.parametrize("mode", ["hybrid_ratio", "hybrid_weighted_ratio"])
+def test_hybrid_ratio_aliases_use_requested_epsilon(mode):
+    d = _designer()
+    preds = np.array([3.0, 1.0])
+
+    score, _, _ = d._compute_objective(
+        preds, np.array([0]), np.array([1]), objective_mode=mode, ratio_epsilon=0.25
+    )
+
+    assert score == pytest.approx(3.0 / 1.25)
+
 def test_unknown_objective_raises():
     d = _designer()
     preds = np.array([5.0, 1.0])
