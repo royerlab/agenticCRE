@@ -13,6 +13,8 @@ These classes need different treatment. In particular, CODA-style bending object
 
 No scientific or numerical implementation was deleted during this audit. Repository reference search cannot disprove external notebook use, and several apparently dead modules expose public import paths. The safe-fix phase is limited to removing unambiguous stale registrations or documentation, adding tests, and fixing non-scientific defects.
 
+Post-audit status: review-branch commit 7df6144 removes the two nonexistent current-role motif permissions identified in DEP-03. The legacy placeholders and all scientific/reproduction code remain unchanged pending owner decisions.
+
 ## Method
 
 The audit combined:
@@ -163,7 +165,7 @@ Static reference search found candidates for dependency restructuring, not immed
 |---|---|---|
 | jupytext | No runtime source import; used as notebook tooling | Move to a notebook/development extra after verifying contributor workflows. |
 | h5py | No direct source import found | Verify whether external model stacks require it before removal. |
-| anthropic and openai | Used by legacy provider backends at src/agenticcre/llm/backends/claude.py:97 and openai.py:93 | Keep while legacy multi-provider engine is supported; later move to a provider extra. |
+| anthropic and openai | Used by legacy provider backends at src/agenticcre/llm/backends/claude.py:97 and src/agenticcre/llm/backends/openai.py:93 | Keep while legacy multi-provider engine is supported; later move to a provider extra. |
 | pytorch-lightning versus lightning | pyproject.toml:34 declares pytorch-lightning, while src/agenticcre/tools/zebrafish_decima_tools.py:197 imports lightning | Test a clean DanioDecima environment; declare the actual direct package rather than relying on ambient installs. |
 | gReLU, Decima, Polygraph, plotting, sklearn, requests, Biopython, pyfaidx, editdistance | Source modules import these but the main project metadata does not model them coherently | Define capability extras and test each extra in a clean environment. Do not simply add mutable latest dependencies. |
 

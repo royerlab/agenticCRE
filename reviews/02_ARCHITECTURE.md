@@ -4,6 +4,8 @@
 
 This document reconstructs the system at review baseline 7fa971c on branch review/codex-audit-20260711. It describes what the current code executes, not the simpler architecture hypothesized in the owner brief.
 
+Line references and findings in this document describe that baseline. Review-branch commit 7746c66 fixes the batched-question and batch-mode defects in ARCH-02; it does not add the typed clarification or approval provenance required by ARCH-01 and ARCH-03.
+
 The claimed three-layer design is directionally visible, but it is not implemented as three stable interfaces:
 
 1. The interaction layer is Typer plus StreamingUI around the Claude Agent SDK.
@@ -83,8 +85,8 @@ The actual registered MCP inventory is 60 tools:
 |---|---:|---|---|
 | prediction | 8 | Decima/gReLU prediction and dispatch | src/agenticcre/mcp/prediction_server.py:530-550 |
 | optimization | 13 | optimizer dispatch and multi-seed control | src/agenticcre/mcp/optimization_server.py:1022-1047 |
-| analysis | 17 | motif, OOD, QC, Pareto analysis | src/agenticcre/mcp/analysis_server.py:914-941 |
-| discovery | 15 | atlas, ATAC, DE, promoter, Census, peaks | src/agenticcre/mcp/discovery_server.py:679-707 |
+| analysis | 17 | motif, OOD, QC, Pareto analysis | src/agenticcre/mcp/analysis_server.py:914-938 |
+| discovery | 15 | atlas, ATAC, DE, promoter, Census, peaks | src/agenticcre/mcp/discovery_server.py:679-705 |
 | synthesis | 3 | report, verification, reasoning record | src/agenticcre/mcp/synthesis_server.py:691-701 |
 | mammalian | 4 | high-level human/mouse wrappers | src/agenticcre/mcp/mammalian_server.py:282-294 |
 

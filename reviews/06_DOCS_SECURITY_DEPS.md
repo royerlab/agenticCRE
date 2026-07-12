@@ -8,6 +8,8 @@ The credential posture is generally responsible: common secret files are ignored
 
 Dependency and data distribution are still development-grade. Broad lower bounds, undeclared capability dependencies, a mutable shared conda environment, two path resolvers, and a draft manifest with missing hashes prevent a clean installation from being a scientific reproduction environment.
 
+Findings and line references below describe baseline commit 7fa971c. Review-branch commit 0d12e08 contains synthesis output paths and role filenames within the session directory, and 1297feb restores the prior session environment after sequential logging sessions. Raw role permissions, full MCP environment inheritance, and concurrent global-session safety remain open.
+
 ## Documentation accuracy
 
 ### Missing or non-public onboarding files

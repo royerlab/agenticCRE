@@ -4,6 +4,8 @@
 
 This inventory covers every installable package and every significant runtime, scientific, and research module at review baseline 7fa971c. Small package initializers and purely visual helpers are grouped with their owning package.
 
+Health notes and line references describe that baseline. Review-branch safe fixes subsequently corrected StreamingUI batching, stale motif permissions, sequential session-environment restoration, synthesis-path containment, and DesignResult status serialization; reviews/08_CHANGES_MADE.md is the authoritative post-fix ledger.
+
 Status means:
 
 - core: on the default SDK-native path or a required scientific boundary;

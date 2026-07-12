@@ -8,6 +8,10 @@ It does not yet provide strong confidence in the manuscript-level scientific cla
 
 The most urgent issue is not conventional style debt. It is semantic duplication: the same scientific concept is independently implemented in the oracle, SDK wrapper, gReLU adapter, QC, CLI, Pareto ranking, and benchmark scripts. Tests often validate each local implementation without asserting that the meanings agree.
 
+Unless explicitly labeled post-fix, results and line references in this document describe baseline commit 7fa971c.
+
+After the safe fixes, the audited non-E2E command passes 1,427 tests with 3 skipped, 4 deselected, and 17 warnings in 45.94 seconds. Commit f92d26e makes the NO_COLOR test hermetic, and commit 9e2dfa3 adds exact characterization tests for the current objective formulas; neither changes scientific numerics.
+
 ## Verification performed
 
 ### Environment and import
