@@ -150,6 +150,29 @@ Completed reviews/06_DOCS_SECURITY_DEPS.md and a sanitized current-tree/history 
 
 - Apply only conservative safe fixes with focused tests and atomic commits.
 
+## Phase 6 — Conservative safe fixes
+
+### 2026-07-11 — Phase 6 checkpoint
+
+Completed reviews/08_CHANGES_MADE.md with commit-by-commit rationale, risk, and verification.
+
+**Applied changes**
+
+- confined synthesis/report filesystem writes to their declared session directory;
+- made the ambient NO_COLOR test hermetic;
+- removed two nonexistent motif permissions from the active role;
+- restored the process session-directory environment after logging;
+- fixed canonical batched AskUserQuestion rendering and real batch behavior;
+- corrected factual public setup/tool documentation;
+- added the authoritative status field to DesignResult serialization;
+- added exact characterization tests for current objective formulas.
+
+No scientific numerics, optimizer semantics, model/data assets, seeds, thresholds, or deprecated benchmark implementations changed.
+
+**Next**
+
+- Synthesize the executive summary and prioritized recommendation register, then run full self-verification.
+
 ## Deliverables
 
 The final table of contents will be completed during Phase 7.
@@ -162,4 +185,4 @@ The final table of contents will be completed during Phase 7.
 - `05_CODE_QUALITY_TESTS_REPRO.md` — complete
 - `06_DOCS_SECURITY_DEPS.md` — complete
 - `07_RECOMMENDATIONS.md` — pending
-- `08_CHANGES_MADE.md` — pending
+- `08_CHANGES_MADE.md` — complete
