@@ -71,7 +71,7 @@ Recommended action: reject missing or invalid atlas assets on live paths. If sim
 
 ### DEP-03 — Current comp-biologist allowlist names nonexistent motif tools
 
-Severity: P1 workflow reliability
+Severity: P2 workflow reliability
 Disposition: remove stale names now; retain placeholder module only for compatibility
 
 The role allowlist includes mcp__analysis__motif_scan and mcp__analysis__motif_interpret at src/agenticcre/sdk_agents.py:800-808. The current analysis server explicitly notes that these placeholders were removed and registers neither tool at src/agenticcre/mcp/analysis_server.py:568-572.

@@ -53,32 +53,17 @@ The review baseline is commit 7fa971c on analysis/notochord-temporal-daniocell, 
 
 Stop synthetic Polygraph/ATAC behavior on live paths, inventory affected historical runs, define one ObjectiveSpec, correct score-unit reporting, and explicitly decide production ISM/seed semantics.
 
-This is the minimum required to trust rankings and manuscript numbers.
-
 ### 2. Build the publication reproduction package
 
 Publish immutable model/data records and environment locks, record a complete run manifest, retain raw trajectories, and make each figure/table reproducible from a documented command on a clean host.
-
-This is the minimum required for external scientific scrutiny.
 
 ### 3. Enforce workflow contracts in code
 
 Create typed Plan/Approval, Oracle/Optimizer result, and session workspace contracts. Gate expensive tools on approval, normalize results, and make success/report provenance explicit.
 
-This is the minimum required for the agent layer to be reliable rather than prompt-cooperative.
-
 ## What is working well
 
-- Six stdio MCP servers provide a useful transport and permission-naming seam.
-- Role separation is conceptually clear and role reports/MasterReport are valuable audit artifacts.
-- SLURM routing uses argv subprocesses and has focused path/resource tests.
-- The construct registry and Borzoi context builder are concrete reusable domain boundaries.
-- Dated Census access is a good reproducibility choice.
-- The test suite is broad and fast enough for daily development.
-- Benchmark documents are unusually candid about negative results, unequal budgets, and limitations.
-- The repository preserves failed experiments instead of rewriting scientific history.
-
-These strengths make the recommended remediation realistic; this is not a rewrite recommendation.
+The six MCP servers, scoped roles, report artifacts, argv-based SLURM routing, construct/context helpers, dated Census access, and broad fast test suite are solid foundations. Benchmark documents candidly preserve negative results and limitations. The recommendations are an incremental hardening program, not a rewrite.
 
 ## Onboarding TL;DR for a new engineer
 
@@ -86,27 +71,13 @@ These strengths make the recommended remediation realistic; this is not a rewrit
 2. On the reviewed HPC host, run source scripts/activate_grelu.sh. A bare shell and direct conda activation are insufficient.
 3. The default path is CLI → StreamingUI → AgenticCREAgent → Claude Agent SDK → three Task roles → six stdio MCP servers → wrappers/router → oracle/optimizer.
 4. The older AgenticCREClient is still supported and is the only path using LLMBackend/OpenAI/Ollama.
-5. tools/zebrafish_decima_tools.py contains the real DanioDecima plus greedy ISM implementation; sdk/tools/decima_tools.py is its public wrapper.
-6. Always provide a run/log directory for role-based work until every run gets an automatic workspace.
-7. Treat score names as untrusted without formula/epsilon/aggregation metadata. The optimizer's canonical Decima log-gap is natural log with epsilon 0.1.
-8. Do not use old polygraph_score or accept ATAC results without confirming real reference assets.
-9. Run the fast audit command with NO_COLOR unset. The reviewed post-fix result is 1,427 passed, 3 skipped, and 4 deselected; see reviews/00_PROGRESS.md for the exact command.
-10. Read reviews/02_ARCHITECTURE.md, 03_MODULE_MAP.md, and 04_DEPRECATION_AUDIT.md before changing prompts, tools, objectives, or agent registration.
+5. tools/zebrafish_decima_tools.py holds the real DanioDecima/greedy-ISM implementation; provide a run/log directory for every role-based run.
+6. Treat score names as untrusted without formula metadata, and do not use old polygraph_score or unlabeled ATAC fallback output.
+7. Read reviews/02_ARCHITECTURE.md through 05_CODE_QUALITY_TESTS_REPRO.md before changing prompts, tools, objectives, or roles. The post-fix non-E2E result is 1,427 passed, 3 skipped, and 4 deselected.
 
 ## Safe fixes on this branch
 
-The review branch contains conservative fixes only:
-
-- synthesis path containment and traversal tests;
-- hermetic NO_COLOR testing;
-- removal of nonexistent active motif permissions;
-- sequential session environment restoration;
-- canonical batched-question and real batch-mode handling;
-- factual public documentation corrections;
-- additive DesignResult status serialization;
-- exact tests for current objective formulas.
-
-See reviews/08_CHANGES_MADE.md for commit hashes and verification. None changes scientific numerics.
+The branch adds synthesis-path containment, hermetic testing, valid active-role permissions, session-environment restoration, correct batched/batch interaction, factual docs, additive status serialization, and objective characterization tests. See reviews/08_CHANGES_MADE.md for hashes and verification. No fix changes scientific numerics.
 
 ## Immediate owner questions
 

@@ -31,8 +31,9 @@ The evidence documents were committed independently so the audit is resumable:
 | c980845 | Deprecation audit |
 | 5be8e9e | Code quality, tests, and reproducibility |
 | de66ea2 | Documentation, security, dependencies, and paths |
-
-Final synthesis documents are committed after this ledger is finalized.
+| e42869f | Safe-fix ledger |
+| d849557 | Executive summary and prioritized backlog |
+| f8398c7 | Post-fix reconciliation and independent-QA corrections |
 
 ## Changes deliberately not made
 
@@ -51,10 +52,18 @@ The following findings can alter scientific results, public compatibility, or ma
 - merge path resolvers or reorganize packages;
 - upgrade or repin dependencies.
 
-## Verification status
+## Final verification status
 
-Focused tests for each change passed before its commit. The final full non-E2E suite, import/build checks, branch/worktree audit, and final commit hashes are recorded here and in reviews/00_PROGRESS.md after Phase 7 verification.
+- Full audited command: `env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 TEST_MODE=fast python -m pytest tests -m 'not e2e and not slow' -q -p no:cacheprovider`.
+- Result: **1,427 passed, 3 skipped, 4 deselected, 17 warnings in 45.94 seconds**.
+- `import agenticcre`, core class imports, and CLI help passed in the documented gReLU activation environment.
+- Ruff F821/F822/F823 checks passed across every changed Python and test file.
+- `git diff --check` passed.
+- Automated and independent citation QA found all tracked evidence paths present and line ranges valid at baseline `7fa971c`. Five `CLAUDE.md` citations are deliberately workspace-only because that owner context file is ignored.
+- The isolated package build remains pre-existing-broken: the documented environment lacks declared build dependency `setuptools_scm[toml]>=3.4`.
+- Real E2E/oracle/SLURM runs were not executed because they require external services, large assets, GPU allocation, and scientific-owner configuration.
+- The pre-existing modified/untracked owner files recorded in reviews/00_PROGRESS.md remain unstaged and untouched.
 
 ## Pull request
 
-No pull request has been opened yet. The review branch is clearly labeled review/codex-audit-20260711. If repository authentication and network access permit a PR during finalization, its URL will be added here; otherwise this branch is the review handoff.
+A push to `origin` was attempted after GitHub authentication was confirmed, but the execution environment's external-data security reviewer rejected the upload. No remote branch or PR was created, and the action was not retried. The complete handoff is the local branch `review/codex-audit-20260711`.

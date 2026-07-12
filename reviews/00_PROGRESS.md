@@ -173,16 +173,56 @@ No scientific numerics, optimizer semantics, model/data assets, seeds, threshold
 
 - Synthesize the executive summary and prioritized recommendation register, then run full self-verification.
 
-## Deliverables
+## Phase 7 — Synthesis and self-verification
 
-The final table of contents will be completed during Phase 7.
+### 2026-07-11 — Final checkpoint
 
-- `00_PROGRESS.md` — this running log
-- `01_EXECUTIVE_SUMMARY.md` — pending
-- `02_ARCHITECTURE.md` — complete
-- `03_MODULE_MAP.md` — complete
-- `04_DEPRECATION_AUDIT.md` — complete
-- `05_CODE_QUALITY_TESTS_REPRO.md` — complete
-- `06_DOCS_SECURITY_DEPS.md` — complete
-- `07_RECOMMENDATIONS.md` — pending
-- `08_CHANGES_MADE.md` — complete
+**Work completed**
+
+- Wrote the executive health assessment and ranked top findings in reviews/01_EXECUTIVE_SUMMARY.md.
+- Consolidated all 60 actions into the sequential REC-001–REC-060 register in reviews/07_RECOMMENDATIONS.md.
+- Re-read and reconciled the evidence documents so baseline findings are distinguished from review-branch safe fixes.
+- Performed an independent read-only QA pass over all nine deliverables. It confirmed all non-CLAUDE citations resolve to baseline files and in-range lines, the recommendation register uses valid severities/efforts, and no secret-like values appear in the reviews.
+- Corrected four stale citation paths/ranges and normalized the stale motif-permission finding to P2.
+- Preserved every pre-existing modified/untracked owner file listed in the guardrails; none was staged or altered by the audit.
+
+**Final verification**
+
+The exact non-E2E command was:
+
+    source scripts/activate_grelu.sh
+    env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 TEST_MODE=fast python -m pytest tests -m 'not e2e and not slow' -q -p no:cacheprovider
+
+| Check | Result |
+|---|---|
+| Complete non-E2E suite | **1,427 passed, 3 skipped, 4 deselected, 17 warnings in 45.94 s** |
+| Package import and CLI | `import agenticcre`, core class imports, and `python -m agenticcre.cli --help` passed |
+| Focused static check | Ruff F821/F822/F823 checks passed on every changed Python/test file |
+| Diff hygiene | `git diff --check` passed |
+| Evidence QA | All tracked path/line citations resolve to review-baseline files and in-range lines; five `CLAUDE.md` citations intentionally resolve only in this workspace because that owner context file is ignored/untracked |
+| Package build | Still fails before build because the documented shared environment lacks declared build requirement `setuptools_scm[toml]>=3.4`; this is the recorded pre-existing baseline condition |
+| E2E/model execution | Not run: the three E2E tests and real oracle/SLURM workflows require external services, large data/models, GPU time, and scientific-owner configuration |
+| Scope integrity | No data, weights, credentials, benchmark outputs, objective math, optimizer semantics, seeds, or thresholds changed |
+
+A push of `review/codex-audit-20260711` to `origin` was attempted after authentication was confirmed, but the execution environment's external-data security reviewer rejected the upload. No remote branch or pull request was created. The complete handoff remains on the clearly labeled local review branch.
+
+## Open questions requiring owner decisions
+
+1. Is baseline `7fa971c` on `analysis/notochord-temporal-daniocell` the intended manuscript audit target, rather than `obj-functions`?
+2. Did any manuscript or candidate-selection run consume old `polygraph_score` or simulated ATAC output?
+3. What is the canonical versioned objective definition, and are forced-worse greedy ISM plus current multi-seed semantics intentional?
+4. Which checkpoint, atlas/genome snapshots, raw trajectories, and figure outputs are manuscript-canonical?
+5. Is provider-neutral role orchestration part of the present paper claim or future scope?
+6. Should the broken design/genome-wide workflows be restored and tested or formally archived?
+
+## Final table of contents
+
+- [00 — Progress and final verification](00_PROGRESS.md)
+- [01 — Executive summary](01_EXECUTIVE_SUMMARY.md)
+- [02 — Architecture and end-to-end data flow](02_ARCHITECTURE.md)
+- [03 — Module map](03_MODULE_MAP.md)
+- [04 — Deprecation and dead-code audit](04_DEPRECATION_AUDIT.md)
+- [05 — Code quality, tests, and reproducibility](05_CODE_QUALITY_TESTS_REPRO.md)
+- [06 — Documentation, security, dependencies, and paths](06_DOCS_SECURITY_DEPS.md)
+- [07 — Prioritized recommendation register](07_RECOMMENDATIONS.md)
+- [08 — Changes made](08_CHANGES_MADE.md)
