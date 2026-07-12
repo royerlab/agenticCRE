@@ -114,6 +114,24 @@ Completed reviews/04_DEPRECATION_AUDIT.md with reference, registration, symlink,
 
 - Audit test confidence, code-quality risks, and end-to-end scientific reproducibility.
 
+## Phase 4 — Code quality, tests, and reproducibility
+
+### 2026-07-11 — Phase 4 checkpoint
+
+Completed reviews/05_CODE_QUALITY_TESTS_REPRO.md and executed the documented import, collection, non-E2E test, build, and environment checks.
+
+**Key conclusions**
+
+- The non-E2E suite is broad and fast enough for routine use: 1,410 passed, 3 skipped, and 4 deselected in 41.95 seconds after unsetting ambient NO_COLOR.
+- Default Decima improvement subtracts a raw target-background gap from a log-gap score; gReLU's value named log_gap is raw target-minus-maximum-background.
+- At least six log-gap definitions differ by formula, log base, epsilon, or aggregation, undermining cross-layer and cross-model comparability.
+- Production greedy ISM always moves to the best neighbor even when every mutation is worse; this needs characterization and an explicit scientific-owner decision.
+- Run metadata, model/data identity, seeds, dependency locks, and manuscript figure provenance are insufficient for clean-host reproduction.
+
+**Next**
+
+- Audit documentation accuracy, security boundaries, credentials, dependencies, and data-path safety.
+
 ## Deliverables
 
 The final table of contents will be completed during Phase 7.
@@ -123,7 +141,7 @@ The final table of contents will be completed during Phase 7.
 - `02_ARCHITECTURE.md` — complete
 - `03_MODULE_MAP.md` — complete
 - `04_DEPRECATION_AUDIT.md` — complete
-- `05_CODE_QUALITY_TESTS_REPRO.md` — pending
+- `05_CODE_QUALITY_TESTS_REPRO.md` — complete
 - `06_DOCS_SECURITY_DEPS.md` — pending
 - `07_RECOMMENDATIONS.md` — pending
 - `08_CHANGES_MADE.md` — pending
