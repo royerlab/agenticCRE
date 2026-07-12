@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -33,6 +34,33 @@ from typing import Any, Dict, List, Optional
 from claude_agent_sdk import create_sdk_mcp_server, tool
 
 from .schema_utils import enrich_description
+
+
+_SAFE_ROLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+
+def _resolve_session_output_path(
+    session_dir: Path,
+    requested_path: Optional[str],
+    default_name: str,
+) -> Path:
+    """Resolve an output path and require it to stay inside the session directory.
+
+    Relative paths are interpreted relative to the session, not the process working
+    directory. Resolving both paths also rejects existing symlinks that escape it.
+    """
+    root = session_dir.resolve()
+    candidate = Path(requested_path) if requested_path else root / default_name
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    candidate = candidate.resolve()
+
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("output_path must stay within session_dir") from exc
+
+    return candidate
 
 
 # =============================================================================
@@ -308,7 +336,8 @@ def _build_design_report(session_dir: Path) -> str:
             "output_path": {
                 "type": "string",
                 "description": "Optional path for the report file. Defaults "
-                              "to ``<session_dir>/design_report.md``.",
+                              "to ``<session_dir>/design_report.md`` and must "
+                              "remain inside ``session_dir``.",
             },
         },
         "required": ["session_dir"],
@@ -323,8 +352,20 @@ async def report_subagent_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "error": f"session_dir does not exist or is not a directory: {session_dir}",
             })}],
         }
-    output_path = Path(args.get("output_path") or session_dir / "design_report.md")
+    try:
+        output_path = _resolve_session_output_path(
+            session_dir,
+            args.get("output_path"),
+            "design_report.md",
+        )
+    except ValueError as exc:
+        return {
+            "content": [{"type": "text", "text": json.dumps({
+                "error": str(exc),
+            })}],
+        }
     report = await asyncio.to_thread(_build_design_report, session_dir)
+    await asyncio.to_thread(output_path.parent.mkdir, parents=True, exist_ok=True)
     await asyncio.to_thread(output_path.write_text, report)
 
     obs_count = len(_load_observation_log(session_dir))
@@ -515,7 +556,8 @@ def _verify_design(session_dir: Path) -> Dict[str, Any]:
             "output_path": {
                 "type": "string",
                 "description": "Optional path for the verification report file. "
-                              "Defaults to ``<session_dir>/verification_report.md``.",
+                              "Defaults to ``<session_dir>/verification_report.md`` "
+                              "and must remain inside ``session_dir``.",
             },
         },
         "required": ["session_dir"],
@@ -530,8 +572,19 @@ async def verification_subagent_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "error": f"session_dir does not exist or is not a directory: {session_dir}",
             })}],
         }
+    try:
+        output_path = _resolve_session_output_path(
+            session_dir,
+            args.get("output_path"),
+            "verification_report.md",
+        )
+    except ValueError as exc:
+        return {
+            "content": [{"type": "text", "text": json.dumps({
+                "error": str(exc),
+            })}],
+        }
     result = await asyncio.to_thread(_verify_design, session_dir)
-    output_path = Path(args.get("output_path") or session_dir / "verification_report.md")
 
     # Render markdown
     lines: List[str] = []
@@ -572,6 +625,7 @@ async def verification_subagent_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         for r in result["recommendations"]:
             lines.append(f"- {r}")
         lines.append("")
+    await asyncio.to_thread(output_path.parent.mkdir, parents=True, exist_ok=True)
     await asyncio.to_thread(output_path.write_text, "\n".join(lines))
 
     return {"content": [{"type": "text", "text": json.dumps({
@@ -619,6 +673,8 @@ async def verification_subagent_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "properties": {
             "role": {
                 "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                "maxLength": 64,
                 "description": "Sub-agent role (e.g. 'biologist', "
                               "'ai-ml-scientist', 'comp-biologist').",
             },
@@ -649,11 +705,26 @@ async def record_step_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     intended_tool = args.get("intended_tool", "") or ""
     intended_args_summary = args.get("intended_args_summary", "") or ""
 
+    if not _SAFE_ROLE_RE.fullmatch(role):
+        return {
+            "content": [{"type": "text", "text": json.dumps({
+                "status": "error",
+                "error": "role must contain only letters, digits, underscores, or hyphens",
+            })}],
+        }
+
     session_dir_str = os.environ.get("AGENTICCRE_SESSION_DIR")
     written_to: Optional[str] = None
     if session_dir_str:
         try:
-            out = Path(session_dir_str) / f"{role}_reasoning.jsonl"
+            session_dir = Path(session_dir_str).resolve()
+            if not session_dir.exists() or not session_dir.is_dir():
+                raise ValueError("AGENTICCRE_SESSION_DIR is not an existing directory")
+            out = _resolve_session_output_path(
+                session_dir,
+                None,
+                f"{role}_reasoning.jsonl",
+            )
             record = {
                 "timestamp": datetime.now().isoformat(),
                 "role": role,
@@ -661,7 +732,6 @@ async def record_step_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "intended_tool": intended_tool,
                 "intended_args_summary": intended_args_summary,
             }
-            out.parent.mkdir(parents=True, exist_ok=True)
             with out.open("a") as f:
                 f.write(json.dumps(record, default=str) + "\n")
             written_to = str(out)
