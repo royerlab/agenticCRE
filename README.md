@@ -20,11 +20,11 @@ AgenticCREAgent (Claude Agent SDK)
     +-- ai-ml-scientist-agent  --> prediction + optimization             (MLPredictionReport)
     +-- comp-biologist-agent   --> analysis + (read-only) prediction     (InterpretationReport)
     |
-    +-- 6 MCP Servers (58 tools)
+    +-- 6 MCP Servers (60 tools)
     |   +-- prediction (8):   decima_predict, grelu_predict, predict_activity, list_celltypes
     |   +-- optimization (13):optimize_sequence, decima_optimize, grelu_optimize, ledidi_optimize  (SLURM-routed)
-    |   +-- analysis (16):    fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score, score_motif_windows
-    |   +-- discovery (14):   census_browse, de_analysis, peaks_from_de_genes, extract_promoters
+    |   +-- analysis (17):    fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score, pareto_rank
+    |   +-- discovery (15):   census_browse, de_analysis, peaks_from_de_genes, extract_promoters
     |   +-- synthesis (3):    report_subagent, verification_subagent, record_step
     |   +-- mammalian (4):    mammalian_predict, mammalian_optimize, mammalian_list_celltypes, mammalian_known_cres
     |
@@ -122,7 +122,7 @@ source ~/.zshrc
 ```bash
 source .venv/bin/activate
 
-# Fast unit tests (everything mocked — no API key needed)
+# Fast unit tests (test-specific mocks; no API key needed)
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 
 # Laptop-safe agent smoke test (mock tools; requires ANTHROPIC_API_KEY)
@@ -152,7 +152,8 @@ result = asyncio.run(AgenticCREAgent.run(
 print(result.designed_sequence)
 print(result.scores)
 print(result.reasoning.generate_methods_summary())  # for papers
-print(result.master_report.summary_markdown)        # role-based MasterReport
+if result.master_report is not None:
+    print(result.master_report.summary_markdown)    # requires a persisted role-report session
 ```
 
 ### Command-line interface
@@ -179,15 +180,15 @@ agenticcre review logs/session_.../
 agenticcre replay logs/session_.../ --length-seconds 300
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full Terminal UI documentation. Role/model **skills** under
-`src/agenticcre/skills/` are loaded automatically by `AgenticCREAgent` at runtime via the skill registry —
-they are not invoked as slash commands (the legacy Claude-Code-plugin distribution was archived to
-`_archive/plugin-skills-2026-01/`).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for full Terminal UI documentation. Role/model skill documents
+under `src/agenticcre/skills/` are status-gated prompt content: `AgenticCREAgent` loads only skills marked
+`production`. Several role skills are currently scaffold-pending, so the active knowledge harness remains
+primarily the prompt constants in `sdk/prompts.py` and `sdk_agents.py`. They are not slash commands.
 
 ### Running tests
 
 ```bash
-make test-fast            # fast unit tests, everything mocked (<1s)
+make test-fast            # fast unit tests (<1 min on the reviewed HPC environment)
 make test                 # pre-commit sweep (excludes e2e + slow)
 make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
@@ -196,13 +197,12 @@ make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 
 | Organism  | Model | Cell Types | Status |
 |-----------|-------|------------|--------|
-| Zebrafish | Decima (DanioDecima) | 304 per timepoint | Full support (predict + optimize) |
-| Human     | mammalian server — gReLU Borzoi / ATAC-CATlas / MPRA-Gosai, plus HF Decima (prediction-only oracle, `gReLu-decima-hf` env) | CZ CELLxGENE Census discovery | Full support (predict + optimize) |
+| Zebrafish | Decima (DanioDecima) | Checkpoint task table, loaded at runtime | Supported (predict + greedy ISM) |
+| Human     | gReLU Borzoi / ATAC-CATlas / MPRA-Gosai; HF Decima is prediction-only | CZ CELLxGENE Census discovery | Model-dependent predict + optimize |
 | Mouse     | gReLU Borzoi (`model="borzoi"`) | CZ CELLxGENE Census discovery | Supported (predict + optimize) |
 
-> Note: Census-based cell-type discovery and Borzoi's 524 kb genomic-flank synthesis are not yet fully
-> automatic — the construct registry resolves the `AAVS1_human` / `Rosa26_mouse` safe-harbor anchors but
-> does not by itself synthesize the flanking sequence.
+> Note: Borzoi calls now build the 524 kb genomic context automatically through the construct registry.
+> Human HF Decima remains prediction-only; use a supported gReLU model for mammalian optimization.
 
 ## References
 
@@ -213,10 +213,8 @@ make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 
 ## Documentation
 
-- **[ONBOARDING.md](ONBOARDING.md)** — New-teammate onboarding guide
 - **[docs/](docs/README.md)** — Full documentation index
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — Developer guide (project structure, tools, CLI, testing)
-- **[CLAUDE.md](CLAUDE.md)** — Development context for AI assistants
 
 ## License
 

@@ -149,7 +149,7 @@ dry-run:  ## Smoke-test the agent with mock tools (no GPU, no SLURM; laptop-safe
 # Quality: tests / lint / build
 # ===========================================================================
 .PHONY: test-fast
-test-fast:  ## Fast unit tests, everything mocked (<1s feedback loop)
+test-fast:  ## Fast unit tests with test-specific mocks (<1 min on reviewed HPC)
 	$(CONDA_RUN) env TEST_MODE=fast pytest tests/unit -x -q
 
 .PHONY: test

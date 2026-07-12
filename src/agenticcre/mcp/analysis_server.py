@@ -912,7 +912,7 @@ async def pareto_rank_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def create_analysis_server():
-    """Create the analysis MCP server (13 base tools + fimo_scan + classify_tfs + score_motif_windows)."""
+    """Create the analysis MCP server with 17 registered tools."""
     return create_sdk_mcp_server(
         "analysis",
         version="1.0.0",

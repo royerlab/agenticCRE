@@ -679,8 +679,8 @@ async def peaks_from_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 def create_discovery_server():
     """Create the discovery MCP server.
 
-    Tools (14): 12 atlas/ATAC/DE/promoter + 1 Census (browse) + 1 peaks-parts-list.
-    Census validate_expression and de_genes will land in follow-up commits.
+    Tools (15): 13 atlas/ATAC/DE/promoter/sequence tools + Census browse +
+    peaks-parts-list discovery.
     """
     return create_sdk_mcp_server(
         "discovery",
