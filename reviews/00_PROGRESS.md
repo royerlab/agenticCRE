@@ -1,0 +1,75 @@
+# AgenticCRE Codebase Audit — Progress Log
+
+**Audit date:** 2026-07-11  
+**Review branch:** `review/codex-audit-20260711`  
+**Starting commit:** `7fa971c` (`analysis(notochord): temporal specificity check on DanioCell DanioDecima`)  
+**Starting branch:** `analysis/notochord-temporal-daniocell` (not the owner-reported `obj-functions` branch)
+
+## Guardrails and baseline
+
+- This audit preserves scientific and numerical behavior. Any uncertain change will remain a written recommendation.
+- The repository had owner work in progress before the review branch was created. The audit will not modify or stage it:
+  - modified: `scripts/slurm/slurm_tool_runner.sh`
+  - untracked: three `_archive/scripts-2026-06/e2e-tests/*.py` files
+  - untracked: `docs/architecture/agent-architecture-as-implemented-2026-06-24.md`
+  - untracked: `docs/reference/biologist_report_schema.html`
+- Data, weights, credentials, logs, results, and large artifacts are read-only for this review.
+
+## Phase 0 — Orientation and setup
+
+### 2026-07-11 — Started
+
+**Work completed**
+
+- Created the dedicated review branch from the current HEAD.
+- Captured the dirty-worktree baseline so owner files can be excluded from review commits.
+- Inventoried the top-level repository, source tree, tests, build metadata, CI, and recent git history.
+- Confirmed the codebase is primarily Python: 1,447 tracked files, 503 tracked Python files, about 56,021 source lines under `src/`, and about 23,647 test lines.
+- Confirmed the installable package uses the `src/agenticcre` layout and exposes the `agenticcre` console script.
+- Read the intended architecture in `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, and `docs/README.md` before beginning the implementation review.
+- Exercised the documented HPC setup. A bare shell has no `python` or `conda`; `make doctor` therefore reports the environment missing until `module load anaconda` / `scripts/activate_grelu.sh` is used.
+- Confirmed `scripts/activate_grelu.sh` activates Python 3.10.16 from the `gReLu` environment and shadows the package with this checkout's `src/`; `import agenticcre` and `python -m agenticcre.cli --help` then succeed.
+- Collected 1,417 tests. The fast unit suite result is **1 failed, 1,106 passed, 1 skipped** in 34.49 s. The only failure, `tests/unit/test_theme.py::TestMakeConsole::test_falsy_no_color_leaves_autodetect`, is environment-sensitive: this review shell sets `NO_COLOR`; the test passes when that variable is unset.
+- Observed numerical warnings in mocked FastSeqProp tests: `np.log` receives invalid values at `src/agenticcre/tools/zebrafish_decima_tools.py:2248-2249`. The behavior and fixture realism need scientific review; no numerical change was made.
+- Tried an isolated package build. It fails before build because the active documented environment lacks the declared build-system requirement `setuptools_scm[toml]>=3.4`.
+- Ran `pip check`; the shared environment is inconsistent because unrelated installed package `concord-sc` is missing two dependencies. This does not prove an AgenticCRE dependency defect, but it demonstrates that the shared environment is not a clean reproducibility artifact.
+
+**Early evidence / discrepancies to verify**
+
+- `CODEBASE.md`, named in the owner context, is absent from this checkout.
+- `README.md` links to a root `ONBOARDING.md`, but that file is absent.
+- `README.md` describes six MCP servers and 58 tools, while `CONTRIBUTING.md` still describes four servers and 41 tools; documentation is internally inconsistent.
+- The package contains multiple apparent generations of orchestration (`agent.py`/`sdk_agents.py`, `agents/`, `sdk/client.py`, `sdk/agent_definitions.py`, `_retired/`) and tool implementations (`tools/` and `sdk/tools/`). Their live/deprecated status requires reference and runtime tracing.
+- The claimed `LLMBackend` layer exists under `src/agenticcre/llm/`, including Claude, OpenAI, and Ollama backends; integration depth and leakage are not yet established.
+- Packaging dependencies are lower-bounded rather than locked; scientific runtime dependencies and optional GPU/model libraries need a reproducibility audit.
+- CI tests Python 3.10–3.12, but formatter metadata still lists Python 3.8/3.9 targets and suppresses a large unused-code backlog.
+- The documented claim that fast unit tests finish in less than one second is not true in the reviewed HPC environment (34.49 s), although the suite is still suitable for a quick feedback loop.
+- `agenticcre.__version__` is absent even though the CLI advertises `--version`; version behavior needs a focused check.
+
+**Open questions**
+
+- Is `7fa971c` the intended manuscript-review baseline, given that the requested `obj-functions` branch is not checked out?
+- Which generated scientific outputs are canonical manuscript artifacts, and what single command (if any) regenerates them?
+- Are the duplicated orchestration/tool surfaces compatibility layers, or partially abandoned migrations?
+
+**Next**
+
+- Reconstruct the runtime architecture and full request-to-result path.
+
+### 2026-07-11 — Phase 0 checkpoint
+
+Phase 0 is complete. The repository can be imported and its CLI enumerated using the project-specific activation helper. A clean package build and a fully green unit run are not currently reproducible from the bare documented shell without additional environment handling; the exact failures above are treated as baseline conditions rather than audit regressions.
+
+## Deliverables
+
+The final table of contents will be completed during Phase 7.
+
+- `00_PROGRESS.md` — this running log
+- `01_EXECUTIVE_SUMMARY.md` — pending
+- `02_ARCHITECTURE.md` — pending
+- `03_MODULE_MAP.md` — pending
+- `04_DEPRECATION_AUDIT.md` — pending
+- `05_CODE_QUALITY_TESTS_REPRO.md` — pending
+- `06_DOCS_SECURITY_DEPS.md` — pending
+- `07_RECOMMENDATIONS.md` — pending
+- `08_CHANGES_MADE.md` — pending
