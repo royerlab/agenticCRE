@@ -60,13 +60,31 @@
 
 Phase 0 is complete. The repository can be imported and its CLI enumerated using the project-specific activation helper. A clean package build and a fully green unit run are not currently reproducible from the bare documented shell without additional environment handling; the exact failures above are treated as baseline conditions rather than audit regressions.
 
+## Phase 1 — Architecture and data-flow reconstruction
+
+### 2026-07-11 — Phase 1 checkpoint
+
+Completed reviews/02_ARCHITECTURE.md with the reconstructed primary and legacy runtimes, the full clarify-to-result trace, MCP/SLURM/oracle boundaries, a Mermaid diagram, and a claim-by-claim model/data-agnostic assessment.
+
+**Key conclusions**
+
+- Human approval is a prompt convention rather than a code-enforced invariant; headless and plain modes can proceed without a human.
+- The interactive question bridge ignores the SDK's batched questions structure, and clarification/approval answers are not persisted as structured provenance.
+- The role-based workflow needs a session directory, but default CLI/API runs may not create one, preventing the promised MasterReport handoff.
+- The primary role-based runtime bypasses LLMBackend; provider neutrality exists only in the legacy AgenticCREClient path.
+- Oracle/optimizer portability is a closed dispatcher facade, with metric, seed, result, routing, and data-path abstractions leaking across layers.
+
+**Next**
+
+- Complete the module inventory and deprecation/dead-code audit, including CODA bending code and duplicated orchestration/tool generations.
+
 ## Deliverables
 
 The final table of contents will be completed during Phase 7.
 
 - `00_PROGRESS.md` — this running log
 - `01_EXECUTIVE_SUMMARY.md` — pending
-- `02_ARCHITECTURE.md` — pending
+- `02_ARCHITECTURE.md` — complete
 - `03_MODULE_MAP.md` — pending
 - `04_DEPRECATION_AUDIT.md` — pending
 - `05_CODE_QUALITY_TESTS_REPRO.md` — pending
