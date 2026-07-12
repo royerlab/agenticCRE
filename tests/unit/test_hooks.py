@@ -449,16 +449,42 @@ class TestFileLoggingHooks:
         rec = json.loads(bio[0])
         assert rec["reasoning"] == "PRE-EXISTING REASONING"
 
-    def test_start_session_sets_agenticcre_session_dir_env(self, log_dir):
+    def test_start_session_sets_agenticcre_session_dir_env(self, log_dir, monkeypatch):
         """PR #134 Option 1: the record_step MCP tool reads
         AGENTICCRE_SESSION_DIR — start_session must export it so the
         in-process MCP server resolves the right output path."""
         import os
-        # Clear any leftover value
-        os.environ.pop("AGENTICCRE_SESSION_DIR", None)
+        monkeypatch.delenv("AGENTICCRE_SESSION_DIR", raising=False)
         h = FileLoggingHooks(log_dir=log_dir, session_id="envprobe", goal="x")
         h.start_session("envprobe", "x", "claude-sonnet-4-5")
         assert os.environ.get("AGENTICCRE_SESSION_DIR") == str(h.session_dir)
+        h.end_session()
+        assert "AGENTICCRE_SESSION_DIR" not in os.environ
+
+    def test_end_session_restores_previous_session_dir_env(self, log_dir, monkeypatch):
+        import os
+        monkeypatch.setenv("AGENTICCRE_SESSION_DIR", "/previous/session")
+        h = FileLoggingHooks(log_dir=log_dir, session_id="envprobe", goal="x")
+
+        h.start_session("envprobe", "x", "claude-sonnet-4-5")
+        assert os.environ["AGENTICCRE_SESSION_DIR"] == str(h.session_dir)
+        h.end_session()
+
+        assert os.environ["AGENTICCRE_SESSION_DIR"] == "/previous/session"
+
+    def test_nested_sessions_restore_environment_stack(self, log_dir, monkeypatch):
+        import os
+        monkeypatch.delenv("AGENTICCRE_SESSION_DIR", raising=False)
+        outer = FileLoggingHooks(log_dir=log_dir, session_id="outer", goal="x")
+        inner = FileLoggingHooks(log_dir=log_dir, session_id="inner", goal="x")
+
+        outer.start_session("outer", "x")
+        outer_dir = str(outer.session_dir)
+        inner.start_session("inner", "x")
+        inner.end_session()
+        assert os.environ["AGENTICCRE_SESSION_DIR"] == outer_dir
+        outer.end_session()
+        assert "AGENTICCRE_SESSION_DIR" not in os.environ
 
     def test_long_reasoning_propagates_via_role_reasoning_jsonl(self, hooks):
         """The first dry-run revealed that 74% of record_step args
