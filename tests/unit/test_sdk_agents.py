@@ -238,6 +238,14 @@ class TestGetAllAgentsMammalianTools:
         assert "mcp__mammalian__mammalian_list_celltypes" in tools
         assert "mcp__mammalian__mammalian_optimize" not in tools
 
+    def test_comp_biologist_excludes_removed_motif_placeholders(self):
+        tools = set(get_all_agents("zebrafish")["comp-biologist-agent"].tools)
+
+        assert "mcp__analysis__motif_scan" not in tools
+        assert "mcp__analysis__motif_interpret" not in tools
+        assert "mcp__analysis__fimo_scan" in tools
+        assert "mcp__analysis__jaspar_scan" in tools
+
 
 class TestGetAllSpecialists:
     """Tests for get_all_specialists()."""

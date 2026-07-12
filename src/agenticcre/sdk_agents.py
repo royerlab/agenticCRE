@@ -802,7 +802,6 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
         "polygraph_score", "compare_naturalness",
-        "motif_scan", "motif_interpret",
         "compute_qc_score",   # M4 (2026-05-04)
         "fimo_scan",          # PR-E.2 (2026-05-07): HOCOMOCO v12 default
         "classify_tfs",       # PR-E.2 (2026-05-07): tf_roles.yaml + PubMed fallback
