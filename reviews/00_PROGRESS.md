@@ -96,6 +96,24 @@ Completed reviews/03_MODULE_MAP.md with a package-wide inventory of runtime, tra
 
 - Complete the evidence-based deprecation register and disposition recommendations.
 
+## Phase 3 — Deprecation and dead-code audit
+
+### 2026-07-11 — Phase 3 checkpoint
+
+Completed reviews/04_DEPRECATION_AUDIT.md with reference, registration, symlink, test, and git-history evidence for live stale surfaces, compatibility code, failed experiments, prototypes, and broken workflows.
+
+**Key conclusions**
+
+- The legacy Polygraph tool is still required by the active role prompt and silently creates unseeded synthetic references when its absent assets cannot be loaded; the newer real-reference implementation is not used by the role.
+- Active ATAC discovery can similarly return randomized simulated peaks when the real BED is absent.
+- CODA/Malinois integration and bending functions are deprecated or failed-transfer, but must remain as labeled benchmark-reproduction assets rather than being deleted as ordinary dead code.
+- Current role configuration names motif tools that do not exist, while placeholder implementations remain default-registered in the legacy registry.
+- Tracked design symlinks and the genome-wide launch path are broken but still documented and invoked; restoration versus retirement requires an owner decision.
+
+**Next**
+
+- Audit test confidence, code-quality risks, and end-to-end scientific reproducibility.
+
 ## Deliverables
 
 The final table of contents will be completed during Phase 7.
@@ -104,7 +122,7 @@ The final table of contents will be completed during Phase 7.
 - `01_EXECUTIVE_SUMMARY.md` — pending
 - `02_ARCHITECTURE.md` — complete
 - `03_MODULE_MAP.md` — complete
-- `04_DEPRECATION_AUDIT.md` — pending
+- `04_DEPRECATION_AUDIT.md` — complete
 - `05_CODE_QUALITY_TESTS_REPRO.md` — pending
 - `06_DOCS_SECURITY_DEPS.md` — pending
 - `07_RECOMMENDATIONS.md` — pending
