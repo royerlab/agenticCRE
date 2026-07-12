@@ -156,6 +156,11 @@ class StreamingUI:
 
         # Prompt for goal at startup if not provided (Claude-Code-like UX)
         if not prompt:
+            if not self.interactive:
+                self.console.print(
+                    "[agcre.warn]Batch mode requires a prompt; exiting.[/agcre.warn]"
+                )
+                return None
             self.console.print(
                 Panel(
                     Text(
@@ -191,7 +196,7 @@ class StreamingUI:
             verbose=False,
             max_turns=max_turns,
             log_dir=log_dir,
-            interactive=True,  # human can answer AskUserQuestion → substring+gate resolution
+            interactive=self.interactive,
         )
 
         options = agent._build_options(prompt)
@@ -248,7 +253,7 @@ class StreamingUI:
                                 break  # task complete
 
                         # Task done — REPL: ask for next message
-                        if not repl:
+                        if not repl or not self.interactive:
                             break
 
                         live.stop()
@@ -285,7 +290,7 @@ class StreamingUI:
         # Final result + log dir reminder
         from agenticcre.hooks import FileLoggingHooks
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=prompt)
         if log_dir and isinstance(agent._hooks, FileLoggingHooks):
             agent._hooks.end_session(result)
         self._print_final_result(result)
@@ -440,25 +445,95 @@ class StreamingUI:
                 return True
         return False
 
+    @staticmethod
+    def _question_items(tool_input: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Normalize canonical batched and legacy singular question payloads."""
+        questions = tool_input.get("questions")
+        if isinstance(questions, list):
+            items = [question for question in questions if isinstance(question, dict)]
+            if items:
+                return items
+
+        return [
+            {
+                "header": tool_input.get("header", ""),
+                "question": tool_input.get("question", "The agent has a question:"),
+                "options": tool_input.get("options", []),
+                "multiSelect": tool_input.get("multiSelect", False),
+            }
+        ]
+
     def _handle_question(self, msg: Any) -> str:
         """Handle an AskUserQuestion by prompting the user."""
-        from claude_agent_sdk import AssistantMessage, ToolUseBlock
+        from claude_agent_sdk import ToolUseBlock
+
+        if not self.interactive:
+            from agenticcre.agent import HEADLESS_ASKUSER_SENTINEL
+
+            return HEADLESS_ASKUSER_SENTINEL
 
         for block in msg.content:
             if isinstance(block, ToolUseBlock) and block.name == "AskUserQuestion":
-                question = block.input.get("question", "The agent has a question:")
+                tool_input = block.input if isinstance(block.input, dict) else {}
+                questions = self._question_items(tool_input)
+                question_text = Text()
+
+                for question_index, item in enumerate(questions, 1):
+                    header = str(item.get("header") or "").strip()
+                    question = str(item.get("question") or "The agent has a question:")
+                    if len(questions) > 1:
+                        question_text.append(f"{question_index}. ", style="bold")
+                    if header:
+                        question_text.append(f"{header}: ", style="bold")
+                    question_text.append(question + "\n")
+
+                    options = item.get("options") or []
+                    for option_index, option in enumerate(options, 1):
+                        if isinstance(option, dict):
+                            label = str(option.get("label") or option_index)
+                            description = str(option.get("description") or "")
+                        else:
+                            label = str(option)
+                            description = ""
+                        question_text.append(f"   {option_index}. {label}")
+                        if description:
+                            question_text.append(f" — {description}", style="dim")
+                        question_text.append("\n")
+                    if item.get("multiSelect"):
+                        question_text.append(
+                            "   Select one or more options.\n", style="dim"
+                        )
+                    if question_index < len(questions):
+                        question_text.append("\n")
+
                 self.console.print()
                 self.console.print(
                     Panel(
-                        Text(question, style="bold"),
+                        question_text,
                         title="[agcre.warn]Agent Question[/agcre.warn]",
                         border_style="agcre.warn",
                         padding=(1, 2),
                     )
                 )
-                answer = Prompt.ask("[agcre.warn]Your answer[/agcre.warn]", console=self.console)
+                answers = []
+                for question_index, item in enumerate(questions, 1):
+                    prompt_label = "Your answer"
+                    if len(questions) > 1:
+                        prompt_label += f" ({question_index}/{len(questions)})"
+                    answer = Prompt.ask(
+                        f"[agcre.warn]{prompt_label}[/agcre.warn]",
+                        console=self.console,
+                    )
+                    question = str(item.get("question") or f"Question {question_index}")
+                    answers.append((question, answer))
                 self.console.print()
-                return answer
+                if len(answers) == 1:
+                    return answers[0][1]
+                formatted = ["Answers to the agent's questions:"]
+                formatted.extend(
+                    f"- {question}: {answer}" for question, answer in answers
+                )
+                return "\n".join(formatted)
 
         return ""
 
