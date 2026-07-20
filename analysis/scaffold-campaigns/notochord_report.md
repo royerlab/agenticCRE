@@ -106,3 +106,42 @@ Each 'designed sequence' below is the 200 bp enhancer optimized by DanioDecima I
   ```
   TTGTTGTAGCATAGTTGGAATTCCTGCAAGTAAACAGAACAATCCTCCCACTATGGGATACGACTGACTGATGAATGTACCGCCCTTTGCTGCCTCTGAACTTTTGCGTTTCGCTTTAGACTTCGGCTGCTCTCGGGACTTGTCTCATGACTCCCACTTGGATAACAAGCCCACCTCATTCATTCAAGTTGTAACAATGC
   ```
+
+## Temporal robustness — cross-model check on DanioCell DanioDecima (2026-07-10)
+
+The 3 lead notochord enhancers (`ISM_random_seed_42`, `NOTO16_C02_noto_v2`, `NOTO16_C03_foxa2`)
+were optimized **at 16 hpf on the Zebrahub DanioDecima checkpoint**. To ask whether their
+cell-type specificity holds at later stages, we ran a forward pass through the **independent
+DanioCell-fine-tuned DanioDecima checkpoint** (152 cell types × 14 stage bins, 3–120 hpf; SLURM
+job 34784867), on the same reporter scaffold (enhancer + β-globin minP + mNeonGreen at pIGLET14a).
+One forward pass per sequence yields all 1,047 tracks, so the full temporal profile comes from
+3 forward passes. Target = `notochord` (`identity.super`); off-target load = % of other cell
+types exceeding 50% of target activity at each stage. Stage bins map: 16 hpf → `14-21`,
+24 hpf → `24-34`, 48 hpf → `48-58`.
+
+Figure: `figures/noto_temporal_specificity.png`. Full table: `sequences/noto_temporal_daniocell.csv`.
+
+| Stage | seed_42 log_gap / OT>50% | C02_noto_v2 | C03_foxa2 |
+|---|---|---|---|
+| 16 hpf (14-21) | 1.82 / 5.5% | 1.71 / 4.1% | 1.69 / 5.5% |
+| 24 hpf (24-34) | 2.00 / 6.7% | 1.94 / 4.4% | 1.97 / 7.8% |
+| 36-46 hpf | 2.20 / 7.4% | 1.91 / 7.4% | 2.20 / 7.4% |
+| 48 hpf (48-58) | 2.01 / 6.7% | 1.70 / 8.6% | 2.04 / 5.7% |
+| ≥60 hpf | 0.78–1.0 / 26–32% | 0.47–0.95 / 30–39% | 0.69–1.2 / 20–33% |
+
+**Finding — specificity holds and strengthens across 16→48 hpf, then collapses ≥60 hpf.**
+Across the intended imaging window (16–48 hpf) all 3 enhancers stay cleanly notochord-specific
+(only ~4–9% of cell types above 50% of target; log_gap 1.7–2.2, peaking ~36–46 hpf) **and**
+target activity rises with stage (e.g. `foxa2` T = 0.57 → 1.43 → 2.92). Because this is a
+cross-model evaluation — designed on Zebrahub, scored on DanioCell — the maintained specificity
+is a genuine robustness result, not a self-consistency artifact.
+
+**Caveat — early-to-mid embryonic tools only.** From ~60 hpf onward, off-target load jumps to
+25–39% and log_gap drops to ~0.5–1.0. The late off-targets are consistently the **pigment
+lineage (xanthoblasts / xanthophores / melanocytes) and retinal pigmented epithelium** (RPE
+reaches 2–4× target by 84–118 hpf) — late-differentiating neural-crest / eye derivatives.
+These enhancers are validated for **notochord imaging ≤48–58 hpf**; expect pigment/RPE
+bleed-through in larval stages.
+
+Regenerate: `noto_temporal.sbatch` → `noto_temporal_daniocell.py` (DanioCell checkpoint +
+scaffold placement); `plot_temporal.py` builds the figure.
