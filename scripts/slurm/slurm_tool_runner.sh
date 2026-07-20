@@ -146,6 +146,15 @@ fi
 # Set checkpoint directory
 export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:-$DEFAULT_CHECKPOINT_DIR}"
 
+# DanioDecima source path (for LightningModel class). Prepended to PYTHONPATH
+# so it precedes any pytorch-lightning that torch.load would pull in via
+# unpickling. Falls back to configs/paths.yaml decima_src if unset.
+DEFAULT_DECIMA_SRC="/hpc/projects/data.science/yangjoon.kim/step/daniodecima-main/src/decima"
+export DECIMA_SRC_DIR="${DECIMA_SRC_DIR:-$DEFAULT_DECIMA_SRC}"
+if [[ -d "$DECIMA_SRC_DIR" ]]; then
+    export PYTHONPATH="${DECIMA_SRC_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+fi
+
 # Verify checkpoint exists (for Decima tools)
 if [[ "$TOOL_NAME" == decima_* ]] && [[ ! -d "$DECIMA_CHECKPOINT_DIR" ]]; then
     echo "Warning: Decima checkpoint directory not found: $DECIMA_CHECKPOINT_DIR"
