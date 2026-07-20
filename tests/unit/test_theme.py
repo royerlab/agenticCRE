@@ -150,7 +150,8 @@ class TestMakeConsole:
         console = make_console(width=123)
         assert console.width == 123
 
-    def test_falsy_no_color_leaves_autodetect(self):
-        """no_color=None/False does not force no_color on the console."""
+    def test_falsy_no_color_leaves_autodetect(self, monkeypatch):
+        """no_color=None does not override Rich's environment autodetection."""
+        monkeypatch.delenv("NO_COLOR", raising=False)
         console = make_console(no_color=None, force_terminal=True)
         assert console.no_color is False

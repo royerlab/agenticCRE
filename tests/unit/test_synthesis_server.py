@@ -211,6 +211,54 @@ def test_report_subagent_writes_file(tmp_path):
     assert payload["qc_present"] is True
 
 
+def test_report_subagent_resolves_relative_output_inside_session(tmp_path):
+    session_dir = tmp_path / "session"
+    session_dir.mkdir()
+    _write_metadata(session_dir)
+
+    result = asyncio.run(report_subagent_mcp.handler({
+        "session_dir": str(session_dir),
+        "output_path": "reports/design.md",
+    }))
+    payload = json.loads(result["content"][0]["text"])
+
+    assert "error" not in payload
+    assert Path(payload["report_path"]) == (session_dir / "reports/design.md").resolve()
+    assert (session_dir / "reports/design.md").exists()
+
+
+def test_report_subagent_rejects_output_path_escape(tmp_path):
+    session_dir = tmp_path / "session"
+    session_dir.mkdir()
+    escaped = tmp_path / "escaped.md"
+
+    result = asyncio.run(report_subagent_mcp.handler({
+        "session_dir": str(session_dir),
+        "output_path": "../escaped.md",
+    }))
+    payload = json.loads(result["content"][0]["text"])
+
+    assert "error" in payload
+    assert not escaped.exists()
+
+
+def test_report_subagent_rejects_symlink_escape(tmp_path):
+    session_dir = tmp_path / "session"
+    outside_dir = tmp_path / "outside"
+    session_dir.mkdir()
+    outside_dir.mkdir()
+    (session_dir / "linked").symlink_to(outside_dir, target_is_directory=True)
+
+    result = asyncio.run(report_subagent_mcp.handler({
+        "session_dir": str(session_dir),
+        "output_path": "linked/design.md",
+    }))
+    payload = json.loads(result["content"][0]["text"])
+
+    assert "error" in payload
+    assert not (outside_dir / "design.md").exists()
+
+
 # ---------------------------------------------------------------------------
 # Verification subagent
 # ---------------------------------------------------------------------------
@@ -295,6 +343,21 @@ def test_verification_subagent_invalid_session_dir(tmp_path):
     assert "error" in payload
 
 
+def test_verification_subagent_rejects_output_path_escape(tmp_path):
+    session_dir = tmp_path / "session"
+    session_dir.mkdir()
+    escaped = tmp_path / "verification.md"
+
+    result = asyncio.run(verification_subagent_mcp.handler({
+        "session_dir": str(session_dir),
+        "output_path": str(escaped),
+    }))
+    payload = json.loads(result["content"][0]["text"])
+
+    assert "error" in payload
+    assert not escaped.exists()
+
+
 # ---------------------------------------------------------------------------
 # Server factory
 # ---------------------------------------------------------------------------
@@ -358,6 +421,21 @@ def test_record_step_no_session_dir_does_not_raise(monkeypatch):
     payload = json.loads(result["content"][0]["text"])
     assert payload["status"] == "recorded"
     assert payload["written_to"] is None
+
+
+def test_record_step_rejects_path_traversal_role(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTICCRE_SESSION_DIR", str(tmp_path))
+    escaped = tmp_path.parent / f"{tmp_path.name}_escaped_reasoning.jsonl"
+
+    result = asyncio.run(record_step_mcp.handler({
+        "role": f"../{tmp_path.name}_escaped",
+        "reasoning": "must not leave the session directory",
+        "intended_tool": "atlas_search",
+    }))
+    payload = json.loads(result["content"][0]["text"])
+
+    assert payload["status"] == "error"
+    assert not escaped.exists()
 
 
 def test_synthesis_server_in_get_stdio_mcp_configs():
