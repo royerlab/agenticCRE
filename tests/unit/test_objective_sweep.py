@@ -17,7 +17,6 @@ def test_target_only_scores_target_mean():
     assert score == pytest.approx(5.0)  # target_only ignores background
 
 
-
 def test_simple_objective_uses_target_minus_mean_background():
     d = _designer()
     preds = np.array([4.0, 2.0, 1.0, 3.0])
