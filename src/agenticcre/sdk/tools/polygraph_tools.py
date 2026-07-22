@@ -173,6 +173,8 @@ def polygraph_score(
     embedding_model: str = "kmer",
     k: int = 6,
     percentile_threshold: float = 90.0,
+    allow_synthetic: bool = False,
+    synthetic_seed: int = 42,
 ) -> Dict[str, Any]:
     """
     Score sequence "naturalness" by comparing to natural promoter embeddings.
@@ -190,6 +192,15 @@ def polygraph_score(
         embedding_model: Model for computing embeddings ("kmer", "dnabert")
         k: K-mer size if using kmer model
         percentile_threshold: Threshold for "synthetic" classification
+        allow_synthetic: If False (default), FAIL CLOSED when the reference
+                         embeddings are missing — return an error dict rather
+                         than fabricating a random reference. If True, opt in to
+                         a seeded synthetic (random-GC) reference; every score is
+                         then explicitly flagged ``simulated_reference: True`` so
+                         no downstream consumer can mistake it for a real score.
+        synthetic_seed: Seed for the local RNG used by the synthetic reference
+                        (only relevant when allow_synthetic=True). Makes the
+                        escape-hatch path reproducible.
 
     Returns:
         Dict with:
@@ -204,6 +215,18 @@ def polygraph_score(
             - n_natural: Number classified as "natural-like"
             - n_synthetic: Number classified as "synthetic-like"
             - distribution: Statistics of the score distribution
+            - reference_available: True if a real reference set was loaded;
+              False on the fail-closed path (see below).
+            - simulated_reference: True only when allow_synthetic=True and a
+              seeded synthetic reference was used; every per-sequence score is
+              then also flagged ``simulated_reference: True``.
+
+        FAIL-CLOSED: if the reference embeddings are missing and
+        allow_synthetic is False (the default), returns instead
+        ``{"error": <str>, "scores": [], "reference_available": False,
+        "simulated_reference": False, "reference_set": <str>}`` — no
+        fabricated naturalness. Callers must check ``reference_available``
+        (and ``simulated_reference``) before trusting ``naturalness``.
 
     Example:
         >>> result = polygraph_score(["ATCGATCG" * 50])
@@ -215,14 +238,29 @@ def polygraph_score(
             "scores": [],
         }
 
-    # Try to load reference embeddings
+    # Try to load reference embeddings — FAIL CLOSED by default.
+    simulated = False
     try:
         ref_embeddings, ref_names = load_reference_embeddings(reference_set)
     except FileNotFoundError:
-        # Generate synthetic reference if not available
+        if not allow_synthetic:
+            return {
+                "error": (
+                    f"{reference_set} reference embeddings not found; refusing to "
+                    "fabricate a synthetic reference. Generate with "
+                    "scripts/compute_reference_embeddings.py, or use quick_ood_score "
+                    "(real-reference, fail-closed)."
+                ),
+                "scores": [],
+                "reference_available": False,
+                "simulated_reference": False,
+                "reference_set": reference_set,
+            }
+        # Explicit opt-in: seeded synthetic reference, clearly flagged downstream.
         ref_embeddings, ref_names = _generate_synthetic_reference(
-            embedding_model, k
+            embedding_model, k, seed=synthetic_seed
         )
+        simulated = True
 
     # Compute embeddings for input sequences
     query_embeddings = []
@@ -266,14 +304,19 @@ def polygraph_score(
 
         all_naturalness.append(naturalness)
 
-        scores.append({
+        score_entry = {
             "sequence_id": i,
             "naturalness": float(naturalness),
             "synthetic_distance": float(mean_dist_topk),
             "nearest_natural": nearest_name,
             "nearest_distance": float(nearest_dist),
             "percentile": float(percentile),
-        })
+        }
+        if simulated:
+            # Flag every entry so no downstream consumer can mistake a
+            # synthetic-reference score for a real-reference one.
+            score_entry["simulated_reference"] = True
+        scores.append(score_entry)
 
     # Classify as natural vs synthetic
     threshold = np.percentile(all_naturalness, percentile_threshold) if all_naturalness else 0.5
@@ -289,6 +332,8 @@ def polygraph_score(
         "n_sequences": len(sequences),
         "reference_set": reference_set,
         "embedding_model": embedding_model,
+        "reference_available": not simulated,
+        "simulated_reference": simulated,
         "distribution": {
             "min": float(np.min(all_naturalness)) if all_naturalness else 0.0,
             "max": float(np.max(all_naturalness)) if all_naturalness else 0.0,
@@ -302,29 +347,34 @@ def _generate_synthetic_reference(
     k: int,
     n_samples: int = 100,
     seq_length: int = 500,
+    seed: int = 42,
 ) -> Tuple[np.ndarray, List[str]]:
     """
     Generate synthetic reference embeddings when real ones aren't available.
 
     Uses random sequences with varying GC content to simulate natural promoters.
-    This is a fallback - real embeddings should be used in production.
+    This is an explicit opt-in escape hatch (allow_synthetic=True) — real
+    embeddings should be used in production. A LOCAL seeded RNG makes the output
+    deterministic; it never touches (or is perturbed by) the global random state.
     """
     import random
+
+    rng = random.Random(seed)
 
     embeddings = []
     names = []
 
     for i in range(n_samples):
         # Vary GC content (natural promoters typically 40-60% GC)
-        gc_content = random.uniform(0.35, 0.65)
+        gc_content = rng.uniform(0.35, 0.65)
 
         # Generate sequence with target GC
         sequence = []
         for _ in range(seq_length):
-            if random.random() < gc_content:
-                sequence.append(random.choice(['G', 'C']))
+            if rng.random() < gc_content:
+                sequence.append(rng.choice(['G', 'C']))
             else:
-                sequence.append(random.choice(['A', 'T']))
+                sequence.append(rng.choice(['A', 'T']))
 
         seq = ''.join(sequence)
         emb = compute_sequence_embedding(seq, model=embedding_model, k=k)
@@ -422,8 +472,12 @@ POLYGRAPH_TOOL_SCHEMAS = [
             "Score the 'naturalness' of designed DNA sequences by comparing them "
             "to embeddings of natural promoter/enhancer sequences. Returns a 0-1 "
             "naturalness score where higher values indicate the sequence is more "
-            "similar to natural regulatory elements. Useful for quality control of "
-            "designed sequences."
+            "similar to natural regulatory elements. FAILS CLOSED: if the "
+            "precomputed embedding asset for the reference_set is missing, it "
+            "returns an error (reference_available=False) rather than a score. "
+            "Prefer quick_ood_score for the primary naturalness/OOD check "
+            "(real reference set, also fail-closed); use this tool only for "
+            "explicit comparison."
         ),
         "input_schema": {
             "type": "object",

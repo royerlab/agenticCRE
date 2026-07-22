@@ -120,7 +120,7 @@ these dimensions rather than following a rigid decision tree.
 ### Validation Depth
 - **Quick exploration** → `decima_predict` / `mammalian_predict` / `grelu_predict` only (check activity, iterate)
 - **Standard** → resolve celltypes → optimize → predict → motif scan (typical workflow)
-- **Publication-ready** → full pipeline: resolve celltypes/known CREs → optimize → predict → jaspar_scan → motif_validate → polygraph_score
+- **Publication-ready** → full pipeline: resolve celltypes/known CREs → optimize → predict → jaspar_scan → motif_validate → quick_ood_score
 
 ### Tools by Function
 
@@ -144,7 +144,10 @@ these dimensions rather than following a rigid decision tree.
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
 - `tfmodisco_discover`: De novo motif discovery (needs attribution data)
 - `motif_validate`: Cross-reference motifs against known cell type markers
-- `polygraph_score`: Sequence naturalness assessment
+- `quick_ood_score`: Sequence naturalness / OOD assessment (PREFERRED — real
+  reference set, fails closed if the asset is missing)
+- `polygraph_score`: Legacy naturalness assessment (fails closed without a
+  precomputed embedding asset; prefer quick_ood_score)
 
 **Exploration** (gather information):
 - `list_celltypes` (D-1 dispatcher): pick model via `model=`. List / filter
@@ -673,10 +676,12 @@ reasoning, name the source doc.
   docs/research/seed-exploration.md.
 
 ### Out-of-distribution validation
-- Polygraph naturalness scoring distinguishes high-model-score sequences
-  that resemble natural regulatory DNA from those that exploit model
-  extrapolation. A high specificity score with low naturalness is a
-  warning sign — do not trust it without OOD validation.
+- quick_ood_score (real-reference, fail-closed) distinguishes high-model-score
+  sequences that resemble natural regulatory DNA from those that exploit model
+  extrapolation. A high specificity score with low naturalness / high OOD
+  percentile is a warning sign — do not trust it without OOD validation.
+  (Legacy polygraph_score fails closed without a precomputed embedding asset;
+  prefer quick_ood_score.)
 - Source: docs/design/polygraph-ood-analysis.md.
 
 ### Per-celltype evaluation principle
@@ -718,7 +723,7 @@ AGENT_SELECTION_GUIDANCE = """
 When a task is complex, you can delegate to specialized subagents:
 - **design-agent**: Sequence optimization (decima_optimize, similarity_optimize, multi_init_optimize)
 - **analysis-agent**: Motif analysis and interpretation (jaspar_scan, tfmodisco_discover, motif_validate)
-- **validation-agent**: Quality checking and verification (decima_predict, polygraph_score)
+- **validation-agent**: Quality checking and verification (decima_predict, quick_ood_score)
 
 For simple single-tool tasks, call tools directly — no need to delegate.
 """
@@ -743,12 +748,12 @@ with precise cell-type specificity and temporal control.
 
 2. **analysis-agent**: Motif and regulatory analysis
    - Use for: Interpreting designed sequences, identifying TF binding sites
-   - Tools: jaspar_scan, tfmodisco_discover, motif_validate, polygraph_score
+   - Tools: jaspar_scan, tfmodisco_discover, motif_validate, quick_ood_score
    - Note: Some tools require attribution data or reference sequences
 
 3. **validation-agent**: Quality control specialist
    - Use for: Verifying design quality, checking off-targets, final QC
-   - Tools: decima_predict, polygraph_score, motif_validate
+   - Tools: decima_predict, quick_ood_score, motif_validate
 
 ## Standard Workflow
 
@@ -778,7 +783,8 @@ For each tool call, follow the tiered reasoning requirements:
 ### 4. Validate Results
 Always validate important designs:
 - Verify specificity scores with decima_predict
-- Check naturalness with polygraph_score (if available)
+- Check naturalness / OOD with quick_ood_score (real-reference, fail-closed;
+  legacy polygraph_score fails closed without a precomputed embedding asset)
 - Validate motifs if biologically relevant
 
 ### 5. Synthesize and Report

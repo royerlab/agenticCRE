@@ -376,28 +376,31 @@ class TestPolygraphScoreTool:
         assert 'reference_set' in input_schema['properties']
 
     def test_polygraph_score_basic(self, sample_sequence):
-        """Test basic polygraph scoring."""
+        """Fail-closed: a reference_set with no .pkl asset must NOT fabricate.
+
+        The zebrafish_promoters embedding .pkl is not committed, so the scorer
+        must refuse rather than silently synthesizing a random reference.
+        """
         result = polygraph_tools.polygraph_score(
             sequences=[sample_sequence],
             reference_set='zebrafish_promoters'
         )
 
-        assert 'scores' in result
-        assert isinstance(result['scores'], list)
-        assert len(result['scores']) == 1
+        assert result.get('reference_available') is False
+        assert result.get('simulated_reference') is False
+        assert result['scores'] == []
+        assert result.get('error')  # non-empty explanation
 
     def test_polygraph_score_output_fields(self, sample_sequence):
-        """Test polygraph score output has expected fields."""
+        """Fail-closed with the default reference_set (no fabricated naturalness)."""
         result = polygraph_tools.polygraph_score(
             sequences=[sample_sequence]
         )
 
-        score = result['scores'][0]
-        assert 'sequence_id' in score
-        assert 'naturalness' in score
-
-        # Naturalness should be in [0, 1]
-        assert 0 <= score['naturalness'] <= 1
+        # No fabricated naturalness should ever be returned.
+        assert result['scores'] == []
+        assert result.get('reference_available') is False
+        assert result.get('error')
 
     def test_kmer_embedding_function(self):
         """Test that k-mer embedding function exists and works."""
