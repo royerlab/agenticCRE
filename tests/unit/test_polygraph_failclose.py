@@ -102,3 +102,18 @@ def test_comp_biologist_step4_uses_quick_ood_score():
     assert step4_idx != -1, "Step 4 naturalness header not found"
     step4_region = COMP_BIOLOGIST_AGENT_PROMPT[step4_idx:step4_idx + 800]
     assert "quick_ood_score" in step4_region
+
+
+def test_step4_runs_both_ood_tools():
+    """Step 4 must be re-promoted to run BOTH real-reference OOD checks
+
+    (PR #228 demoted polygraph_score to opt-in-only while it was broken;
+    it now scores against the real zebrafish CRE catalog, so Step 4
+    should run it alongside quick_ood_score, not treat it as legacy).
+    """
+    from agenticcre.sdk_agents import COMP_BIOLOGIST_AGENT_PROMPT as P
+
+    i = P.find("Naturalness (OOD detection)")
+    assert i != -1
+    region = P[i:i + 900]
+    assert "quick_ood_score" in region and "polygraph_score" in region

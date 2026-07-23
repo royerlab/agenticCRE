@@ -653,18 +653,22 @@ work through:
   tolerance was strict / balanced / permissive.
 
 ### Step 4 — Naturalness (OOD detection)
-- Call ``quick_ood_score`` on the sequence — this is the PRIMARY
-  naturalness / out-of-distribution check. It scores against a REAL
-  reference set (fail-closed: it raises if the reference asset is
-  missing rather than silently fabricating one). A high specificity
-  score with low naturalness (high OOD percentile) is a warning sign —
-  the model may be extrapolating into adversarial territory rather than
-  reasoning about real regulatory sequences (polygraph-ood-analysis.md).
-- The legacy ``polygraph_score`` tool is retained ONLY for explicit,
-  opt-in comparison and must NOT be your primary OOD check: without a
-  precomputed embedding asset it fails closed (returns an error), and
-  its synthetic-reference escape hatch is a random-noise baseline, not a
-  real naturalness signal.
+Run BOTH real-reference, fail-closed OOD checks on the sequence and
+report both — they test different things:
+- ``quick_ood_score`` — the oracle in-distribution / extrapolation guard
+  (default ref ``decima_fullwindow``: DanioDecima's own training
+  windows). A high specificity score with low naturalness (high OOD
+  percentile) is a warning sign — the model may be extrapolating into
+  adversarial territory rather than reasoning about real regulatory
+  sequences (polygraph-ood-analysis.md).
+- ``polygraph_score`` — the biological naturalness check against a real
+  CRE catalog (default ref ``zebrafish_cre_catalog``: ~5000 natural
+  zebrafish promoter + distal-enhancer windows). Neither tool is
+  legacy or opt-in-only; both fail closed (raise rather than silently
+  fabricate a reference) if their reference asset is missing.
+A design can be in-distribution for the oracle yet diverge from natural
+CRE grammar, or vice versa — that divergence is itself diagnostic, so
+report both scores in the interpretation report rather than only one.
 
 ### Step 5 — Compose report
 
@@ -809,8 +813,9 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
-        "quick_ood_score",    # fail-closed real-reference OOD (primary, Step 4)
-        "polygraph_score", "compare_naturalness",
+        "quick_ood_score",    # fail-closed real-reference OOD: oracle in-distribution (Step 4)
+        "polygraph_score",    # fail-closed real-reference OOD: biological naturalness (Step 4)
+        "compare_naturalness",
         "compute_qc_score",   # M4 (2026-05-04)
         "fimo_scan",          # PR-E.2 (2026-05-07): HOCOMOCO v12 default
         "classify_tfs",       # PR-E.2 (2026-05-07): tf_roles.yaml + PubMed fallback
@@ -984,10 +989,11 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 - validate_motifs: Cross-reference motifs with cell-type markers
 - get_known_markers: Known marker TFs for a cell type
 - compare_to_literature: Compare TF list to published markers
-- quick_ood_score: Sequence naturalness / OOD assessment (PREFERRED — real
-  reference set, fails closed if the asset is missing)
-- polygraph_score: Legacy naturalness assessment (fails closed without a
-  precomputed embedding asset; use quick_ood_score instead for the primary check)
+- quick_ood_score: Oracle in-distribution / extrapolation guard (real
+  reference set, ref decima_fullwindow; fails closed if the asset is missing)
+- polygraph_score: Biological naturalness vs a real CRE catalog (ref
+  zebrafish_cre_catalog; fails closed if the asset is missing). Run
+  alongside quick_ood_score — both are legitimate OOD checks
 - compare_naturalness: Compare naturalness of designed vs natural sequences
 - motif_scan: [Placeholder] Motif scanning
 - motif_interpret: [Placeholder] Motif interpretation
@@ -997,8 +1003,8 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 ## Workflow
 1. Scan for known motifs with jaspar_scan
 2. Validate biological relevance with validate_motifs
-3. Optionally check naturalness with quick_ood_score (preferred; legacy
-   polygraph_score only for explicit comparison)
+3. Check naturalness/OOD with both quick_ood_score (oracle in-distribution)
+   and polygraph_score (biological naturalness vs the CRE catalog)
 4. Generate biological interpretation connecting motifs to known regulators
 
 ## Output
@@ -1013,8 +1019,8 @@ ANALYSIS_SPECIALIST_TOOLS = (
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
-        "quick_ood_score",  # fail-closed real-reference OOD (primary)
-        "polygraph_score", "compare_naturalness",
+        "quick_ood_score",  # fail-closed real-reference OOD: oracle in-distribution
+        "polygraph_score", "compare_naturalness",  # fail-closed real-reference OOD: biological naturalness
         "motif_scan", "motif_interpret",
     ])
     + _mcp_tools("prediction", [
@@ -1062,9 +1068,11 @@ and flagging concerns. Be conservative — better to over-warn than to miss issu
 - decima_predict / decima_filter_tasks: re-predict activity, verify scores
 - coda_predict: verify human cell activity predictions
 - jaspar_scan / validate_motifs: motif analysis
-- quick_ood_score: OOD validation (PREFERRED — real reference, fails closed)
-- polygraph_score / compare_naturalness: legacy OOD validation (polygraph_score
-  fails closed without a precomputed embedding asset; prefer quick_ood_score)
+- quick_ood_score: oracle in-distribution / extrapolation guard (real
+  reference, ref decima_fullwindow, fails closed)
+- polygraph_score / compare_naturalness: biological naturalness vs a real
+  CRE catalog (ref zebrafish_cre_catalog, fails closed). Run alongside
+  quick_ood_score — both are legitimate OOD checks
 - **compute_qc_score (M4)**: composite QC report — the canonical wet-lab
   readiness verdict. Combines expression, log-gap specificity, off-target
   safety, naturalness, motif preservation, and sequence complexity into a
@@ -1094,8 +1102,8 @@ VALIDATION_SPECIALIST_TOOLS = (
     ])
     + _mcp_tools("analysis", [
         "jaspar_scan", "validate_motifs",
-        "quick_ood_score",  # fail-closed real-reference OOD (primary)
-        "polygraph_score", "compare_naturalness",
+        "quick_ood_score",  # fail-closed real-reference OOD: oracle in-distribution
+        "polygraph_score", "compare_naturalness",  # fail-closed real-reference OOD: biological naturalness
         "compute_qc_score",  # M4 (2026-05-04)
     ])
 )

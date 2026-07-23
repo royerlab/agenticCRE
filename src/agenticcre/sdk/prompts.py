@@ -145,10 +145,12 @@ these dimensions rather than following a rigid decision tree.
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
 - `tfmodisco_discover`: De novo motif discovery (needs attribution data)
 - `motif_validate`: Cross-reference motifs against known cell type markers
-- `quick_ood_score`: Sequence naturalness / OOD assessment (PREFERRED — real
-  reference set, fails closed if the asset is missing)
-- `polygraph_score`: Legacy naturalness assessment (fails closed without a
-  precomputed embedding asset; prefer quick_ood_score)
+- `quick_ood_score`: Oracle in-distribution / extrapolation guard (real
+  reference set, ref `decima_fullwindow`; fails closed if the asset is missing)
+- `polygraph_score`: Biological naturalness vs a real CRE catalog (ref
+  `zebrafish_cre_catalog`; fails closed if the asset is missing). Run
+  alongside `quick_ood_score` — both are legitimate OOD checks that test
+  different things
 
 **Exploration** (gather information):
 - `list_celltypes` (D-1 dispatcher): pick model via `model=`. List / filter
@@ -677,12 +679,12 @@ reasoning, name the source doc.
   docs/research/seed-exploration.md.
 
 ### Out-of-distribution validation
-- quick_ood_score (real-reference, fail-closed) distinguishes high-model-score
-  sequences that resemble natural regulatory DNA from those that exploit model
-  extrapolation. A high specificity score with low naturalness / high OOD
-  percentile is a warning sign — do not trust it without OOD validation.
-  (Legacy polygraph_score fails closed without a precomputed embedding asset;
-  prefer quick_ood_score.)
+- Run BOTH real-reference, fail-closed OOD checks — they test different
+  things: quick_ood_score (oracle in-distribution / extrapolation guard,
+  ref decima_fullwindow) and polygraph_score (biological naturalness vs a
+  real CRE catalog, ref zebrafish_cre_catalog). A high specificity score
+  with low naturalness / high OOD percentile on either is a warning sign —
+  do not trust it without OOD validation.
 - Source: docs/design/polygraph-ood-analysis.md.
 
 ### Per-celltype evaluation principle
@@ -784,8 +786,9 @@ For each tool call, follow the tiered reasoning requirements:
 ### 4. Validate Results
 Always validate important designs:
 - Verify specificity scores with decima_predict
-- Check naturalness / OOD with quick_ood_score (real-reference, fail-closed;
-  legacy polygraph_score fails closed without a precomputed embedding asset)
+- Check naturalness / OOD with BOTH quick_ood_score (oracle in-distribution)
+  and polygraph_score (biological naturalness vs a real CRE catalog) —
+  both are real-reference, fail-closed checks that test different things
 - Validate motifs if biologically relevant
 
 ### 5. Synthesize and Report
