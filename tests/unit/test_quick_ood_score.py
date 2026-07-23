@@ -20,6 +20,14 @@ def test_quick_ood_default_is_decima_fullwindow():
     assert sig.parameters["reference_set"].default == "decima_fullwindow"
 
 
+def test_batch_ood_default_is_decima_fullwindow():
+    # batch_ood_analysis is quick_ood_score's batch sibling; its default must
+    # track the same oracle-in-distribution reference (guards analysis.py:25).
+    from agenticcre.polygraph import analysis
+    sig = inspect.signature(analysis.batch_ood_analysis)
+    assert sig.parameters["reference_set"].default == "decima_fullwindow"
+
+
 def test_identical_to_reference_is_in_distribution():
     from agenticcre.polygraph.reference import load_reference_sequences
     ref_seq = load_reference_sequences(REF, max_sequences=50)["Sequence"].iloc[0]
