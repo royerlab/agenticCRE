@@ -404,10 +404,16 @@ def run_tool(
     max_diff = float(np.max(np.abs(probe_real - probe_fast)))
     print(f"  fidelity check (n=3 probe): real={probe_real.tolist()} "
           f"fast={probe_fast.tolist()} max_abs_diff={max_diff:.4f}")
-    if max_diff > 0.5:
-        print(f"  *** WARNING: fast-path/wrapper mismatch > 0.5 percentile points "
-              f"for {tool_label} -- treat downstream AUROC numbers as a FINDING TO "
-              f"INVESTIGATE, not ground truth. ***")
+    # HARD gate: the parallel fast path must reproduce the real wrapper's
+    # ood_percentile. If a future scoring.py change (e.g. fixing the per-call
+    # null recompute) makes them diverge, abort rather than emit AUROC numbers
+    # that no longer reflect production behavior.
+    assert max_diff <= 0.5, (
+        f"fast-path/wrapper mismatch {max_diff:.4f} > 0.5 percentile points for "
+        f"{tool_label}: the fast path no longer matches production scoring — "
+        f"AUROC numbers would be invalid. Re-align fast_ood_percentiles with "
+        f"agenticcre.polygraph.scoring before trusting results."
+    )
 
     # Score the full workload (positives + all negative types + ISM query)
     # with ONE parallel pass per group, reusing ref_kmers/ref_self_dists.
