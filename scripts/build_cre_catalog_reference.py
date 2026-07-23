@@ -19,16 +19,47 @@ import pyfaidx
 
 CLASS_MAP = {"promoter": "promoter", "intergenic": "distal_enhancer"}  # intronic/exonic excluded
 VALID = set("ACGT")
+# Pre-sample multiplier applied per-class before the (slow, per-peak) sequence
+# extraction loop below, only when the filtered peak set is much larger than
+# what the eventual n_target downsampling will keep. Equivalent to extracting
+# everything and downsampling after (same random reference distribution) but
+# avoids spending extraction time on peaks that would be discarded anyway.
+# Real Zebrahub-Multiome all_peaks_annotated.csv has ~265k promoter+intergenic
+# peaks for a default n_target=5000 — extracting all of them takes ~15+ min;
+# pre-sampling to ~5x the eventual per-class quota keeps ample margin for the
+# boundary/invalid-base filters in the loop while running in ~1-2 min.
+PRE_SAMPLE_MULT = 5
 
 
 def build_catalog(peaks_csv, genome_fa, out_tsv, out_meta,
                    n_target=5000, window=200, seed=42, heldout_frac=0.1, min_promoter_frac=0.2):
     rng = np.random.RandomState(seed)
     peaks = pd.read_csv(peaks_csv)
+    if "peak_id" not in peaks.columns:
+        # Real Zebrahub-Multiome all_peaks_annotated.csv has no explicit
+        # `peak_id` column; the peak id lives in the unnamed index column
+        # (pandas reads it as "Unnamed: 0") in "chrom-start-end" format that
+        # matches this row's own chrom/start/end. Promote it rather than
+        # inventing a new id scheme.
+        peaks = peaks.rename(columns={peaks.columns[0]: "peak_id"})
     peaks = peaks[peaks["peak_type"].isin(CLASS_MAP)].copy()
     peaks["class"] = peaks["peak_type"].map(CLASS_MAP)
     peaks["chrom"] = peaks["chrom"].astype(str)
     peaks = peaks[peaks["chrom"].isin([str(c) for c in range(1, 26)])]
+
+    if n_target:
+        n_prom_target = max(int(min_promoter_frac * n_target), 0)
+        n_dist_target = max(n_target - n_prom_target, 0)
+        cap_prom = PRE_SAMPLE_MULT * max(n_prom_target, 1)
+        cap_dist = PRE_SAMPLE_MULT * max(n_dist_target, 1)
+        prom_mask = peaks["class"] == "promoter"
+        dist_mask = peaks["class"] == "distal_enhancer"
+        parts = []
+        parts.append(peaks[prom_mask].sample(n=cap_prom, random_state=seed)
+                      if prom_mask.sum() > cap_prom else peaks[prom_mask])
+        parts.append(peaks[dist_mask].sample(n=cap_dist, random_state=seed)
+                      if dist_mask.sum() > cap_dist else peaks[dist_mask])
+        peaks = pd.concat(parts).sort_index()
 
     genome = pyfaidx.Fasta(genome_fa)
     rows = []
