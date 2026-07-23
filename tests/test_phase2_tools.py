@@ -375,12 +375,35 @@ class TestPolygraphScoreTool:
         assert 'sequences' in input_schema['properties']
         assert 'reference_set' in input_schema['properties']
 
-    def test_polygraph_score_basic(self, sample_sequence):
-        """Fail-closed: a reference_set with no .pkl asset must NOT fabricate.
+    def test_polygraph_score_real_catalog(self, sample_sequence):
+        """polygraph_score routes to the engine against the real CRE catalog."""
+        result = polygraph_tools.polygraph_score(
+            sequences=[sample_sequence], reference_set="zebrafish_cre_catalog")
+        assert result["reference_available"] is True
+        assert result["simulated_reference"] is False
+        assert len(result["scores"]) == 1
+        nat = result["scores"][0]["naturalness"]
+        assert 0.0 <= nat <= 1.0
+        assert "mean_naturalness" in result
 
-        The zebrafish_promoters embedding .pkl is not committed, so the scorer
-        must refuse rather than silently synthesizing a random reference.
-        """
+    def test_polygraph_score_output_fields(self, sample_sequence):
+        """Successful path (default reference_set) returns the legacy contract fields."""
+        result = polygraph_tools.polygraph_score(
+            sequences=[sample_sequence]
+        )
+
+        assert result['reference_available'] is True
+        assert result['simulated_reference'] is False
+        assert len(result['scores']) == 1
+        score = result['scores'][0]
+        assert 'sequence_id' in score
+        assert 'naturalness' in score
+        assert 'synthetic_distance' in score
+        assert 'nearest_distance' in score
+        assert 'mean_naturalness' in result
+
+    def test_polygraph_score_unknown_reference_fails_closed(self, sample_sequence):
+        """An unknown/unavailable reference_set must fail closed, not fabricate."""
         result = polygraph_tools.polygraph_score(
             sequences=[sample_sequence],
             reference_set='zebrafish_promoters'
@@ -390,17 +413,6 @@ class TestPolygraphScoreTool:
         assert result.get('simulated_reference') is False
         assert result['scores'] == []
         assert result.get('error')  # non-empty explanation
-
-    def test_polygraph_score_output_fields(self, sample_sequence):
-        """Fail-closed with the default reference_set (no fabricated naturalness)."""
-        result = polygraph_tools.polygraph_score(
-            sequences=[sample_sequence]
-        )
-
-        # No fabricated naturalness should ever be returned.
-        assert result['scores'] == []
-        assert result.get('reference_available') is False
-        assert result.get('error')
 
     def test_kmer_embedding_function(self):
         """Test that k-mer embedding function exists and works."""

@@ -3,24 +3,24 @@
 polygraph_score historically caught FileNotFoundError from
 load_reference_embeddings and silently substituted a random-GC synthetic
 reference, reporting the result as a real "naturalness" score. Because the
-promised .pkl embedding assets are not committed, that fabrication path fired
-on 100% of real calls.
+promised .pkl embedding assets were never committed, that fabrication path
+fired on 100% of real calls.
+
+polygraph_score is now a thin adapter over
+agenticcre.polygraph.scoring.quick_ood_score, scored against a real reference
+CRE catalog (default: zebrafish_cre_catalog). The synthetic (random-GC)
+fallback has been removed entirely — there is no more escape hatch.
 
 These tests lock in the fixed behavior:
-  * missing reference -> explicit error, empty scores, reference_available=False
-    (no fabricated naturalness) when allow_synthetic is False (the default);
-  * the allow_synthetic escape hatch is (a) explicitly flagged on the top-level
-    result AND on every per-sequence score entry, and (b) reproducible under a
-    fixed synthetic_seed;
-  * the comp-biologist agent now exposes and mandates quick_ood_score (the
-    real-reference, fail-closed OOD check) rather than polygraph_score.
+  * an unknown/missing reference_set -> explicit error, empty scores,
+    reference_available=False (no fabricated naturalness), regardless of the
+    (now no-op) allow_synthetic flag;
+  * the comp-biologist agent still exposes and mandates quick_ood_score (the
+    real-reference, fail-closed OOD check) alongside polygraph_score.
 
 Only stdlib + pytest + numpy are required; the kmer embedding path needs no GPU
 and no external model.
 """
-
-import numpy as np
-import pytest
 
 from agenticcre.sdk.tools import polygraph_tools
 
@@ -28,12 +28,11 @@ from agenticcre.sdk.tools import polygraph_tools
 SAMPLE_SEQUENCE = "ATCGATCGATCGGGCCTTAA" * 25  # 500 bp, deterministic
 
 
-def test_missing_reference_fails_closed(tmp_path):
-    """A reference_set that resolves to a nonexistent path must fail closed."""
-    missing = str(tmp_path / "definitely_not_here_embeddings.pkl")
+def test_missing_reference_fails_closed():
+    """An unknown reference_set key (no matching real catalog) must fail closed."""
     result = polygraph_tools.polygraph_score(
         sequences=[SAMPLE_SEQUENCE],
-        reference_set=missing,
+        reference_set="definitely_not_a_real_reference_set",
     )
 
     assert result["scores"] == []
@@ -44,52 +43,43 @@ def test_missing_reference_fails_closed(tmp_path):
     assert "mean_naturalness" not in result
 
 
-def test_allow_synthetic_is_flagged_and_seeded(tmp_path):
-    """The opt-in synthetic path must be clearly flagged and reproducible."""
-    missing = str(tmp_path / "still_not_here_embeddings.pkl")
-
-    r1 = polygraph_tools.polygraph_score(
+def test_missing_reference_path_fails_closed(tmp_path):
+    """A reference_set that resolves to a nonexistent path must also fail closed."""
+    missing = str(tmp_path / "definitely_not_here_reference.tsv")
+    result = polygraph_tools.polygraph_score(
         sequences=[SAMPLE_SEQUENCE],
         reference_set=missing,
+    )
+
+    assert result["scores"] == []
+    assert result["reference_available"] is False
+    assert result["simulated_reference"] is False
+    assert result.get("error"), "expected a non-empty error message"
+    assert "mean_naturalness" not in result
+
+
+def test_allow_synthetic_is_a_no_op_and_never_fabricates():
+    """The removed synthetic path must not resurrect via allow_synthetic=True.
+
+    allow_synthetic/synthetic_seed are retained only for call-signature
+    stability; passing allow_synthetic=True on a missing reference must still
+    fail closed exactly like the default.
+    """
+    result = polygraph_tools.polygraph_score(
+        sequences=[SAMPLE_SEQUENCE],
+        reference_set="definitely_not_a_real_reference_set",
         allow_synthetic=True,
         synthetic_seed=7,
     )
 
-    # Top-level flag.
-    assert r1["simulated_reference"] is True
-    assert r1["reference_available"] is False
-    assert len(r1["scores"]) == 1
-    # Every per-sequence entry is flagged so it cannot be mistaken for a real score.
-    for entry in r1["scores"]:
-        assert entry.get("simulated_reference") is True
+    assert result["scores"] == []
+    assert result["reference_available"] is False
+    assert result["simulated_reference"] is False
+    assert result.get("error")
+    assert "mean_naturalness" not in result
 
-    # Same seed -> identical result (deterministic; global RNG untouched).
-    r2 = polygraph_tools.polygraph_score(
-        sequences=[SAMPLE_SEQUENCE],
-        reference_set=missing,
-        allow_synthetic=True,
-        synthetic_seed=7,
-    )
-    assert r1["mean_naturalness"] == pytest.approx(r2["mean_naturalness"])
-
-    # A different seed MAY differ (not required to, but the seed must be wired
-    # through to a local RNG). We assert only that it still runs + is flagged.
-    r3 = polygraph_tools.polygraph_score(
-        sequences=[SAMPLE_SEQUENCE],
-        reference_set=missing,
-        allow_synthetic=True,
-        synthetic_seed=123456,
-    )
-    assert r3["simulated_reference"] is True
-    assert isinstance(r3["mean_naturalness"], float)
-
-
-def test_generate_synthetic_reference_seed_is_local():
-    """_generate_synthetic_reference must use a local seeded RNG (reproducible)."""
-    e1, n1 = polygraph_tools._generate_synthetic_reference("kmer", 6, seed=99)
-    e2, n2 = polygraph_tools._generate_synthetic_reference("kmer", 6, seed=99)
-    assert n1 == n2
-    assert np.array_equal(e1, e2)
+    # The private synthetic-reference generator no longer exists at all.
+    assert not hasattr(polygraph_tools, "_generate_synthetic_reference")
 
 
 def test_comp_biologist_allowlist_has_quick_ood_score():
