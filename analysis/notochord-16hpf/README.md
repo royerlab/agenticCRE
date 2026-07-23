@@ -18,6 +18,7 @@ Headless AgenticCRE run for the goal **"design synthetic enhancer for zebrafish 
 Pipeline ran **1 revise round**: Round-0 random-seed `log_gap` ISM was rejected by the comp-biologist for off-target dominance (paraxial mesoderm 73% of target) + RNG seed collapse; Round-1 used endogenous warm-starts + `min_gap` → `has_blocking_issues` 3→0. The 20 endogenous candidates all sit at T≈0.05 (expected ~200× endogenous ceiling, not a defect).
 
 ## Caveats before wet-lab
+0. **Polygraph naturalness/OOD values predate the fix** — any naturalness/OOD polygraph values in `reasoning_trace.html` were produced by a synthetic-reference fallback (unseeded random reference) and are INVALID; do not cite them. See `docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md`.
 1. **Insertion site** — all ISM ran at the Decima default MHB locus, **not** pIGLET14a/24b. Re-optimize at the intended safe-harbor site before cloning (sequences diverge). → **Cross-locus follow-up done: [`multisite/`](multisite/)** (SLURM array `34658342`, pIGLET14a + pIGLET24b). Finding: safe-harbor activity is **2–6× lower** than the MHB numbers here (MHB is an unusually favorable context — T=10.36 overpromises for a pIGLET knock-in); **pIGLET14a preferred**, best `col2a1b_pIGLET14a` (T=3.10).
 2. **Motif-DB gap** — only JASPAR2024 was available; T-box/Fox/Sox9 (notochord-canonical) could not be scanned. QC WARN reflects this coverage gap, not negative biology.
 
