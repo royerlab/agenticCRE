@@ -343,7 +343,11 @@ POLYGRAPH_TOOL_SCHEMAS = [
                 },
                 "reference_set": {
                     "type": "string",
-                    "description": "Reference set for comparison",
+                    "description": (
+                        "Real reference set to score naturalness against (default: "
+                        "zebrafish_cre_catalog — ~5000 natural zebrafish promoter + "
+                        "distal-enhancer windows)."
+                    ),
                     "default": "zebrafish_cre_catalog",
                     "enum": [
                         "zebrafish_cre_catalog",
@@ -352,12 +356,6 @@ POLYGRAPH_TOOL_SCHEMAS = [
                         "decima_fullwindow",
                         "decima_systematic"
                     ]
-                },
-                "embedding_model": {
-                    "type": "string",
-                    "description": "Embedding model to use",
-                    "default": "kmer",
-                    "enum": ["kmer", "dnabert"]
                 }
             },
             "required": ["sequences"]

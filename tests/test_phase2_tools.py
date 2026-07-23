@@ -375,6 +375,24 @@ class TestPolygraphScoreTool:
         assert 'sequences' in input_schema['properties']
         assert 'reference_set' in input_schema['properties']
 
+    def test_polygraph_schema_reference_enum_is_catalog(self):
+        """reference_set enum/default must point at the real CRE catalog —
+        zebrafish_promoters/zebrafish_enhancers were deleted by Task 5 and
+        must not be advertised (they fail closed on every call)."""
+        schema = _get_schema_by_name(polygraph_tools.POLYGRAPH_TOOL_SCHEMAS, 'polygraph_score')
+        ref = schema['input_schema']['properties']['reference_set']
+
+        assert ref['default'] == 'zebrafish_cre_catalog'
+        assert 'zebrafish_cre_catalog' in ref['enum']
+        assert 'zebrafish_promoters' not in ref['enum']
+
+    def test_polygraph_schema_embedding_model_removed(self):
+        """embedding_model is a no-op in the engine-backed adapter (engine
+        always uses k-mer internally) — must not be advertised as a live
+        knob in the polygraph_score schema."""
+        schema = _get_schema_by_name(polygraph_tools.POLYGRAPH_TOOL_SCHEMAS, 'polygraph_score')
+        assert 'embedding_model' not in schema['input_schema']['properties']
+
     def test_polygraph_score_real_catalog(self, sample_sequence):
         """polygraph_score routes to the engine against the real CRE catalog."""
         result = polygraph_tools.polygraph_score(
