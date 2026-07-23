@@ -92,8 +92,8 @@ def quick_ood_score(
     # Compute reference self-distances (for percentile calculation)
     # Use a sample for efficiency
     n_ref_sample = min(500, len(ref_kmers))
-    rng = np.random.RandomState(42)
-    ref_sample_idx = rng.choice(len(ref_kmers), n_ref_sample, replace=False)
+    null_rng = np.random.RandomState(42)
+    ref_sample_idx = null_rng.choice(len(ref_kmers), n_ref_sample, replace=False)
     ref_self_dists = []
     for i in ref_sample_idx:
         dists_i = np.linalg.norm(ref_kmers - ref_kmers[i], axis=1)
@@ -142,7 +142,8 @@ def quick_ood_score(
         if compute_edit_distance and ref_seqs:
             # Sample 500 references for speed
             sample_size = min(500, len(ref_seqs))
-            sample_idx = rng.choice(len(ref_seqs), sample_size, replace=False)
+            edit_rng = np.random.RandomState(42)
+            sample_idx = edit_rng.choice(len(ref_seqs), sample_size, replace=False)
             min_edit = min(editdistance.eval(seq_upper, ref_seqs[j]) for j in sample_idx)
             score["edit_distance_to_nearest"] = min_edit
 
