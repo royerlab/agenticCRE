@@ -53,6 +53,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "tfmodisco_discover": "MEDIUM",
     "motif_validate": "MEDIUM",
     "polygraph_score": "MEDIUM",
+    "quick_ood_score": "MEDIUM",  # fail-closed real-reference OOD (PR #228)
     # PR-E.2 (D-7): comp-biologist motif scanner + TF role classifier
     "fimo_scan": "LOW",
     "classify_tfs": "LOW",
