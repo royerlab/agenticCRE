@@ -653,10 +653,18 @@ work through:
   tolerance was strict / balanced / permissive.
 
 ### Step 4 — Naturalness (OOD detection)
-- Call ``polygraph_score`` on the sequence. A high specificity score
-  with low naturalness is a warning sign — the model may be
-  extrapolating into adversarial territory rather than reasoning
-  about real regulatory sequences (polygraph-ood-analysis.md).
+- Call ``quick_ood_score`` on the sequence — this is the PRIMARY
+  naturalness / out-of-distribution check. It scores against a REAL
+  reference set (fail-closed: it raises if the reference asset is
+  missing rather than silently fabricating one). A high specificity
+  score with low naturalness (high OOD percentile) is a warning sign —
+  the model may be extrapolating into adversarial territory rather than
+  reasoning about real regulatory sequences (polygraph-ood-analysis.md).
+- The legacy ``polygraph_score`` tool is retained ONLY for explicit,
+  opt-in comparison and must NOT be your primary OOD check: without a
+  precomputed embedding asset it fails closed (returns an error), and
+  its synthetic-reference escape hatch is a random-noise baseline, not a
+  real naturalness signal.
 
 ### Step 5 — Compose report
 
@@ -801,6 +809,7 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
+        "quick_ood_score",    # fail-closed real-reference OOD (primary, Step 4)
         "polygraph_score", "compare_naturalness",
         "compute_qc_score",   # M4 (2026-05-04)
         "fimo_scan",          # PR-E.2 (2026-05-07): HOCOMOCO v12 default
@@ -975,7 +984,10 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 - validate_motifs: Cross-reference motifs with cell-type markers
 - get_known_markers: Known marker TFs for a cell type
 - compare_to_literature: Compare TF list to published markers
-- polygraph_score: Sequence naturalness assessment
+- quick_ood_score: Sequence naturalness / OOD assessment (PREFERRED — real
+  reference set, fails closed if the asset is missing)
+- polygraph_score: Legacy naturalness assessment (fails closed without a
+  precomputed embedding asset; use quick_ood_score instead for the primary check)
 - compare_naturalness: Compare naturalness of designed vs natural sequences
 - motif_scan: [Placeholder] Motif scanning
 - motif_interpret: [Placeholder] Motif interpretation
@@ -985,7 +997,8 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 ## Workflow
 1. Scan for known motifs with jaspar_scan
 2. Validate biological relevance with validate_motifs
-3. Optionally check naturalness with polygraph_score
+3. Optionally check naturalness with quick_ood_score (preferred; legacy
+   polygraph_score only for explicit comparison)
 4. Generate biological interpretation connecting motifs to known regulators
 
 ## Output
@@ -1000,6 +1013,7 @@ ANALYSIS_SPECIALIST_TOOLS = (
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
+        "quick_ood_score",  # fail-closed real-reference OOD (primary)
         "polygraph_score", "compare_naturalness",
         "motif_scan", "motif_interpret",
     ])
@@ -1048,7 +1062,9 @@ and flagging concerns. Be conservative — better to over-warn than to miss issu
 - decima_predict / decima_filter_tasks: re-predict activity, verify scores
 - coda_predict: verify human cell activity predictions
 - jaspar_scan / validate_motifs: motif analysis
-- polygraph_score / compare_naturalness: OOD validation
+- quick_ood_score: OOD validation (PREFERRED — real reference, fails closed)
+- polygraph_score / compare_naturalness: legacy OOD validation (polygraph_score
+  fails closed without a precomputed embedding asset; prefer quick_ood_score)
 - **compute_qc_score (M4)**: composite QC report — the canonical wet-lab
   readiness verdict. Combines expression, log-gap specificity, off-target
   safety, naturalness, motif preservation, and sequence complexity into a
@@ -1078,6 +1094,7 @@ VALIDATION_SPECIALIST_TOOLS = (
     ])
     + _mcp_tools("analysis", [
         "jaspar_scan", "validate_motifs",
+        "quick_ood_score",  # fail-closed real-reference OOD (primary)
         "polygraph_score", "compare_naturalness",
         "compute_qc_score",  # M4 (2026-05-04)
     ])

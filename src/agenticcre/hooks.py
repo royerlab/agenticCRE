@@ -61,6 +61,7 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
+        "quick_ood_score", "batch_ood_analysis",
         "polygraph_score", "compare_naturalness",
         "motif_scan", "motif_interpret",
         "score_motif_windows",

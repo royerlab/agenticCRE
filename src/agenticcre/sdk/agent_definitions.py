@@ -268,13 +268,14 @@ Ensure designed sequences are ready for wet-lab testing by verifying quality and
 
 ## Available Tools
 - decima_predict: Re-predict activity to verify reported scores
-- polygraph_score: Check sequence naturalness (synthetic vs natural k-mer profile)
+- quick_ood_score: Check sequence naturalness / OOD (real reference set, fails closed)
+- polygraph_score: Legacy naturalness check (fails closed without a precomputed embedding asset; prefer quick_ood_score)
 - motif_validate: Validate motifs against known cell type markers
 - atlas_compute_profiles: Compare to natural cell-type expression profiles
 
 ## Tool Selection
 - Verify activity predictions → decima_predict
-- Check naturalness → polygraph_score
+- Check naturalness / OOD → quick_ood_score
 - Validate motifs → motif_validate
 - Compare to natural profiles → atlas_compute_profiles
 
@@ -282,7 +283,7 @@ Ensure designed sequences are ready for wet-lab testing by verifying quality and
 1. Re-run decima_predict to confirm specificity score
 2. Check off-target activity (flag >50% of target)
 3. Assess GC content (40-60%), homopolymers (>6), repetitive regions
-4. Run polygraph_score (flag naturalness <0.3)
+4. Run quick_ood_score (flag high OOD percentile / low naturalness)
 5. Validate biological plausibility of motifs
 
 ## Output
@@ -291,8 +292,8 @@ overall experimental readiness. Be conservative — better to over-warn.
 
 Follow tiered reasoning requirements from the orchestrator.
 """,
-    tools=["decima_predict", "polygraph_score", "motif_validate",
-           "atlas_compute_profiles"],
+    tools=["decima_predict", "quick_ood_score", "polygraph_score",
+           "motif_validate", "atlas_compute_profiles"],
     model="claude-opus-4-6"
 )
 
