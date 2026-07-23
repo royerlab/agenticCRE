@@ -49,7 +49,7 @@ def _get_cached_reference_seqs(reference_set: str) -> List[str]:
 
 def quick_ood_score(
     sequences: List[str],
-    reference_set: str = "zebrafish_atac",
+    reference_set: str = "decima_fullwindow",
     k: int = 6,
     n_neighbors: int = 10,
     compute_edit_distance: bool = True,
@@ -67,6 +67,8 @@ def quick_ood_score(
     Args:
         sequences: List of designed DNA sequences
         reference_set: Name of reference set or path to TSV
+            (default: decima_fullwindow — oracle in-distribution check
+            against DanioDecima's training windows)
         k: K-mer size (default 6)
         n_neighbors: Number of neighbors for KNN distance
         compute_edit_distance: Whether to compute edit distances (slower)

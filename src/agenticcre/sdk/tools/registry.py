@@ -294,7 +294,7 @@ class ToolRegistry:
                         },
                         "reference_set": {
                             "type": "string",
-                            "default": "zebrafish_atac",
+                            "default": "decima_fullwindow",
                         },
                     },
                     "required": ["sequences"],

@@ -7,9 +7,17 @@ should sample the same deterministic reference subset for its edit-distance
 calculation, regardless of how many sequences preceded it).
 """
 
+import inspect
+
 from agenticcre.polygraph.scoring import quick_ood_score
 
 REF = "zebrafish_cre_catalog"
+
+
+def test_quick_ood_default_is_decima_fullwindow():
+    from agenticcre.polygraph import scoring
+    sig = inspect.signature(scoring.quick_ood_score)
+    assert sig.parameters["reference_set"].default == "decima_fullwindow"
 
 
 def test_identical_to_reference_is_in_distribution():

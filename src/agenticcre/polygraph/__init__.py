@@ -8,7 +8,9 @@ Quick usage:
     from agenticcre.polygraph import quick_ood_score, batch_ood_analysis
 
     # Per-sequence fast score (CPU, k-mer only)
-    scores = quick_ood_score(["ATCG..." * 50], reference_set="zebrafish_atac")
+    # default reference_set is "decima_fullwindow" (oracle in-distribution
+    # check against DanioDecima training windows)
+    scores = quick_ood_score(["ATCG..." * 50])
 
     # Comprehensive batch analysis with visualizations
     report = batch_ood_analysis(
