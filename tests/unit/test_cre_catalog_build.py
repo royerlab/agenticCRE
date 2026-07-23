@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 from pathlib import Path
 from agenticcre.polygraph import reference
 
@@ -11,6 +12,7 @@ def test_catalog_registered():
 
 
 def test_build_catalog_class_map_and_window(tmp_path):
+    pytest.importorskip("pyfaidx")  # build script needs pyfaidx; absent in plain-pip CI
     import importlib.util, sys
     spec = importlib.util.spec_from_file_location(
         "bcc", str(Path("scripts/build_cre_catalog_reference.py")))
@@ -45,6 +47,7 @@ def test_build_catalog_class_map_and_window(tmp_path):
 
 def test_downsampling_and_heldout_branches(tmp_path):
     """n_target downsampling (with promoter floor) + held-out split branches."""
+    pytest.importorskip("pyfaidx")  # build script needs pyfaidx; absent in plain-pip CI
     import importlib.util, sys
     from pathlib import Path
     import pandas as pd
