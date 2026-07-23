@@ -117,3 +117,8 @@ def test_step4_runs_both_ood_tools():
     assert i != -1
     region = P[i:i + 900]
     assert "quick_ood_score" in region and "polygraph_score" in region
+    # Distinguish re-promoted from the PR #228 demoted state (bare token
+    # presence passed even under the old "legacy/opt-in-only" wording): the new
+    # prose mandates running BOTH and drops the "not your primary" demotion.
+    assert "run both" in region.lower()
+    assert "must not be your primary" not in region.lower()
