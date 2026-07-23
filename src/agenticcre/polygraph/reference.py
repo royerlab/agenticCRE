@@ -41,6 +41,13 @@ REFERENCE_SETS: Dict[str, Dict[str, str]] = {
         "fasta": "decima_systematic_train_20k_reference.fa",
         "metadata": "decima_systematic_train_20k_reference_metadata.csv",
     },
+    "zebrafish_cre_catalog": {
+        "description": "Natural CRE catalog: ~5000 promoter + distal-enhancer (intergenic) "
+                       "200bp windows from Zebrahub-Multiome peaks (peak-center, GRCz11, distal-enriched)",
+        "tsv": "zebrafish_cre_catalog_reference.tsv",
+        "fasta": "zebrafish_cre_catalog_reference.fa",
+        "metadata": "zebrafish_cre_catalog_reference_metadata.csv",
+    },
 }
 
 
