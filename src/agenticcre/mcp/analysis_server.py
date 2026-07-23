@@ -529,8 +529,12 @@ async def quick_ood_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "reference_set": {
                 "type": "string",
-                "description": "Reference set: 'zebrafish_atac' (default) or path to TSV",
-                "default": "zebrafish_atac",
+                "description": (
+                    "Reference set: 'decima_fullwindow' (default; oracle "
+                    "in-distribution check against DanioDecima training "
+                    "windows) or path to TSV"
+                ),
+                "default": "decima_fullwindow",
             },
             "output_dir": {
                 "type": "string",

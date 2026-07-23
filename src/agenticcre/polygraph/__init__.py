@@ -15,7 +15,7 @@ Quick usage:
     # Comprehensive batch analysis with visualizations
     report = batch_ood_analysis(
         designed_sequences=["ATCG...", "GCTA...", ...],
-        reference_set="zebrafish_atac",
+        reference_set="decima_fullwindow",
         output_dir="results/polygraph/",
     )
 """
