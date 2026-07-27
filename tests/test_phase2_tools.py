@@ -395,6 +395,7 @@ class TestPolygraphScoreTool:
 
     def test_polygraph_score_real_catalog(self, sample_sequence):
         """polygraph_score routes to the engine against the real CRE catalog."""
+        pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
         result = polygraph_tools.polygraph_score(
             sequences=[sample_sequence], reference_set="zebrafish_cre_catalog")
         assert result["reference_available"] is True
@@ -406,6 +407,7 @@ class TestPolygraphScoreTool:
 
     def test_polygraph_score_output_fields(self, sample_sequence):
         """Successful path (default reference_set) returns the legacy contract fields."""
+        pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
         result = polygraph_tools.polygraph_score(
             sequences=[sample_sequence]
         )

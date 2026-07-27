@@ -9,6 +9,8 @@ calculation, regardless of how many sequences preceded it).
 
 import inspect
 
+import pytest
+
 from agenticcre.polygraph.scoring import quick_ood_score
 
 REF = "zebrafish_cre_catalog"
@@ -29,6 +31,7 @@ def test_batch_ood_default_is_decima_fullwindow():
 
 
 def test_identical_to_reference_is_in_distribution():
+    pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
     from agenticcre.polygraph.reference import load_reference_sequences
     ref_seq = load_reference_sequences(REF, max_sequences=50)["Sequence"].iloc[0]
     r = quick_ood_score([ref_seq], reference_set=REF, compute_edit_distance=False)
@@ -37,6 +40,7 @@ def test_identical_to_reference_is_in_distribution():
 
 
 def test_edit_distance_is_order_independent():
+    pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
     a = "ACGT" * 50
     b = "GGCC" * 50
     r_ab = quick_ood_score([a, b], reference_set=REF, compute_edit_distance=True)
