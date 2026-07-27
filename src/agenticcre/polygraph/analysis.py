@@ -22,7 +22,7 @@ from agenticcre.polygraph.reference import load_reference_sequences, make_combin
 
 def batch_ood_analysis(
     designed_sequences: List[str],
-    reference_set: str = "zebrafish_atac",
+    reference_set: str = "decima_fullwindow",
     output_dir: Optional[str] = None,
     k: int = 6,
     n_neighbors: int = 5,

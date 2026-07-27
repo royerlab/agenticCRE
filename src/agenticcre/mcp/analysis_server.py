@@ -392,9 +392,12 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 @tool(
     "polygraph_score",
     enrich_description(
-        "Score the naturalness of designed DNA sequences by comparing to "
-        "embeddings of natural regulatory elements. Returns 0-1 naturalness "
-        "score (higher = more natural-like)",
+        "Score the naturalness of designed DNA sequences against the real "
+        "zebrafish CRE catalog (natural promoters + distal enhancers). "
+        "Returns 0-1 naturalness score (higher = more natural-like, i.e. "
+        "more in-distribution vs. the catalog). FAILS CLOSED: if the "
+        "reference_set asset is missing/unknown, returns an error "
+        "(reference_available=False) instead of a fabricated score.",
         "polygraph_score",
         when_to_use="Use for QC of designed sequences",
     ),
@@ -408,15 +411,19 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "reference_set": {
                 "type": "string",
-                "enum": ["zebrafish_promoters", "zebrafish_enhancers"],
-                "description": "Reference set for comparison (default: zebrafish_promoters)",
-                "default": "zebrafish_promoters",
-            },
-            "embedding_model": {
-                "type": "string",
-                "enum": ["kmer", "dnabert"],
-                "description": "Embedding model to use (default: kmer)",
-                "default": "kmer",
+                "enum": [
+                    "zebrafish_cre_catalog",
+                    "zebrafish_atac",
+                    "decima_train",
+                    "decima_fullwindow",
+                    "decima_systematic",
+                ],
+                "description": (
+                    "Real reference set to score naturalness against (default: "
+                    "zebrafish_cre_catalog — ~5000 natural zebrafish promoter + "
+                    "distal-enhancer windows)."
+                ),
+                "default": "zebrafish_cre_catalog",
             },
         },
         "required": ["sequences"],
@@ -487,8 +494,12 @@ async def compare_naturalness_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "reference_set": {
                 "type": "string",
-                "description": "Reference set: 'zebrafish_atac' (default) or path to TSV",
-                "default": "zebrafish_atac",
+                "description": (
+                    "Reference set: 'decima_fullwindow' (default; oracle "
+                    "in-distribution check against DanioDecima training "
+                    "windows) or path to TSV"
+                ),
+                "default": "decima_fullwindow",
             },
             "k": {
                 "type": "integer",
@@ -525,8 +536,12 @@ async def quick_ood_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "reference_set": {
                 "type": "string",
-                "description": "Reference set: 'zebrafish_atac' (default) or path to TSV",
-                "default": "zebrafish_atac",
+                "description": (
+                    "Reference set: 'decima_fullwindow' (default; oracle "
+                    "in-distribution check against DanioDecima training "
+                    "windows) or path to TSV"
+                ),
+                "default": "decima_fullwindow",
             },
             "output_dir": {
                 "type": "string",

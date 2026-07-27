@@ -532,6 +532,27 @@ class TestAnalysisServer:
             parsed = json.loads(result["content"][0]["text"])
             assert parsed["mean_naturalness"] == 0.7
 
+    def test_polygraph_score_mcp_reference_set_schema(self):
+        """The agent-facing @tool schema must match the real CRE-catalog
+        reference sets registered in POLYGRAPH_TOOL_SCHEMAS — Task 5 deleted
+        zebrafish_promoters/zebrafish_enhancers, so this schema must not
+        still advertise them (they fail closed on every call)."""
+        from agenticcre.mcp.analysis_server import polygraph_score_mcp
+
+        ref = polygraph_score_mcp.input_schema["properties"]["reference_set"]
+        assert ref["default"] == "zebrafish_cre_catalog"
+        assert "zebrafish_cre_catalog" in ref["enum"]
+        assert "zebrafish_promoters" not in ref["enum"]
+        assert "zebrafish_enhancers" not in ref["enum"]
+
+    def test_polygraph_score_mcp_embedding_model_removed(self):
+        """embedding_model is a no-op in the engine-backed adapter (the
+        engine always uses k-mer embeddings internally) — it should not be
+        advertised as a live knob in the agent-facing schema."""
+        from agenticcre.mcp.analysis_server import polygraph_score_mcp
+
+        assert "embedding_model" not in polygraph_score_mcp.input_schema["properties"]
+
     @pytest.mark.asyncio
     async def test_fimo_scan_mcp(self):
         """PR-E.2: fimo_scan MCP wrapper returns canonical schema."""

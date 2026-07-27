@@ -283,3 +283,11 @@ ONBOARDING.md
 examples/**/*.jsonl
 examples/**/*.json
 !examples/**/master_report.json
+
+# Raw agent-run logs must never be committed (public-repo hygiene; polygraph remediation 2026-07)
+examples/**/reasoning_grading.csv
+examples/**/*_reasoning_review.md
+examples/**/transcript.md
+analysis/**/reasoning_grading.csv
+analysis/**/*_reasoning_review.md
+analysis/**/transcript.md

@@ -35,5 +35,6 @@ Open **[`run2_full_pipeline_trace.html`](run2_full_pipeline_trace.html)** in a b
 - Re-render the HTML for any session: `python scripts/e2e-tests/render_mhb_trace_html.py --session <dir> --out trace.html --log-file observation_log.jsonl --report master_report.json --all-roles`.
 
 ## Caveats
+- **Polygraph naturalness/OOD values predate the fix** — any naturalness/OOD polygraph values in `run2_full_pipeline_trace.html` were produced by a synthetic-reference fallback (unseeded random reference) and are INVALID; do not cite them. See `docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md`.
 - `final_sequences.fasta` was not written by this run (a known minor `_write_final_sequences` nit; the sequences live in `ranked_candidates.csv` + `master_report.json` + the `ism_*.csv` trajectories).
 - 5 of 6 ISM designs entered the Pareto (one child job didn't finish in time); the analysis is over the 5 completed designs + the endogenous candidates.
