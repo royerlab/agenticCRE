@@ -288,6 +288,10 @@ examples/**/*.json
 examples/**/reasoning_grading.csv
 examples/**/*_reasoning_review.md
 examples/**/transcript.md
+examples/**/slurm.out
+examples/**/reasoning_trace*.txt
 analysis/**/reasoning_grading.csv
 analysis/**/*_reasoning_review.md
 analysis/**/transcript.md
+analysis/**/slurm.out
+analysis/**/reasoning_trace*.txt

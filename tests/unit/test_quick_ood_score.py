@@ -50,3 +50,35 @@ def test_edit_distance_is_order_independent():
     ed_rev = {s["sequence_idx"]: s.get("edit_distance_to_nearest") for s in r_ba["per_sequence"]}
     assert ed[0] == ed_rev[1]   # 'a' first vs 'a' second
     assert ed[1] == ed_rev[0]   # 'b' second vs 'b' first
+
+
+def test_null_distribution_cached_across_calls(monkeypatch):
+    """The self-distance null is built once and reused (perf), bit-identically."""
+    pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
+    from agenticcre.polygraph import scoring
+
+    scoring._ref_self_dist_cache.clear()  # isolate the null cache only
+
+    calls = {"n": 0}
+    real_rs = scoring.np.random.RandomState
+
+    def spy_rs(seed=None):
+        if seed == 42:
+            calls["n"] += 1
+        return real_rs(seed)
+
+    monkeypatch.setattr(scoring.np.random, "RandomState", spy_rs)
+
+    seqs = ["ACGT" * 50]
+    r1 = scoring.quick_ood_score(seqs, reference_set=REF, k=6, n_neighbors=10,
+                                 compute_edit_distance=False)
+    r2 = scoring.quick_ood_score(seqs, reference_set=REF, k=6, n_neighbors=10,
+                                 compute_edit_distance=False)
+
+    # Null RandomState(42) constructed on the first call only; second is a cache hit.
+    assert calls["n"] == 1
+    # Output is bit-identical across the two calls.
+    assert (r1["summary"]["reference_self_distance_median"]
+            == r2["summary"]["reference_self_distance_median"])
+    assert (r1["per_sequence"][0]["ood_percentile"]
+            == r2["per_sequence"][0]["ood_percentile"])
