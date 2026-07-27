@@ -32,7 +32,7 @@ labelled an estimate.
 |---|---|---|---|
 | 4 | one writer per file ⇒ no locks needed | **5 of 6 concurrent updates silently lost**; unlocked RMW loses ~86%. Locks are required; `O_EXCL` only, `flock` forbidden because `$HOME` is `nolock,local_lock=all` | §4.3 |
 | 5 | rich TUI is the primary renderer | **`rich` imports from zero of the five system interpreters.** Plain stdlib ANSI is the guaranteed path; rich is an opportunistic upgrade | §2.5E, §8.2 |
-| 7 | hooks keep the board fresh | **Filesystem hooks do not fire in Claude Agent SDK sessions** — exactly where the multi-day headless agents live. Hooks are a convenience layer, never a correctness dependency | §7.1, OQ1 |
+| 7 | hooks keep the board fresh | **Filesystem hooks do not fire in Claude Agent SDK sessions** — exactly where the multi-day headless agents live. Confirmed by measurement, then **partially recovered**: plugin hooks loaded via `options.plugins` *do* fire there, so SDK coverage costs one line in the launcher. Marketplace install alone does **not** cover SDK sessions | §7.1 (OQ1 closed) |
 | — | a monitoring tool is read-only and therefore safe | plain `git status` takes `index.lock` and **failed 13 of 80 concurrent agent git operations**. `--no-optional-locks` on every call is mandatory | §5 |
 | — | `dirty > 0` means an agent is active | 15 of 64 worktrees are dirty but **13 of those last committed 41–104 days ago**; ungated this lights up ~17 ACTIVE cards for 2 real efforts | §3.3 |
 | — | docs/markdown are collision noise, ignore them | default-ignoring them drops collisions **4 → 2** and destroys the 9-file `docs/manuscript/` overlap — the exact "two agents editing the paper" case | §6.2 |
@@ -785,14 +785,28 @@ Generic "same results directory" contention: worktrees are distinct directories,
 
 ### 7.1 Coverage boundary — read this first
 
-**Filesystem hooks do not run in Claude Agent SDK sessions.** `claude_agent_sdk` unconditionally appends `--setting-sources` and passes the **empty string** when `ClaudeAgentOptions.setting_sources is None`, which is the default (`subprocess_cli.py:276-281`, `types.py:764`). Measured with one SessionStart hook installed:
+**RESOLVED EMPIRICALLY 2026-07-27 (OQ1 closed).** `claude_agent_sdk` unconditionally appends `--setting-sources` and passes the **empty string** when `ClaudeAgentOptions.setting_sources is None`, which is the default — re-confirmed against the **installed** SDK **0.1.45** (the version agenticCRE pins), `subprocess_cli.py`. But the same file also emits `--plugin-dir` for every entry in `options.plugins`, and **that path is not settings-gated**. Full matrix, measured with a throwaway probe plugin logging every fire, in an isolated `CLAUDE_CONFIG_DIR` (the real user config was verified uncontaminated afterwards):
 
-| invocation | hook fires |
-|---|---|
-| `claude -p "…"` | **1** |
-| `claude -p --setting-sources "" "…"` | **0** |
+| launch path | plugin via `--plugin-dir` / `options.plugins` | plugin via marketplace (`enabledPlugins`) | filesystem hook (`settings.local.json`) |
+|---|---|---|---|
+| `claude -p` (no flag) | ✅ fires | ✅ fires | ✅ fires |
+| `claude -p --setting-sources ""` | ✅ **fires** | ❌ silent | ❌ silent |
+| **SDK, default** (`setting_sources=None`) | ✅ **fires** | ❌ silent | ❌ silent |
+| SDK, `setting_sources=["user","project","local"]` | ✅ fires | ✅ fires | ✅ fires |
 
-There is no programmatic fallback: the SDK's `HookEvent` union does not include `SessionStart` or `SessionEnd`. Consequences written into the design: (1) hooks cover **interactive `claude` and `claude -p` only**; (2) SDK-launched sessions — in this repo, every headless sbatch run, i.e. exactly the multi-day agents the board exists to track — get no card and no snapshot unless the launcher passes `setting_sources=["user","project","local"]`; (3) therefore **hooks are a convenience layer, never a correctness dependency** — the board recomputes all derived state at render and the skill/CLI is the only guaranteed write path; (4) `abd doctor` greps the project for `claude_agent_sdk` / `ClaudeAgentOptions` and warns when `setting_sources` is absent. Whether *plugin* hooks are also suppressed by `--setting-sources ""` is Open Question 1.
+Both `SessionStart` and `SessionEnd` fired in every ✅ cell. The CLI `init` event confirms the mechanism: a `--plugin-dir` plugin is reported as `"source":"abdtest@inline"` — enabled by the flag, not by a settings file — which is exactly why it survives `--setting-sources ""`, while a marketplace plugin (whose `enabledPlugins` entry lives in `settings.json`) does not.
+
+**Consequences, revised.** The pessimistic reading — "hooks cannot cover SDK sessions" — is **wrong**, but so is assuming the marketplace install covers them. Precisely:
+
+1. Interactive `claude` and `claude -p`: the marketplace install covers everything. No action.
+2. **SDK-launched sessions get nothing from the marketplace install.** In this repo that is every headless sbatch run — the multi-day agents the board most needs to track.
+3. The fix is **one line in the launcher**, and there are two forms. Prefer the first:
+   - `plugins=[{"type":"local","path":"<plugin root>"}]` — **surgical.** Loads only `agent-board`, leaves `setting_sources` at its isolated default, and changes nothing else about the headless run.
+   - `setting_sources=["user","project","local"]` — **broad.** Re-enables the user's entire settings surface (CLAUDE.md, every other hook, permissions) for a run that was deliberately isolated. Only choose this if the launcher wants that anyway.
+4. `abd doctor` greps the project for `claude_agent_sdk` / `ClaudeAgentOptions`, and when it finds a launcher with neither `plugins=` nor `setting_sources=`, prints the exact `plugins=[...]` line to add, with the plugin root already resolved.
+5. **Hooks remain a convenience layer, not a correctness dependency** — unchanged, and for an independent reason: hooks do not fire on SIGKILL or a dropped SSH connection either. All derived state is recomputed at render; the CLI/skill is the only guaranteed write path.
+
+The SDK's `HookEvent` union still does not include `SessionStart`/`SessionEnd`, so in-process programmatic hooks are not an alternative — the plugin path above is the mechanism.
 
 ### 7.2 Exact `hooks/hooks.json` (plugin — the primary install)
 
@@ -1281,7 +1295,7 @@ The user has ~5 live threads, not 500. Every line below was proposed by one of t
 
 ## 13. Open questions for the user
 
-1. **Do plugin hooks survive `--setting-sources ""`?** Filesystem hooks provably do not fire in Claude Agent SDK sessions, which is exactly where the multi-day headless agents live. It is unverified whether plugin-supplied `hooks/hooks.json` is suppressed by the same flag. If it is, do we ship an opt-in SDK shim (a documented `setting_sources=["user","project","local"]` line for `AgenticCREAgent`-style launchers), or accept that SDK sessions are CLI-write-only? Resolve empirically before v1 — it decides whether locked decision #7 holds for the most important case.
+1. ~~**Do plugin hooks survive `--setting-sources ""`?**~~ **RESOLVED 2026-07-27 by direct measurement — see §7.1.** Yes, but only when the plugin is loaded via `--plugin-dir` / `options.plugins`; a marketplace-installed plugin is suppressed along with filesystem hooks. SDK coverage therefore costs one line in the launcher, and the design now prescribes the surgical `plugins=[{"type":"local","path":…}]` form over `setting_sources=[…]`. Residual follow-up, not a blocker: wire that line into `AgenticCREAgent` (agenticCRE's own SDK launcher) when agent-board is first adopted there, and have `abd doctor` verify it.
 
 2. **Cross-machine / teammate sharing.** `<git-common-dir>/agent-board/` is machine-local and dies with the clone. v1 ships `abd export` / `abd import`. Is that enough, or do you want `refs/notes/agent-board` (syncs over `git fetch`, but materially changes the storage layer and reintroduces merge semantics)?
 
