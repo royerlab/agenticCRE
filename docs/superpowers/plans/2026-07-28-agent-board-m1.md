@@ -1398,6 +1398,26 @@ def test_lockfile_records_holder_identity(tmp_path):
     store.release_thread_lock(lk)
 
 
+def test_failure_after_open_leaves_no_orphan_lockfile(tmp_path, monkeypatch):
+    """A failure between O_EXCL succeeding and the metadata being written must
+    remove the file we just created. Otherwise the orphan poisons the thread
+    permanently: every later acquire sees EEXIST and fails open forever, and
+    stale cleanup is board-side and human-driven. ENOSPC is the realistic
+    trigger -- $HOME on this cluster runs 97% full."""
+    def enospc(fd, data):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "write", enospc)
+    assert store.acquire_thread_lock(str(tmp_path)) is None
+    monkeypatch.undo()
+    assert not os.path.exists(os.path.join(str(tmp_path), ".lock")), \
+        "orphan lockfile would poison this thread forever"
+    # and the thread is still usable afterwards
+    lk = store.acquire_thread_lock(str(tmp_path))
+    assert lk is not None
+    store.release_thread_lock(lk)
+
+
 def test_eight_concurrent_writers_preserve_all_eight_mutations(tmp_path):
     """The measurement that overturned the no-lock design: unlocked RMW lost
     5 of 6 updates. With the O_EXCL lock all 8 must survive."""
@@ -1467,22 +1487,46 @@ def acquire_thread_lock(thread_dir):
     holder's lock -- an mtime-based 'break if older than T' branch is the
     classic unlink race and was demonstrated to put two writers in the
     critical section. Stale cleanup is the board's job, not an agent's.
+
+    Creation and population are separate try blocks on purpose. Folding them
+    into one means a failure AFTER `os.open` succeeds (ENOSPC and EIO are the
+    realistic ones -- $HOME on this cluster runs 97% full) returns None while
+    leaving the lockfile behind. That does not merely leak an fd: the orphan
+    permanently poisons the thread, because every later acquire then sees
+    EEXIST and fails open forever, and stale cleanup is board-side and
+    human-driven. Measured on the folded version: acquire -> None, lockfile
+    present, next acquire -> None, indefinitely.
     """
     p = os.path.join(thread_dir, ".lock")
     deadline = time.time() + LOCK_TIMEOUT_S
     while True:
         try:
             fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            os.write(fd, json.dumps(
-                {"host": HOST, "pid": os.getpid(), "ts": time.time()}).encode("utf-8"))
-            os.fsync(fd)
-            return Lock(fd, p)
         except OSError as exc:
             if exc.errno != errno.EEXIST:
                 return None                       # fail open
             if time.time() > deadline:
                 return None                       # fail open, never wedge
             time.sleep(0.01 + random.random() * 0.02)
+            continue
+        # O_EXCL succeeded, so this process owns the file. Any failure from here
+        # MUST remove it -- unlinking our OWN just-created lock is not the
+        # forbidden "break another holder's lock".
+        try:
+            os.write(fd, json.dumps(
+                {"host": HOST, "pid": os.getpid(), "ts": time.time()}).encode("utf-8"))
+            os.fsync(fd)
+        except OSError:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+            return None                           # fail open, nothing left behind
+        return Lock(fd, p)
 
 
 def release_thread_lock(lk):
