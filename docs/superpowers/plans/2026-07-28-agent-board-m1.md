@@ -2814,6 +2814,52 @@ def test_status_v2_reports_dirty_paths(repo_with_worktrees):
     assert "base.txt" in st["dirty"]
 
 
+def test_status_v2_preserves_paths_containing_spaces(repo_with_worktrees):
+    """Porcelain-v2 header fields are space-separated with the path LAST and
+    unquoted under -z, so split(" ")[-1] returns only the last word. Measured
+    pre-fix: {'file.txt','words.py','plain.txt'} -- two real paths missing and
+    two FABRICATED ones present, which would drive M2 collision detection both
+    ways at once."""
+    main, wts = repo_with_worktrees
+    wt = wts[0]
+    (wt / "my file.txt").write_text("y")
+    (wt / "deep dir").mkdir()
+    (wt / "deep dir" / "two words.py").write_text("y")
+    (wt / "plain.txt").write_text("y")
+    git(wt, "add", "my file.txt")
+    dirty = git_.status_v2(str(wt))["dirty"]
+    assert "my file.txt" in dirty
+    assert "deep dir/two words.py" in dirty
+    assert "plain.txt" in dirty
+    assert "file.txt" not in dirty, "fabricated path from a truncated split"
+    assert "words.py" not in dirty, "fabricated path from a truncated split"
+
+
+def test_status_v2_records_both_sides_of_a_staged_rename(repo_with_worktrees):
+    """A `2 ` entry's origin path is the NEXT NUL token; failing to consume it
+    desynchronises the whole token stream for that worktree."""
+    main, wts = repo_with_worktrees
+    wt = wts[1]
+    (wt / "old name.txt").write_text("content\n")
+    git(wt, "add", "old name.txt")
+    git(wt, "commit", "-qm", "add old")
+    git(wt, "mv", "old name.txt", "new name.txt")
+    (wt / "after.txt").write_text("z")
+    dirty = git_.status_v2(str(wt))["dirty"]
+    assert "new name.txt" in dirty and "old name.txt" in dirty, dirty
+    assert "after.txt" in dirty, "stream desynchronised after the rename entry"
+
+
+def test_config_branch_is_a_deliberate_override_even_over_the_remote_default(
+        repo_local_master_remote_trunk):
+    """Explicit config wins over auto-detection -- the remote-first rule governs
+    detection order, not user intent. Pinned so the carve-out is a tested
+    decision rather than an accident."""
+    repo = str(repo_local_master_remote_trunk)
+    assert git_.default_branch(repo) == "trunk"
+    assert git_.default_branch(repo, cfg_branch="master") == "master"
+
+
 def test_status_v2_on_a_clean_worktree_is_empty(repo_with_worktrees):
     main, wts = repo_with_worktrees
     assert git_.status_v2(str(wts[1]))["dirty"] == set()
@@ -2918,7 +2964,18 @@ def ref_exists(repo, ref):
 
 
 def default_branch(repo, cfg_branch=None, remote="origin"):
-    """Probe REMOTE refs before local. Never return the literal 'HEAD'."""
+    """Probe REMOTE refs before local. Never return the literal 'HEAD'.
+
+    `cfg_branch` is a DELIBERATE override and is honoured first, even when it
+    names a local ref that differs from the remote default. That is what
+    configuration means -- the same principle as an explicitly parked thread
+    beating derived PR state. The remote-before-local rule governs
+    AUTO-DETECTION, not explicit user intent.
+
+    The cost is real and accepted: a stale `project.default_branch` silently
+    poisons every ahead/behind number and every merge-base. `abd doctor` (M3)
+    warns when the configured branch differs from the resolved remote default.
+    """
     if cfg_branch and ref_exists(repo, cfg_branch):
         return cfg_branch
     out = _git(repo, "symbolic-ref", "--quiet", "refs/remotes/%s/HEAD" % remote)
@@ -2980,6 +3037,26 @@ def branch_rows(repo, base):
     return rows
 
 
+# Number of SPACE-SEPARATED header fields before the path in each porcelain-v2
+# entry type. Under -z the path is last and UNQUOTED, so it may contain spaces:
+# `split(" ")[-1]` returns only the last WORD. Measured on a repo containing
+# "my file.txt" and "deep dir/two words.py": the dirty set came back as
+# {'file.txt', 'words.py', 'plain.txt'} -- two real paths missing and two
+# FABRICATED ones present. For M2's collision detection that is poison in both
+# directions: invented paths intersect as false collisions while real ones are
+# invisible.
+_V2_FIELDS = {"1": 8, "2": 9, "u": 10, "?": 1, "!": 1}
+
+
+def _v2_path(tok):
+    """Return the path from a porcelain-v2 -z entry, spaces intact."""
+    nfields = _V2_FIELDS.get(tok[:1])
+    if nfields is None:
+        return None
+    parts = tok.split(" ", nfields)
+    return parts[nfields] if len(parts) > nfields else None
+
+
 def status_v2(wt):
     """--porcelain=v2 -z -b -uall. -uall costs only 1.7% over normal and gives
     complete dirty sets; -uno is 3.5x faster but destroys the headline feature."""
@@ -3015,10 +3092,14 @@ def status_v2(wt):
         elif tok.startswith("#"):
             continue
         elif tok[:1] in ("1", "?", "u"):
-            res["dirty"].add(tok.split(" ")[-1])
+            path = _v2_path(tok)
+            if path:
+                res["dirty"].add(path)
         elif tok[:1] == "2":
             # a rename: the ORIGIN path is the NEXT NUL token. Consume it, add both.
-            res["dirty"].add(tok.split(" ")[-1])
+            path = _v2_path(tok)
+            if path:
+                res["dirty"].add(path)
             if i < len(tokens):
                 if tokens[i]:
                     res["dirty"].add(tokens[i])
