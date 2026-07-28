@@ -147,15 +147,33 @@ Expected: FAIL — `bin/abd` does not exist yet (`sh: .../bin/abd: No such file 
 
 Create `plugins/agent-board/bin/abd` (then `chmod +x`). Three bugs this shape exists to avoid, all measured (§2.3): a bare `exec "$(_pick)"` prints `exec: : not found` because a command substitution's non-zero status in argument position does **not** trigger `set -e`; `-m agent_board` fails without an explicit `PYTHONPATH`; and `$(dirname "$0")` breaks when `abd` is symlinked onto `PATH`.
 
+**`dirname` must NOT be used.** It is an external command, so launcher test 2
+(`PATH=/nonexistent ... abd hook`) kills the script at the first command
+substitution — under `set -e`, before it ever reaches the `hook` guard that is
+supposed to exit 0. Hardcoding `/usr/bin/dirname` "fixes" the test while breaking
+the portability the whole tool rests on. Use POSIX parameter expansion, which
+needs no external command at all. `readlink` has no builtin equivalent and stays
+external, but it is only reached when `abd` really is a symlink — a case where
+`PATH` is sane.
+
 ```sh
 #!/bin/sh
 set -eu
+
+# Pure-builtin dirname: no PATH, no fork. "/abd" -> "/", "abd" -> "."
+_dirname() {
+  case $1 in
+    */*) _d=${1%/*}; printf '%s' "${_d:-/}" ;;
+    *)   printf '.' ;;
+  esac
+}
+
 _src=$0
 while [ -L "$_src" ]; do
-  _dir=$(CDPATH= cd -P "$(dirname "$_src")" && pwd); _src=$(readlink "$_src")
+  _dir=$(CDPATH= cd -P "$(_dirname "$_src")" && pwd); _src=$(readlink "$_src")
   case $_src in /*) ;; *) _src=$_dir/$_src ;; esac
 done
-ABD_ROOT=$(CDPATH= cd -P "$(dirname "$_src")/.." && pwd); export ABD_ROOT
+ABD_ROOT=$(CDPATH= cd -P "$(_dirname "$_src")/.." && pwd); export ABD_ROOT
 
 _ok() { "$1" -c 'import sys;raise SystemExit(0 if sys.version_info>=(3,8) else 1)' 2>/dev/null; }
 _pick() {
