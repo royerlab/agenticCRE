@@ -1732,6 +1732,16 @@ def test_load_all_skips_dotfiles_and_isolates_failures(tdir):
     assert all_t["bad"]["_status"] == "corrupt_json"
 
 
+def test_mutate_on_an_unknown_id_raises_cleanly(tdir):
+    """A typo'd id must not reach the write path -- it failed there with a raw
+    FileNotFoundError traceback and rc 1."""
+    model.new_thread(tdir, "Real Effort")
+    with pytest.raises(model.ThreadNotFound):
+        model.mutate(tdir, "real-efort", {"goal": "typo"}, actor="cli")
+    assert not os.path.exists(os.path.join(tdir, "threads", "real-efort")), \
+        "a failed mutate must not create the thread directory"
+
+
 def test_rejected_thread_is_never_written(tdir):
     d = os.path.join(tdir, "threads", "x")
     os.makedirs(d)
@@ -1775,6 +1785,12 @@ DECLARED_DEFAULTS = {
 
 class ThreadRejected(Exception):
     """schema_version is newer than we understand: render read-only, never write."""
+
+
+class ThreadNotFound(Exception):
+    """No such thread id. A typo is the most likely user error, so it must
+    produce a one-line message and rc 2 -- never a traceback, and never an
+    attempt to write a record into a directory that was never allocated."""
 
 
 def slugify(title):
@@ -1923,6 +1939,11 @@ def mutate(threads_dir, tid, changes, actor="cli"):
     path = _thread_path(threads_dir, tid)
     for _ in range(3):
         current = load_thread(threads_dir, tid)
+        if current["_status"] == "missing":
+            # Without this, the write path fails deep inside atomic_write_json
+            # with a raw FileNotFoundError traceback and rc 1 -- measured on a
+            # one-character id typo, which is the likeliest user error there is.
+            raise ThreadNotFound(tid)
         if current["_status"] == "rejected":
             raise ThreadRejected(current["_problems"][0])
         expected_rev = current["rev"]
@@ -2022,6 +2043,10 @@ def _cmd_thread(argv):
             model.mutate(threads_dir, args.id,
                          {"done": False, "done_at": None, "parked": False}, actor="cli")
             return 0
+    except model.ThreadNotFound as exc:
+        sys.stderr.write("abd: no thread %r (list them with: abd board --json)\n"
+                         % str(exc))
+        return 2
     except model.ThreadRejected as exc:
         sys.stderr.write("abd: %s\n" % exc)
         return 2
@@ -2049,7 +2074,7 @@ D=$(mktemp -d) && git init -q -b trunk $D && git -C $D commit -q --allow-empty -
 (cd $D && ABD_PYTHON=$PY $ABD/bin/abd thread set demo-effort --next-action "step 2")
 cat $D/.git/agent-board/threads/demo-effort/thread.json
 ```
-Expected: 13 passed; the smoke prints `demo-effort` and the JSON shows `"rev": 2` with `"next_action": "step 2"`.
+Expected: 14 passed; the smoke prints `demo-effort` and the JSON shows `"rev": 2` with `"next_action": "step 2"`.
 
 - [ ] **Step 5: Commit**
 
