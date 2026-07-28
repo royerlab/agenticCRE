@@ -1274,7 +1274,12 @@ def atomic_write_json(path, obj, fsync=True):
 
 
 def read_text_resilient(path):
-    """Return (text, None) or (None, reason). NEVER raises, for ANY input.
+    """Return (text, None) or (None, reason). Never raises for any *filesystem*
+    input: no path, permission, encoding or staleness condition escapes.
+
+    `MemoryError` and `KeyboardInterrupt` are deliberately NOT caught -- they
+    signal a compromised process or a user interrupt, and swallowing them in a
+    fail-soft read would hide the first and ignore the second.
 
     Three ordering/structure traps, each measured:
 
