@@ -733,10 +733,17 @@ from agent_board import anchor
 from tests.conftest import git
 
 
+def _rp(p):
+    """Expected values must be realpath'd: git reports physically-resolved
+    paths, and CI runs on macOS where /tmp -> /private/tmp. Comparing against a
+    raw tmp_path would make this suite red there for the wrong reason."""
+    return os.path.realpath(str(p))
+
+
 def test_pure_and_subprocess_agree_from_main_worktree(repo_with_worktrees):
     main, _ = repo_with_worktrees
     assert anchor.git_common_dir_pure(str(main)) == anchor.git_common_dir(str(main))
-    assert anchor.git_common_dir(str(main)) == os.path.join(str(main), ".git")
+    assert anchor.git_common_dir(str(main)) == os.path.join(_rp(main), ".git")
 
 
 def test_pure_and_subprocess_agree_from_linked_worktree(repo_with_worktrees):
@@ -744,7 +751,7 @@ def test_pure_and_subprocess_agree_from_linked_worktree(repo_with_worktrees):
     for wt in wts:
         assert anchor.git_common_dir_pure(str(wt)) == anchor.git_common_dir(str(wt))
         # a linked worktree resolves to the MAIN repo's .git -- one shared board
-        assert anchor.git_common_dir(str(wt)) == os.path.join(str(main), ".git")
+        assert anchor.git_common_dir(str(wt)) == os.path.join(_rp(main), ".git")
 
 
 def test_agree_from_subdirectory_of_a_worktree(repo_with_worktrees):
@@ -754,16 +761,16 @@ def test_agree_from_subdirectory_of_a_worktree(repo_with_worktrees):
     got = anchor.git_common_dir_pure(str(sub))
     assert got == anchor.git_common_dir(str(sub))
     # pin the value too -- otherwise both returning None would pass vacuously
-    assert got == os.path.join(str(main), ".git")
+    assert got == os.path.join(_rp(main), ".git")
 
 
 def test_bare_repo_common_dir_is_the_bare_dir_itself(bare_repo_with_worktree):
     bare, wt = bare_repo_with_worktree
-    assert anchor.git_common_dir(str(bare)) == str(bare)
-    assert anchor.git_common_dir_pure(str(bare)) == str(bare)
+    assert anchor.git_common_dir(str(bare)) == _rp(bare)
+    assert anchor.git_common_dir_pure(str(bare)) == _rp(bare)
     got = anchor.git_common_dir_pure(str(wt))
     assert got == anchor.git_common_dir(str(wt))
-    assert got == str(bare)                       # not vacuous
+    assert got == _rp(bare)                       # not vacuous
 
 
 def test_both_resolvers_reject_a_non_directory_start(repo_with_worktrees):
@@ -786,15 +793,47 @@ def test_both_resolvers_agree_through_a_symlinked_repo_path(repo_with_worktrees,
     os.symlink(str(main), str(link))
     got = anchor.git_common_dir_pure(str(link))
     assert got == anchor.git_common_dir(str(link))
-    assert got == os.path.join(os.path.realpath(str(main)), ".git")
+    assert got == os.path.join(_rp(main), ".git")
     assert anchor.resolve_threads_dir(str(link)) == os.path.join(got, "agent-board")
+
+
+def test_resolvers_agree_when_dot_git_is_itself_a_symlink(repo_with_worktrees, tmp_path):
+    """A relocated-and-symlinked .git is a normal setup. The pure resolver
+    returned the literal <repo>/.git while git returned the link target."""
+    main, _ = repo_with_worktrees
+    moved = tmp_path / "moved_gitdir"
+    dot = os.path.join(str(main), ".git")
+    os.rename(dot, str(moved))
+    os.symlink(str(moved), dot)
+    got = anchor.git_common_dir_pure(str(main))
+    assert got == anchor.git_common_dir(str(main))
+    assert got == _rp(moved)
+
+
+def test_resolvers_agree_when_gitdir_pointer_traverses_a_symlink(
+        repo_with_worktrees, tmp_path):
+    """A linked worktree's .git FILE records a path; if any component of that
+    recorded path is a symlink, an abspath-based resolver keeps the link while
+    git resolves it. This is the linked-worktree/submodule shape."""
+    main, wts = repo_with_worktrees
+    wt = wts[0]
+    real_common = os.path.join(_rp(main), ".git")
+    link_root = tmp_path / "link_to_main"
+    os.symlink(str(main), str(link_root))
+    via_link = os.path.join(str(link_root), ".git", "worktrees",
+                            os.path.basename(str(wt)))
+    with open(os.path.join(str(wt), ".git"), "w") as fh:
+        fh.write("gitdir: %s\n" % via_link)
+    got = anchor.git_common_dir_pure(str(wt))
+    assert got == anchor.git_common_dir(str(wt))
+    assert got == real_common
 
 
 def test_submodule_resolves_to_the_superproject(repo_with_submodule):
     """A session inside a submodule must land on the SUPERPROJECT board. Without
     _demodulize it lands on .git/modules/<name>, a different and empty board."""
     outer, sub = repo_with_submodule
-    expected = os.path.join(str(outer), ".git")
+    expected = os.path.join(_rp(outer), ".git")
     assert anchor.git_common_dir(str(sub)) == expected
     assert anchor.git_common_dir_pure(str(sub)) == expected
     assert anchor.resolve_threads_dir(str(sub)) == os.path.join(expected, "agent-board")
@@ -809,7 +848,7 @@ def test_project_name_strips_dot_git_and_never_returns_the_parent():
 
 def test_threads_dir_is_inside_the_common_dir(repo_with_worktrees):
     main, wts = repo_with_worktrees
-    expected = os.path.join(str(main), ".git", "agent-board")
+    expected = os.path.join(_rp(main), ".git", "agent-board")
     assert anchor.resolve_threads_dir(str(main)) == expected
     # every linked worktree resolves to the SAME board
     assert anchor.resolve_threads_dir(str(wts[1])) == expected
@@ -882,24 +921,23 @@ def git_common_dir_pure(start=None):
     while True:
         dot = os.path.join(cur, ".git")
         if os.path.isdir(dot):
-            return _demodulize(dot)
+            return _finalize(dot)
         if os.path.isfile(dot):
             line = _read_first_line(dot) or ""
             if line.startswith("gitdir:"):
                 gitdir = line[len("gitdir:"):].strip()
                 if not os.path.isabs(gitdir):
                     gitdir = os.path.join(cur, gitdir)
-                gitdir = os.path.abspath(gitdir)
                 commondir = _read_first_line(os.path.join(gitdir, "commondir"))
                 if commondir:
                     if not os.path.isabs(commondir):
                         commondir = os.path.join(gitdir, commondir)
-                    return _demodulize(os.path.abspath(commondir))
-                return _demodulize(gitdir)
+                    return _finalize(commondir)
+                return _finalize(gitdir)
             return None
         # a bare repo: HEAD + objects + refs directly in this dir
         if all(os.path.exists(os.path.join(cur, n)) for n in ("HEAD", "objects", "refs")):
-            return cur
+            return _finalize(cur)
         parent = os.path.dirname(cur)
         if parent == cur:
             return None
@@ -914,6 +952,24 @@ def _demodulize(path):
     if idx != -1:
         return path[:idx + len(os.sep + ".git")]
     return path
+
+
+def _finalize(path):
+    """The single exit point for BOTH resolvers.
+
+    Parity is enforced structurally here rather than by remembering to call
+    realpath at each of the five return sites. `git rev-parse` reports a
+    physically-resolved path, so every return must be realpath'd or the two
+    resolvers disagree -- and because the hook uses the pure resolver while the
+    CLI uses the subprocess one, disagreement means TWO DIFFERENT BOARDS for one
+    repo. Three distinct symlink placements were each measured to diverge when
+    only some sites were normalized: a symlinked ancestor of the repo, a `.git`
+    entry that is itself a symlink, and a `gitdir:`/`commondir` value whose path
+    traverses a symlink. realpath BEFORE demodulize, matching git's own output.
+    """
+    if not path:
+        return None
+    return _demodulize(os.path.realpath(path))
 
 
 def git_common_dir(start=None):
@@ -935,7 +991,7 @@ def git_common_dir(start=None):
     out = proc.stdout.strip()
     # realpath on both sides so the two resolvers cannot disagree no matter how
     # git chooses to report the path.
-    return _demodulize(os.path.realpath(out)) if out else None
+    return _finalize(out)
 
 
 def project_name(common):
