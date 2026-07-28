@@ -213,6 +213,11 @@ reports/
 !analysis/*/figures/
 !analysis/*/figures/**
 
+# Polygraph SI figure: rendered panels (pdf/svg/png) are LOCAL-ONLY by request —
+# the reproduction code (export_polygraph_*.py + fig_embed.json) is committed instead,
+# which regenerates them. Overrides the analysis/*/figures re-include just above.
+analysis/polygraph-validation/figures/
+
 # Retired code: tracked under src/agenticcre/_retired/ for reference
 # (preserved per D-3 in the role-based agent refactor).
 # Untracked scratch only when needed:
