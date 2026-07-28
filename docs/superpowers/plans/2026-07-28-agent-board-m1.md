@@ -1159,8 +1159,49 @@ def test_read_text_resilient_retries_estale_then_succeeds(tmp_path, monkeypatch)
     assert calls["n"] == 2
 
 
+def test_read_text_resilient_never_raises_on_a_nul_byte_path():
+    """`io.open` raises ValueError -- NOT OSError -- for an embedded NUL, so an
+    OSError-only guard lets it escape and 'never raises' becomes false."""
+    text, err = store.read_text_resilient("/tmp/bad\x00path")
+    assert text is None and err == "bad_path"
+
+
+def test_read_text_resilient_reports_estale_giveup_after_exhausting_retries(
+        tmp_path, monkeypatch):
+    """Persistent ESTALE must be distinguishable from a one-off I/O error, or a
+    pathological site is invisible in the counts."""
+    p = tmp_path / "a.txt"
+    p.write_text("ok")
+    calls = {"n": 0}
+
+    def always_estale(*a, **kw):
+        calls["n"] += 1
+        raise IOError(errno.ESTALE, "Stale file handle")
+
+    monkeypatch.setattr(io, "open", always_estale)
+    monkeypatch.setattr(store.time, "sleep", lambda s: None)   # keep it fast
+    text, err = store.read_text_resilient(str(p))
+    assert text is None
+    assert err == "estale_giveup", "got %r -- the give-up branch is unreachable" % err
+    assert calls["n"] == store._ESTALE_TRIES
+
+
+def test_not_utf8_is_not_misreported_as_bad_path(tmp_path):
+    """UnicodeDecodeError subclasses ValueError; if the arms are ordered wrong a
+    binary file is reported as bad_path."""
+    p = tmp_path / "bad.bin"
+    p.write_bytes(b"\xff\xfe\x00garbage")
+    assert store.read_text_resilient(str(p)) == (None, "not_utf8")
+
+
 def test_refresh_dir_never_raises_on_a_missing_dir(tmp_path):
     store.refresh_dir(str(tmp_path / "does-not-exist"))  # must not raise
+
+
+def test_refresh_dir_on_an_existing_dir_is_a_noop(tmp_path):
+    (tmp_path / "f").write_text("x")
+    store.refresh_dir(str(tmp_path))
+    assert (tmp_path / "f").read_text() == "x"
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -1233,21 +1274,42 @@ def atomic_write_json(path, obj, fsync=True):
 
 
 def read_text_resilient(path):
-    """Return (text, None) or (None, reason). Never raises."""
+    """Return (text, None) or (None, reason). NEVER raises, for ANY input.
+
+    Three ordering/structure traps, each measured:
+
+    1. `UnicodeDecodeError` IS a subclass of `ValueError`, so its arm must come
+       FIRST or a `not_utf8` file is misreported as `bad_path`.
+    2. `io.open` raises **ValueError** (not OSError) for a path containing a NUL
+       byte, so an OSError-only guard lets it escape and the "never raises"
+       contract is false.
+    3. The give-up branch must be inside the loop. With the retry expressed as
+       `if errno == ESTALE and k < TRIES-1: continue`, the final iteration falls
+       through to the generic arm and reports `io:ESTALE`, making a trailing
+       `return None, "estale_giveup"` after the loop unreachable dead code.
+       `estale_giveup` must be distinguishable from a one-off I/O error so a
+       pathological site is visible in the counts.
+
+    `IOError` is an alias of `OSError` in Python 3; catching both is noise.
+    """
     for k in range(_ESTALE_TRIES):
         try:
             with io.open(path, "r", encoding="utf-8") as fh:
                 return fh.read(), None
-        except UnicodeDecodeError:
+        except UnicodeDecodeError:            # MUST precede ValueError
             return None, "not_utf8"
-        except (IOError, OSError) as exc:
-            if exc.errno == errno.ESTALE and k < _ESTALE_TRIES - 1:
-                time.sleep(0.01 * (k + 1))
-                continue
+        except ValueError:                    # embedded NUL byte in the path
+            return None, "bad_path"
+        except OSError as exc:
+            if exc.errno == errno.ESTALE:
+                if k < _ESTALE_TRIES - 1:
+                    time.sleep(0.01 * (k + 1))
+                    continue
+                return None, "estale_giveup"  # reachable, unlike a post-loop return
             if exc.errno == errno.ENOENT:
                 return None, "missing"
             return None, "io:%s" % errno.errorcode.get(exc.errno, exc.errno)
-    return None, "estale_giveup"
+    return None, "estale_giveup"              # defensive; loop always returns
 ```
 
 Note the exception order: `UnicodeDecodeError` is **not** an `OSError`, but it must be caught before the generic handler for clarity, and `json.dumps` raising `TypeError` must propagate (the test asserts it) while still cleaning the temp.
