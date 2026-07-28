@@ -131,6 +131,12 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 ln -s "$(cd "$(dirname "$ABD_BIN")" && pwd)/abd" "$tmp/abd"
 env -i PATH="$tmp:/usr/bin:/bin" "$tmp/abd" --version >/dev/null || fail "symlink install broken"
 
+# 5. hook is silent and exits 0 on the NORMAL path (working interpreter).
+#    Cases 2 and 3 only exercise the shell-level no-interpreter fallback, so
+#    without this the production hook path is untested.
+out=$("$ABD_BIN" hook session-start </dev/null 2>&1) || fail "hook must exit 0 with a working interpreter"
+[ -z "$out" ] || fail "hook must print nothing on the normal path, got: $out"
+
 echo "PASS"
 ```
 
@@ -221,9 +227,21 @@ def _reconfigure_stdout():
 
 
 def main():
+    # The fail-open guard lives HERE, at the process boundary, and must decide
+    # "is this a hook?" BEFORE importing cli -- otherwise an import error in
+    # cli (or anything it pulls in later) tracebacks out of a hook and breaks
+    # the session it was supposed to be invisible to.
     _reconfigure_stdout()
-    from agent_board.cli import main as cli_main
-    raise SystemExit(cli_main(sys.argv[1:]))
+    argv = sys.argv[1:]
+    is_hook = bool(argv) and argv[0] == "hook"
+    try:
+        from agent_board.cli import main as cli_main
+        rc = cli_main(argv)
+    except BaseException:
+        if is_hook:
+            raise SystemExit(0)      # never break a coding session
+        raise
+    raise SystemExit(rc)
 
 
 if __name__ == "__main__":
