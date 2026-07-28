@@ -3251,6 +3251,45 @@ def test_unknown_age_defaults_to_active():
     assert columns.column(t, {"a": t}, D(age_days=None), TH) == "ACTIVE"
 
 
+@pytest.mark.parametrize("age,dirty,expected", [
+    (5.0, 0, "PARKED"),    # idle 5d and clean -> not active
+    (5.0, 3, "ACTIVE"),    # idle 5d but uncommitted work -> active
+    (60.0, 10, "PARKED"),  # the measured case: old dirt is stale junk
+    (1.0, 0, "ACTIVE"),    # recent commit wins regardless
+])
+def test_dirty_is_load_bearing(age, dirty, expected):
+    """`dirty` must actually change the column. With the PARKED cutoff at
+    parked_idle_days it changed nothing in 0 of 16 age values -- the entire
+    motivating measurement for this task was unimplemented."""
+    t = T("a")
+    assert columns.column(t, {"a": t}, D(age_days=age, dirty=dirty), TH) == expected
+
+
+def test_inverted_thresholds_do_not_make_an_idle_thread_active():
+    """Nothing validates config ordering; unclamped, active=10 > parked=7 made an
+    8-day-idle clean thread ACTIVE."""
+    t = T("a")
+    bad = {"active_commit_days": 10, "parked_idle_days": 7,
+           "needs_attention_idle_hours": 24}
+    assert columns.column(t, {"a": t}, D(age_days=8.0, dirty=0), bad) == "PARKED"
+
+
+def test_a_done_thread_does_not_advertise_a_stale_block():
+    """needs_attention and stale_blocks must agree; stale_blocks skips done
+    threads and needs_attention did not."""
+    a = T("a", done=True, blocked_by=["b"])
+    b = T("b", done=True)
+    threads = {"a": a, "b": b}
+    assert columns.needs_attention(a, threads, D()) == []
+    assert columns.stale_blocks(threads) == []
+
+
+def test_attention_reasons_are_deduplicated():
+    a = T("a", blocked_by=["b", "c"])
+    threads = {"a": a, "b": T("b", done=True), "c": T("c", done=True)}
+    assert columns.needs_attention(a, threads, D()).count("stale_block") == 1
+
+
 @pytest.mark.parametrize("derived,reason", [
     (D(pr={"reviewDecision": "CHANGES_REQUESTED"}), "changes_requested"),
     (D(pr={"mergeable": "CONFLICTING"}), "pr_conflicting"),
@@ -3303,7 +3342,17 @@ LIVE = ("ACTIVE", "BLOCKED", "IN REVIEW")
 
 def column(t, threads, derived, thresholds):
     """Ordered, first match wins. Each rule is an iff because it implicitly
-    negates every earlier one."""
+    negates every earlier one.
+
+    The PARKED cutoff is `active_commit_days`, NOT `parked_idle_days`. With a
+    trailing catch-all of ACTIVE and PARKED gated on `parked_idle_days`, the
+    only band the dirty rule could have decided (`active <= age < parked`,
+    clean) already fell through to ACTIVE -- so `dirty` was a complete no-op:
+    measured, it changed the column in 0 of 16 age values. `parked_idle_days`
+    now means "how long uncommitted work still counts as activity", which is
+    what makes `dirty` load-bearing and what the measurement asked for (15 of 64
+    worktrees dirty, 13 of those idle 41-104 days).
+    """
     if t.get("done"):
         return "DONE"
     for dep in t.get("blocked_by") or []:
@@ -3316,15 +3365,20 @@ def column(t, threads, derived, thresholds):
         return "IN REVIEW"
     age = derived.get("age_days")
     dirty = derived.get("dirty") or 0
+    # Clamp so the two windows cannot invert. Nothing validates config ordering,
+    # and with active_commit_days > parked_idle_days an idle thread returned
+    # ACTIVE (measured: active=10, parked=7, age=8 -> ACTIVE).
+    active_days = thresholds["active_commit_days"]
+    dirt_days = max(thresholds["parked_idle_days"], active_days)
     if derived.get("live_jobs"):
         return "ACTIVE"
-    if age is not None and age < thresholds["active_commit_days"]:
-        return "ACTIVE"
-    if dirty > 0 and age is not None and age < thresholds["parked_idle_days"]:
-        return "ACTIVE"
-    if age is not None and age >= thresholds["parked_idle_days"]:
-        return "PARKED"
-    return "ACTIVE"
+    if age is not None and age < active_days:
+        return "ACTIVE"                       # recent commit
+    if dirty > 0 and age is not None and age < dirt_days:
+        return "ACTIVE"                       # uncommitted work, still fresh
+    if age is not None and age >= active_days:
+        return "PARKED"                       # idle AND clean
+    return "ACTIVE"                           # age unknown only
 
 
 def needs_attention(t, threads, derived):
@@ -3348,13 +3402,24 @@ def needs_attention(t, threads, derived):
         reasons.append("missing_worktree")
     if derived.get("lock_stale"):
         reasons.append("lock_stale")
-    for dep in t.get("blocked_by") or []:
-        other = (threads or {}).get(dep)
-        if other is None:
-            reasons.append("dangling_blocker")
-        elif other.get("done"):
-            reasons.append("stale_block")
-    return reasons
+    # `not t.get("done")` mirrors stale_blocks(): a DONE card must not advertise
+    # a stale_block for a dependency that is also done. Without this the two
+    # deliberately-duplicated checks disagreed on the same input.
+    if not t.get("done"):
+        for dep in t.get("blocked_by") or []:
+            other = (threads or {}).get(dep)
+            if other is None:
+                reasons.append("dangling_blocker")
+            elif other.get("done"):
+                reasons.append("stale_block")
+    # dedupe: two done dependencies otherwise emit stale_block twice, which a
+    # per-reason badge renderer (T10) would draw as a duplicate icon
+    seen, out = set(), []
+    for r in reasons:
+        if r not in seen:
+            seen.add(r)
+            out.append(r)
+    return out
 
 
 def stale_blocks(threads):
