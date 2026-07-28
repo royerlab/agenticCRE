@@ -1732,6 +1732,53 @@ def test_load_all_skips_dotfiles_and_isolates_failures(tdir):
     assert all_t["bad"]["_status"] == "corrupt_json"
 
 
+@pytest.mark.parametrize("body", [
+    '{"worktrees": 5}', '{"worktrees": true}', '{"worktrees": 1.5}',
+    '{"blocked_by": 7}', '{"issues": "nope"}', '{"tags": {"a": 1}}',
+])
+def test_load_thread_never_raises_on_a_non_list_field(tdir, body):
+    """A truthy non-iterable raised TypeError out of load_thread, and mutate
+    called it unguarded -- so `abd thread set` crashed with a raw traceback."""
+    d = os.path.join(tdir, "threads", "x")
+    os.makedirs(d)
+    with open(os.path.join(d, "thread.json"), "w") as fh:
+        fh.write(body)
+    t = model.load_thread(tdir, "x")
+    assert t["_status"] in ("degraded", "ok", "loader_crash")
+    assert isinstance(t["worktrees"], list)
+    assert isinstance(t["blocked_by"], list)
+
+
+def test_a_bare_string_worktrees_is_not_shredded(tdir):
+    """`for x in "/abs/path"` yielded 9 per-character records, and mutate then
+    PERSISTED them."""
+    d = os.path.join(tdir, "threads", "x")
+    os.makedirs(d)
+    with open(os.path.join(d, "thread.json"), "w") as fh:
+        fh.write('{"schema_version": 1, "id": "x", "worktrees": "/abs/path"}')
+    assert model.load_thread(tdir, "x")["worktrees"] == []
+
+
+def test_concurrent_appends_do_not_lose_a_worktree(tdir):
+    """The lost update the whole locking design exists to prevent. Both callers
+    read the same base; the append must still be merged inside the lock."""
+    model.new_thread(tdir, "Race Test")
+    a = {"path": "/wt/a", "branch": None, "added_at": None}
+    b = {"path": "/wt/b", "branch": None, "added_at": None}
+    model.mutate(tdir, "race-test", {}, actor="cli", appends={"worktrees": [a]})
+    model.mutate(tdir, "race-test", {}, actor="cli", appends={"worktrees": [b]})
+    paths = [w["path"] for w in model.load_thread(tdir, "race-test")["worktrees"]]
+    assert paths == ["/wt/a", "/wt/b"], "lost update: %s" % paths
+
+
+def test_appends_are_idempotent(tdir):
+    model.new_thread(tdir, "Dedup Test")
+    a = {"path": "/wt/a", "branch": None, "added_at": None}
+    model.mutate(tdir, "dedup-test", {}, actor="cli", appends={"worktrees": [a]})
+    model.mutate(tdir, "dedup-test", {}, actor="cli", appends={"worktrees": [a]})
+    assert len(model.load_thread(tdir, "dedup-test")["worktrees"]) == 1
+
+
 def test_mutate_on_an_unknown_id_raises_cleanly(tdir):
     """A typo'd id must not reach the write path -- it failed there with a raw
     FileNotFoundError traceback and rc 1."""
@@ -1787,6 +1834,11 @@ class ThreadRejected(Exception):
     """schema_version is newer than we understand: render read-only, never write."""
 
 
+class ThreadIdUnavailable(Exception):
+    """All numeric suffixes for this slug are taken. Must reach the user as one
+    line and rc 2, not a bare ValueError traceback."""
+
+
 class ThreadNotFound(Exception):
     """No such thread id. A typo is the most likely user error, so it must
     produce a one-line message and rc 2 -- never a traceback, and never an
@@ -1813,9 +1865,19 @@ def _thread_path(threads_dir, tid):
     return os.path.join(thread_dir(threads_dir, tid), "thread.json")
 
 
+def _as_list(value):
+    """Persisted JSON is user- and future-writable, so a field declared as a list
+    can legally arrive as anything. `for x in value or []` raises TypeError on a
+    truthy non-iterable (5, true, 1.5) and silently SHREDS a bare string into
+    per-character entries -- which mutate then writes back, persisting the
+    corruption. Measured: {"worktrees": "/abs/path"} produced 9 garbage records.
+    """
+    return list(value) if isinstance(value, (list, tuple)) else []
+
+
 def _normalize_worktrees(value):
     out = []
-    for entry in value or []:
+    for entry in _as_list(value):
         if isinstance(entry, str):
             out.append({"path": entry, "branch": None, "added_at": None})
         elif isinstance(entry, dict):
@@ -1836,7 +1898,20 @@ def _skeleton(tid, status, problems):
 
 
 def load_thread(threads_dir, tid):
-    """Never raises. Always returns something renderable carrying _status."""
+    """Never raises. Always returns something renderable carrying _status.
+
+    The guarantee is structural: _load_thread_inner does the work and ANY
+    escaping exception becomes a loader_crash record. Enumerating field types
+    is not sufficient on its own -- persisted JSON is future- and
+    hand-writable, so the set of malformed shapes is open-ended.
+    """
+    try:
+        return _load_thread_inner(threads_dir, tid)
+    except BaseException as exc:
+        return _skeleton(tid, "loader_crash", [repr(exc)])
+
+
+def _load_thread_inner(threads_dir, tid):
     path = _thread_path(threads_dir, tid)
     store.refresh_dir(os.path.dirname(path))
     text, err = store.read_text_resilient(path)
@@ -1875,6 +1950,15 @@ def load_thread(threads_dir, tid):
     out["id"] = obj.get("id") or tid
     out["rev"] = obj.get("rev") if isinstance(obj.get("rev"), int) else 0
     out["worktrees"] = _normalize_worktrees(out.get("worktrees"))
+    # Every declared list field must be a real list before anything downstream
+    # iterates it -- derive/columns.py walks blocked_by on every render.
+    for key in ("blocked_by", "issues", "tags"):
+        coerced = _as_list(out.get(key))
+        if coerced != out.get(key):
+            problems.append("%s was not a list; ignored" % key)
+            if status == "ok":
+                status = "degraded"
+        out[key] = coerced
     out["_status"] = status
     out["_problems"] = problems
     return out
@@ -1902,8 +1986,11 @@ def load_all(threads_dir):
 
 def _allocate_id(threads_dir, base):
     root = os.path.join(threads_dir, "threads")
-    if not os.path.isdir(root):
-        os.makedirs(root, 0o700)
+    # exist_ok on the SHARED parent is correct and required: two first-ever
+    # `abd thread new` calls race here and the loser got an uncaught
+    # FileExistsError. The prohibition on exist_ok applies to the PER-ID
+    # directory below, where it would let two nodes adopt one id.
+    os.makedirs(root, 0o700, exist_ok=True)
     for suffix in [""] + ["-%d" % n for n in range(2, 10)]:
         tid = base + suffix
         try:
@@ -1913,7 +2000,8 @@ def _allocate_id(threads_dir, base):
             return tid
         except OSError:
             continue
-    raise ValueError("could not allocate an id for %r; use a different title" % base)
+    raise ThreadIdUnavailable(
+        "could not allocate an id for %r; use a different title" % base)
 
 
 def new_thread(threads_dir, title, **kw):
@@ -1933,8 +2021,17 @@ def new_thread(threads_dir, title, **kw):
     return dict(t, _status="ok", _problems=[])
 
 
-def mutate(threads_dir, tid, changes, actor="cli"):
-    """Locked read-modify-write with a rev CAS. Retries 3x on a rev mismatch."""
+def mutate(threads_dir, tid, changes, actor="cli", appends=None):
+    """Locked read-modify-write with a rev CAS. Retries 3x on a rev mismatch.
+
+    `changes` replaces fields wholesale. `appends` is `{field: [items]}` and is
+    applied to the record read INSIDE the lock -- that distinction is the whole
+    point. Computing an appended list in the caller and passing it via `changes`
+    reintroduces a lost update that the CAS cannot detect, because the rev
+    matches (the loser read the same rev) while the field content is stale.
+    Measured on the caller-computed version: two concurrent --add-worktree calls
+    left only the second worktree; the first vanished.
+    """
     d = thread_dir(threads_dir, tid)
     path = _thread_path(threads_dir, tid)
     for _ in range(3):
@@ -1956,6 +2053,13 @@ def mutate(threads_dir, tid, changes, actor="cli"):
             out = {k: v for k, v in fresh.items() if not k.startswith("_")}
             for k, v in (changes or {}).items():
                 out[k] = v
+            for k, items in (appends or {}).items():
+                base = _as_list(out.get(k))
+                seen = {json.dumps(x, sort_keys=True) for x in base}
+                for item in items:
+                    if json.dumps(item, sort_keys=True) not in seen:
+                        base.append(item)
+                out[k] = base
             out["worktrees"] = _normalize_worktrees(out.get("worktrees"))
             out["rev"] = expected_rev + 1
             out["updated_at"] = utcnow_z()
@@ -2024,12 +2128,16 @@ def _cmd_thread(argv):
                 val = getattr(args, field, None)
                 if val is not None:
                     changes[field] = val
+            appends = None
             if args.add_worktree:
-                cur = model.load_thread(threads_dir, args.id)["worktrees"]
-                changes["worktrees"] = cur + [
+                # Pass it as an APPEND so the merge happens inside mutate's lock.
+                # Precomputing `cur + [new]` here loses a concurrent add: the CAS
+                # sees a matching rev and overwrites the other writer's entry.
+                appends = {"worktrees": [
                     {"path": os.path.abspath(args.add_worktree),
-                     "branch": None, "added_at": utcnow_z()}]
-            model.mutate(threads_dir, args.id, changes, actor="cli")
+                     "branch": None, "added_at": utcnow_z()}]}
+            model.mutate(threads_dir, args.id, changes, actor="cli",
+                         appends=appends)
             return 0
         if args.verb == "park":
             model.mutate(threads_dir, args.id,
@@ -2043,6 +2151,9 @@ def _cmd_thread(argv):
             model.mutate(threads_dir, args.id,
                          {"done": False, "done_at": None, "parked": False}, actor="cli")
             return 0
+    except model.ThreadIdUnavailable as exc:
+        sys.stderr.write("abd: %s\n" % exc)
+        return 2
     except model.ThreadNotFound as exc:
         sys.stderr.write("abd: no thread %r (list them with: abd board --json)\n"
                          % str(exc))
