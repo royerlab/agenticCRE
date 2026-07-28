@@ -777,6 +777,19 @@ def test_both_resolvers_reject_a_non_directory_start(repo_with_worktrees):
     assert anchor.git_common_dir_pure(str(f)) is None
 
 
+def test_both_resolvers_agree_through_a_symlinked_repo_path(repo_with_worktrees, tmp_path):
+    """`git rev-parse` resolves symlinks; an abspath-based pure resolver does not.
+    The hook uses the pure resolver and the CLI uses the subprocess one, so a
+    disagreement here means two different boards for one repo."""
+    main, _ = repo_with_worktrees
+    link = tmp_path / "linked"
+    os.symlink(str(main), str(link))
+    got = anchor.git_common_dir_pure(str(link))
+    assert got == anchor.git_common_dir(str(link))
+    assert got == os.path.join(os.path.realpath(str(main)), ".git")
+    assert anchor.resolve_threads_dir(str(link)) == os.path.join(got, "agent-board")
+
+
 def test_submodule_resolves_to_the_superproject(repo_with_submodule):
     """A session inside a submodule must land on the SUPERPROJECT board. Without
     _demodulize it lands on .git/modules/<name>, a different and empty board."""
@@ -854,7 +867,12 @@ def git_common_dir_pure(start=None):
     hook, whose budget forbids a subprocess. Must agree with git_common_dir()
     on EVERY input, including inputs neither is expected to see.
     """
-    cur = os.path.abspath(start or os.getcwd())
+    # realpath, NOT abspath: `git rev-parse` resolves symlinks, so an abspath
+    # here makes the two resolvers disagree for a symlinked repo path -- and
+    # since the hook uses the pure resolver while the CLI uses the subprocess
+    # one, that means TWO DIFFERENT BOARDS for one repo. Measured: pure gave
+    # `<link>/.git`, subprocess gave `<target>/.git`.
+    cur = os.path.realpath(start or os.getcwd())
     # The isdir guard is required for parity, not defensiveness: git_common_dir()
     # returns None for a non-directory, and without this the pure resolver would
     # happily walk up from a FILE's parent and return a real .git -- a
@@ -915,7 +933,9 @@ def git_common_dir(start=None):
     if proc.returncode != 0:
         return None
     out = proc.stdout.strip()
-    return _demodulize(os.path.abspath(out)) if out else None
+    # realpath on both sides so the two resolvers cannot disagree no matter how
+    # git chooses to report the path.
+    return _demodulize(os.path.realpath(out)) if out else None
 
 
 def project_name(common):
