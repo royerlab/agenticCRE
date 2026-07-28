@@ -2334,6 +2334,43 @@ def test_tail_returns_only_the_last_n(tmp_path):
     assert [r["kind"] for r in got] == ["k47", "k48", "k49"]
 
 
+def test_tail_keeps_every_record_when_the_window_lands_on_a_boundary(tmp_path):
+    """`len(buf) >= 65536` is not the same question as "is the first record
+    truncated". When the seek lands exactly on a newline the first record is
+    complete, and the proxy silently dropped it: 2259 of 2260 returned."""
+    p = tmp_path / "h.jsonl"
+    recs = [json.dumps({"kind": "k%d" % i, "ts": "t"}) + "\n" for i in range(4000)]
+    blob = "".join(recs).encode()
+    nl = blob.rfind(b"\n", 0, len(blob) - 65536)
+    trimmed = blob[nl + 1:]                  # window now starts at a record start
+    p.write_bytes(trimmed)
+    assert len(trimmed) >= 65536
+    on_disk = trimmed.decode().strip().split("\n")
+    got = events.read_events_tail(str(p), 10 ** 6)
+    assert len(got) == len(on_disk), "lost %d record(s)" % (len(on_disk) - len(got))
+    assert got[0]["kind"] == json.loads(on_disk[0])["kind"]
+
+
+def test_tail_drops_only_the_truncated_leading_record(tmp_path):
+    """The complement: when the window really does start mid-record, that
+    fragment must be dropped rather than parsed."""
+    p = tmp_path / "h.jsonl"
+    recs = [json.dumps({"kind": "k%d" % i, "ts": "t"}) + "\n" for i in range(4000)]
+    blob = "".join(recs).encode()
+    nl = blob.rfind(b"\n", 0, len(blob) - 65536)
+    p.write_bytes(blob[nl + 5:])             # start deliberately mid-record
+    got = events.read_events_tail(str(p), 10 ** 6)
+    assert got, "should still return the intact records"
+    assert all("kind" in r for r in got)
+
+
+def test_short_file_never_drops_its_first_record(tmp_path):
+    p = tmp_path / "h.jsonl"
+    p.write_text('{"kind":"first","ts":"t"}\n{"kind":"second","ts":"t"}\n')
+    got = events.read_events_tail(str(p), 10)
+    assert [r["kind"] for r in got] == ["first", "second"]
+
+
 def test_missing_shard_returns_empty(tmp_path):
     assert events.read_events_tail(str(tmp_path / "nope.jsonl"), 5) == []
 
@@ -2428,25 +2465,42 @@ def append_event(threads_dir, tid, record):
 
 
 def _tail_bytes(path, nbytes):
+    """Return (buf, head_truncated).
+
+    Reads one byte of LOOKBEHIND before the window so the caller can tell
+    whether the window began at a record boundary. Using `len(buf) >= nbytes`
+    as a proxy for "the first record is truncated" is WRONG: when the seek
+    lands exactly on a newline the first record is complete, and dropping it
+    silently loses the oldest event -- from the very timeline whose job is
+    telling a human what happened while they were away. Measured on the proxy
+    version: a 65540-byte shard returned 2259 of 2260 records, with the true
+    first record (k1740) missing.
+    """
     with io.open(path, "rb") as fh:
-        try:
-            fh.seek(-nbytes, os.SEEK_END)
-        except (IOError, OSError):
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        start = size - nbytes
+        if start <= 0:
             fh.seek(0)
-        return fh.read()
+            return fh.read(), False          # whole file: nothing truncated
+        fh.seek(start - 1)                   # one byte of lookbehind
+        buf = fh.read()
+        if buf[:1] == b"\n":
+            return buf[1:], False            # window began at a record boundary
+        return buf, True                     # first record really is truncated
 
 
 def read_events_tail(path, n):
     """Tolerate partial lines -- that is the NORMAL case, not an edge case."""
     try:
-        buf = _tail_bytes(path, 65536)
+        buf, head_truncated = _tail_bytes(path, 65536)
     except (IOError, OSError):
         return []
     if not buf.endswith(b"\n"):
         buf = buf.rpartition(b"\n")[0]          # drop the in-flight fragment
     out = []
     parts = buf.split(b"\n")
-    if len(buf) >= 65536 and len(parts) > 1:
+    if head_truncated and len(parts) > 1:
         parts = parts[1:]                       # drop a truncated leading record
     for raw in parts:
         if not raw.strip():
