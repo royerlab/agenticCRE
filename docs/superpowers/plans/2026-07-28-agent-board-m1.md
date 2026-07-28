@@ -2337,18 +2337,31 @@ def test_tail_returns_only_the_last_n(tmp_path):
 def test_tail_keeps_every_record_when_the_window_lands_on_a_boundary(tmp_path):
     """`len(buf) >= 65536` is not the same question as "is the first record
     truncated". When the seek lands exactly on a newline the first record is
-    complete, and the proxy silently dropped it: 2259 of 2260 returned."""
+    complete, and the proxy silently dropped it.
+
+    The fixture must be BYTE-EXACT. An earlier version trimmed a variable-width
+    corpus so the FILE started on a boundary, which is not the same as the
+    WINDOW starting on one -- it landed 4 bytes into a record and returned
+    2259/2260 under both the buggy and the fixed code, discriminating nothing.
+    Fixed-width 64-byte records make `65536 % 64 == 0`, so `size - 65536` is
+    exactly a record start. Verified: 1023 records under the proxy (k001024
+    missing), 1024 after the fix.
+    """
     p = tmp_path / "h.jsonl"
-    recs = [json.dumps({"kind": "k%d" % i, "ts": "t"}) + "\n" for i in range(4000)]
-    blob = "".join(recs).encode()
-    nl = blob.rfind(b"\n", 0, len(blob) - 65536)
-    trimmed = blob[nl + 1:]                  # window now starts at a record start
-    p.write_bytes(trimmed)
-    assert len(trimmed) >= 65536
-    on_disk = trimmed.decode().strip().split("\n")
+    width, count = 64, 2048
+    recs = []
+    for i in range(count):
+        pad = width - 1 - len(json.dumps({"kind": "k%06d" % i, "ts": "t", "p": ""}))
+        recs.append(json.dumps(
+            {"kind": "k%06d" % i, "ts": "t", "p": "x" * pad}) + "\n")
+    assert len({len(r) for r in recs}) == 1 and len(recs[0]) == width
+    p.write_bytes("".join(recs).encode())
+    size = p.stat().st_size
+    assert (size - 65536) % width == 0, "window must start on a record boundary"
     got = events.read_events_tail(str(p), 10 ** 6)
-    assert len(got) == len(on_disk), "lost %d record(s)" % (len(on_disk) - len(got))
-    assert got[0]["kind"] == json.loads(on_disk[0])["kind"]
+    assert len(got) == 65536 // width, "lost %d record(s)" % (
+        65536 // width - len(got))
+    assert got[0]["kind"] == "k%06d" % (count - 65536 // width)
 
 
 def test_tail_drops_only_the_truncated_leading_record(tmp_path):
