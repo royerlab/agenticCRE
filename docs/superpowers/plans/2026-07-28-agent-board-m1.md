@@ -1418,6 +1418,24 @@ def test_failure_after_open_leaves_no_orphan_lockfile(tmp_path, monkeypatch):
     store.release_thread_lock(lk)
 
 
+def test_non_oserror_in_the_open_window_also_cleans_up_and_propagates(
+        tmp_path, monkeypatch):
+    """MemoryError/KeyboardInterrupt in the same window orphans the lock just as
+    ENOSPC did. Cleanup must cover BaseException -- but the exception must
+    propagate, not be downgraded to a 'lock unavailable' None."""
+    def boom(fd, data):
+        raise MemoryError("simulated heap exhaustion")
+
+    monkeypatch.setattr(os, "write", boom)
+    with pytest.raises(MemoryError):
+        store.acquire_thread_lock(str(tmp_path))
+    monkeypatch.undo()
+    assert not os.path.exists(os.path.join(str(tmp_path), ".lock"))
+    lk = store.acquire_thread_lock(str(tmp_path))
+    assert lk is not None
+    store.release_thread_lock(lk)
+
+
 def test_eight_concurrent_writers_preserve_all_eight_mutations(tmp_path):
     """The measurement that overturned the no-lock design: unlocked RMW lost
     5 of 6 updates. With the O_EXCL lock all 8 must survive."""
@@ -1478,6 +1496,24 @@ class Lock(object):
         self.path = path
 
 
+def _discard_own_lock(fd, path):
+    """Close and remove a lockfile THIS process just created with O_EXCL.
+
+    Not the forbidden "break another holder's lock" -- O_EXCL succeeding proves
+    ownership. Both operations are individually guarded so a failing close
+    cannot prevent the unlink, which is the one that matters: a surviving file
+    poisons the thread permanently.
+    """
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
 def acquire_thread_lock(thread_dir):
     """Return a Lock, or None meaning FAILED OPEN.
 
@@ -1517,15 +1553,18 @@ def acquire_thread_lock(thread_dir):
                 {"host": HOST, "pid": os.getpid(), "ts": time.time()}).encode("utf-8"))
             os.fsync(fd)
         except OSError:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
+            _discard_own_lock(fd, p)
             return None                           # fail open, nothing left behind
+        except BaseException:
+            # Cleanup must cover MORE than OSError. A MemoryError or a
+            # KeyboardInterrupt in this window would otherwise orphan the lock
+            # and poison the thread exactly as ENOSPC did -- same failure,
+            # different exception type. Mirrors atomic_write_json's own
+            # `except BaseException: ...; raise` in this module. Re-raise rather
+            # than returning None: a signal or an exhausted heap is not a
+            # "lock unavailable" condition and must not be silently downgraded.
+            _discard_own_lock(fd, p)
+            raise
         return Lock(fd, p)
 
 
