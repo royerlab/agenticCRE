@@ -3579,24 +3579,30 @@ def test_contrast_ratio_reference_values():
     assert round(palette.contrast_ratio("#000000", "#000000"), 1) == 1.0
 
 
-def test_dark_palette_text_colours_meet_wcag_aa():
-    bg = palette.DARK["bg"]
-    for key in ("ok", "warn", "bad", "chrome", "txt", "dim", "faint"):
-        cr = palette.contrast_ratio(palette.DARK[key], bg)
-        assert cr >= 4.5, "DARK[%s] contrast %.2f < 4.5" % (key, cr)
+@pytest.mark.parametrize("theme", ["DARK", "LIGHT"])
+def test_every_palette_text_colour_meets_wcag_aa(theme):
+    """Keys are derived from the palette, not hand-listed. Hand-listed tuples
+    silently under-covered: the LIGHT loop omitted `faint` entirely, so a future
+    edit could push it below 4.5 with nothing failing."""
+    pal = getattr(palette, theme)
+    keys = [k for k in pal if k != "bg"]
+    assert len(keys) >= 6, "palette shrank unexpectedly: %s" % keys
+    for key in keys:
+        cr = palette.contrast_ratio(pal[key], pal["bg"])
+        assert cr >= 4.5, "%s[%s]=%s contrast %.2f < 4.5" % (
+            theme, key, pal[key], cr)
 
 
-def test_light_palette_text_colours_meet_wcag_aa():
-    bg = palette.LIGHT["bg"]
-    for key in ("ok", "warn", "bad", "chrome", "txt", "dim"):
-        cr = palette.contrast_ratio(palette.LIGHT[key], bg)
-        assert cr >= 4.5, "LIGHT[%s] contrast %.2f < 4.5" % (key, cr)
-
-
-def test_dark_hexes_are_not_reused_on_the_light_background():
-    """They score 1.77 / 1.83 / 3.60 / 2.09 on white -- all failing AA."""
-    for key in ("ok", "warn", "chrome"):
-        assert palette.DARK[key] != palette.LIGHT[key]
+def test_no_dark_hex_is_reused_on_the_light_background():
+    """The four cited scores (1.77 / 1.83 / 3.60 / 2.09 on white) are DARK's
+    ok/warn/bad/chrome, but the hand-listed tuple omitted `bad`. Derive the keys
+    instead, and assert the real property -- that any shared hex would fail AA --
+    rather than merely that the strings differ."""
+    for key in [k for k in palette.DARK if k != "bg" and k in palette.LIGHT]:
+        if palette.DARK[key] == palette.LIGHT[key]:
+            cr = palette.contrast_ratio(palette.DARK[key], palette.LIGHT["bg"])
+            assert cr >= 4.5, "%s reused as %s scores %.2f on light" % (
+                key, palette.DARK[key], cr)
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -3613,7 +3619,7 @@ import unicodedata
 
 GLYPH = {
     "ok":               "✓",   # v  check
-    "warn":             "⚠",   # !  warning sign (class N -- NOT U+25B2, class A)
+    "warn":             "⚠",   # !  U+26A0 warning sign
     "bad":              "✕",   # x  multiplication x
     "live_job":         "⣿",   # *  braille full cell
     "needs_attention":  "⚑",   # !  black flag
@@ -3655,11 +3661,27 @@ SEMANTIC = ("ok", "warn", "bad", "blocked", "collision", "needs_attention")
 # The N/Na form of this rule wrongly rejected `…` U+2026 and `·` U+00B7, both of
 # which the spec's own board mockup uses throughout. `⛔` U+26D4 stays banned --
 # it is class W and cw() measures it at 2, which was the original real bug.
-assert all(unicodedata.east_asian_width(c) not in ("W", "F")
-           for g in GLYPH.values() for c in g)
-assert "️" not in "".join(GLYPH.values())
-assert len({GLYPH[k] for k in SEMANTIC}) == len(SEMANTIC)
-assert set(ASCII) == set(GLYPH)
+# Each assertion carries a diagnostic. A violation fails at IMPORT, which is a
+# collection error for the whole test file -- so the nicely-formatted messages in
+# test_glyphs.py never run in the one scenario they were written for, and a bare
+# AssertionError would name neither the key nor the codepoint.
+_wide = [(k, c, unicodedata.east_asian_width(c))
+         for k, g in GLYPH.items() for c in g
+         if unicodedata.east_asian_width(c) in ("W", "F")]
+assert not _wide, "double-width glyph(s) shift the card border: %s" % _wide
+
+_vs16 = [k for k, g in GLYPH.items() if "\ufe0f" in g]
+assert not _vs16, "VS16 makes a codepoint class A; found in: %s" % _vs16
+
+_dupes = {}
+for _k in SEMANTIC:
+    _dupes.setdefault(GLYPH[_k], []).append(_k)
+_collided = {g: ks for g, ks in _dupes.items() if len(ks) > 1}
+assert not _collided, "semantic states share a glyph: %s" % _collided
+
+assert set(ASCII) == set(GLYPH), (
+    "ASCII/GLYPH key mismatch: only-GLYPH=%s only-ASCII=%s"
+    % (sorted(set(GLYPH) - set(ASCII)), sorted(set(ASCII) - set(GLYPH))))
 
 
 def table(ascii_mode):
