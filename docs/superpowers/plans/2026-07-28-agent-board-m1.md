@@ -265,7 +265,7 @@ Create `plugins/agent-board/.claude-plugin/plugin.json`. `author` **must** be an
 }
 ```
 
-Add to the existing `plugins` array in `.claude-plugin/marketplace.json` (do not disturb the other 7 entries):
+Add to the existing `plugins` array in `.claude-plugin/marketplace.json`. As of `origin/main@16d6971` that array holds **9** entries (`weekly-review`, `prep-report`, `analyze-project`, `project-manager`, `paperbanana`, `generate-slides`, `figure-style`, `meeting-distill`, `codeql-quality-review`) — append a tenth and leave all nine byte-identical:
 
 ```json
     {
@@ -1146,11 +1146,10 @@ Expected: FAIL — `AttributeError: module 'agent_board.store' has no attribute 
 
 - [ ] **Step 3: Write the implementation**
 
-Append to `plugins/agent-board/agent_board/store.py`:
+Append to `plugins/agent-board/agent_board/store.py`. **Add `random` and `socket` to the existing import block at the top of the file** — do not introduce a second import block mid-file:
 
 ```python
-import random
-import socket
+# --- add to the top-of-file imports: import random, import socket ---
 
 HOST = socket.gethostname().split(".")[0].lower()
 LOCK_TIMEOUT_S = 5.0
@@ -1582,6 +1581,7 @@ def _cmd_thread(argv):
     import argparse
 
     from agent_board import anchor, model
+    from agent_board.timeutil import utcnow_z
 
     ap = argparse.ArgumentParser(prog="abd thread")
     sub = ap.add_subparsers(dest="verb", required=True)
@@ -1629,8 +1629,7 @@ def _cmd_thread(argv):
                 cur = model.load_thread(threads_dir, args.id)["worktrees"]
                 changes["worktrees"] = cur + [
                     {"path": os.path.abspath(args.add_worktree),
-                     "branch": None, "added_at": __import__(
-                         "agent_board.timeutil", fromlist=["x"]).utcnow_z()}]
+                     "branch": None, "added_at": utcnow_z()}]
             model.mutate(threads_dir, args.id, changes, actor="cli")
             return 0
         if args.verb == "park":
@@ -1638,7 +1637,6 @@ def _cmd_thread(argv):
                          {"parked": True, "parked_reason": args.reason}, actor="cli")
             return 0
         if args.verb == "done":
-            from agent_board.timeutil import utcnow_z
             model.mutate(threads_dir, args.id,
                          {"done": True, "done_at": utcnow_z()}, actor="cli")
             return 0
@@ -3131,9 +3129,13 @@ def _rstrip(spans):
     return spans
 
 
-def render_board(board, width, ascii_mode=False, meta=None):
+def render_board(board, width, *, ascii_mode=False, meta=None):
     """The ONLY place geometry is computed. Returns a list of lines, each a list
-    of Spans. Emit backends colour spans and must never re-derive widths."""
+    of Spans. Emit backends colour spans and must never re-derive widths.
+
+    ascii_mode and meta are keyword-only (spec 8.2) so a positional call site
+    cannot silently swap them.
+    """
     g = glyph_table(ascii_mode)
     m = dict(board.get("meta") or {})
     m.update(meta or {})
@@ -3473,7 +3475,6 @@ def build_board(threads_dir, repo, cfg=None):
         wt_index[os.path.realpath(row["worktree"])] = row
 
     out = {name: [] for name in COLUMN_ORDER}
-    live_jobs = 0
     for tid in sorted(threads):
         t = threads[tid]
         d, wt_lines, notes = derive_thread(t, rows, wt_index, cfg)
@@ -3500,7 +3501,9 @@ def build_board(threads_dir, repo, cfg=None):
                  "branch": base or "?",
                  "head": (git_._git(repo, "rev-parse", "--short", "HEAD") or "?").strip(),
                  "open": sum(len(v) for k, v in out.items() if k != "DONE"),
-                 "live_jobs": live_jobs, "collisions": 0,
+                 # jobs and collisions land in M2; M1 renders the zero state so
+                 # the header layout is already exercised at final width.
+                 "live_jobs": 0, "collisions": 0,
                  "clock": time.strftime("%H:%M", time.localtime())},
         "columns": out,
         "collisions": [],
