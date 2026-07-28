@@ -308,9 +308,23 @@ Ordered, first match wins. Each rule is an iff because it implicitly negates all
 2. **BLOCKED** iff not DONE **and** `∃ b ∈ t.blocked_by` such that `T.get(b)` exists and `T[b].done` is false. A **missing** id does *not* block; it raises the `dangling_blocker` badge. `T.get(b)`, never `T[b]` — **[REVERSAL]** a dangling id raised `KeyError` and took the whole board down; declared state is user-authored and a thread file can be deleted while another still references it.
 3. **PARKED** iff not DONE, not BLOCKED, **and** `t.parked` is true. **[REVERSAL of locked decision #3's ordering]** Explicit user intent must beat derived PR state; the original order left an explicitly-parked thread rendering as IN REVIEW.
 4. **IN REVIEW** iff none of the above **and** some owned worktree's branch has an open, non-draft PR.
-5. **ACTIVE** iff none of the above **and** ( `live_jobs ≠ ∅` **or** `age_days < thresholds.active_commit_days` **or** ( `dirty > 0` **and** `age_days < thresholds.parked_idle_days` ) ).
-6. **PARKED** (derived) iff none of the above **and** `age_days >= thresholds.parked_idle_days`.
-7. **ACTIVE** otherwise.
+5. **ACTIVE** iff none of the above **and** ( `live_jobs ≠ ∅` **or** `age_days < active_days` **or** ( `dirty > 0` **and** `age_days < dirt_days` ) ).
+6. **PARKED** (derived) iff none of the above **and** `age_days >= active_days`.
+7. **ACTIVE** otherwise (i.e. `age_days` is unknown).
+
+where `active_days = thresholds.active_commit_days` and
+`dirt_days = max(thresholds.parked_idle_days, active_days)`.
+
+**[CORRECTION 2026-07-28]** Rule 6 previously used `parked_idle_days`. With rule
+7 as a catch-all, the only band rule 5's dirty clause could decide
+(`active <= age < parked`, clean) already fell through to ACTIVE, so **`dirty`
+was a complete no-op** — measured during T9 review, it changed the column in
+**0 of 16** age values, leaving the task's entire motivating measurement
+unimplemented. Rule 6 now cuts at `active_days`, which makes `parked_idle_days`
+mean *how long uncommitted work still counts as activity* and makes `dirty`
+load-bearing. The `max()` clamp exists because nothing validates config
+ordering: with `active_commit_days > parked_idle_days` an 8-day-idle clean
+thread returned ACTIVE.
 
 **[REVERSAL — measured miscalibration]** The obvious rule `dirty > 0 → ACTIVE` was refuted on the real repo: 15 of 64 worktrees are dirty, but **13 of those 15 last committed 41–104 days ago**, and only **2 of 64** committed within 3 days. Ungated, the board would light up ~17 ACTIVE cards for a repo with 2 live efforts — reproducing the exact "lost track" failure the tool exists to fix. Dirt is *stale-junk* evidence unless it is recent; old dirt renders as a `▪` badge on a PARKED card.
 
