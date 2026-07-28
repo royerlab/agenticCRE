@@ -1779,6 +1779,31 @@ def test_appends_are_idempotent(tdir):
     assert len(model.load_thread(tdir, "dedup-test")["worktrees"]) == 1
 
 
+def test_appends_dedup_by_path_not_whole_record(tdir):
+    """The CLI stamps a fresh added_at every invocation, so whole-record equality
+    would let `--add-worktree /same/path` run twice append the same worktree
+    twice and render it twice on one card. Identity is the path."""
+    model.new_thread(tdir, "Restamp Test")
+    for stamp in ("2026-07-28T10:00:00Z", "2026-07-28T11:00:00Z"):
+        model.mutate(tdir, "restamp-test", {}, actor="cli", appends={
+            "worktrees": [{"path": "/wt/same", "branch": None, "added_at": stamp}]})
+    wts = model.load_thread(tdir, "restamp-test")["worktrees"]
+    assert [w["path"] for w in wts] == ["/wt/same"], wts
+    assert wts[0]["added_at"] == "2026-07-28T10:00:00Z", "first add wins"
+
+
+def test_malformed_worktrees_is_flagged_not_silently_dropped(tdir):
+    """Un-crashing is not enough: the user must be told data was discarded."""
+    d = os.path.join(tdir, "threads", "x")
+    os.makedirs(d)
+    with open(os.path.join(d, "thread.json"), "w") as fh:
+        fh.write('{"schema_version": 1, "id": "x", "worktrees": "/abs/path"}')
+    t = model.load_thread(tdir, "x")
+    assert t["worktrees"] == []
+    assert t["_status"] == "degraded"
+    assert any("worktrees" in p for p in t["_problems"]), t["_problems"]
+
+
 def test_mutate_on_an_unknown_id_raises_cleanly(tdir):
     """A typo'd id must not reach the write path -- it failed there with a raw
     FileNotFoundError traceback and rc 1."""
@@ -1865,6 +1890,20 @@ def _thread_path(threads_dir, tid):
     return os.path.join(thread_dir(threads_dir, tid), "thread.json")
 
 
+# Which field of an appended record establishes identity. Whole-record equality
+# is WRONG for worktrees: the CLI stamps a fresh `added_at` on every invocation,
+# so `--add-worktree /same/path` twice at different times would append the same
+# worktree twice and render it twice on one card.
+_APPEND_KEYS = {"worktrees": "path"}
+
+
+def _append_identity(field, item):
+    key = _APPEND_KEYS.get(field)
+    if key and isinstance(item, dict):
+        return json.dumps(item.get(key), sort_keys=True)
+    return json.dumps(item, sort_keys=True)
+
+
 def _as_list(value):
     """Persisted JSON is user- and future-writable, so a field declared as a list
     can legally arrive as anything. `for x in value or []` raises TypeError on a
@@ -1949,7 +1988,14 @@ def _load_thread_inner(threads_dir, tid):
         out.setdefault(k, list(default) if isinstance(default, list) else default)
     out["id"] = obj.get("id") or tid
     out["rev"] = obj.get("rev") if isinstance(obj.get("rev"), int) else 0
-    out["worktrees"] = _normalize_worktrees(out.get("worktrees"))
+    raw_worktrees = out.get("worktrees")
+    out["worktrees"] = _normalize_worktrees(raw_worktrees)
+    if raw_worktrees is not None and not isinstance(raw_worktrees, (list, tuple)):
+        # Coercing without flagging would leave the headline field of this very
+        # bug silently dropping data -- un-crashed but still invisible.
+        problems.append("worktrees was not a list; ignored")
+        if status == "ok":
+            status = "degraded"
     # Every declared list field must be a real list before anything downstream
     # iterates it -- derive/columns.py walks blocked_by on every render.
     for key in ("blocked_by", "issues", "tags"):
@@ -2055,10 +2101,12 @@ def mutate(threads_dir, tid, changes, actor="cli", appends=None):
                 out[k] = v
             for k, items in (appends or {}).items():
                 base = _as_list(out.get(k))
-                seen = {json.dumps(x, sort_keys=True) for x in base}
+                seen = {_append_identity(k, x) for x in base}
                 for item in items:
-                    if json.dumps(item, sort_keys=True) not in seen:
+                    ident = _append_identity(k, item)
+                    if ident not in seen:
                         base.append(item)
+                        seen.add(ident)
                 out[k] = base
             out["worktrees"] = _normalize_worktrees(out.get("worktrees"))
             out["rev"] = expected_rev + 1
