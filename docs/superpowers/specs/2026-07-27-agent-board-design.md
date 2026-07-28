@@ -1044,7 +1044,17 @@ Strip trailing whitespace from every emitted line.
 
 **Horizontal lanes only. `--layout columns` is CUT.** Measured at 200 cols: `columns` = 7193 chars, **61% whitespace**, 21–24 trailing-whitespace lines; `lanes` = 4917 chars, **28% whitespace**, 0–2. Terminal height scrolls; width does not. Cutting it removes ~30 lines, one flag, one silent no-op bug and half the golden-test matrix.
 
-**Glyphs — East-Asian-width class N or Na only**, so a badge never shifts a card border:
+**Glyphs — no East-Asian-width class W or F**, so a badge never shifts a card border.
+
+**[CORRECTION 2026-07-28]** This rule previously read "class N or Na only", which
+was both stricter than needed and internally incoherent. `cw()` counts only W and
+F as two cells, and **every card frame character is class A** (U+2500 U+2502
+U+256D U+256E U+2570 U+256F U+2501 — all measured A), so a table of ~120 class-A
+frame cells per card cannot coexist with a ban on class A in a 15-glyph table.
+Class A renders one cell outside a CJK locale, and a CJK locale auto-routes to the
+ASCII table. The N/Na form wrongly rejected `…` U+2026 and `·` U+00B7 — both used
+throughout the mockup below. `⛔` U+26D4 remains banned: it is class W and `cw()`
+measures it at 2, which was the original real bug.
 
 | role | glyph | U+ | ascii | | role | glyph | U+ | ascii |
 |---|---|---|---|---|---|---|---|---|
