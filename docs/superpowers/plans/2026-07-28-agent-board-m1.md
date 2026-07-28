@@ -29,11 +29,15 @@ Every task's requirements implicitly include this section. Values are copied ver
 - **No `forge.enabled` or `jobs.enabled` config key may exist** — capability enablement is *derived* and reported by `abd doctor`. Note the deliberate exception: `collisions.enabled` **is** legitimate, because it is a user preference (turn the feature off), not a capability probe. (§2.4)
 - **Config lists REPLACE on merge, dicts deep-merge.** Therefore the only user-facing list key is the additive `collisions.ignore_globs_extra`; a replaceable `collisions.ignore_globs` must not exist, or one added pattern silently drops all 30 defaults. (§2.4, §6.2)
 - **Platform: Linux, macOS, WSL.** Windows is not supported in M1.
+- **Commit in the feature worktree, never in the main checkout.** `…/github_repos/claude-plugins` is the **`main`** checkout and carries unrelated uncommitted work; committing there would put agent-board on `main`. All work happens in the `agent-board-m1` worktree. Every commit step below uses `cd "$REPO"`.
 - **Test interpreter.** Only the conda env has pytest here. Export once per shell:
   ```bash
+  export REPO=/hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins-agent-board-m1
+  export ABD=$REPO/plugins/agent-board
   export PY=/home/yang-joon.kim/.conda/envs/gReLu/bin/python   # py3.10, pytest 9.0.2
-  export ABD=/hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins/plugins/agent-board
+  export PYTHONPATH=$ABD${PYTHONPATH:+:$PYTHONPATH}
   ```
+  `$REPO` is the worktree root; re-point it if the worktree is ever recreated elsewhere.
   All `Run:` commands below use `$PY -m pytest`. `/usr/bin/python3.{9,11,12}` have **no** pytest.
 - **Never `cd` in a test or fixture.** During spec verification a `cd $TMPDIR/x` silently failed (empty `$TMPDIR`) and a following `git init` re-initialised **inside the real repo**, landing two commits on `main`. Use `git -C` exclusively and `tmp_path` for scratch. (§11.1)
 
@@ -328,7 +332,7 @@ Expected: `PASS` from the script (both shells) and `✔ Validation passed` from 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board .claude-plugin/marketplace.json
 git diff --cached --name-only          # verify all 7 files are staged
 git commit -m "feat(agent-board): plugin scaffold, sh launcher, version command"
@@ -616,7 +620,7 @@ Expected: 9 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/timeutil.py \
         plugins/agent-board/agent_board/config.py \
         plugins/agent-board/tests/test_config.py
@@ -895,7 +899,7 @@ Expected: 9 passed. If `test_threads_dir_is_invisible_to_git` fails, stop — th
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/anchor.py \
         plugins/agent-board/tests/conftest.py \
         plugins/agent-board/tests/test_anchor.py
@@ -1125,7 +1129,7 @@ Expected: 11 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/store.py \
         plugins/agent-board/tests/test_store_write.py
 git commit -m "feat(agent-board): atomic JSON write and fail-soft resilient read"
@@ -1304,7 +1308,7 @@ Expected: 5 passed. The 8-writer test takes ~1 s.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/store.py \
         plugins/agent-board/tests/test_store_lock.py
 git commit -m "feat(agent-board): O_EXCL thread lock that fails open and never breaks a holder"
@@ -1769,7 +1773,7 @@ Expected: 13 passed; the smoke prints `demo-effort` and the JSON shows `"rev": 2
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/model.py \
         plugins/agent-board/agent_board/cli.py \
         plugins/agent-board/tests/test_model.py
@@ -2018,7 +2022,7 @@ Expected: 9 + 13 = 22 passed. The concurrency test takes ~5 s.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/events.py \
         plugins/agent-board/agent_board/model.py \
         plugins/agent-board/tests/test_events.py
@@ -2462,7 +2466,7 @@ Expected: 16 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/derive plugins/agent-board/tests/test_git.py \
         plugins/agent-board/tests/conftest.py
 git commit -m "feat(agent-board): read-only git signal layer with --no-optional-locks"
@@ -2731,7 +2735,7 @@ Expected: 21 passed (17 named + 5 parametrized cases, minus overlap).
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/derive/columns.py \
         plugins/agent-board/tests/test_columns.py
 git commit -m "feat(agent-board): if-and-only-if column rules and attention badges"
@@ -2934,7 +2938,7 @@ Expected: 10 passed. If a WCAG assertion fails, adjust the hex toward the backgr
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/render plugins/agent-board/tests/test_glyphs.py
 git commit -m "feat(agent-board): alignment-safe glyph tables and WCAG-AA palettes"
 ```
@@ -3320,7 +3324,7 @@ Expected: all passed. `test_max_line_width_equals_the_target` is the strictest �
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/render/layout.py \
         plugins/agent-board/agent_board/render/emit_plain.py \
         plugins/agent-board/tests/test_render.py
@@ -3705,7 +3709,7 @@ Expected: full suite green; the last command prints a header, an `ACTIVE (1)` la
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/claude-plugins
+cd "$REPO"
 git add plugins/agent-board/agent_board/board.py plugins/agent-board/agent_board/cli.py \
         plugins/agent-board/tests/test_board_cli.py
 git diff --cached --name-only
