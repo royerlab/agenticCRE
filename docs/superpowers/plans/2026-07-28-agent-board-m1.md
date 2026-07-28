@@ -692,6 +692,26 @@ def repo_with_worktrees(tmp_path):
 
 
 @pytest.fixture
+def repo_with_submodule(tmp_path):
+    """Fixture 8: a superproject with a submodule. Returns (outer, sub_path).
+
+    Required in THIS task because `_demodulize` ships here: a real submodule's
+    `.git` file holds a RELATIVE `gitdir:` pointing into
+    `<outer>/.git/modules/<name>`, which is exactly the path shape that must be
+    truncated back to the superproject.
+    """
+    inner = _init(tmp_path / "inner", branch="trunk")
+    commit(inner, "inner.txt")
+    outer = _init(tmp_path / "outer", branch="trunk")
+    commit(outer, "outer.txt")
+    subprocess.run(["git", "-C", str(outer), "-c", "protocol.file.allow=always",
+                    "submodule", "add", "-q", str(inner), "sub"],
+                   check=True, capture_output=True)
+    git(outer, "commit", "-qm", "add submodule")
+    return outer, outer / "sub"
+
+
+@pytest.fixture
 def bare_repo_with_worktree(tmp_path):
     """Fixture 2: bare repo + 1 linked worktree. Kills `dirname(common)`."""
     seed = _init(tmp_path / "seed", branch="trunk")
@@ -731,13 +751,40 @@ def test_agree_from_subdirectory_of_a_worktree(repo_with_worktrees):
     main, wts = repo_with_worktrees
     sub = wts[0] / "deep" / "nested"
     sub.mkdir(parents=True)
-    assert anchor.git_common_dir_pure(str(sub)) == anchor.git_common_dir(str(sub))
+    got = anchor.git_common_dir_pure(str(sub))
+    assert got == anchor.git_common_dir(str(sub))
+    # pin the value too -- otherwise both returning None would pass vacuously
+    assert got == os.path.join(str(main), ".git")
 
 
 def test_bare_repo_common_dir_is_the_bare_dir_itself(bare_repo_with_worktree):
     bare, wt = bare_repo_with_worktree
     assert anchor.git_common_dir(str(bare)) == str(bare)
-    assert anchor.git_common_dir_pure(str(wt)) == anchor.git_common_dir(str(wt))
+    assert anchor.git_common_dir_pure(str(bare)) == str(bare)
+    got = anchor.git_common_dir_pure(str(wt))
+    assert got == anchor.git_common_dir(str(wt))
+    assert got == str(bare)                       # not vacuous
+
+
+def test_both_resolvers_reject_a_non_directory_start(repo_with_worktrees):
+    """The invariant is agreement on EVERY input. The subprocess resolver guards
+    with isdir; without the same guard the pure one walks up from the file's
+    parent and returns a real .git."""
+    main, _ = repo_with_worktrees
+    f = main / "base.txt"
+    assert f.is_file()
+    assert anchor.git_common_dir(str(f)) is None
+    assert anchor.git_common_dir_pure(str(f)) is None
+
+
+def test_submodule_resolves_to_the_superproject(repo_with_submodule):
+    """A session inside a submodule must land on the SUPERPROJECT board. Without
+    _demodulize it lands on .git/modules/<name>, a different and empty board."""
+    outer, sub = repo_with_submodule
+    expected = os.path.join(str(outer), ".git")
+    assert anchor.git_common_dir(str(sub)) == expected
+    assert anchor.git_common_dir_pure(str(sub)) == expected
+    assert anchor.resolve_threads_dir(str(sub)) == os.path.join(expected, "agent-board")
 
 
 def test_project_name_strips_dot_git_and_never_returns_the_parent():
@@ -804,8 +851,16 @@ def _read_first_line(path):
 
 def git_common_dir_pure(start=None):
     """Resolve the git common dir WITHOUT spawning git. Used by the SessionStart
-    hook, whose budget forbids a subprocess. Must agree with git_common_dir()."""
+    hook, whose budget forbids a subprocess. Must agree with git_common_dir()
+    on EVERY input, including inputs neither is expected to see.
+    """
     cur = os.path.abspath(start or os.getcwd())
+    # The isdir guard is required for parity, not defensiveness: git_common_dir()
+    # returns None for a non-directory, and without this the pure resolver would
+    # happily walk up from a FILE's parent and return a real .git -- a
+    # demonstrated divergence in the one invariant this module exists to hold.
+    if not os.path.isdir(cur):
+        return None
     while True:
         dot = os.path.join(cur, ".git")
         if os.path.isdir(dot):
