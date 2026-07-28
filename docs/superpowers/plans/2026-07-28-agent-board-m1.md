@@ -550,23 +550,35 @@ def _set_path(cfg, dotted, value):
     node[parts[-1]] = value
 
 
+_UNREAD = object()      # "nothing to merge" -- distinct from a parsed JSON null
+
+
 def _read_json(path, problems):
-    """Return the parsed object, or None. Records every failure EXCEPT a simply
-    absent file. `FileNotFoundError` must be caught before the generic OSError
-    arm (it is a subclass) -- otherwise "no config file" is indistinguishable
-    from "config file exists but is unreadable", and a permission error silently
-    reverts the user to defaults with no explanation."""
+    """Return the parsed object, or the `_UNREAD` sentinel. Records every failure
+    EXCEPT a simply absent file.
+
+    Two traps, both load-bearing:
+    (1) `None` cannot be the "nothing here" return value, because `json.load`
+        returns `None` for a file containing literal `null` -- so a sentinel is
+        required or a `null` config is silently indistinguishable from no config.
+    (2) `FileNotFoundError` must be caught before the generic `OSError` arm (it
+        is a subclass). Otherwise "no config file" collapses into "config file
+        exists but is unreadable", and a permission error silently reverts the
+        user to defaults with no explanation.
+    """
+    if not os.path.exists(path):
+        return _UNREAD                               # the normal, silent case
     try:
         with io.open(path, "r", encoding="utf-8") as fh:
             return json.load(fh)
     except FileNotFoundError:
-        return None                                  # the normal, silent case
+        return _UNREAD                # deleted between exists() and open()
     except (IOError, OSError) as exc:
         problems.append("%s: unreadable: %s" % (path, exc))
-        return None
+        return _UNREAD
     except (ValueError, UnicodeDecodeError) as exc:
         problems.append("%s: %s" % (path, exc))
-        return None
+        return _UNREAD
 
 
 def load_config(start=None):
@@ -580,9 +592,10 @@ def load_config(start=None):
     found = _read_json(path, problems)
     if isinstance(found, dict):
         cfg = deep_merge(cfg, found)
-    elif found is not None:
+    elif found is not _UNREAD:
         # valid JSON but not an object (a list, string, number, or `null`):
-        # fall back to defaults, but never silently
+        # fall back to defaults, but never silently. Compare against the
+        # sentinel, NOT None -- `null` must reach this branch.
         problems.append("%s: top level is %s, expected an object"
                         % (path, type(found).__name__))
 
