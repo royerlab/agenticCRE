@@ -313,7 +313,7 @@ Ordered, first match wins. Each rule is an iff because it implicitly negates all
 7. **ACTIVE** otherwise (i.e. `age_days` is unknown).
 
 where `active_days = thresholds.active_commit_days` and
-`dirt_days = max(thresholds.parked_idle_days, active_days)`.
+`dirt_days = thresholds.parked_idle_days`.
 
 **[CORRECTION 2026-07-28]** Rule 6 previously used `parked_idle_days`. With rule
 7 as a catch-all, the only band rule 5's dirty clause could decide
@@ -325,6 +325,16 @@ mean *how long uncommitted work still counts as activity* and makes `dirty`
 load-bearing. The `max()` clamp exists because nothing validates config
 ordering: with `active_commit_days > parked_idle_days` an 8-day-idle clean
 thread returned ACTIVE.
+
+**[CORRECTION 2 — same day]** That first correction also added a
+`max(parked_idle_days, active_commit_days)` clamp, justified as fixing the
+inverted-config case. **It fixed nothing**: measured, the clamp changed the
+outcome in **0 of 270** `(age, dirty, active, parked)` combinations, because when
+`active > parked` rule 5's dirty band `[active, parked)` is already empty. The
+clamp was dead defensiveness carrying a false rationale — the same defect class
+as the no-op it was added alongside. Removed. The real semantics, now tested:
+under an inverted config `active_commit_days` alone decides and dirt cannot
+rescue an idle thread, which is coherent rather than a bug.
 
 **[REVERSAL — measured miscalibration]** The obvious rule `dirty > 0 → ACTIVE` was refuted on the real repo: 15 of 64 worktrees are dirty, but **13 of those 15 last committed 41–104 days ago**, and only **2 of 64** committed within 3 days. Ungated, the board would light up ~17 ACTIVE cards for a repo with 2 live efforts — reproducing the exact "lost track" failure the tool exists to fix. Dirt is *stale-junk* evidence unless it is recent; old dirt renders as a `▪` badge on a PARKED card.
 

@@ -3265,13 +3265,21 @@ def test_dirty_is_load_bearing(age, dirty, expected):
     assert columns.column(t, {"a": t}, D(age_days=age, dirty=dirty), TH) == expected
 
 
-def test_inverted_thresholds_do_not_make_an_idle_thread_active():
-    """Nothing validates config ordering; unclamped, active=10 > parked=7 made an
-    8-day-idle clean thread ACTIVE."""
+@pytest.mark.parametrize("age,dirty,expected", [
+    (8.0, 0, "ACTIVE"),    # config says <10d is recent, so 8d IS recent
+    (8.0, 9, "ACTIVE"),
+    (11.0, 0, "PARKED"),   # past active_commit_days -> idle
+    (11.0, 9, "PARKED"),   # dirt band [10,7) is empty, so dirt cannot rescue it
+])
+def test_inverted_thresholds_have_defined_semantics(age, dirty, expected):
+    """With active_commit_days > parked_idle_days the dirt band degenerates to
+    empty and active_commit_days alone decides. That is coherent, not a bug --
+    an earlier version of this test asserted PARKED for age=8, which contradicted
+    the user's own config saying anything under 10 days is recent."""
     t = T("a")
     bad = {"active_commit_days": 10, "parked_idle_days": 7,
            "needs_attention_idle_hours": 24}
-    assert columns.column(t, {"a": t}, D(age_days=8.0, dirty=0), bad) == "PARKED"
+    assert columns.column(t, {"a": t}, D(age_days=age, dirty=dirty), bad) == expected
 
 
 def test_a_done_thread_does_not_advertise_a_stale_block():
@@ -3365,11 +3373,13 @@ def column(t, threads, derived, thresholds):
         return "IN REVIEW"
     age = derived.get("age_days")
     dirty = derived.get("dirty") or 0
-    # Clamp so the two windows cannot invert. Nothing validates config ordering,
-    # and with active_commit_days > parked_idle_days an idle thread returned
-    # ACTIVE (measured: active=10, parked=7, age=8 -> ACTIVE).
+    # active_commit_days alone decides the PARKED cutoff; parked_idle_days only
+    # bounds how long uncommitted work still counts. No clamp is needed: if a
+    # config inverts them (active > parked) the dirt band [active, parked) is
+    # simply empty, which a max() would produce identically -- measured, max()
+    # changed the outcome in 0 of 270 (age, dirty, active, parked) combinations.
     active_days = thresholds["active_commit_days"]
-    dirt_days = max(thresholds["parked_idle_days"], active_days)
+    dirt_days = thresholds["parked_idle_days"]
     if derived.get("live_jobs"):
         return "ACTIVE"
     if age is not None and age < active_days:
