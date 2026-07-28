@@ -2384,6 +2384,41 @@ def test_short_file_never_drops_its_first_record(tmp_path):
     assert [r["kind"] for r in got] == ["first", "second"]
 
 
+def test_multibyte_record_stays_within_the_byte_bound_and_stays_valid(tmp_path):
+    """The bound is BYTES; slicing by characters is a no-op for multi-byte text,
+    and appending to already-closed JSON makes the reader skip the line -- so the
+    event is dropped, not truncated. Measured pre-fix: 4747 bytes, unparseable,
+    reader saw 0 records."""
+    d = tmp_path / "agent-board"
+    (d / "threads" / "t").mkdir(parents=True)
+    cjk = "\u65e5" * 2000
+    events.append_event(str(d), "t", {"kind": "note", "text": cjk,
+                                      "goal": cjk, "next_action": cjk})
+    p = d / "threads" / "t" / "events" / events.shard_name()
+    raw = p.read_bytes().rstrip(b"\n")
+    assert len(raw) <= events.MAX_LINE, "%d bytes exceeds the bound" % len(raw)
+    json.loads(raw.decode("utf-8"))             # must be valid JSON
+    got = events.read_events_tail(str(p), 10)
+    assert len(got) == 1, "the event was dropped, not truncated"
+    assert got[0]["truncated"] is True
+
+
+def test_a_non_dict_line_does_not_crash_the_reader(tmp_path):
+    p = tmp_path / "h.jsonl"
+    p.write_text('{"kind":"a","ts":"t"}\n"just a string"\n[1,2]\n{"kind":"b","ts":"t"}\n')
+    got = events.read_events_tail(str(p), 10)
+    assert [r["kind"] for r in got] == ["a", "b"]
+
+
+def test_read_thread_events_survives_a_non_string_ts(tmp_path):
+    d = tmp_path / "agent-board"
+    ev = d / "threads" / "t" / "events"
+    ev.mkdir(parents=True)
+    (ev / "h.jsonl").write_text('{"kind":"a","ts":123}\n{"kind":"b","ts":"t"}\n')
+    got = events.read_thread_events(str(d), "t", 10)
+    assert {r["kind"] for r in got} == {"a", "b"}
+
+
 def test_missing_shard_returns_empty(tmp_path):
     assert events.read_events_tail(str(tmp_path / "nope.jsonl"), 5) == []
 
@@ -2462,12 +2497,29 @@ def append_event(threads_dir, tid, record):
                     rec[field] = rec[field][:512] + "…"
             rec["truncated"] = True
             line = json.dumps(rec, ensure_ascii=False, sort_keys=True)
-            if len(line.encode("utf-8")) > MAX_LINE:
-                line = line[:MAX_LINE - 2] + '"}'
+        if len(line.encode("utf-8")) > MAX_LINE:
+            # NEVER slice serialised JSON. Slicing by characters while the bound
+            # is measured in BYTES is a no-op for multi-byte text, and appending
+            # '"}' to an already-closed object yields invalid JSON that the
+            # reader silently skips -- so the event is DROPPED, not truncated,
+            # violating both stated invariants at once. Measured with three
+            # 2000-char CJK fields: 4747 bytes, unparseable, reader saw 0
+            # records. Emit a minimal VALID record instead.
+            line = json.dumps({
+                "ts": str(rec.get("ts"))[:32],
+                "host": str(rec.get("host"))[:64],
+                "kind": str(rec.get("kind"))[:64],
+                "actor": str(rec.get("actor"))[:64],
+                "truncated": True,
+                "fields_dropped": True,
+            }, ensure_ascii=False, sort_keys=True)
         path = _shard_path(threads_dir, tid)
         d = os.path.dirname(path)
-        if not os.path.isdir(d):
-            os.makedirs(d, 0o700)
+        # exist_ok, not check-then-create: two hosts racing the FIRST event for a
+        # thread both pass an isdir() check, and the loser's FileExistsError is
+        # swallowed by the outer handler -- dropping the event entirely. The same
+        # idiom is already used for the threads/ root in model.py.
+        os.makedirs(d, 0o700, exist_ok=True)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             os.write(fd, (line + "\n").encode("utf-8"))
@@ -2519,9 +2571,11 @@ def read_events_tail(path, n):
         if not raw.strip():
             continue
         try:
-            out.append(json.loads(raw.decode("utf-8")))
+            parsed = json.loads(raw.decode("utf-8"))
         except Exception:
             continue                            # completes on the next render
+        if isinstance(parsed, dict):            # a bare scalar/array would crash
+            out.append(parsed)                  # the ts sort in read_thread_events
     return out[-n:]
 
 
@@ -2536,7 +2590,9 @@ def read_thread_events(threads_dir, tid, n):
     for name in shards:
         if name.endswith(".jsonl"):
             records.extend(read_events_tail(os.path.join(d, name), n))
-    records.sort(key=lambda r: r.get("ts") or "")
+    # str(): a non-string ts from a hand-edited or future record would otherwise
+    # raise TypeError out of the one function whose job is catching a human up.
+    records.sort(key=lambda r: str(r.get("ts") or ""))
     return records[-n:]
 ```
 
