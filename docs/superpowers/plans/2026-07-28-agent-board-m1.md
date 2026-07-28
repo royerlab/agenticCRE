@@ -3526,14 +3526,23 @@ import unicodedata
 from agent_board.render import glyphs, palette
 
 
-def test_every_glyph_is_east_asian_width_N_or_Na():
-    """A class-W or class-A glyph shifts the card border. U+26D4 is class W and
-    U+25B2 is class A -- both were real alignment bugs."""
+def test_no_glyph_is_double_width():
+    """Only class W and F occupy two cells under cw(), so only those can shift a
+    card border. U+26D4 (class W) was the real bug. Class A is fine: it renders
+    one cell outside a CJK locale, a CJK locale auto-routes to the ASCII table,
+    and every card frame character (U+2500 etc.) is itself class A."""
     for key, g in glyphs.GLYPH.items():
         for ch in g:
             eaw = unicodedata.east_asian_width(ch)
-            assert eaw in ("N", "Na"), "%s (%r U+%04X) is class %s" % (
+            assert eaw not in ("W", "F"), "%s (%r U+%04X) is class %s" % (
                 key, ch, ord(ch), eaw)
+
+
+def test_the_card_frame_is_class_A_so_the_rule_cannot_ban_class_A():
+    """Pins the reason the rule is W/F rather than N/Na -- if a future edit
+    tightens it back, this fails and explains why."""
+    for ch in "\u2500\u2502\u256d\u256e\u2570\u256f\u2501":
+        assert unicodedata.east_asian_width(ch) == "A"
 
 
 def test_no_variation_selector_16():
@@ -3633,7 +3642,20 @@ ASCII = {
 SEMANTIC = ("ok", "warn", "bad", "blocked", "collision", "needs_attention")
 
 # Import-time guards so a future edit cannot regress alignment.
-assert all(unicodedata.east_asian_width(c) in ("N", "Na")
+#
+# The rule is "not W and not F", NOT "N or Na only". Measured facts that settle it:
+#   * cw() counts only W and F as two cells, so those are the only classes that
+#     can shift a card border.
+#   * EVERY card frame character is class A -- U+2500 U+2502 U+256D U+256E U+2570
+#     U+256F U+2501 all measure A. Banning class A in a 15-entry glyph table while
+#     drawing ~120 class-A frame cells per card would be incoherent: if class A
+#     were unsafe the frame would already be broken.
+#   * Class A renders one cell in a Western locale and two only in a CJK context,
+#     and a CJK locale auto-routes to the ASCII table anyway (LC_* ^(zh|ja|ko)).
+# The N/Na form of this rule wrongly rejected `…` U+2026 and `·` U+00B7, both of
+# which the spec's own board mockup uses throughout. `⛔` U+26D4 stays banned --
+# it is class W and cw() measures it at 2, which was the original real bug.
+assert all(unicodedata.east_asian_width(c) not in ("W", "F")
            for g in GLYPH.values() for c in g)
 assert "️" not in "".join(GLYPH.values())
 assert len({GLYPH[k] for k in SEMANTIC}) == len(SEMANTIC)
