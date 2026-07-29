@@ -4327,16 +4327,21 @@ def test_board_with_no_threads_prints_a_hint(repo_with_worktrees, tmp_path, caps
 def test_sigpipe_under_head_exits_141(repo_with_worktrees, tmp_path):
     """`abd board --width 240 | head -1` must exit 141, not traceback.
 
-    The board MUST be large enough to fill the pipe buffer, or no broken pipe
-    ever occurs and this test certifies nothing. Proven: with a single-thread
-    fixture, deleting the `except BrokenPipeError: return 141` handler outright
-    still left the test green. 200 threads at width 240 is ~80 KB, comfortably
-    past the 64 KB buffer.
+    The board MUST be large enough to fill the pipe buffer, or nothing happens at
+    all: with a single-thread fixture this test passed even with the handler
+    deleted. 400 threads at width 240 clears 64 KB -- 200 measured only ~36.9k
+    CHARACTERS, and the guard below counts characters because `text=True`.
+
+    WHAT THIS TEST PROVES, precisely: that rc is 141 and no traceback reaches
+    stderr. It does NOT prove the `except BrokenPipeError` branch runs -- on
+    POSIX that branch is unreachable, because SIG_DFL lets the OS kill the
+    process first (measured: handler never ran, rc still 141). No POSIX test can
+    discriminate that handler's presence; do not add one believing it can.
     """
     main, _ = repo_with_worktrees
     tdir = str(tmp_path / "tb")
     os.makedirs(os.path.join(tdir, "threads"))
-    for i in range(200):
+    for i in range(400):        # 200 measured only ~36.9k chars -- see docstring
         model.new_thread(tdir, "Effort number %d with a deliberately long title" % i)
     env = dict(os.environ, PYTHONPATH=os.path.dirname(
         os.path.dirname(os.path.abspath(cli.__file__))))
@@ -4387,8 +4392,10 @@ def test_a_prunable_worktree_degrades_one_field(repo_with_worktrees, tmp_path):
     Corrupt the inner .git pointer instead, leaving the directory in place."""
     main, wts = repo_with_worktrees
     wt = wts[0]
-    with open(os.path.join(str(wt), ".git"), "w") as fh:
-        fh.write("gitdir: /nonexistent/gitdir\n")
+    # REMOVE the .git pointer, do not overwrite it: measured against real
+    # `git worktree list --porcelain`, overwriting leaves the admin-side pointer's
+    # target intact, so git never reports `prunable`. Only removal does.
+    os.remove(os.path.join(str(wt), ".git"))
     tdir = str(tmp_path / "tb")
     os.makedirs(os.path.join(tdir, "threads"))
     model.new_thread(tdir, "Pruned", worktrees=[
@@ -4561,6 +4568,16 @@ def _cmd_board(argv):
     from agent_board.render.emit_plain import emit_plain
     from agent_board.render.layout import COLUMN_ORDER, render_board
 
+    # SIG_DFL makes the OS kill us on a closed pipe, so `abd board | head -1`
+    # exits 141 (128 + SIGPIPE) instead of dumping a BrokenPipeError traceback.
+    #
+    # CONSEQUENCE, measured: because the process dies by signal, CPython never
+    # raises BrokenPipeError here, so the `except BrokenPipeError` below is
+    # UNREACHABLE on every platform this plan supports (Linux, macOS, WSL).
+    # Verified by deleting the handler entirely -- rc stayed 141 and the handler
+    # never ran. It is kept only because it becomes live where SIGPIPE does not
+    # exist (Windows, unsupported in v1). Do NOT write a test that claims to
+    # exercise it on POSIX: no such test can discriminate its presence.
     if hasattr(signal, "SIGPIPE"):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
