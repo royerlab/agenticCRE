@@ -4325,18 +4325,79 @@ def test_board_with_no_threads_prints_a_hint(repo_with_worktrees, tmp_path, caps
 
 
 def test_sigpipe_under_head_exits_141(repo_with_worktrees, tmp_path):
-    """`abd board --width 240 | head -1` must exit 141, not traceback."""
+    """`abd board --width 240 | head -1` must exit 141, not traceback.
+
+    The board MUST be large enough to fill the pipe buffer, or no broken pipe
+    ever occurs and this test certifies nothing. Proven: with a single-thread
+    fixture, deleting the `except BrokenPipeError: return 141` handler outright
+    still left the test green. 200 threads at width 240 is ~80 KB, comfortably
+    past the 64 KB buffer.
+    """
+    main, _ = repo_with_worktrees
+    tdir = str(tmp_path / "tb")
+    os.makedirs(os.path.join(tdir, "threads"))
+    for i in range(200):
+        model.new_thread(tdir, "Effort number %d with a deliberately long title" % i)
+    env = dict(os.environ, PYTHONPATH=os.path.dirname(
+        os.path.dirname(os.path.abspath(cli.__file__))))
+    size = subprocess.run(
+        [sys.executable, "-m", "agent_board", "board", "--width", "240",
+         "--root", str(main), "--store", tdir],
+        capture_output=True, text=True, env=env)
+    assert len(size.stdout) > 65536, (
+        "board is only %d bytes; too small to trigger SIGPIPE, so this test "
+        "would pass with no handler at all" % len(size.stdout))
+    proc = subprocess.run(
+        "set -o pipefail; %s -m agent_board board --width 240 --root %s "
+        "--store %s | head -1" % (sys.executable, str(main), tdir),
+        shell=True, capture_output=True, text=True, env=env,
+        executable="/bin/bash")
+    assert "Traceback" not in proc.stderr, proc.stderr
+    assert proc.returncode == 141, "expected 141, got %d" % proc.returncode
+
+
+def test_column_filter_does_not_claim_the_store_is_empty(
+        repo_with_worktrees, tmp_path, capsys):
+    """`--column DONE` on a board holding an ACTIVE thread printed "no threads
+    yet", telling the user to create a thread they already have."""
     main, _ = repo_with_worktrees
     tdir = str(tmp_path / "tb")
     os.makedirs(os.path.join(tdir, "threads"))
     model.new_thread(tdir, "Effort One")
-    env = dict(os.environ, PYTHONPATH=os.path.dirname(
-        os.path.dirname(os.path.abspath(cli.__file__))))
-    proc = subprocess.run(
-        "%s -m agent_board board --width 240 --root %s --store %s | head -1"
-        % (sys.executable, str(main), tdir),
-        shell=True, capture_output=True, text=True, env=env)
-    assert "Traceback" not in proc.stderr, proc.stderr
+    assert cli.main(["board", "--column", "DONE", "--root", str(main),
+                     "--store", tdir]) == 0
+    out = capsys.readouterr().out
+    assert "no threads yet" not in out, out
+    assert "DONE" in out
+
+
+def test_an_unknown_column_is_rejected(repo_with_worktrees, tmp_path, capsys):
+    main, _ = repo_with_worktrees
+    tdir = str(tmp_path / "tb")
+    os.makedirs(os.path.join(tdir, "threads"))
+    model.new_thread(tdir, "Effort One")
+    assert cli.main(["board", "--column", "FOO", "--root", str(main),
+                     "--store", tdir]) == 2
+    assert "unknown column" in capsys.readouterr().err
+
+
+def test_a_prunable_worktree_degrades_one_field(repo_with_worktrees, tmp_path):
+    """The existing prunable fixture rmtree's the directory, so os.path.isdir is
+    False and the FIRST branch fires -- the `prunable` check was never reached.
+    Corrupt the inner .git pointer instead, leaving the directory in place."""
+    main, wts = repo_with_worktrees
+    wt = wts[0]
+    with open(os.path.join(str(wt), ".git"), "w") as fh:
+        fh.write("gitdir: /nonexistent/gitdir\n")
+    tdir = str(tmp_path / "tb")
+    os.makedirs(os.path.join(tdir, "threads"))
+    model.new_thread(tdir, "Pruned", worktrees=[
+        {"path": str(wt), "branch": None, "added_at": None}])
+    b = board.build_board(tdir, str(main), None)
+    cards = [c for cards in b["columns"].values() for c in cards]
+    assert cards, "the board must still render"
+    assert any("missing" in n or "prunable" in n
+               for c in cards for n in c["notes"]), cards[0]["notes"]
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -4498,7 +4559,7 @@ def _cmd_board(argv):
     from agent_board import anchor, board as boardmod
     from agent_board.render import palette
     from agent_board.render.emit_plain import emit_plain
-    from agent_board.render.layout import render_board
+    from agent_board.render.layout import COLUMN_ORDER, render_board
 
     if hasattr(signal, "SIGPIPE"):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
@@ -4521,15 +4582,27 @@ def _cmd_board(argv):
         return 2
 
     data = boardmod.build_board(threads_dir, repo, None)
+    # Decide emptiness against the UNFILTERED board. Checking after the filter
+    # cannot tell "no threads at all" from "this lane is empty right now", so
+    # `--column DONE` on a board with an ACTIVE thread printed "no threads yet",
+    # which is actively wrong advice.
+    store_is_empty = not any(data["columns"].values())
     if args.column:
+        if args.column not in COLUMN_ORDER:
+            sys.stderr.write("abd: unknown column %r (known: %s)\n"
+                             % (args.column, ", ".join(COLUMN_ORDER)))
+            return 2
         data["columns"] = {k: v for k, v in data["columns"].items()
                            if k == args.column}
     if args.json:
         sys.stdout.write(_json.dumps(data, indent=2, sort_keys=True) + "\n")
         return 0
-    if not any(data["columns"].values()):
+    if store_is_empty:
         sys.stdout.write(
             "no threads yet - open one with: abd thread new --title \"...\"\n")
+        return 0
+    if not any(data["columns"].values()):
+        sys.stdout.write("no threads in %s\n" % args.column)
         return 0
 
     ascii_mode = args.ascii or (os.environ.get("ABD_ASCII") == "1")
