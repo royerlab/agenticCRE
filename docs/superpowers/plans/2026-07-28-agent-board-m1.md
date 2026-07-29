@@ -3873,6 +3873,41 @@ def test_ascii_mode_output_is_pure_ascii(width):
     assert not bad, "non-ascii in --ascii output: %r" % sorted(set(bad))
 
 
+@pytest.mark.parametrize("width", WIDTHS)
+@pytest.mark.parametrize("ascii_mode", (False, True))
+def test_long_metadata_never_overflows_the_header(width, ascii_mode):
+    """The header clipped only its LEFT segment and appended the right one
+    unclipped. Measured pre-fix with this repo's own names: width 80 -> 107 cells,
+    width 120 -> 133. The shipped fixture hid it because its strings are short."""
+    board = copy.deepcopy(BOARD)
+    board["meta"].update({
+        "project": "claude-plugins-agent-board-m1",
+        "branch": "feature/notochord-temporal-daniocell-integration",
+        "head": "d5ad8ce12", "open": 12, "collisions": 11, "live_jobs": 4})
+    for line in render_board(board, width, ascii_mode=ascii_mode):
+        text = emit_plain(line, palette.DARK, color=False)
+        assert cw(text) <= width, "overflow %d > %d: %r" % (cw(text), width, text)
+
+
+@pytest.mark.parametrize("width", [0, 1, 10, 20, 30, 40, 49, 50, 51])
+def test_narrow_widths_are_clamped_not_broken(width):
+    """Below MIN_WIDTH the card frame cannot fit at all -- measured max line 44 at
+    width 40 and 41 at width 20. Clamping renders wider than asked (a visible
+    wrap); a broken frame is worse."""
+    lines = render_board(BOARD, width)
+    target = max(width, MIN_WIDTH)
+    widths = [cw(emit_plain(l, palette.DARK, color=False)) for l in lines]
+    assert max(widths) == target, "max %d != clamped target %d" % (max(widths), target)
+
+
+def test_a_long_column_name_does_not_overflow_its_lane():
+    board = {"meta": dict(BOARD["meta"]),
+             "columns": {"ACTIVE": [dict(BOARD["columns"]["ACTIVE"][0])]},
+             "collisions": []}
+    line = _lane("A" * 200, 9999, 80, False)
+    assert cw(emit_plain(line, palette.DARK, color=False)) <= 80
+
+
 def test_no_trailing_whitespace_on_any_line():
     for line in render_board(BOARD, 120):
         text = emit_plain(line, palette.DARK, color=False)
@@ -3930,6 +3965,13 @@ from agent_board.render.glyphs import table as glyph_table
 Span = collections.namedtuple("Span", "text style")
 
 GUT = 2
+
+# Below this the card frame's fixed characters (rounded corners, rules, padding)
+# cannot fit, and every line overflows no matter how content is clipped. Measured
+# on a trivial one-card board: width 40 -> max line 44, width 30 -> 44, width 20
+# -> 41. 50 is the first width that fits. Rendering wider than asked is a visible
+# wrap; a broken frame is worse, so clamp and say so.
+MIN_WIDTH = 50
 CARD_W_PREF = 58
 
 COLUMN_ORDER = ("ACTIVE", "IN REVIEW", "BLOCKED", "PARKED", "DONE")
@@ -4039,6 +4081,7 @@ def render_board(board, width, *, ascii_mode=False, meta=None):
     cannot silently swap them.
     """
     g = glyph_table(ascii_mode)
+    width = max(width, MIN_WIDTH)                # see MIN_WIDTH
     m = dict(board.get("meta") or {})
     m.update(meta or {})
     lines = []
@@ -4050,8 +4093,17 @@ def render_board(board, width, *, ascii_mode=False, meta=None):
     right = "%d open %s %s%d %s %s%d %s %s" % (
         m.get("open", 0), sep, g["live_job"], m.get("live_jobs", 0), sep,
         g["collision"], m.get("collisions", 0), sep, m.get("clock", ""))
-    gapw = max(1, width - cw(left) - cw(right))
-    lines.append([Span(clip(left, width, g["ellipsis"]), "chrome"),
+    # Reserve space for `right` BEFORE clipping `left`, and clip `right` too.
+    # The original clipped only `left` (against the FULL width) and appended
+    # `right` unclipped, so any realistic metadata overflowed: with project
+    # "claude-plugins-agent-board-m1" and branch
+    # "feature/notochord-temporal-daniocell-integration", width 80 rendered a
+    # 107-cell header -- 27 over -- and 120 rendered 133. The shipped fixture hid
+    # it only because its strings are short.
+    right = clip(right, max(0, width - 1), g["ellipsis"])
+    left = clip(left, max(0, width - cw(right) - 1), g["ellipsis"])
+    gapw = width - cw(left) - cw(right)          # >= 1 by construction
+    lines.append([Span(left, "chrome"),
                   Span(" " * gapw, None), Span(right, "dim")])
     hline = "─" if not ascii_mode else "-"
     lines.append([Span(hline * width, "chrome")])
@@ -4087,8 +4139,11 @@ def render_board(board, width, *, ascii_mode=False, meta=None):
 
 
 def _lane(name, count, width, ascii_mode):
+    """The head must be CLIPPED, not merely have its fill clamped to zero: a long
+    column name or count could otherwise push the lane line past the target."""
+    g = glyph_table(ascii_mode)
     bar = "━" if not ascii_mode else "="
-    head = "%s %s (%d) " % (bar * 2, name, count)
+    head = clip("%s %s (%d) " % (bar * 2, name, count), width, g["ellipsis"])
     return [Span(head + bar * max(0, width - cw(head)), "chrome")]
 ```
 
