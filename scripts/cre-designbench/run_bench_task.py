@@ -139,6 +139,11 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         meta["num_turns"] = result.metadata.get("num_turns")
         meta["total_cost_usd"] = result.metadata.get("total_cost_usd")
         meta["n_tool_calls"] = len(result.tool_calls)
+        # Token-level usage is the only way to see WHERE the money went;
+        # it cannot be reconstructed after the run. On a $23.08 P1 cell,
+        # cache_creation_input_tokens alone was 621,436.
+        meta["usage"] = result.metadata.get("usage")
+        meta["cost_breakdown"] = result.metadata.get("cost_breakdown")
         # An empty final answer is a silent failure — the run "succeeded" but
         # produced nothing gradeable. Treat it as a failure so it gets requeued.
         if not (agent.final_text or "").strip():

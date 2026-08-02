@@ -337,6 +337,8 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
             "wall_seconds": meta.get("wall_seconds"),
             "num_turns": meta.get("num_turns"),
             "total_cost_usd": meta.get("total_cost_usd"),
+            "usage": meta.get("usage"),
+            "cost_breakdown": meta.get("cost_breakdown"),
         },
         "error": meta.get("error"),
     }
@@ -360,5 +362,9 @@ def append_runs_jsonl(runs_path: Path, trace: dict) -> None:
         "total_cost_usd": trace["run_metadata"]["total_cost_usd"],
         "error": trace.get("error"),
     }
+    u = trace["run_metadata"].get("usage") or {}
+    for k in ("input_tokens", "output_tokens",
+              "cache_creation_input_tokens", "cache_read_input_tokens"):
+        row[k] = u.get(k)
     with runs_path.open("a") as fh:
         fh.write(json.dumps(row, default=str) + "\n")
