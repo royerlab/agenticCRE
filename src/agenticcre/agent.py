@@ -401,6 +401,16 @@ class AgenticCREAgent:
             # MAX_OPT_INITS=2 / MAX_OPT_ITERS=20 set in its SLURM script.
             "AGENTICCRE_MAX_OPT_ITERS",
             "AGENTICCRE_MAX_OPT_INITS",
+            # MCP client timeouts. The CLI aborts any tool that is silent for
+            # MCP_TOOL_IDLE_TIMEOUT (default 1800s) — shorter than a real ISM
+            # run, so decima_optimize_seeds_wait gets killed mid-optimization
+            # and the agent falls back to hand-polling the output files with
+            # dozens of Bash calls. That flailing, not the ISM itself, is what
+            # made a P1 cell cost $23.08.
+            "MCP_TOOL_TIMEOUT",
+            "MCP_TOOL_IDLE_TIMEOUT",
+            "MCP_TIMEOUT",
+            "MCP_TIMEOUT_MS",
         ]
         for key in passthrough_env:
             if os.environ.get(key):

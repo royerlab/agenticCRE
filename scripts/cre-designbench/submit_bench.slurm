@@ -50,6 +50,15 @@ export AGENTICCRE_EXECUTION_MODE=direct
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-20}"
 export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 
+# MCP client timeouts. Default idle timeout is 1800s, which is SHORTER than a
+# real ISM run: decima_optimize_seeds_wait gets aborted mid-optimization and
+# the agent falls back to hand-polling with dozens of Bash calls (observed:
+# 64 Bash calls, $23.08 for one cell). Set well above the wall so the wait
+# tool can simply block. Value covers both s and ms interpretations.
+export MCP_TOOL_IDLE_TIMEOUT="${MCP_TOOL_IDLE_TIMEOUT:-21600000}"
+export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-21600000}"
+export MCP_TIMEOUT_MS="${MCP_TIMEOUT_MS:-21600000}"
+
 # Must be a shared NFS path (login node polls what GPU nodes write).
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/cre-designbench}"
 
