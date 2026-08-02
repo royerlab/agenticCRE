@@ -25,6 +25,7 @@ import os
 import time
 import traceback
 from pathlib import Path
+from typing import Optional
 
 STDERR_TAIL_LINES = 40
 
@@ -84,14 +85,22 @@ def cell_for_index(tasks: list[dict], reps: int, index: int) -> tuple[dict, int]
 
 
 async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
-                   max_turns: int) -> dict:
+                   max_turns: int, arm: str = "A",
+                   out_root: Optional[Path] = None) -> dict:
     """Run one headless agent design. Mirrors run_matrix.run_condition, but
-    keyed on (task, replicate) with a DONE/FAILED sentinel for resumability."""
+    keyed on (task, replicate) with a DONE/FAILED sentinel for resumability.
+
+    Also emits the handoff's deliverables: the §2 schema object (extracted from
+    the reply) and the §3 trace at ``<out>/traces/{run_id}.json``, plus one
+    append-only row in ``<out>/runs.jsonl``."""
     from agenticcre.agent import AgenticCREAgent  # lazy: heavy deps
+    import bench_schema as bs
 
     cell_dir.mkdir(parents=True, exist_ok=True)
+    run_id = bs.make_run_id(arm, task["id"], rep)
     meta = {
         "task_id": task["id"], "rep": rep, "status": "ok",
+        "run_id": run_id, "arm": arm,
         "tier": task.get("tier"), "capability": task.get("capability"),
         "organism": task.get("organism", "zebrafish"), "model": model,
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
@@ -101,6 +110,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         "max_opt_inits": os.environ.get("AGENTICCRE_MAX_OPT_INITS"),
     }
     agent = None
+    result = None
     t0 = time.monotonic()
     try:
         agent = AgenticCREAgent(
@@ -116,7 +126,8 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             headless_auto_answer=True,
             use_harness=True,
         )
-        result = await agent.run_once(task["prompt"])
+        # Frozen item wording + the identical output contract (handoff §1/§2).
+        result = await agent.run_once(bs.build_prompt(task["prompt"]))
         (cell_dir / "final_text.txt").write_text(agent.final_text or "")
         (cell_dir / "design_result.json").write_text(
             json.dumps(result.to_dict(), indent=2, default=str))
@@ -143,6 +154,29 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             if meta["status"] == "error" and meta.get("failure_class") == "unknown":
                 meta["failure_class"] = classify_failure(tail)
         (cell_dir / "run_meta.json").write_text(json.dumps(meta, indent=2, default=str))
+
+        # §3 trace + runs.jsonl row. Written even for failures — a dead job
+        # must still leave a record with status "failed" and the error.
+        try:
+            root = out_root or cell_dir.parent.parent
+            trace = bs.build_trace(
+                run_id=run_id, item=task, rep=rep, arm=arm, meta=meta,
+                result=result, final_text=(getattr(agent, "final_text", "") or ""),
+                repo_root=Path(__file__).resolve().parents[2])
+            (cell_dir / "trace.json").write_text(json.dumps(trace, indent=2, default=str))
+            traces_dir = root / "traces"
+            traces_dir.mkdir(parents=True, exist_ok=True)
+            (traces_dir / f"{run_id}.json").write_text(
+                json.dumps(trace, indent=2, default=str))
+            bs.append_runs_jsonl(root / "runs.jsonl", trace)
+            meta["schema_valid"] = trace["schema_valid"]
+            meta["schema_violations"] = trace["schema_violations"]
+            (cell_dir / "run_meta.json").write_text(
+                json.dumps(meta, indent=2, default=str))
+        except Exception as exc:   # never let trace assembly lose the run
+            (cell_dir / "trace_error.txt").write_text(traceback.format_exc())
+            print(f"[warn] trace assembly failed: {type(exc).__name__}: {exc}")
+
         # Sentinels last, so a crash mid-write never marks a cell complete.
         if meta["status"] == "ok":
             (cell_dir / "DONE").write_text(f"{meta['wall_seconds']}s\n")
@@ -162,6 +196,7 @@ def main(argv=None):
     p.add_argument("--task-id", help="explicit task id (with --rep)")
     p.add_argument("--rep", type=int, help="explicit replicate (with --task-id)")
     p.add_argument("--model", default="claude-opus-4-8")
+    p.add_argument("--arm", default="A", help="run-matrix arm label (A/B/C/D)")
     p.add_argument("--max-turns", type=int, default=60)
     p.add_argument("--force", action="store_true", help="re-run even if DONE exists")
     a = p.parse_args(argv)
@@ -184,11 +219,15 @@ def main(argv=None):
 
     print(f"[run] {task['id']} rep{rep} (tier={task.get('tier')}, "
           f"organism={task.get('organism', 'zebrafish')})")
-    meta = asyncio.run(run_cell(task, rep, cell_dir, a.model, a.max_turns))
+    meta = asyncio.run(run_cell(task, rep, cell_dir, a.model, a.max_turns,
+                                arm=a.arm, out_root=Path(a.out)))
     print(f"[{meta['status']}] {task['id']} rep{rep} "
           f"{meta['wall_seconds']}s turns={meta.get('num_turns')} "
           f"cost=${meta.get('total_cost_usd')} "
+          f"schema_valid={meta.get('schema_valid')} "
           f"{meta.get('failure_class', '')}")
+    if meta.get("schema_violations"):
+        print(f"  schema violations: {meta['schema_violations']}")
     # Non-zero exit on failure so sacct/seff reflect reality.
     return 0 if meta["status"] == "ok" else 1
 

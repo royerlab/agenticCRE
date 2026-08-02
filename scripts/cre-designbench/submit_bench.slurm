@@ -58,6 +58,7 @@ OUT="${OUT:-results/cre-designbench/run_${SLURM_ARRAY_JOB_ID:-local}}"
 REPS="${REPS:-5}"
 MODEL="${MODEL:-claude-opus-4-8}"
 MAXTURNS="${MAXTURNS:-60}"
+ARM="${ARM:-A}"
 
 if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
   echo "ERROR: ANTHROPIC_API_KEY unset — the agent cannot authenticate." >&2
@@ -73,6 +74,7 @@ python scripts/cre-designbench/run_bench_task.py \
   --reps "$REPS" \
   --index "${SLURM_ARRAY_TASK_ID}" \
   --model "$MODEL" \
+  --arm "$ARM" \
   --max-turns "$MAXTURNS"
 rc=$?
 
