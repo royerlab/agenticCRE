@@ -58,14 +58,23 @@ export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 # test — it only appears at concurrency.
 export HDF5_USE_FILE_LOCKING=FALSE
 
-# MCP client timeouts. Default idle timeout is 1800s, which is SHORTER than a
-# real ISM run: decima_optimize_seeds_wait gets aborted mid-optimization and
-# the agent falls back to hand-polling with dozens of Bash calls (observed:
-# 64 Bash calls, $23.08 for one cell). Set well above the wall so the wait
-# tool can simply block. Value covers both s and ms interpretations.
-export MCP_TOOL_IDLE_TIMEOUT="${MCP_TOOL_IDLE_TIMEOUT:-21600000}"
-export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-21600000}"
-export MCP_TIMEOUT_MS="${MCP_TIMEOUT_MS:-21600000}"
+# MCP client timeouts: DELIBERATELY UNSET.
+#
+# An earlier attempt exported MCP_TOOL_IDLE_TIMEOUT/MCP_TOOL_TIMEOUT/
+# MCP_TIMEOUT_MS = 21600000 to stop decima_optimize_seeds_wait being killed by
+# the 1800s idle default. That value is unambiguous in ms but is ~250 DAYS if
+# the var is read as seconds, and it broke the CLI's MCP client: every tool
+# call started failing with the garbage error "locking protocol" (a string
+# that exists only in the CLI's interned string table, next to alpnProtocol).
+#
+# Evidence: smoke5, before these vars, had 0 such errors; run1, immediately
+# after, had 187, and 2 of its first 3 cells produced confident data_absent
+# verdicts off a dead oracle.
+#
+# The 1800s idle timeout is therefore accepted. It makes long ISM waits
+# expensive (the agent hand-polls after the wait dies) but NOT corrupt.
+# Cost > correctness. Do not re-add these without a controlled single-cell
+# test that greps the trace for "locking protocol" first.
 
 # Must be a shared NFS path (login node polls what GPU nodes write).
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/cre-designbench}"
