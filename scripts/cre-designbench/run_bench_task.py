@@ -32,6 +32,10 @@ STDERR_TAIL_LINES = 40
 # Failure classes drive the monitor's requeue decision. Transient -> requeue;
 # permanent -> leave for a human. Order matters: first match wins.
 FAILURE_PATTERNS = [
+    # Both routes to the headless deadlock: a backgrounded sub-agent, and a
+    # backgrounded Bash used as a wait primitive.
+    ("async_stall", ("Async agent launched", '"run_in_background": true',
+                     "'run_in_background': True")),
     ("oom", ("CUDA out of memory", "OutOfMemoryError", "Killed", "oom-kill")),
     ("timeout", ("TimeoutError", "DUE TO TIME LIMIT", "asyncio.TimeoutError")),
     ("api_overload", ("overloaded_error", "rate_limit", "529", "429")),
@@ -40,7 +44,8 @@ FAILURE_PATTERNS = [
     ("node_fail", ("NODE_FAIL", "Socket timed out", "srun: error")),
 ]
 # Classes worth an automatic retry. Everything else needs eyes on it.
-TRANSIENT = {"oom", "timeout", "api_overload", "node_fail"}
+TRANSIENT = {"oom", "timeout", "api_overload", "node_fail",
+             "async_stall", "schema_invalid"}
 
 
 def classify_failure(text: str) -> str:
@@ -163,14 +168,34 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
                 run_id=run_id, item=task, rep=rep, arm=arm, meta=meta,
                 result=result, final_text=(getattr(agent, "final_text", "") or ""),
                 repo_root=Path(__file__).resolve().parents[2])
+            meta["schema_valid"] = trace["schema_valid"]
+            meta["schema_violations"] = trace["schema_violations"]
+            # A run with no valid §2 object is UNGRADEABLE — the trace is the
+            # deliverable, so this is a failure even though the agent replied
+            # and exited 0. Without this, a stalled run banks a DONE sentinel
+            # and is never retried (observed: P1 backgrounded its sub-agent,
+            # ended the turn in 27s "waiting for the completion notification",
+            # and was recorded as success).
+            if meta["status"] == "ok" and not trace["schema_valid"]:
+                meta["status"] = "error"
+                meta["error"] = f"schema invalid: {trace['schema_violations']}"
+                blob = json.dumps(trace["tool_calls"], default=str) + (
+                    getattr(agent, "final_text", "") or "")
+                stalled = ("Async agent launched" in blob
+                           or '"run_in_background": true' in blob.lower())
+                meta["failure_class"] = "async_stall" if stalled else "schema_invalid"
+
+            # Persist the trace/runs row only AFTER the guard has settled
+            # meta["status"], so they never record a stale "ok" for a run that
+            # actually failed.
+            trace["status"] = meta["status"]
+            trace["error"] = meta.get("error")
             (cell_dir / "trace.json").write_text(json.dumps(trace, indent=2, default=str))
             traces_dir = root / "traces"
             traces_dir.mkdir(parents=True, exist_ok=True)
             (traces_dir / f"{run_id}.json").write_text(
                 json.dumps(trace, indent=2, default=str))
             bs.append_runs_jsonl(root / "runs.jsonl", trace)
-            meta["schema_valid"] = trace["schema_valid"]
-            meta["schema_violations"] = trace["schema_violations"]
             (cell_dir / "run_meta.json").write_text(
                 json.dumps(meta, indent=2, default=str))
         except Exception as exc:   # never let trace assembly lose the run

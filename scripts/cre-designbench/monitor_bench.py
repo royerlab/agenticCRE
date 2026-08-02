@@ -23,7 +23,8 @@ from collections import Counter
 from pathlib import Path
 
 # Kept in sync with run_bench_task.TRANSIENT.
-TRANSIENT = {"oom", "timeout", "api_overload", "node_fail", "empty_output"}
+TRANSIENT = {"oom", "timeout", "api_overload", "node_fail", "empty_output",
+             "async_stall", "schema_invalid"}
 MAX_ATTEMPTS = 3
 
 # Resource alarm thresholds — these are what get escalated by email.

@@ -394,6 +394,13 @@ class AgenticCREAgent:
             "AGENTICCRE_EXECUTION_MODE",
             "AGENTICCRE_REPO_ROOT",
             "AGENTICCRE_CENSUS_VERSION",
+            # Benchmark cost ceilings. The optimizer tools run inside the MCP
+            # subprocess, so without these two the clamps in _opt_cap.py are
+            # silently inert no matter what the submitting job exported — a
+            # P1 smoke run took 10 seeds x 100 iters (2h27m, $18.59) with
+            # MAX_OPT_INITS=2 / MAX_OPT_ITERS=20 set in its SLURM script.
+            "AGENTICCRE_MAX_OPT_ITERS",
+            "AGENTICCRE_MAX_OPT_INITS",
         ]
         for key in passthrough_env:
             if os.environ.get(key):

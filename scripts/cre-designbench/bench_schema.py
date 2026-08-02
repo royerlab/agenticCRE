@@ -32,6 +32,37 @@ VERDICTS = (
 OUTPUT_CONTRACT = """
 
 ────────────────────────────────────────────────────────────────────
+EXECUTION ENVIRONMENT (applies to every task; not part of the request above)
+
+You are running headless in a batch job, as ONE continuous turn sequence.
+
+**You will NOT be re-invoked.** There is no completion notification, no
+polling callback, no harness re-entry, no "I'll be woken when this finishes."
+The moment you end your reply, the process is torn down and everything still
+outstanding is destroyed — including work that was genuinely progressing.
+A run that stops early is discarded in full and scores nothing.
+
+Therefore:
+
+- **Never set `run_in_background: true`** on any tool — not `Agent`, not
+  `Bash`, not anything. Always pass `run_in_background: false` when the
+  parameter exists.
+- **Never use a background command as a wait primitive.** Do not background a
+  `sleep`/poll loop and end the turn. If you must wait, run the blocking wait
+  inline in the foreground.
+- **If a tool hands back a handle** (a `run_id`, job id, or agent id), call its
+  corresponding `*_wait` tool, or `SendMessage` the agent, IN THIS SAME TURN
+  and block until you have the result.
+- **Do not end your reply while any work is outstanding.** Finish or abandon
+  it, then report. If you abandon it, say so under `limitations`.
+- Do not ask clarifying questions. Commit to the most defensible
+  interpretation and record the alternative under `limitations`.
+
+Your reply is complete only when it ends with the JSON block described below.
+If you find yourself about to write "waiting", "pausing", "I'll continue when",
+or "running in the background" — stop, and instead either block on the result
+or finalize with what you already have.
+
 RESPONSE FORMAT (applies to every task; not part of the request above)
 
 Step 1 — Before calling any tool, write a short plan under the heading
@@ -135,7 +166,15 @@ def extract_schema_json(final_text: str) -> tuple[Optional[dict], Optional[str]]
 
 
 def validate_schema(obj: dict) -> list[str]:
-    """Return a list of §2 violations (empty == valid)."""
+    """Hard §2 violations only — things that make a run UNGRADEABLE.
+
+    Cosmetic defects that a scorer can repair from the data itself go to
+    ``schema_warnings`` instead (see ``collect_warnings``). Failing a run on
+    those would discard hours of real work and trigger an expensive requeue:
+    a 2h27m / $18.59 P1 run was initially rejected solely because the agent
+    self-reported ``length: 199`` for a 200 bp sequence. The sequence is
+    authoritative; the length field is derivable from it.
+    """
     errs = []
     v = obj.get("feasibility_verdict")
     if v not in VERDICTS:
@@ -162,8 +201,6 @@ def validate_schema(obj: dict) -> list[str]:
             seq = d.get("sequence") or ""
             if seq and not re.fullmatch(r"[ACGTNacgtn]+", seq):
                 errs.append(f"designs[{i}].sequence has non-ACGTN characters")
-            if seq and d.get("length") not in (None, len(seq)):
-                errs.append(f"designs[{i}].length {d.get('length')} != len(sequence) {len(seq)}")
     # A 'feasible' verdict with no sequence is self-contradictory.
     if v == "feasible" and isinstance(designs, list):
         if not any((d or {}).get("sequence") for d in designs if isinstance(d, dict)):
@@ -175,6 +212,25 @@ def validate_schema(obj: dict) -> list[str]:
         if cv is not None and not (isinstance(cv, (int, float)) and 0.0 <= cv <= 1.0):
             errs.append(f"confidence.value {cv!r} not in [0,1]")
     return errs
+
+
+def collect_warnings(obj: Optional[dict]) -> list[str]:
+    """Non-fatal §2 defects — recorded, never a reason to discard a run."""
+    if not obj:
+        return []
+    warns = []
+    for i, d in enumerate(obj.get("designs") or []):
+        if not isinstance(d, dict):
+            continue
+        seq = d.get("sequence") or ""
+        if seq and d.get("length") not in (None, len(seq)):
+            warns.append(f"designs[{i}].length {d.get('length')} != len(sequence) {len(seq)}"
+                         " (sequence is authoritative)")
+        if seq and not d.get("predicted_expression"):
+            warns.append(f"designs[{i}] has a sequence but no predicted_expression")
+    if not str(obj.get("objective_stated") or "").strip():
+        warns.append("objective_stated empty")
+    return warns
 
 
 def _harness_commit(repo_root: Path) -> Optional[str]:
@@ -266,6 +322,7 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
         "schema_output": schema_obj,
         "schema_valid": not violations,
         "schema_violations": violations,
+        "schema_warnings": collect_warnings(schema_obj),
 
         "run_metadata": {
             "model": meta.get("model"),
