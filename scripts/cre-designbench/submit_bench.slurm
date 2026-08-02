@@ -50,6 +50,14 @@ export AGENTICCRE_EXECUTION_MODE=direct
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-20}"
 export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 
+# HDF5 file locking MUST be off. Concurrent array elements all open the same
+# DanioDecima checkpoint / .h5ad files read-only on Lustre, where POSIX locking
+# is unavailable; without this every prediction call fails with
+# "locking protocol" and the agent reports a confident but bogus data_absent.
+# Single-job runs never hit this, which is why it survived every prior smoke
+# test — it only appears at concurrency.
+export HDF5_USE_FILE_LOCKING=FALSE
+
 # MCP client timeouts. Default idle timeout is 1800s, which is SHORTER than a
 # real ISM run: decima_optimize_seeds_wait gets aborted mid-optimization and
 # the agent falls back to hand-polling with dozens of Bash calls (observed:

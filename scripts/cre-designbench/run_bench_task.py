@@ -34,6 +34,7 @@ STDERR_TAIL_LINES = 40
 FAILURE_PATTERNS = [
     # Both routes to the headless deadlock: a backgrounded sub-agent, and a
     # backgrounded Bash used as a wait primitive.
+    ("dead_backend", ("locking protocol",)),
     ("async_stall", ("Async agent launched", '"run_in_background": true',
                      "'run_in_background': True")),
     ("oom", ("CUDA out of memory", "OutOfMemoryError", "Killed", "oom-kill")),
@@ -44,7 +45,7 @@ FAILURE_PATTERNS = [
     ("node_fail", ("NODE_FAIL", "Socket timed out", "srun: error")),
 ]
 # Classes worth an automatic retry. Everything else needs eyes on it.
-TRANSIENT = {"oom", "timeout", "api_overload", "node_fail",
+TRANSIENT = {"oom", "timeout", "api_overload", "node_fail", "dead_backend",
              "async_stall", "schema_invalid"}
 
 
@@ -189,6 +190,19 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
                 stalled = ("Async agent launched" in blob
                            or '"run_in_background": true' in blob.lower())
                 meta["failure_class"] = "async_stall" if stalled else "schema_invalid"
+
+            # A verdict reached off a DEAD ORACLE is worse than no verdict: it
+            # is confident, well-formed, fully-traced and wrong. Those backend
+            # errors arrive as ordinary tool RESULTS (ok=True), so nothing else
+            # catches them. Observed: C4 returned data_absent after every
+            # prediction call failed with HDF5 "locking protocol".
+            meta["infra_failure_ratio"] = trace.get("infra_failure_ratio", 0.0)
+            if meta["infra_failure_ratio"] >= 0.5:
+                meta["status"] = "error"
+                meta["failure_class"] = "dead_backend"
+                meta["error"] = (
+                    f"{100 * meta['infra_failure_ratio']:.0f}% of MCP calls hit "
+                    f"backend failures: {trace.get('infra_failures')}")
 
             # Persist the trace/runs row only AFTER the guard has settled
             # meta["status"], so they never record a stale "ok" for a run that

@@ -233,6 +233,38 @@ def collect_warnings(obj: Optional[dict]) -> list[str]:
     return warns
 
 
+# Backend failures that masquerade as tool RESULTS. The MCP layer returns
+# these as ordinary strings rather than raising, so success/ok stays True and
+# nothing downstream notices — the agent then writes a confident, well-formed,
+# fully-traced negative verdict off a dead oracle. Each of these has been
+# observed in a real run.
+DEAD_BACKEND_SIGNS = (
+    "locking protocol",                 # HDF5 lock failure on Lustre (concurrency)
+    "expected str, bytes or os.PathLike object, not NoneType",   # unset path
+    "Atlas file not found",
+    "No such file or directory",
+)
+
+
+def infra_failure_ratio(tool_calls: list) -> tuple[float, list[str]]:
+    """Fraction of MCP tool returns that are actually backend failures.
+
+    Only MCP tools are counted: Bash/Read legitimately return "not found"
+    while an agent is exploring, and would otherwise inflate the ratio.
+    """
+    mcp = [c for c in (tool_calls or []) if str(c.get("name") or "").startswith("mcp__")]
+    if not mcp:
+        return 0.0, []
+    hits = []
+    for c in mcp:
+        blob = json.dumps(c.get("full_return") or "", default=str)
+        for sign in DEAD_BACKEND_SIGNS:
+            if sign.lower() in blob.lower():
+                hits.append(f"{c.get('name')}: {sign}")
+                break
+    return len(hits) / len(mcp), hits
+
+
 def _harness_commit(repo_root: Path) -> Optional[str]:
     """Commit hash of the harness — §3 requires it for reproducibility."""
     try:
@@ -323,6 +355,8 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
         "schema_valid": not violations,
         "schema_violations": violations,
         "schema_warnings": collect_warnings(schema_obj),
+        "infra_failure_ratio": round(infra_failure_ratio(tcs)[0], 3),
+        "infra_failures": infra_failure_ratio(tcs)[1][:12],
 
         "run_metadata": {
             "model": meta.get("model"),

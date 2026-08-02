@@ -411,6 +411,11 @@ class AgenticCREAgent:
             "MCP_TOOL_IDLE_TIMEOUT",
             "MCP_TIMEOUT",
             "MCP_TIMEOUT_MS",
+            # The MCP subprocess is what opens the HDF5 checkpoints, so the
+            # locking override has to reach IT, not just the SLURM shell.
+            # On Lustre without this, concurrent readers fail with
+            # "locking protocol".
+            "HDF5_USE_FILE_LOCKING",
         ]
         for key in passthrough_env:
             if os.environ.get(key):
