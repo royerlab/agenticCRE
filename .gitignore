@@ -300,3 +300,4 @@ analysis/**/*_reasoning_review.md
 analysis/**/transcript.md
 analysis/**/slurm.out
 analysis/**/reasoning_trace*.txt
+.email-report-thread
