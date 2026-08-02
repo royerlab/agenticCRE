@@ -50,6 +50,28 @@ export AGENTICCRE_EXECUTION_MODE=direct
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-20}"
 export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 
+# ---------------------------------------------------------------------------
+# ROOT CAUSE of the "locking protocol" failures: ~/.cache is a SYMLINK to
+# Lustre (/hpc/scratch/...), and Lustre has no POSIX file locking. The Claude
+# CLI keeps live MCP state under $XDG_CACHE_HOME/claude-cli-nodejs/<project>/
+# (mcp-logs-prediction, mcp-logs-optimization, ...) — a path keyed by PROJECT,
+# not by job, so all concurrent array cells contend on the SAME files. Locking
+# there fails and every MCP tool call returns the bare string
+# "locking protocol".
+#
+# This is invisible at concurrency 1 (every single-cell smoke run was clean)
+# and fatal at concurrency 6 (2 of 3 cells produced confident data_absent
+# verdicts off a dead oracle).
+#
+# Fix: give each cell a PRIVATE, NODE-LOCAL cache. /tmp is node-local here.
+export XDG_CACHE_HOME="${TMPDIR:-/tmp}/xdgcache_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID:-0}"
+mkdir -p "$XDG_CACHE_HOME"
+# ...but keep the heavy model caches on shared storage so weights are not
+# re-downloaded per cell. HF_HOME must be set explicitly because newer
+# huggingface_hub derives its default from XDG_CACHE_HOME.
+export HF_HOME="${HF_HOME:-/hpc/scratch/group.data.science/yang-joon.kim/.cache/huggingface}"
+echo "XDG_CACHE_HOME=$XDG_CACHE_HOME (node-local)  HF_HOME=$HF_HOME (shared)"
+
 # HDF5 file locking MUST be off. Concurrent array elements all open the same
 # DanioDecima checkpoint / .h5ad files read-only on Lustre, where POSIX locking
 # is unavailable; without this every prediction call fails with
