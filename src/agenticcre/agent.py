@@ -481,6 +481,15 @@ class AgenticCREAgent:
             hooks=self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else None,
             allowed_tools=allowed_tools,
             max_turns=self.max_turns,
+            # The SDK buffers one CLI stdout JSON message at a time and aborts
+            # above _DEFAULT_MAX_BUFFER_SIZE (1 MB). Long agentic runs exceed
+            # that: 5 of 37 benchmark cells died with "JSON message exceeded
+            # maximum buffer size of 1048576 bytes" after 440-804 tool calls.
+            # No single tool return was large (max observed 56 KB) — it is the
+            # accumulated message that overflows. Env-overridable; None keeps
+            # the SDK default.
+            max_buffer_size=int(os.environ.get(
+                "AGENTICCRE_MAX_BUFFER_BYTES", 32 * 1024 * 1024)),
             permission_mode="bypassPermissions",
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),

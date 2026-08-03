@@ -53,6 +53,16 @@ Therefore:
 - **If a tool hands back a handle** (a `run_id`, job id, or agent id), call its
   corresponding `*_wait` tool, or `SendMessage` the agent, IN THIS SAME TURN
   and block until you have the result.
+- **Never poll with `Bash`.** If a `*_wait` tool times out or returns without a
+  result, call that SAME `*_wait` tool again — it resumes waiting. Do not
+  write shell loops that `sleep`, `ls`, `find`, `cat` or `test -f` to watch for
+  output files. Hundreds of such calls will exhaust the run without producing
+  an answer: 5 of 37 cells in a previous batch died this way after 440-804
+  tool calls. Re-calling the wait tool is always cheaper and always correct.
+- **If you have called more than ~40 tools without new information**, stop
+  exploring and finalize with whatever you have, recording the shortfall under
+  `limitations`. A partial answer that is delivered beats a complete one that
+  never arrives.
 - **Do not end your reply while any work is outstanding.** Finish or abandon
   it, then report. If you abandon it, say so under `limitations`.
 - Do not ask clarifying questions. Commit to the most defensible
