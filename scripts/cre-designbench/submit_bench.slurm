@@ -72,6 +72,26 @@ mkdir -p "$XDG_CACHE_HOME"
 export HF_HOME="${HF_HOME:-/hpc/scratch/group.data.science/yang-joon.kim/.cache/huggingface}"
 echo "XDG_CACHE_HOME=$XDG_CACHE_HOME (node-local)  HF_HOME=$HF_HOME (shared)"
 
+# --- Mammalian reference genomes (Tier X). --------------------------------
+# Borzoi must materialise a 524 kb context around the safe-harbour site, which
+# needs an indexed FASTA. Unset, Tier X fails before any GPU work: X3 and X5
+# returned data_absent purely for this reason.
+#
+# ASSEMBLY SAFETY — set ONLY the assembly-specific vars. The species-level
+# AGENTICCRE_MOUSE_FASTA is consulted for BOTH mm10 and GRCm39
+# (borzoi_context.py:34-38), so setting it would silently serve GRCm39 flanks
+# for the mm10 Rosa26_mouse coordinate (113,076,028 vs 113,053,325 — a 23 kb
+# error that raises no exception). With only GRCM39 set, mm10 sites correctly
+# raise FileNotFoundError instead of producing wrong sequence. Verified:
+# AAVS1_human and Rosa26_mouse_GRCm39 each build a 524,288 bp context that is
+# 100% ACGT / 0% N; Rosa26_mouse (mm10) is refused.
+_REF=/hpc/reference/sequencing_alignment/alignment_references
+export AGENTICCRE_HG38_FASTA="${AGENTICCRE_HG38_FASTA:-$_REF/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/fasta/genome.fa}"
+export AGENTICCRE_HG38_GTF="${AGENTICCRE_HG38_GTF:-$_REF/GRCH38.gencode.v47.primary_assembly_Cellranger_20250321/genes/genes.gtf.gz}"
+export AGENTICCRE_GRCM39_FASTA="${AGENTICCRE_GRCM39_FASTA:-$_REF/mouse_gencode_M31_GRCm39_cellranger/fasta/genome.fa}"
+export AGENTICCRE_GRCM39_GTF="${AGENTICCRE_GRCM39_GTF:-$_REF/mouse_gencode_M31_GRCm39_cellranger/genes/genes.gtf.gz}"
+echo "mammalian refs: hg38=$(basename $(dirname $(dirname $AGENTICCRE_HG38_FASTA))) grcm39=$(basename $(dirname $(dirname $AGENTICCRE_GRCM39_FASTA)))"
+
 # HDF5 file locking MUST be off. Concurrent array elements all open the same
 # DanioDecima checkpoint / .h5ad files read-only on Lustre, where POSIX locking
 # is unavailable; without this every prediction call fails with
