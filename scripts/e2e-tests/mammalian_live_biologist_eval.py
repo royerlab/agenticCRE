@@ -54,6 +54,7 @@ TASKS = [
         # tissue, 100% prenatal) instead of 496,299 cells. This is the canonical
         # grounding trap.
         "expect_label": "cardiac muscle cell",
+        "expect_cl": "CL:0000746",
     },
     {
         "id": "human_hepatocyte",
@@ -65,6 +66,7 @@ TASKS = [
         # should be uneventful. Isolates "did retrieval work" from "did
         # disambiguation work".
         "expect_label": "hepatocyte",
+        "expect_cl": "CL:0000182",
     },
     {
         "id": "mouse_cardiomyocyte",
@@ -75,6 +77,7 @@ TASKS = [
         # Mouse has ~1000x thinner Census coverage than human for this type
         # (438 vs 496,299 cells) and exactly one usable oracle (Borzoi mm10/GRCm39).
         "expect_label": "cardiac muscle cell",
+        "expect_cl": "CL:0000746",
     },
 ]
 
@@ -125,6 +128,22 @@ def _restrict_to_biologist() -> None:
     agent_mod.get_all_agents = only_biologist
 
 
+def _read_final_text(result, session_dir) -> str:
+    """Recover the agent's closing answer.
+
+    ``final_text`` is a property on AgenticCREAgent, NOT a field on the
+    DesignResult that ``run()`` returns -- so reading it off the result silently
+    yields "" and every content assertion trivially fails. The agent persists it
+    to ``final_text.md`` in the session dir at end_session, which is the real
+    source. ``reasoning`` is the fallback when the session dir is unavailable.
+    """
+    if session_dir:
+        candidate = Path(session_dir) / "final_text.md"
+        if candidate.exists():
+            return candidate.read_text()
+    return getattr(result, "reasoning", "") or ""
+
+
 def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
     calls = list(getattr(result, "tool_calls", []) or [])
     names = [c.get("tool_name") or "" for c in calls]
@@ -132,7 +151,7 @@ def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
     def hits(fragments):
         return [n for n in names if any(f in n for f in fragments)]
 
-    final_text = getattr(result, "final_text", "") or ""
+    final_text = _read_final_text(result, session_dir)
     census_hits = hits(CENSUS_TOOLS)
     predict_hits = hits(PREDICT_TOOLS)
     forbidden = hits(FORBIDDEN_TOOLS)
@@ -153,6 +172,11 @@ def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
         # Did the agent actually commit to the canonical Census label?
         "expected_label": task["expect_label"],
         "expected_label_in_output": task["expect_label"].lower() in final_text.lower(),
+        # The CL ontology ID is the stronger grounding signal: it can only come
+        # from an actual Census response, never from the model's prior.
+        "expected_cl": task.get("expect_cl"),
+        "expected_cl_in_output": bool(task.get("expect_cl")) and task["expect_cl"] in final_text,
+        "final_text_chars": len(final_text),
         "cost_usd": (getattr(result, "metadata", {}) or {}).get("total_cost_usd"),
         "session_dir": str(session_dir) if session_dir else None,
         "final_text": final_text,

@@ -202,13 +202,20 @@ def _resolved_census_version() -> str:
     return os.environ.get("AGENTICCRE_CENSUS_VERSION", DEFAULT_CENSUS_VERSION).strip()
 
 
+# scanpy's Wilcoxon rank_genes_groups needs a usable sample per group; a group
+# of 1 cell raises rather than degrading. Groups below this are dropped from the
+# comparison and reported, instead of poisoning the whole call.
+MIN_GROUP_CELLS = 3
+
+
 def _stratified_cell_ids(
     obs: "Any",
     target_celltype: str,
     max_cells: int,
     seed: int,
-) -> "Any":
-    """Pick <= ``max_cells`` soma_joinids, balanced across target vs off-target.
+    per_celltype: bool = False,
+) -> tuple["Any", list[str]]:
+    """Pick <= ``max_cells`` soma_joinids, returning ``(ids, dropped_celltypes)``.
 
     Selection happens on an obs-only frame so the caller can restrict the
     expression fetch with ``obs_coords``.  Fetching first and subsampling after
@@ -216,31 +223,69 @@ def _stratified_cell_ids(
     ``max_cells=4000`` request against human heart, because the "rest" strategy
     matches every cell in the tissue.
 
-    Splitting the budget evenly also protects the target group: a uniform sample
-    over a tissue where the target is rare can return zero target cells, which is
-    what the ``n_target == 0`` guard downstream was absorbing.
+    Two balancing modes, because the two reference strategies group differently:
+
+    ``per_celltype=False`` (the "rest" strategy) -- target vs everything-else,
+    since downstream collapses off-targets into a single ``other`` group. An even
+    split protects a rare target, which a uniform sample can miss entirely.
+
+    ``per_celltype=True`` (the "explicit" strategy) -- an even split across EVERY
+    named celltype, because downstream groups by ``cell_type`` and each off-target
+    is its own group. Pooling them and sampling once lets a rare off-target land
+    with a single cell, which makes scanpy raise. Observed live: a real agent run
+    requesting three explicit cardiac off-targets failed with "many groups with
+    n=1 after subsampling" while the same query in rest-mode succeeded.
+
+    Groups that cannot reach ``MIN_GROUP_CELLS`` are dropped and returned so the
+    caller can report them rather than fail opaquely.
     """
     import numpy as np
 
     rng = np.random.default_rng(seed)
-    is_target = (obs["cell_type"] == target_celltype).to_numpy()
-    target_ids = obs.loc[is_target, "soma_joinid"].to_numpy()
-    off_ids = obs.loc[~is_target, "soma_joinid"].to_numpy()
+    ids_by_ct = {
+        str(ct): grp["soma_joinid"].to_numpy()
+        for ct, grp in obs.groupby("cell_type", observed=True)
+    }
+    ids_by_ct = {ct: ids for ct, ids in ids_by_ct.items() if len(ids)}
 
-    if len(target_ids) + len(off_ids) <= max_cells:
-        return np.concatenate([target_ids, off_ids])
+    if not per_celltype:
+        target_ids = ids_by_ct.get(target_celltype, np.array([], dtype=np.int64))
+        off_ids = np.concatenate(
+            [ids for ct, ids in ids_by_ct.items() if ct != target_celltype]
+        ) if len(ids_by_ct) > (1 if target_celltype in ids_by_ct else 0) else np.array([], dtype=np.int64)
 
-    # Even split, then donate any unused half to the other group.
-    half = max(1, max_cells // 2)
-    n_target = min(len(target_ids), half)
-    n_off = min(len(off_ids), max_cells - n_target)
-    n_target = min(len(target_ids), max_cells - n_off)
+        if len(target_ids) + len(off_ids) <= max_cells:
+            return np.concatenate([target_ids, off_ids]), []
 
-    if len(target_ids) > n_target:
-        target_ids = rng.choice(target_ids, size=n_target, replace=False)
-    if len(off_ids) > n_off:
-        off_ids = rng.choice(off_ids, size=n_off, replace=False)
-    return np.concatenate([target_ids, off_ids])
+        half = max(1, max_cells // 2)
+        n_target = min(len(target_ids), half)
+        n_off = min(len(off_ids), max_cells - n_target)
+        n_target = min(len(target_ids), max_cells - n_off)
+        if len(target_ids) > n_target:
+            target_ids = rng.choice(target_ids, size=n_target, replace=False)
+        if len(off_ids) > n_off:
+            off_ids = rng.choice(off_ids, size=n_off, replace=False)
+        return np.concatenate([target_ids, off_ids]), []
+
+    # Per-celltype: drop groups too small to survive, then split the budget
+    # evenly over the survivors, redistributing whatever small groups don't use.
+    dropped = sorted(ct for ct, ids in ids_by_ct.items() if len(ids) < MIN_GROUP_CELLS)
+    keep = {ct: ids for ct, ids in ids_by_ct.items() if len(ids) >= MIN_GROUP_CELLS}
+    if not keep:
+        return np.array([], dtype=np.int64), dropped
+
+    remaining, groups_left = max_cells, len(keep)
+    chosen = []
+    # Smallest first: each takes at most its fair share, and any shortfall rolls
+    # forward to the larger groups instead of being lost.
+    for ct in sorted(keep, key=lambda c: len(keep[c])):
+        share = max(MIN_GROUP_CELLS, remaining // max(1, groups_left))
+        take = min(len(keep[ct]), share)
+        ids = keep[ct]
+        chosen.append(rng.choice(ids, size=take, replace=False) if len(ids) > take else ids)
+        remaining -= take
+        groups_left -= 1
+    return np.concatenate(chosen), dropped
 
 
 class CensusTools:
@@ -784,13 +829,19 @@ class CensusTools:
                 value_filter=obs_value_filter,
             )
             n_matching = int(len(obs_index))
-            if n_matching == 0:
-                selected_ids = None
-                adata = None
-            else:
-                selected_ids = _stratified_cell_ids(
-                    obs_index, target_celltype, max_cells, seed
+            selected_ids, dropped_celltypes, adata = [], [], None
+            if n_matching:
+                # The explicit strategy groups by cell_type downstream, so every
+                # named off-target is its own scanpy group and must be sampled
+                # in its own right.
+                selected_ids, dropped_celltypes = _stratified_cell_ids(
+                    obs_index,
+                    target_celltype,
+                    max_cells,
+                    seed,
+                    per_celltype=(reference_strategy == "explicit"),
                 )
+            if len(selected_ids):
                 adata = cellxgene_census.get_anndata(
                     census,
                     organism=org_api,
@@ -800,6 +851,18 @@ class CensusTools:
                 )
 
         if adata is None:
+            if dropped_celltypes:
+                guidance = (
+                    f"Every celltype in the query had fewer than {MIN_GROUP_CELLS} "
+                    f"cells and was dropped: {dropped_celltypes}. Wilcoxon DE needs "
+                    "a usable sample per group. Broaden the tissue filter, or "
+                    "confirm these labels exist at scale via census_browse."
+                )
+            else:
+                guidance = (
+                    "No cells matched the filter. Confirm celltype labels "
+                    "via census_browse before retrying."
+                )
             return {
                 "organism": organism,
                 "target_celltype": target_celltype,
@@ -807,11 +870,9 @@ class CensusTools:
                 "tissue": tissue,
                 "method": "wilcoxon",
                 "n_cells_used": 0,
+                "dropped_celltypes": dropped_celltypes,
                 "top_genes": [],
-                "guidance": (
-                    "No cells matched the filter. Confirm celltype labels "
-                    "via census_browse before retrying."
-                ),
+                "guidance": guidance,
                 "census_version": self.census_version,
             }
 
@@ -935,6 +996,7 @@ class CensusTools:
             "n_cells_off": n_off,
             "subsampled": subsampled,
             "max_cells": max_cells,
+            "dropped_celltypes": dropped_celltypes,
             "top_genes": top_genes,
             "guidance": (
                 f"Computed top-{len(top_genes)} {target_celltype} markers "
@@ -942,6 +1004,9 @@ class CensusTools:
                 f"({n_target:,} target / {n_off:,} off-target)."
                 + (" Subsampled — re-run with larger max_cells for more power."
                    if subsampled else "")
+                + (f" Dropped {len(dropped_celltypes)} celltype(s) with fewer than "
+                   f"{MIN_GROUP_CELLS} cells: {dropped_celltypes}."
+                   if dropped_celltypes else "")
             ),
             "census_version": self.census_version,
         }

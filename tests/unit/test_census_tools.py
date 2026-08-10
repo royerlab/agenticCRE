@@ -596,6 +596,128 @@ class TestDEGenesEdgeCases:
         # Stratification must keep both groups populated, not just the majority.
         assert r["n_cells_target"] > 0 and r["n_cells_off"] > 0
 
+    def test_explicit_off_targets_get_their_own_sampling_budget(self):
+        """Every explicitly-named off-target must survive subsampling.
+
+        With explicit off_target_celltypes the DE call groups by cell_type, so
+        each off-target is its own scanpy group. Pooling them into one
+        "everything else" bucket and sampling once lets a rare off-target land
+        with a single cell, and Wilcoxon raises rather than degrading.
+
+        Observed live: a real agent run requesting three explicit cardiac
+        off-targets failed with "many groups with n=1 after subsampling", while
+        the same query in rest-mode succeeded.
+        """
+        from agenticcre.tools.census_tools import _stratified_cell_ids
+        import numpy as np
+
+        # One dominant target plus three off-targets spanning 3 orders of
+        # magnitude -- proportional sampling would starve the rarest.
+        cell_types = (
+            ["cardiac muscle cell"] * 400_000
+            + ["fibroblast of cardiac tissue"] * 190_000
+            + ["endothelial cell"] * 170_000
+            + ["macrophage"] * 300
+        )
+        obs = pd.DataFrame(
+            {"soma_joinid": np.arange(len(cell_types)), "cell_type": cell_types}
+        )
+
+        ids, dropped = _stratified_cell_ids(
+            obs, "cardiac muscle cell", max_cells=4000, seed=0, per_celltype=True
+        )
+        counts = obs.set_index("soma_joinid").loc[ids, "cell_type"].value_counts()
+
+        assert dropped == []
+        assert len(ids) <= 4000
+        assert set(counts.index) == set(cell_types), "every named group must be sampled"
+        assert counts.min() >= 3, f"a group was starved: {counts.to_dict()}"
+
+    def test_de_genes_wires_per_celltype_sampling_for_explicit_off_targets(self):
+        """Guards the WIRING, not just the sampler.
+
+        The two tests around this one call _stratified_cell_ids directly, so
+        they stay green even if de_genes forgets to pass per_celltype=True. This
+        one drives the real de_genes path with explicit off_target_celltypes and
+        inspects the coordinates actually requested, so flipping that argument
+        turns it red.
+        """
+        from agenticcre.tools.census_tools import CensusTools, MIN_GROUP_CELLS
+        import anndata as ad
+        import numpy as np
+
+        # macrophage is rare enough that pooling the off-targets and drawing once
+        # gives it an expected count below 1 (2000 * 8/36008), i.e. the n=1/n=0
+        # group that makes Wilcoxon raise -- while still being comfortably above
+        # MIN_GROUP_CELLS, so correct per-celltype sampling must retain it.
+        cell_types = (
+            ["cardiac muscle cell"] * 40_000
+            + ["fibroblast of cardiac tissue"] * 19_000
+            + ["endothelial cell"] * 17_000
+            + ["macrophage"] * 8
+        )
+        obs_index = pd.DataFrame(
+            {"soma_joinid": np.arange(len(cell_types)), "cell_type": cell_types}
+        )
+        lookup = obs_index.set_index("soma_joinid")["cell_type"]
+        captured = {}
+
+        def fake_get_anndata(census, **kwargs):
+            captured.update(kwargs)
+            coords = kwargs["obs_coords"]
+            return ad.AnnData(
+                X=np.random.rand(len(coords), 3).astype("float32"),
+                obs=pd.DataFrame({"cell_type": lookup.loc[coords].to_numpy()}),
+                var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+            )
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        with patch("cellxgene_census.open_soma", return_value=fake_census), \
+                patch("cellxgene_census.get_obs", return_value=obs_index), \
+                patch("cellxgene_census.get_anndata", side_effect=fake_get_anndata):
+            CensusTools().de_genes(
+                target_celltype="cardiac muscle cell",
+                off_target_celltypes=[
+                    "fibroblast of cardiac tissue",
+                    "endothelial cell",
+                    "macrophage",
+                ],
+                tissue="heart",
+                max_cells=4000,
+                n_genes=3,
+            )
+
+        fetched = lookup.loc[captured["obs_coords"]].value_counts()
+        assert set(fetched.index) == set(cell_types), (
+            f"an explicitly-named off-target was dropped from the fetch: {fetched.to_dict()}"
+        )
+        assert fetched.min() >= MIN_GROUP_CELLS, (
+            "a named off-target was starved below the Wilcoxon minimum -- this is "
+            f"the 'many groups with n=1' live failure: {fetched.to_dict()}"
+        )
+
+    def test_groups_too_small_for_wilcoxon_are_dropped_not_fatal(self):
+        """A celltype with too few cells is reported, not allowed to poison the call."""
+        from agenticcre.tools.census_tools import _stratified_cell_ids, MIN_GROUP_CELLS
+        import numpy as np
+
+        cell_types = ["hepatocyte"] * 500 + ["T cell"] * 500 + ["rare doublet"] * 1
+        obs = pd.DataFrame(
+            {"soma_joinid": np.arange(len(cell_types)), "cell_type": cell_types}
+        )
+
+        ids, dropped = _stratified_cell_ids(
+            obs, "hepatocyte", max_cells=200, seed=0, per_celltype=True
+        )
+        counts = obs.set_index("soma_joinid").loc[ids, "cell_type"].value_counts()
+
+        assert dropped == ["rare doublet"]
+        assert "rare doublet" not in counts.index
+        assert counts.min() >= MIN_GROUP_CELLS
+
 
 class TestDEGenesSDKWrapper:
     def test_unsupported_organism_returns_invalid_input(self):
