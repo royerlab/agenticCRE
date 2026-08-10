@@ -74,17 +74,27 @@ DEFAULT_GENOME_PATHS = {
         "assembly": "GRCh38",
     },
     "mouse": {
-        # Keyed on GRCm39 to match the declared assembly below. Resolving an
-        # mm10 FASTA here would pair mm10 sequence with GRCm39 coordinates.
+        # mm10, to match the rest of the mouse path: Borzoi's mouse head is
+        # trained on mm10, _DEFAULT_INSERTION_SITE["mouse"] is the mm10 Rosa26
+        # coordinate, and mammalian_known_cres returns mm10 from NCBI RefSeq FE.
+        #
+        # A live mouse run showed why this matters. With GRCm39 here, one report
+        # quoted RefSeq elements at "mm10 chr1:135,680,673" alongside an
+        # extracted promoter at "GRCm39 chr1:135,776,688" -- both real, both
+        # correct, and indistinguishable to anyone pasting them into a browser.
+        # The spliced element was still scientifically valid; the hazard was the
+        # coordinate handed to the bench.
+        #
+        # FASTA and GTF are resolved as a PAIR from the same build. Falling back
+        # to a GRCm39 GTF beside an mm10 FASTA would reintroduce the split at one
+        # level down.
         "fasta": (os.environ.get("AGENTICCRE_MOUSE_FASTA")
-                  or os.environ.get("AGENTICCRE_GRCM39_FASTA")
                   or os.environ.get("AGENTICCRE_MM10_FASTA")
-                  or _manifest("mouse_grcm39_fasta")),
+                  or _manifest("mouse_mm10_fasta")),
         "gtf": (os.environ.get("AGENTICCRE_MOUSE_GTF")
-                or os.environ.get("AGENTICCRE_GRCM39_GTF")
                 or os.environ.get("AGENTICCRE_MM10_GTF")
-                or _manifest("mouse_grcm39_gtf")),
-        "assembly": "GRCm39",
+                or _manifest("mouse_mm10_gtf")),
+        "assembly": "mm10",
     },
 }
 

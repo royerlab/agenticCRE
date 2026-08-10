@@ -34,7 +34,11 @@ source scripts/activate_grelu.sh "$REPO_ROOT"
 echo "=============================================================="
 echo "1/3  mm10 genome FASTA (via the manifest-driven fetch-data CLI)"
 echo "=============================================================="
-python -m agenticcre.cli.fetch_data --artifact mouse_mm10_fasta 2>&1 | tail -20
+# The GTF is fetched alongside the FASTA, never separately: mouse TSS/promoter
+# coordinates must land on the same build as the Borzoi flanks. Tnnt2's TSS is
+# chr1:135,849,450 on mm10 and chr1:135,777,188 on GRCm39 -- 72 kb apart -- so a
+# mixed pair silently mis-locates every coordinate handed to the bench.
+python -m agenticcre.cli.fetch_data --artifact mouse_mm10_fasta --artifact mouse_mm10_gtf 2>&1 | tail -20
 rc_mm10=$?
 
 MM10="$(python - <<'PY'

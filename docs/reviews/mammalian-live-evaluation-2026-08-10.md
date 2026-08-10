@@ -1,7 +1,67 @@
 # Live evaluation: human/mouse CRE design groundwork
 
-**Branch** `agent-human-mouse-v2` · **Date** 2026-08-10 · **Job** 35197192 (gpu-b-6, RTX A6000)
-**Configuration** orchestrator + `biologist-agent` only, no ISM/optimization, `claude-opus-4-7`
+**Branch** `agent-human-mouse-v2` · **Date** 2026-08-10 · **Configuration** orchestrator +
+`biologist-agent` only, no ISM/optimization, `claude-opus-4-7`
+
+| run | job | node | what changed |
+|---|---|---|---|
+| **run1** | 35197192 | gpu-b-6 | first live run; mouse on GRCm39 |
+| **run2** | 35208614 | gpu-a-3 | mouse on **mm10**; Census DE explicit-off-target fix; promoter genome fix; harness scoring fix |
+
+Run 2 is the current result. Run 1 is retained under `results/mammalian_live/run1/` because it is
+the only baseline the fixes can be measured against.
+
+---
+
+## Run 2 — what the fixes bought
+
+| | run1 | run2 |
+|---|---|---|
+| Mouse assembly | GRCm39 chr6:113,053,325 | **mm10 chr6:113,076,028** |
+| `census_de_genes` calls (h-cardio / h-hep / mouse) | 2 / 4 / 3 | **1 / 1 / 1** |
+| Explicit off-target DE | **crashed on scanpy**, fell back to rest-mode | **succeeded**, 12,500 x 4 stratified |
+| DE-failure language in agent output | 2 of 3 sessions | **none** |
+| `label_ok` | False (harness bug) | **True** x3 |
+| Optimizer calls | 0 | **0** |
+| Cost / wall | $5.68 / 36 min | $4.60 / 35 min |
+| Memory efficiency | 12% of 48 G | **48% of 16 G** (right-sized) |
+
+The `de_genes` call count is the cleanest signal: in run 1 the agent called it, hit the scanpy
+error, and retried in rest-mode (2-4 calls). In run 2 a single call with explicit off-targets
+succeeds. Verified from the observation log:
+
+```
+census_de_genes(target_celltype="cardiac muscle cell", tissue="heart",
+                off_target_celltypes=["fibroblast of cardiac tissue",
+                                      "endothelial cell", "macrophage"],
+                max_cells=50000, n_genes=30)
+-> "Wilcoxon on 50,000 subsampled cells (12,500 target / 37,500 off-target
+    across the three off-target labels above). All adj-p = 0."
+```
+
+12,500 x 4 is exactly the per-celltype stratification. TTN's log2fc rises 4.03 -> **5.44** because
+the contrast is now against the *named* off-targets rather than all of heart.
+
+**Better model selection, unprompted.** Run 2's human cardiomyocyte agent *rejected* Borzoi and
+chose CATlas, reasoning that Borzoi's 112 human heart tracks are all bulk tissue with "no
+cardiomyocyte-vs-fibroblast-vs-endothelial separation within heart", then enumerating
+`[72] V Cardiomyocyte`, `[97] Cardiac Fibroblast`, `[54] Macrophage General`. Run 1 had chosen
+Borzoi. This independently confirms the bulk-track limitation applies to **human as well as
+mouse** — the review had only established it for mouse.
+
+**One defect surfaced and fixed.** The mouse run quoted NCBI RefSeq elements at
+`mm10 chr1:135,680,673` next to an extracted promoter at `GRCm39 chr1:135,776,688` in the same
+report. Both correct, indistinguishable to a reader. Cause: `extract_promoters` was on GRCm39
+while the Borzoi flanks had moved to mm10. Mouse promoter/TSS extraction now uses mm10 (GENCODE
+vM25, the final mm10 release), so the whole mouse path is one build. The delta was not cosmetic:
+
+| gene | mm10 | GRCm39 | apart |
+|---|---|---|---|
+| Tnnt2 | chr1:135,849,450 | chr1:135,777,188 | **72,262 bp** |
+| Gt(ROSA)26Sor | chr6:113,077,333 | chr6:113,053,325 | **24,008 bp** |
+
+The mm10 Rosa26 TSS lands ~1.3 kb from the registry's `Rosa26_mouse` coordinate, independently
+corroborating it. A test now asserts the mouse FASTA and GTF come from the same build.
 
 ---
 
@@ -15,17 +75,18 @@ Before this branch none of that was true end-to-end: the Census DE tools did not
 `main`, and Borzoi — the prompt-recommended human model and the *only* mouse oracle — raised
 `FileNotFoundError` on any clean checkout.
 
+(run2, job 35208614)
+
 | | human cardiomyocyte | human hepatocyte | mouse cardiomyocyte |
 |---|---|---|---|
 | Status | completed | completed | completed |
-| Wall time | 887 s | 769 s | 493 s |
-| Tool calls | 14 | 21 | 18 |
-| Census calls | 7 | 6 | 8 |
-| Predictions | 1 | 2 | 3 |
+| Wall time | 778 s | 934 s | 401 s |
+| Tool calls | 15 | 22 | 14 |
+| Census calls | 7 | 12 | 7 |
+| Predictions | 1 | 2 | 1 |
 | **Optimizer calls** | **0** | **0** | **0** |
-| Canonical label committed | yes | yes | yes |
-| CL ontology IDs quoted | 6 | 8 | 6 |
-| Cost | $2.04 | $2.13 | $1.51 |
+| Canonical label + CL ID | yes | yes | yes |
+| Cost | $2.09 | $1.42 | $1.10 |
 
 "No ISM" is structural, not prompt-obedience: only `biologist-agent` is registered, and its
 26 tools contain no optimizer. `ai-ml-scientist-agent` is never passed to the SDK.
@@ -57,9 +118,11 @@ That is the commit-never-defer behaviour working as intended.
 
 ### Marker genes come from the data
 
-Human (Wilcoxon, 25k target vs 25k rest-in-heart, all adj-p = 0):
-**TTN, LDB3, RYR2, SLC8A1, SORBS2, TNNT2, RBM20, CTNNA3, FGF12, MYBPC3** — every one a
-canonical cardiomyocyte gene. Mouse: **Mb, Tnni3, Pln** plus the Cox/Atp5 OXPHOS battery.
+Human (run2, Wilcoxon, 12.5k target vs 37.5k across the three *named* off-targets, all
+adj-p = 0): **TTN, LDB3, RYR2, SLC8A1, SORBS2, TNNT2, RBM20, CTNNA3, FGF12, MYBPC3** — every one
+a canonical cardiomyocyte gene. Mouse: **Mb, Tnni3, Pln** plus the Cox/Atp5 OXPHOS battery.
+Run1 could only manage target-vs-rest-in-heart because the explicit path crashed; TTN's log2fc
+was 4.03 there against 5.44 here.
 
 Expression validation separated signal from control cleanly: TNNT2 mean 10.45 vs the
 hepatocyte marker ALB at 0.014 — a 750× margin.
@@ -95,6 +158,11 @@ the genomes with zero configuration. That blocked the recommended human model an
 mouse oracle.
 
 Confirmed live by the mouse run:
+
+> "wrapper spliced into mm10 Rosa26 = chr6:113,076,028, element window
+> [261,644-262,645] of the 524,288 bp Borzoi context"  (run2)
+
+and in run1, before the mm10 switch:
 
 > "Construct context materialized automatically: Rosa26_mouse_GRCm39, chr6:113,053,325, full
 > 524,288 bp Borzoi window spliced from real genomic flanks."
@@ -180,7 +248,8 @@ Worth settling before any of this becomes a paper claim.
 | job | request | actual | right-size |
 |---|---|---|---|
 | Census (CPU) | 4 cpu / 32 G / 2 h | 3.78 G, 31% CPU, 3:39 | 2 cpu / 8 G / 30 min |
-| Live agent (GPU) | 4 cpu / 48 G / 4 h | 5.91 G, 17% CPU, 35:55 | 2 cpu / 16 G / 90 min |
+| Live agent run1 (GPU) | 4 cpu / 48 G / 4 h | 5.91 G, 17% CPU, 35:55 | 2 cpu / 16 G / 90 min |
+| Live agent run2 (GPU) | 2 cpu / 16 G / 90 min | 7.69 G, 33% CPU, 35:26 | as requested — 48% mem efficiency |
 
 Both are latency-bound (LLM API + Census S3), not compute-bound; CPU efficiency stays low
 regardless of cores. Budget ~$2/task for groundwork.
@@ -195,12 +264,14 @@ sbatch scripts/e2e-tests/census_restore_smoke.sbatch          # tool layer
 sbatch scripts/e2e-tests/mammalian_live_biologist_eval.sbatch # agent layer
 ```
 
-Session artifacts (gitignored, on HPC): `logs/mammalian_live_biologist/session_*/final_text.md`,
-`results/mammalian_live/live_biologist_eval.json`.
+Session artifacts (gitignored, on HPC): `logs/mammalian_live_biologist/<run_tag>/session_*/final_text.md`,
+`results/mammalian_live/<run_tag>/live_biologist_eval.json`. Pass `RUN_TAG=` to the sbatch so a
+new run cannot overwrite the previous baseline.
 
-**Harness caveat.** The `label_ok=False` in the raw JSON is a harness bug, not an agent
-failure: it read `result.final_text`, which is a property on `AgenticCREAgent` and not a field
-on the `DesignResult` that `run()` returns, so it silently yielded `""`. Rescoring against the
-persisted `final_text.md` shows all three tasks committed the canonical label *and* the correct
-CL ID. Fixed for future runs, and the check now also asserts the CL ontology ID — a stronger
-signal, since a CL ID can only come from a real Census response.
+**Harness caveat (run1 only, fixed).** `label_ok=False` throughout run1 was a harness bug, not
+an agent failure: it read `result.final_text`, which is a property on `AgenticCREAgent` and not a
+field on the `DesignResult` that `run()` returns, so it silently yielded `""`. Rescoring run1
+against the persisted `final_text.md` showed all three tasks had in fact committed the canonical
+label *and* the correct CL ID. Fixed before run2, which reports `label_ok=True` directly, and the
+check now also asserts the CL ontology ID — a stronger signal, since a CL ID can only come from a
+real Census response.

@@ -43,20 +43,20 @@ def test_reference_resolves_to_none_when_manifest_cannot_find_it(monkeypatch) ->
     monkeypatch.setitem(
         promoter_tools.DEFAULT_GENOME_PATHS,
         "mouse",
-        {"fasta": None, "gtf": None, "assembly": "GRCm39"},
+        {"fasta": None, "gtf": None, "assembly": "mm10"},
     )
 
     paths = _get_genome_paths("mouse")
     assert paths["fasta"] is None
     assert paths["gtf"] is None
-    assert paths["assembly"] == "GRCm39"
+    assert paths["assembly"] == "mm10"
 
 
 @pytest.mark.parametrize(
     "species, assembly, artifact",
     [
         ("human", "GRCh38", "human_grch38_fasta"),
-        ("mouse", "GRCm39", "mouse_grcm39_fasta"),
+        ("mouse", "mm10", "mouse_mm10_fasta"),
     ],
 )
 def test_mammalian_references_resolve_from_the_manifest(species, assembly, artifact) -> None:
@@ -84,10 +84,11 @@ def test_mammalian_references_resolve_from_the_manifest(species, assembly, artif
     )
     assert Path(paths["fasta"]).exists()
     assert paths["assembly"] == assembly
-    # An mm10 FASTA paired with a GRCm39 coordinate system is the
-    # assembly-mismatch class of bug; keep the pairing self-consistent.
+    # Mouse is mm10 throughout, matching Borzoi's training build and the default
+    # Rosa26 insertion site. A GRCm39 file surfacing here would put promoter
+    # coordinates on a different build from the flanks they get spliced into.
     if species == "mouse":
-        assert "mm10" not in paths["fasta"].lower()
+        assert "grcm39" not in paths["fasta"].lower()
 
 
 def test_reference_env_overrides(monkeypatch, tmp_path: Path) -> None:
@@ -121,3 +122,26 @@ def test_mouse_grcm39_reference_extracts_real_promoters_if_available() -> None:
     assert res["n_missing"] == 0
     assert all(len(p["sequence"]) == 200 for p in res["promoters"])
     assert all(set(p["sequence"]) <= set("ACGTN") for p in res["promoters"])
+
+
+def test_mouse_fasta_and_gtf_come_from_the_same_build() -> None:
+    """A GRCm39 GTF beside an mm10 FASTA silently mis-locates every TSS.
+
+    The two are resolved independently, so nothing structurally prevents them
+    diverging. It matters a lot: Tnnt2's TSS is chr1:135,849,450 on mm10 and
+    chr1:135,777,188 on GRCm39 -- 72 kb apart. A live mouse run quoted a GRCm39
+    promoter coordinate next to mm10 RefSeq elements in the same report, which
+    is fine for the spliced sequence but wrong for anyone pasting the coordinate
+    into a browser.
+    """
+    paths = _get_genome_paths("mouse")
+    if not paths.get("fasta") or not paths.get("gtf"):
+        pytest.skip("mouse reference not available on this filesystem")
+
+    assembly = paths["assembly"].lower()
+    other = "grcm39" if assembly == "mm10" else "mm10"
+    for key in ("fasta", "gtf"):
+        assert other not in str(paths[key]).lower(), (
+            f"{key} resolves to a {other} file while the declared assembly is "
+            f"{paths['assembly']}; TSS coordinates would be off by tens of kb"
+        )
