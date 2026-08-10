@@ -39,6 +39,38 @@ artifacts:
   human_atac_catlas:   {kind: model_checkpoint, tier: 2, managed_by: grelu, source: {type: hf_model, repo_id: "Genentech/human-atac-catlas-model", filename: "model.ckpt"}, notes: "Already public via gReLU."}
   human_mpra_gosai:    {kind: model_checkpoint, tier: 2, managed_by: grelu, source: {type: hf_model, repo_id: "Genentech/human-mpra-gosai-2024-model", filename: "model.ckpt"}, notes: "Already public via gReLU."}
 
+  # ---- Quarantined: CODA / Malinois (retired from the agent path 2026-08) ---
+  # Recorded, not wired. The implementation modules were archived to
+  # _archive/coda-2026-08/ because no MCP server registered them and no role
+  # agent held them. These two paths are the ONLY record of how to run Malinois
+  # again -- both are machine-local, so without this entry the capability is
+  # unrecoverable from a fresh clone even though the weights still exist.
+  #
+  # Malinois remains the only MPRA-supervised scorer of an isolated 200 bp
+  # element with no genomic context; Decima and Borzoi score a locus, not an
+  # insert. mpra-gosai covers the same assay (same Gosai 2024 lentiMPRA, same
+  # three log2FC heads) but is a fine-tuned Enformer -- so it substitutes the
+  # capability, NOT the numbers. Malinois-derived figures cannot be regenerated
+  # from mpra-gosai and must never be silently relabelled.
+  coda_malinois_artifact:
+    kind: model_checkpoint
+    tier: 2
+    source: {type: external}
+    env_var: CODA_ARTIFACT_PATH
+    legacy_default: "/hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz"
+    sha256: TBD
+    size: ~52MB
+    license: "Gosai et al. 2024 (boda2) — verify redistribution terms before publishing"
+    notes: "RETIRED from the agent path. Requires coda_boda2_repo. See _archive/coda-2026-08/README.md."
+  coda_boda2_repo:
+    kind: external
+    tier: 2
+    source: {type: external, url: "https://github.com/sjgosai/boda2"}
+    env_var: BODA_PATH
+    legacy_default: "/hpc/scratch/group.data.science/yang-joon.kim/boda2"
+    license: "see upstream repo"
+    notes: "RETIRED. Must be on PYTHONPATH for the Malinois artifact to load."
+
   # ---- Tier 1: reference genomes (canonical public mirrors) ----------------
   zebrafish_grcz11_fasta:
     kind: genome_fasta
