@@ -168,9 +168,9 @@ def test_mammalian_optimize_borzoi_adds_construct_metadata(
     )
 
     assert result["model"] == "borzoi"
-    assert result["construct"]["insertion_site"] == "Rosa26_mouse_GRCm39"
+    assert result["construct"]["insertion_site"] == "Rosa26_mouse"
     assert result["construct"]["insertion_site_species"] == "mouse"
-    assert result["construct"]["assembly"] == "GRCm39"
+    assert result["construct"]["assembly"] == "mm10"
     assert "524kb" in result["construct"]["borzoi_context_note"]
 
 
@@ -356,3 +356,23 @@ def test_tool_schemas_register_four_tools() -> None:
         "mammalian_known_cres",
         "mammalian_list_celltypes",
     }
+
+
+def test_mouse_default_site_matches_borzoi_training_assembly():
+    """The default mouse site must be on the build Borzoi-mouse was trained on.
+
+    Borzoi is the only mouse oracle, so a mismatch here has nowhere to fall back
+    to. gReLU's registry declares "genome": "mm10" for ("borzoi", "mouse") but
+    NOTHING in the codebase reads that field, so the pairing was previously
+    unenforced -- a GRCm39 default sat silently against an mm10-trained head.
+    """
+    from agenticcre.sdk.tools.mammalian_tools import _DEFAULT_INSERTION_SITE
+    from agenticcre.construct.registry import get_insertion_site
+    from agenticcre.tools.grelu_tools import MODEL_REGISTRY
+
+    site = get_insertion_site(_DEFAULT_INSERTION_SITE["mouse"])
+    declared = MODEL_REGISTRY[("borzoi", "mouse")]["genome"]
+    assert site.assembly.lower() == declared.lower(), (
+        f"default mouse site is {site.assembly} but Borzoi-mouse is trained on "
+        f"{declared}; flanks would come from the wrong build"
+    )

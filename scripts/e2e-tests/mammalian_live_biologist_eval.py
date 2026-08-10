@@ -90,7 +90,7 @@ FORBIDDEN_TOOLS = ("optimize", "evolve", "decima_optimize", "grelu_optimize")
 
 
 def _goal(task: dict) -> str:
-    site = "AAVS1_human" if task["organism"] == "human" else "Rosa26_mouse_GRCm39"
+    site = "AAVS1_human" if task["organism"] == "human" else "Rosa26_mouse"
     return (
         f"I want to design a synthetic enhancer that is specifically active in "
         f"{task['organism']} {task['celltype']}s in {task['tissue']}, and NOT active in "

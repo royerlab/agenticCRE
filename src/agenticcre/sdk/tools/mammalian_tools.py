@@ -52,7 +52,17 @@ _MODEL_ALIASES = {
     "atlas": "atlas",
 }
 
-_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse_GRCm39"}
+# Mouse defaults to the mm10 Rosa26 coordinate, for two independent reasons:
+#   1. Borzoi's mouse head was trained on mm10, and Borzoi is the only mouse
+#      oracle. Feeding GRCm39 flanks put the input off the training build.
+#   2. Rosa26_mouse carries the canonical published coordinate (Zambrowicz et al.
+#      1997 PNAS), whereas Rosa26_mouse_GRCm39 is self-declared in
+#      configs/constructs.yaml as a GTF-derived "TSS proxy; verify canonical
+#      cut-site before production".
+# The mm10 genome is staged via `agenticcre fetch-data --artifact mouse_mm10_fasta`.
+# Pass insertion_site="Rosa26_mouse_GRCm39" explicitly for a GRCm39-only host --
+# resolution is assembly-keyed, so the flanks follow the site automatically.
+_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse"}
 
 
 def _normalise_model(model: str) -> str:
