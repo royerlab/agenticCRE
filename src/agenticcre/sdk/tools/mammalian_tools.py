@@ -448,10 +448,48 @@ def mammalian_list_celltypes(
         return {"source": "census", "model": "census", "organism": org, **result}
 
     if mdl == "decima":
-        raise NotImplementedError(
-            "Human Decima celltype/task listing is not exposed in mammalian v1. "
-            "Use model='census' for atlas labels or gReLU models for task metadata."
-        )
+        # Decima's 201 labels are a mixed vocabulary -- CL-canonical
+        # ("CD8-positive, alpha-beta T cell"), atlas-native ("Amygdala
+        # excitatory") and informal ("type II pneumocyte") -- with no ontology
+        # term column, so the Census canonicalisation does NOT transfer:
+        # neither "cardiomyocyte" nor "cardiac muscle cell" exists here.
+        # Browsing the real vocabulary is therefore the only way to pick a
+        # target, and the unknown-celltype errors raised by the predict path
+        # explicitly tell the caller to come here.
+        _validate_model_organism(mdl, org)
+        loader = MammalianDecimaLoader(organism=org)
+        result = loader.list_celltypes()
+        if not result.get("ok", True) or "error" in result:
+            return {"source": "decima", "model": "decima", "organism": org, **result}
+
+        # The worker returns bare label strings plus a label -> n_tracks map.
+        # Pair them so the caller can see how much evidence backs each label.
+        track_counts = result.get("track_counts") or {}
+        rows = [
+            {"cell_type": label, "n_tracks": int(track_counts.get(label, 0))}
+            for label in (result.get("celltypes") or [])
+        ]
+        if contains:
+            needle = contains.lower()
+            rows = [r for r in rows if needle in r["cell_type"].lower()]
+        rows.sort(key=lambda r: (-r["n_tracks"], r["cell_type"]))
+        total = len(rows)
+        return {
+            "source": "decima",
+            "model": "decima",
+            "organism": org,
+            "n_celltypes": total,
+            "n_celltypes_total": result.get("n_celltypes"),
+            "n_tracks": result.get("n_tracks"),
+            "celltypes": rows[:max_rows],
+            "truncated": total > max_rows,
+            "guidance": (
+                "Decima labels are its OWN vocabulary, not Census/CL -- neither "
+                "'cardiomyocyte' nor 'cardiac muscle cell' exists here. Pass one of "
+                "these strings verbatim as `celltypes=` to mammalian_predict."
+                + ("" if total else f" No label contains {contains!r}; retry without a filter.")
+            ),
+        }
 
     _validate_model_organism(mdl, org)
     return grelu_list_celltypes(

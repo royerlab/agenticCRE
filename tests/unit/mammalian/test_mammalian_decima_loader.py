@@ -349,14 +349,23 @@ def test_forward_feeds_five_channel_524288_tensor() -> None:
     from agenticcre.oracles._decima_worker import forward
 
     model = RecordingModel()
-    one_hot = torch.zeros(4, CONTEXT_SIZE)
-    mask = torch.zeros(1, CONTEXT_SIZE)
+    # Distinguishable per-channel content, deliberately. All-zero fixtures make
+    # the one-hot block and the mask row indistinguishable, so shape-only
+    # assertions pass even if the channels are swapped, the mask is zeroed, the
+    # one-hot is duplicated in the mask slot, or the assembled tensor is thrown
+    # away and replaced with torch.zeros(1, 5, CONTEXT_SIZE) -- all four of those
+    # mutations survived green before this fixture carried real content.
+    one_hot = torch.arange(1, 5, dtype=torch.float32).unsqueeze(1).expand(4, CONTEXT_SIZE).contiguous()
+    mask = torch.full((1, CONTEXT_SIZE), 9.0)
 
     predictions = forward(model, one_hot, mask, "cpu")
 
     assert len(model.calls) == 1
     fed = model.calls[0]
     assert tuple(fed.shape) == (1, 5, CONTEXT_SIZE)
+    # Channels 0-3 are the one-hot, channel 4 is the gene mask, in that order.
+    assert torch.equal(fed[0, :4], one_hot), "one-hot block is not channels 0-3"
+    assert torch.equal(fed[0, 4], mask[0]), "gene mask is not channel 4"
     # (B, n_tasks, 1) must be squeezed to a flat per-track vector.
     assert predictions.shape == (N_TASKS,)
 
@@ -539,7 +548,25 @@ def test_summarise_reports_target_and_background() -> None:
 
     assert summary["n_tracks"] == N_TASKS
     assert summary["n_celltypes"] == task_df["cell_type"].nunique()
-    assert len(summary["celltype_predictions"]) == summary["n_celltypes"]
+
+    # Value-level, not length-only. A length check alone is satisfied by a
+    # constant 0.0 vector -- literally the stub this suite exists to catch --
+    # and equally by values reversed relative to their labels, by max() instead
+    # of mean(), or by a task frame whose rows have been desynced from the
+    # predictions. All four survived green while this only asserted length.
+    expected = (
+        pd.DataFrame({"cell_type": task_df["cell_type"], "p": predictions})
+        .groupby("cell_type")["p"]
+        .mean()
+    )
+    got = dict(zip(summary["celltype_labels"], summary["celltype_predictions"]))
+    assert set(got) == set(expected.index)
+    for label, value in expected.items():
+        assert got[label] == pytest.approx(value), (
+            f"per-celltype value for {label!r} is {got[label]}, expected {value}"
+        )
+    # Guard against a degenerate constant vector even if the mapping were right.
+    assert len(set(summary["celltype_predictions"])) > 1
     assert summary["target"]["n_tracks"] == 3
     assert summary["target"]["mean"] == pytest.approx(1.0)
     assert summary["background"]["n_tracks"] == N_TASKS - 3
@@ -699,7 +726,20 @@ def test_predict_bridges_to_decima_env_via_subprocess(
     assert first_entry.endswith("/src")
     assert os.path.isdir(os.path.join(first_entry, "agenticcre"))
     # Stripping these makes `conda run -n` pick the wrong interpreter.
-    assert "CONDA_PREFIX" not in captured["env"] or captured["env"]["CONDA_PREFIX"]
+    #
+    # This assertion used to read:
+    #     assert "CONDA_PREFIX" not in env or env["CONDA_PREFIX"]
+    # which passes when the key is ABSENT (the broken state) and when it is
+    # present-and-truthy (the fixed state). It could only fail on
+    # present-but-empty, which no code path produces -- so it guarded nothing.
+    # An adversarial mutation that stripped both variables from the worker env
+    # left the whole suite green.
+    for var in ("CONDA_PREFIX", "CONDA_DEFAULT_ENV"):
+        assert var in captured["env"], (
+            f"{var} was not propagated to the worker env; `conda run -n` would "
+            "resolve the wrong interpreter"
+        )
+        assert captured["env"][var] == os.environ[var]
 
     request = captured["input"]
     assert request["op"] == "predict"

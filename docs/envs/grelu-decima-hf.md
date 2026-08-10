@@ -16,7 +16,7 @@ from huggingface_hub import hf_hub_download
 
 ckpt_path = hf_hub_download(
     repo_id="Genentech/decima-model",
-    filename="rep0.ckpt",
+    filename="rep0.safetensors",  # .ckpt fails under torch>=2.6
 )
 model = LightningModel.load_from_checkpoint(ckpt_path)
 model.eval()
@@ -73,7 +73,7 @@ from agenticcre.oracles import MammalianDecimaLoader
 loader = MammalianDecimaLoader(
     organism="human",
     checkpoint="Genentech/decima-model",
-    filename="rep0.ckpt",
+    filename="rep0.safetensors",  # .ckpt fails under torch>=2.6
     device="cpu",  # or 0 / "cuda:0" on a GPU node
 )
 model = loader.load()
@@ -129,7 +129,8 @@ print(type(model))
 PY
 ```
 
-Expected: `Genentech/decima-model rep0.ckpt` and a Decima Lightning model class.
+Expected: `Genentech/decima-model rep0.safetensors` and a Decima Lightning model class.
+(`rep0.ckpt` raises `UnpicklingError` under torch >= 2.6; the loader defaults to safetensors.)
 
 ## Integration-test policy
 
