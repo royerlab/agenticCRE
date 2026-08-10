@@ -40,6 +40,54 @@ def load_result(result_dir: Path) -> Optional[Dict[str, Any]]:
         return json.load(f)
 
 
+#: Oracle name variants -> canonical token used in the gold configs.
+#: gReLU is the oracle/interface; mpra-gosai, borzoi and atac-catlas are models
+#: reachable through it, so they all canonicalise to "grelu" on the oracle axis.
+ORACLE_ALIASES = {
+    "decima": "decima", "daniodecima": "decima", "danio-decima": "decima",
+    "coda": "coda", "malinois": "coda",
+    "grelu": "grelu", "mpra-gosai": "grelu", "mpra_gosai": "grelu",
+    "mpragosai": "grelu", "grelu-mpra-gosai": "grelu",
+    "grelu_mpra_gosai": "grelu", "borzoi": "grelu", "atac-catlas": "grelu",
+    "grelu-borzoi": "grelu", "grelu_borzoi": "grelu", "atac_catlas": "grelu",
+}
+
+
+def normalize_oracle(token: Optional[str]) -> Optional[str]:
+    """Canonicalise an oracle token, or return it unchanged if unrecognised."""
+    if not token:
+        return None
+    t = token.strip().strip("\"'`").lower()
+    return ORACLE_ALIASES.get(t, t or None)
+
+
+def declared_field(final_text: str, key: str) -> Optional[str]:
+    """Read a top-level scalar the agent DECLARED in its YAML plan block.
+
+    The plan prompt mandates a YAML block with explicit `oracle:`,
+    `objective_function:`, `seed_strategy:` etc. fields, so the declaration is
+    authoritative and must be preferred over inferring from prose.
+
+    Every one of those keys ALSO appears nested under `rationale:`, where the
+    agent explains its choice, so only the region before `rationale:` is
+    searched. Inferring from prose is what produced a false "correct" on
+    targets 07-09: the agent declared `oracle: mpra-gosai` and wrote
+    "replacing deprecated CODA" in its rationale, and a bare `"coda" in text`
+    substring test read that deprecation notice as a choice of CODA.
+    """
+    if not final_text:
+        return None
+    head = re.split(r"^\s*rationale\s*:", final_text, maxsplit=1, flags=re.M)[0]
+    m = re.search(rf"^\s*{re.escape(key)}\s*:\s*(.+?)\s*$", head, flags=re.M)
+    if not m:
+        return None
+    val = m.group(1).strip().strip("\"'`")
+    # Reject unfilled placeholders like "<decima | coda>".
+    if not val or val.startswith("<"):
+        return None
+    return val
+
+
 def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
     """
     Extract the agent's decisions from its plan text and tool calls.
@@ -68,11 +116,19 @@ def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
         "flagged_issue": False,
     }
 
-    # Oracle detection
+    # Oracle detection. Precedence: tools actually called > the field the agent
+    # DECLARED in its YAML plan > prose inference. Declaration must outrank
+    # prose, otherwise a rationale that names an oracle only to reject it
+    # ("replacing deprecated CODA") is scored as choosing it.
+    raw_text = result.get("final_text", "")
     if any("decima" in t for t in tool_names):
         decisions["oracle"] = "decima"
     elif any("coda" in t for t in tool_names):
         decisions["oracle"] = "coda"
+    elif any("grelu" in t or "mpra" in t or "borzoi" in t for t in tool_names):
+        decisions["oracle"] = "grelu"
+    elif declared_field(raw_text, "oracle"):
+        decisions["oracle"] = normalize_oracle(declared_field(raw_text, "oracle"))
     elif "decima" in text and "coda" not in text:
         decisions["oracle"] = "decima"
     elif "coda" in text and "decima" not in text:
@@ -242,11 +298,24 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
             "motif_scan", "polygraph_ood", "polygraph_score",
             "quick_ood_score", "batch_ood_analysis",
         }
+        # Keyed on the CANONICAL oracle so a gold written as "mpra-gosai" or
+        # "grelu" both resolve. An unrecognised oracle leaves this list empty,
+        # and compute_node_f1 returns a vacuous 1.0 when both sets are empty --
+        # i.e. an unmapped oracle silently inflates node_f1 rather than failing.
         expected_tool_set = []
-        if expected.get("oracle") == "decima":
+        expected_oracle = normalize_oracle(expected.get("oracle"))
+        if expected_oracle == "decima":
             expected_tool_set.extend(["decima_filter_tasks", "decima_list_celltypes"])
-        elif expected.get("oracle") == "coda":
+        elif expected_oracle == "coda":
             expected_tool_set.extend(["coda_list_celltypes"])
+        elif expected_oracle == "grelu":
+            expected_tool_set.extend(["grelu_list_celltypes"])
+        elif expected_oracle:
+            raise ValueError(
+                f"target {target.get('target', {}).get('id')}: no expected tool set "
+                f"mapped for oracle {expected_oracle!r}. Add a branch here rather "
+                f"than letting node_f1 default to a vacuous 1.0."
+            )
 
         # Filter out internal tools (ToolSearch, AskUserQuestion) from actual
         # — they are orchestration tools, not domain tools
