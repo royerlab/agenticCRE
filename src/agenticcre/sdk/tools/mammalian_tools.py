@@ -213,11 +213,24 @@ def mammalian_predict(
     aggregate_length: str = "sum",
     checkpoint: str = "Genentech/decima-model",
     insertion_site: Optional[str] = None,
+    anchor_gene: Optional[str] = None,
+    insert_offset_bp: int = -10_000,
+    device: str = "cpu",
+    checkpoint_filename: Optional[str] = None,
+    include_reference_delta: bool = False,
 ) -> Dict[str, Any]:
     """Predict mammalian regulatory activity with gReLU or human Decima.
 
-    ``model='decima'`` uses ``MammalianDecimaLoader`` and therefore raises
-    ``DecimaEnvUnavailable`` outside the separate ``gReLu-decima-hf`` env.
+    ``model='decima'`` runs the human Decima oracle. Decima is **gene-anchored**:
+    it consumes a 524,288 bp, 5-channel (4 one-hot + gene mask) window centred on
+    a named gene and predicts *that gene's* pseudobulk expression across 8,856
+    cell-type tracks. A bare ~200 bp enhancer is therefore not a valid input --
+    ``sequence`` is spliced into ``anchor_gene``'s locus at ``insert_offset_bp``
+    from the TSS (negative = upstream), mirroring the zebrafish reporter
+    semantics. ``anchor_gene`` is required for ``model='decima'``.
+
+    The forward pass runs in the isolated ``gReLu-decima-hf`` env via a
+    subprocess bridge, so this works from the default ``gReLu`` env.
     """
     org = normalise_mammalian_organism(organism)
     mdl = _normalise_model(model)
@@ -226,14 +239,37 @@ def mammalian_predict(
     _validate_model_organism(mdl, org)
 
     if mdl == "decima":
-        predictions = MammalianDecimaLoader(
+        if not anchor_gene:
+            raise ValueError(
+                "mammalian_predict(model='decima') requires anchor_gene=. Decima "
+                "predicts the pseudobulk expression of a named gene from its "
+                "524,288 bp genomic window, so a candidate element must be "
+                "spliced into a chosen locus (e.g. anchor_gene='ALB', "
+                "insert_offset_bp=-10000). Use mammalian_list_celltypes to see "
+                "Decima's own cell-type vocabulary, which is NOT the Census CL "
+                "vocabulary."
+            )
+        loader = MammalianDecimaLoader(
             organism=org,
             checkpoint=checkpoint,
-        ).predict(sequence, celltypes=celltypes)
+            filename=checkpoint_filename,
+            device=device,
+        )
+        predictions = loader.predict(
+            sequence,
+            celltypes=celltypes,
+            anchor_gene=anchor_gene,
+            insert_offset_bp=insert_offset_bp,
+            include_reference_delta=include_reference_delta,
+        )
         return {
             "model": "decima",
             "organism": org,
             "checkpoint": checkpoint,
+            "checkpoint_filename": loader.checkpoint_filename,
+            "anchor_gene": anchor_gene,
+            "insert_offset_bp": insert_offset_bp,
+            "device": device,
             "celltypes": list(celltypes or []),
             "predictions": _json_safe(predictions),
         }

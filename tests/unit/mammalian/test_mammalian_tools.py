@@ -38,14 +38,62 @@ def test_mammalian_predict_dispatches_to_grelu(monkeypatch: pytest.MonkeyPatch) 
     ]
 
 
-def test_mammalian_predict_decima_uses_env_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mammalian_predict_decima_requires_anchor_gene() -> None:
+    """Decima scores a *gene's* expression, so a bare element is not enough.
+
+    Passing a ~200 bp string with no anchor gene was bug (d): there was no way
+    for a caller to say which locus the element belongs in.
+    """
     import agenticcre.sdk.tools.mammalian_tools as mt
-    from agenticcre.oracles import DecimaEnvUnavailable
 
-    monkeypatch.setenv("CONDA_DEFAULT_ENV", "gReLu")
-
-    with pytest.raises(DecimaEnvUnavailable, match="gReLu-decima-hf"):
+    with pytest.raises(ValueError, match="requires anchor_gene"):
         mt.mammalian_predict("A" * 200, organism="human", model="decima")
+
+
+def test_mammalian_predict_decima_passes_context_to_loader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The decima branch must forward the anchoring context, not a bare string.
+
+    Runs from the default ``gReLu`` env: the loader bridges to
+    ``gReLu-decima-hf`` rather than raising ``DecimaEnvUnavailable``.
+    """
+    import agenticcre.sdk.tools.mammalian_tools as mt
+
+    captured = {}
+
+    class FakeLoader:
+        def __init__(self, **kwargs):
+            captured["init"] = kwargs
+            self.checkpoint_filename = "rep0.safetensors"
+
+        def predict(self, sequence, **kwargs):
+            captured["predict"] = {"sequence": sequence, **kwargs}
+            return {"ok": True, "summary": {"n_tracks": 8856}}
+
+    monkeypatch.setattr(mt, "MammalianDecimaLoader", FakeLoader)
+
+    result = mt.mammalian_predict(
+        "A" * 200,
+        organism="human",
+        model="decima",
+        celltypes=["hepatocyte"],
+        anchor_gene="ALB",
+        insert_offset_bp=-5_000,
+        device="cuda",
+    )
+
+    assert captured["init"]["organism"] == "human"
+    assert captured["init"]["device"] == "cuda"
+    assert captured["predict"]["sequence"] == "A" * 200
+    assert captured["predict"]["anchor_gene"] == "ALB"
+    assert captured["predict"]["insert_offset_bp"] == -5_000
+    assert captured["predict"]["celltypes"] == ["hepatocyte"]
+
+    assert result["model"] == "decima"
+    assert result["anchor_gene"] == "ALB"
+    assert result["insert_offset_bp"] == -5_000
+    assert result["predictions"]["summary"]["n_tracks"] == 8856
 
 
 def test_mammalian_predict_rejects_zebrafish() -> None:

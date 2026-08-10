@@ -48,6 +48,11 @@ KEYS: Dict[str, str] = {
     "zebrafish_fasta": "AGENTICCRE_ZEBRAFISH_FASTA",
     "zebrafish_gtf": "AGENTICCRE_ZEBRAFISH_GTF",
     "reference_root": "AGENTICCRE_REFERENCE_ROOT",
+    "hg38_fasta": "AGENTICCRE_HG38_FASTA",
+    # mammalian Decima: gene-anchoring table (Genentech/decima-data metadata.h5ad)
+    "decima_metadata_h5ad": "AGENTICCRE_DECIMA_METADATA_H5AD",
+    # conda env that owns the `decima` package (see scripts/envs/)
+    "decima_env_name": "AGENTICCRE_DECIMA_ENV",
 }
 
 

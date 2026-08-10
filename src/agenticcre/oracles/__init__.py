@@ -6,8 +6,21 @@ mammalian-specific SDK/MCP wrappers.
 """
 
 from agenticcre.oracles.mammalian_decima import (
+    DEFAULT_DECIMA_FILENAME,
+    DEFAULT_DECIMA_REPO_ID,
     DecimaEnvUnavailable,
+    DecimaWorkerError,
     MammalianDecimaLoader,
+    decima_env_name,
+    decima_importable,
 )
 
-__all__ = ["DecimaEnvUnavailable", "MammalianDecimaLoader"]
+__all__ = [
+    "DEFAULT_DECIMA_FILENAME",
+    "DEFAULT_DECIMA_REPO_ID",
+    "DecimaEnvUnavailable",
+    "DecimaWorkerError",
+    "MammalianDecimaLoader",
+    "decima_env_name",
+    "decima_importable",
+]
