@@ -92,7 +92,8 @@ def cell_for_index(tasks: list[dict], reps: int, index: int) -> tuple[dict, int]
 
 async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
                    max_turns: int, arm: str = "A",
-                   out_root: Optional[Path] = None) -> dict:
+                   out_root: Optional[Path] = None,
+                   effort: str = "xhigh") -> dict:
     """Run one headless agent design. Mirrors run_matrix.run_condition, but
     keyed on (task, replicate) with a DONE/FAILED sentinel for resumability.
 
@@ -114,6 +115,7 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         "node": os.environ.get("SLURMD_NODENAME"),
         "max_opt_iters": os.environ.get("AGENTICCRE_MAX_OPT_ITERS"),
         "max_opt_inits": os.environ.get("AGENTICCRE_MAX_OPT_INITS"),
+        "effort": effort,
     }
     agent = None
     result = None
@@ -131,6 +133,9 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
             interactive=False,
             headless_auto_answer=True,
             use_harness=True,
+            # Pinned, not inherited: the CLI resolves its own per-model effort
+            # default and that default changes between CLI releases.
+            effort=effort,
         )
         # Frozen item wording + the identical output contract (handoff §1/§2).
         result = await agent.run_once(bs.build_prompt(task["prompt"]))
@@ -145,6 +150,9 @@ async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
         # cache_creation_input_tokens alone was 621,436.
         meta["usage"] = result.metadata.get("usage")
         meta["cost_breakdown"] = result.metadata.get("cost_breakdown")
+        # Pinned model/effort/thinking + the CLI build that ran them, and how
+        # much of the reasoning trace is real thinking vs prose.
+        meta["run_config"] = result.metadata.get("run_config")
         # An empty final answer is a silent failure — the run "succeeded" but
         # produced nothing gradeable. Treat it as a failure so it gets requeued.
         if not (agent.final_text or "").strip():
@@ -241,6 +249,11 @@ def main(argv=None):
     p.add_argument("--rep", type=int, help="explicit replicate (with --task-id)")
     p.add_argument("--model", default="claude-opus-4-8")
     p.add_argument("--arm", default="A", help="run-matrix arm label (A/B/C/D)")
+    p.add_argument("--effort", default=os.environ.get("EFFORT", "xhigh"),
+                   choices=["low", "medium", "high", "xhigh", "max"],
+                   help="reasoning depth (default xhigh). NOTE: the SDK's type "
+                        "annotation omits 'xhigh', but the CLI supports it and "
+                        "the value is forwarded verbatim — verified.")
     p.add_argument("--max-turns", type=int, default=60)
     p.add_argument("--force", action="store_true", help="re-run even if DONE exists")
     a = p.parse_args(argv)
@@ -262,9 +275,10 @@ def main(argv=None):
         return 0
 
     print(f"[run] {task['id']} rep{rep} (tier={task.get('tier')}, "
-          f"organism={task.get('organism', 'zebrafish')})")
+          f"organism={task.get('organism', 'zebrafish')}, effort={a.effort})")
     meta = asyncio.run(run_cell(task, rep, cell_dir, a.model, a.max_turns,
-                                arm=a.arm, out_root=Path(a.out)))
+                                arm=a.arm, out_root=Path(a.out),
+                                effort=a.effort))
     print(f"[{meta['status']}] {task['id']} rep{rep} "
           f"{meta['wall_seconds']}s turns={meta.get('num_turns')} "
           f"cost=${meta.get('total_cost_usd')} "

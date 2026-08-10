@@ -26,6 +26,45 @@ results/cre-designbench/<run>/
                                reasoning_trace.json, transcript.md
 ```
 
+## Model / reasoning defaults
+
+All four are **pinned**, never inherited, and recorded per run under
+`run_meta.json → run_config`.
+
+| Setting | Default | Why pinned |
+|---|---|---|
+| `model` (orchestrator) | `claude-opus-4-8` | — |
+| **sub-agent model** | **same as `model`** | The role AgentDefinitions hardcode `model="opus"` — an **alias, not a version**. Sub-agents do most of the turns (one cell: ai-ml-scientist 148 vs orchestrator 82), so an alias left the bulk of the reasoning on an unrecorded version. |
+| **`effort`** | **`xhigh`** | Unset, the **CLI** resolves its own per-model `default_effort`, which is model- *and* version-specific: in CLI 2.1.223 Opus 4.7 declares `xhigh` while **Opus 4.8 declares none and inherits the API default `high`**. |
+| `thinking` | `{"type": "adaptive"}` | On Opus 4.8/4.7, **omitting `thinking` runs *without* it** (unlike Opus 5, where it is on by default), so the default is not safe to rely on. |
+
+Effort values, weakest to strongest: `low` · `medium` · `high` · `xhigh` · `max`.
+`high` is the API default; `xhigh` is recommended for coding/agentic work;
+`max` trades cost for correctness and can overthink.
+
+**Two caveats worth knowing before trusting a trace:**
+
+1. **`xhigh` is missing from the SDK's type annotation.** `ClaudeAgentOptions.effort`
+   is typed `Literal["low","medium","high","max"]` in SDK 0.1.45. Python does not
+   enforce `Literal` at runtime and the SDK forwards the value verbatim
+   (`cmd.extend(["--effort", ...])`), so `xhigh` reaches the CLI correctly —
+   verified by inspecting the built command. A type checker will flag it; that is
+   a stale annotation, not a bug.
+2. **`thinking.display` cannot be requested through this SDK.** It resolves
+   `thinking` to a bare `--max-thinking-tokens` and **discards `display`**
+   (verified: `display: "summarized"` does not appear in the built command). Since
+   `display` defaults to `"omitted"` on Opus 4.8, thinking-block text is often
+   **empty**, and `reasoning_trace` mixes thinking with user-facing prose. Check
+   `run_config.reasoning_provenance` (`thinking_blocks` / `thinking_nonempty` /
+   `text_blocks`) before treating a trace as model reasoning: `thinking_nonempty
+   == 0` with `thinking_blocks > 0` means thinking ran but its text was withheld,
+   so anything read as "reasoning" is narration.
+
+> **The CLI version is recorded because it matters.** CLI 2.1.220 was replaced by
+> 2.1.223 mid-study and the old binary vanished. Effort defaults live in the CLI's
+> model table, so an upgrade can silently change reasoning depth — pinning
+> `effort` removes that exposure, and `run_config.cli_version` makes it auditable.
+
 ## Run
 
 ```bash
@@ -39,7 +78,27 @@ N=$(( $(grep -cve '^\s*$' -e '^\s*#' $TASKS) * REPS ))
 sbatch --array=0-$((N-1))%6 \
   --export=ALL,TASKS=$TASKS,OUT=$OUT,REPS=$REPS \
   scripts/cre-designbench/submit_bench.slurm
+
+# Override reasoning depth (default xhigh):
+sbatch --array=0-$((N-1))%6 \
+  --export=ALL,TASKS=$TASKS,OUT=$OUT,REPS=$REPS,EFFORT=max \
+  scripts/cre-designbench/submit_bench.slurm
 ```
+
+Single cell, direct:
+
+```bash
+python scripts/cre-designbench/run_bench_task.py \
+  --tasks $TASKS --out $OUT --reps 1 --index 0 --effort max
+```
+
+`--effort` accepts `low|medium|high|xhigh|max` and rejects anything else.
+`EFFORT=` in the SLURM environment sets the same value for a whole array.
+
+> ⚠️ **Changing `effort` breaks comparability.** `run3`'s 36 completed cells ran at
+> the then-inherited **`high`**. Cells run at `xhigh` are a different condition —
+> do not pool them. Either re-run the full set at `xhigh`, or record effort as a
+> factor in the analysis.
 
 `%6` is the concurrency throttle. Raise it for coverage, lower it if the
 watchdog starts reporting `api_overload` — concurrent cells multiply API

@@ -127,6 +127,11 @@ REPS="${REPS:-5}"
 MODEL="${MODEL:-claude-opus-4-8}"
 MAXTURNS="${MAXTURNS:-60}"
 ARM="${ARM:-A}"
+# Reasoning depth. Pinned rather than inherited: the CLI resolves its own
+# per-model default_effort, and it is both model- and version-specific (in CLI
+# 2.1.223, Opus 4.7 declares "xhigh" while Opus 4.8 declares none and inherits
+# the API default "high"). Override with EFFORT=max at submit time.
+EFFORT="${EFFORT:-xhigh}"
 
 if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
   echo "ERROR: ANTHROPIC_API_KEY unset — the agent cannot authenticate." >&2
@@ -134,6 +139,7 @@ if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
 fi
 
 echo "caps: iters<=$AGENTICCRE_MAX_OPT_ITERS seeds<=$AGENTICCRE_MAX_OPT_INITS | reps=$REPS | out=$OUT"
+echo "model=$MODEL effort=$EFFORT (sub-agents pinned to the same model) cli=$(claude --version 2>/dev/null | head -1)"
 python -c "import torch; print('  cuda:', torch.cuda.is_available(), '|', (torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NONE'))"
 
 python scripts/cre-designbench/run_bench_task.py \
@@ -143,6 +149,7 @@ python scripts/cre-designbench/run_bench_task.py \
   --index "${SLURM_ARRAY_TASK_ID}" \
   --model "$MODEL" \
   --arm "$ARM" \
+  --effort "$EFFORT" \
   --max-turns "$MAXTURNS"
 rc=$?
 
