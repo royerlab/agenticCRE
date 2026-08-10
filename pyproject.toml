@@ -45,6 +45,8 @@ dependencies = [
     # external-data resolution + downloads (agenticcre.paths / fetch-data)
     "platformdirs>=3.0",
     "huggingface-hub>=0.20",
+    # genomic flank retrieval for the Borzoi 524 kb safe-harbor context builder
+    "pyfaidx>=0.7",
     # CLI dependencies
     "rich>=13.0.0",
     "typer>=0.9.0",
