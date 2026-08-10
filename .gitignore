@@ -300,3 +300,10 @@ analysis/**/*_reasoning_review.md
 analysis/**/transcript.md
 analysis/**/slurm.out
 analysis/**/reasoning_trace*.txt
+
+# Figure S1 (objective-function choice): images are regenerable in seconds
+# from committed data by committed scripts, so keep them local only.
+# See analysis/seed-exploration/figures/si1-pareto-sweep/README.md (tracked).
+analysis/seed-exploration/figures/si1-pareto-sweep/*.pdf
+analysis/seed-exploration/figures/si1-pareto-sweep/*.png
+analysis/seed-exploration/figures/si1-pareto-sweep/*.svg

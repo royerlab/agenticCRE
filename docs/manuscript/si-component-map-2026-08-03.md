@@ -14,7 +14,7 @@ The proposed tiering said "6 of 9 are assembly-only." **Verified: 2 of 9 figures
 
 | SI | Proposed | **Verified** | Why it moved |
 |---|---|---|---|
-| SI-1 | Tier 1 assembly | **needs_new_experiment** | Zero panels ever rendered; **all source data permanently gone**; 5 generators all broken |
+| SI-1 | Tier 1 assembly | ~~needs_new_experiment~~ → **DONE, replotted** | Corrected 2026-08-06: the score table was committed all along under `auto_design/`. See §SI-1 |
 | SI-2 | Tier 1 assembly | **replot_from_data** | Panels exist but are from a *different experiment*; the punchline has no data |
 | SI-3 | Tier 1 assembly | **assembly_only** ✓ | Confirmed. All 6 scores reproduce exactly |
 | SI-4 | Tier 1 assembly | **rerender_needed** | 16 of 32 panels PNG-only; **generator absent from main** |
@@ -66,7 +66,43 @@ Both are "10 timepoints" but they end in different places. Name the checkpoint i
 
 ## 2. Per-SI component map
 
-### SI-1 — Objective-function benchmark · `needs_new_experiment`
+### SI-1 — Objective-function benchmark · ~~`needs_new_experiment`~~ → **DONE (replotted 2026-08-06)**
+
+> ## ⚠ CORRECTION (2026-08-06) — this section's verdict was WRONG
+>
+> SI-1 is **not** dead, and has now been rebuilt. The error: this sweep's score
+> table lives under `auto_design/`, not `analysis/` or `results/`, so a search
+> scoped to those two directories missed it.
+>
+> **The real source, committed on `main` the whole time:**
+> `auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json` (26,303 B) —
+> all 80 runs. Companion `plot_pareto80_adalead.py` already reads it. All four
+> original generators are tracked under `_archive/scripts-2026-05/seed_exploration/`.
+>
+> **What SI-1 actually is:** **20 seeds × 4 objective configs = 80 ISM runs**,
+> MHB @ 16 hpf, 100 rounds, 200 bp. Seeds `0,1,7,13,37,42,73,77,108,123,256,314,
+> 333,444,512,666,777,888,999,2024`, identical in every arm
+> (`_archive/scripts-2026-05/seed_exploration/08_submit_pareto_sweep.sh`).
+> Arms: `simple` (T−B), `log_gap` ε=0.1, `log_gap` ε=0.01, `target_only`.
+> Zebrahub Decima checkpoint. This is a **stronger** figure than the lost
+> 9-objective benchmark, which was n=1 per objective: the seed axis turns
+> "log_gap wins" into "log_gap wins *and is the most reproducible*"
+> (CV 8.1% vs target_only 39.5%).
+>
+> **Delivered:** `analysis/seed-exploration/figures/si1-pareto-sweep/`
+> `si1a_pareto_by_objective` · `si1b_pareto_leakage` · `si1c_celltype_heatmap_top20`,
+> each as PDF + SVG + PNG, all 17/17 figure-style checks, editable text verified.
+> Generator: `scripts/visualization/publication/plot_si1_pareto_sweep.py`.
+> Data promoted out of its single-copy gitignored home to
+> `analysis/seed-exploration/data/pareto-sweep-mhb/`.
+>
+> **Still true from the original assessment:** the *9-objective* `results/mhb_*/`
+> data is genuinely gone, so SI-1 covers **3 objective modes at 4 settings, not 9**
+> — nothing on `min_gap`, `two_phase`, or the bent family. SI-2's `bent_mean_gap`
+> punchline therefore remains dead. The five `scripts/visualization/publication/`
+> generators are still broken on the `parents[2]` path bug (item 7 below).
+>
+> The original assessment follows, retained for the record.
 Claim: log_gap default; **3.74×, 4/24 off-targets >50% T**
 
 **Numbers — SURVIVE.** `@/docs/research/MHB-benchmark.md:22` verbatim:
