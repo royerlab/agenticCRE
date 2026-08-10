@@ -78,20 +78,33 @@ OUT_DIR = REPO_ROOT / "analysis/seed-exploration/figures/si1-pareto-sweep"
 
 TARGET_CELLTYPE = "midbrain hindbrain boundary"
 
-# Four sweep arms, in the order they should appear in legends. Markers carry
-# the same information as colour so the panels survive greyscale printing.
+# Four sweep arms, in the order they should appear in legends.
+#
+# COLOUR ONLY -- every arm uses the same round marker. Shape coding would be
+# redundant ink here: the arms occupy spatially disjoint regions in the scatter
+# panels and sit at separate categorical x-positions in the distribution
+# panels, so position already separates them, and get_palette's qualitative
+# palette is colourblind-safe on its own. Uniform dots also keep apparent
+# point size constant across arms, which mixed shapes do not.
 _QUAL = get_palette(4)
+_MARKER = "o"
 OBJECTIVES = {
-    "simple": {"label": "gap (T − B)", "short": "simple", "color": _QUAL[0], "marker": "o"},
+    "simple": {
+        "label": "gap (T − B)", "short": "simple",
+        "color": _QUAL[0], "marker": _MARKER,
+    },
     "log_gap_eps01": {
         "label": "log-gap (ε = 0.1)", "short": "log-gap ε0.1",
-        "color": _QUAL[1], "marker": "s",
+        "color": _QUAL[1], "marker": _MARKER,
     },
     "log_gap_eps001": {
         "label": "log-gap (ε = 0.01)", "short": "log-gap ε0.01",
-        "color": _QUAL[2], "marker": "D",
+        "color": _QUAL[2], "marker": _MARKER,
     },
-    "target_only": {"label": "target only", "short": "target-only", "color": _QUAL[3], "marker": "^"},
+    "target_only": {
+        "label": "target only", "short": "target-only",
+        "color": _QUAL[3], "marker": _MARKER,
+    },
 }
 
 # White at zero (skill rule: white = zero in heatmaps, never grey).

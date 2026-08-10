@@ -145,7 +145,7 @@ def draw_a(axes):
     # target_only is the only arm whose three curves collapse onto one line:
     # the background levels are indistinguishable because B is absent from the
     # objective. That is the panel's point, so name it. One short line, in the
-    # corner the curve cannot reach; the other arms' shapes speak for
+    # corner the curve cannot reach; the other arms' curve shapes speak for
     # themselves and extra labels only collided with their curves.
     axes[0].annotate("no B term", xy=(0.94, 0.06), xycoords="axes fraction",
                      ha="right", va="bottom", color="0.35", fontsize=6)
