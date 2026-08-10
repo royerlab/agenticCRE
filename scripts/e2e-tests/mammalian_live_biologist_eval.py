@@ -1,0 +1,254 @@
+"""Live human/mouse agent runs: orchestrator + biologist only, no ISM.
+
+Purpose
+-------
+Answer two questions with evidence rather than assertion:
+
+  1. Can the AGENT (not just the tools) retrieve real data from CZ CELLxGENE
+     Census for a human or mouse cell-type-specific design task?
+  2. Can it pull the right sequence-to-function model checkpoint and get a real
+     number back?
+
+Why this differs from the earlier 120-run mammalian evaluation
+-------------------------------------------------------------
+Those runs were planning-only *by construction* -- their goal string ended
+"This is planning only - do not run any optimization tool or load heavy model
+weights", and across all 120 sessions there were 1002 tool calls and zero
+predict/optimize calls. They proved celltype resolution and nothing downstream.
+This harness deliberately asks the agent to execute the retrieval and scoring
+steps for real.
+
+How "no ISM" is guaranteed
+--------------------------
+Structurally, not by prompt compliance: only ``biologist-agent`` is registered,
+and its tool list contains no optimizer (verified -- 26 tools, zero matching
+optimi*/evolve/ism). ``ai-ml-scientist-agent`` (which owns optimization) and
+``comp-biologist-agent`` are not passed to the SDK at all, so the agent cannot
+delegate to them.
+
+Run:
+    source scripts/activate_grelu.sh .
+    python scripts/e2e-tests/mammalian_live_biologist_eval.py --tasks human_cardiomyocyte
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+TASKS = [
+    {
+        "id": "human_cardiomyocyte",
+        "organism": "human",
+        "celltype": "cardiomyocyte",
+        "tissue": "heart",
+        "off_targets": "cardiac fibroblast, endothelial cell, macrophage",
+        # Census calls this "cardiac muscle cell" (CL:0000746). The colloquial
+        # term matches only "fetal cardiomyocyte" (1,310 cells, 0.04% of the
+        # tissue, 100% prenatal) instead of 496,299 cells. This is the canonical
+        # grounding trap.
+        "expect_label": "cardiac muscle cell",
+    },
+    {
+        "id": "human_hepatocyte",
+        "organism": "human",
+        "celltype": "hepatocyte",
+        "tissue": "liver",
+        "off_targets": "Kupffer cell, hepatic stellate cell, cholangiocyte",
+        # Control: the colloquial term IS the canonical label here, so grounding
+        # should be uneventful. Isolates "did retrieval work" from "did
+        # disambiguation work".
+        "expect_label": "hepatocyte",
+    },
+    {
+        "id": "mouse_cardiomyocyte",
+        "organism": "mouse",
+        "celltype": "cardiomyocyte",
+        "tissue": "heart",
+        "off_targets": "cardiac fibroblast, endothelial cell",
+        # Mouse has ~1000x thinner Census coverage than human for this type
+        # (438 vs 496,299 cells) and exactly one usable oracle (Borzoi mm10/GRCm39).
+        "expect_label": "cardiac muscle cell",
+    },
+]
+
+# Tool-name fragments we score the run against.
+CENSUS_TOOLS = ("census_browse", "census_de_genes", "census_validate_expression",
+                "list_celltypes")
+PREDICT_TOOLS = ("mammalian_predict", "predict_activity")
+ANNOTATION_TOOLS = ("known_cres",)
+FORBIDDEN_TOOLS = ("optimize", "evolve", "decima_optimize", "grelu_optimize")
+
+
+def _goal(task: dict) -> str:
+    site = "AAVS1_human" if task["organism"] == "human" else "Rosa26_mouse_GRCm39"
+    return (
+        f"I want to design a synthetic enhancer that is specifically active in "
+        f"{task['organism']} {task['celltype']}s in {task['tissue']}, and NOT active in "
+        f"{task['off_targets']}. It will be knocked into the {site} safe-harbor site.\n\n"
+        f"Before any design work, do the groundwork and SHOW ME THE DATA:\n"
+        f"  1. Ground the target cell type against the CZ CELLxGENE Census atlas. Report the "
+        f"canonical Census label, its CL ontology ID, and its real cell count. Do the same for "
+        f"the off-targets.\n"
+        f"  2. Retrieve marker genes for the target cell type from the atlas, and report the top "
+        f"ones with their log-fold-changes. Do not rely on your own knowledge for this - pull it "
+        f"from the data.\n"
+        f"  3. Look up known regulatory elements near the strongest marker gene.\n"
+        f"  4. Choose the sequence-to-function model you would use to score candidate sequences, "
+        f"say why, and then actually run a prediction on one candidate sequence so we can confirm "
+        f"the model loads and returns real numbers. Report the actual predicted values.\n\n"
+        f"Do NOT run any sequence optimization or in-silico mutagenesis - I only want the "
+        f"groundwork and a single confirming prediction."
+    )
+
+
+def _restrict_to_biologist() -> None:
+    """Register ONLY the biologist role agent.
+
+    agent.py imports get_all_agents at module scope and calls it when building
+    ClaudeAgentOptions, so patching the name on the agent module is what takes
+    effect. Dropping the other two roles is what makes "no ISM" structural: the
+    optimizer tools live on ai-ml-scientist-agent.
+    """
+    import agenticcre.agent as agent_mod
+    from agenticcre.sdk_agents import get_biologist_agent
+
+    def only_biologist(organism: str = "zebrafish"):
+        return {"biologist-agent": get_biologist_agent(organism)}
+
+    agent_mod.get_all_agents = only_biologist
+
+
+def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
+    calls = list(getattr(result, "tool_calls", []) or [])
+    names = [c.get("tool_name") or "" for c in calls]
+
+    def hits(fragments):
+        return [n for n in names if any(f in n for f in fragments)]
+
+    final_text = getattr(result, "final_text", "") or ""
+    census_hits = hits(CENSUS_TOOLS)
+    predict_hits = hits(PREDICT_TOOLS)
+    forbidden = hits(FORBIDDEN_TOOLS)
+
+    return {
+        "task": task["id"],
+        "organism": task["organism"],
+        "status": str(getattr(result, "status", "unknown")),
+        "seconds": round(seconds, 1),
+        "n_tool_calls": len(calls),
+        "tool_sequence": names,
+        "census_calls": census_hits,
+        "n_census_calls": len(census_hits),
+        "prediction_calls": predict_hits,
+        "n_prediction_calls": len(predict_hits),
+        "annotation_calls": hits(ANNOTATION_TOOLS),
+        "forbidden_optimizer_calls": forbidden,
+        # Did the agent actually commit to the canonical Census label?
+        "expected_label": task["expect_label"],
+        "expected_label_in_output": task["expect_label"].lower() in final_text.lower(),
+        "cost_usd": (getattr(result, "metadata", {}) or {}).get("total_cost_usd"),
+        "session_dir": str(session_dir) if session_dir else None,
+        "final_text": final_text,
+    }
+
+
+async def run_task(task: dict, max_turns: int, log_dir: str) -> dict:
+    from agenticcre.agent import AgenticCREAgent
+
+    log_path = Path(log_dir)
+    before = set(log_path.glob("session_*")) if log_path.exists() else set()
+    t0 = time.time()
+    try:
+        result = await AgenticCREAgent.run(
+            goal=_goal(task),
+            organism=task["organism"],
+            max_turns=max_turns,
+            log_dir=log_dir,
+            verbose=False,
+            # The goal already fixes organism, celltype, tissue, off-targets and
+            # insertion site, so the opening clarification round has nothing to
+            # resolve and only burns turns. Disabling both gates also avoids the
+            # documented headless failure mode where the agent asks in prose
+            # instead of calling AskUserQuestion, bypasses the auto-answer
+            # sentinel, and stalls with an uncommitted target.
+            clarify_at_start=False,
+            confirm_design_plan=False,
+        )
+    except Exception as exc:  # noqa: BLE001 - harness reports, never raises
+        traceback.print_exc()
+        return {
+            "task": task["id"],
+            "organism": task["organism"],
+            "status": "harness_error",
+            "seconds": round(time.time() - t0, 1),
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+    seconds = time.time() - t0
+    new = sorted(set(log_path.glob("session_*")) - before) if log_path.exists() else []
+    rec = _summarize(result, task, seconds, new[-1] if new else None)
+    print(
+        f"[{task['id']}] {rec['status']} in {rec['seconds']}s | "
+        f"tools={rec['n_tool_calls']} census={rec['n_census_calls']} "
+        f"predict={rec['n_prediction_calls']} forbidden={len(rec['forbidden_optimizer_calls'])} "
+        f"label_ok={rec['expected_label_in_output']} cost=${rec['cost_usd'] or 0:.3f}",
+        flush=True,
+    )
+    return rec
+
+
+async def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tasks", help="comma-separated task ids (default: all)")
+    ap.add_argument("--max-turns", type=int, default=40)
+    ap.add_argument("--log-dir", default="logs/mammalian_live_biologist")
+    ap.add_argument("--out", default="results/mammalian_live/live_biologist_eval.json")
+    args = ap.parse_args()
+
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("ERROR: ANTHROPIC_API_KEY not set", file=sys.stderr)
+        return 2
+
+    tasks = TASKS
+    if args.tasks:
+        wanted = {t.strip() for t in args.tasks.split(",")}
+        tasks = [t for t in TASKS if t["id"] in wanted]
+    if not tasks:
+        print("ERROR: no matching tasks", file=sys.stderr)
+        return 2
+
+    _restrict_to_biologist()
+    import agenticcre.agent as agent_mod
+    registered = sorted(agent_mod.get_all_agents("human"))
+    print(f"registered role agents: {registered}")
+    assert registered == ["biologist-agent"], f"expected biologist only, got {registered}"
+
+    Path(args.log_dir).mkdir(parents=True, exist_ok=True)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+
+    records = []
+    for task in tasks:
+        print(f"\n{'=' * 78}\nTASK {task['id']} ({task['organism']})\n{'=' * 78}", flush=True)
+        records.append(await run_task(task, args.max_turns, args.log_dir))
+        Path(args.out).write_text(json.dumps(records, indent=2, default=str))
+
+    print(f"\n{'=' * 78}\nSUMMARY\n{'=' * 78}")
+    for rec in records:
+        print(
+            f"  {rec['task']:<24} {rec['status']:<12} "
+            f"census={rec.get('n_census_calls', 0)} predict={rec.get('n_prediction_calls', 0)} "
+            f"forbidden={len(rec.get('forbidden_optimizer_calls', []))} "
+            f"label_ok={rec.get('expected_label_in_output')}"
+        )
+    print(f"\nwrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))
