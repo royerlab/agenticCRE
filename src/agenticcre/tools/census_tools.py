@@ -202,6 +202,47 @@ def _resolved_census_version() -> str:
     return os.environ.get("AGENTICCRE_CENSUS_VERSION", DEFAULT_CENSUS_VERSION).strip()
 
 
+def _stratified_cell_ids(
+    obs: "Any",
+    target_celltype: str,
+    max_cells: int,
+    seed: int,
+) -> "Any":
+    """Pick <= ``max_cells`` soma_joinids, balanced across target vs off-target.
+
+    Selection happens on an obs-only frame so the caller can restrict the
+    expression fetch with ``obs_coords``.  Fetching first and subsampling after
+    materializes the full cells x genes matrix -- measured at 95 GB RSS for a
+    ``max_cells=4000`` request against human heart, because the "rest" strategy
+    matches every cell in the tissue.
+
+    Splitting the budget evenly also protects the target group: a uniform sample
+    over a tissue where the target is rare can return zero target cells, which is
+    what the ``n_target == 0`` guard downstream was absorbing.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    is_target = (obs["cell_type"] == target_celltype).to_numpy()
+    target_ids = obs.loc[is_target, "soma_joinid"].to_numpy()
+    off_ids = obs.loc[~is_target, "soma_joinid"].to_numpy()
+
+    if len(target_ids) + len(off_ids) <= max_cells:
+        return np.concatenate([target_ids, off_ids])
+
+    # Even split, then donate any unused half to the other group.
+    half = max(1, max_cells // 2)
+    n_target = min(len(target_ids), half)
+    n_off = min(len(off_ids), max_cells - n_target)
+    n_target = min(len(target_ids), max_cells - n_off)
+
+    if len(target_ids) > n_target:
+        target_ids = rng.choice(target_ids, size=n_target, replace=False)
+    if len(off_ids) > n_off:
+        off_ids = rng.choice(off_ids, size=n_off, replace=False)
+    return np.concatenate([target_ids, off_ids])
+
+
 class CensusTools:
     """Singleton-friendly wrapper around `cellxgene_census`.
 
@@ -729,14 +770,52 @@ class CensusTools:
             clauses.append(f"{tissue_col} == '{tissue}'")
         obs_value_filter = " and ".join(clauses)
 
+        # Two-stage fetch. Stage 1 reads obs only (2 columns) to choose which
+        # cells to pull; stage 2 pulls expression for just those cells via
+        # obs_coords. Passing obs_value_filter straight to get_anndata
+        # materializes every matching cell x every gene BEFORE max_cells is
+        # applied -- 95 GB RSS for a max_cells=4000 human-heart request, because
+        # the "rest" strategy matches the whole tissue.
         with cellxgene_census.open_soma(census_version=self.census_version) as census:
-            adata = cellxgene_census.get_anndata(
+            obs_index = cellxgene_census.get_obs(
                 census,
-                organism=org_api,
-                obs_value_filter=obs_value_filter,
-                obs_column_names=["cell_type"],
-                var_column_names=["feature_id", "feature_name"],
+                org_api,
+                column_names=["soma_joinid", "cell_type"],
+                value_filter=obs_value_filter,
             )
+            n_matching = int(len(obs_index))
+            if n_matching == 0:
+                selected_ids = None
+                adata = None
+            else:
+                selected_ids = _stratified_cell_ids(
+                    obs_index, target_celltype, max_cells, seed
+                )
+                adata = cellxgene_census.get_anndata(
+                    census,
+                    organism=org_api,
+                    obs_coords=selected_ids,
+                    obs_column_names=["cell_type"],
+                    var_column_names=["feature_id", "feature_name"],
+                )
+
+        if adata is None:
+            return {
+                "organism": organism,
+                "target_celltype": target_celltype,
+                "off_target_celltypes": off_target_celltypes,
+                "tissue": tissue,
+                "method": "wilcoxon",
+                "n_cells_used": 0,
+                "top_genes": [],
+                "guidance": (
+                    "No cells matched the filter. Confirm celltype labels "
+                    "via census_browse before retrying."
+                ),
+                "census_version": self.census_version,
+            }
+
+        subsampled = len(selected_ids) < n_matching
 
         # adata.var.index defaults to positional string IDs ('0','1',...).
         # Reindex by feature_id so scanpy's rank_genes_groups output uses
@@ -760,11 +839,6 @@ class CensusTools:
                 ),
                 "census_version": self.census_version,
             }
-
-        subsampled = False
-        if adata.n_obs > max_cells:
-            sc.pp.subsample(adata, n_obs=max_cells, random_state=seed)
-            subsampled = True
 
         n_target = int((adata.obs["cell_type"] == target_celltype).sum())
         n_off = int(adata.n_obs - n_target)

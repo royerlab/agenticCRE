@@ -466,11 +466,25 @@ class TestValidateExpressionSDKWrapper:
 
 class TestDEGenesEdgeCases:
     def _patch_get_anndata(self, adata):
+        """Patch the two-stage fetch used by de_genes.
+
+        Stage 1 (``get_obs``) chooses soma_joinids; stage 2 (``get_anndata``)
+        pulls expression for only those cells via ``obs_coords``.
+        """
+        import numpy as np
+
         fake_census = MagicMock()
         fake_census.__enter__ = MagicMock(return_value=fake_census)
         fake_census.__exit__ = MagicMock(return_value=False)
+        obs_index = pd.DataFrame(
+            {
+                "soma_joinid": np.arange(adata.n_obs),
+                "cell_type": list(adata.obs["cell_type"]),
+            }
+        )
         return (
             patch("cellxgene_census.open_soma", return_value=fake_census),
+            patch("cellxgene_census.get_obs", return_value=obs_index),
             patch("cellxgene_census.get_anndata", return_value=adata),
         )
 
@@ -483,8 +497,8 @@ class TestDEGenesEdgeCases:
             obs=pd.DataFrame({"cell_type": []}),
             var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
         )
-        open_p, anndata_p = self._patch_get_anndata(empty)
-        with open_p, anndata_p:
+        open_p, obs_p, anndata_p = self._patch_get_anndata(empty)
+        with open_p, obs_p, anndata_p:
             tools = CensusTools()
             r = tools.de_genes(target_celltype="hepatocyte")
         assert r["n_cells_used"] == 0
@@ -500,8 +514,8 @@ class TestDEGenesEdgeCases:
             obs=pd.DataFrame({"cell_type": ["T cell"] * 100}),
             var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
         )
-        open_p, anndata_p = self._patch_get_anndata(adata)
-        with open_p, anndata_p:
+        open_p, obs_p, anndata_p = self._patch_get_anndata(adata)
+        with open_p, obs_p, anndata_p:
             tools = CensusTools()
             r = tools.de_genes(target_celltype="hepatocyte")
         assert r["n_cells_target"] == 0
@@ -516,8 +530,8 @@ class TestDEGenesEdgeCases:
             obs=pd.DataFrame({"cell_type": ["hepatocyte"] * 100}),
             var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
         )
-        open_p, anndata_p = self._patch_get_anndata(adata)
-        with open_p, anndata_p:
+        open_p, obs_p, anndata_p = self._patch_get_anndata(adata)
+        with open_p, obs_p, anndata_p:
             tools = CensusTools()
             r = tools.de_genes(
                 target_celltype="hepatocyte",
@@ -526,6 +540,61 @@ class TestDEGenesEdgeCases:
         assert r["n_cells_off"] == 0
         assert r["top_genes"] == []
         assert "off-target" in r["guidance"]
+
+    def test_expression_fetch_is_bounded_by_max_cells(self):
+        """de_genes must subsample BEFORE pulling the expression matrix.
+
+        Passing obs_value_filter straight to get_anndata materializes every
+        matching cell x every gene before max_cells is applied. Measured at
+        95 GB RSS for a max_cells=4000 request against human heart, because the
+        "rest" strategy matches every cell in the tissue. The fetch must be
+        restricted with obs_coords instead.
+        """
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+
+        n_total, max_cells = 5000, 100
+        obs_index = pd.DataFrame(
+            {
+                "soma_joinid": np.arange(n_total),
+                "cell_type": ["hepatocyte"] * 2500 + ["T cell"] * 2500,
+            }
+        )
+        captured = {}
+
+        def fake_get_anndata(census, **kwargs):
+            captured.update(kwargs)
+            coords = kwargs["obs_coords"]
+            sub = obs_index.set_index("soma_joinid").loc[coords]
+            return ad.AnnData(
+                X=np.random.rand(len(coords), 3).astype("float32"),
+                obs=pd.DataFrame({"cell_type": sub["cell_type"].to_numpy()}),
+                var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+            )
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        with patch("cellxgene_census.open_soma", return_value=fake_census), \
+                patch("cellxgene_census.get_obs", return_value=obs_index), \
+                patch("cellxgene_census.get_anndata", side_effect=fake_get_anndata):
+            tools = CensusTools()
+            r = tools.de_genes(
+                target_celltype="hepatocyte", max_cells=max_cells, n_genes=3
+            )
+
+        assert "obs_coords" in captured, "expression fetch must be coordinate-bounded"
+        assert "obs_value_filter" not in captured, (
+            "obs_value_filter on get_anndata fetches the whole matched matrix "
+            "before subsampling -- this is the 95 GB regression"
+        )
+        assert len(captured["obs_coords"]) <= max_cells
+        assert r["subsampled"] is True
+        assert r["n_cells_used"] <= max_cells
+        # Stratification must keep both groups populated, not just the majority.
+        assert r["n_cells_target"] > 0 and r["n_cells_off"] > 0
 
 
 class TestDEGenesSDKWrapper:
