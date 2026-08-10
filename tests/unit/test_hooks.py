@@ -57,7 +57,6 @@ class TestCategorizeTool:
 
     def test_prediction_tools(self):
         assert _categorize_tool("mcp__prediction__decima_predict") == TaskCategory.VALIDATION
-        assert _categorize_tool("mcp__prediction__coda_predict") == TaskCategory.VALIDATION
         assert _categorize_tool("mcp__mammalian__mammalian_predict") == TaskCategory.VALIDATION
 
     def test_analysis_tools(self):

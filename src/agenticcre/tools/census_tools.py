@@ -950,6 +950,17 @@ class CensusTools:
             groupby = "_de_group"
             reference = "other"
         else:
+            # Census returns cell_type as a pandas Categorical carrying EVERY
+            # celltype in the organism's schema, not just the ones we fetched.
+            # scanpy iterates the categories, so grouping on the raw column asks
+            # it to compute statistics for hundreds of empty groups and it
+            # raises: "Could not calculate statistics for groups <...>".
+            #
+            # This is why rest-mode worked while explicit-mode failed: rest-mode
+            # builds a fresh _de_group column above, which has no unused levels.
+            adata.obs["cell_type"] = (
+                adata.obs["cell_type"].astype("category").cat.remove_unused_categories()
+            )
             groupby = "cell_type"
             reference = "rest"
 

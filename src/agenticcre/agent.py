@@ -1119,15 +1119,6 @@ class AgenticCREAgent:
             self._result.status = "designed"
             self._result.success = True
 
-        elif tool_name == "coda_optimize":
-            self._result.designed_sequence = output.get("best_sequence")
-            self._result.target_celltype = output.get("target_celltype")
-            self._result.scores.update({
-                "specificity": output.get("best_score", 0),
-            })
-            self._result.status = "designed"
-            self._result.success = True
-
         elif tool_name == "ledidi_edit":
             self._result.designed_sequence = output.get("edited_sequence")
             self._result.scores.update({

@@ -75,11 +75,6 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "census_browse": "LOW",  # ~1-7s S3 network read, no GPU
     # PR #134 Option 1: sub-agent reasoning capture (instant disk write).
     "record_step": "LOW",
-    # DEPRECATED 2026-04-23 — superseded by grelu_* (model="mpra-gosai").
-    # Kept for backward-compat schema lookups; not registered in MCP servers.
-    "coda_optimize": "HIGH",
-    "coda_predict": "MEDIUM",
-    "coda_list_celltypes": "LOW",
 }
 
 
@@ -177,7 +172,7 @@ TIERED_REASONING_REQUIREMENTS = """
 
 The level of reasoning expected before a tool call depends on the tool's risk tier.
 
-### HIGH-risk tools (optimization: decima_optimize, mammalian_optimize, similarity_optimize, multi_init_optimize, coda_optimize, ledidi_optimize)
+### HIGH-risk tools (optimization: decima_optimize, mammalian_optimize, similarity_optimize, multi_init_optimize, ledidi_optimize)
 
 These are expensive GPU operations that run for minutes. Before calling, explain:
 - **Goal**: What you're trying to achieve and why this optimization approach
@@ -187,7 +182,7 @@ These are expensive GPU operations that run for minutes. Before calling, explain
 
 This reasoning can be in natural language — no specific block format is required.
 
-### MEDIUM-risk tools (prediction/analysis: decima_predict, mammalian_predict, jaspar_scan, coda_predict, etc.)
+### MEDIUM-risk tools (prediction/analysis: decima_predict, mammalian_predict, jaspar_scan, etc.)
 
 State the tool and a brief rationale (1-2 sentences). Example:
 "I'll use decima_predict to check the optimized sequence's activity across all cell types,
@@ -957,11 +952,11 @@ runs as pipeline candidates until real AAVS1 flanks are supplied. `catlas` and
 
 ### CODA deprecation
 
-As of 2026-04-23, CODA/Malinois tools (`coda_optimize`, `coda_predict`,
-`coda_list_celltypes`) are deprecated and not registered. If a user references
-them, transparently substitute `mammalian_optimize(model='mpra-gosai', ...)` /
-`mammalian_predict(model='mpra-gosai', ...)` /
-`mammalian_list_celltypes(model='mpra-gosai')`.
+CODA/Malinois was retired in favour of gReLU MPRA-Gosai, which is the same assay
+(Gosai 2024 lentiMPRA, same three log2FC heads). If a user asks for CODA, say it
+was retired and substitute `model='mpra-gosai'` on the `mammalian_*` tools. Note
+the substitution changes the numbers, not just the tool: mpra-gosai is a
+fine-tuned Enformer, so it cannot reproduce published Malinois scores.
 
 ### Census disambiguation protocol
 

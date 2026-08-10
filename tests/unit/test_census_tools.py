@@ -699,6 +699,62 @@ class TestDEGenesEdgeCases:
             f"the 'many groups with n=1' live failure: {fetched.to_dict()}"
         )
 
+    def test_unused_categorical_levels_do_not_break_explicit_mode(self):
+        """Census returns cell_type as a Categorical carrying the WHOLE schema.
+
+        scanpy iterates the categories, so grouping on the raw column asks it to
+        compute statistics for hundreds of empty groups and it raises. Found by a
+        live agent run, which diagnosed it precisely: "scanpy.rank_genes_groups
+        runs on the whole obs['cell_type'] categorical and hits hundreds of
+        singleton groups". This is why rest-mode succeeded while explicit-mode
+        failed -- rest-mode builds a fresh _de_group column with no unused levels.
+        """
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+
+        present = (
+            ["hepatocyte"] * 60 + ["Kupffer cell"] * 40 + ["hepatic stellate cell"] * 30
+        )
+        # The categorical carries 170 levels; only 3 are populated.
+        all_levels = sorted(set(present) | {f"other_celltype_{i}" for i in range(167)})
+        obs_index = pd.DataFrame(
+            {"soma_joinid": np.arange(len(present)), "cell_type": present}
+        )
+
+        def fake_get_anndata(census, **kwargs):
+            coords = kwargs["obs_coords"]
+            sub = obs_index.set_index("soma_joinid").loc[coords, "cell_type"]
+            return ad.AnnData(
+                X=np.random.rand(len(coords), 20).astype("float32"),
+                obs=pd.DataFrame(
+                    {"cell_type": pd.Categorical(sub.to_numpy(), categories=all_levels)}
+                ),
+                var=pd.DataFrame(
+                    {"feature_id": [f"g{i}" for i in range(20)]},
+                    index=[f"g{i}" for i in range(20)],
+                ),
+            )
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        with patch("cellxgene_census.open_soma", return_value=fake_census), \
+                patch("cellxgene_census.get_obs", return_value=obs_index), \
+                patch("cellxgene_census.get_anndata", side_effect=fake_get_anndata):
+            r = CensusTools().de_genes(
+                target_celltype="hepatocyte",
+                off_target_celltypes=["Kupffer cell", "hepatic stellate cell"],
+                tissue="liver",
+                max_cells=130,
+                n_genes=5,
+            )
+
+        assert "error" not in r
+        assert r["top_genes"], "explicit-mode DE returned no genes"
+        assert r["n_cells_target"] > 0 and r["n_cells_off"] > 0
+
     def test_groups_too_small_for_wilcoxon_are_dropped_not_fatal(self):
         """A celltype with too few cells is reported, not allowed to poison the call."""
         from agenticcre.tools.census_tools import _stratified_cell_ids, MIN_GROUP_CELLS

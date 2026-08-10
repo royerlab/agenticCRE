@@ -51,11 +51,11 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
 
     optimization_tools = {
         "decima_optimize", "similarity_optimize", "multi_init_optimize",
-        "coda_optimize", "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
+        "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
         "mammalian_optimize",
     }
     prediction_tools = {
-        "decima_predict", "coda_predict", "mammalian_predict",
+        "decima_predict", "mammalian_predict",
     }
     analysis_tools = {
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
@@ -74,7 +74,7 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         "peaks_from_de_genes",
     }
     lookup_tools = {
-        "decima_list_celltypes", "decima_filter_tasks", "coda_list_celltypes",
+        "decima_list_celltypes", "decima_filter_tasks",
         "mammalian_list_celltypes",
         "get_similarity_weights", "compare_candidates", "rank_candidates",
     }
