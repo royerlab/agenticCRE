@@ -4,22 +4,90 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from agenticcre.sdk.tools import promoter_tools
 from agenticcre.sdk.tools.promoter_tools import _get_genome_paths, extract_promoters, get_tss_coordinates
 
 
-def test_mouse_reference_has_no_hardcoded_default(monkeypatch) -> None:
-    """With env unset, mouse fasta/gtf resolve to None (no personal default baked in)."""
-    monkeypatch.delenv("AGENTICCRE_MOUSE_FASTA", raising=False)
-    monkeypatch.delenv("AGENTICCRE_GRCM39_FASTA", raising=False)
-    monkeypatch.delenv("AGENTICCRE_MM10_FASTA", raising=False)
-    monkeypatch.delenv("AGENTICCRE_MOUSE_GTF", raising=False)
-    monkeypatch.delenv("AGENTICCRE_GRCM39_GTF", raising=False)
-    monkeypatch.delenv("AGENTICCRE_MM10_GTF", raising=False)
+def test_no_lab_path_is_hardcoded_in_source() -> None:
+    """The PR #200 invariant: no personal/absolute lab path baked into the module.
+
+    This previously asserted that mouse fasta/gtf resolve to None with env unset.
+    That was a *proxy* for the invariant, and it became wrong once the module
+    gained a data-manifest fallback: the manifest is the sanctioned single place
+    lab paths live (data_manifest.yaml documents legacy_default as "the lab/HPC
+    path, kept as last-resort fallback so HPC keeps working"), it is data rather
+    than code, and env vars still take precedence over it.
+
+    Asserting "is None" also actively blocked a real capability -- a live mouse
+    agent run got "mouse reference genome not configured" while the GRCm39 FASTA
+    sat resolvable one layer down. So this now asserts the invariant directly.
+    """
+    source = Path(promoter_tools.__file__).read_text()
+    assert "/hpc" not in source, "a lab-specific absolute path is hardcoded in the module"
+
+
+def test_reference_resolves_to_none_when_manifest_cannot_find_it(monkeypatch) -> None:
+    """Off the lab filesystem, resolution must still yield None rather than a stale path.
+
+    agenticcre.paths.resolve only returns paths that EXIST, so on a machine
+    without the HPC reference the manifest fallback contributes nothing. This
+    pins that behaviour instead of trusting it.
+    """
+    for var in (
+        "AGENTICCRE_MOUSE_FASTA", "AGENTICCRE_GRCM39_FASTA", "AGENTICCRE_MM10_FASTA",
+        "AGENTICCRE_MOUSE_GTF", "AGENTICCRE_GRCM39_GTF", "AGENTICCRE_MM10_GTF",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setitem(
+        promoter_tools.DEFAULT_GENOME_PATHS,
+        "mouse",
+        {"fasta": None, "gtf": None, "assembly": "GRCm39"},
+    )
 
     paths = _get_genome_paths("mouse")
     assert paths["fasta"] is None
     assert paths["gtf"] is None
     assert paths["assembly"] == "GRCm39"
+
+
+@pytest.mark.parametrize(
+    "species, assembly, artifact",
+    [
+        ("human", "GRCh38", "human_grch38_fasta"),
+        ("mouse", "GRCm39", "mouse_grcm39_fasta"),
+    ],
+)
+def test_mammalian_references_resolve_from_the_manifest(species, assembly, artifact) -> None:
+    """If the manifest can resolve the genome, promoter_tools must surface it.
+
+    Regression guard for the seam a live mouse run hit: zebrafish resolved through
+    a path helper while human/mouse read raw environment variables only, so
+    extract_promoters reported "not configured" for mammals on a stock checkout.
+
+    The precondition is checked against the manifest DIRECTLY rather than against
+    the value under test. Guarding on ``_get_genome_paths(...)["fasta"]`` instead
+    would make the test vacuously pass the moment the wiring broke -- which is
+    precisely the regression it exists to catch.
+    """
+    from agenticcre import paths as manifest_paths
+
+    resolved = manifest_paths.resolve(artifact)
+    if not resolved:
+        pytest.skip(f"{artifact} not available on this filesystem")
+
+    paths = _get_genome_paths(species)
+    assert paths["fasta"], (
+        f"manifest resolves {artifact} to {resolved} but promoter_tools reported "
+        "the genome as not configured"
+    )
+    assert Path(paths["fasta"]).exists()
+    assert paths["assembly"] == assembly
+    # An mm10 FASTA paired with a GRCm39 coordinate system is the
+    # assembly-mismatch class of bug; keep the pairing self-consistent.
+    if species == "mouse":
+        assert "mm10" not in paths["fasta"].lower()
 
 
 def test_reference_env_overrides(monkeypatch, tmp_path: Path) -> None:

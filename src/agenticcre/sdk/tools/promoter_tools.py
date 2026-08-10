@@ -30,26 +30,60 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 import warnings
 
+from agenticcre import paths as _manifest_paths
 from agenticcre.data import paths as _paths
 
 
-# Default genome file paths resolved via env / configs/paths.yaml (no personal
-# or absolute lab paths baked in). Values may be None; AGENTICCRE_* env-var
-# overrides in GENOME_PATH_ENV_VARS still take precedence at lookup time.
+def _manifest(name: str):
+    """Resolve a genome artifact through the data manifest, or None.
+
+    Two path resolvers coexist in this repo. ``agenticcre.data.paths`` is keyed
+    on configs/paths.yaml, which does not exist in a stock checkout, so it
+    returns None. ``agenticcre.paths`` is manifest-backed and falls through to
+    the lab/HPC ``legacy_default``, so it resolves the real genomes with zero
+    configuration.
+
+    A live mouse agent run hit exactly this seam: extract_promoters reported
+    "mouse reference genome not configured" while the same FASTA resolved fine
+    one layer down, which the agent flagged as an infrastructure inconsistency.
+    """
+    try:
+        resolved = _manifest_paths.resolve(name)
+    except Exception:  # noqa: BLE001 - a manifest miss must never break import
+        return None
+    return str(resolved) if resolved else None
+
+
+# Default genome file paths resolved via env / configs/paths.yaml, falling back
+# to the data manifest (no personal or absolute lab paths baked in). Values may
+# be None; AGENTICCRE_* env-var overrides in GENOME_PATH_ENV_VARS still take
+# precedence at lookup time.
 DEFAULT_GENOME_PATHS = {
     "zebrafish": {
-        "fasta": _paths.resolve("zebrafish_fasta"),
-        "gtf": _paths.resolve("zebrafish_gtf"),
+        "fasta": _paths.resolve("zebrafish_fasta") or _manifest("zebrafish_grcz11_fasta"),
+        "gtf": _paths.resolve("zebrafish_gtf") or _manifest("zebrafish_grcz11_gtf"),
         "assembly": "GRCz11",
     },
     "human": {
-        "fasta": os.environ.get("AGENTICCRE_HUMAN_FASTA") or os.environ.get("AGENTICCRE_HG38_FASTA"),
-        "gtf": os.environ.get("AGENTICCRE_HUMAN_GTF") or os.environ.get("AGENTICCRE_HG38_GTF"),
+        "fasta": (os.environ.get("AGENTICCRE_HUMAN_FASTA")
+                  or os.environ.get("AGENTICCRE_HG38_FASTA")
+                  or _manifest("human_grch38_fasta")),
+        "gtf": (os.environ.get("AGENTICCRE_HUMAN_GTF")
+                or os.environ.get("AGENTICCRE_HG38_GTF")
+                or _manifest("human_grch38_gtf")),
         "assembly": "GRCh38",
     },
     "mouse": {
-        "fasta": os.environ.get("AGENTICCRE_MOUSE_FASTA") or os.environ.get("AGENTICCRE_GRCM39_FASTA") or os.environ.get("AGENTICCRE_MM10_FASTA"),
-        "gtf": os.environ.get("AGENTICCRE_MOUSE_GTF") or os.environ.get("AGENTICCRE_GRCM39_GTF") or os.environ.get("AGENTICCRE_MM10_GTF"),
+        # Keyed on GRCm39 to match the declared assembly below. Resolving an
+        # mm10 FASTA here would pair mm10 sequence with GRCm39 coordinates.
+        "fasta": (os.environ.get("AGENTICCRE_MOUSE_FASTA")
+                  or os.environ.get("AGENTICCRE_GRCM39_FASTA")
+                  or os.environ.get("AGENTICCRE_MM10_FASTA")
+                  or _manifest("mouse_grcm39_fasta")),
+        "gtf": (os.environ.get("AGENTICCRE_MOUSE_GTF")
+                or os.environ.get("AGENTICCRE_GRCM39_GTF")
+                or os.environ.get("AGENTICCRE_MM10_GTF")
+                or _manifest("mouse_grcm39_gtf")),
         "assembly": "GRCm39",
     },
 }
