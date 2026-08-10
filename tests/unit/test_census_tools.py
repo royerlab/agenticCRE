@@ -353,3 +353,215 @@ class TestBackwardsCompat:
         from agenticcre.tools.census_tools import CensusTools
         # Class-level identity check — bound methods are new objects per access.
         assert CensusTools.search_celltypes is CensusTools.browse_celltypes
+
+
+# ---------------------------------------------------------------------------
+# validate_expression — edge cases (real-data validation done in smoke test)
+# ---------------------------------------------------------------------------
+
+class TestValidateExpressionEdgeCases:
+    """Tests focus on edge cases the smoke test doesn't hit
+    (zero cells, zero matched genes, input validation)."""
+
+    def _patch_query_yielding(self, n_obs, n_vars, mv_df=None, var_df=None):
+        """Patch open_soma + axis_query so the with-block yields a fake query
+        with the given .n_obs / .n_vars."""
+        if var_df is None:
+            var_df = pd.DataFrame(columns=["feature_id", "feature_name", "soma_joinid"])
+        if mv_df is None:
+            mv_df = pd.DataFrame()
+
+        fake_query = MagicMock()
+        fake_query.n_obs = n_obs
+        fake_query.n_vars = n_vars
+        fake_query.__enter__ = MagicMock(return_value=fake_query)
+        fake_query.__exit__ = MagicMock(return_value=False)
+
+        var_handle = MagicMock()
+        var_handle.concat.return_value.to_pandas.return_value = var_df
+        fake_query.var = MagicMock(return_value=var_handle)
+
+        fake_axis = MagicMock()
+        fake_axis.axis_query = MagicMock(return_value=fake_query)
+        fake_data = MagicMock()
+        fake_data.__getitem__ = lambda self, key: fake_axis
+
+        fake_census = MagicMock()
+        fake_census.__getitem__ = lambda self, key: fake_data
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        return (
+            patch("cellxgene_census.open_soma", return_value=fake_census),
+            patch("cellxgene_census.experimental.pp.mean_variance",
+                  return_value=mv_df),
+        )
+
+    def test_zero_cells_returns_clean_dict(self):
+        from agenticcre.tools.census_tools import CensusTools
+        open_p, mv_p = self._patch_query_yielding(n_obs=0, n_vars=3)
+        with open_p, mv_p:
+            tools = CensusTools()
+            result = tools.validate_expression(
+                gene_ids=["ENSG00000118137"],
+                target_celltype="totally_fake_celltype",
+            )
+        assert result["n_cells"] == 0
+        assert result["n_genes_found"] == 0
+        assert result["missing_gene_ids"] == ["ENSG00000118137"]
+        assert "census_browse" in result["guidance"]
+
+    def test_zero_vars_returns_missing_genes(self):
+        from agenticcre.tools.census_tools import CensusTools
+        open_p, mv_p = self._patch_query_yielding(n_obs=10000, n_vars=0)
+        with open_p, mv_p:
+            tools = CensusTools()
+            result = tools.validate_expression(
+                gene_ids=["ENSGFAKE", "ENSGFAKE2"],
+                target_celltype="hepatocyte",
+            )
+        assert result["n_cells"] == 10000
+        assert result["n_genes_found"] == 0
+        assert result["missing_gene_ids"] == ["ENSGFAKE", "ENSGFAKE2"]
+        assert "Ensembl IDs" in result["guidance"]
+
+    def test_unsupported_organism_raises(self):
+        from agenticcre.tools.census_tools import CensusTools
+        tools = CensusTools()
+        with pytest.raises(ValueError, match="Unsupported organism"):
+            tools.validate_expression(
+                gene_ids=["ENSG00000118137"],
+                target_celltype="hepatocyte",
+                organism="zebrafish",
+            )
+
+
+class TestValidateExpressionSDKWrapper:
+    def test_unsupported_organism_returns_invalid_input(self):
+        from agenticcre.sdk.tools.census_tools import census_validate_expression
+        result = census_validate_expression(
+            gene_ids=["ENSG00000118137"],
+            target_celltype="hepatocyte",
+            organism="zebrafish",
+        )
+        assert "error" in result
+        assert "Invalid input" in result["error"]
+        assert "suggestion" not in result
+
+    def test_network_failure_returns_remediation(self):
+        from agenticcre.sdk.tools.census_tools import census_validate_expression
+        with patch("cellxgene_census.open_soma",
+                   side_effect=ConnectionError("S3 timeout")):
+            result = census_validate_expression(
+                gene_ids=["ENSG00000118137"],
+                target_celltype="hepatocyte",
+            )
+        assert "error" in result
+        assert "suggestion" in result
+
+
+# ---------------------------------------------------------------------------
+# de_genes — edge cases (real-data validation in smoke test)
+# ---------------------------------------------------------------------------
+
+class TestDEGenesEdgeCases:
+    def _patch_get_anndata(self, adata):
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+        return (
+            patch("cellxgene_census.open_soma", return_value=fake_census),
+            patch("cellxgene_census.get_anndata", return_value=adata),
+        )
+
+    def test_zero_cells_short_circuits(self):
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+        empty = ad.AnnData(
+            X=np.zeros((0, 3)),
+            obs=pd.DataFrame({"cell_type": []}),
+            var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+        )
+        open_p, anndata_p = self._patch_get_anndata(empty)
+        with open_p, anndata_p:
+            tools = CensusTools()
+            r = tools.de_genes(target_celltype="hepatocyte")
+        assert r["n_cells_used"] == 0
+        assert r["top_genes"] == []
+        assert "census_browse" in r["guidance"]
+
+    def test_no_target_cells_short_circuits(self):
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+        adata = ad.AnnData(
+            X=np.random.rand(100, 3).astype("float32"),
+            obs=pd.DataFrame({"cell_type": ["T cell"] * 100}),
+            var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+        )
+        open_p, anndata_p = self._patch_get_anndata(adata)
+        with open_p, anndata_p:
+            tools = CensusTools()
+            r = tools.de_genes(target_celltype="hepatocyte")
+        assert r["n_cells_target"] == 0
+        assert r["top_genes"] == []
+
+    def test_no_off_target_cells_short_circuits(self):
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+        adata = ad.AnnData(
+            X=np.random.rand(100, 3).astype("float32"),
+            obs=pd.DataFrame({"cell_type": ["hepatocyte"] * 100}),
+            var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+        )
+        open_p, anndata_p = self._patch_get_anndata(adata)
+        with open_p, anndata_p:
+            tools = CensusTools()
+            r = tools.de_genes(
+                target_celltype="hepatocyte",
+                off_target_celltypes=["T cell"],
+            )
+        assert r["n_cells_off"] == 0
+        assert r["top_genes"] == []
+        assert "off-target" in r["guidance"]
+
+
+class TestDEGenesSDKWrapper:
+    def test_unsupported_organism_returns_invalid_input(self):
+        from agenticcre.sdk.tools.census_tools import census_de_genes
+        result = census_de_genes(target_celltype="hepatocyte", organism="zebrafish")
+        assert "error" in result
+        assert "Invalid input" in result["error"]
+        assert "suggestion" not in result
+
+    def test_network_failure_returns_remediation(self):
+        from agenticcre.sdk.tools.census_tools import census_de_genes
+        with patch("cellxgene_census.open_soma",
+                   side_effect=ConnectionError("S3 timeout")):
+            result = census_de_genes(target_celltype="hepatocyte")
+        assert "error" in result
+        assert "suggestion" in result
+
+
+# ---------------------------------------------------------------------------
+# Schema coverage
+# ---------------------------------------------------------------------------
+
+class TestAllSchemas:
+    def test_all_three_tools_have_schemas(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        names = {s["name"] for s in CENSUS_TOOL_SCHEMAS}
+        assert names == {"census_browse", "census_validate_expression", "census_de_genes"}
+
+    def test_validate_expression_required_fields(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        s = next(x for x in CENSUS_TOOL_SCHEMAS if x["name"] == "census_validate_expression")
+        assert "gene_ids" in s["input_schema"]["required"]
+        assert "target_celltype" in s["input_schema"]["required"]
+
+    def test_de_genes_required_fields(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        s = next(x for x in CENSUS_TOOL_SCHEMAS if x["name"] == "census_de_genes")
+        assert "target_celltype" in s["input_schema"]["required"]
