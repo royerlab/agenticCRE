@@ -21,6 +21,26 @@ The user asked whether AdaLead at 0.05 and Ledidi at −0.02 are bugs. The two a
 
 ---
 
+## 1b. Update, later the same day
+
+Six things resolved after the first draft. Nothing below overturns section 1.
+
+**The fix is written.** Branch `fix/ledidi-encoding`, 5 commits, 1205 unit tests passing, flake8 clean. Red-then-green counts per defect are in section 7b. The rerun is specified at `analysis/mhb-optimizer-benchmark/rerun_ledidi_fixed.sbatch` and is **not submitted**, awaiting the user's clearance.
+
+**Provenance of the retracted number is settled.** An uncommitted `cargo_seq` patch in `agenticCRE-mhb-optimizer-benchmark` **was live** in the published run, so there is no cargo-free construct confound. The proof is the absence of an error: `run_optimizer.py:177` passes `cargo_seq=cargo`, main's `ledidi_edit` has no such parameter, and an unpatched binary would have raised `TypeError`. No TypeError in either log and job 34270362 completed. That patch is folded into the fix and credited. It also pins defect L4 to the published run: the patch made the insert 917 bp while leaving the mask at 200 bp.
+
+Also: the published Ledidi arm is a **retry after a pro6000 sm_120 crash** (34270118, the documented `--exclude=gpu-i-1` failure). Its wall-clock came from the second attempt.
+
+**The `train()` effect now has a number.** 27.9% overstatement of target activity, measured from the published run's own log: `T=0.0578` reported internally through the train-mode singleton against `T=0.0452` rescored in eval mode on the identical sequence. Caveat in section 6.
+
+**A new piece of evidence.** The retracted run's `output_loss` fell to **1.1e-05** over 541 iterations, converging on its target of `y_bar = -1.0`. The optimizer believed it had reached log_gap ≈ 1.0 and the scored sequence gave −0.0174. It succeeded at its own objective and returned garbage, which is exactly what a decode-only defect predicts.
+
+**I retract one claim from the first draft.** I wrote that Ledidi "optimizes at chr14 and gets scored at chr4". Within `ledidi_tools.py` both paths resolved identically, so that was wrong as stated about Ledidi. The true, narrower statement: the **harness** path on main is mismatched, because `run_optimizer.py:56-65` constructs chr4 directly while `ledidi_edit` resolved to pIGLET14a. Resolved values `('4', 29480218)` scorer against `('14', 32826253)` optimizer. It did not affect the −0.0174 and it is now fixed. I also downgrade "silently ignores `tss_location` for every other caller": literally true, but no caller passes it, so blast radius today is zero — a latent trap plus a lying docstring, not an active corruption.
+
+**The benchmark bookkeeping is sound.** I applied a fabricated-constant detector (a bit-identical float across distinct methods) to `final_scores.csv`, `budget_scores.csv`, `budget_walltime.csv`, and `combined_trajectories.csv`: **no cross-method duplicates**. The three `benchmark_reused` ladder rungs match the headline table to 1e-12, which is the documented reuse of the head-to-head runs as rungs. So the CSVs record what was measured; the defect was upstream in the code, not in the tables.
+
+---
+
 ## 2. Verdict table
 
 | Optimizer | Source paper | Deviations found | Verdict | Key evidence | Blast radius if fixed |
@@ -93,7 +113,7 @@ The wrapper masks the element only. `predict_activity` masks element plus cargo,
 
 **L6. The reported score ignores `objective_mode`** (`:284`, `:507`). Both are hardcoded `target − background` even when `log_gap` drives the optimisation. `run_optimizer.py:190` recomputes the score itself, so this did not corrupt the benchmark. It is a trap for the next caller.
 
-### A current-main regression, worse than the benchmark version
+### A current-main regression in the harness, not in `ledidi_tools`
 
 `decima_tools.py:125-127` overwrites the caller's `tss_location` unconditionally with the registry default:
 
@@ -103,7 +123,11 @@ if insertion_site is None:
 tss_location = get_insertion_site(insertion_site).tss_location
 ```
 
-The default is pIGLET14a, chr14:32826253. `ledidi_edit` calls `get_tools_instance()` with no arguments. **Any Ledidi run on main today optimises at chr14 and is scored at chr4.** The `agenticCRE-mhb-optimizer-benchmark` worktree still has the `if insertion_site is not None` guard, so this did not affect the −0.02. It breaks Ledidi on main independently, and it silently discards `tss_location` for every other caller. The docstring says the parameter is "Ignored if insertion_site is provided". It is ignored always.
+The default is pIGLET14a, chr14:32826253, and the guard disappeared in `0826546` (PR #218), the scaffold-defaults work.
+
+**Scoped correctly, after a correction to my first draft.** `ledidi_tools.py` holds no locus literal and both of its own call sites resolve identically, so this is not a defect inside Ledidi — I first wrote that it was, and that was wrong. It bites through the **harness**: `run_optimizer.py:56-65 _make_tools()` constructs chr4 directly while `ledidi_edit` resolved `get_tools_instance()` → chr14. Resolved values `('4', 29480218)` scorer against `('14', 32826253)` optimiser. A rerun on unpatched main would have optimised on chromosome 14 and scored on chromosome 4. The benchmark worktree still carried the guard, so the −0.0174 is unaffected. Fixed on the branch: `ledidi_edit` takes an explicit `insertion_site` (default `None`, so no existing caller changes) and the harness pins `"MHB_default"`.
+
+The docstring separately claimed the parameter is "Ignored if insertion_site is provided". It is ignored always. **Blast radius today is zero** — no caller anywhere passes `tss_location`, positionally or by keyword — so this is a latent trap plus a false docstring, not an active corruption. The branch documents it and warns, rather than restoring the old guard: reinstating that would move every caller's scaffold back to chr4, roughly a 10x shift in absolute target activity, and invalidate committed figures.
 
 ---
 
@@ -197,7 +221,14 @@ for param in self.model.parameters():
 
 The comment says "We need train mode so batch norm / dropout behave consistently". The reasoning is inverted. Train mode activates dropout and makes BatchNorm use batch statistics while mutating `running_mean` and `running_var`, which are buffers that `requires_grad = False` does not protect. The gradient is therefore taken through a different function than the one used for scoring, and the hard evaluation at `:2238` runs inside the loop while those buffers drift. `eval()` is restored at `:2318`, but the drifted statistics persist.
 
-I did not measure the size of this effect. Doing so needs a real Decima forward pass on a GPU. I do not know whether it helps or hurts the 0.535.
+**Measured, on Ledidi's path: 27.9%.** The published Ledidi run reported its internal score through the train-mode singleton and the harness rescored the identical sequence through a clean eval-mode instance:
+
+```
+train mode (internal)  T=0.0578  B=0.0589
+eval  mode (harness)   T=0.0452  B=0.0477
+```
+
+Target activity overstated by 27.9%, background by 23.5%. Two caveats keep this from transferring directly to FastSeqProp's 0.535. It conflates dropout with BatchNorm-buffer drift, because the singleton had run ~541 train-mode forward passes by then. And it is Ledidi's forward path, not FastSeqProp's. So the honest statement is that the effect is real and of order tens of percent, and that **the direction and magnitude for FSP-STE 0.535 and Gumbel 0.060 remain unmeasured**. One Decima forward pass per mode on the same input would settle it; that is the GPU ask in section 12.
 
 ### F2. The gradient path ignores the minimal-promoter scaffold (`:148-149`) — latent
 
@@ -252,6 +283,25 @@ test_ledidi_decode_table_disagrees_with_grelu                      GREEN      RE
 test_neg_specificity_signs_are_correct                             GREEN      RED  log_gap loss sign flipped
 ALL MUTATION-TARGETED LEDIDI PROBES SENSITIVE
 ```
+
+### 7b. Red-then-green for the fix itself
+
+The audit probes above assert the bugs *exist*. The fix needed the inverted form: probes asserting correct behaviour, red before and green after. Counts, not assertions:
+
+```
+tests/unit/test_ledidi_encoding.py                RED 13 failed,  3 passed  ->  GREEN 16 passed
+tests/unit/test_decima_predict_celltype_guard.py  RED  2 failed,  3 passed  ->  GREEN  5 passed
+tests/unit/test_ledidi_locus_selection.py         RED  3 failed,  2 passed  ->  GREEN  5 passed
+
+full unit suite after the fix:  1205 passed, 1 skipped in 218.82s
+flake8 (max-line-length=120) on every changed file:  clean
+```
+
+The 3 that passed in the first red run are the parts that were already correct, including the internally-consistent ledidi-encode/ledidi-decode round trip. That round trip is *why nobody noticed*: the module agreed with itself and disagreed only with gReLU. A test suite confined to one module could never have caught this.
+
+**One fixture failed the discipline and I fixed it before trusting the result.** The `decima_predict` guard test first went red on `AttributeError: 'numpy.ndarray' object has no attribute 'values'` — my fake returned a bare ndarray, so it failed on the fixture rather than on the NaN. Corrected to a real pandas frame, after which the red is `DID NOT RAISE ValueError` plus the genuine `RuntimeWarning: Mean of empty slice` from production code. The locus suite also carries two tests that guard the *premise* rather than the fix (that `MHB_default` is chr4:29480218, and that the registry default is a different locus), so it cannot pass by the two coinciding.
+
+The four bug-documenting probes in `test_ledidi_encoding_probes.py` are superseded by the inverted `test_ledidi_encoding.py` and will fail against fixed code by design. That file should be deleted when the fix merges; its content is preserved in section 3.
 
 ### Three probes of mine failed the discipline and I fixed them
 
@@ -335,18 +385,20 @@ The figure's structure survives. Its six-method framing does not, because one of
 | 3 | Recompute the speed claim at one operating point and say which. | `harmonize.py:45-56`, `README.md:21` | 2 h | "55× slower" mixes a round-55 score with a round-100 time. |
 | 4 | Stop calling the SA arm simulated annealing, or rerun it with `proposals_per_step=1`. | `README.md`, SI-3 caption | 1 h relabel / 1 GPU run | Temperature moves the shipped result by 0.039 across a 100,000-fold sweep. |
 
-### Correctness fixes needed before anyone runs these paths again
+### Correctness fixes — items 5-8 and 11 are DONE on `fix/ledidi-encoding`
 
-| # | Fix | File:line | Cost |
+| # | Fix | File:line | Status |
 |---|---|---|---|
-| 5 | Correct both Ledidi base tables to A,C,G,T. Then invert the four regression probes in `test_ledidi_encoding_probes.py`. | `ledidi_tools.py:123, :149` | 30 min |
-| 6 | Restore the `if insertion_site is not None` guard so `tss_location` is honoured. | `decima_tools.py:125-127` | 15 min |
-| 7 | Replace the inert `initial_weights` lock with a per-base lock, or use Ledidi's own `input_mask`. | `ledidi_tools.py:396-399` | 1 h |
-| 8 | Build the Ledidi wrapper mask over element plus cargo. | `ledidi_tools.py:316` | 15 min |
-| 9 | Keep the oracle in `eval()` for both gradient optimizers; restore state in a `finally`. | `zebrafish_decima_tools.py:2141`, `ledidi_tools.py:329` | 1 h |
-| 10 | Make `_build_gradient_input` scaffold-aware, or raise when `minimal_promoter_seq` is non-empty. | `zebrafish_decima_tools.py:1919`, note at `:148` | 2 h |
-| 11 | Report Ledidi's start and final score under the active `objective_mode`. | `ledidi_tools.py:284, :507` | 20 min |
-| 12 | Assert the task-index invariant where `filter_celltypes` returns. | `zebrafish_decima_tools.py:425-432` | 20 min |
+| 5 | Correct the Ledidi base tables. **Done differently and better:** the order is now *derived* from `grelu.sequence.format.STANDARD_BASES` instead of a corrected literal, which removes the failure class rather than one instance. | `ledidi_tools.py:123, :149` | **DONE** `a1abafc` |
+| 6 | ~~Restore the `if insertion_site is not None` guard.~~ **Deliberately not done.** Restoring it would move every caller's scaffold back to chr4, a ~10x shift in absolute T, invalidating committed figures. Instead: `ledidi_edit` takes an explicit `insertion_site`, the harness pins `MHB_default`, and the false docstring is corrected with a `DeprecationWarning`. | `decima_tools.py:100-127`, `ledidi_tools.py`, `run_optimizer.py` | **DONE** `72169ef`, `16f2d14` |
+| 7 | Replace the inert `initial_weights` lock with a per-base lock. | `ledidi_tools.py:396-399` | **DONE** `a1abafc` |
+| 8 | Build the Ledidi wrapper mask over element plus cargo, cross-checked against `assemble_scaffolded_window`. | `ledidi_tools.py:316` | **DONE** `a1abafc` |
+| 9 | Keep the oracle in `eval()` for **both** gradient optimizers. Done for Ledidi; **`zebrafish_decima_tools.py:2141` (FastSeqProp) is untouched** and still calls `train()`. | `zebrafish_decima_tools.py:2141` | **OPEN**, 1 h |
+| 10 | Make `_build_gradient_input` scaffold-aware, or raise when `minimal_promoter_seq` is non-empty. | `zebrafish_decima_tools.py:1919`, note at `:148` | **OPEN**, 2 h |
+| 11 | Report Ledidi's start and final score under the active `objective_mode`, sharing `_compute_objective`'s definition. | `ledidi_tools.py:284, :507` | **DONE** `a1abafc` |
+| 12 | Assert the task-index invariant where `filter_celltypes` returns. | `zebrafish_decima_tools.py:425-432` | **OPEN**, 20 min |
+| 12b | Raise instead of returning NaN from `decima_predict` / `decima_filter_tasks` on an unresolvable pair. Normal priority: no published result is contaminated (0 `NaN` tokens in `run3/`). | `decima_tools.py:276, :330` | **DONE** `72169ef` |
+| 12c | Collapse the three `log_gap` definitions onto one, starting with `decima_predict`'s log2-without-ε. Required before any cross-oracle comparison. | `decima_tools.py:293`, `crested_objectives.py:61` | **OPEN**, 1 d |
 
 ### Would improve results, not correctness issues
 
@@ -368,6 +420,65 @@ Reviewed second, and they are in better shape than the optimizers.
 
 **The one systemic hazard.** `filter_celltypes` returns pandas index **labels** (`:425-432`) that `_compute_objective` consumes as numpy **positions** (`:1165-1166`). They agree only because `task_df` is built by `pd.DataFrame(data_params['tasks'])` and keeps a default RangeIndex aligned to model output order. Nothing checks that. If it ever breaks, the optimizer maximises the wrong cell types. The probe demonstrates the failure by shifting labels while leaving row order untouched. Fix 12 above.
 
+I verified the invariant holds for the checkpoint in use: `data_params['tasks']` is a dict, so `pd.DataFrame` gives a RangeIndex 0..303, and the sibling `data_out_*.h5ad` `obs` is row-for-row identical in order (304/304 on a `(label, timepoint)` key).
+
+### The checkpoint's real head list
+
+Read from `ckpt['hyper_parameters']['data_params']['tasks']`, the object `_load_model` turns into `task_df`, so it is ground truth for head indexing rather than a doc or a prompt string.
+
+```
+304 heads. 10 timepoints: 10hpf 12hpf 14hpf 16hpf 19hpf 24hpf 2dpf 3dpf 5dpf 10dpf
+154 levels of zebrafish_anatomy_ontology_class_fine. tissue and organ: 1 level each.
+heads per timepoint: 12 / 23 / 25 / 25 / 27 / 32 / 41 / 36 / 38 / 45
+304 distinct (label, timepoint) pairs, 0 duplicates
+```
+
+Three consequences. **`18hpf` does not exist.** The panel is **sparse at 19.7% occupancy**, so "304 = 154 x 10" is arithmetically false. And **16 hpf carries 25 heads**, against `prompts.py:870` telling the agent there are 304 per timepoint.
+
+**This is the Zebrahub checkpoint, not DanioCell**, despite CLAUDE.md labelling the path "DanioDecima Model Checkpoint". It exposes the V2 schema (`zebrafish_anatomy_ontology_class_fine` + `timepoint`) that `filter_celltypes` keys on; DanioCell uses `identity.super` + `stage.group`. The two head spaces demonstrably differ, so these counts do not transfer. `compbio-v1` since established that the CRE-DesignBench run used Zebrahub exclusively (86 path references against 0 to DanioCell), so 304/154/25 are the correct denominators there.
+
+### Three functions named `log_gap`, disagreeing by 4.07x
+
+The most consequential Part A finding, because a cross-oracle claim rests on it.
+
+| Where | Formula | Returns |
+|---|---|---|
+| `zebrafish_decima_tools.py:1169` `_compute_objective` | `ln(T+0.1) − ln(B+0.1)`, natural log, ε=**0.1** | a score |
+| `decima_tools.py:293` inside `decima_predict` | `log2(max(T,1e-8)/max(B,1e-8))`, **log2, no ε** | a score |
+| `crested_objectives.py:61` (worktree `agenticCRE-crested`) | `ln(clip(T,0)+1e-6) − ln(clip(B,0)+1e-6)`, ε=**1e-6** | an **argmax index** |
+
+On the T/B from the one committed cross-oracle run:
+
+```
+T=0.056365  B=0.053535
+_compute_objective  = 0.018261
+decima_predict      = 0.074304
+crested_objectives  = 0.051502      spread max/min = 4.07x
+```
+
+At real-reporter scale (T=1.1228, B=0.3697): 0.9568 / 1.6027 / 1.1109.
+
+**CREsted objective parity is not wired**, and ε is the shallower half of it. CREsted's `log_gap` returns `int(np.argmax(...))` — an `EnhancerOptimizer` selector that picks the winning mutant for one evolution round. There is no CREsted log_gap *value* in existence to place beside a Decima one. A matched cross-oracle rerun therefore needs one shared scorer over both oracles' outputs at one stated ε, with CREsted's selector kept for driving evolution and never reported as a score. That is real work, not a configuration change, and the v1 plan's claim that parity "is already wired" is false.
+
+`decima_predict`'s log2-without-ε version is a separate live trap: it is agent-facing, so an agent reading its `log_gap` field gets roughly 4x the optimizer's own value for the same sequence.
+
+### Unguarded callers, and what they did not contaminate
+
+`filter_celltypes` matches by exact equality and every optimizer guards `len(target_tasks) == 0` and raises. Two callers did not:
+
+```
+decima_tools.py:276  decima_predict        no guard
+decima_tools.py:330  decima_filter_tasks   no guard
+```
+
+`decima_predict` then computed `np.mean(predictions[empty])`, which numpy makes silent: `nan` with only a RuntimeWarning, and `np.argmax([nan, 0.5, 0.2]) == 0`, so a NaN wins any downstream selection. Since an absent `(celltype, timepoint)` pair is ordinary on a 19.7%-occupied panel, and `decima_predict` is agent-facing, this deserved a hard error. Fixed on the branch.
+
+**It did not contaminate the published benchmark.** `compbio-v1` grepped all of `results/cre-designbench/run3/` for the bare token `NaN` — Python's serialisation of float NaN — and found **0 files**. So this is a forward risk at normal priority, not a data-integrity incident. Their trap worth repeating: a case-insensitive `nan` grep hits 10 files on the substrings of "dominant" and "dominance" and looks alarming.
+
+### The tables themselves are honest
+
+I applied a fabricated-constant detector to the benchmark CSVs — the signature being a bit-identical float shared across *distinct* methods, which is how the polygraph contamination was caught elsewhere in this repo. `final_scores.csv`, `budget_scores.csv`, `budget_walltime.csv`, and `combined_trajectories.csv` show **no cross-method duplicates**. The three `benchmark_reused` ladder rungs match the headline table to within 1e-12, which is the documented reuse of the head-to-head runs as rungs. The CSVs record what was measured. The defect was upstream in the code.
+
 **Not implicated but worth noting.** `coda_tools.py` uses A,T,G,C at `:62` and `:410` but A,C,G,T at `:473`. The first two feed random mutation choice and are order-insensitive. CODA is deprecated and quarantined, so this is a cleanup item.
 
 **Cross-checkpoint comparison.** I found no code that averages or pools predictions across the DanioCell and Zebrahub checkpoints, which is the failure I looked for. The repository already records that the two agree only on the top three endogenous candidates and that log-gap signs flip on the rest. That constraint is documentation, not enforcement: nothing stops a caller from comparing numbers across checkpoints.
@@ -378,10 +489,16 @@ Reviewed second, and they are in better shape than the optimizers.
 
 ## 12. What I did not check
 
-- **The size of the train-mode effect on FSP-STE 0.535 and Gumbel 0.060.** This needs one real Decima forward pass in each mode on the same input. It is the single most valuable GPU run I can name, and it is cheap. I have not requested it.
-- **Whether fixing Ledidi makes it competitive.** Unknown and unknowable from CPU.
+- **The size of the train-mode effect on FSP-STE 0.535 and Gumbel 0.060.** Now measured at 27.9% on Ledidi's path (section 6), but that conflates dropout with buffer drift and is a different forward path. One real Decima forward pass in each mode on the same input would settle it. Cheapest valuable GPU run available. Not requested.
+- **Whether fixing Ledidi makes it competitive.** The rerun is specified and awaiting clearance, with success criteria pre-registered in the sbatch header and the message to the PI.
 - **The Borzoi 524 kb flank synthesis path**, already recorded as not automatic.
 - **Whether AdaLead with a rollout beats ISM at 60,000 calls.** Fix 13 would answer it.
+- **The AdaLead / SA / Gumbel method-fidelity deep dive.** The mock-oracle harness and the mutation-verification pattern are committed, so this is extensible without rebuilding. Unstarted.
+
+Two things I offered to check and then did not need to:
+
+- **The DanioCell checkpoint's head list.** `compbio-v1` established that the CRE-DesignBench run referenced the Zebrahub checkpoint 86 times and DanioCell zero times, so the Zebrahub denominators are the correct ones for Figure 2a. A DanioCell read would matter only for the Figure 1 MHB-ceiling panel, whose 0.327745 comes from that checkpoint with 73 background tasks rather than 24. Not blocking.
+- **Whether the missing `decima_predict` guard contaminated published results.** It did not: zero occurrences of the bare `NaN` token across `results/cre-designbench/run3/`.
 
 Two GPU runs would settle the open questions. Neither is requested here, per the standing constraint that the user clears every GPU run personally.
 
