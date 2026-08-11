@@ -16,7 +16,7 @@ The proposed tiering said "6 of 9 are assembly-only." **Verified: 2 of 9 figures
 |---|---|---|---|
 | SI-1 | Tier 1 assembly | **needs_new_experiment** | Zero panels ever rendered; **all source data permanently gone**; 5 generators all broken |
 | SI-2 | Tier 1 assembly | **replot_from_data** | Panels exist but are from a *different experiment*; the punchline has no data |
-| SI-3 | Tier 1 assembly | **rendered** ✓ | 6-panel three-leg figure, 2026-08-10. Re-renders from committed CSVs; 25 tests |
+| SI-3 | Tier 1 assembly | **rendered** ✓ | 4-panel figure (revised 2026-08-11). Re-renders from committed CSVs; 18 tests |
 | SI-4 | Tier 1 assembly | **rerender_needed** | 16 of 32 panels PNG-only; **generator absent from main** |
 | SI-5 | Tier 1 assembly | **needs_rederivation** | Fig 1b's caption numbers **are not in the data** |
 | SI-Table-1 | Tier 1 | **assembly_only** ✓ | Confirmed. 60 tools verified two independent ways |
@@ -162,10 +162,15 @@ outside their axis view limits, never drawn).
 
 **R6 satisfied:** the bars (panel a) ship together with the budget ladder (panel b) in one figure.
 
-**Panel map:** a = 6-method bars at each method's own default budget (Gumbel at its best-of-6 sweep
-value 0.0976, default-HP 0.0600 as an open marker; Ledidi n=1) · b = ladder with the crossover
-annotated · c = wall-clock vs oracle calls · d = T-vs-B at matched 60k · e = Ledidi loss divergence
-· f = spread by source of variation.
+**Panel map (4 panels, revised 2026-08-11):** a = final log_gap per optimizer as **points, not bars**
+(5 of 6 methods are n=1, so a bar would imply an unmeasured distribution; open markers only where
+replicates genuinely exist) · b = compute-budget ladder, x = nominal oracle calls = DanioDecima
+forward passes · c = convergence vs **cumulative** oracle calls (exact conversion: ISM ×600, SA ×8,
+AdaLead ×8; gradient methods omitted) · d = T-vs-B at matched 60k, the one thing b cannot show.
+Cut on review: the wall-clock panel (near-tautological once b's axis is calls), the Ledidi
+loss-divergence panel, and the robustness strips — all three now caption text.
+**Open follow-up:** real error bars need a multi-seed run across all six methods (~24 GPU-h at a
+matched 20k budget), the standing HANDOFF §5.3 item.
 
 **Panel c corrects the E0 headline.** Wall-clock tracks oracle calls across all three discrete
 methods (499/515/514 s at 2k; 5,445/5,208/5,098 s at 20k; 18,273/15,314/15,198 s at 60k), so

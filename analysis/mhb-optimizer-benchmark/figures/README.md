@@ -5,12 +5,12 @@ are its provenance (E0 / E0b) and are superseded for the manuscript.
 
 | Figure | Role | Generator | Panels |
 |---|---|---|---|
-| `si3_optimizer_choice.{png,pdf}` | **SI-3, manuscript** | `../make_si3_panel.py` | 6 (a–f) |
+| `si3_optimizer_choice.{png,pdf,svg}` | **SI-3, manuscript** | `../make_si3_panel.py` | 4 (a–d) |
 | `unified_optimizer_mhb.{png,pdf}` | E0 — 6-method head-to-head, superseded | `../make_panel.py` | 4 (a–d) |
 | `budget_vs_score_mhb.{png,pdf}` | E0b — budget ladder, folded into SI-3 panel b | `../budget_sweep/make_budget_panel.py` | 1 |
 
 > **The SI-3 images are gitignored — local-only, by design.** `.gitignore` excludes
-> `analysis/mhb-optimizer-benchmark/figures/*.png` and `*.pdf` (same policy as
+> `analysis/mhb-optimizer-benchmark/figures/*.png`, `*.pdf` and `*.svg` (same policy as
 > `analysis/polygraph-validation/figures/`). The reproduction code and every input CSV are
 > committed instead, so `python make_si3_panel.py` rebuilds both files in seconds with no GPU.
 > **This README is tracked.** The older E0/E0b images predate the rule and remain tracked.
@@ -109,13 +109,27 @@ All under `../sequences/`. Full provenance and the caveat ledger: `../sequences/
 
 | Panel | CSVs | Columns used |
 |---|---|---|
-| **a** final log_gap per optimizer | `final_scores.csv` (6)<br>`gumbel_sweep_scores.csv` (7)<br>`ism_seed_distribution.csv` (8) | `final_log_gap`; `arm`+`best_hard_score`; `final_log_gap` |
-| **b** iso-compute ladder | `budget_scores.csv` (13) | `budget_calls`, `log_gap`, `source` |
-| **c** cost parity | `budget_walltime.csv` (13) | `budget_calls`, `wall_total_s`, `time_to_best_s`, `best_at_row`, `n_rows` |
+| **a** final log_gap per optimizer (points) | `final_scores.csv` (6)<br>`ism_seed_distribution.csv` (8)<br>`gumbel_sweep_scores.csv` (7)<br>`reproducibility_spread.csv` (2) | `final_log_gap`; `final_log_gap`; `best_hard_score` where `arm=="Gumbel"`; `log_gap` |
+| **b** compute-budget ladder | `budget_scores.csv` (13) | `budget_calls`, `log_gap` |
+| **c** convergence vs cumulative oracle calls | `combined_trajectories.csv` (1233) | `method`, `step`, `log_gap` (×`_CALLS_PER_STEP`) |
 | **d** T vs B at matched 60k | `budget_scores.csv` filtered `budget_calls==60000` | `target_mean`, `background_mean`, `log_gap` |
-| **e** Ledidi mechanism | `ledidi_loss_trajectory.csv` (315)<br>`ledidi_cross_target.csv` (3) | `iteration`, `input_loss`, `output_loss`; `condition`, `ledidi_score`, `ism_score` |
-| **f** robustness strips | `ism_seed_distribution.csv`<br>`gumbel_sweep_scores.csv`<br>`reproducibility_spread.csv` (2) | `final_log_gap`; `best_hard_score` where `arm=="Gumbel"`; `log_gap` |
-| E0 panels b, c | `combined_trajectories.csv` (1233) | `method`, `step`, `log_gap`, `time_s` |
+| *(caption only)* Ledidi mechanism | `ledidi_loss_trajectory.csv` (315)<br>`ledidi_cross_target.csv` (3) | `input_loss`, `output_loss`; `ledidi_score`, `ism_score` |
+| *(caption only)* cost vs budget | `budget_walltime.csv` (13) | `wall_total_s`, `time_to_best_s` |
+
+**Panel a is a dot plot, not a bar chart, on purpose.** Five of the six methods are **n=1** — SA,
+AdaLead and Ledidi have no replicate anywhere. A bar implies a summary statistic over a distribution
+that was never measured; a single dot asserts a single measurement. Open markers appear only where
+additional runs genuinely exist: ISM (8 varied *start sequences* — a seed distribution, not a matched
+error bar), FastSeqProp-Gumbel (6 *hyperparameter* configs), FastSeqProp-STE (1 re-run of the
+identical config, which lands at 0.5318 vs 0.5352 — this method is not bit-reproducible).
+**Real error bars would need a multi-seed run across all six methods** (~24 GPU-h at a matched 20k
+budget); that is the standing follow-up in `../HANDOFF-optimizer-deep-dive.md` §5.3.
+
+**Panel c's x-axis conversion is exact, not approximate.** Native steps are not comparable across
+methods (an ISM round costs 600 calls, an SA iteration 8), and plotting against them flatters ISM.
+`_CALLS_PER_STEP` = {ISM: 600, SA: 8, AdaLead: 8}, verified: 100×600 = 60,000, 1001×8 = 8,008,
+30×8 = 240 — matching the E0 budgets. Gradient methods are omitted because a gradient step is not a
+forward-pass equivalent (the same reason they are absent from the budget ladder).
 
 Regenerate the six rescued CSVs with `python ../rescue_source_data.py --out-dir ../sequences`
 (byte-reproducible; all 13 ladder values reproduce the committed numbers bit-exactly).

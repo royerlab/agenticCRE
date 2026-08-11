@@ -228,6 +228,7 @@ analysis/polygraph-validation/figures/
 # before this rule; .gitignore does not un-track, so they remain tracked deliberately.
 analysis/mhb-optimizer-benchmark/figures/*.png
 analysis/mhb-optimizer-benchmark/figures/*.pdf
+analysis/mhb-optimizer-benchmark/figures/*.svg
 
 # Retired code: tracked under src/agenticcre/_retired/ for reference
 # (preserved per D-3 in the role-based agent refactor).
