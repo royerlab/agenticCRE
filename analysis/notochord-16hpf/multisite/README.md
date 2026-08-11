@@ -31,6 +31,23 @@ complete and valid.
 2. **pIGLET14a > pIGLET24b** for both warm-starts (higher T and simple_gap). pIGLET14a is the better safe-harbor choice for notochord@16hpf.
 3. **col2a1b holds discrimination better.** log_gap at both loci is 0.708 for col2a1b vs 0.574–0.578 for ihhb. ihhb has marginally higher raw T at pIGLET14a (3.27 vs 3.10) but weaker specificity.
 
+## SI figure — off-target specificity heatmap
+
+![Off-target heatmap](../figures/offtarget_heatmap.png)
+
+**`../figures/offtarget_heatmap.{png,pdf}`** (source: `offtarget_profiles.csv`, from
+`compute_offtarget_profiles.py` job 35312751; rendered by `plot_offtarget_heatmap.py`).
+Predicted activity of each design as % of the notochord (target) level, for all 24
+off-target cell types at 16hpf. Columns = (ihhb, col2a1b) × (MHB-default, pIGLET14a,
+pIGLET24b); diverging scale centred on the 50%-of-target audit threshold (cool <50% =
+specific, red >50% = off-target); cells failing the rule are outlined; each column is
+annotated with absolute target activity T and the audit verdict. Both **MHB** designs
+pass (0/24 >50%); all four **safe-harbor** designs fail (10–20/24 >50%) — specificity
+is achievable at the MHB locus and collapses when re-optimised at pIGLET14a/24b. The
+worst off-targets include notochord's midline/paraxial neighbours (adaxial, floor
+plate, somite) but also unrelated types (brain, head mesenchyme, telencephalon, heart),
+i.e. a broad specificity loss, not just adjacent-lineage bleed.
+
 ## Off-target audit (comp-biologist Q3) — BOTH pIGLET14a designs FAIL
 
 Re-predicted each pIGLET14a winner at its own locus context (same legacy EBFP
