@@ -311,6 +311,7 @@ def ledidi_edit(
     objective_mode: str = "simple",  # "simple" (T-B) or "log_gap" (log(T+e)-log(B+e))
     ratio_epsilon: float = 0.1,  # epsilon used by the log_gap objective
     cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
+    insertion_site: Optional[str] = None,  # registry site name; None = registry default
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -379,8 +380,13 @@ def ledidi_edit(
     from ledidi import ledidi, Ledidi
 
     # Get Decima model and task info
-    from agenticcre.sdk.tools.decima_tools import get_tools_instance
-    tools = get_tools_instance()
+    # Resolve the locus explicitly. Callers that score the result with their own
+    # ZebrafishDecimaTools must pin the same site here, or the sequence is
+    # optimized at one locus and scored at another: get_tools_instance() with no
+    # argument resolves to the registry default (pIGLET14a, chr14) since 0826546
+    # / PR #218, while the benchmark harness scores at the legacy chr4 MHB locus.
+    from agenticcre.sdk.tools import decima_tools as _decima_tools
+    tools = _decima_tools.get_tools_instance(insertion_site=insertion_site)
     tools._load_model()
 
     # Filter tasks for target and background
