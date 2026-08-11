@@ -111,26 +111,6 @@ def resolve_borzoi_fasta_path(
         if path.exists():
             return path
 
-    # Final fallback: consult the data manifest's legacy_default via paths.resolve,
-    # which mirrors how every other artifact resolves (env -> cache -> legacy HPC path).
-    try:
-        from agenticcre import paths as _paths
-
-        _artifact_by_assembly = {
-            "hg38": "human_grch38_fasta",
-            "grch38": "human_grch38_fasta",
-            "mm10": "mouse_mm10_fasta",
-            "grcm39": "mouse_grcm39_fasta",
-        }
-        _art = _artifact_by_assembly.get(site.assembly.lower())
-        if _art:
-            _hit = _paths.resolve(_art, env_vars=_ENV_BY_SPECIES.get(site.species, ()))
-            if _hit is not None:
-                return Path(_hit)
-            checked.append(f"manifest:{_art}")
-    except Exception as _exc:  # pragma: no cover - defensive
-        checked.append(f"manifest-resolve-error:{_exc}")
-
     env_hint = ", ".join(_ENV_BY_SPECIES.get(site.species, ())) or "AGENTICCRE_<SPECIES>_FASTA"
     raise FileNotFoundError(
         "Could not resolve Borzoi FASTA for "

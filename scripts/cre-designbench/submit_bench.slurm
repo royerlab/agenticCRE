@@ -100,23 +100,30 @@ echo "mammalian refs: hg38=$(basename $(dirname $(dirname $AGENTICCRE_HG38_FASTA
 # test — it only appears at concurrency.
 export HDF5_USE_FILE_LOCKING=FALSE
 
-# MCP client timeouts: DELIBERATELY UNSET.
+# MCP client timeouts: SET, at 4h.
 #
-# An earlier attempt exported MCP_TOOL_IDLE_TIMEOUT/MCP_TOOL_TIMEOUT/
-# MCP_TIMEOUT_MS = 21600000 to stop decima_optimize_seeds_wait being killed by
-# the 1800s idle default. That value is unambiguous in ms but is ~250 DAYS if
-# the var is read as seconds, and it broke the CLI's MCP client: every tool
-# call started failing with the garbage error "locking protocol" (a string
-# that exists only in the CLI's interned string table, next to alpnProtocol).
+# The default idle timeout is 1800s, which is shorter than a real ISM run over
+# a 524 kb context. Two observed consequences:
+#   * decima_optimize_seeds_wait aborted mid-optimization, after which the
+#     agent hand-polled with dozens of Bash calls (64 calls, $23.08 one cell);
+#   * mammalian_optimize / mammalian_predict (Borzoi mouse ISM) aborted the
+#     same way, which is the ONLY reason X5 emitted an unscored sequence.
 #
-# Evidence: smoke5, before these vars, had 0 such errors; run1, immediately
-# after, had 187, and 2 of its first 3 cells produced confident data_absent
-# verdicts off a dead oracle.
+# HISTORY — these were previously set to 21600000, then reverted because they
+# were blamed for tool calls failing with the garbage string "locking
+# protocol". That diagnosis was WRONG: the real cause was ~/.cache symlinked to
+# Lustre (no POSIX locking) with concurrent cells contending on shared CLI
+# state, fixed by the per-cell XDG_CACHE_HOME above. These vars were innocent.
 #
-# The 1800s idle timeout is therefore accepted. It makes long ISM waits
-# expensive (the agent hand-polls after the wait dies) but NOT corrupt.
-# Cost > correctness. Do not re-add these without a controlled single-cell
-# test that greps the trace for "locking protocol" first.
+# UNITS: MCP_TIMEOUT_MS is explicitly milliseconds. MCP_TOOL_IDLE_TIMEOUT and
+# MCP_TOOL_TIMEOUT carry no unit suffix and the CLI reports the default as
+# "1800s", so they are read as SECONDS. The earlier 21600000 was therefore
+# ~250 days on those two — not a value worth re-testing. 4h comfortably
+# exceeds the longest observed ISM stage while staying inside the job wall.
+export MCP_TOOL_IDLE_TIMEOUT="${MCP_TOOL_IDLE_TIMEOUT:-14400}"
+export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-14400}"
+export MCP_TIMEOUT_MS="${MCP_TIMEOUT_MS:-14400000}"
+echo "mcp timeouts: idle=${MCP_TOOL_IDLE_TIMEOUT}s tool=${MCP_TOOL_TIMEOUT}s ms=${MCP_TIMEOUT_MS}"
 
 # Must be a shared NFS path (login node polls what GPU nodes write).
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/cre-designbench}"
