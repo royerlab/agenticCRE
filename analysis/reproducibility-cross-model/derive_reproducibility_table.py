@@ -17,6 +17,13 @@ import json
 from collections import Counter
 from pathlib import Path
 
+# The five scored decision axes, verbatim from the eval that produced the summaries:
+# scripts/evaluation/run_reproducibility_eval.py:218-219.
+#
+# `decisions` also holds n_seeds, rationale and caveat. Those are NOT axes and scoring them
+# changes every number: Sonnet becomes 14 of 24 pure instances and 2 of 30 agreeing runs,
+# instead of 12/15 and 26/30. `rationale` is free text and differs from its modal value in
+# 27 of 30 runs on its own, which alone collapses the run-level metric.
 AXES = ["oracle", "objective_function", "seed_strategy", "insertion_site", "optimizer"]
 SUMMARIES = {
     "claude-sonnet-4-5": "reproducibility_summary.sonnet.json",

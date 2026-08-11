@@ -43,8 +43,41 @@ Two units, and they are easy to confuse:
 - **Runs** — 3 targets × 10 repeats = 30. A run counts as agreeing when all five of its axes
   match the modal value for that target. Sonnet 26/30, Opus 30/30.
 
-The five axes are `oracle`, `objective_function`, `seed_strategy`, `insertion_site`,
-`optimizer`.
+### The five scored axes, and why the other keys are excluded
+
+**This list is load-bearing. Recomputing without it gives different numbers.**
+
+```
+oracle   objective_function   seed_strategy   insertion_site   optimizer
+```
+
+Canonical source: `scripts/evaluation/run_reproducibility_eval.py:218-219`. The `axis` column of
+the committed CSV contains exactly these five values and nothing else.
+
+Each run's `decisions` dict holds three further keys that are **not** decision axes and must not
+be scored: `n_seeds` (a numeric parameter), `rationale` (free text), and `caveat` (free text).
+Score all eight and the numbers bear no relation to the published figures:
+
+| | scored axes (correct) | all eight keys (wrong) |
+|---|---|---|
+| Sonnet | 12 of 15 axis-instances pure, 26/30 runs agree | 14 of 24 pure, only 2/30 runs agree |
+| Opus | 15 of 15 pure, 30/30 runs agree | 17 of 24 pure, only 1/30 runs agree |
+
+`rationale` alone differs from its modal value in 27 of 30 runs for both models, which is what
+free text does, and it alone destroys the run-level metric. If your recomputation gives a
+run-level figure near zero, you included the non-axis keys.
+
+### Opus determinism is scoped to the five axes
+
+The archived doc line 59 says "Opus shows zero variance — same answer every time". The first half
+is right and the second is an overstatement. On the five scored axes Opus deviates in **0 of 30**
+runs. On the full `decisions` record it does not:
+
+- `n_seeds` differs from modal in **5 of 30** runs (chose 8 where the mode is 5).
+- `caveat` differs in **9 of 30** runs.
+
+So state it as "zero variance on the five scored decision axes", never as "same answer every
+time". Sonnet for comparison: `n_seeds` differs in 8 of 30, `caveat` in 1 of 30.
 
 ### Correction: the run-level figure is 26/30, not 27/30
 
@@ -68,9 +101,18 @@ The axis-level figures are unaffected: 12/15 and 15/15 both reproduce exactly. *
 quotes the axis figures, so no paper-facing number changes.** Only the archived doc's headline
 needs the correction.
 
+`compbio-v1` reproduced 26/30 independently and pinned the mechanism: target 06 carries two
+deviations on the **same** axis, so four deviating runs collapse to three impure axes. The doc
+counted the three impure axes correctly, then subtracted 3 from 30 — mixing the two units inside
+one sentence. That is the error the axes-versus-runs distinction exists to prevent.
+
+The archived doc is left as-is. It is a historical record in `docs/archive/`, and a corrected
+derivation living beside it is better than a silent edit. **Its lines 10 and 70 report 27/30; the
+correct figure is 26/30.**
+
 Sonnet's four deviations all fall inside the gold-standard acceptable alternatives — random vs
 endogenous seeds, and `MHB_default` vs `pIGLET14a` — so they are valid alternative choices
-rather than wrong ones. Opus shows zero variance.
+rather than wrong ones.
 
 ## Files
 
