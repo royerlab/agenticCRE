@@ -218,6 +218,18 @@ reports/
 # which regenerates them. Overrides the analysis/*/figures re-include just above.
 analysis/polygraph-validation/figures/
 
+# MHB optimizer-benchmark (SI-3) figures: rendered panels are LOCAL-ONLY, same policy
+# as polygraph above. The reproduction code is committed instead and rebuilds them from
+# the CSVs in sequences/ in seconds with no GPU:
+#   make_si3_panel.py · make_panel.py · budget_sweep/make_budget_panel.py
+# figures/README.md documents the locus, cassette and CSV->panel map and STAYS TRACKED
+# (it is not matched by the two patterns below).
+# NB the older E0/E0b images (unified_optimizer_mhb, budget_vs_score_mhb) were committed
+# before this rule; .gitignore does not un-track, so they remain tracked deliberately.
+analysis/mhb-optimizer-benchmark/figures/*.png
+analysis/mhb-optimizer-benchmark/figures/*.pdf
+analysis/mhb-optimizer-benchmark/figures/*.svg
+
 # Retired code: tracked under src/agenticcre/_retired/ for reference
 # (preserved per D-3 in the role-based agent refactor).
 # Untracked scratch only when needed:
