@@ -16,7 +16,7 @@ The proposed tiering said "6 of 9 are assembly-only." **Verified: 2 of 9 figures
 |---|---|---|---|
 | SI-1 | Tier 1 assembly | **needs_new_experiment** | Zero panels ever rendered; **all source data permanently gone**; 5 generators all broken |
 | SI-2 | Tier 1 assembly | **replot_from_data** | Panels exist but are from a *different experiment*; the punchline has no data |
-| SI-3 | Tier 1 assembly | **assembly_only** ✓ | Confirmed. All 6 scores reproduce exactly |
+| SI-3 | Tier 1 assembly | **rendered** ✓ | 6-panel three-leg figure, 2026-08-10. Re-renders from committed CSVs; 25 tests |
 | SI-4 | Tier 1 assembly | **rerender_needed** | 16 of 32 panels PNG-only; **generator absent from main** |
 | SI-5 | Tier 1 assembly | **needs_rederivation** | Fig 1b's caption numbers **are not in the data** |
 | SI-Table-1 | Tier 1 | **assembly_only** ✓ | Confirmed. 60 tools verified two independent ways |
@@ -136,10 +136,40 @@ Claim: aggregate metrics mislead; mandatory per-celltype reporting
 
 ---
 
-### SI-3 — Optimizer benchmark at matched compute · `assembly_only` ✓
-Claim: greedy ISM as default
+### SI-3 — Why greedy ISM is the default optimizer · `rendered` ✓
+Claim: greedy ISM as default — justified on **three legs** (iso-compute quality, tuning-free
+robustness, oracle portability), **not** on "ISM dominates". At ≤8k oracle calls ISM is the *worst*
+of the three discrete methods; the figure says so.
 
-**Panels — committed, figure-style compliant, editable-text PDFs:**
+**Rendered figure (2026-08-10) — supersedes the two-panel assembly below:**
+```
+@/analysis/mhb-optimizer-benchmark/figures/si3_optimizer_choice.pdf    ~40,000 B  TRACKED
+@/analysis/mhb-optimizer-benchmark/figures/si3_optimizer_choice.png   ~795,000 B  TRACKED
+```
+Generator `@/analysis/mhb-optimizer-benchmark/make_si3_panel.py` — runs from committed CSVs only,
+no absolute worktree paths (enforced by a unit test). Caption: `make_si3_panel.py --print-caption`.
+Design `@/docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`;
+plan `@/docs/superpowers/plans/2026-08-10-si3-optimizer-figure.md`;
+caveat ledger `@/analysis/mhb-optimizer-benchmark/sequences/README.md`.
+Tests: `@/tests/unit/test_si3_panel.py` (25, mutation-checked). Harness 16/17 — the single
+`text_overlap` WARN is a **verified false positive** (all three flagged pairs are tick-label objects
+outside their axis view limits, never drawn).
+
+**R6 satisfied:** the bars (panel a) ship together with the budget ladder (panel b) in one figure.
+
+**Panel map:** a = 6-method bars at each method's own default budget (Gumbel at its best-of-6 sweep
+value 0.0976, default-HP 0.0600 as an open marker; Ledidi n=1) · b = ladder with the crossover
+annotated · c = wall-clock vs oracle calls · d = T-vs-B at matched 60k · e = Ledidi loss divergence
+· f = spread by source of variation.
+
+**Panel c corrects the E0 headline.** Wall-clock tracks oracle calls across all three discrete
+methods (499/515/514 s at 2k; 5,445/5,208/5,098 s at 20k; 18,273/15,314/15,198 s at 60k), so
+"ISM is ~55× slower" was a **budget confound** — ISM was given ~120× more calls, not charged more
+per call. Time-to-best at 60k: **ISM 10,049 s < SA 13,735 s < AdaLead 14,802 s** — ISM is the
+fastest of the three to its best answer, not the slowest. Source
+`@/analysis/mhb-optimizer-benchmark/sequences/budget_walltime.csv`.
+
+**Superseded E0/E0b panels** (retained as provenance, still tracked):
 ```
 @/analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.pdf    48,793 B  TRACKED
 @/analysis/mhb-optimizer-benchmark/figures/unified_optimizer_mhb.png   542,236 B  TRACKED
@@ -162,8 +192,25 @@ Claim: greedy ISM as default
 1. **The 20k tier is not exactly matched.** ISM sits at **19,800** nominal calls vs SA/AdaLead at **20,000**, because ISM's budget quantises as `n_steps × 200 × 3`. The whole ISM ladder is offset (1,800 / 7,800 / 19,800 vs 2,000 / 8,000 / 20,000). The "SA/AdaLead beat ISM at 20k" claim rests on a 1% mismatch — state it or equalise it.
 2. **Ladder is not fully crossed** — no ISM point above 60k, no SA point at 240; 3 of 13 cells are reused single points, not fresh ladder runs.
 
-**Re-render gap:** Panels B and C of the unified figure are **not re-renderable from main**. `make_panel.py` needs `analysis/mhb-optimizer-benchmark/outputs/combined_trajectories.csv`; that whole `outputs/` tree is gitignored (`.gitignore:9`). The single surviving 85,548 B copy is worktree-only — commit it.
-**Broken reference:** `README.md:76` and `HANDOFF:41` cite `docs/superpowers/specs/2026-06-16-mhb-optimizer-benchmark-design.md`, which does not exist in main.
+**~~Re-render gap~~ — RESOLVED 2026-08-10.** `combined_trajectories.csv` (85,548 B) is now committed
+at `@/analysis/mhb-optimizer-benchmark/sequences/combined_trajectories.csv`, along with five other
+rescued CSVs (`budget_walltime`, `gumbel_sweep_scores`, `ledidi_loss_trajectory`,
+`ledidi_cross_target`, `reproducibility_spread`). Both E0 and SI-3 now re-render from a clean
+checkout. Regenerate with `@/analysis/mhb-optimizer-benchmark/rescue_source_data.py`; a raw backup
+of the upstream sources sits outside every worktree at
+`github_repos/_rescued_si3_optimizer_data_2026-08-10/` (8.6 MB, 125 files).
+
+**Broken reference:** `README.md:76` and `HANDOFF:41` cite
+`docs/superpowers/specs/2026-06-16-mhb-optimizer-benchmark-design.md`. The file exists, but at
+`@/docs/archive/superpowers/specs/2026-06-16-mhb-optimizer-benchmark-design.md` — fix the two
+citations rather than restoring the file.
+
+**Third honesty item (found 2026-08-10):** `harmonize.py` takes score as `idxmax` over the
+trajectory but `wall_s` as the **run total**, so every (score, wall-clock) pair in the E0 figure's
+panel C is a *different operating point*. ISM's 0.98937 is **round 55** of 100 (round 100 = 0.98909),
+reached at 10,049 s not 18,273 s — and the committed ISM entry in `final_sequences.fasta` is that
+round-55 sequence, not the endpoint. SI-3 panel (c) keeps `time_to_best_s` and `wall_total_s` in
+separate columns; do not quote the E0 wall-clock column against the E0 score column.
 **Scaffold: LEGACY** — best-evidenced verdict in the set (four independent confirmations: `run_optimizer.py` `TSS_START=29480218` + `_ebfp_cargo()`, its docstring, HANDOFF §3 frozen config, and all six FASTA headers reading "200bp element (EBFP cargo)").
 
 ---
@@ -409,7 +456,7 @@ Format/tracking census (measured), for findability only:
 | 3 | Promote 4 cross-locus panels from scratch → `analysis/` | ~0.5 MB | Tier3-B entirely; upgrades it to assembly-only |
 | 4 | Add do-not-cite caveat to `scaffold-campaigns/README.md`; strike or recompute `qc_composite` | minutes | §1.2 — unblocks the only real-scaffold asset |
 | 5 | Promote `scripts/sequence_length/` + `scripts/biologist_peaks_distal/04_*.py` to main | `/finish-worktree` | SI-2 and SI-4 regenerability |
-| 6 | Commit `per_celltype_activities.csv` (40 KB), `specificity_metrics.csv` (4 KB), `all_peaks_cross_tissue.csv` (69 KB), `combined_trajectories.csv` (86 KB) | ~200 KB | SI-2, SI-3, SI-6 source data |
+| 6 | Commit `per_celltype_activities.csv` (40 KB), `specificity_metrics.csv` (4 KB), `all_peaks_cross_tissue.csv` (69 KB), ~~`combined_trajectories.csv` (86 KB)~~ **DONE 2026-08-10** | ~200 KB | SI-2, SI-3, SI-6 source data |
 | 7 | Fix `_common.py:18` `parents[2]` → `parents[3]` | one char | every SI-1/SI-2 generator |
 | 8 | Reconcile `notochord-16hpf/master_report.md:20` vs its own README:21 | minutes | §1.2 — a contaminated number justifying a wet-lab ship |
 | 9 | Add the `bent_offtarget_gap` 9th row to `MHB-benchmark.md` | minutes | the 8-vs-9 objective contradiction |
