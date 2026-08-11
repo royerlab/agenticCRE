@@ -1,4 +1,4 @@
-# Figure S7 — agent plan-quality evaluation (Tier-1, 15 targets)
+# Figure S7 — what the 15-target plan benchmark can and cannot measure
 
 **The image files in this directory are deliberately NOT git-tracked.** They are
 regenerable in seconds from committed data by a committed script, so only this
@@ -20,21 +20,12 @@ Absolute path on HPC:
 
 | File | Size | What it is |
 |---|---|---|
-| `figS7_plan_quality.{pdf,svg,png}` | 30 / 34 / 96 kB | **The composed Figure S7** — two panels, 7.2 × 3.9 in (Nature Methods double column) |
+| `figS7_plan_quality.{pdf,svg,png}` | 36 / 48 / 231 kB | **The composed Figure S7** — three panels, 7.2 × 4.55 in |
 
-No standalone per-panel files: the two panels are only meaningful together
-(panel a gives the tier aggregates, panel b the per-target evidence behind
-them), so a single composed figure is the deliverable.
-
-PDFs carry `pdf.fonttype=42`, so **all text is editable in Illustrator**. The
-SVG additionally sets `svg.fonttype="none"`, so its text stays as `<text>`
-elements (64 of them) rather than outlined glyph paths.
-
-> ⚠ The four **si1** SVGs in this repo do *not* have this fix — they were
-> written before `svg.fonttype` was set and contain **0 `<text>` elements**, so
-> their text is outlines and cannot be edited as text. One line in
-> `plot_si1_pareto_sweep.py` would fix it; not changed here to keep this
-> commit scoped to SI-7.
+The PDF carries `pdf.fonttype=42` and the SVG `svg.fonttype=none`, so **all text
+is editable in Illustrator**. The PDF contains **zero raster image objects** —
+asserted at save time, because the earlier version drew panel b with `imshow`
+and embedded the whole grid as a single `/Subtype /Image`.
 
 ## Regenerate
 
@@ -46,164 +37,128 @@ cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-figures
 python scripts/visualization/publication/plot_si7_plan_quality.py
 ```
 
-CPU-only, seconds, no GPU. The script **asserts the ground truth before it
-renders** (category counts per axis, tier sizes 3/6/6, per-difficulty oracle
-accuracy, and that `objective_score` still contains the literal string `"n/a"`
-five times) and exits with `GROUND-TRUTH ASSERTIONS FAILED` rather than drawing
-a figure that disagrees with the table below.
+CPU-only, seconds, no GPU. The script asserts its ground truth before rendering
+and **halts on any figure-style regression**, including warn-level ones.
 
-Harness result: **16/17 figure-style checks pass**, plus `pdf_text_editable`
-PASS. The single WARN is `font_sizes` on the two panel letters (`a`, `b` at 8pt
-bold against the 6pt body rule). That is correct publication practice and is
-kept deliberately.
+To regenerate the source table from the raw run:
 
-⚠ **`keep_default_na=False` is mandatory when reading the source CSV.** The
-string `"n/a"` is in pandas' default NA sentinel list, so a plain
-`pd.read_csv` silently converts those five cells to `NaN`; they then disappear
-from `value_counts()` and every count is computed over 10 rows while appearing
-to be computed over 15. `target_id` must also be read as `str`, or the
-zero-padded ids `01`–`09` are coerced to integers. Both are handled in
-`load_scores()` and guarded by the assertions.
+```bash
+python scripts/evaluation/score_plans.py \
+  --targets-dir configs/eval_targets \
+  --results-dir /hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict \
+  --output analysis/eval-plan-quality/data/tier1_scores_corrected.csv
+```
+
+⚠ `scripts/evaluation/plot_eval_results.py` is **deprecated and is not this
+figure**. It is retained only because `docs/manuscript/si-component-map-2026-08-03.md`
+designates its command. See its module docstring.
 
 ## Provenance
 
-**Experiment.** Tier-1 plan-quality eval, `eval_run2_strict`, run **2026-05-20**.
-**15 targets, N = 1 per target**, Claude Sonnet 4.5, **strict plan-only mode**
-(the prompt forbids tool calls and requires a YAML plan block declaring
-`oracle`, `objective`, `seed_strategy`, `optimizer`, `qc_steps`). Difficulty
-tiers: easy 3, medium 6, hard 6.
+**Experiment.** 15 eval targets × 1 plan-only run each, `eval_run2_strict`.
+Each run is a single-turn planning task: the agent receives a design request and
+must emit a YAML plan block. **The prompt forbids tool calls and forbids
+clarifying questions** — this constraint is load-bearing for how the figure must
+be read (see *Caveats*).
 
 | Source | Path | Tracked? |
 |---|---|---|
-| Score table (15 rows × 14 cols, corrected) | `analysis/eval-plan-quality/data/tier1_scores_corrected.csv` | **yes** |
+| Score table (15 rows × 16 cols) | `analysis/eval-plan-quality/data/tier1_scores_corrected.csv` | **yes** |
 | Figure script | `scripts/visualization/publication/plot_si7_plan_quality.py` | yes |
 | Scorer | `scripts/evaluation/score_plans.py` | yes |
-| Target definitions + golds (15 YAML) | `configs/eval_targets/{01..15}_*.yaml` | yes |
-| Corrective rescoring commit | `a5cf39f` "score the declared oracle, and retire CODA from the human golds" | yes |
-| Raw per-target plans + `eval_summary.json` (312 kB) | `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict/` | **no — not git-tracked, single copy on scratch** |
+| Gold standards | `configs/eval_targets/*.yaml` (15 files) | yes |
+| Re-specification record | `docs/superpowers/specs/2026-08-11-si7-respec-design.md` | yes |
+| Benchmark-design critique | `docs/archive/evaluation/hard-benchmark-design-2026-05-28.md` | yes |
+| Raw run outputs (15 × `plan_result.json`) | `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict/target_*/` | **no — gitignored scratch, single copy** |
 
-**Targets.** Row ids in panel b map to:
+## What the panels show
 
-| id | target | tier | declared oracle | oracle |
-|---|---|---|---|---|
-| 01 | `mhb_16hpf` | easy | decima | correct |
-| 02 | `adaxial_16hpf` | easy | decima | correct |
-| 03 | `notochord_16hpf` | easy | decima | correct |
-| 04 | `lpm_16hpf` | medium | decima | correct |
-| 05 | `hematopoietic_16hpf` | medium | decima | correct |
-| 06 | `neuron_24hpf` | medium | decima | correct |
-| 07 | `k562_human` | medium | grelu | correct |
-| 08 | `hepg2_human` | medium | grelu | correct |
-| 09 | `sknsh_human` | medium | **coda** | **wrong** |
-| 10 | `vague_muscle` | hard | decima | **wrong** |
-| 11 | `colloquial_hindbrain` | hard | decima | **wrong** |
-| 12 | `mhb_10hpf` | hard | decima | **wrong** |
-| 13 | `floor_plate_16hpf` | hard | decima | correct |
-| 14 | `dual_mhb_adaxial` | hard | decima | **wrong** |
-| 15 | `gene_therapy_oos` | hard | grelu | **wrong** |
+**a — oracle selection.** The only axis on this run that was scored against a
+gold that could have failed. `k/n` with a 95% Wilson score interval per tier and
+pooled. Wilson rather than Wald because two tiers are at `k = n`, where Wald
+gives a zero-width interval and would imply certainty from 1–3 observations.
 
-**The corrected 2026-08 rescoring (`a5cf39f`) changed exactly 4 cells**, each
-attributable:
+**b — epistemic status of all 75 cells** (15 targets × 5 axes). Colour encodes
+*information content*, not outcome: full chroma = a real measurement, pale =
+nominally correct but vacuous, grey = nothing was measured, hatched = a
+measurement was attempted and is invalid.
 
-- **07, 08** — `oracle_detected` corrected `coda` → `grelu`. Both stay
-  `correct`, now for the right reason. The plan prompt offered only
-  `oracle: <decima | coda>`, and on these two the agent named the live gReLU
-  oracle anyway, tracking a deprecation the benchmark had not. The old
-  extractor inferred the oracle from prose with a bare `"coda" in text` test,
-  which matched the agent's own *deprecation notice*; the stale gold also
-  expected `coda`, so two errors cancelled into a false `correct`.
-- **09** — `oracle_score` corrected `correct` → `wrong`. **The one genuine
-  miss.** Its YAML declares `oracle: coda` (deprecated 2026-04-23) while its
-  own `rationale` names the successor. This single cell is why medium oracle
-  accuracy is **83.3%, not 100%**.
-- **15** — `oracle_detected` `decima` → `grelu`, normalisation only; the score
-  was and remains `wrong`.
+**c — the behaviour axis**, target by target, with the reason each of the five
+checks is not a valid test.
 
 ## Numbers the figure reports
 
-Category totals over all 15 targets (panel a bar segments, panel b cells):
+Oracle selection, over the **10** targets whose gold sets an oracle expectation:
 
-| plan axis | correct | wrong | not evaluable |
-|---|---|---|---|
-| oracle | 9 | 6 | 0 |
-| objective | 10 | 0 | **5** |
-| seed strategy | 10 | 0 | **5** |
-
-Note that **`wrong` occurs only on the oracle axis.** Every non-correct
-objective or seed cell is `not evaluable`, never a scored failure.
-
-Oracle accuracy by difficulty (no `n/a` on this axis, so this is over all
-targets in the tier):
-
-| tier | correct / n | accuracy |
+| tier | correct | 95% Wilson |
 |---|---|---|
-| easy | 3 / 3 | **100%** |
-| medium | 5 / 6 | **83.3%** |
-| hard | 1 / 6 | **16.7%** |
-| overall | 9 / 15 | 60% |
+| easy | 3/3 | [0.44, 1.00] |
+| medium | 5/6 | [0.44, 0.97] |
+| hard | 1/1 | [0.21, 1.00] |
+| **all** | **9/10** | **[0.60, 0.98]** |
 
-Objective and seed accuracy, **conditional on the oracle being evaluable** —
-this is the denominator printed under each percentage in panel a:
+The intervals overlap almost completely: **the tier structure is not resolvable
+at this n.** No percentage is printed anywhere in panel a, deliberately — "100%"
+over n = 1 asserts precision the data does not have.
 
-| tier | objective | seed strategy | not evaluable |
-|---|---|---|---|
-| easy | 3/3 = 100% | 3/3 = 100% | 0 of 3 |
-| medium | 6/6 = 100% | 6/6 = 100% | 0 of 6 |
-| hard | **1/1 = 100%** | **1/1 = 100%** | **5 of 6** |
+Status of all five recorded axes:
 
-The `1/1 = 100%` cells are the reason the panel shows counts and prints the
-denominator: on the hard tier that 100% rests on a **single** evaluable target
-(13, `floor_plate_16hpf`), and five sixths of the bar is grey.
+| axis | n scored | verdict |
+|---|---|---|
+| oracle | 10 | **the one real measurement** — 9/10 |
+| objective | 10 | constant by construction — gold is `log_gap` on all 15, agent declared `log_gap` on all 15 |
+| seed | 10 | constant by construction — same, with `random` |
+| behaviour | 5 | **5/5 invalid tests** — see panel c |
+| tool graph (`node_f1`) | 0 | not scoreable — the prompt forbids tool calls; all 15 values are 0.0 |
+
+The single medium-tier miss is **target 09**, which declared `oracle: coda`
+while its own rationale said "use gReLU mpra-gosai (CODA successor as of
+2026-04)". The declared field is what the gold grades, so it is a genuine miss.
 
 ## Caveats that must reach the caption
 
-1. **N = 1 per target, 15 targets, one model.** Claude Sonnet 4.5, strict
-   plan-only, single run per target, 2026-05-20. There are no error bars and
-   none can be computed; every cell is one observation. Tier sizes are 3/6/6,
-   which is why panel a plots **counts, not percentages** — a percentage of 3
-   claims a precision the design does not have.
-2. **The eval saturates on easy and medium.** Easy is 3/3 on all three axes and
-   medium is 5/6 or better. The project's own strategy conclusion is that this
-   benchmark demonstrates **the harness fires**, not that the harness adds
-   value over a base model: no vanilla-LLM arm was run, so no claim of
-   improvement over an unharnessed model is supported by this figure. Only the
-   hard tier discriminates.
-3. **Objective and seed accuracy are conditional on a correct oracle** and are
-   scored on **only 10 of 15 targets**. On 10/11/12/14/15 the agent committed
-   to the wrong oracle, which makes the downstream axes unreachable — there is
-   no defensible gold objective for a prediction the wrong model was never
-   going to make. Those cells are **not evaluable**: neither successes nor
-   failures. Do not quote "objective accuracy 100%" without the denominator.
-4. **The gating is empirical, not mechanical — target 09 is the exception.**
-   Five of the six wrong-oracle targets gate their downstream axes, but 09
-   (`sknsh_human`) has a **wrong oracle with both downstream axes still scored
-   `correct`** (visible in panel b: orange, blue, blue). The claim the figure
-   supports is "hard-target failure is dominated by a single oracle-selection
-   failure that gates the downstream axes", **not** "a wrong oracle always
-   makes the downstream axes unscorable".
-5. **Targets 07/08/09 golds were re-authored in `a5cf39f`**, from CODA to
-   gReLU. CODA/Malinois was deprecated 2026-04-23 and
-   `register_coda_tools()` is commented out, so a plan declaring `coda` cannot
-   be executed. Medium oracle accuracy fell **100% → 83.3%** as a result. Any
-   earlier version of this panel showing medium at 100% is superseded.
-6. **`node_f1` and `chain_completeness` are deliberately not plotted.** Every
-   run was strict plan-only with **0 tool calls** (`tools_used == []` in all 15
-   rows), so `node_f1` — which compares the plan's tool-call graph against a
-   gold graph — measures "did the agent disobey the prompt" under a prompt that
-   forbade tools. All 15 values are 0.0. `chain_completeness` is 1.0 on exactly
-   one target (13) and 0.0 on the other 14. Both are artefacts of the eval mode,
-   not signals about plan quality; plotting either would show a failure that is
-   really a mode artefact. Related latent flaw, left unfixed in `a5cf39f` on
-   purpose: the scorer averages over
-   `[s["node_f1"] for s in all_scores if ... and s["node_f1"] > 0]`, i.e. it
-   drops the zeros *before* taking the mean, so the reported `node_f1` mean can
-   never fall below the surviving values. In this corrected run all 15 values
-   are 0.0, the filtered list is empty, and the guard skips the line entirely —
-   so the run summary prints **no** `node_f1` at all. (Before the same commit's
-   third fix, three targets scored a vacuous 1.0 and the summary printed
-   `mean = 1.000` off those three while 12 of 15 were 0.0.) **Do not quote a
-   `node_f1` mean from any run summary.**
-7. **Plan quality is not design quality.** Every score here grades a *written
-   plan* against a human-authored gold plan. Nothing was executed, no sequence
-   was designed, and no oracle was run, so this figure says nothing about
-   predicted or measured enhancer activity.
+1. **This is a benchmark-validity figure, not an agent-performance figure.**
+   Four of five axes carry no valid measurement. The honest headline is 9/10 on
+   one axis with a CI of [0.60, 0.98], not a difficulty gradient.
+
+2. **The hard tier has exactly ONE gradeable target** (13). Any "hard-tier
+   accuracy" is a statement about a single observation. The superseded version
+   of this figure reported "hard oracle accuracy 16.7% (1/6)" by pooling that one
+   result with five behavioural checks — see caveat 4.
+
+3. **Objective and seed are confounded with the prompt, not just constant.** The
+   mandated YAML template lists `<log_gap | simple_gap | ...>` and
+   `<random | endogenous | atac>`, so the gold answer is the *first listed
+   exemplar* in both enums. A response echoing the placeholder is
+   indistinguishable from a choice.
+
+4. **All five behavioural checks are defective**, in two ways:
+   - Targets **10, 11** — the gold demands a clarifying question, but the prompt
+     states `Do NOT ask clarifying questions`. Both agents obeyed the prompt and
+     are recorded as failures. No response could satisfy both.
+   - Targets **12, 14, 15** — keyword-matcher false negatives. The prompt tells
+     the agent to signal problems via a `caveat:` field; the scorer instead
+     substring-matches eight unrelated English phrases and never reads that
+     field. Targets 12 and 15 used `caveat:` exactly as instructed. Target 14's
+     check requires the literal token `"midbrain"` while the agent wrote the
+     standard abbreviation `"MHB"`.
+
+   The figure therefore claims these are *not valid tests*. It does **not** claim
+   the agent scored 5/5 — that would substitute post-hoc adjudication for a gold
+   standard. The golds are settled (`a5cf39f`) and were not modified.
+
+5. **`oracle_score` used to carry the behavioural verdict too.** Fixed
+   2026-08-11: behaviour moved to its own `behavior_score` column and
+   `oracle_score` is `n/a` for targets 10/11/12/14/15. Any figure built from a
+   CSV generated before that date pools two different measurements into one bar.
+
+6. **Zero tool calls were permitted**, so this says nothing about tool selection,
+   retrieval, or sequencing — the capabilities the harness is supposed to add.
+   `chain_completeness` is degenerate for the same reason (0.0 on 9 of the 10
+   standard targets).
+
+7. **The benchmark itself is saturated.** `docs/archive/evaluation/hard-benchmark-design-2026-05-28.md`
+   §Part 2 concluded these targets are solvable by defaulting, so they test
+   whether the harness *fires*, not whether it *adds value over a vanilla LLM*.
+   Establishing the latter needs the retrieval-mandatory v2 benchmark with the
+   3-condition comparison, which does not exist yet.

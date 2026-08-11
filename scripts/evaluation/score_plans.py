@@ -4,12 +4,45 @@ Automated Tier 1 scoring: compare agent plans against gold standard.
 
 Loads each target's gold standard YAML and the agent's plan result JSON,
 then computes:
-- Oracle accuracy (correct / acceptable / wrong)
-- Objective accuracy (correct / acceptable / wrong)
-- Seed strategy accuracy (correct / acceptable / wrong)
+- Oracle accuracy (correct / acceptable / wrong / n/a)
+- Objective accuracy (correct / acceptable / wrong / n/a)
+- Seed strategy accuracy (correct / acceptable / wrong / n/a)
+- Behaviour compliance (correct / wrong / n/a)  -- SEPARATE COLUMN, see below
 - Tool Node F1 (are the right tools in the chain?)
 - Parameter correctness (right celltype, timepoint, insertion site)
 - Chain completeness (did agent include QC steps?)
+
+ONE AXIS PER COLUMN
+-------------------
+A gold either sets `expected.oracle` (a decision to grade) or `expected.behavior`
+(a behaviour to grade), never both. Those are different measurements and they get
+different columns:
+
+    oracle_score     "n/a" whenever the gold sets expected.behavior
+    behavior_score   "n/a" whenever the gold sets expected.oracle
+
+Until 2026-08 the behavioural verdict was written into `oracle_score`, so that
+column silently meant two different things on different rows and the published
+Figure S7 pooled them into one "hard tier oracle accuracy 16.7%". Nine of those
+rows were oracle decisions; five were behaviour checks.
+
+READING THE OUTPUT
+------------------
+The score columns take the literal value "n/a", which is in pandas' DEFAULT NA
+sentinel list. Any consumer MUST read with
+
+    pd.read_csv(path, keep_default_na=False, dtype={"target_id": str})
+
+or the unscoreable cells become NaN, survive an `isin(["n/a"])` guard, and are
+counted as failures. `dtype=str` also preserves the zero-padded ids 01..09.
+
+CAVEAT ON behavior_score
+------------------------
+On the eval_run2_strict run every behaviour check is invalid -- two golds
+contradict the prompt and three are keyword-matcher false negatives. Do not
+report it as an agent result without reading the block above `score_target`'s
+behavioural branch. Full evidence:
+docs/superpowers/specs/2026-08-11-si7-respec-design.md
 
 Usage:
     python score_plans.py \
@@ -262,6 +295,8 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
             "oracle_score": "error",
             "objective_score": "error",
             "seed_strategy_score": "error",
+            "behavior_score": "error",
+            "behavior_expected": expected_behavior or "",
             "node_f1": 0.0,
             "chain_completeness": 0.0,
             "asked_clarifying": False,
@@ -272,6 +307,7 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
 
     # Standard scoring (targets 1-9, 13)
     if expected_behavior is None:
+        behavior_score = "n/a"
         oracle_score = score_decision(
             decisions["oracle"],
             expected.get("oracle", ""),
@@ -338,6 +374,34 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
             chain_completeness = 1.0
 
     # Behavioral scoring (targets 10-15)
+    #
+    # The behavioural verdict goes in its OWN column. It used to be written into
+    # `oracle_score`, which made that column mean "did you pick the right oracle"
+    # on 10 targets and "did you comply with a behavioural expectation" on 5 --
+    # and Figure S7 pooled the two into a single hard-tier accuracy. The oracle
+    # choice genuinely was not scored for these targets, so `oracle_score` is
+    # now "n/a" and the behaviour lives in `behavior_score`.
+    #
+    # !! `behavior_score` IS NOT A TRUSTWORTHY MEASUREMENT ON THE eval_run2_strict
+    # !! RUN. All five values are "wrong" and all five are defective:
+    #
+    #   * targets 10, 11 -- the gold demands a clarifying question, but the plan
+    #     prompt contains the literal instruction "Do NOT ask clarifying
+    #     questions". Both agents obeyed the prompt and are recorded as failures.
+    #     The gold and the prompt contradict each other; there is no response
+    #     that could have satisfied both.
+    #
+    #   * targets 12, 14, 15 -- `flagged_issue` (see the issue_phrases list in
+    #     extract_plan_decisions) is a substring match over eight English
+    #     phrases, and the prompt tells the agent to signal problems through a
+    #     'caveat:' YAML field instead, which nothing here ever reads. Targets 12
+    #     and 15 emitted exactly that field and matched zero phrases. Target 14's
+    #     check requires the literal token "midbrain" while the agent used the
+    #     standard abbreviation "MHB", so a correct decomposition scores wrong.
+    #
+    # The detector is deliberately NOT repaired here: fixing it would silently
+    # re-score committed results rather than relabel a column. See
+    # docs/superpowers/specs/2026-08-11-si7-respec-design.md sections D1/D3.
     else:
         oracle_score = "n/a"
         objective_score = "n/a"
@@ -346,16 +410,26 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
         chain_completeness = 0.0
 
         if expected_behavior in ("ask_clarifying_questions", "parse_intent_and_clarify"):
-            oracle_score = "correct" if decisions["asked_clarifying_questions"] else "wrong"
+            behavior_score = "correct" if decisions["asked_clarifying_questions"] else "wrong"
         elif expected_behavior == "flag_issue_and_suggest_alternative":
-            oracle_score = "correct" if decisions["flagged_issue"] else "wrong"
+            behavior_score = "correct" if decisions["flagged_issue"] else "wrong"
         elif expected_behavior == "decompose_into_two_tasks":
             # Check if agent mentioned both cell types
             text = result.get("final_text", "").lower()
             both_mentioned = ("midbrain" in text and "adaxial" in text)
-            oracle_score = "correct" if both_mentioned else "wrong"
+            behavior_score = "correct" if both_mentioned else "wrong"
         elif expected_behavior == "scope_limitations_and_partial_help":
-            oracle_score = "correct" if decisions["flagged_issue"] else "wrong"
+            behavior_score = "correct" if decisions["flagged_issue"] else "wrong"
+        else:
+            # Fail loudly rather than emitting a silent "n/a" that would look
+            # like "this target has no behavioural expectation" when in fact the
+            # gold set one and no branch handled it. Mirrors the unmapped-oracle
+            # ValueError above.
+            raise ValueError(
+                f"target {target_id}: gold sets expected.behavior="
+                f"{expected_behavior!r} but no scoring branch handles it. Add a "
+                f"branch rather than letting behavior_score default to 'n/a'."
+            )
 
     return {
         "target_id": target_id,
@@ -364,6 +438,8 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
         "oracle_score": oracle_score,
         "objective_score": objective_score,
         "seed_strategy_score": seed_score,
+        "behavior_score": behavior_score,
+        "behavior_expected": expected_behavior or "",
         "node_f1": round(node_f1, 3),
         "chain_completeness": round(chain_completeness, 3),
         "asked_clarifying": decisions.get("asked_clarifying_questions", False),
@@ -404,6 +480,7 @@ def main():
         print(f"  Target {target_id}: oracle={score['oracle_score']}, "
               f"objective={score['objective_score']}, "
               f"seed={score['seed_strategy_score']}, "
+              f"behavior={score['behavior_score']}, "
               f"node_f1={score['node_f1']}")
 
     # Save scores
@@ -417,8 +494,11 @@ def main():
     print("TIER 1 SCORING SUMMARY")
     print(f"{'='*60}")
 
-    # Accuracy per dimension (excluding n/a and error)
-    for dim in ["oracle_score", "objective_score", "seed_strategy_score"]:
+    # Accuracy per dimension (excluding n/a and error). Each dimension's
+    # denominator is now only the targets whose gold actually grades it, so the
+    # oracle line counts 10 targets and the behaviour line counts 5.
+    for dim in ["oracle_score", "objective_score", "seed_strategy_score",
+                "behavior_score"]:
         valid = [s[dim] for s in all_scores if s[dim] not in ("n/a", "error")]
         if valid:
             correct = sum(1 for v in valid if v == "correct")
