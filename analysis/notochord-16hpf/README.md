@@ -32,11 +32,12 @@ Pipeline ran **1 revise round**: Round-0 random-seed `log_gap` ISM was rejected 
 - `sequences/final_sequences.fasta` — 23 sequences (20 endogenous @ T≈0.05 + 3 ISM designs), headers carry T/B/log_gap/pareto flags
 - `sequences/ranked_candidates.csv` — ranked table with target/background/gap metrics
 - `run_notochord_16hpf.sbatch` — the exact coordinator launch script (reproducibility)
+- `interpretation_report.json` / `interpretation_report.round_0.json` — comp-biologist structured findings for both revise rounds; the evidence for the HIGH-count 3→0 self-correction. Each carries a `_contamination_warning` key — see caveat 0
 
 **Gitignored, on HPC scratch** (raw logs / heavy / regenerable):
 `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/job_34656296/`
 - `session_.../{reasoning_trace.json, transcript.md, observation_log.jsonl, tool_calls.jsonl, *_reasoning.jsonl, *_reasoning_review.md, reasoning_grading.csv}` — full raw trace + review artifacts
-- `session_.../{master_report.json, qc_report.json, biologist_report.json, ml_prediction_report*.json, interpretation_report*.json, full_profiles.json}` — raw report JSON
+- `session_.../{master_report.json, qc_report.json, biologist_report.json, ml_prediction_report*.json, full_profiles.json}` — raw report JSON. (`interpretation_report*.json` moved to the committed list above.)
 - `session_.../ism_random_seed{A,B,C}_v3.csv` (Round-0 log_gap, rejected) + `ism_r1_seed{X,Y,Z}_*_mingap.csv` (Round-1, accepted) — ISM trajectories
 - `ism_csv/` — child ISM SLURM job dirs (`slurm_%j.out/.err`) + `mcp_diagnostics.log`
 
