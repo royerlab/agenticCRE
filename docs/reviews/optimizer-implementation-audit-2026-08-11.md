@@ -1,0 +1,391 @@
+# Optimizer implementation audit
+
+**Date:** 2026-08-11
+**Author:** ml-scientist agent
+**Scope:** AdaLead, Simulated Annealing, FastSeqProp (STE and Gumbel), Ledidi, against greedy ISM. Oracle wiring reviewed second.
+**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. No GPU run. No file under `src/` was modified.
+
+---
+
+## 1. The short answer
+
+The user asked whether AdaLead at 0.05 and Ledidi at −0.02 are bugs. The two answers differ.
+
+**Ledidi is broken.** Four independent defects, each sufficient on its own to null the result. The published −0.02 is the score of a sequence that a channel-permutation bug garbled at 155 of 200 positions. I verified this against the committed sequence itself, not only against the source.
+
+**AdaLead is not broken.** It is a correct but simplified genetic algorithm that the benchmark starved. It received 240 oracle calls against ISM's 60,000, a 250-fold gap presented as a head-to-head. The budget ladder already in the repository shows AdaLead reaching 0.888 at 60,000 calls and beating ISM at every budget below 20,000.
+
+**SA is mislabelled.** The shipped configuration selects the best of 32 proposals and then applies a Metropolis test to that maximum. Temperature has no measurable effect on the outcome. The number is a measurement of a greedy hill climber.
+
+**FastSeqProp is broadly correct** with one real defect (it puts the oracle in train mode) and one latent defect (it ignores the minimal-promoter scaffold).
+
+---
+
+## 2. Verdict table
+
+| Optimizer | Source paper | Deviations found | Verdict | Key evidence | Blast radius if fixed |
+|---|---|---|---|---|---|
+| **ISM** (greedy) | in-house baseline | none affecting correctness | **CORRECT** | 600 oracle calls per round (3 alternatives × 200 bp), confirmed by ladder arithmetic 1800/3 rounds | none |
+| **AdaLead** | Sinai et al., arXiv:2010.02141 | 3: no greedy rollout, fixed top-k instead of adaptive threshold, fixed mutation count instead of per-position rate | **CORRECT but SIMPLIFIED** | reaches 100% of the analytic optimum at 5,810 calls on the mock landscape; 72.3% at only 250 | headline number 0.041 → 0.888 already measured at 60k. Restating it changes the SI-3 story. |
+| **SA** | Kirkpatrick et al., Science 220:671 (1983) | 1 material: best-of-batch argmax then Metropolis on the maximum, breaking the symmetric-proposal assumption | **SUSPECT (method fidelity)** | sweeping `temp_init` over 10⁻³–10² moves the result by 0.039 at 32 proposals and by 0.740 at 1 proposal | 0.377 stands as a number; the label "simulated annealing" does not |
+| **FastSeqProp-STE** | Linder & Seelig, BMC Bioinformatics 22:510 (2021) | 3: oracle in train mode, scaffold-unaware gradient path, temperature annealed (paper does not anneal) | **SUSPECT** | train-mode forward confirmed by probe; annealing shrinks the gradient below half by step 500 | 0.535 measured through a dropout-active oracle. Direction of change unknown. |
+| **FastSeqProp-Gumbel** | same | above, plus single-sample gradient (`batch_size` documented "unused, reserved") | **SUSPECT** | STE gradient is bit-identical across seeds; Gumbel's is not | 0.060 is a high-variance single-sample estimate |
+| **Ledidi** | Schreiber et al., bioRxiv 2020.05.21.109686 | 6, four of them fatal | **BUGGY** | published sequence is 89.5% identical to `permute(start)`, 22.5% to `start` | **−0.017 is not a Ledidi result.** Remove or rerun. |
+
+---
+
+## 3. Ledidi: the four fatal defects
+
+### L1. The decode table does not match the encode table (`ledidi_tools.py:149`)
+
+gReLU encodes every tensor Ledidi optimises. Its channel order is A, C, G, T:
+
+```
+grelu 1.1.0   BASE_TO_INDEX_HASH: {'A': 0, 'C': 1, 'G': 2, 'T': 3}
+ledidi_tools.py:123   mapping = {'A': 0, 'T': 1, 'C': 2, 'G': 3}
+ledidi_tools.py:149   bases   = ['A', 'T', 'C', 'G']
+```
+
+`ledidi_edit` builds its input with `strings_to_one_hot` (`:391`) and reads the answer back with `_onehot_to_sequence` (`:477`). The composition maps A→A, C→T, G→C, T→G. Only the A positions survive.
+
+Measured on a 200 bp sequence, using the file from `agenticCRE-mhb-optimizer-benchmark` that produced the published number:
+
+```
+original : ATCATTTTCTCGATGAAAGCGTTGACCCCACATATCGTTA
+roundtrip: AGTAGGGGTGTCAGCAAACTCGGCATTTTATAGAGTCGGA
+positions preserved: 51/200  (25.5%)
+_count_edits reports: 149 spurious edits
+```
+
+**Confirmation on the published artifact.** `analysis/mhb-optimizer-benchmark/sequences/final_sequences.fasta` carries a Ledidi entry. Against the seed42 start sequence:
+
+```
+Ledidi output vs START            :  45/200 identical (22.5%)
+Ledidi output vs PERMUTED(start)  : 179/200 identical (89.5%)
+positions where it differs from PERMUTED(start): 21
+```
+
+Ledidi's optimiser made 21 real edits. The other 155 differences are the permutation. The committed FASTA holds a corrupted sequence, and that directory is a public-repo artifact.
+
+### L2. The edit-penalty reference is in the wrong channel order (`ledidi_tools.py:361, :371`)
+
+`FullSequenceWrapper` compares a slice of the gReLU-ordered tensor against `original_element`, which `_sequence_to_onehot` built in A,T,C,G order. Measured penalty at zero real edits: **149.0, where 0.0 is correct.** The gradient of that term pushes the sequence toward the wrong encoding.
+
+### L3. The position lock locks nothing (`ledidi_tools.py:396-399`)
+
+The code sets `initial_weights = -1000` at all four bases of every position outside the element and the comment calls them "effectively locked". Ledidi samples `softmax((log(X + eps) + W) / tau)` over the base axis. Softmax is invariant to a constant added to every base at a position.
+
+```
+max |p(W=0) − p(W=−1000)| = 2.384e-07
+```
+
+So all 524,288 positions stay editable. They carry no edit penalty, because that term is element-only by design. Line `:476` then extracts the element and discards the rest. Whatever the optimiser gained outside the element is thrown away.
+
+A lock that works must single out the non-original bases. The probe demonstrates that form and confirms it pins every position above 0.999.
+
+### L4. The mask channel differs between optimisation and scoring (`ledidi_tools.py:316`)
+
+The wrapper masks the element only. `predict_activity` masks element plus cargo, via `assemble_scaffolded_window`. With the 717 bp EBFP cargo the model sees 717 mismatched positions in the mask channel during optimisation.
+
+### Two further Ledidi defects, not implicated in the published number
+
+**L5. The oracle is left in train mode and never restored** (`:329`). `FullSequenceWrapper.__init__` calls `self._model.train()`. Nothing calls `eval()` afterwards. Dropout stays active and BatchNorm keeps updating its running buffers for the rest of the process. `start_score` is measured before that call (`:284`) and `final_score` after it (`:507`), so the reported `improvement` compares two different functions. The benchmark harness escaped this by scoring through a second, separate `ZebrafishDecimaTools` instance, which also means two Decima models occupied one GPU.
+
+**L6. The reported score ignores `objective_mode`** (`:284`, `:507`). Both are hardcoded `target − background` even when `log_gap` drives the optimisation. `run_optimizer.py:190` recomputes the score itself, so this did not corrupt the benchmark. It is a trap for the next caller.
+
+### A current-main regression, worse than the benchmark version
+
+`decima_tools.py:125-127` overwrites the caller's `tss_location` unconditionally with the registry default:
+
+```python
+if insertion_site is None:
+    insertion_site = _get_registry().get_default_insertion_site_name()
+tss_location = get_insertion_site(insertion_site).tss_location
+```
+
+The default is pIGLET14a, chr14:32826253. `ledidi_edit` calls `get_tools_instance()` with no arguments. **Any Ledidi run on main today optimises at chr14 and is scored at chr4.** The `agenticCRE-mhb-optimizer-benchmark` worktree still has the `if insertion_site is not None` guard, so this did not affect the −0.02. It breaks Ledidi on main independently, and it silently discards `tss_location` for every other caller. The docstring says the parameter is "Ignored if insertion_site is provided". It is ignored always.
+
+---
+
+## 4. AdaLead: correct, simplified, and starved
+
+### Deviations from Algorithm 1 of Sinai et al.
+
+| Paper | Implementation | Label |
+|---|---|---|
+| Greedy rollout: mutate a child, score with the model, keep extending while the score improves | one mutant per parent per generation, no inner loop | **material simplification** — this is the "Ada" in AdaLead |
+| Parent set `{s : f(s) ≥ (1−κ)·max f}`, adaptive in size | fixed `top_k=10` | intentional simplification, removes the adaptivity |
+| Per-position mutation rate μ | fixed count of exactly 3 distinct positions | harmless |
+| Recombination among the top set to form parents | crossover applied after mutation, probability 0.1 | harmless |
+
+The missing rollout is measurable. A rollout has data-dependent length, so oracle calls per generation must vary. This implementation spends exactly `n_population` every generation:
+
+```
+test_adalead_oracle_budget_is_population_times_generations   measured 48 == 8 + 8*5
+test_adalead_has_no_greedy_rollout                          set(per_generation) == {n_pop}
+```
+
+### The implementation works
+
+On the mock landscape, where the optimum is known:
+
+```
+pop=  8 gen=  30  calls=   250  log_gap=1.3705   72.3% of optimum
+pop= 20 gen=  30  calls=   622  log_gap=1.4469   78.6% of optimum
+pop= 48 gen= 120  calls=  5810  log_gap=1.7047  100.0% of optimum
+pop= 48 gen= 400  calls= 19250  log_gap=1.7047  100.0% of optimum
+```
+
+Recombination fires and mixes both parents. Elitist selection keeps the best. Breaking either one makes the probe go red (section 7).
+
+### The 0.041 is a budget artifact
+
+`analysis/mhb-optimizer-benchmark/sequences/budget_scores.csv` already contains the honest experiment:
+
+| oracle calls | ISM | SA | AdaLead |
+|---|---|---|---|
+| ~2,000 | 0.020 | 0.144 | **0.328** |
+| ~8,000 | 0.222 | 0.377 | **0.446** |
+| ~20,000 | 0.720 | **0.794** | 0.776 |
+| 60,000 | **0.989** | 0.957 | 0.888 |
+
+AdaLead beats ISM by 16-fold at 2,000 calls and keeps the lead through 8,000. SA and AdaLead both beat ISM at 20,000. ISM wins only at the top of the ladder. The headline table ran AdaLead at 240 calls, which is 0.4% of ISM's budget.
+
+---
+
+## 5. SA: the temperature does nothing
+
+`optimize_sequence_sa` generates 32 proposals, takes `np.argmax` (`:1324`), and applies the Metropolis test to that maximum (`:1330-1335`). Metropolis-Hastings requires a symmetric proposal. The maximum of 32 draws is an order statistic biased upward, so the walk is rarely offered a worse state and the acceptance test rarely runs.
+
+Measured, 400 iterations on the mock landscape:
+
+| proposals/step | steps offered a worse state | uphill accepts | accept rate | best |
+|---|---|---|---|---|
+| 1 | 46.5% | 77 | 0.728 | 1.0986 |
+| 4 | 33.5% | 89 | 0.887 | 1.4948 |
+| 32 (shipped) | 15.0% | 44 | 0.960 | 1.6661 |
+| 128 | 5.8% | 16 | 0.983 | 1.7047 |
+
+The decisive result is the temperature sweep. `temp_init` spans five orders of magnitude:
+
+```
+proposals=32 (shipped):  1.6856 / 1.7047 / 1.6661 / 1.6661   spread 0.039
+proposals=1  (true SA):  1.6053 / 1.5841 / 1.0986 / 0.8650   spread 0.740
+```
+
+At the shipped default the defining parameter of simulated annealing changes the answer by 0.039 across a 100,000-fold range. The Metropolis machinery itself is wired correctly: at one proposal per step the optimizer accepts worse moves, and acceptance falls as the schedule cools (early 0.527 at mean T 0.090, late 0.315 at mean T 0.045, holding the step size fixed).
+
+So 0.377 is a real number for a greedy best-of-32 hill climber. Any claim that annealing explores better than greedy ISM is unsupported by this run.
+
+One thing SA gets right that is easy to get wrong: the walk can end below its best, so the code appends the best-ever state as a final row (`:1381-1392`) and downstream readers get the right sequence.
+
+---
+
+## 6. FastSeqProp: two real problems, one guess of mine that was wrong
+
+### The straight-through estimator is correct
+
+The gradient reaches the logits through the argmax, asserted against the real loop rather than a copy. The hard decode at `:2234` uses `['A','C','G','T']`, which matches gReLU. This is the check Ledidi fails.
+
+### F1. The oracle runs in train mode (`:2141`) — real defect
+
+```python
+self.model.train()
+for param in self.model.parameters():
+    param.requires_grad = False
+```
+
+The comment says "We need train mode so batch norm / dropout behave consistently". The reasoning is inverted. Train mode activates dropout and makes BatchNorm use batch statistics while mutating `running_mean` and `running_var`, which are buffers that `requires_grad = False` does not protect. The gradient is therefore taken through a different function than the one used for scoring, and the hard evaluation at `:2238` runs inside the loop while those buffers drift. `eval()` is restored at `:2318`, but the drifted statistics persist.
+
+I did not measure the size of this effect. Doing so needs a real Decima forward pass on a GPU. I do not know whether it helps or hurts the 0.535.
+
+### F2. The gradient path ignores the minimal-promoter scaffold (`:148-149`) — latent
+
+The class docstring already records this: `_build_gradient_input` is scaffold-unaware and uses legacy placement. `assemble_scaffolded_window` ends element+promoter at `tss_offset`; `_build_gradient_input` starts the element at `tss_offset` and drops the promoter. With `minimal_promoter_seq = ''` the two paths are bit-identical, which the probes confirm both ways. With the PR #218 default scaffold they are not, so FastSeqProp would optimise a different construct than its own hard evaluation scores. The seed42 benchmark used the legacy empty scaffold, so this did not affect 0.535. It will affect any run on the new reporter default.
+
+### F3. Temperature annealing works against the paper's own remedy
+
+The schedule multiplies temperature by 0.995 for 500 steps, ending at 0.082. As temperature falls the softmax saturates and the straight-through gradient shrinks. Measured: the cold-temperature gradient norm is below half the hot-temperature norm. FastSeqProp's answer to saturation is logit normalisation, not annealing. Deviation from the paper, and it costs signal in late steps.
+
+### F4. Gumbel draws one sample per step
+
+`batch_size` is documented as "currently unused, reserved". The paper averages several samples per step to control variance. STE is bit-identical across seeds at fixed logits; Gumbel is not. Combined with F1 and F3 this is enough to explain 0.060 without any coding error, but I cannot separate the contributions without a GPU run.
+
+### A hypothesis of mine that was wrong
+
+I expected the entropy regulariser (`entropy_weight=0.01`, `:2218-2220`) to compete with the objective, because summed over 200 positions its raw magnitude is comparable. It does not. Logit normalisation forces per-position mean 0 and unit standard deviation, and its Jacobian annihilates nearly the whole entropy gradient:
+
+```
+logit_normalization=True   |g_obj| 1.12e-02  |g_ent| 3.02e-09  ratio 2.7e-07
+logit_normalization=False  |g_obj| 5.68e-03  |g_ent| 7.77e-03  ratio 1.37
+```
+
+The term is dead code at the shipped setting, and a live trap if anyone disables normalisation. I record the correction here because I raised the concern before measuring it.
+
+---
+
+## 7. Red-then-green evidence
+
+A check that cannot fail is not evidence. For every probe I mutated the implementation to break the property under test and confirmed the probe goes red. `src/` was never modified on disk: the harness patches the module source text, execs it as a fresh module, and rebinds it inside the probe module. Harness at `/tmp/claude-5223/.../scratchpad/mutate_verify.py`.
+
+```
+probe                                                           baseline  mutated  mutation
+test_adalead_oracle_budget_is_population_times_generations         GREEN      RED  one extra oracle call per generation
+test_adalead_has_no_greedy_rollout                                 GREEN      RED  offspring batch size varies per generation
+test_adalead_recombination_produces_children_unlike_both_parents   GREEN      RED  crossover splices the parent with itself
+test_adalead_climbs_the_planted_landscape_given_a_matched_budget   GREEN      RED  elitist selection keeps the WORST
+test_sa_accepts_uphill_moves_when_it_proposes_one_at_a_time        GREEN      RED  Metropolis never accepts a worse state
+test_sa_uphill_acceptance_rate_falls_as_temperature_drops          GREEN      RED  temperature never cools
+test_sa_best_of_batch_biases_the_proposal_distribution             GREEN      RED  proposal drawn uniformly
+test_sa_temperature_is_inert_in_the_shipped_batched_configuration  GREEN      RED  proposal drawn uniformly
+test_sa_reports_the_best_ever_sequence_not_the_walk_endpoint       GREEN      RED  final row reports the walk endpoint
+test_fastseqprop_ste_passes_gradient_through_the_argmax            GREEN      RED  straight-through term dropped
+test_fsp_mirror_reproduces_the_real_loop_gradient                  GREEN      RED  src loses the STE term, mirror keeps it
+test_fastseqprop_puts_the_oracle_in_train_mode                     GREEN      RED  oracle left in eval mode
+test_fastseqprop_entropy_regulariser_is_inert_under_normalisation   GREEN      RED  mirror drops logit normalisation
+test_gumbel_single_sample_gradient_is_high_variance                GREEN      RED  Gumbel branch made deterministic
+ALL PROBES MUTATION-SENSITIVE
+
+test_ledidi_roundtrip_corrupts_three_quarters_of_the_sequence      GREEN      RED  decode table corrected
+test_ledidi_edit_penalty_is_nonzero_at_zero_edits                  GREEN      RED  encode table corrected
+test_ledidi_decode_table_disagrees_with_grelu                      GREEN      RED  encode table corrected
+test_neg_specificity_signs_are_correct                             GREEN      RED  log_gap loss sign flipped
+ALL MUTATION-TARGETED LEDIDI PROBES SENSITIVE
+```
+
+### Three probes of mine failed the discipline and I fixed them
+
+**`test_sa_uphill_acceptance_rate_falls_as_temperature_drops` stayed green when I pinned temperature constant.** The original compared early against late acceptance over all worse-offered steps. `delta` itself drifts as the walk climbs, so the trend was not evidence about temperature; it passed by luck. Fixed by conditioning on a narrow delta band, which holds the offered penalty equivalent and isolates T.
+
+**`test_ledidi_decode_table_disagrees_with_grelu` compared two literals.** It restated `["A","T","C","G"]` in the test instead of reading it from the module, so no mutation could reach it. Fixed by recovering the order from `_sequence_to_onehot` behaviour.
+
+**`test_ledidi_reports_simple_score_regardless_of_objective_mode` called `inspect.getsource`.** That re-reads the file from disk, so patching the loaded module could not falsify it — the same cwd-shadowed-harness failure this project has hit before. Fixed by extracting the predicate to take source text as an argument, plus a guard test that exercises it against known-good and known-bad text.
+
+### Suite status
+
+```
+$ TEST_MODE=fast python -m pytest tests/unit/test_optimizer_mock_probes.py \
+      tests/unit/test_ledidi_encoding_probes.py -q
+.............................                                            [100%]
+29 passed in 14.90s
+
+$ TEST_MODE=fast python -m pytest tests/unit/test_fastseqprop.py \
+      tests/unit/test_ledidi_log_gap.py tests/unit/test_optimizer_benchmark_harmonize.py \
+      tests/unit/test_optimizer_dive_hparams.py tests/unit/test_si3_panel.py -q
+56 passed, 4 warnings in 22.00s
+```
+
+New files: `tests/unit/test_optimizer_mock_probes.py`, `tests/unit/test_ledidi_encoding_probes.py`.
+
+The mock oracle plants a hidden 48 bp sequence and returns the fraction of matching positions, so the optimum is one known sequence and the landscape is additive and separable. Two sanity probes confirm the plant is the optimum and that single-base steps toward it never lower the score. Failure to climb it is a property of the optimizer.
+
+---
+
+## 8. Which reported numbers I believe
+
+**I believe these.**
+
+- ISM 0.9894 at 60,000 oracle calls. The score is real and the sequence in the FASTA is the one that scored it.
+- The budget ladder in `budget_scores.csv`. It is the honest experiment and it is internally consistent.
+- SA 0.3771 as the output of a greedy best-of-32 hill climber at 8,000 calls.
+- FSP-STE 0.5352 and Gumbel 0.0600 as numbers, with the caveat that both were produced through an oracle running in train mode with dropout active. I cannot bound that effect without a GPU run.
+
+**I do not believe these.**
+
+- **Ledidi −0.0174.** It is the score of a garbled sequence. There is no Ledidi result.
+- **AdaLead 0.0414 as a statement about AdaLead.** It is a statement about a 240-call budget.
+- **"ISM is ~55× slower than the runner-up"** (`analysis/mhb-optimizer-benchmark/README.md:21`). `harmonize.py:45-56` takes the score at the argmax row but the wall time over the whole run:
+
+```
+ISM wall_s reported by harmonize (whole 100 rounds) :  18273.2s
+ISM time at the row its score was taken from       :  10048.6s
+FSP-STE wall_s                                     :    329.9s
+18273/330 = 55.4x   <- the published figure
+10049/330 = 30.5x   <- same operating point
+scores compared: ISM 0.9894 vs FSP-STE 0.5352
+```
+
+  ISM found its best at round 55 of 100 and then spent 8,224 s not improving. The ratio divides a round-55 score by a round-100 time, and the two methods are at different scores anyway. Every method has this overshoot: ISM 1.82×, FSP-STE 1.91×, Gumbel 1.72×, SA 1.39×, AdaLead 1.03×.
+
+- **Any claim that ISM is the slowest method.** At a matched 60,000-call budget, ISM reaches its best fastest: 10,049 s against SA 13,735 s and AdaLead 14,802 s.
+
+---
+
+## 9. Does PR #235's figure survive?
+
+**Mostly yes, and better than the number it replaced.** The SI-3 panel is careful where the README is not. `make_si3_panel.py:179` titles panel (a) "at each method's own default budget (not iso-compute — see panel b)", and panel (b) is titled "crossover — sa/adalead beat ism below ~20k calls". `README.md:67` already carries the warning with the correct ladder figures. Whoever built #235 caught the budget confound.
+
+**Two things in it are now wrong.**
+
+1. **The Ledidi bar and point must go.** `make_si3_panel.py:94` states as a result that "Ledidi never beat its own start sequence". That is a property of the decode bug, not of Ledidi. Replace the bar with an explicit "integration defective, no result" annotation, or fix and rerun.
+2. **`README.md:21`'s "~55× slower"** needs restating at one operating point, and `README.md:23-25` attributes AdaLead's showing to the method rather than to its budget, which contradicts `README.md:67` four lines of the same file later.
+
+The figure's structure survives. Its six-method framing does not, because one of the six produced no measurement.
+
+---
+
+## 10. Ranked fix list
+
+### Must fix before the preprint, because a published claim is wrong
+
+| # | Fix | File | Cost | Why it blocks |
+|---|---|---|---|---|
+| 1 | Remove the Ledidi arm from SI-3 and from `final_scores.csv`, `final_sequences.fasta`, and the README table. Label it "integration defective". | `analysis/mhb-optimizer-benchmark/*`, PR #235 | 1 h | The preprint would otherwise report a decode bug as a method result, and ship a corrupted sequence in a public artifact. |
+| 2 | Restate the AdaLead headline at matched budget, or drop the default-budget table in favour of the ladder. | `README.md:19-25` | 1 h | 0.041 vs 0.888 for the same method. The current text says the method is weak; the repo's own data says the budget was. |
+| 3 | Recompute the speed claim at one operating point and say which. | `harmonize.py:45-56`, `README.md:21` | 2 h | "55× slower" mixes a round-55 score with a round-100 time. |
+| 4 | Stop calling the SA arm simulated annealing, or rerun it with `proposals_per_step=1`. | `README.md`, SI-3 caption | 1 h relabel / 1 GPU run | Temperature moves the shipped result by 0.039 across a 100,000-fold sweep. |
+
+### Correctness fixes needed before anyone runs these paths again
+
+| # | Fix | File:line | Cost |
+|---|---|---|---|
+| 5 | Correct both Ledidi base tables to A,C,G,T. Then invert the four regression probes in `test_ledidi_encoding_probes.py`. | `ledidi_tools.py:123, :149` | 30 min |
+| 6 | Restore the `if insertion_site is not None` guard so `tss_location` is honoured. | `decima_tools.py:125-127` | 15 min |
+| 7 | Replace the inert `initial_weights` lock with a per-base lock, or use Ledidi's own `input_mask`. | `ledidi_tools.py:396-399` | 1 h |
+| 8 | Build the Ledidi wrapper mask over element plus cargo. | `ledidi_tools.py:316` | 15 min |
+| 9 | Keep the oracle in `eval()` for both gradient optimizers; restore state in a `finally`. | `zebrafish_decima_tools.py:2141`, `ledidi_tools.py:329` | 1 h |
+| 10 | Make `_build_gradient_input` scaffold-aware, or raise when `minimal_promoter_seq` is non-empty. | `zebrafish_decima_tools.py:1919`, note at `:148` | 2 h |
+| 11 | Report Ledidi's start and final score under the active `objective_mode`. | `ledidi_tools.py:284, :507` | 20 min |
+| 12 | Assert the task-index invariant where `filter_celltypes` returns. | `zebrafish_decima_tools.py:425-432` | 20 min |
+
+### Would improve results, not correctness issues
+
+| # | Change | Cost |
+|---|---|---|
+| 13 | Add AdaLead's greedy rollout and the adaptive `(1−κ)·max` parent threshold. Expect AdaLead to improve at fixed budget. | 1 day + GPU |
+| 14 | Average several Gumbel samples per step by wiring the `batch_size` argument. | 4 h + GPU |
+| 15 | Stop annealing the FastSeqProp temperature; rely on logit normalisation as the paper does. | 2 h + GPU |
+| 16 | Delete `entropy_weight`, or document that it is inert under normalisation. | 15 min |
+| 17 | Guard `log_gap` against `background_mean + eps <= 0`, which yields NaN and then wins `np.argmax`. Latent: no negative background appears in any committed trajectory (min B across all five methods is +0.024). | 30 min |
+
+---
+
+## 11. Oracles (Part A)
+
+Reviewed second, and they are in better shape than the optimizers.
+
+**Sound.** `grelu_tools.py` loads through `grelu.resources.load_model`, calls `eval()` (`:148`), validates sequence length against the registry's `seq_len` with an actionable error (`:244-248`), chunks prediction (`:508`), and uses gReLU's own encoders throughout, so no base-order risk. ISM there runs `grelu.design.evolve`, the library's implementation, not a hand-rolled copy. `mammalian_decima.py` calls `eval()` on load (`:212`) and restricts itself to human with an explicit error naming Borzoi as the mouse path (`:148-153`), which matches the repository's own record that Decima is human-only.
+
+**The one systemic hazard.** `filter_celltypes` returns pandas index **labels** (`:425-432`) that `_compute_objective` consumes as numpy **positions** (`:1165-1166`). They agree only because `task_df` is built by `pd.DataFrame(data_params['tasks'])` and keeps a default RangeIndex aligned to model output order. Nothing checks that. If it ever breaks, the optimizer maximises the wrong cell types. The probe demonstrates the failure by shifting labels while leaving row order untouched. Fix 12 above.
+
+**Not implicated but worth noting.** `coda_tools.py` uses A,T,G,C at `:62` and `:410` but A,C,G,T at `:473`. The first two feed random mutation choice and are order-insensitive. CODA is deprecated and quarantined, so this is a cleanup item.
+
+**Cross-checkpoint comparison.** I found no code that averages or pools predictions across the DanioCell and Zebrahub checkpoints, which is the failure I looked for. The repository already records that the two agree only on the top three endogenous candidates and that log-gap signs flip on the rest. That constraint is documentation, not enforcement: nothing stops a caller from comparing numbers across checkpoints.
+
+**CREsted** is gated behind `AGENTICCRE_ENABLE_CRESTED` and isolated in its own worktree. I did not audit it, on the grounds that nothing on main can reach it.
+
+---
+
+## 12. What I did not check
+
+- **The size of the train-mode effect on FSP-STE 0.535 and Gumbel 0.060.** This needs one real Decima forward pass in each mode on the same input. It is the single most valuable GPU run I can name, and it is cheap. I have not requested it.
+- **Whether fixing Ledidi makes it competitive.** Unknown and unknowable from CPU.
+- **The Borzoi 524 kb flank synthesis path**, already recorded as not automatic.
+- **Whether AdaLead with a rollout beats ISM at 60,000 calls.** Fix 13 would answer it.
+
+Two GPU runs would settle the open questions. Neither is requested here, per the standing constraint that the user clears every GPU run personally.
+
+| Run | Cost | What it decides |
+|---|---|---|
+| One Decima forward pass on one input, train mode vs eval mode | minutes, 1 GPU | whether FSP-STE 0.535 and Gumbel 0.060 need rerunning at all |
+| Ledidi with fixes 5-8, seed42/MHB/log_gap, 1,000 iterations | ~7 min by the original timing | whether Ledidi has a real result worth a figure |
