@@ -63,6 +63,12 @@ EBFP_CARGO_SEQ = (
 # Lazy import to avoid loading heavy dependencies at module import
 _tools_instance: Optional[Any] = None
 
+# Legacy chr4 MHB locus. Kept only as the sentinel default for the deprecated
+# get_tools_instance(tss_location=...) parameter: any value other than this one
+# means the caller passed a locus explicitly, and gets a DeprecationWarning
+# because the registry decides the locus (0826546 / PR #218).
+_DEFAULT_TSS_LOCATION: Tuple[str, int] = ("4", 29480218)
+
 
 def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
     """
@@ -94,7 +100,7 @@ def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
 def get_tools_instance(
     checkpoint_dir: Optional[str] = None,
     genome: str = "GRCz11",
-    tss_location: Tuple[str, int] = ("4", 29480218),
+    tss_location: Tuple[str, int] = _DEFAULT_TSS_LOCATION,
     device: str = "cuda",
     insertion_site: Optional[str] = None,
     **kwargs
@@ -106,11 +112,24 @@ def get_tools_instance(
         checkpoint_dir: Path to Decima checkpoint directory.
                        Defaults to DECIMA_CHECKPOINT_DIR env var.
         genome: Genome assembly (default: GRCz11)
-        tss_location: TSS location tuple (chrom, position). Ignored if
-                      insertion_site is provided.
+        tss_location: DEPRECATED AND IGNORED. The locus always comes from the
+                      construct registry: ``insertion_site`` when given, else the
+                      registry default (pIGLET14a, chr14:32826253). Passing a
+                      value here has no effect and emits a DeprecationWarning.
+                      Use ``insertion_site`` instead, or add a named site to
+                      configs/constructs.yaml.
         device: Device to use ('cuda' or 'cpu')
         insertion_site: Optional preset insertion site name from construct
-                       registry (e.g., 'pIGLET14a'). Overrides tss_location.
+                       registry (e.g., 'pIGLET14a'). Selects the locus.
+
+    Note:
+        The registry became the sole source of the locus in 0826546 (PR #218),
+        which made the realistic reporter scaffold the default. The docstring
+        continued to claim ``tss_location`` was honoured unless
+        ``insertion_site`` was given. It is ignored either way. The old guard is
+        deliberately NOT restored: reinstating it would silently move every
+        caller's scaffold back to chr4, roughly a 10x shift in absolute target
+        activity, and would invalidate committed figures.
 
     Returns:
         ZebrafishDecimaTools instance
@@ -120,8 +139,22 @@ def get_tools_instance(
     # Resolve insertion site. When unspecified, use the registry default
     # (pIGLET14a) instead of the hardcoded chr4 fallback, keeping the two
     # defaults in sync with configs/constructs.yaml.
+    #
+    # This overwrites any caller-supplied tss_location unconditionally, which is
+    # deliberate (0826546 / PR #218) but was undocumented: the docstring claimed
+    # tss_location applied unless insertion_site was given. Warn rather than
+    # silently discard, so a caller passing a locus finds out.
     from agenticcre.construct import get_insertion_site
     from agenticcre.construct.registry import _get_registry
+    if tss_location != _DEFAULT_TSS_LOCATION:
+        import warnings
+        warnings.warn(
+            f"tss_location={tss_location!r} is ignored; the locus comes from the "
+            f"construct registry. Pass insertion_site=<name> instead, or add a "
+            f"named site to configs/constructs.yaml.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
     if insertion_site is None:
         insertion_site = _get_registry().get_default_insertion_site_name()
     tss_location = get_insertion_site(insertion_site).tss_location
@@ -279,6 +312,23 @@ def decima_predict(
         )
         target_idx = target_tasks.index.values
         background_idx = background_tasks.index.values
+        # Fail loud on an unresolvable pair. filter_celltypes matches by exact
+        # equality against a sparse panel (the Zebrahub checkpoint fills 19.7% of
+        # 154 labels x 10 timepoints), so an absent combination is ordinary.
+        # np.mean of an empty selection returns NaN with only a RuntimeWarning,
+        # and a NaN then wins any downstream argmax, so silence here produces a
+        # normal-looking result dict that poisons whatever ranks it.
+        if len(target_idx) == 0:
+            raise ValueError(
+                f"No tasks found for target_celltype={target_celltype!r} at "
+                f"timepoint={timepoint!r}. Call decima_filter_tasks or "
+                f"list_celltypes to see the pairs this checkpoint exposes."
+            )
+        if len(background_idx) == 0:
+            raise ValueError(
+                f"No background tasks at timepoint={timepoint!r}: cannot form a "
+                f"specificity comparison for {target_celltype!r}."
+            )
         target_mean = float(np.mean(predictions[target_idx]))
         background_mean = float(np.mean(predictions[background_idx]))
         result["target_celltype"] = target_celltype

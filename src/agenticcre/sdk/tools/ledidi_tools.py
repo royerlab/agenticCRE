@@ -44,8 +44,15 @@ import json
 import os
 import sys
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING, Union
 import numpy as np
+
+if TYPE_CHECKING:
+    # `torch` is imported lazily inside each function so the module stays
+    # importable without a torch install. The forward-ref annotations
+    # `'torch.Tensor'` on the helpers below still need the name to resolve for
+    # flake8 (F821) and type checkers. Same pattern as coda_tools (PR #174).
+    import torch
 
 from agenticcre.data import paths
 
