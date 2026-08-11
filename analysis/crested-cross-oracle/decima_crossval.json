@@ -1,0 +1,111 @@
+{
+  "model": "DanioDecima (Zebrahub)",
+  "construct": {
+    "cargo": "EBFP (BFP)",
+    "insertion_site": "default MHB locus (chr4:29480218)"
+  },
+  "target_celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "celltype_col": "zebrafish_anatomy_ontology_class_fine",
+  "timepoint_col": "timepoint",
+  "results": {
+    "crested_DeepZebraFish_hpf14_Midbrain_target_rank2_acc74.9074": {
+      "objective": "target",
+      "element_len_used": 2114,
+      "mhb_mean_expr": 0.05636458098888397,
+      "background_mean_expr": 0.053535107523202896,
+      "gap_mhb_minus_bg": 0.002829473465681076,
+      "mhb_rank_among_16hpf": 13,
+      "n_16hpf_celltypes": 25,
+      "mhb_global_rank_of_304": 129,
+      "top5_16hpf_by_expr": [
+        {
+          "celltype": "floor plate",
+          "expr": 0.08120190352201462
+        },
+        {
+          "celltype": "telencephalon",
+          "expr": 0.07318966835737228
+        },
+        {
+          "celltype": "otic placode",
+          "expr": 0.06682293117046356
+        },
+        {
+          "celltype": "trigeminal placode",
+          "expr": 0.06294431537389755
+        },
+        {
+          "celltype": "pronephros",
+          "expr": 0.06219741702079773
+        }
+      ]
+    },
+    "crested_DeepZebraFish_hpf14_Midbrain_simple_gap_rank1_acc72.8181": {
+      "objective": "simple_gap",
+      "element_len_used": 2114,
+      "mhb_mean_expr": 0.03019031323492527,
+      "background_mean_expr": 0.03631708398461342,
+      "gap_mhb_minus_bg": -0.0061267707496881485,
+      "mhb_rank_among_16hpf": 21,
+      "n_16hpf_celltypes": 25,
+      "mhb_global_rank_of_304": 208,
+      "top5_16hpf_by_expr": [
+        {
+          "celltype": "hematopoietic system",
+          "expr": 0.05289262905716896
+        },
+        {
+          "celltype": "trigeminal placode",
+          "expr": 0.0489480197429657
+        },
+        {
+          "celltype": "pronephros",
+          "expr": 0.048826705664396286
+        },
+        {
+          "celltype": "floor plate",
+          "expr": 0.043258726596832275
+        },
+        {
+          "celltype": "lateral mesoderm",
+          "expr": 0.04284990206360817
+        }
+      ]
+    },
+    "crested_DeepZebraFish_hpf14_Midbrain_log_gap_rank1_acc3.481": {
+      "objective": "log_gap",
+      "element_len_used": 2114,
+      "mhb_mean_expr": 0.0552506223320961,
+      "background_mean_expr": 0.06177213788032532,
+      "gap_mhb_minus_bg": -0.0065215155482292175,
+      "mhb_rank_among_16hpf": 19,
+      "n_16hpf_celltypes": 25,
+      "mhb_global_rank_of_304": 232,
+      "top5_16hpf_by_expr": [
+        {
+          "celltype": "hematopoietic system",
+          "expr": 0.08658678829669952
+        },
+        {
+          "celltype": "floor plate",
+          "expr": 0.07681724429130554
+        },
+        {
+          "celltype": "pronephros",
+          "expr": 0.07557309418916702
+        },
+        {
+          "celltype": "otic placode",
+          "expr": 0.07013200223445892
+        },
+        {
+          "celltype": "lateral mesoderm",
+          "expr": 0.07012098282575607
+        }
+      ]
+    }
+  },
+  "source_fasta": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-crested/results/crested_mhb_objectives/best_by_objective_hpf14_Midbrain.fasta",
+  "timestamp": "2026-06-12T13:31:57.720742"
+}
