@@ -43,20 +43,20 @@ def test_reference_resolves_to_none_when_manifest_cannot_find_it(monkeypatch) ->
     monkeypatch.setitem(
         promoter_tools.DEFAULT_GENOME_PATHS,
         "mouse",
-        {"fasta": None, "gtf": None, "assembly": "mm10"},
+        {"fasta": None, "gtf": None, "assembly": "GRCm39"},
     )
 
     paths = _get_genome_paths("mouse")
     assert paths["fasta"] is None
     assert paths["gtf"] is None
-    assert paths["assembly"] == "mm10"
+    assert paths["assembly"] == "GRCm39"
 
 
 @pytest.mark.parametrize(
     "species, assembly, artifact",
     [
         ("human", "GRCh38", "human_grch38_fasta"),
-        ("mouse", "mm10", "mouse_mm10_fasta"),
+        ("mouse", "GRCm39", "mouse_grcm39_fasta"),
     ],
 )
 def test_mammalian_references_resolve_from_the_manifest(species, assembly, artifact) -> None:
@@ -84,11 +84,13 @@ def test_mammalian_references_resolve_from_the_manifest(species, assembly, artif
     )
     assert Path(paths["fasta"]).exists()
     assert paths["assembly"] == assembly
-    # Mouse is mm10 throughout, matching Borzoi's training build and the default
-    # Rosa26 insertion site. A GRCm39 file surfacing here would put promoter
-    # coordinates on a different build from the flanks they get spliced into.
+    # Mouse ANNOTATION space is GRCm39, matching NCBI (the source of every
+    # known-CRE coordinate the agent receives). Design/flank space is separately
+    # mm10 via borzoi_context.py, which is fine because the element is an insert
+    # -- but an mm10 file surfacing HERE would mean reading NCBI's GRCm39
+    # intervals out of an mm10 FASTA, which returns ~25%-identical DNA.
     if species == "mouse":
-        assert "grcm39" not in paths["fasta"].lower()
+        assert "mm10" not in paths["fasta"].lower()
 
 
 def test_reference_env_overrides(monkeypatch, tmp_path: Path) -> None:
@@ -144,4 +146,70 @@ def test_mouse_fasta_and_gtf_come_from_the_same_build() -> None:
         assert other not in str(paths[key]).lower(), (
             f"{key} resolves to a {other} file while the declared assembly is "
             f"{paths['assembly']}; TSS coordinates would be off by tens of kb"
+        )
+
+
+def test_extraction_refuses_a_cross_build_coordinate() -> None:
+    """Reading one build's coordinates out of another's FASTA must RAISE.
+
+    It does not error naturally -- it returns the wrong DNA. Measured on mouse
+    chr1:135,682,711-135,684,242, mm10 vs GRCm39 at the same coordinates is
+    24.7% identical (chance for a 4-letter alphabet); the intended element sits
+    72,262 bp away at 100% identity. A live agent run extracted exactly this
+    region from the wrong build, scored Borzoi on it, and reported the result as
+    "Real mm10 sequence" with nothing indicating a problem.
+    """
+    from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
+
+    paths = _get_genome_paths("mouse")
+    if not paths.get("fasta"):
+        pytest.skip("mouse reference not available on this filesystem")
+
+    regions = [{"chrom": "chr1", "start": 135682711, "end": 135684242}]
+    other = "mm10" if paths["assembly"].lower() != "mm10" else "GRCm39"
+    with pytest.raises(ValueError, match="[Aa]ssembly mismatch"):
+        extract_genomic_sequences(regions, species="mouse", assembly=other)
+
+    ok = extract_genomic_sequences(regions, species="mouse", assembly=paths["assembly"])
+    assert ok["n_found"] == 1
+    assert ok["assembly"] == paths["assembly"]
+
+
+def test_extraction_always_states_the_assembly_it_used() -> None:
+    """Output must name the build; a caller should never have to deduce it."""
+    from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
+
+    paths = _get_genome_paths("mouse")
+    if not paths.get("fasta"):
+        pytest.skip("mouse reference not available on this filesystem")
+
+    res = extract_genomic_sequences(
+        [{"chrom": "chr1", "start": 135682711, "end": 135684242}], species="mouse"
+    )
+    assert res["assembly"] == paths["assembly"]
+    # Omitting assembly= is allowed but must say so, not pass silently.
+    assert res.get("assembly_warning")
+
+
+def test_annotation_space_matches_the_ncbi_build() -> None:
+    """Promoter/TSS extraction must sit on the same build NCBI hands us.
+
+    mammalian_known_cres returns NCBI coordinates and cannot do otherwise --
+    NCBI's mouse annotation IS GRCm39 (NC_000067.7). If promoter extraction
+    drifts to another build, every known-CRE interval the agent looks up becomes
+    unreadable by the tool it would naturally feed them to.
+    """
+    from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
+
+    for species in ("human", "mouse"):
+        paths = _get_genome_paths(species)
+        if not paths.get("fasta"):
+            continue
+        ncbi = ASSEMBLY_BY_SPECIES[species]
+        local = paths["assembly"]
+        # hg38 and GRCh38 are the same build under two names.
+        equivalent = {("hg38", "GRCh38"), ("GRCh38", "hg38")}
+        assert local == ncbi or (local, ncbi) in equivalent, (
+            f"{species} annotation space is {local} but NCBI returns {ncbi}; "
+            "known-CRE coordinates would be on a different build from the FASTA"
         )

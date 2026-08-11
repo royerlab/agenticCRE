@@ -396,10 +396,33 @@ def mammalian_known_cres(
         sources=sources,
         window_kb=window_kb,
     )
+    from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
+
+    assembly = ASSEMBLY_BY_SPECIES.get(org, "unknown")
     return {
         "gene_symbol": gene_symbol,
         "organism": org,
         "species": org,
+        # These coordinates are NCBI's, so they are on NCBI's build -- GRCm39 for
+        # mouse, GRCh38 for human. That is not negotiable from here, and for
+        # mouse it differs from the mm10 build Borzoi's flanks use.
+        #
+        # It used to be omitted, and a live run inferred "mm10" from surrounding
+        # context and fed these GRCm39 intervals to an mm10 FASTA. The same
+        # coordinates on the two builds are ~25% identical -- chance -- so the
+        # model was scored on the wrong region with nothing flagging it. Never
+        # make a caller deduce the build.
+        "assembly": assembly,
+        "assembly_note": (
+            f"Coordinates are {assembly} (NCBI). "
+            + (
+                "Mouse design flanks use mm10, so do NOT read these intervals "
+                "out of an mm10 FASTA -- pass assembly='GRCm39' to "
+                "extract_genomic_sequences, which will refuse a mismatch."
+                if org == "mouse"
+                else "This matches the human design build (GRCh38/hg38)."
+            )
+        ),
         "sources": list(sources or ("encode_screen", "ncbi_rfe")),
         "window_kb": int(window_kb),
         "count": int(len(df)),

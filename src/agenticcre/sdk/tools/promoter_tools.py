@@ -74,27 +74,36 @@ DEFAULT_GENOME_PATHS = {
         "assembly": "GRCh38",
     },
     "mouse": {
-        # mm10, to match the rest of the mouse path: Borzoi's mouse head is
-        # trained on mm10, _DEFAULT_INSERTION_SITE["mouse"] is the mm10 Rosa26
-        # coordinate, and mammalian_known_cres returns mm10 from NCBI RefSeq FE.
+        # GRCm39 -- this is ANNOTATION space, and it must agree with the source
+        # of the coordinates the agent actually receives.
         #
-        # A live mouse run showed why this matters. With GRCm39 here, one report
-        # quoted RefSeq elements at "mm10 chr1:135,680,673" alongside an
-        # extracted promoter at "GRCm39 chr1:135,776,688" -- both real, both
-        # correct, and indistinguishable to anyone pasting them into a browser.
-        # The spliced element was still scientifically valid; the hazard was the
-        # coordinate handed to the bench.
+        # A previous change moved this to mm10 on the theory that "the whole
+        # mouse path should be one build". That theory was wrong, and the way it
+        # failed is worth recording. NCBI's mouse annotation IS GRCm39
+        # (accession NC_000067.7; annotations/gene_coords.py ASSEMBLY_BY_SPECIES),
+        # so mammalian_known_cres returns GRCm39 intervals and cannot do
+        # otherwise. Reading those coordinates out of an mm10 FASTA extracted a
+        # region 24.7% identical to the intended one -- chance, for a 4-letter
+        # alphabet -- and a live run scored Borzoi on it. The true element sat
+        # 72,262 bp away (100% identity at that offset), exactly the Tnnt2
+        # mm10<->GRCm39 delta.
         #
-        # FASTA and GTF are resolved as a PAIR from the same build. Falling back
-        # to a GRCm39 GTF beside an mm10 FASTA would reintroduce the split at one
-        # level down.
+        # DESIGN space is separate and stays mm10: borzoi_context.py resolves
+        # flanks from site.assembly, and Rosa26_mouse is the mm10 coordinate
+        # matching Borzoi's training build. That is legitimate -- the element is
+        # an INSERT, so its provenance build need not match the flanks it is
+        # spliced into. What is never legitimate is reading one build's
+        # coordinates out of another build's FASTA, which _assert_assembly_match
+        # below now makes impossible rather than merely discouraged.
+        #
+        # FASTA and GTF are resolved as a PAIR so they cannot diverge.
         "fasta": (os.environ.get("AGENTICCRE_MOUSE_FASTA")
-                  or os.environ.get("AGENTICCRE_MM10_FASTA")
-                  or _manifest("mouse_mm10_fasta")),
+                  or os.environ.get("AGENTICCRE_GRCM39_FASTA")
+                  or _manifest("mouse_grcm39_fasta")),
         "gtf": (os.environ.get("AGENTICCRE_MOUSE_GTF")
-                or os.environ.get("AGENTICCRE_MM10_GTF")
-                or _manifest("mouse_mm10_gtf")),
-        "assembly": "mm10",
+                or os.environ.get("AGENTICCRE_GRCM39_GTF")
+                or _manifest("mouse_grcm39_gtf")),
+        "assembly": "GRCm39",
     },
 }
 
@@ -522,19 +531,59 @@ def _parse_region(region: Union[str, Dict[str, Any]], one_based: bool = True) ->
     return {"name": name, "chrom": chrom, "start0": start0, "end0": end0, "strand": strand}
 
 
+def _assert_assembly_match(
+    requested: Optional[str], resolved: str, species: str
+) -> Optional[str]:
+    """Fail closed when coordinates and FASTA are on different builds.
+
+    Reading one assembly's coordinates out of another's FASTA does not error --
+    it silently returns the wrong DNA. Measured on mouse chr1:135,682,711-135,684,242:
+    mm10 vs GRCm39 at the same coordinates is **24.7% identical**, i.e. chance;
+    the intended element is 72,262 bp away. A live run scored Borzoi on the wrong
+    region and reported it as "Real mm10 sequence" with no indication anything
+    was amiss.
+
+    Returns a warning string when the caller supplied no assembly (so the output
+    can still say which build it used), and raises when they disagree.
+    """
+    if not requested:
+        return (
+            f"No assembly given; used {resolved} (the {species} default). "
+            "Pass assembly= explicitly when the coordinates came from another "
+            "tool -- NCBI RefSeq mouse coordinates are GRCm39, while Borzoi "
+            "mouse flanks are mm10."
+        )
+    if requested.strip().lower() != resolved.strip().lower():
+        raise ValueError(
+            f"Assembly mismatch: coordinates declared {requested!r} but the "
+            f"{species} FASTA in use is {resolved!r}. Extracting anyway would "
+            "return the wrong sequence, not an error -- the same coordinates on "
+            "mm10 and GRCm39 are ~25% identical (chance). Convert the "
+            "coordinates first, or pass fasta_path= for the matching build."
+        )
+    return None
+
+
 def extract_genomic_sequences(
     regions: List[Union[str, Dict[str, Any]]],
     species: str = "zebrafish",
     genome: Optional[str] = None,
     fasta_path: Optional[str] = None,
     one_based: bool = True,
+    assembly: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Extract arbitrary genomic intervals from a species FASTA.
 
     Use this for literature/VISTA/known-CRE coordinates where the agent already
     has a genomic interval and should not emit placeholder ``N`` sequences.
+
+    Args:
+        assembly: build the ``regions`` coordinates are on (e.g. "GRCm39",
+            "mm10"). Raises if it disagrees with the FASTA being read. Omit only
+            when the coordinates came from this same species default.
     """
     paths = _get_genome_paths(species)
+    assembly_warning = _assert_assembly_match(assembly, paths["assembly"], species)
     if fasta_path is None:
         fasta_path = paths["fasta"]
     if genome is None:
@@ -589,11 +638,17 @@ def extract_genomic_sequences(
         "sequences": sequences,
         "genome": genome,
         "species": species,
+        # Stated, never inferred. A live run read this tool's output alongside
+        # GRCm39 NCBI coordinates and described the result as "Real mm10
+        # sequence" -- confident, unhedged, and wrong. The build the bases
+        # actually came from is not something a caller should have to deduce.
+        "assembly": paths["assembly"],
         "fasta_path": fasta_path,
         "coordinate_convention": "1-based inclusive" if one_based else "0-based half-open",
         "n_found": len(sequences),
         "n_failed": len(failed),
         "failed_regions": failed,
+        **({"assembly_warning": assembly_warning} if assembly_warning else {}),
     }
 
 
