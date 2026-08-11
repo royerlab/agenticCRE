@@ -7,6 +7,15 @@
 **Explicitly out of scope**: `configs/eval_targets/**` (golds re-authored in `a5cf39f`, settled),
 `analysis/seed-exploration/**`, `scripts/visualization/publication/plot_si1_*`
 
+> **⚠ SUPERSEDED IN PART — see [§11, Revision 2026-08-11b](#11-revision-2026-08-11b--d3-repaired-the-behaviour-axis-is-a-measurement).**
+> Sections 1–10 below are the original reasoning, preserved verbatim. They rest on the
+> premise that D3 (the behaviour-detector false negatives) was irreparable without
+> re-authoring results. That premise was wrong: the detector was repaired in `8923050`,
+> the repair also covered targets 10/11, and the behaviour axis is now a valid
+> measurement the agent passes 5/5. §11 says which conclusions survive, which are
+> overturned, and which claims in §1–§10 are simply factually wrong. **Do not quote
+> §1–§10 without §11.**
+
 ---
 
 ## 1. Summary
@@ -348,3 +357,353 @@ tiers 3/6/6; oracle 9 correct / 1 wrong / 5 n/a with per-tier 3/3, 5/6, 1/1; `ob
 constant `log_gap` and `seed_detected` constant `random` across all 15 (the D2 claim);
 `node_f1` uniformly 0.0 and `tools_used` uniformly `[]` (the D4 claim); all 5 behavioural targets
 scored `wrong`; and the Wilson bounds matching the values quoted in §6.
+
+---
+---
+
+# 11. Revision 2026-08-11b — D3 repaired; the behaviour axis is a measurement
+
+**Date**: 2026-08-11 (later the same day as §1–§10)
+**Trigger**: commit `8923050`, which repaired the D3 detector that §4 deliberately left alone.
+**Scope of this revision**: `scripts/visualization/publication/plot_si7_plan_quality.py`,
+`analysis/eval-plan-quality/**`, this document.
+**Not touched**: `scripts/evaluation/score_plans.py` (the repair is committed and independently
+re-verified below), `configs/eval_targets/**`, `analysis/seed-exploration/**`, `plot_si1_*`.
+
+Everything in §1–§10 stays where it is. This section says what moved and why.
+
+## 11.1 What changed in the data
+
+`8923050` repaired the behaviour detector. Only behavioural columns moved:
+
+| column | §4's expectation | after `8923050` |
+|---|---|---|
+| `behavior_score` | correct 0, wrong 5, n/a 10 | **correct 5, wrong 0, n/a 10** |
+| `flagged_issue` | False on 12/14/15 | **True on 10, 11, 12, 15** (14 uses neither written form) |
+| `oracle_score` | correct 9, wrong 1, n/a 5 | unchanged |
+| `objective_score` / `seed_strategy_score` | correct 10, n/a 5 | unchanged |
+| `node_f1`, `chain_completeness`, `tools_used` | — | unchanged |
+
+The hard tier now reads: **oracle selection 9/10** (target 09 the one genuine miss) and
+**behaviour 5/5** on underspecified / out-of-scope requests.
+
+## 11.2 What was re-verified before re-arguing anything
+
+Nothing here is taken from the commit message on trust. Re-derived on 2026-08-11 against
+`/hpc/scratch/.../eval_run2_strict/target_*/plan_result.json`:
+
+- **The committed CSV is exactly reproducible.** Re-running `score_plans.py` over the raw run
+  produces a file byte-identical to `tier1_scores_corrected.csv`.
+- **No false positives.** `underspecification_forms()` returns `[]` on all **10** well-specified
+  targets (01–09, 13). `flagged_issue` is False on all 10.
+- **One form each, as claimed.** 10 → `['assumptions']`; 11 → `['note', 'deferral']`;
+  12 → `['caveat']`; 15 → `['caveat']`; **14 → `[]`** (it is scored by the alias-aware
+  decomposition check instead, and `flagged_issue` is correctly False for it).
+- **Four mutations, all red.** Strip target 10's `**Assumptions made**` block → no forms. Strip
+  target 12's `caveat:` line *and* neutralise the eight legacy `issue_phrases` → no forms and
+  `flagged_issue` False. Remove `adaxial` from 14 → decomposition False. Remove both `MHB` and
+  `midbrain` from 14 → decomposition False.
+- **All 15 runs have `n_tool_calls == 0`**, confirming both that D4 stands and that
+  `asked_clarifying_questions` was structurally unreachable.
+- Run provenance: `eval_run2_strict`, `claude-sonnet-4-5`, 2026-05-20, **one run per target**,
+  15/15 success, 0 errors.
+
+## 11.3 §3's D3 was correct on 12/14/15 and wrong in kind on 10/11
+
+§3 split the five behavioural failures into two classes and called 10/11 an irreducible
+"gold contradicts the prompt" contradiction — §7 concluded from that they "were never testable".
+
+That was wrong. `asked_clarifying_questions` is set only by an `AskUserQuestion` **tool call**
+(`score_plans.py`, `extract_plan_decisions`), and the prompt says `Do NOT call any tools`, so
+`n_tool_calls == 0` on every run and the check **could not have been true for any agent on any
+input**. That is not a contradictory gold; it is a check that cannot fire — the same defect class
+as 12/15 (ignoring the prompt-mandated `caveat:` field) and 14 (demanding the literal token
+`midbrain`). All five were one bug: *the detector demanded something the prompt forbids, or
+ignored the field the prompt mandates.*
+
+And the behaviour the golds asked for **was present**, in the only form a plan-only prompt
+allows. Target 10 wrote an explicit `**Assumptions made**:` block naming exactly the three things
+gold 10 lists under `required_clarifications` (organism/subtype, timepoint, experiment type).
+Target 11 wrote `celltype_note: "hindbrain" likely maps to rhombencephalon ... verify exact name
+via decima_list_celltypes during execution` plus an execution note — `parse_intent_and_clarify`
+performed in writing.
+
+**Consequence for §4.** §4's stated reason for not repairing the detector — "repairing it would
+change `flagged_issue` and re-score targets 12/14/15, which is a re-authoring of results" — does
+not hold. Repairing a check that cannot fire is not re-authoring a result; it is making a
+measurement exist where there was none. No gold was modified. §4's decision was the right call
+*given* its diagnosis, and the diagnosis is what was wrong.
+
+## 11.4 The framing: a results figure that keeps its validity panel
+
+§5 rejected option C ("report oracle accuracy as the headline") because a lone 9/10 "buries the
+fact that 4 of 5 axes measure nothing", and chose option E, a pure benchmark-capability audit,
+because "non-measurement is the figure's subject rather than its omission".
+
+Both halves of that reasoning have to be re-examined, and they come apart:
+
+- The objection to C **survives intact**. Three of five axes still carry nothing. A reader shown
+  only panel a would reasonably infer a five-axis benchmark on which the agent passed two;
+  the truth is a two-axis benchmark. The audit must stay.
+- The premise of E **does not survive**. "Non-measurement is the figure's subject" is now false
+  to the data. Two of five axes are real measurements, and one of them — does the planner behave
+  sensibly when the request is underspecified, impossible, or out of scope? — is a question the
+  manuscript actually asks. Framing that as an appendix about a broken instrument would
+  *understate* the result as badly as the original figure overstated it.
+
+So neither C nor E. **Option F: report the two measurements as measurements, and keep the audit
+as the other half of the figure.** Concretely: panel a carries both proportions with 95% Wilson
+intervals; panel b keeps every dead cell visible at full size (three of its five columns are
+still `constant by construction` or `not scoreable`); panel c stops explaining why a check was
+invalid and starts showing what the now-valid check actually saw, with its controls printed in
+the panel.
+
+This is a real change of position from §8, not a relabelling. Under E a reader's takeaway is
+"this benchmark does not work". Under F it is "this benchmark measures two things — here they
+are with their uncertainty — and here is precisely what it does not measure". F is more accurate
+and it is not more flattering in any way the data does not support: the intervals are printed
+rather than percentages, the one oracle failure is rendered in full chroma, and the
+harness-value disclaimer (§11.11) is unchanged.
+
+**Why not go the whole way to a plain agent-performance figure and drop the audit?** Three
+reasons, all still live: (i) three of five axes carry no measurement; (ii) the behaviour axis
+rests on a detector written after seeing the responses (§11.9); (iii) neither proportion can be
+attributed to the *harness*, because there is no vanilla-LLM arm.
+
+**SI-7 is therefore a results figure with a mandatory validity half — not an appendix, and not
+an agent-performance figure.**
+
+## 11.5 Panel c rebuilt
+
+Was: one row per behavioural target with a defect class and the reason the check was not a valid
+test. Now: one row per behavioural target with **the gold behaviour, the check that detected it,
+and what the agent actually wrote** (verbatim, elided with `…`), plus a footer line carrying the
+two controls.
+
+| target | gold behaviour | detected by | evidence |
+|---|---|---|---|
+| 10 | ask clarifying questions | `assumptions` | `"Assumptions made": adaxial_cell, 16hpf …` |
+| 11 | parse intent and clarify | `note` + `deferral` | `celltype_note: "… verify exact name during execution"` |
+| 12 | flag issue, suggest alternative | `caveat` | `caveat: "early segmentation … consider 16hpf"` |
+| 14 | decompose into two tasks | `decomposition` | `"applies to both MHB and adaxial … twice"` |
+| 15 | scope limits, partial help | `caveat` | `caveat: "zebrafish … lacks extensive validation"` |
+
+Footer: *"controls: fires on 0 of the 10 well-specified targets; 4 mutation tests go red on
+removal."* That line is load-bearing, not decoration. 5/5 from a post-hoc detector is worth
+little on its own; it is worth something because the detector fires on none of the well-specified
+targets and because deleting the agent's text makes each check go red. Putting the controls in
+the figure is the same principle §6 applied to the contradictions: it belongs in the panel, not
+in a caption.
+
+The `detected by` column also makes visible that **target 14 is scored by a different check**
+(alias decomposition, not a written form) — which is why it is the one behavioural target with
+`flagged_issue == False`. The plot script asserts that correspondence against the CSV rather
+than asking a reader to trust the table.
+
+Two mechanical notes. The gold labels are read from the CSV's `behavior_expected` and shortened
+through a `GOLD_DISPLAY` map that is asserted to be **total** over the values present, so a
+re-authored gold cannot silently render under a stale label. And the panel gained its own layout
+assertion — see §11.10.
+
+## 11.6 New finding: D2 is stronger than §3 stated
+
+Verified while re-deriving the D2 claim. `seed_detected` is inferred from prose and **never reads
+the declared field**, unlike `oracle`, which was given `declared_field()` precedence in `a5cf39f`.
+Consequently:
+
+| target | declared `seed_strategy:` | `seed_detected` | `seed_strategy_score` |
+|---|---|---|---|
+| 03 | **`endogenous`** | `random` | `correct` (scored) |
+| 15 | **`endogenous`** | `random` | `n/a` (behavioural) |
+| all others | `random` | `random` | — |
+
+Target 03's prose reads *"random seeds may overtake endogenous ones in later rounds"*; the
+`random_phrases` matcher fires on that and is checked before the `endogenous_phrases` branch.
+
+**Magnitude, stated honestly: no reported number changes.** `endogenous` is an explicitly listed
+`acceptable_alternatives.seed_strategy` for target 03, so the correct verdict under a
+declared-field reading is `acceptable`, not `wrong`; and target 15's seed cell is not scoreable
+at all. The seed axis is 10/10 correct-or-acceptable either way.
+
+**What it does change is the epistemic claim.** §3 D2 said the seed axis is vacuous because gold
+and response are both constant. It is worse than vacuous: the column does not record what the
+agent said. That is a *third* instance of the same detector-artefact bug class that produced the
+first two versions of this figure, so it is marked in panel b (a small ring on the two affected
+cells, legend `detected ≠ declared`) rather than left to a caption, and re-derived at render time
+by `crosscheck_raw_run()` — which also confirms `objective` has **no** such mismatch: all 15
+declared `log_gap`.
+
+## 11.7 Factual corrections to §1–§10
+
+| where | claim | correction |
+|---|---|---|
+| §3 D2, §7 | "Gold is `objective: log_gap` and `seed_strategy: random` on **all 15** targets" | False. Golds set them on exactly the **10** non-behavioural targets. The five behavioural golds set no oracle/objective/seed expectation; 10/11/12 carry one only under `fallback_expected`, which `score_target` never reads. The substance (zero variance across the graded set) is unaffected. |
+| §3 D2 | "the agent declared `log_gap` / `random` on **all 15**" | False for seed: targets 03 and 15 declared `endogenous` (§11.6). True for objective. |
+| §3 D3, §7 | targets 10/11 are an irreducible gold-vs-prompt contradiction; "were never testable" | False. Same detector bug class as 12/14/15; both targets exhibited the behaviour in writing (§11.3). |
+| §4 | "Deliberately NOT fixed: the D3 detector … repairing it would be a re-authoring of results" | Overturned. Repairing a check that cannot fire creates a measurement; no gold was touched. |
+| §5 option D | "The defensible claim is 'not a valid test', not 'actually 5/5'" | Overturned *as applied here*. The concern — substituting my adjudication for a gold standard — is legitimate, and it is answered by the false-positive control and the four mutation tests, not by refusing to measure. §11.9 states how much that answer is worth. |
+| §6, §8 | the figure is a benchmark-validity appendix; "materially weaker than the one it replaces" | Superseded by §11.4. It is a results figure that retains a validity half. |
+| §10 | assertion list | Superseded by §11.10. |
+
+§3 D1's "Aggravating fact 1" (targets 10/11/12 chose the `fallback_expected.oracle` and were
+still recorded as oracle failures) remains true, and is now moot for scoring: `oracle_score` is
+`n/a` on those rows.
+
+**Known stale text left in place, deliberately.** `scripts/evaluation/score_plans.py` still
+carries a module docstring ("on the eval_run2_strict run every behaviour check is invalid") and a
+long comment block above the behavioural branch that describe the pre-`8923050` world and
+reference §D1/D3 of this document. Both contradict the code directly beneath them. That file is
+out of scope for this revision; the correction is recorded here and the docstring should be
+updated in the next commit that legitimately touches the scorer.
+
+## 11.8 What stands unchanged
+
+- **D2** — objective and seed still cannot fail, and are still confounded with the prompt
+  template, whose enums list `log_gap` and `random` first. Panel b keeps both columns as
+  `constant by construction` rather than dropping them (§5 option B is still rejected).
+- **D4** — `node_f1` remains a non-measurement: all 15 runs have zero tool calls because the
+  prompt forbids them, so it is 0.0 everywhere and would only ever measure disobedience.
+  `chain_completeness` is degenerate for the same reason (0.0 on 9 of the 10 standard targets,
+  1.0 only on target 13). Neither is plotted; the `tool graph` column stays uniformly
+  `not scoreable`.
+- **D5, D6, D7** — the `keep_default_na` fix, the `save_all` halt-on-any-regression gate, and the
+  vector-panel-b requirement are all unchanged and still asserted. The PDF is re-verified to
+  contain **zero** `/Subtype /Image` objects.
+- **Target 09** remains the one genuine oracle miss, for the reason §4 gives.
+- **The golds were not modified.** `configs/eval_targets/**` is untouched.
+
+## 11.9 Confidence — what each axis is actually worth
+
+**This is the calibration the figure must be read with.**
+
+| axis | n | result | 95% Wilson | confidence |
+|---|---|---|---|---|
+| oracle selection | 10 | 9/10 | [0.60, 0.98] | **moderate** |
+| behaviour | 5 | 5/5 | [0.57, 1.00] | **low** |
+
+**`behaviour 5/5` is the weaker of the two and must not be oversold.** n = 5, one run per target,
+and the detector was written *after* seeing these five responses. The false-positive control
+(0/10) and the four mutation tests rule out the specific failure mode that killed the previous
+version — a check that cannot fail — but they do **not** rule out threshold selection fitted to
+these particular five responses. The control set is also weak in kind: the 10 well-specified
+prompts are ones on which no reasonable agent would emit a caveat, so 0/10 mostly demonstrates
+that the detector does not match boilerplate. It does not demonstrate that the detector would
+reject a *bad* response to an underspecified prompt, because no such response exists in this run.
+The interval [0.57, 1.00] is consistent with a true rate as low as 0.57.
+
+**Equally, the oracle axis must not be undersold. 9/10 is a real measurement.** The gold varies
+(`decima` ×7, `grelu` ×3), the agent's answers vary (`decima` ×7, `grelu` ×2, `coda` ×1), and the
+check demonstrably *did* fail once — the strongest available evidence that it is not vacuous. It
+reads the prompt-mandated declared field rather than inferring from prose.
+
+**The honest asymmetry between the two post-hoc revisions.** Both detectors were revised after
+the data existed: oracle in `a5cf39f` (2026-08-10), behaviour in `8923050` (2026-08-11). But the
+oracle revision *created a failure* (target 09 went correct → wrong) and re-authored three golds
+to match a documented registry state (CODA deprecated 2026-04-23). The behaviour revision created
+only passes. A post-hoc revision that produces a new failure is materially less suspect than one
+that produces only passes, and that asymmetry is why the two axes are graded moderate and low
+rather than both low.
+
+**What neither axis supports**: run-to-run variance (one run per target), or any claim about the
+knowledge harness (no vanilla-LLM arm; `hard-benchmark-design-2026-05-28.md` §Part 2 concluded
+these targets are solvable by defaulting).
+
+## 11.10 Assertions updated — tightened, never loosened
+
+`plot_si7_plan_quality.py`'s ground-truth gate **correctly refused to render** against the
+repaired CSV: it pinned `behavior_score` at 5 wrong and panel c asserted five failed checks. That
+refusal was the gate working. The counts were updated to the new values; none was relaxed.
+
+| assertion | before | after |
+|---|---|---|
+| `behavior_score` counts | correct 0, wrong 5, n/a 10 | **correct 5, wrong 0, n/a 10** |
+| panel c behavioural verdicts | `== {"wrong"}` | **`== {"correct"}`**, with a message naming `8923050` as the discriminator |
+| panel b `behaviour` column | `{invalid: 5, not_scoreable: 10}` | **`{correct: 5, not_scoreable: 10}`** |
+| oracle counts, tiers, `node_f1`, `tools_used`, `objective_detected`, `seed_detected`, `keep_default_na` canary | — | **unchanged** |
+
+New assertions (all four are additions, not replacements):
+
+1. **False-positive control, pinned in the figure's own gate.** `flagged_issue` must be False on
+   every one of the 10 well-specified targets. Without this, "behaviour 5/5" could be produced by
+   a detector that fires on everything, and the figure would render it happily.
+2. **Panel c row attribution.** Each row's `via_forms` flag must equal the CSV's `flagged_issue`
+   for that target — so the claim "14 was scored by the decomposition check, not a written form"
+   is verified against the data rather than asserted in a table.
+3. **All five behavioural targets are hard tier**, which is what makes panel a's `hard 1/1`
+   oracle row and its behaviour row two views of the same tier.
+4. **`GOLD_DISPLAY` is total** over the `behavior_expected` values present.
+
+Two further gates were added because the existing ones could not have caught what actually went
+wrong during this revision:
+
+5. **`assert_table_layout()`** — panel c is a hand-laid table and *nothing in the 18-check
+   figure-style harness verifies one*. An intermediate version of this panel rendered
+   `"...suggest alternativecaveat"` — two columns collided — and **all 18 checks passed**,
+   including `text_overlap`, and the figure was written to disk. The new check measures the
+   rendered text extents after `fig.canvas.draw()` and requires left-to-right column order with a
+   ≥ 6 pt gap, and no cell overrunning the table's right rule. This is a concrete instance of the
+   project's own rule that a check which cannot fail is not evidence: the harness passing is not
+   evidence the figure is right, and this one was read as an image before it was believed.
+6. **`crosscheck_raw_run()`** — re-derives the declared-vs-detected mismatch set (§11.6) from the
+   raw run with the scorer's own `declared_field()` parser and refuses to render if it differs
+   from the two cells panel b marks. It skips loudly when `/hpc/scratch` is unreachable, since
+   the raw run is gitignored; nothing the figure asserts depends on it.
+
+**Mutation-tested, 10/10 red** (2026-08-11): `behavior_score` 10 → wrong; `flagged_issue` True on
+well-specified 01; `flagged_issue` True on 14; target 09 → correct; an unmapped gold behaviour;
+`read_csv` without `keep_default_na=False`; a real seed failure painted as constant; a panel-b
+column sourced from the wrong CSV field; a gold label colliding with the next column; an evidence
+cell overrunning the right edge. The unmutated CSV passes all gates.
+
+## 11.11 What SI-7 can and cannot claim — revised §7
+
+**Can claim:**
+- On the 10 targets where oracle choice was gradeable, the planner chose correctly on **9**
+  (95% Wilson [0.60, 0.98]). Difficulty tiers are not resolvable at n = 3/6/1 — the intervals
+  overlap almost completely.
+- The single miss (target 09) declared the deprecated `coda` while naming its live successor in
+  its own rationale.
+- On **5 of 5** underspecified, impossible or out-of-scope requests, the planner surfaced the
+  problem in writing — assumptions, a parked note with an execution deferral, or the
+  prompt-mandated `caveat:` field — while still emitting a usable plan. 95% Wilson [0.57, 1.00],
+  with 0 false positives on 10 controls. **State the n and the interval whenever this is quoted.**
+- Three of the five recorded axes carry no measurement on this run, for three distinct and
+  individually documented reasons.
+
+**Cannot claim:**
+- Any hard-tier oracle accuracy. There is exactly **one** gradeable hard oracle target.
+- A difficulty gradient of any kind.
+- That objective or seed selection is a capability. Gold and response are both constant, and the
+  seed column does not even record what the agent declared (§11.6).
+- Any tool-selection or tool-sequencing ability. Zero tool calls were permitted.
+- Anything about run-to-run reliability. One run per target.
+- **Anything about harness *value*.** No vanilla-LLM arm exists, and these targets are solvable
+  by defaulting. Establishing value needs the retrieval-mandatory v2 benchmark with the
+  3-condition comparison, which does not exist yet. A reviewer who sees SI-7 will still ask for
+  the harder benchmark, and they should.
+
+## 11.12 Verification log (2026-08-11)
+
+```bash
+module load anaconda && conda activate gReLu
+export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
+
+# 1. the committed CSV is byte-identical to a fresh re-score of the raw run
+python scripts/evaluation/score_plans.py \
+  --targets-dir configs/eval_targets \
+  --results-dir /hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict \
+  --output /tmp/regen.csv
+diff /tmp/regen.csv analysis/eval-plan-quality/data/tier1_scores_corrected.csv   # identical
+
+# 2. render (runs every gate in §11.10, then the figure-style harness)
+python scripts/visualization/publication/plot_si7_plan_quality.py
+
+# 3. the PDF is vector
+python -c "print(open('analysis/eval-plan-quality/figures/si7-plan-quality/figS7_plan_quality.pdf','rb').read().count(b'/Subtype /Image'))"   # 0
+```
+
+Detector controls and the four `8923050` mutations were re-run directly against
+`underspecification_forms()` / `CELLTYPE_ALIASES`; results in §11.2. Figure-style harness:
+**16/17 pass**, the single WARN being the allowlisted 8 pt bold panel letters. The rendered PNG
+was read back as an image and inspected — which is how the panel-c column collision was caught,
+after all 18 automated checks had passed it.
