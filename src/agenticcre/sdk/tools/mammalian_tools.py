@@ -431,9 +431,17 @@ def mammalian_known_cres(
         "assembly_note": (
             f"Coordinates are {assembly} (NCBI). "
             + (
-                "Mouse design flanks use mm10, so do NOT read these intervals "
-                "out of an mm10 FASTA -- pass assembly='GRCm39' to "
-                "extract_genomic_sequences, which will refuse a mismatch."
+                # Says SELECTS, not "refuses". When assembly= became a build
+                # selector, this string was missed and kept promising a
+                # fail-closed backstop that no longer exists for mouse:
+                # assembly='mm10' is now HONOURED (it switches FASTA), and only
+                # unknown or unstaged builds raise. An agent trusting the old
+                # wording would believe a wrong value would be caught for it.
+                "Mouse design flanks use mm10, so these GRCm39 intervals must "
+                "not be read from an mm10 FASTA. Pass assembly='GRCm39' to "
+                "extract_genomic_sequences: assembly SELECTS the FASTA, so an "
+                "omitted or wrong value silently returns the other build's DNA "
+                "(~25% identical) rather than an error."
                 if org == "mouse"
                 else "This matches the human design build (GRCh38/hg38)."
             )
