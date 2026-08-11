@@ -67,6 +67,15 @@ Score all eight and the numbers bear no relation to the published figures:
 free text does, and it alone destroys the run-level metric. If your recomputation gives a
 run-level figure near zero, you included the non-axis keys.
 
+One further convention, which accounts for a real disagreement between two independent
+recomputations of the right-hand column. This script holds the denominator fixed at
+8 keys × 3 targets = 24 and treats a key absent from all ten runs of a target as one distinct
+value, so it counts as pure. Building the key set per target from keys actually present instead
+gives 12 of 22 for Sonnet and 16 of 23 for Opus — the same data, shifted by the 2 and 1
+all-absent instances (12+2 = 14, 22+2 = 24). A fixed denominator is preferred here because a
+total that moves between models would undercut a table whose purpose is to warn. The run-level
+figures are identical under both conventions.
+
 ### Opus determinism is scoped to the five axes
 
 The archived doc line 59 says "Opus shows zero variance — same answer every time". The first half
