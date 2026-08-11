@@ -1,0 +1,112 @@
+# Cross-model plan reproducibility — Sonnet 4.5 vs Opus 4.7
+
+Evidence base for the reproducibility / portability panel. Promoted off scratch so the
+numbers are verifiable and script-reproducible from committed data.
+
+Source run: 2026-05-20, `scripts/evaluation/run_reproducibility_eval.py`. Written up in
+`docs/archive/evaluation/cross-model-reproducibility-2026-05-20.md`.
+
+## Scope — read this before captioning any figure
+
+**3 targets, not 15.** The run covers 3 eval targets × 10 repeats × 2 models = 60 runs.
+`configs/eval_targets/` defines 15 targets; expanding to all 15 was listed as future work and
+never done.
+
+A denominator of 15 in this analysis counts **axis-instances** (3 targets × 5 decision axes),
+not targets. A panel captioned "15 targets" would be false. The three targets are:
+
+| id | `target_description`, verbatim |
+|---|---|
+| 01 | Design an enhancer specific to midbrain-hindbrain boundary at 16hpf |
+| 06 | Design an enhancer specific to neurons at 24hpf |
+| 10 | Deliberately underspecified muscle enhancer request |
+
+**This measures plan determinism, not pipeline reproducibility.** The eval ran in strict mode,
+YAML-only, with no tools: the agent emitted a design plan and nothing was predicted or
+optimised. `target_mean` appears in zero files across both sets, which confirms it
+independently. Do not present this as evidence that the design pipeline reproduces.
+
+## Numbers
+
+Regenerate with `python derive_reproducibility_table.py`:
+
+```
+model                   axes 100% agree  runs fully agree
+claude-sonnet-4-5           12 / 15           26 / 30
+claude-opus-4-7             15 / 15           30 / 30
+```
+
+Two units, and they are easy to confuse:
+
+- **Axes** — 3 targets × 5 axes = 15 axis-instances. An axis counts as perfect when all 10
+  repeats chose the modal value. Sonnet 12/15, Opus 15/15.
+- **Runs** — 3 targets × 10 repeats = 30. A run counts as agreeing when all five of its axes
+  match the modal value for that target. Sonnet 26/30, Opus 30/30.
+
+The five axes are `oracle`, `objective_function`, `seed_strategy`, `insertion_site`,
+`optimizer`.
+
+### Correction: the run-level figure is 26/30, not 27/30
+
+`docs/archive/evaluation/cross-model-reproducibility-2026-05-20.md` states 27/30 for Sonnet at
+lines 10 and 70, and describes "the 3 variance points". The script finds **four** deviations in
+four distinct runs:
+
+| target | run_idx | axis | chose | modal |
+|---|---|---|---|---|
+| 01 | 4 | `seed_strategy` | `endogenous` | `random` |
+| 01 | 9 | `insertion_site` | `pIGLET14a` | `MHB_default` |
+| 06 | 0 | `seed_strategy` | `endogenous` | `random` |
+| 06 | 9 | `seed_strategy` | `endogenous` | `random` |
+
+No run deviates on two axes, so four deviations means four deviating runs and 26 agree. The
+undercount looks like it came from the doc's own prose, "variance in seed_strategy (1-2/10
+endogenous) and insertion_site (1/10 pIGLET14a)" — read as 2 + 1 = 3 rather than
+(1 in target 01) + (2 in target 06) + (1 insertion_site) = 4.
+
+The axis-level figures are unaffected: 12/15 and 15/15 both reproduce exactly. **The v1 plan
+quotes the axis figures, so no paper-facing number changes.** Only the archived doc's headline
+needs the correction.
+
+Sonnet's four deviations all fall inside the gold-standard acceptable alternatives — random vs
+endogenous seeds, and `MHB_default` vs `pIGLET14a` — so they are valid alternative choices
+rather than wrong ones. Opus shows zero variance.
+
+## Files
+
+Committed here:
+
+- `reproducibility_summary.sonnet.json` (42 KB), `reproducibility_summary.opus.json` (42 KB) —
+  per-target aggregates plus the full per-run decision records under `all_results[target].runs`.
+  These are the complete input; the script needs nothing else.
+- `derive_reproducibility_table.py` — reads only the two files above.
+- `reproducibility_by_run_axis.csv` — 300 rows, one per model × target × run × axis, with the
+  modal value and an `agrees_with_mode` flag.
+
+Deliberately **not** committed — the 60 raw `plan_result.json`, gitignored on scratch:
+
+```
+/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/reproducibility_v2      (Sonnet, 30 files, 660 KB)
+/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/reproducibility_opus    (Opus,   30 files, 660 KB)
+```
+
+Each carries `reasoning_trace` and `tool_calls`, which the public-repo rule excludes by name.
+The two summaries already contain every per-run decision the analysis uses, so nothing is lost.
+
+## Reproduce
+
+```bash
+cd analysis/reproducibility-cross-model
+python derive_reproducibility_table.py      # rewrites the CSV, prints both metrics
+```
+
+Regenerating the raw run from scratch needs `scripts/evaluation/run_reproducibility_eval.py`
+and API access; it is not required to reproduce anything in this directory.
+
+## Contamination status: clean
+
+The run predates the 2026-07-23 polygraph fail-closed fix (PR #228), so it was checked.
+`polygraph` or `naturalness` appears in two Sonnet files and zero Opus files, and both hits are
+plan prose — the agent stating it would use the tool. No computed naturalness or OOD value
+exists in either set, and no predictions ran at all. These files need no contamination
+annotation.
