@@ -484,6 +484,20 @@ async def extract_promoters_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "Interpret coordinates as 1-based inclusive (default true)",
                 "default": True,
             },
+            "assembly": {
+                "type": "string",
+                "description": (
+                    "Genome build the coordinates are on. SELECTS the FASTA, so pass "
+                    "it whenever the coordinates came from another tool. Mouse runs "
+                    "two builds at once: NCBI/GENCODE annotation (mammalian_known_cres, "
+                    "get_tss_coordinates) is GRCm39, while the Rosa26 insertion site "
+                    "and Borzoi track annotations are mm10. The same interval on the "
+                    "two is ~25% identical (chance), and reading the wrong one returns "
+                    "wrong DNA rather than an error. Omitting it uses the species "
+                    "annotation default and returns an assembly_warning. "
+                    "human: GRCh38/hg38 | mouse: GRCm39, mm10 | zebrafish: GRCz11"
+                ),
+            },
         },
         "required": ["regions"],
     },

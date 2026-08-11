@@ -149,16 +149,52 @@ def test_mouse_fasta_and_gtf_come_from_the_same_build() -> None:
         )
 
 
-def test_extraction_refuses_a_cross_build_coordinate() -> None:
-    """Reading one build's coordinates out of another's FASTA must RAISE.
+def test_assembly_selects_the_build_in_both_directions() -> None:
+    """assembly= must SELECT the FASTA, not merely assert against the default.
 
-    It does not error naturally -- it returns the wrong DNA. Measured on mouse
-    chr1:135,682,711-135,684,242, mm10 vs GRCm39 at the same coordinates is
-    24.7% identical (chance for a 4-letter alphabet); the intended element sits
-    72,262 bp away at 100% identity. A live agent run extracted exactly this
-    region from the wrong build, scored Borzoi on it, and reported the result as
-    "Real mm10 sequence" with nothing indicating a problem.
+    The failure is symmetric and only one half was ever guarded. Mouse annotation
+    space is GRCm39 (NCBI), but the Rosa26 site and Borzoi's track annotations are
+    mm10 -- so a caller holding an mm10 coordinate, which is the build actually in
+    play for design, was silently served GRCm39 bases at ~25% identity. That is
+    the run3 failure facing the other way.
+
+    Ground truth on chr1:135,682,711-135,684,242: the two builds are 24.7%
+    identical at the same coordinates, and the intended element sits +72,262 bp
+    away on mm10 at 100%.
     """
+    from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
+    from agenticcre import paths as manifest_paths
+    from pyfaidx import Fasta
+
+    g39 = manifest_paths.resolve("mouse_grcm39_fasta")
+    mm10 = manifest_paths.resolve("mouse_mm10_fasta")
+    if not g39 or not mm10:
+        pytest.skip("both mouse builds required")
+
+    regions = [{"chrom": "chr1", "start": 135682711, "end": 135684242}]
+    truth = {}
+    for name, path in (("GRCm39", g39), ("mm10", mm10)):
+        fa = Fasta(str(path), rebuild=False)
+        key = "chr1" if "chr1" in fa else "1"
+        truth[name] = str(fa[key][135682710:135684242]).upper()
+
+    def identity(a, b):
+        return sum(x == y for x, y in zip(a, b)) / min(len(a), len(b))
+
+    # The fixture is only meaningful if the builds actually differ here.
+    assert identity(truth["GRCm39"], truth["mm10"]) < 0.5
+
+    for want in ("GRCm39", "mm10"):
+        res = extract_genomic_sequences(regions, species="mouse", assembly=want)
+        seq = res["sequences"][0]["sequence"].upper()
+        assert res["assembly"] == want
+        assert identity(seq, truth[want]) == 1.0, (
+            f"assembly={want} returned bases matching the OTHER build"
+        )
+
+
+def test_unknown_or_unstaged_assembly_refuses_rather_than_substituting() -> None:
+    """An unhonourable request must raise, never fall back to the default build."""
     from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
 
     paths = _get_genome_paths("mouse")
@@ -166,13 +202,8 @@ def test_extraction_refuses_a_cross_build_coordinate() -> None:
         pytest.skip("mouse reference not available on this filesystem")
 
     regions = [{"chrom": "chr1", "start": 135682711, "end": 135684242}]
-    other = "mm10" if paths["assembly"].lower() != "mm10" else "GRCm39"
-    with pytest.raises(ValueError, match="[Aa]ssembly mismatch"):
-        extract_genomic_sequences(regions, species="mouse", assembly=other)
-
-    ok = extract_genomic_sequences(regions, species="mouse", assembly=paths["assembly"])
-    assert ok["n_found"] == 1
-    assert ok["assembly"] == paths["assembly"]
+    with pytest.raises(ValueError, match="Unknown assembly"):
+        extract_genomic_sequences(regions, species="mouse", assembly="hg38")
 
 
 def test_extraction_always_states_the_assembly_it_used() -> None:

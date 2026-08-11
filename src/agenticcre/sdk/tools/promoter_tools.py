@@ -93,8 +93,10 @@ DEFAULT_GENOME_PATHS = {
         # matching Borzoi's training build. That is legitimate -- the element is
         # an INSERT, so its provenance build need not match the flanks it is
         # spliced into. What is never legitimate is reading one build's
-        # coordinates out of another build's FASTA, which _assert_assembly_match
-        # below now makes impossible rather than merely discouraged.
+        # coordinates out of another build's FASTA. _resolve_requested_assembly
+        # below makes that impossible: assembly= SELECTS the build (both mouse
+        # builds are staged), so mm10-sourced coordinates get mm10 bases instead
+        # of being silently read from GRCm39.
         #
         # FASTA and GTF are resolved as a PAIR so they cannot diverge.
         "fasta": (os.environ.get("AGENTICCRE_MOUSE_FASTA")
@@ -531,37 +533,70 @@ def _parse_region(region: Union[str, Dict[str, Any]], one_based: bool = True) ->
     return {"name": name, "chrom": chrom, "start0": start0, "end0": end0, "strand": strand}
 
 
-def _assert_assembly_match(
+# Alternate builds a species has available, beyond its annotation-space default.
+# assembly= SELECTS among these; it is not merely an assertion against the
+# default. Mouse genuinely runs two builds at once -- NCBI/GENCODE annotation is
+# GRCm39, while Borzoi flanks, the Rosa26 site and the UW ATAC atlas are all
+# mm10 -- so a caller holding an mm10 coordinate must be able to read mm10 bases.
+_ASSEMBLY_ARTIFACTS_BY_SPECIES: dict[str, dict[str, str]] = {
+    "human": {"grch38": "human_grch38_fasta", "hg38": "human_grch38_fasta"},
+    "mouse": {"grcm39": "mouse_grcm39_fasta", "mm10": "mouse_mm10_fasta"},
+    "zebrafish": {"grcz11": "zebrafish_grcz11_fasta", "danrer11": "zebrafish_grcz11_fasta"},
+}
+
+
+def _resolve_requested_assembly(
     requested: Optional[str], resolved: str, species: str
-) -> Optional[str]:
-    """Fail closed when coordinates and FASTA are on different builds.
+) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """Honour an explicit ``assembly``, or explain which build was assumed.
 
-    Reading one assembly's coordinates out of another's FASTA does not error --
-    it silently returns the wrong DNA. Measured on mouse chr1:135,682,711-135,684,242:
-    mm10 vs GRCm39 at the same coordinates is **24.7% identical**, i.e. chance;
-    the intended element is 72,262 bp away. A live run scored Borzoi on the wrong
-    region and reported it as "Real mm10 sequence" with no indication anything
-    was amiss.
+    Returns ``(fasta_override, assembly_in_use, warning)``.
 
-    Returns a warning string when the caller supplied no assembly (so the output
-    can still say which build it used), and raises when they disagree.
+    Reading one build's coordinates out of another's FASTA does not error -- it
+    silently returns different DNA. Measured on mouse chr1:135,682,711-135,684,242,
+    mm10 vs GRCm39 at the same coordinates is **24.7% identical** (chance for a
+    4-letter alphabet); the intended element sits 72,262 bp away. A live run
+    scored Borzoi on that wrong region and called it "Real mm10 sequence".
+
+    Selecting rather than asserting matters because the failure is symmetric.
+    Refusing a non-default build would leave mm10-sourced coordinates -- the
+    Rosa26 site, Borzoi track annotations -- silently served GRCm39 bases, which
+    is the same bug facing the other way.
     """
     if not requested:
-        return (
-            f"No assembly given; used {resolved} (the {species} default). "
-            "Pass assembly= explicitly when the coordinates came from another "
-            "tool -- NCBI RefSeq mouse coordinates are GRCm39, while Borzoi "
-            "mouse flanks are mm10."
+        known = sorted(set(_ASSEMBLY_ARTIFACTS_BY_SPECIES.get(species, {}).values()))
+        if len(known) > 1:
+            return None, resolved, (
+                f"No assembly given; used {resolved}. {species} coordinates exist "
+                f"on more than one build here, and the same interval on each is "
+                "~25% identical (chance). Pass assembly= explicitly: NCBI/GENCODE "
+                f"{species} annotation is {resolved}, while design flanks "
+                "(insertion site, Borzoi tracks) may be another build."
+            )
+        return None, resolved, None
+
+    want = requested.strip().lower()
+    if want == resolved.strip().lower():
+        return None, resolved, None
+
+    artifact = _ASSEMBLY_ARTIFACTS_BY_SPECIES.get(species, {}).get(want)
+    if artifact:
+        path = _manifest(artifact)
+        if path:
+            return path, requested, None
+        raise FileNotFoundError(
+            f"Assembly {requested!r} requested for {species}, but artifact "
+            f"{artifact!r} is not staged. Run "
+            f"`agenticcre fetch-data --artifact {artifact}`. Reading these "
+            f"coordinates from the {resolved} FASTA instead would return the "
+            "wrong sequence rather than an error."
         )
-    if requested.strip().lower() != resolved.strip().lower():
-        raise ValueError(
-            f"Assembly mismatch: coordinates declared {requested!r} but the "
-            f"{species} FASTA in use is {resolved!r}. Extracting anyway would "
-            "return the wrong sequence, not an error -- the same coordinates on "
-            "mm10 and GRCm39 are ~25% identical (chance). Convert the "
-            "coordinates first, or pass fasta_path= for the matching build."
-        )
-    return None
+
+    raise ValueError(
+        f"Unknown assembly {requested!r} for {species}. Known: "
+        f"{sorted(_ASSEMBLY_ARTIFACTS_BY_SPECIES.get(species, {}))}. Extracting "
+        f"from the {resolved} default would silently return the wrong sequence."
+    )
 
 
 def extract_genomic_sequences(
@@ -583,11 +618,13 @@ def extract_genomic_sequences(
             when the coordinates came from this same species default.
     """
     paths = _get_genome_paths(species)
-    assembly_warning = _assert_assembly_match(assembly, paths["assembly"], species)
+    fasta_override, assembly_in_use, assembly_warning = _resolve_requested_assembly(
+        assembly, paths["assembly"], species
+    )
     if fasta_path is None:
-        fasta_path = paths["fasta"]
+        fasta_path = fasta_override or paths["fasta"]
     if genome is None:
-        genome = paths["assembly"]
+        genome = assembly_in_use
 
     if not fasta_path:
         return {
@@ -642,7 +679,7 @@ def extract_genomic_sequences(
         # GRCm39 NCBI coordinates and described the result as "Real mm10
         # sequence" -- confident, unhedged, and wrong. The build the bases
         # actually came from is not something a caller should have to deduce.
-        "assembly": paths["assembly"],
+        "assembly": assembly_in_use,
         "fasta_path": fasta_path,
         "coordinate_convention": "1-based inclusive" if one_based else "0-based half-open",
         "n_found": len(sequences),
