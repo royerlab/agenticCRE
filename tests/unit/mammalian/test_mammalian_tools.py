@@ -376,3 +376,63 @@ def test_mouse_default_site_matches_borzoi_training_assembly():
         f"default mouse site is {site.assembly} but Borzoi-mouse is trained on "
         f"{declared}; flanks would come from the wrong build"
     )
+
+
+def test_known_cres_computes_tss_relation_strand_aware():
+    """The tool must compute position relative to the TSS, not leave it inferable.
+
+    A live run described five RefSeq elements as "proximal -- overlapping the TSS
+    region" when all five were 84-96 kb UPSTREAM (they were the farthest in the
+    set), and called two upstream elements "downstream". It had the intervals but
+    never fetched the TSS, so it filled the gap with plausible prose. Every claim
+    was wrong and none was computed.
+
+    Strand-awareness is the part that is easy to get wrong: on a '-' strand gene,
+    upstream is a HIGHER coordinate.
+    """
+    import pandas as pd
+    from agenticcre.annotations import _annotate_tss_relation
+    from agenticcre.annotations.gene_coords import GeneWindow
+
+    df = pd.DataFrame({
+        "source": ["ncbi_rfe"] * 4,
+        "cre_id": ["a", "b", "c", "d"],
+        "chrom": ["chr1"] * 4,
+        "start": [900, 1900, 2900, 990],
+        "end": [1100, 2100, 3100, 1010],
+        "biotype": [None] * 4,
+        "evidence": [None] * 4,
+    })
+
+    def _window(strand):
+        return GeneWindow(
+            gene_symbol="X", species="mouse", gene_id="1", chrom="chr1",
+            tss=1000, start=0, end=5000, strand=strand,
+            accession="NC_TEST", assembly="GRCm39",
+        )
+
+    import agenticcre.annotations as ann
+
+    for strand, expect in (
+        # + strand: TSS at 1000, so 2000/3000 are downstream.
+        ("+", ["overlapping_tss", "downstream", "downstream", "overlapping_tss"]),
+        # - strand: the SAME coordinates flip -- higher coordinate is upstream.
+        ("-", ["overlapping_tss", "upstream", "upstream", "overlapping_tss"]),
+    ):
+        orig = ann.resolve_gene_window if hasattr(ann, "resolve_gene_window") else None
+        import agenticcre.annotations.gene_coords as gc
+        saved = gc.resolve_gene_window
+        gc.resolve_gene_window = lambda g, s, _w=_window(strand): _w
+        try:
+            out = _annotate_tss_relation(df.copy(), "X", "mouse")
+        finally:
+            gc.resolve_gene_window = saved
+
+        assert list(out["side"]) == expect, f"strand {strand}: {list(out['side'])}"
+        assert out["tss_source"].iloc[0] == "NCBI"
+        # Signed on the gene's own axis, so upstream is always negative.
+        for side, dist in zip(out["side"], out["distance_to_tss"]):
+            if side == "upstream":
+                assert dist < 0
+            elif side == "downstream":
+                assert dist > 0

@@ -413,6 +413,21 @@ def mammalian_known_cres(
         # model was scored on the wrong region with nothing flagging it. Never
         # make a caller deduce the build.
         "assembly": assembly,
+        # Position relative to the TSS is COMPUTED, per element, strand-aware --
+        # never left for the caller to infer. A live run described elements as
+        # "proximal, overlapping the TSS region" when they were 84-96 kb upstream,
+        # and called upstream elements downstream, because it had the intervals
+        # but not the TSS and filled the gap with plausible prose.
+        "tss_note": (
+            "Each record carries distance_to_tss (SIGNED on the gene's own axis: "
+            "negative = upstream, positive = downstream) and side "
+            "(upstream / downstream / overlapping_tss). Quote these; do not infer "
+            "position from the raw coordinates, and note that on a '-' strand gene "
+            "upstream means a HIGHER coordinate. Distances are measured from "
+            "NCBI's TSS (tss_source), which differs from the GENCODE TSS that "
+            "get_tss_coordinates returns -- 13 kb apart for Tnnt2 on the same "
+            "build. Do not mix the two in one calculation."
+        ),
         "assembly_note": (
             f"Coordinates are {assembly} (NCBI). "
             + (
