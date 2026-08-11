@@ -143,11 +143,16 @@ of the three discrete methods; the figure says so.
 
 **Rendered figure (2026-08-10) — supersedes the two-panel assembly below:**
 ```
-@/analysis/mhb-optimizer-benchmark/figures/si3_optimizer_choice.pdf    ~40,000 B  TRACKED
-@/analysis/mhb-optimizer-benchmark/figures/si3_optimizer_choice.png   ~795,000 B  TRACKED
+@/analysis/mhb-optimizer-benchmark/figures/si3_optimizer_choice.pdf    41,056 B  LOCAL-ONLY (gitignored)
+@/analysis/mhb-optimizer-benchmark/figures/si3_optimizer_choice.png   815,666 B  LOCAL-ONLY (gitignored)
 ```
+**Rendered panels are deliberately not tracked** — same policy as
+`analysis/polygraph-validation/figures/`. The reproduction code and all nine input CSVs *are*
+committed, so `python make_si3_panel.py` rebuilds both files in seconds with **no GPU**. Regenerate
+before assembly; do not expect the images in a fresh clone.
 Generator `@/analysis/mhb-optimizer-benchmark/make_si3_panel.py` — runs from committed CSVs only,
 no absolute worktree paths (enforced by a unit test). Caption: `make_si3_panel.py --print-caption`.
+**Locus / cassette / CSV→panel map:** `@/analysis/mhb-optimizer-benchmark/figures/README.md` (tracked).
 Design `@/docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`;
 plan `@/docs/superpowers/plans/2026-08-10-si3-optimizer-figure.md`;
 caveat ledger `@/analysis/mhb-optimizer-benchmark/sequences/README.md`.

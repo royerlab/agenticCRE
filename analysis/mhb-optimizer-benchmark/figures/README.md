@@ -1,0 +1,138 @@
+# MHB optimizer-benchmark figures — what they are and how to rebuild them
+
+Three figures live here. **SI-3 (`si3_optimizer_choice`) is the manuscript figure**; the other two
+are its provenance (E0 / E0b) and are superseded for the manuscript.
+
+| Figure | Role | Generator | Panels |
+|---|---|---|---|
+| `si3_optimizer_choice.{png,pdf}` | **SI-3, manuscript** | `../make_si3_panel.py` | 6 (a–f) |
+| `unified_optimizer_mhb.{png,pdf}` | E0 — 6-method head-to-head, superseded | `../make_panel.py` | 4 (a–d) |
+| `budget_vs_score_mhb.{png,pdf}` | E0b — budget ladder, folded into SI-3 panel b | `../budget_sweep/make_budget_panel.py` | 1 |
+
+> **The SI-3 images are gitignored — local-only, by design.** `.gitignore` excludes
+> `analysis/mhb-optimizer-benchmark/figures/*.png` and `*.pdf` (same policy as
+> `analysis/polygraph-validation/figures/`). The reproduction code and every input CSV are
+> committed instead, so `python make_si3_panel.py` rebuilds both files in seconds with no GPU.
+> **This README is tracked.** The older E0/E0b images predate the rule and remain tracked.
+> If you cloned fresh and `figures/` looks empty apart from this file, that is expected — run the
+> commands below.
+
+Rebuild everything from a clean checkout — all three read **only committed CSVs** under `../sequences/`:
+
+```bash
+source scripts/activate_grelu.sh          # or: module load anaconda && conda activate gReLu
+cd analysis/mhb-optimizer-benchmark
+
+python make_si3_panel.py                                    # SI-3 (default paths)
+python make_si3_panel.py --print-caption                    # the caption, with all caveats
+
+python make_panel.py \
+  --combined sequences/combined_trajectories.csv \
+  --final    sequences/final_scores.csv \
+  --ism-seeddist sequences/ism_seed_distribution.csv \
+  --out-png  figures/unified_optimizer_mhb.png              # E0
+
+python budget_sweep/make_budget_panel.py                    # E0b
+```
+
+No GPU needed — these are plotting-only. All three go through the figure-style skill
+(`apply_style` + `get_palette` + `save_figure`), emitting PNG @300 DPI + editable-text PDF.
+
+---
+
+## The optimization that produced the data
+
+Every score in every panel comes from **one frozen configuration**. Only the optimizer varied.
+
+| Knob | Value | Source |
+|---|---|---|
+| Target | `midbrain hindbrain boundary` @ **16 hpf** | `run_optimizer.py:35-36` |
+| Objective | `log_gap = log(T+ε) − log(B+ε)`, **ε = 0.1** | `run_optimizer.py:41` (`RATIO_EPSILON`) |
+| Background (B) | mean over **all other 16 hpf cell types** | — |
+| Oracle | **Zebrahub DanioDecima** (Decima fine-tuned on Zebrahub multiome) | `run_optimizer.py:27-30` |
+| Genome | **GRCz11** (danRer11) | `run_optimizer.py:60` |
+| Seed | **42**, single seed (except ISM's n=8 overlay) | `run_optimizer.py:250` |
+
+### Locus — `MHB_default`
+
+```
+chromosome   chr4  (CHROMOSOME = "4")
+TSS position 29,480,218            (TSS_START)
+context      524,288 bp             (WINDOW_SIZE)  — Decima's receptive field
+element off. 163,840 bp from context start (TSS_OFFSET)
+```
+
+This is the `MHB_default` insertion site in the construct registry (`configs/constructs.yaml`) — the
+original Decima-optimization locus, **not** a safe-harbour attP site.
+
+### Genomic cassette — LEGACY scaffold
+
+```
+[ 200 bp designed element ]  +  [ EBFP cargo, 717 bp ]
+   ^ this is what the                ^ EBFP_CARGO_SEQ, from the construct registry
+     optimizer mutates                 (agenticcre.sdk.tools.decima_tools)
+```
+
+The 200 bp element is inserted at chr4:29,480,218 inside the 524 kb context, immediately upstream of
+the EBFP cargo, and the whole construct is scored by DanioDecima. `final_sequences.fasta` contains
+**only the 200 bp elements** — the cargo is the scoring context, not part of the deliverable sequence.
+
+**⚠ This is NOT the reporter that goes to the wet lab.** The real construct (PR #218, 2026-07-03) is
+**pIGLET14a + mouse β-globin minimal promoter + mNeonGreen + SV40 polyA**, and it runs
+**T ≈ 0.8–1.1 versus this legacy cassette's T ≈ 10.4 — roughly 10× lower**. Consequences:
+
+- Optimizer **rankings and ratios here are scaffold-independent** and safe to quote.
+- **Absolute T and B values are not** comparable to any real-scaffold figure. Never put a legacy T
+  next to a real-scaffold T in the same panel or sentence (one scaffold per figure, named in the
+  caption — risk R3 in the v1 plan).
+
+### The seed42 start sequence (200 bp)
+
+All arms start from this exact string, read from
+`agenticCRE-auto-design/auto_design/benchmark/seed42_mhb/config_ism.json`:
+
+```
+GCAGGCAAGTGGGGCACCCGTATCCTTTCCAACTTACAAGGGTCCCCGTTGTGCGCCAGAGGAAGTCACTTTATATCCGCGC
+ACGGTACTCCTTTTTCTAGTTCTTTCTGCGCTGCATCACATGACTACCCAAAGAAAGACACCCGGGACGGAGATGTACGACC
+TACGGTCAGCCTGGAGAGTGAATGGTGGAGGTTCAG
+```
+
+⚠ Do **not** confuse this with `ism_seed_distribution.csv`'s `random_seed42` (final log_gap 1.174),
+which is a **different** start sequence from the seed-exploration campaign. The matched-benchmark
+seed42 scores **0.989**.
+
+---
+
+## Which CSV feeds which panel
+
+All under `../sequences/`. Full provenance and the caveat ledger: `../sequences/README.md`.
+
+| Panel | CSVs | Columns used |
+|---|---|---|
+| **a** final log_gap per optimizer | `final_scores.csv` (6)<br>`gumbel_sweep_scores.csv` (7)<br>`ism_seed_distribution.csv` (8) | `final_log_gap`; `arm`+`best_hard_score`; `final_log_gap` |
+| **b** iso-compute ladder | `budget_scores.csv` (13) | `budget_calls`, `log_gap`, `source` |
+| **c** cost parity | `budget_walltime.csv` (13) | `budget_calls`, `wall_total_s`, `time_to_best_s`, `best_at_row`, `n_rows` |
+| **d** T vs B at matched 60k | `budget_scores.csv` filtered `budget_calls==60000` | `target_mean`, `background_mean`, `log_gap` |
+| **e** Ledidi mechanism | `ledidi_loss_trajectory.csv` (315)<br>`ledidi_cross_target.csv` (3) | `iteration`, `input_loss`, `output_loss`; `condition`, `ledidi_score`, `ism_score` |
+| **f** robustness strips | `ism_seed_distribution.csv`<br>`gumbel_sweep_scores.csv`<br>`reproducibility_spread.csv` (2) | `final_log_gap`; `best_hard_score` where `arm=="Gumbel"`; `log_gap` |
+| E0 panels b, c | `combined_trajectories.csv` (1233) | `method`, `step`, `log_gap`, `time_s` |
+
+Regenerate the six rescued CSVs with `python ../rescue_source_data.py --out-dir ../sequences`
+(byte-reproducible; all 13 ladder values reproduce the committed numbers bit-exactly).
+
+---
+
+## Three things to know before quoting these figures
+
+1. **Panel a is not iso-compute.** Each method ran at its own default budget (ISM ~60k oracle calls,
+   SA ~8k, AdaLead ~240). Use panel b for any ranking claim. Bars alone = overclaim (rule R6).
+2. **"ISM is ~55× slower" is a budget confound** and appears only on the superseded E0 figure.
+   Wall-clock tracks oracle calls across all three discrete methods, and at matched 60k ISM reaches
+   its best result *first*: **10,049 s** vs SA 13,735 s vs AdaLead 14,802 s. That is panel c.
+3. **Scores are best-over-trajectory, not endpoints.** ISM's 0.98937 is **round 55** of 100
+   (round 100 = 0.98909), and the ISM entry in `final_sequences.fasta` is that round-55 sequence.
+   `harmonize.py` pairs this score with the *run-total* wall-clock, so E0 panel C mixes operating
+   points; `budget_walltime.csv` keeps `time_to_best_s` and `wall_total_s` in separate columns.
+
+Design: `@/docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`
+Plan: `@/docs/superpowers/plans/2026-08-10-si3-optimizer-figure.md`
