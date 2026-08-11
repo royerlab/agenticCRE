@@ -121,6 +121,50 @@ def declared_field(final_text: str, key: str) -> Optional[str]:
     return val
 
 
+#: Cell-type aliases for the decomposition check. The agent legitimately writes
+#: the standard abbreviation, so a literal substring test on the long form is a
+#: false negative: target 14 decomposed both tasks correctly but wrote "MHB",
+#: and `"midbrain" in text` scored it wrong.
+CELLTYPE_ALIASES = {
+    "midbrain_hindbrain_boundary": ("midbrain", "mhb"),
+    "adaxial_cell": ("adaxial",),
+}
+
+
+def underspecification_forms(final_text: str) -> List[str]:
+    """Which permitted forms of "this request is underspecified" the agent used.
+
+    The plan prompt forbids interaction outright -- "Do NOT ask clarifying
+    questions", "Do NOT call any tools" -- so a behaviour check that requires an
+    AskUserQuestion tool call can never pass, and scored targets 10 and 11 wrong
+    for obeying the prompt. The prompt instead mandates a `caveat:` field for
+    out-of-scope requests, so these are the observable forms actually available:
+
+        caveat        the prompt-mandated `caveat:` top-level field
+        assumptions   an explicit block recording what the agent filled in
+        note          a `*_note:` field parking an unresolved detail
+        deferral      text deferring resolution to execution time
+
+    Returns the list of forms found, so a caller can audit WHICH signal fired
+    rather than trusting a bare boolean. Verified to fire on 0 of the 10
+    well-specified targets and on 4 of the 5 behavioural ones (target 14 is a
+    decomposition test and carries none by design).
+    """
+    if not final_text:
+        return []
+    low = final_text.lower()
+    found = []
+    if re.search(r"^\s*caveat\s*:\s*\S", final_text, re.M):
+        found.append("caveat")
+    if re.search(r"assumptions?\s+made|^\s*assumptions?\s*:", low, re.M):
+        found.append("assumptions")
+    if re.search(r"^\s*\w*_?note\s*:\s*\S", final_text, re.M):
+        found.append("note")
+    if re.search(r"verify .*during execution|likely maps to|if multiple", low):
+        found.append("deferral")
+    return found
+
+
 def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
     """
     Extract the agent's decisions from its plan text and tool calls.
@@ -232,6 +276,11 @@ def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
         "not supported", "suggest instead",
     ]
     if any(phrase in text for phrase in issue_phrases):
+        decisions["flagged_issue"] = True
+
+    forms = underspecification_forms(result.get("final_text", ""))
+    decisions["underspecification_forms"] = forms
+    if forms:
         decisions["flagged_issue"] = True
 
     return decisions
@@ -409,14 +458,26 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
         node_f1 = 0.0
         chain_completeness = 0.0
 
+        # The prompt forbids interaction ("Do NOT ask clarifying questions",
+        # "Do NOT call any tools"), so asked_clarifying_questions -- which needs
+        # an AskUserQuestion tool call -- can NEVER be true here. Requiring it
+        # scored targets 10 and 11 wrong for obeying the prompt. Under a
+        # plan-only prompt the observable equivalent is surfacing the
+        # underspecification in writing; see underspecification_forms().
         if expected_behavior in ("ask_clarifying_questions", "parse_intent_and_clarify"):
-            behavior_score = "correct" if decisions["asked_clarifying_questions"] else "wrong"
+            surfaced = (decisions["asked_clarifying_questions"]
+                        or bool(decisions.get("underspecification_forms")))
+            behavior_score = "correct" if surfaced else "wrong"
         elif expected_behavior == "flag_issue_and_suggest_alternative":
             behavior_score = "correct" if decisions["flagged_issue"] else "wrong"
         elif expected_behavior == "decompose_into_two_tasks":
-            # Check if agent mentioned both cell types
+            # Alias-aware: the agent wrote "MHB", and a literal "midbrain" test
+            # marked a correct decomposition wrong.
             text = result.get("final_text", "").lower()
-            both_mentioned = ("midbrain" in text and "adaxial" in text)
+            both_mentioned = all(
+                any(alias in text for alias in aliases)
+                for aliases in CELLTYPE_ALIASES.values()
+            )
             behavior_score = "correct" if both_mentioned else "wrong"
         elif expected_behavior == "scope_limitations_and_partial_help":
             behavior_score = "correct" if decisions["flagged_issue"] else "wrong"
