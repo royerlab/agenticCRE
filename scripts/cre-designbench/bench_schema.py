@@ -383,6 +383,11 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
             "total_cost_usd": meta.get("total_cost_usd"),
             "usage": meta.get("usage"),
             "cost_breakdown": meta.get("cost_breakdown"),
+            # Pinned model/effort/thinking, the CLI build that ran them, and
+            # reasoning_provenance. Captured in run_meta.json from the start but
+            # originally not surfaced here, so traces reported run_config: {}
+            # while the data existed one file over.
+            "run_config": meta.get("run_config"),
         },
         "error": meta.get("error"),
     }
