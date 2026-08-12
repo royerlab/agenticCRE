@@ -142,11 +142,15 @@ def get_tools_instance(
 
         from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
-        # Get checkpoint dir from env var / configs (already reads
-        # DECIMA_CHECKPOINT_DIR); may be None -> downstream load surfaces a
-        # clear error.
+        # Resolve the DanioDecima checkpoint (env var / per-worktree
+        # configs/paths.yaml / user-level shared config). require() raises a
+        # clear, actionable error if it is unconfigured — instead of a None
+        # flowing into glob/torch.load as a cryptic "not NoneType".
         if checkpoint_dir is None:
-            checkpoint_dir = paths.resolve("decima_checkpoint")
+            checkpoint_dir = paths.require(
+                "decima_checkpoint",
+                hint="Point it at the DanioDecima checkpoint dir containing version_0/.",
+            )
 
         _tools_instance = ZebrafishDecimaTools(
             checkpoint_dir=checkpoint_dir,
