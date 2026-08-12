@@ -12,10 +12,18 @@ The three sequences were designed by CREsted for **`midbrain` at 14 hpf**. The s
 evaluates them for **`midbrain hindbrain boundary` at 16 hpf**. Those are different labels and
 different timepoints.
 
-The DanioCell Decima checkpoint has no head for `midbrain` at 14 hpf. `midbrain` appears only
+The **Zebrahub** Decima checkpoint has no head for `midbrain` at 14 hpf. `midbrain` appears only
 at 19 hpf; `midbrain hindbrain boundary` appears at 16, 19, and 24 hpf; `midbrain hindbrain
 boundary neural keel` appears at 12 and 14 hpf. The requested pair was unscoreable, so the
 scoring substituted the nearest available head.
+
+The head map above is **Zebrahub's, not DanioCell's** — do not transfer it. This file's own
+`"model"` field says `DanioDecima (Zebrahub)`, and its `celltype_col` /`timepoint_col` are
+`zebrafish_anatomy_ontology_class_fine` / `timepoint`, which is the V2 Zebrahub schema. The
+DanioCell checkpoint is a different file on the V3 schema (`identity.super` / `stage.group`).
+The two differ measurably: endogenous MHB ceiling 0.203 against 0.328 on the same 14 sequences,
+and background sets of 24 against 73 tasks. `CLAUDE.md` labels the Zebrahub path "DanioDecima
+Model Checkpoint (Zebrafish)", which is where this conflation starts.
 
 A sequence designed for one cell type that fails to show specificity for a different cell type
 at a different timepoint is the expected outcome. Do not read these numbers as evidence that
