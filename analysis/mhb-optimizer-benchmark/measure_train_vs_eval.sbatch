@@ -45,8 +45,11 @@ sys.path.insert(0, str(Path("src").resolve()))
 from agenticcre.data import paths
 missing = [k for k in ("decima_src", "decima_checkpoint") if not paths.resolve(k)]
 assert not missing, (
-    f"paths.resolve returned None for {missing}. configs/paths.yaml is "
-    f"gitignored; copy it from the main worktree into this one."
+    f"paths.resolve returned None for {missing}. Check, in resolve() order: the "
+    f"key's env var; this worktree's configs/paths.yaml; and the user-level "
+    f"$AGENTICCRE_PATHS_FILE / $XDG_CONFIG_HOME/agenticcre/paths.yaml "
+    f"(default ~/.config/agenticcre/paths.yaml). NOTE the shared config depends on "
+    f"HOME/XDG_CONFIG_HOME, which can differ inside a SLURM job."
 )
 sys.path.insert(0, paths.resolve("decima_src"))
 from lightning import LightningModel  # noqa: F401  (Decima's, not PyTorch Lightning's)

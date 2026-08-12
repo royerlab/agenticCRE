@@ -11,28 +11,48 @@ overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (co
 
 | Method | log_gap | T | B | wall-clock |
 |---|---|---|---|---|
-| **ISM** (greedy) | **0.99** | 1.29 | 0.42 | **~5.1 h** |
-| **FastSeqProp-STE** (gradient) | **0.54** | 0.70 | 0.37 | ~5.5 min |
-| SA (simulated annealing) | 0.38 | 0.27 | 0.15 | ~39 min |
-| FastSeqProp-Gumbel | 0.06 | 0.13 | 0.12 | ~6.8 min |
-| AdaLead (evolutionary) | 0.04 | 0.04 | 0.03 | ~1.2 min |
-| ~~Ledidi (gradient editing)~~ | ~~−0.02~~ | — | — | **RETRACTED 2026-08-11 — see below** |
+| **ISM** (greedy) | **0.99** | 1.29 | 0.42 | ~5.1 h |
+| **Ledidi** (gradient editing) | **0.98** | 1.25 | 0.41 | ~11 min |
+| FastSeqProp-STE (gradient) | 0.54 | 0.70* | 0.37* | ~5.5 min |
+| SA (best-of-32, Metropolis-gated) | 0.38 | 0.27 | 0.15 | ~39 min |
+| FastSeqProp-Gumbel (single-sample) | 0.06 | 0.13* | 0.12* | ~6.8 min |
+| AdaLead (elitist GA) | 0.04 | 0.04 | 0.03 | ~1.2 min |
 
-> **Ledidi row retracted (2026-08-11).** The −0.02 was not a measurement of Ledidi. `ledidi_tools`
-> decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so 155 of the 200 positions were
-> permuted before scoring. The committed sequence is 89.5% identical to `permute(start)` and 22.5%
-> identical to `start`; the "155 edits" in the run log is 21 real edits plus 134 permutation
-> artifacts. Three further defects were live in the same run. Fixed in `fix/ledidi-encoding`; a rerun
-> is pending and this table must be regenerated when it lands. Do not cite the old value.
-> See `docs/reviews/optimizer-implementation-audit-2026-08-11.md`.
+**Every row is n=1** — one seed (42), one target (MHB @ 16 hpf), one scaffold (legacy chr4 + EBFP).
+No arm has a replicate at the matched configuration. Read the ISM/Ledidi separation of 0.0085 as
+"effectively tied", not as "Ledidi matches ISM".
 
-**Takeaways.** (1) Greedy **ISM reaches the highest final specificity** at its default budget. On
-wall-clock, quote one operating point and say which: ISM's score was taken at round 55 (10,049 s)
-while the 5.1 h in the table is its full 100-round run, so the earlier "~55× slower than the runner-up"
-divided a round-55 score by a round-100 time. At a matched 60k-call budget ISM is in fact the *fastest*
-to its best (10,049 s vs SA 13,735 s vs AdaLead 14,802 s).
-(2) **FastSeqProp-STE is the strong, cheap runner-up** (54% of ISM's log_gap). Its wall-time advantage
-is real but is a budget difference, not a per-call speedup: wall-clock tracks oracle calls.
+**The wall-clock column is each method at its own natural configuration. The compute budgets are NOT
+matched, and for the gradient methods they cannot be made so** — a gradient step is not a
+forward-pass equivalent, which is why panel (c) of the figure omits them from the oracle-call axis.
+Do not read any wall-clock ratio in this table as a like-for-like speedup. Where budgets *can* be
+matched (the three discrete methods) the ladder in `budget_sweep/` is the comparison to use.
+
+\* FastSeqProp T and B were measured with the oracle left in `train()` mode, which inflates absolute
+activity by ~95% (T 0.0827 → 0.1615 on a control sequence). Their **log_gap is unaffected** — it is a
+difference of logs and the inflation cancels — but do not quote these two T/B values. Re-measurement
+pending. See `docs/reviews/optimizer-implementation-audit-2026-08-11.md` §1c.
+
+> **The Ledidi value changed on 2026-08-12, from −0.02 to 0.98.** The old figure was not a measurement
+> of Ledidi: `ledidi_tools` decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so 155 of
+> 200 positions were permuted before scoring, and the "155 edits" in the run log was 21 real edits
+> plus 134 permutation artifacts. Three further defects were live in the same run. All four are fixed
+> and the arm was rerun at the identical configuration (job 35398445): log_gap 0.9809, T 1.2500,
+> B 0.4062, 38 edits, 668 s. Post-fix the final `input_loss` is 38.0, exactly the edit count.
+> **Do not cite the old value.** See `docs/reviews/optimizer-implementation-audit-2026-08-11.md`.
+
+**Takeaways.** (1) **ISM and Ledidi are effectively tied** at the top, 0.9894 against 0.9809, and
+Ledidi is also closest to ISM on absolute target activity (1.25 against 1.29) — the axis panel (d)
+argues actually matters for a lightsheet reporter. Each ran at its own natural configuration, Ledidi
+668 s and ISM 18,273 s; **the budgets are not matched and cannot be on the oracle-call axis**, so this
+is not a like-for-like speedup. Both are n=1, so "effectively tied" is the claim the data supports.
+(1b) On ISM's wall-clock specifically, quote one operating point and say which: its score was taken at
+round 55 (10,049 s) while the ~5.1 h in the table is the full 100-round run, so the earlier
+"~55× slower than the runner-up" divided a round-55 score by a round-100 time. Among the three
+*discrete* methods at a matched 60k-call budget, ISM is in fact the fastest to its best (10,049 s
+vs SA 13,735 s vs AdaLead 14,802 s).
+(2) **FastSeqProp-STE is a cheap mid-table result** (54% of ISM's log_gap). Its wall-time advantage
+is a budget difference, not a per-call speedup: wall-clock tracks oracle calls.
 (3) FastSeqProp-Gumbel is weak on this landscape. **AdaLead's 0.04 is a budget artifact, not a
 property of the method** — it ran at 240 oracle calls against ISM's 60,000. At matched budget it
 reaches 0.888, and below 20k calls it *beats* ISM (0.328 vs 0.020 at ~2k). See the ladder in

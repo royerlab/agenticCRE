@@ -91,18 +91,23 @@ saturates early. The gradient methods are omitted here because a gradient step i
 equivalent. (d) At matched 60k, ISM and SA reach nearly the same log_gap (0.989 vs 0.957) but very
 different absolute target activity (T = 1.29 vs 0.95) -- equal specificity does not mean equal
 brightness, and for a lightsheet reporter readout brightness is the measurement.
-RETRACTED (2026-08-11): the Ledidi arm is withdrawn pending a rerun. Its -0.017 was not a
-measurement of Ledidi. ledidi_tools decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T,
-so the returned sequence had 155 of 200 positions permuted before scoring; the committed sequence is
-89.5% identical to permute(start) and 22.5% identical to start, and the run log's "155 edits" is 21
-real edits plus 134 permutation artifacts. The earlier explanation on this line -- that the edit
-penalty over the full 524 kb context dominated the objective -- is void: the penalty's reference was
-itself permuted, so the input loss of 15,173 -> 39,184 was counting the permutation, and the
-"architectural, not budget-limited" reading followed from a decode that discarded the answer at any
-iteration count. Three further defects were live in the same run (edit-penalty reference in the wrong
-channel order, an inert out-of-element position lock, and a mask covering the element but not the
-cargo). Fixed in fix/ledidi-encoding; this panel must be regenerated once the rerun lands. See
-docs/reviews/optimizer-implementation-audit-2026-08-11.md.
+LEDIDI CORRECTED (2026-08-12). The Ledidi value in earlier versions of this panel, -0.017, was not a
+measurement of Ledidi: ledidi_tools decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so
+155 of 200 positions were permuted before scoring, and the run log's "155 edits" was 21 real edits plus
+134 permutation artifacts. Three further defects were live in the same run (edit-penalty reference in
+the wrong channel order, an inert out-of-element position lock, and a mask covering the element but not
+the cargo). All four are fixed and the arm was rerun at the identical configuration (job 35398445):
+Ledidi reaches log_gap 0.9809 (T = 1.2500, B = 0.4062) with 38 edits in 668 s. The earlier
+explanation -- that the edit penalty over the full 524 kb context dominated the objective -- is void:
+that penalty's reference was itself permuted, so its 15,173 -> 39,184 climb was counting the
+permutation. Post-fix the final input loss is 38.0, exactly the edit count.
+So ISM at 0.9894 and Ledidi at 0.9809 are separated by 0.0085, each measured at its own natural
+configuration: Ledidi 668 s, ISM 18,273 s. THE COMPUTE BUDGETS ARE NOT MATCHED AND CANNOT BE MADE SO
+on this axis -- Ledidi is a gradient method, and a gradient step is not a forward-pass equivalent, which
+is the same reason panel (c) omits the gradient methods. Read the wall-clock difference as "each method
+at its own natural operating point", not as a like-for-like speedup. Both arms are n=1: one seed, one
+target, one scaffold, no replicate anywhere, so a 0.0085 gap supports "effectively tied" and does not
+support "Ledidi matches ISM". See docs/reviews/optimizer-implementation-audit-2026-08-11.md.
 One result that lives in text rather than a panel: AdaLead cannot exploit ISM basins -- warm-started
 on 8 ISM optima it never improved on 1.1929 across 300 generations, collapsing to a monoculture.
 LEGACY SCAFFOLD (chr4:29,480,218, EBFP cargo): absolute target activity is ~10x higher than the

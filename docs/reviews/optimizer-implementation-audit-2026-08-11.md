@@ -102,9 +102,53 @@ Both terms nearly double and log_gap is a difference of logs, so the inflation c
 
 Train-mode repeat spread on log_gap was 0.042, below the 0.05 that would have disqualified the best score, so "the best was a lucky dropout mask" is **not** established. It is 8% of 0.5352 and a run takes the max over ~50 evals, so some upward max-selection bias is expected.
 
-### One infrastructure finding worth repeating
+### F1b. BatchNorm drift: a defect in FastSeqProp's procedure, not a caveat on its number
 
-The first submission of both jobs died in 9–20 s on a shared cause: **`configs/paths.yaml` is gitignored (`.gitignore:170`), so a freshly created worktree has none** and `decima_src` / `decima_checkpoint` resolve to `None`. That made `from lightning import LightningModel` resolve to PyTorch Lightning instead of Decima's module. Both sbatch scripts now assert those keys on CPU before the allocation does any work, verified to pass with the config and fail without it. A pre-existing broadcasting warning (`target size [1,1] vs input size [1,1,1]` in Ledidi's MSE) appears in the June log too; it did not block the result but something adds a spurious dimension.
+Recorded separately from the NEGLIGIBLE verdict above, because it is a different kind of problem and the verdict would otherwise bury it.
+
+`optimize_sequence_gradient` leaves the oracle in `train()` from `:2141` to `:2318`. BatchNorm in train mode does not only use batch statistics, it **mutates `running_mean` and `running_var`** — buffers, which `requires_grad = False` does not protect. Measured:
+
+```
+eval log_gap  +0.012502   (measurement A, before any train-mode traffic)
+eval log_gap  +0.001907   (after measurement B's 8 train-mode forwards)   drift −0.010595
+eval log_gap  −0.018451   (after a further 40 train-mode forwards)        drift −0.020359
+```
+
+Pre-registered bug threshold was 0.01. Observed −0.020359, **exceeded 2x**, and it is **cumulative** rather than a fixed offset.
+
+The consequence is procedural. `optimize_sequence_gradient` calls `predict_activity` for its hard evaluation *inside* the train-mode window (`:2238`), roughly every 10 steps over a 500-step run. So each hard evaluation is scored against a slightly different oracle than the one before it, and `best_result` is selected as the max over ~50 evaluations of a **moving target**. A run does 500 train-mode forwards; I measured 48.
+
+Two things follow. The reported best is a max over a drifting series, which biases it upward by an unmeasured amount. And any prediction made after a FastSeqProp run in the same process inherits the drifted buffers, because `eval()` at `:2318` restores the mode but not the statistics.
+
+This is why fix-list item 9 stays open even though the log_gap verdict was negligible. The fix is small — hold `eval()` throughout and restore state in a `finally` — and it is already done for Ledidi (`ledidi_tools.py`), so only `zebrafish_decima_tools.py:2141` remains.
+
+### A first-submission failure I diagnosed wrongly, and still cannot fully explain
+
+I am recording this as an open question rather than a finding, because I stated a cause confidently and then disproved it.
+
+Both jobs in the first submission died in 9–20 s:
+
+```
+job 35398435   ImportError: cannot import name 'LightningModel' from 'lightning'
+               (/home/.../envs/gReLu/lib/python3.10/site-packages/lightning/__init__.py)
+job 35398436   TypeError: expected str, bytes or os.PathLike object, not NoneType
+```
+
+Both are the signature of `paths.resolve("decima_src")` and `paths.resolve("decima_checkpoint")` returning `None`. The first is the misleading one: `_load_model` inserts `decima_src` into `sys.path` and then does `from lightning import LightningModel`, so with `decima_src` unset the import resolves to **PyTorch Lightning**, which has no `LightningModel`. The traceback names a real installed package and gives no hint that a path is unresolved.
+
+**What I claimed, and why it is wrong.** I attributed it to the gitignored `configs/paths.yaml` (`.gitignore:170`) being absent from the freshly created worktree, copied the file in, resubmitted, and both jobs ran. That inference does not hold. `resolve()` consults a **user-level shared config** after the per-worktree file — `$AGENTICCRE_PATHS_FILE`, else `$XDG_CONFIG_HOME/agenticcre/paths.yaml`, default `~/.config/agenticcre/paths.yaml` — and `paths.py`'s own docstring states that it "resolves ONE config for ALL git worktrees, so a fresh worktree does not need its own `configs/paths.yaml`". I verified this directly: with the worktree file moved aside, both keys still resolve from `~/.config/agenticcre/paths.yaml`, and `get_tools_instance` reaches them via `paths.require` at `decima_tools.py:183`.
+
+So copying the file was not the fix, and the correlation with the successful resubmission is unexplained.
+
+**Leading untested hypothesis:** `_shared_config_path()` depends on `Path.home()` and on `XDG_CONFIG_HOME`. If a SLURM job's environment differs from the login shell's in either, the shared config would not be found inside the job while resolving fine outside it. That is consistent with both failures and with everything working on the login node. Testing it needs one job, which I have not requested.
+
+**What stands regardless of the cause.** The CPU precondition guards in the three sbatch scripts assert that `decima_src` and `decima_checkpoint` resolve, that Decima's `LightningModel` imports rather than PyTorch Lightning's, and (for Ledidi) that the `ledidi` package imports — inside the allocation, before any work. They fail fast with an actionable message on *any* unresolved path, whatever the underlying cause, which is the property worth having. Their assertion text no longer claims the worktree file is the reason.
+
+### Two further notes
+
+**A pre-existing broadcasting warning in Ledidi's loss**, present in the June log as well as the rerun: `UserWarning: Using a target size (torch.Size([1, 1])) that is different to the input size (torch.Size([1, 1, 1]))` from the MSE between the wrapper output and `y_bar`. It did not block the result and I did not introduce it, but something adds a spurious dimension. Worth a look; not a blocker.
+
+**Do not debug a test failure that appears while anything heavy is running on the login node.** The probe suite went from 17 s green to 33 s-per-test failures on `sqlite3.OperationalError: locking protocol` from `diskcache`, then back to 17 s green. `~/.cache` is symlinked to Lustre scratch and sqlite there does not tolerate concurrent writers. I first attributed this to my own GPU jobs; it recurred after they finished, and the actual cause was a shared login node at load average 47.9 with another agent running the same suite. Re-run clean before investigating.
 
 ---
 
