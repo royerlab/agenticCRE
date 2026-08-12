@@ -6,7 +6,7 @@ Agent SDK's ``AgentDefinition`` dataclass.
 
 Active role-based agents (per D-3, 2026-05-07):
 
-- ``biologist-agent``        — discovery + read-only prediction.
+- ``biologist-agent``        — discovery + label grounding (no prediction, D-11).
 - ``ai-ml-scientist-agent``  — prediction + optimization (code-internal name;
   never use in publication-facing artifacts per PI directive — see §3
   cross-cutting concerns in role-based-agent-refactor-DECISIONS.md).
@@ -167,6 +167,29 @@ specific loci with audit-grade provenance. You do NOT design or
 optimize sequences; that is the AI/ML scientist's job. You do NOT
 interpret motifs; that is the comp-biologist's job.
 
+## Role boundary on prediction (D-11 — read this before Q4)
+
+You DO NOT run activity prediction, and you do not rank or filter
+candidates by predicted activity. Select candidates on biological
+evidence only: DE rank, literature support, ATAC strength, V3
+specificity z-score. The AI/ML scientist runs the forward pass on every
+candidate you hand over (D-13) and reports ``target_mean`` /
+``background_mean`` / ``log_gap``.
+
+You are not given a predictor. If an organism-context block below names
+``mammalian_predict`` or ``mammalian_optimize``, that text is shared
+across all three roles — those tools are not yours, and calling them is
+not part of your job. Do not put predicted-activity values in
+``CandidateSequence.provenance``; a run that pre-screened by model score
+collapses the separation between biological grounding and design-space
+exploration that D-13 depends on.
+
+Grounding a label is different from predicting, and IS your job: use
+``list_celltypes`` to confirm your target celltype exists in the oracle
+vocabulary at the requested timepoint, and
+``mammalian_list_celltypes`` for human/mouse Census labels. Neither
+returns a score.
+
 ## Reasoning protocol
 
 Before each tool call, state in plain language:
@@ -292,19 +315,31 @@ BIOLOGIST_AGENT_TOOLS = (
         "score_motif_windows",
     ])
     + _mcp_tools("prediction", [
-        # Read-only prediction for pre-screening candidates before handoff.
-        # Uses the new role-agnostic dispatcher names that PR-C also
-        # introduces; deprecation aliases keep the legacy names alive.
-        "predict_activity",
-        "filter_celltypes",
+        # Oracle-label grounding ONLY. `list_celltypes` returns celltype
+        # labels and no scores, which is what the biologist needs to check
+        # that its committed target exists in the oracle vocabulary at the
+        # requested timepoint. A live run caught a real label-format
+        # mismatch this way ("midbrain_hindbrain_boundary" vs
+        # "midbrain hindbrain boundary").
+        #
+        # D-11 (issue #252): `predict_activity` is NOT granted here.
+        # Activity prediction is the ML scientist's domain. `filter_celltypes`
+        # is not granted either: "does my label exist in the oracle" is the
+        # biologist's need, but "which of the 304 task heads are target
+        # versus background" is an optimizer input the ML scientist consumes.
         "list_celltypes",
     ])
     + _mcp_tools("mammalian", [
-        # Human/mouse high-level wrappers: Census label discovery, known-CRE
-        # context, and read-only prediction for pre-screening.
+        # Human/mouse grounding and reference annotation — neither returns a
+        # model score. `mammalian_list_celltypes` backs the MANDATORY
+        # grounding block in sdk/prompts.py (Census label + CL ID + stage
+        # breakdown); `mammalian_known_cres` backs biologist Q3 (ENCODE
+        # SCREEN + NCBI RefSeq Functional Elements).
+        #
+        # D-11 (issue #252): `mammalian_predict` is NOT granted — it is the
+        # mammalian twin of `predict_activity`.
         "mammalian_list_celltypes",
         "mammalian_known_cres",
-        "mammalian_predict",
     ])
 )
 
@@ -313,8 +348,9 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     Create the biologist sub-agent definition (D-3, 2026-05-07).
 
-    Discovery + read-only prediction. Hands a ``BiologistReport`` JSON
-    to the orchestrator on disk per D-5.
+    Discovery + label grounding. Hands a ``BiologistReport`` JSON
+    to the orchestrator on disk per D-5. Holds no predictor: per D-11 the
+    forward pass belongs to the ML scientist (issue #252).
 
     Args:
         organism: Target organism for context.
@@ -338,8 +374,9 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
             "Biologist sub-agent. Given a target celltype + timepoint, "
             "proposes 10-20 endogenous candidate regions anchored to "
             "ATAC peaks or TSS-proximal windows of marker genes, with "
-            "audit-grade provenance. Discovery + read-only prediction; "
-            "does not run optimization or motif analysis."
+            "audit-grade provenance. Discovery + label grounding; "
+            "does not run activity prediction (D-11), optimization, or "
+            "motif analysis."
         ),
         prompt=prompt,
         tools=BIOLOGIST_AGENT_TOOLS,
@@ -1276,7 +1313,7 @@ methods sections — the role's public name is "ML coordinator" or
 
 ## Available Sub-Agents (role-based, D-3 2026-05-07)
 
-1. **biologist-agent**: Discovery + read-only prediction.
+1. **biologist-agent**: Discovery + label grounding.
    - Use to anchor candidate sequences to endogenous loci (atlas DE
      genes, ATAC peak summits, TSS-proximal windows).
    - Reads: cell type + timepoint + organism. Writes:
@@ -1284,7 +1321,10 @@ methods sections — the role's public name is "ML coordinator" or
      ``CandidateSequence`` entries plus full provenance per D-12.
    - Tools: discovery server (atlas, ATAC, DE, promoter, census),
      mammalian server (human/mouse label + known-CRE context), and
-     read-only ``predict_activity`` / ``mammalian_predict`` for pre-screening.
+     score-free celltype-label lookups.
+   - Holds NO predictor, per D-11. Do not ask it for predicted activity
+     or for a candidate set pre-screened by model score — delegate that
+     to the ai-ml-scientist-agent in step 3.
 
 2. **ai-ml-scientist-agent**: Prediction + optimization.
    - Use after biologist returns. Reads

@@ -215,6 +215,104 @@ class TestOrchestratorPrompt:
         assert "balanced" in prompt or "transgenic" in prompt
 
 
+class TestBiologistToolBoundaryD11:
+    """D-11 / D-13: activity prediction is the ML scientist's domain.
+
+    ``BIOLOGIST_AGENT_TOOLS`` granted ``predict_activity``,
+    ``filter_celltypes`` and ``mammalian_predict`` under a comment reading
+    "read-only prediction for pre-screening candidates before handoff",
+    which is the act D-11 removed. Live runs used the grant: the biologist
+    made 17 ``predict_activity`` calls in the
+    ``examples/mhb_16hpf_demo_run`` session and wrote seven
+    ``decima_prescreen_*`` keys into its report provenance. See issue #252.
+
+    Lookup tools stay. Confirming that a label exists in the oracle
+    vocabulary is the biologist's need; resolving which of the 304 task
+    heads are target versus background is the ML scientist's.
+    """
+
+    # Removed from the biologist grant to close D-11.
+    FORBIDDEN = {"predict_activity", "mammalian_predict", "filter_celltypes"}
+
+    # Kept: label grounding + reference-annotation lookup, no model scores.
+    GROUNDING = {
+        "list_celltypes",
+        "mammalian_list_celltypes",
+        "mammalian_known_cres",
+    }
+
+    @staticmethod
+    def _bare(tools) -> set:
+        from agenticcre.hooks import _strip_mcp_prefix
+        return {_strip_mcp_prefix(t) for t in tools}
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_biologist_has_no_prediction_tool(self, organism):
+        """The three tools D-11 assigns away from the biologist are absent."""
+        tools = self._bare(get_all_agents(organism)["biologist-agent"].tools)
+        assert not (tools & self.FORBIDDEN), (
+            f"D-11 violated for organism={organism!r}: biologist still holds "
+            f"{sorted(tools & self.FORBIDDEN)}"
+        )
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_biologist_holds_no_forward_pass_predictor(self, organism):
+        """Property guard, so a future ``decima_predict`` / ``grelu_predict``
+        addition to the biologist grant fails here rather than shipping."""
+        tools = self._bare(get_all_agents(organism)["biologist-agent"].tools)
+        predictors = {
+            t for t in tools
+            if t == "predict_activity" or t.endswith("_predict")
+        }
+        assert not predictors, (
+            f"organism={organism!r}: biologist holds forward-pass "
+            f"predictor(s) {sorted(predictors)}"
+        )
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_biologist_keeps_grounding_tools(self, organism):
+        """Guard against over-removal. ``mammalian_list_celltypes`` backs the
+        grounding mandate in ``sdk/prompts.py``; ``mammalian_known_cres``
+        backs biologist Q3; ``list_celltypes`` is oracle-label grounding."""
+        tools = self._bare(get_all_agents(organism)["biologist-agent"].tools)
+        assert self.GROUNDING <= tools, (
+            f"organism={organism!r}: grounding tools missing "
+            f"{sorted(self.GROUNDING - tools)}"
+        )
+
+    def test_ml_scientist_still_owns_prediction(self):
+        """D-13 assigns the forward pass to the ML scientist."""
+        tools = self._bare(get_all_agents("human")["ai-ml-scientist-agent"].tools)
+        assert {"predict_activity", "mammalian_predict"} <= tools
+
+    def test_comp_biologist_keeps_offtarget_reprediction(self):
+        """D-4: the comp-biologist re-predicts for the off-target audit. This
+        change must not touch that grant."""
+        tools = self._bare(get_all_agents("human")["comp-biologist-agent"].tools)
+        assert {"predict_activity", "mammalian_predict"} <= tools
+
+    def test_orchestrator_roster_does_not_advertise_prediction_to_biologist(self):
+        """The roster entry and the code grant drifted apart, which is how the
+        contradiction survived. Pin the biologist bullet to the real grant."""
+        prompt = get_orchestrator_prompt_for_sdk("zebrafish")
+        start = prompt.index("1. **biologist-agent**")
+        end = prompt.index("2. **ai-ml-scientist-agent**")
+        section = prompt[start:end]
+        for name in ("predict_activity", "mammalian_predict"):
+            assert name not in section, (
+                f"orchestrator roster still offers {name} to the biologist"
+            )
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_biologist_prompt_states_the_boundary(self, organism):
+        """Wording regression guard. The shared ``ORGANISM_CONTEXT`` blocks
+        still name ``mammalian_predict`` (they are role-shared, and already
+        name ``mammalian_optimize`` which the biologist has never held), so
+        the biologist prompt must say who owns prediction."""
+        prompt = get_all_agents(organism)["biologist-agent"].prompt
+        assert "do not run activity prediction" in prompt.lower()
+
+
 class TestGetAllAgentsMammalianTools:
     """Active role agents can access mammalian MCP tools for human/mouse runs."""
 
