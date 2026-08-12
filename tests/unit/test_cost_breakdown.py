@@ -18,19 +18,22 @@ from agenticcre.sdk.result import DesignResult
 
 
 def _bare_agent() -> AgenticCREAgent:
-    """Construct an AgenticCREAgent WITHOUT running a real query — just the
-    attributes the instrumentation methods touch."""
-    agent = AgenticCREAgent.__new__(AgenticCREAgent)
-    agent._result = DesignResult()
-    agent._role_usage_est = {}
-    agent._pending_obs = {}
-    agent._obs_step_counter = 0
-    agent._subagent_role_by_parent = {}
-    agent._subagent_pending_reasoning = {}
-    agent._pending_reasoning_blocks = []
-    agent._final_text = ""
+    """A real AgenticCREAgent, minus the disk-writing hooks.
+
+    This used to build the object with ``__new__`` and hand-set the handful of
+    attributes the instrumentation touched. That drifted: when ``__init__``
+    gained ``_reasoning_provenance`` and ``_process_message`` started writing to
+    it, the fixture had no such attribute and every test here died with
+    AttributeError -- a test-only failure that looked like a production bug and
+    is invisible in any real run.
+
+    ``__init__`` does no I/O and no network (measured: ~0 ms), so there is
+    nothing to avoid. Constructing it for real means the fixture cannot fall
+    behind the class again.
+    """
+    agent = AgenticCREAgent(use_harness=True)
     # Non-FileLoggingHooks => _direct_log / write_observation short-circuit
-    # (no disk I/O), so the instrumentation can be exercised hermetically.
+    # (no disk I/O), so the instrumentation stays hermetic.
     agent._hooks = ReasoningCaptureHooks(session_id="test")
     return agent
 

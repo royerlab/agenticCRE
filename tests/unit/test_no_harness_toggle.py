@@ -71,10 +71,23 @@ class TestProviderRouting:
 
 
 class TestRoleAgentModel:
-    def test_default_keeps_opus(self):
+    def test_default_pins_role_agents_to_the_orchestrator_model(self):
+        """Role agents inherit the orchestrator's PINNED model, not an alias.
+
+        This asserted `ad.model == "opus"` -- the floating alias sdk_agents.py
+        sets. agent.py:262 deliberately replaced that with
+        `role_agent_model or model`, because role agents emit the bulk of the
+        reasoning (148 turns vs the orchestrator's 82) and leaving them on an
+        alias meant most of a run executed on an unrecorded model version.
+        Asserting the alias would re-pin the suite to the less reproducible
+        behaviour, so it asserts the propagation instead.
+        """
         agent = AgenticCREAgent(use_harness=True)
         options = _build(agent)
-        assert all(ad.model == "opus" for ad in options.agents.values())
+        assert agent.role_agent_model == agent.model
+        assert all(ad.model == agent.model for ad in options.agents.values())
+        # A concrete version, not an alias -- that is the whole point.
+        assert agent.model.startswith("claude-"), agent.model
 
     def test_override_retargets_all_role_agents(self):
         agent = AgenticCREAgent(use_harness=True, role_agent_model="openai/gpt-5")
