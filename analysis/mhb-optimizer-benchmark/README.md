@@ -16,13 +16,27 @@ overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (co
 | SA (simulated annealing) | 0.38 | 0.27 | 0.15 | ~39 min |
 | FastSeqProp-Gumbel | 0.06 | 0.13 | 0.12 | ~6.8 min |
 | AdaLead (evolutionary) | 0.04 | 0.04 | 0.03 | ~1.2 min |
-| Ledidi (gradient editing) | −0.02 | 0.045 | 0.048 | ~6.4 min (155 edits, no gain) |
+| ~~Ledidi (gradient editing)~~ | ~~−0.02~~ | — | — | **RETRACTED 2026-08-11 — see below** |
 
-**Takeaways.** (1) Greedy **ISM wins** on final specificity, but is **~55× slower** than the runner-up.
-(2) **FastSeqProp-STE is the strong, cheap runner-up** (54% of ISM's log_gap in 0.1% of the wall-time).
-(3) The population/gradient-editing methods (AdaLead, FastSeqProp-Gumbel, Ledidi) barely move the
-objective on this rugged, low-baseline landscape — consistent with the prior AdaLead-fails and
-weak-Ledidi findings. (4) **ISM is robust across seeds**: an existing 8-seed ISM/MHB/log_gap sweep
+> **Ledidi row retracted (2026-08-11).** The −0.02 was not a measurement of Ledidi. `ledidi_tools`
+> decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so 155 of the 200 positions were
+> permuted before scoring. The committed sequence is 89.5% identical to `permute(start)` and 22.5%
+> identical to `start`; the "155 edits" in the run log is 21 real edits plus 134 permutation
+> artifacts. Three further defects were live in the same run. Fixed in `fix/ledidi-encoding`; a rerun
+> is pending and this table must be regenerated when it lands. Do not cite the old value.
+> See `docs/reviews/optimizer-implementation-audit-2026-08-11.md`.
+
+**Takeaways.** (1) Greedy **ISM reaches the highest final specificity** at its default budget. On
+wall-clock, quote one operating point and say which: ISM's score was taken at round 55 (10,049 s)
+while the 5.1 h in the table is its full 100-round run, so the earlier "~55× slower than the runner-up"
+divided a round-55 score by a round-100 time. At a matched 60k-call budget ISM is in fact the *fastest*
+to its best (10,049 s vs SA 13,735 s vs AdaLead 14,802 s).
+(2) **FastSeqProp-STE is the strong, cheap runner-up** (54% of ISM's log_gap). Its wall-time advantage
+is real but is a budget difference, not a per-call speedup: wall-clock tracks oracle calls.
+(3) FastSeqProp-Gumbel is weak on this landscape. **AdaLead's 0.04 is a budget artifact, not a
+property of the method** — it ran at 240 oracle calls against ISM's 60,000. At matched budget it
+reaches 0.888, and below 20k calls it *beats* ISM (0.328 vs 0.020 at ~2k). See the ladder in
+`budget_sweep/`. (4) **ISM is robust across seeds**: an existing 8-seed ISM/MHB/log_gap sweep
 (5 random + 3 endogenous starts, `seed-exploration`) spans **1.06–1.18 (mean 1.14)** — overlaid on the
 ISM bar in panel A. NB those seeds used *varied* starts, so the matched seed42 bar (0.99) is one
 specific (low-end) start, not the seed mean; only ISM is multi-seeded here, the other methods are
@@ -90,9 +104,11 @@ equal brightness (ISM T=1.29 vs SA T=0.95 at log_gap 0.99 vs 0.96). Panel (a) is
 iso-compute, so it ships alongside the ladder as rule R6 requires.
 
 The honest claim is *not* "ISM dominates" — at ≤8k oracle calls it is the worst of the three
-discrete methods. Two supporting results live in the caption rather than a panel: Ledidi's failure is
-architectural (its edit penalty is computed over the full 524 kb context), and AdaLead cannot exploit
-ISM basins (warm-started on 8 ISM optima it never improved on 1.1929 over 300 generations).
+discrete methods. One supporting result lives in the caption rather than a panel: AdaLead cannot
+exploit ISM basins (warm-started on 8 ISM optima it never improved on 1.1929 over 300 generations).
+The former companion claim, that Ledidi's failure was architectural because its edit penalty spanned
+the full 524 kb context, is withdrawn — that penalty's reference was itself in the wrong channel
+order, so its 15,173 → 39,184 climb was counting the decode permutation.
 
 Get the caption with `python make_si3_panel.py --print-caption`.
 
