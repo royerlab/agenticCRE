@@ -10,13 +10,14 @@
 | Arm | Published | Now | What changed |
 |---|---|---|---|
 | **ISM** | 0.9894 | **0.9894** | nothing — the only arm that survived re-derivation |
+| **SA (1 proposal)** | — | **1.2316** | new arm. "Simulated annealing" is defensible only here, and it leads the table |
 | Ledidi | −0.0174 | **0.9809** | one-hot decode permuted 155 of 200 positions; fixed and rerun |
-| FastSeqProp-STE | 0.5352 | **0.8612** | scored through a train-mode oracle; re-measured in eval |
-| FastSeqProp-Gumbel | 0.0600 | **0.0185** | same cause, opposite direction |
+| FastSeqProp-STE | 0.5352 | **0.9769** | train-mode oracle. Re-measuring the same sequence gave 0.8612; rerunning in eval gave 0.9769 |
+| FastSeqProp-Gumbel | 0.0600 | **0.0640** | same cause, but Gumbel is genuinely weak — the defect was not its problem |
+| SA (best-of-32) | 0.3771 | 0.3771 | the number is real; the **name** was not. Renamed "batched greedy hill climbing (Metropolis-gated)" |
 | AdaLead | 0.0414 | rerunning | measured at 240 oracle calls against ISM's 60,000, and both defining mechanisms of the method were absent |
-| SA | 0.3771 | 0.3771 | the number is real; the name "simulated annealing" is not defensible for the shipped best-of-32 configuration |
 
-**Five of six.** That tally is the argument for the reframe: a figure whose numbers were re-derived from their artifacts is worth more than one nobody rechecked. Nothing here was found by reading a table — every correction came from recomputing a number from the artifact that produced it.
+**Only ISM's number survived.** Three arms now sit within 0.0125 of each other — ISM 0.9894, Ledidi 0.9809, FastSeqProp-STE 0.9769 — across a **137-fold wall-clock range**, 133 s to 18,273 s. And SA at one proposal beats all of them on this single seed, at ~32,000 oracle calls against ISM's 60,000, with the highest absolute brightness in the table (T 2.029 against ISM's 1.290). That tally is the argument for the reframe: a figure whose numbers were re-derived from their artifacts is worth more than one nobody rechecked. Nothing here was found by reading a table — every correction came from recomputing a number from the artifact that produced it.
 
 ---
 

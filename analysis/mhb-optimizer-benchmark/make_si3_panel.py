@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Render SI-3: why greedy ISM is the default optimizer (MHB@16hpf, log_gap, seed42).
+"""Render SI-3: optimizer choice is a budget and wall-clock question (MHB@16hpf, log_gap, seed42).
+
+Originally titled "why greedy ISM is the default optimizer". That thesis did not survive
+re-deriving the numbers: of seven arms only ISM's original value held, and three methods now
+sit within 0.0125 of each other across a 137-fold wall-clock range. See the caption.
 
 Four panels:
-  a) final log_gap per optimizer -- POINTS, not bars. Five of six methods are n=1, so a
-     bar (which implies a summary over a distribution) would overstate what was measured.
+  a) final log_gap per optimizer -- POINTS, not bars. EVERY arm is n=1, so a bar (which
+     implies a summary over a distribution) would overstate what was measured.
      Filled = the matched seed42 run; open = whatever additional measurements exist.
   b) best log_gap vs compute budget -- the matched-oracle-call ladder.
   c) convergence vs CUMULATIVE oracle calls -- the one axis that is comparable across
@@ -46,11 +50,13 @@ plt.rcParams.update({
     "xtick.minor.width": 0.4, "ytick.minor.width": 0.4,
 })
 
-_METHOD_ORDER = ["ISM", "FastSeqProp-STE", "SA", "FastSeqProp-Gumbel", "AdaLead", "Ledidi"]
+_METHOD_ORDER = ["SA (1 proposal)", "ISM", "Ledidi", "FastSeqProp-STE",
+                 "SA (best-of-32)", "FastSeqProp-Gumbel", "AdaLead"]
 COLORS = dict(zip(_METHOD_ORDER, get_palette(len(_METHOD_ORDER), "qual")))
 _DEFAULT = "#777777"
 
-_SHORT = {"FastSeqProp-STE": "fsp-ste", "FastSeqProp-Gumbel": "fsp-gumbel"}
+_SHORT = {"FastSeqProp-STE": "fsp-ste", "FastSeqProp-Gumbel": "fsp-gumbel",
+          "SA (1 proposal)": "sa-1prop", "SA (best-of-32)": "sa-batch32"}
 
 _CSV_STEMS = [
     "final_scores", "budget_scores", "budget_walltime", "ism_seed_distribution",
@@ -66,22 +72,26 @@ _CALLS_PER_STEP = {"ISM": 600, "SA": 8, "AdaLead": 8}
 # method by forward-pass count is apples-to-oranges (budget_sweep/README.md).
 _DISCRETE = ["ISM", "SA", "AdaLead"]
 
-CAPTION = """SI-3. Greedy ISM as the default optimizer. Six optimizers on a matched configuration
+CAPTION = """SI-3. Optimizer choice is a budget and wall-clock question. Seven arms on a matched target
 (midbrain-hindbrain boundary @ 16 hpf; log_gap = log(T+e) - log(B+e), e = 0.1; background = mean of
 all other 16 hpf cell types; identical 200 bp seed42 start; DanioDecima; legacy chr4 + EBFP cassette).
 Compute budget throughout is nominal oracle calls = DanioDecima forward passes, counted analytically
 per method (ISM n_steps x 200 x 3; SA max_iter x 8; AdaLead n_generations x 8) -- not GPU-hours,
 though measured wall-clock tracks it within ~1.2x across the three discrete methods.
-(a) Final log_gap per optimizer, each at its own default budget -- NOT iso-compute. Drawn as points
-rather than bars because five of the six methods are n=1: filled markers are the matched seed42 run,
-open markers are the only additional measurements that exist (ISM: 8 varied START sequences, a seed
-distribution and not a matched error bar, all still improving at round 100 so the range is a lower
-bound; FastSeqProp-STE: 1 re-run of the identical config at the same seed, which lands at 0.5318 vs
-0.5352 and with materially different T/B, so this method is not bit-reproducible; FastSeqProp-Gumbel:
-6 hyperparameter configs, whose best of 0.098 refutes the hypothesis that Gumbel was merely
-mis-tuned). SA, AdaLead and Ledidi have no replicate anywhere, so no spread is drawn for them.
-(b) At matched budget the ordering largely dissolves: ISM 0.989 / SA 0.957 / AdaLead 0.888 at 60k,
-and at <=20k SA and AdaLead EXCEED ISM -- greedy ISM is sample-inefficient early. ISM's rungs are
+(a) Final log_gap per optimizer, each at its own configuration -- BUDGETS NOT MATCHED. Drawn as points
+rather than bars because every arm is n=1: filled markers are the matched seed42 run,
+open markers are the only additional measurements that exist, and ISM is now the only arm with any:
+8 varied START sequences, a seed distribution rather than a matched error bar, all still improving at
+round 100 so the range is a lower bound. The FastSeqProp replicates that earlier versions of this panel
+drew are WITHHELD: all of them (STE's 1 re-run at 0.5318, Gumbel's 6 hyperparameter configs topping out
+at 0.098) were measured with the oracle in train() mode, so plotting them against an eval-mode filled
+marker would present a defect as run-to-run variance -- for STE it drew a 0.53-0.98 range that is
+train-vs-eval, not noise. STE's non-bit-reproducibility is still real (0.5318 vs 0.5352 with materially
+different T/B, both in train mode) and is the reason its 0.977 should be read as a single draw. Both SA
+arms, AdaLead and Ledidi have no replicate anywhere.
+(b) At matched budget the ordering largely dissolves: ISM 0.989 / SA 0.957 / AdaLead 0.888 at 60k
+(these SA rungs are the BATCHED configuration), and at <=20k SA and AdaLead EXCEED ISM -- greedy ISM
+is sample-inefficient early. ISM's rungs are
 1,800 / 7,800 / 19,800 because its budget quantises in units of 600 calls, so the 20k comparison
 carries a 1% budget mismatch. AdaLead's 60k point excludes offspring, so its true count likely
 exceeds 60k and that point is slightly flattered.
@@ -91,23 +101,44 @@ saturates early. The gradient methods are omitted here because a gradient step i
 equivalent. (d) At matched 60k, ISM and SA reach nearly the same log_gap (0.989 vs 0.957) but very
 different absolute target activity (T = 1.29 vs 0.95) -- equal specificity does not mean equal
 brightness, and for a lightsheet reporter readout brightness is the measurement.
-LEDIDI CORRECTED (2026-08-12). The Ledidi value in earlier versions of this panel, -0.017, was not a
-measurement of Ledidi: ledidi_tools decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so
-155 of 200 positions were permuted before scoring, and the run log's "155 edits" was 21 real edits plus
-134 permutation artifacts. Three further defects were live in the same run (edit-penalty reference in
-the wrong channel order, an inert out-of-element position lock, and a mask covering the element but not
-the cargo). All four are fixed and the arm was rerun at the identical configuration (job 35398445):
-Ledidi reaches log_gap 0.9809 (T = 1.2500, B = 0.4062) with 38 edits in 668 s. The earlier
-explanation -- that the edit penalty over the full 524 kb context dominated the objective -- is void:
-that penalty's reference was itself permuted, so its 15,173 -> 39,184 climb was counting the
-permutation. Post-fix the final input loss is 38.0, exactly the edit count.
-So ISM at 0.9894 and Ledidi at 0.9809 are separated by 0.0085, each measured at its own natural
-configuration: Ledidi 668 s, ISM 18,273 s. THE COMPUTE BUDGETS ARE NOT MATCHED AND CANNOT BE MADE SO
-on this axis -- Ledidi is a gradient method, and a gradient step is not a forward-pass equivalent, which
-is the same reason panel (c) omits the gradient methods. Read the wall-clock difference as "each method
-at its own natural operating point", not as a like-for-like speedup. Both arms are n=1: one seed, one
-target, one scaffold, no replicate anywhere, so a 0.0085 gap supports "effectively tied" and does not
-support "Ledidi matches ISM". See docs/reviews/optimizer-implementation-audit-2026-08-11.md.
+OF SEVEN ARMS, ONLY ISM'S ORIGINAL NUMBER SURVIVED RE-DERIVATION (2026-08-12). Every other value in
+panel (a) changed once its number was recomputed against the artifact that produced it. Ledidi
+-0.017 -> 0.981: ledidi_tools decoded one-hot as A,T,C,G while gReLU encodes A,C,G,T, so 155 of 200
+positions were permuted before scoring, and the log's "155 edits" was 21 real edits plus 134
+permutation artifacts; three further defects were live in the same run; post-fix the final input loss
+is 38.0, exactly the edit count. FastSeqProp-STE 0.535 -> 0.977 and Gumbel 0.060 -> 0.064: both were
+scored through an oracle left in train() mode, with dropout active and BatchNorm mutating its running
+buffers, so the hard evaluation drifted -0.020 per 40 forwards while a run does 500; both arms were
+rerun with the oracle held in eval(). AdaLead 0.041 was measured at 240 oracle calls against ISM's
+60,000, AND both defining mechanisms of the published method -- the greedy rollout and the adaptive
+(1-kappa)*best parent threshold -- were absent from the implementation; both are now implemented and
+the arm is rerunning at a matched 60,000 calls. SA's number was real but its NAME was not: see below.
+SA APPEARS TWICE, UNDER TWO HONEST NAMES, because the two configurations are different methods.
+"Simulated annealing" is defensible only at proposals_per_step=1, where the Metropolis test governs:
+that run accepts 2,563 uphill moves in 32,000 steps (8.0%) and its acceptance of worse moves falls
+from 0.494 at T=0.020 to 0.027 at T=0.0075 within a fixed delta band, so the schedule bites. The
+shipped best-of-32 configuration takes the argmax of 32 draws and applies Metropolis to that maximum,
+which breaks the symmetric-proposal assumption; its temperature moves the outcome by 0.039 across a
+100,000-fold sweep against 0.740 at one proposal. It is labelled "batched greedy hill climbing
+(Metropolis-gated, best-of-32)" and must not be called annealing. Panels (b), (c) and (d) read the
+compute ladder, whose SA rungs are all the BATCHED configuration.
+BUDGETS ARE NOT MATCHED IN PANEL (a) AND FOR THE GRADIENT METHODS CANNOT BE. SA at one proposal spent
+~32,000 oracle calls against the batched arm's ~8,000, so 1.232 against 0.377 is not like-for-like. The
+comparison that carries weight is against the ladder: batched SA reaches 0.957 at 60,000 calls, so
+single-proposal SA at ~32,000 beats batched SA at 60,000 and also beats ISM at 60,000, at roughly half
+ISM's budget. For Ledidi and FastSeqProp no oracle-call budget exists at all, because a gradient step
+is not a forward-pass equivalent -- the same reason panel (c) omits them. Read every wall-clock figure
+as "each method at its own natural operating point", never as a like-for-like speedup.
+EVERY ARM IS n=1: one seed, one target, one scaffold, no replicate anywhere. So SA at one proposal
+"beats ISM on this single seed", not "beats ISM". ISM, Ledidi and FastSeqProp-STE fall within 0.0125 of
+each other across a 137-fold wall-clock range (133 s to 18,273 s), which supports "effectively tied"
+and not "matches". FastSeqProp-STE is additionally the one arm with demonstrated run-to-run
+variability -- a rerun of its published config landed at 0.5318 against 0.5352 with materially
+different T/B -- so its 0.977 is a single draw from a method that is not bit-reproducible.
+ABSOLUTE BRIGHTNESS IS NOT A TIE. SA at one proposal reaches T = 2.029 against ISM's 1.290, Ledidi's
+1.250 and FastSeqProp-STE's 1.101. On panel (d)'s axis, the one that matters for a lightsheet reporter
+readout, that is a lead rather than a tie -- again on a single seed.
+See docs/reviews/optimizer-implementation-audit-2026-08-11.md.
 One result that lives in text rather than a panel: AdaLead cannot exploit ISM basins -- warm-started
 on 8 ISM optima it never improved on 1.1929 across 300 generations, collapsing to a monoculture.
 LEGACY SCAFFOLD (chr4:29,480,218, EBFP cargo): absolute target activity is ~10x higher than the
@@ -147,11 +178,14 @@ def _extra_measurements(method: str, ism_seed_dist: pd.DataFrame, gumbel: pd.Dat
     """
     if method == "ISM":
         return list(ism_seed_dist["final_log_gap"]), "8 varied starts"
-    if method == "FastSeqProp-Gumbel":
-        return list(gumbel.loc[gumbel["arm"] == "Gumbel", "best_hard_score"]), "6 hp configs"
-    if method == "FastSeqProp-STE":
-        others = [v for v in repro["log_gap"] if abs(v - matched) > 1e-9]
-        return others, "1 re-run"
+    # The FastSeqProp replicates in reproducibility_spread.csv and
+    # gumbel_sweep_scores.csv were ALL measured with the oracle in train() mode. The
+    # filled markers for those two arms are now eval-mode reruns, so plotting the old
+    # values as a spread would present a defect as run-to-run variance -- for STE it
+    # would draw a 0.53-0.98 range that is really train-vs-eval, not noise. They are
+    # withheld until eval-mode replicates exist. The caption says so.
+    if method in ("FastSeqProp-Gumbel", "FastSeqProp-STE"):
+        return [], ""
     return [], ""
 
 
@@ -188,7 +222,7 @@ def _panel_a_final_points(ax, final: pd.DataFrame, ism_seed_dist: pd.DataFrame,
     ax.set_xlim(-0.6, len(df) - 0.4)
     ax.set_xlabel("optimizer")
     ax.set_ylabel("final log_gap = log(t+ε) − log(b+ε), ε=0.1")
-    ax.set_title("a. final log_gap at each method's own default budget\n(not iso-compute — see panel b)")
+    ax.set_title("a. final log_gap at each method's own configuration\n(budgets NOT matched — see panel b and the caption)")
     ax.set_ylim(-0.12, 1.30)
     ax.annotate(
         "filled = matched seed42 run\nopen = the only other measurements that exist:\n"

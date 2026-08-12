@@ -11,12 +11,13 @@ overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (co
 
 | Method | log_gap | T | B | wall-clock |
 |---|---|---|---|---|
-| **ISM** (greedy) | **0.99** | 1.29 | 0.42 | ~5.1 h |
-| **Ledidi** (gradient editing) | **0.98** | 1.25 | 0.41 | ~11 min |
-| FastSeqProp-STE (gradient) | 0.54 | 0.70* | 0.37* | ~5.5 min |
-| SA (best-of-32, Metropolis-gated) | 0.38 | 0.27 | 0.15 | ~39 min |
-| FastSeqProp-Gumbel (single-sample) | 0.06 | 0.13* | 0.12* | ~6.8 min |
-| AdaLead (elitist GA) | 0.04 | 0.04 | 0.03 | ~1.2 min |
+| **SA (1 proposal)** — simulated annealing | **1.23** | **2.03** | 0.52 | ~2.3 h |
+| **ISM** (greedy) | 0.99 | 1.29 | 0.42 | ~5.1 h |
+| **Ledidi** (gradient editing) | 0.98 | 1.25 | 0.41 | ~11 min |
+| **FastSeqProp-STE** (gradient) | 0.98 | 1.10 | 0.35 | **~2.2 min** |
+| SA (best-of-32) — batched greedy hill climbing | 0.38 | 0.27 | 0.15 | ~39 min |
+| FastSeqProp-Gumbel (single-sample) | 0.06 | 0.18 | 0.17 | ~2.3 min |
+| AdaLead (rerunning at 60k) | 0.04 | 0.04 | 0.03 | ~1.2 min |
 
 > **Of six arms, only ISM's original number survived re-derivation.** Ledidi
 > −0.0174 → 0.9809 (one-hot decode permuted 155 of 200 positions). FastSeqProp-STE
@@ -38,10 +39,18 @@ forward-pass equivalent, which is why panel (c) of the figure omits them from th
 Do not read any wall-clock ratio in this table as a like-for-like speedup. Where budgets *can* be
 matched (the three discrete methods) the ladder in `budget_sweep/` is the comparison to use.
 
-\* FastSeqProp T and B were measured with the oracle left in `train()` mode, which inflates absolute
-activity by ~95% (T 0.0827 → 0.1615 on a control sequence). Their **log_gap is unaffected** — it is a
-difference of logs and the inflation cancels — but do not quote these two T/B values. Re-measurement
-pending. See `docs/reviews/optimizer-implementation-audit-2026-08-11.md` §1c.
+**SA appears twice because the two configurations are different methods.** "Simulated annealing" is
+defensible only at `proposals_per_step=1`, where the Metropolis test governs — that run accepts 8.0% of
+steps uphill and its acceptance of worse moves falls from 0.494 at T=0.020 to 0.027 at T=0.0075 in a
+fixed delta band. The shipped best-of-32 configuration takes the argmax of 32 draws and applies
+Metropolis to that maximum, which breaks the symmetric-proposal assumption; its temperature moves the
+outcome by 0.039 across a 100,000-fold sweep against 0.740 at one proposal. **Do not call the batched
+configuration annealing.** The ladder in `budget_sweep/` is all the batched variant.
+
+**SA (1 proposal) spent ~32,000 oracle calls against the batched arm's ~8,000**, so 1.23 against 0.38 is
+not like-for-like. The comparison that carries weight is against the ladder: batched SA reaches 0.957 at
+60,000 calls, so single-proposal SA at ~32,000 beats batched SA at 60,000 *and* beats ISM at 60,000, at
+roughly half ISM's budget — **on this single seed**.
 
 > **The Ledidi value changed on 2026-08-12, from −0.02 to 0.98.** The old figure was not a measurement
 > of Ledidi: `ledidi_tools` decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so 155 of
