@@ -161,12 +161,12 @@ def test_mock_oracle_is_monotone_in_hamming_distance_to_plant():
 # AdaLead — Sinai et al., arXiv:2010.02141
 # ═══════════════════════════════════════════════════════════════════════════
 
-def test_adalead_oracle_budget_is_population_times_generations():
-    """AdaLead's total oracle spend, measured. Establishes the budget confound.
+def test_adalead_legacy_mode_reproduces_the_pre_fix_accounting():
+    """``kappa=None, rollout=False`` restores the earlier fixed spend.
 
-    The published head-to-head ran AdaLead at its defaults (20 x 30) against
-    ISM at 100 rounds. ISM spends 3*L per round. At L=200 that is 60,000
-    calls against AdaLead's 600 -- a 100x budget gap, not a 1x comparison.
+    Kept so the pre-2026-08-12 behaviour stays reachable and the budget confound
+    behind the published 0.0414 remains reproducible: the head-to-head ran 8 x 30
+    = 240 oracle calls against ISM's 60,000.
     """
     tools, _ = make_tools()
     rng = np.random.RandomState(3)
@@ -177,46 +177,123 @@ def test_adalead_oracle_budget_is_population_times_generations():
         start_sequence=start, target_celltype="mhb", timepoint="16hpf",
         n_population=8, n_generations=5, objective_mode="log_gap",
         ratio_epsilon=RATIO_EPS, verbose=False, seed=42,
+        kappa=None, rollout=False,
     )
-    # 8 to score the initial population, then 8 per generation. No inner rollout.
+    # 8 to score the initial population, then exactly 8 per generation
     assert tools.model.calls == 8 + 8 * 5, (
         f"expected {8 + 8 * 5} oracle calls, measured {tools.model.calls}"
     )
 
 
-def test_adalead_has_no_greedy_rollout():
-    """The defining AdaLead step is missing.
+def test_adalead_greedy_rollout_extends_improving_lineages():
+    """Algorithm 1's rollout is present: oracle calls per generation vary.
 
-    Algorithm 1 of the paper mutates a child, scores it with the MODEL, and
-    keeps extending that child while the score improves. The rollout length is
-    data dependent, so oracle calls per generation must vary. This
-    implementation always spends exactly n_population per generation, which
-    proves the rollout is absent.
+    The paper mutates a child, scores it with the MODEL, and keeps extending that
+    child while the score improves. Rollout length is data dependent, so the
+    number of sequences scored per generation cannot be constant. Before
+    2026-08-12 it was always exactly n_population, which is how the absence was
+    detected.
     """
     tools, _ = make_tools()
     rng = np.random.RandomState(4)
     start = _rand_seq(rng, ELEMENT_LEN)
 
-    per_generation = []
-    n_pop, n_gen = 6, 6
-    before = 0
-    tools.model.calls = 0
+    batch_sizes = []
     orig = tools.predict_activity_batch
 
     def counting(seqs, *a, **kw):
-        nonlocal before
-        before = len(seqs)
-        per_generation.append(before)
+        batch_sizes.append(len(seqs))
         return orig(seqs, *a, **kw)
 
     tools.predict_activity_batch = counting
-    tools.optimize_sequence_adalead(
+    res = tools.optimize_sequence_adalead(
         start_sequence=start, target_celltype="mhb", timepoint="16hpf",
-        n_population=n_pop, n_generations=n_gen, objective_mode="log_gap",
+        n_population=6, n_generations=6, objective_mode="log_gap",
         ratio_epsilon=RATIO_EPS, verbose=False, seed=7,
     )
-    assert len(per_generation) == n_gen + 1          # init + one batch per generation
-    assert set(per_generation) == {n_pop}           # never varies => no rollout
+
+    # more batches than generations+1, because each rollout depth is one batch
+    assert len(batch_sizes) > 6 + 1, (
+        f"only {len(batch_sizes)} batches for 6 generations: no rollout happened"
+    )
+    # and lineages die off as they stop improving, so depths shrink within a run
+    assert len(set(batch_sizes)) > 1, (
+        f"batch size never varied ({set(batch_sizes)}): rollout is not data dependent"
+    )
+    hist = res["history"]
+    assert "rollout_depth" in hist.columns
+    assert (hist["rollout_depth"] >= 1).all()
+    assert hist["rollout_depth"].max() > 1, "no generation ever extended a lineage"
+
+
+def test_adalead_rollout_only_extends_children_that_improved():
+    """A lineage must survive exactly while it beats its own previous score.
+
+    Checked by construction rather than by outcome: on the planted landscape the
+    surviving count at each depth can never exceed the number that improved at
+    the previous depth.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(24)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    batches = []
+    orig = tools.predict_activity_batch
+
+    def capture(seqs, *a, **kw):
+        out = orig(seqs, *a, **kw)
+        batches.append((list(seqs), out))
+        return out
+
+    tools.predict_activity_batch = capture
+    tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=8, n_generations=3, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=31, recombination_rate=0.0,
+    )
+
+    # within one generation the batch size is non-increasing across depths
+    sizes = [len(s) for s, _ in batches]
+    runs, cur = [], [sizes[0]]
+    for n in sizes[1:]:
+        if n > cur[-1]:
+            runs.append(cur); cur = [n]
+        else:
+            cur.append(n)
+    runs.append(cur)
+    for run in runs:
+        assert run == sorted(run, reverse=True), (
+            f"a rollout grew instead of shrinking: {run}"
+        )
+    assert any(len(r) > 1 for r in runs), "no multi-depth rollout observed"
+
+
+def test_adalead_respects_max_oracle_calls():
+    """The hard budget cap, required for a budget-matched rerun.
+
+    Rollout makes the spend data dependent, so a matched comparison needs an exact
+    ceiling rather than an arithmetic prediction.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(25)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    cap = 120
+    tools.model.calls = 0
+    res = tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=8, n_generations=1000, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=13,
+        max_oracle_calls=cap,
+    )
+    assert tools.model.calls <= cap, (
+        f"cap {cap} exceeded: measured {tools.model.calls}"
+    )
+    assert res["oracle_calls"] == tools.model.calls, (
+        f"reported {res['oracle_calls']} but oracle saw {tools.model.calls}"
+    )
+    # the cap, not n_generations, is what stopped it
+    assert res["num_generations"] < 1000
 
 
 def test_adalead_recombination_produces_children_unlike_both_parents():
@@ -624,16 +701,27 @@ def test_gumbel_single_sample_gradient_is_high_variance():
     assert gum_spread > 0, "Gumbel gradient showed no sampling noise at all"
 
 
-def test_fastseqprop_puts_the_oracle_in_train_mode():
-    """The optimizer flips Decima to train() -- dropout on, BatchNorm using
-    batch statistics and updating its running buffers. The gradient is then
-    taken through a different function than the one used for scoring."""
+def test_fastseqprop_never_puts_the_oracle_in_train_mode():
+    """Every forward pass, gradient and hard-eval alike, must run in eval().
+
+    Before 2026-08-12 the optimizer called ``self.model.train()`` at :2141 and did
+    not restore ``eval()`` until :2413, so dropout was active and BatchNorm used
+    batch statistics while mutating its running buffers — which
+    ``requires_grad = False`` does not prevent. Two measured consequences:
+
+    - absolute activity inflated ~95% (T 0.082716 -> 0.161456 on a control), which
+      cancels in log_gap only when T and B move together and did NOT cancel on the
+      optimizer's own output (FSP-STE log_gap 0.535 -> 0.861 once re-measured);
+    - eval-mode log_gap drifted -0.020359 after 40 train-mode forwards,
+      cumulatively, against a 0.01 threshold — so the periodic hard evaluation
+      at :2238, which runs inside that window, selected a best score against a
+      moving target.
+    """
     tools, _ = make_tools()
     rng = np.random.RandomState(15)
     start = _rand_seq(rng, ELEMENT_LEN)
 
-    tools.model.eval()
-    assert not tools.model.training
+    tools.model.train()                      # start in the wrong mode on purpose
     seen = []
     real_forward = tools.model.forward
 
@@ -647,7 +735,261 @@ def test_fastseqprop_puts_the_oracle_in_train_mode():
         max_iterations=3, eval_every=1, objective_mode="log_gap",
         ratio_epsilon=RATIO_EPS, verbose=False,
     )
-    assert any(seen), "expected at least one forward pass in train mode"
+    assert seen, "no forward pass was observed"
+    assert not any(seen), (
+        f"{sum(seen)}/{len(seen)} forward passes ran in train mode"
+    )
+    # The caller arrived in train mode, so the contract is to hand it back that
+    # way. An earlier version of this test asserted the model ends in eval, which
+    # contradicted the restore behaviour rather than testing it.
+    assert tools.model.training, "the caller's mode was not restored"
+
+
+def test_fastseqprop_leaves_an_eval_mode_caller_in_eval_mode():
+    """The common case: caller in eval, optimizer runs, caller still in eval."""
+    tools, _ = make_tools()
+    rng = np.random.RandomState(28)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    tools.model.eval()
+    tools.optimize_sequence_gradient(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        max_iterations=3, eval_every=1, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False,
+    )
+    assert not tools.model.training, "the oracle was left in train mode"
+
+
+def test_fastseqprop_restores_the_callers_mode_on_exception():
+    """Mode is state on a shared singleton, so it must be restored even on error.
+
+    ``get_tools_instance`` hands out one instance per process, so leaking a mode
+    change contaminates every later prediction in that process.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(27)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    tools.model.train()                      # caller's mode, deliberately unusual
+    boom = RuntimeError("forced failure inside the loop")
+
+    def explode(x):
+        raise boom
+
+    tools.model.forward = explode
+    with pytest.raises(RuntimeError):
+        tools.optimize_sequence_gradient(
+            start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+            max_iterations=3, eval_every=1, objective_mode="log_gap",
+            ratio_epsilon=RATIO_EPS, verbose=False,
+        )
+    assert tools.model.training, (
+        "the caller's train mode was not restored after an exception"
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Naming fidelity: is each implementation entitled to its paper's name?
+#
+# The performance questions are settled elsewhere in this file. These probes ask
+# a different one, for the manuscript's sake: does the code do what the paper
+# whose name it carries specifies? Each deviation is pinned here so the report's
+# deviation list is machine-checked. If someone later adds a missing feature,
+# the corresponding probe goes RED and the report must be updated rather than
+# quietly drifting out of date.
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _params(fn):
+    import inspect
+    return set(inspect.signature(fn).parameters)
+
+
+def test_the_parameter_predicate_answers_both_ways():
+    """Guard the guard, so the source-level probes below cannot be vacuous."""
+    def sample(a, b=1, *, c=2):
+        pass
+    assert _params(sample) == {"a", "b", "c"}
+    assert "a" in _params(sample)
+    assert "zzz" not in _params(sample)
+
+
+def test_adalead_parent_set_is_the_adaptive_kappa_threshold():
+    """Algorithm 1's relative threshold is present and its pool size adapts.
+
+    The paper selects parents as ``{s : f(s) >= (1 - kappa) * max f}``, whose SIZE
+    tracks the score distribution — that adaptivity is the "Ada" in AdaLead. The
+    implementation writes it sign-safely as ``best - kappa*|best|``, which equals
+    ``(1-kappa)*best`` for positive scores and stays well defined for the negative
+    log_gap values that occur early.
+    """
+    tools, _ = make_tools()
+    params = _params(tools.optimize_sequence_adalead)
+    assert "kappa" in params, "the adaptive threshold is missing"
+    assert "top_k" in params, "the legacy fixed-count path should remain reachable"
+
+    rng = np.random.RandomState(26)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    wide = tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=12, n_generations=6, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=5, kappa=0.5,
+    )["history"]
+    narrow = tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=12, n_generations=6, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=5, kappa=0.001,
+    )["history"]
+
+    assert "n_parents" in wide.columns
+    # a looser threshold admits more parents; a fixed top_k could not respond
+    assert wide["n_parents"].mean() > narrow["n_parents"].mean(), (
+        f"kappa did not change the parent-pool size "
+        f"(kappa=0.5 mean {wide['n_parents'].mean():.2f}, "
+        f"kappa=0.001 mean {narrow['n_parents'].mean():.2f})"
+    )
+    # and the pool is not pinned to one value, i.e. it tracks the distribution
+    assert wide["n_parents"].nunique() > 1 or narrow["n_parents"].nunique() > 1
+
+
+def test_adalead_kappa_threshold_is_sign_safe():
+    """``best - kappa*|best|`` must equal ``(1-kappa)*best`` when best > 0, and
+    must still admit the best sequence when best < 0.
+
+    log_gap is negative for a poor starting sequence, where a literal
+    ``(1-kappa)*max`` would raise the bar above the maximum and empty the pool.
+    """
+    for best, kappa in ((2.0, 0.05), (0.5, 0.2), (-0.3, 0.05), (-1.7, 0.5)):
+        thresh = best - kappa * abs(best)
+        assert thresh <= best, f"threshold {thresh} excludes the best score {best}"
+        if best > 0:
+            assert thresh == pytest.approx((1 - kappa) * best)
+
+
+def test_adalead_mutates_a_fixed_count_not_a_per_position_rate():
+    """Deviation 3. The paper flips each position independently with rate mu.
+
+    Here exactly ``mutations_per_offspring`` distinct positions change, and each
+    is forced to a DIFFERENT base. The paper's mutate() can redraw the same base,
+    so its realised edit count is Binomial(L, mu) rather than a constant.
+    """
+    tools, _ = make_tools()
+    params = _params(tools.optimize_sequence_adalead)
+    assert "mutations_per_offspring" in params
+    for rate in ("mutation_rate", "mu", "per_position_rate"):
+        assert rate not in params, f"{rate!r} appeared; update the report"
+
+    # Behavioural, on the INITIAL population only. Those are the one generation
+    # whose parent is known to be the start sequence, so the realised edit count
+    # is directly observable: the paper's Binomial(L, mu) would spread, a fixed
+    # count cannot.
+    #
+    # An earlier version of this probe read every sequence the oracle saw across
+    # 4 generations and asserted a constant 3 edits from the start sequence. That
+    # was wrong and it failed, correctly: mutations ACCUMULATE, because each
+    # generation mutates the previous generation's survivors, so counts ran
+    # 3, 6, 7, 9, 10, 11, 12. "Exactly 3" holds against the PARENT, not against
+    # the original. Restricting to generation 0 is what makes the parent known.
+    n_pop = 6
+    a = "A" * ELEMENT_LEN
+    tools.model.seen.clear()
+    tools.optimize_sequence_adalead(
+        start_sequence=a, target_celltype="mhb", timepoint="16hpf",
+        n_population=n_pop, n_generations=1, mutations_per_offspring=3,
+        recombination_rate=0.0, top_k=2, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=3,
+    )
+    initial = tools.model.seen[:n_pop]          # [start] + n_pop-1 mutants of it
+    counts = sorted({ELEMENT_LEN - s.count("A") for s in initial})
+    assert counts == [0, 3], (
+        f"expected the start sequence plus mutants at exactly 3 edits, saw {counts}"
+    )
+
+
+def test_sa_applies_metropolis_to_the_batch_maximum():
+    """The deviation that decides whether "simulated annealing" is honest.
+
+    Textbook SA draws ONE proposal from a symmetric distribution and accepts with
+    ``min(1, exp(delta/T))``. This implementation draws
+    ``proposals_per_step`` and applies the test to the argmax. Pinned two ways:
+    the recorded ``batch_best_score`` must equal the best of the batch, and an
+    accepted step must adopt exactly that candidate.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(21)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    n_prop, n_iter = 8, 40
+    tools.model.seen.clear()
+    hist = _sa(tools, start, proposals=n_prop, iters=n_iter)["history"].iloc[:-1]
+
+    assert "batch_best_score" in hist.columns
+    assert set(hist["n_proposals"].unique()) == {n_prop}
+
+    # The load-bearing check: recompute each step's batch from the sequences the
+    # oracle actually saw and require the recorded batch_best_score to be their
+    # MAXIMUM. Asserting only that an accepted step adopts the candidate it
+    # scored would hold however the candidate was picked, so it would not
+    # distinguish argmax from a uniform draw.
+    seen = tools.model.seen[1:]                       # [0] is the initial score
+    assert len(seen) == n_prop * n_iter
+    for step in range(n_iter):
+        batch = seen[step * n_prop:(step + 1) * n_prop]
+        best = max(score_of(tools, s) for s in batch)
+        assert hist.iloc[step]["batch_best_score"] == pytest.approx(best, abs=1e-9), (
+            f"step {step}: recorded batch_best_score "
+            f"{hist.iloc[step]['batch_best_score']:.6f} is not the batch maximum "
+            f"{best:.6f} -- Metropolis is not being applied to the argmax"
+        )
+
+    accepted = hist[hist["accepted"]]
+    assert len(accepted) > 0
+    assert np.allclose(accepted["specificity"], accepted["batch_best_score"])
+
+
+def test_sa_spends_proposals_per_step_oracle_calls_each_step():
+    """SA's budget is max_iterations x proposals_per_step, measured."""
+    tools, _ = make_tools()
+    rng = np.random.RandomState(22)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    tools.model.calls = 0
+    _sa(tools, start, proposals=8, iters=20)
+    # 1 initial single-sequence score, then 8 per step
+    assert tools.model.calls == 1 + 8 * 20, (
+        f"expected {1 + 8 * 20} oracle calls, measured {tools.model.calls}"
+    )
+
+
+def test_gumbel_draws_one_sample_per_step_regardless_of_batch_size():
+    """FastSeqProp averages several samples per step; this draws one.
+
+    Linder & Seelig reduce the variance of the straight-through estimator by
+    sampling k sequences per update and averaging. ``batch_size`` is documented
+    "currently unused, reserved", so the variance measured in
+    ``test_gumbel_single_sample_gradient_is_high_variance`` is never averaged
+    down. Pinned behaviourally: raising ``batch_size`` changes nothing.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(23)
+    start = _rand_seq(rng, ELEMENT_LEN)
+    assert "batch_size" in _params(tools.optimize_sequence_gradient)
+
+    calls = {}
+    for bs in (1, 8):
+        tools.model.calls = 0
+        tools.optimize_sequence_gradient(
+            start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+            max_iterations=4, eval_every=2, objective_mode="log_gap",
+            ratio_epsilon=RATIO_EPS, use_gumbel=True, batch_size=bs,
+            entropy_weight=0.0, verbose=False,
+        )
+        calls[bs] = tools.model.calls
+
+    assert calls[1] == calls[8], (
+        f"batch_size now changes the work done ({calls}); it may have been "
+        "wired up, so the report's deviation list needs updating"
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════

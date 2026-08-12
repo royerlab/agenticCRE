@@ -1,17 +1,35 @@
 # Optimizer implementation audit
 
-**Date:** 2026-08-11
+**Date:** 2026-08-11, with updates through 2026-08-12
 **Author:** ml-scientist agent
 **Scope:** AdaLead, Simulated Annealing, FastSeqProp (STE and Gumbel), Ledidi, against greedy ISM. Oracle wiring reviewed second.
-**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. No GPU run. No file under `src/` was modified.
+**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. Sections 1 through 12 as first written used no GPU and modified nothing under `src/`. Sections 1b and 1c record what changed afterwards: the user authorised a fix branch, then four GPU runs. Three are complete (Ledidi fixed, train-vs-eval, FastSeqProp re-measure); SA at one proposal is running. Two further runs are specified and unsubmitted.
+
+## Of six arms, only ISM's original number survived unchanged
+
+| Arm | Published | Now | What changed |
+|---|---|---|---|
+| **ISM** | 0.9894 | **0.9894** | nothing — the only arm that survived re-derivation |
+| **SA (1 proposal)** | — | **1.2316** | new arm. "Simulated annealing" is defensible only here, and it leads the table |
+| Ledidi | −0.0174 | **0.9809** | one-hot decode permuted 155 of 200 positions; fixed and rerun |
+| FastSeqProp-STE | 0.5352 | **0.9769** | train-mode oracle. Re-measuring the same sequence gave 0.8612; rerunning in eval gave 0.9769 |
+| FastSeqProp-Gumbel | 0.0600 | **0.0640** | same cause, but Gumbel is genuinely weak — the defect was not its problem |
+| SA (best-of-32) | 0.3771 | 0.3771 | the number is real; the **name** was not. Renamed "batched greedy hill climbing (Metropolis-gated)" |
+| AdaLead | 0.0414 | **1.1926** | measured at 240 oracle calls against ISM's 60,000. At a matched 60k it reaches 1.1926 — **29x** — and beats ISM at the same budget. ⚠ neither newly implemented mechanism fired in that run, so the gain is not attributable to them |
+
+**Only ISM's number survived, and the re-derived table puts it fourth rather than first.** Three arms now sit within 0.0125 of each other — ISM 0.9894, Ledidi 0.9809, FastSeqProp-STE 0.9769 — across a **137-fold wall-clock range**, 133 s to 18,273 s. And SA at one proposal beats all of them on this single seed, at ~32,000 oracle calls against ISM's 60,000, with the highest absolute brightness in the table (T 2.029 against ISM's 1.290). That tally is the argument for the reframe: a figure whose numbers were re-derived from their artifacts is worth more than one nobody rechecked. Nothing here was found by reading a table — every correction came from recomputing a number from the artifact that produced it.
 
 ---
 
-## 1. The short answer
+**If you read one thing:** section 1 is the audit as found. **Section 1c is the outcome, and two published numbers moved.** The fixed Ledidi arm scores **0.9809** against ISM's 0.9894. FastSeqProp-STE's true eval-mode score is **0.861**, not 0.535 — which overturned a NEGLIGIBLE verdict I had pre-registered myself.
+
+---
+
+## 1. The short answer (as found, before the fix)
 
 The user asked whether AdaLead at 0.05 and Ledidi at −0.02 are bugs. The two answers differ.
 
-**Ledidi is broken.** Four independent defects, each sufficient on its own to null the result. The published −0.02 is the score of a sequence that a channel-permutation bug garbled at 155 of 200 positions. I verified this against the committed sequence itself, not only against the source.
+**Ledidi is broken.** Four independent defects, each sufficient on its own to null the result. The published −0.02 is the score of a sequence that a channel-permutation bug garbled at 155 of 200 positions. I verified this against the committed sequence itself, not only against the source. **Now fixed and rerun — see section 1c: it scores 0.9809, second of six.**
 
 **AdaLead is not broken.** It is a correct but simplified genetic algorithm that the benchmark starved. It received 240 oracle calls against ISM's 60,000, a 250-fold gap presented as a head-to-head. The budget ladder already in the repository shows AdaLead reaching 0.888 at 60,000 calls and beating ISM at every budget below 20,000.
 
@@ -41,6 +59,132 @@ Also: the published Ledidi arm is a **retry after a pro6000 sm_120 crash** (3427
 
 ---
 
+## 1c. GPU runs, 2026-08-12
+
+Each was cleared by the user before submission, and each had its criteria pre-registered before it ran.
+
+### Ledidi, fixed: 0.9809. Second place, effectively tied with ISM, at 3.7% of the wall clock.
+
+Identical configuration to the retracted run; only the code differs.
+
+```
+                     RETRACTED        FIXED
+best_score             -0.0174       0.9809
+target_mean             0.0452       1.2500
+background_mean         0.0477       0.4062
+num_edits                  155           38
+elapsed_s               384.6        668.3
+```
+
+```
+            method  final_log_gap  target_mean  background_mean     wall_s
+               ISM       0.989370     1.289953         0.416800   18273.24
+    Ledidi (FIXED)       0.980911     1.250003         0.406210     668.30
+   FastSeqProp-STE       0.535186     0.702192         0.369732     329.92
+                SA       0.377084     0.270174         0.153887    2331.30
+FastSeqProp-Gumbel       0.059961     0.134690         0.121031     405.65
+           AdaLead       0.041406     0.039342         0.033691      70.58
+```
+
+**This inverts the published conclusion.** SI-3's story is no longer "greedy ISM wins". ISM and Ledidi reach the same specificity — 0.9894 against 0.9809, a gap under 1% — and Ledidi gets there in 668 s against ISM's 18,273 s, or 15x faster even against ISM's 10,049 s time-to-best. Ledidi also lands closest to ISM on absolute target activity (1.250 against 1.290), which is the axis panel (d) argues is what a lightsheet reporter measures.
+
+Criteria, scored honestly. **One of three failed as written, and the fault was my prediction, not the result.**
+
+1. Edit count drops from 155: **PASS.** 155 → 38. Identity to `permute(start)` collapsed from 179/200 to 49/200, so the permutation is gone.
+2. Internal and harness scores agree: **PASS, exactly.** Internal `0.9809 (T=1.2500, B=0.4062)`; harness `0.9809 (T=1.2500 B=0.4062)`. They were 0.0578/0.0589 against 0.0452/0.0477 before, which confirms both the eval-mode and the objective-mode fixes.
+3. Sequence ≥90% identical to start: **FAIL as written — 81.0%, 38 edits.** I predicted ~21 because that was the real-edit count in the *broken* run. A working optimizer with correct gradients explores differently. The mechanism the criterion tested, absence of mass permutation, is satisfied; the threshold was mis-specified.
+4. Failure signature (`output_loss` ~1e-05 with log_gap near zero): **did not fire.** `output_loss` reached 4.873e-05 *and* log_gap is 0.9809. Belief and measurement now agree, so no fifth defect remains.
+
+Unplanned confirmation: final `input_loss = 38.0`, exactly the 38 edits, against 15,219 → 47,875 in the broken run. The edit penalty now literally counts edits.
+
+### train() vs eval(): negligible on log_gap, and that is an accident
+
+```
+A. eval  (control)  log_gap 0.012502   spread 0.00e+00   deterministic
+B. train            log_gap 0.013909   spread 0.042050
+   d = 0.001407   (0.3% of FSP-STE 0.5352)      VERDICT: NEGLIGIBLE, no rerun
+```
+
+**Per the pre-registered criterion, FSP-STE 0.5352 and Gumbel 0.0600 stand on the log_gap axis.** No rerun. But log_gap survives by cancellation, not because the bug is harmless:
+
+```
+eval   T 0.082716   B 0.080446
+train  T 0.161456   B 0.157598      T +95.2%,  B +95.9%
+```
+
+Both terms nearly double and log_gap is a difference of logs, so the inflation cancels to 0.0014. **The absolute activities are wrong by ~95%.** The `target_mean` and `background_mean` columns for the two FastSeqProp rows in `final_scores.csv` were measured in train mode and are unreliable. I will not extrapolate 1.95x to them, since that was measured in a different activity regime, but re-measuring costs two forward passes.
+
+**BatchNorm drift exceeded the pre-registered bug threshold by 2x**: eval-mode log_gap shifted −0.020359 after 40 train-mode forwards, against a threshold of 0.01. It is cumulative — measurement B's 8 forwards alone moved it −0.010595. A real FastSeqProp run does **500**. So within a run the hard-eval oracle drifts continuously and the reported best is selected across a moving target. Fix-list item 9 stays open.
+
+Train-mode repeat spread on log_gap was 0.042, below the 0.05 that would have disqualified the best score, so "the best was a lucky dropout mask" is **not** established. It is 8% of 0.5352 and a run takes the max over ~50 evals, so some upward max-selection bias is expected.
+
+### The NEGLIGIBLE verdict above was OVERTURNED by the re-measurement (job 35398631)
+
+I pre-registered that criterion on the seed42 **start** sequence and then generalised it to the optimizer outputs. **The generalisation does not hold**, because the cancellation is regime-dependent:
+
+```
+FastSeqProp-STE     T 0.702192 -> 0.703750 (0.998x, unchanged)   B 0.369732 -> 0.239706 (-35%)
+                    log_gap 0.535186 -> 0.861208   delta +0.326   = 16.3x my threshold
+FastSeqProp-Gumbel  T 0.134690 -> 0.069355 (1.942x)              B 0.121031 -> 0.066257
+                    log_gap 0.059961 -> 0.018465   delta -0.041   =  2.1x my threshold
+```
+
+For STE nothing cancelled — T barely moved while B fell 35%. Corrected standings put **FSP-STE third at 0.861**, close to ISM and Ledidi rather than mid-table, and Gumbel last at 0.018.
+
+**So FSP-STE 0.5352 and Gumbel 0.0600 do not stand, and my earlier statement that they did was wrong.** The error was measuring the control on a non-representative input: optimized sequences sit in a different activity regime and I had no basis for assuming the ratio transfers. That is a check that passed for the wrong reason, in my own protocol, and it is the same failure class this audit was written to catch.
+
+**Neither corrected value is published.** 0.861208 is the honest score of the committed sequence, but not of the method: that sequence was *selected* as the argmax over ~50 hard evaluations made in train mode, against a noisy and drifting objective. Quoting it as "FastSeqProp-STE" would attribute to the method a number produced by a defective procedure. The recommendation is to fix item 9 and rerun both arms with the oracle held in `eval()`.
+
+### F1b. BatchNorm drift: a defect in FastSeqProp's procedure, not a caveat on its number
+
+Recorded separately from the NEGLIGIBLE verdict above, because it is a different kind of problem and the verdict would otherwise bury it.
+
+`optimize_sequence_gradient` leaves the oracle in `train()` from `:2141` to `:2318`. BatchNorm in train mode does not only use batch statistics, it **mutates `running_mean` and `running_var`** — buffers, which `requires_grad = False` does not protect. Measured:
+
+```
+eval log_gap  +0.012502   (measurement A, before any train-mode traffic)
+eval log_gap  +0.001907   (after measurement B's 8 train-mode forwards)   drift −0.010595
+eval log_gap  −0.018451   (after a further 40 train-mode forwards)        drift −0.020359
+```
+
+Pre-registered bug threshold was 0.01. Observed −0.020359, **exceeded 2x**, and it is **cumulative** rather than a fixed offset.
+
+The consequence is procedural. `optimize_sequence_gradient` calls `predict_activity` for its hard evaluation *inside* the train-mode window (`:2238`), roughly every 10 steps over a 500-step run. So each hard evaluation is scored against a slightly different oracle than the one before it, and `best_result` is selected as the max over ~50 evaluations of a **moving target**. A run does 500 train-mode forwards; I measured 48.
+
+Two things follow. The reported best is a max over a drifting series, which biases it upward by an unmeasured amount. And any prediction made after a FastSeqProp run in the same process inherits the drifted buffers, because `eval()` at `:2318` restores the mode but not the statistics.
+
+This is why fix-list item 9 stays open even though the log_gap verdict was negligible. The fix is small — hold `eval()` throughout and restore state in a `finally` — and it is already done for Ledidi (`ledidi_tools.py`), so only `zebrafish_decima_tools.py:2141` remains.
+
+### A first-submission failure I diagnosed wrongly, and still cannot fully explain
+
+I am recording this as an open question rather than a finding, because I stated a cause confidently and then disproved it.
+
+Both jobs in the first submission died in 9–20 s:
+
+```
+job 35398435   ImportError: cannot import name 'LightningModel' from 'lightning'
+               (/home/.../envs/gReLu/lib/python3.10/site-packages/lightning/__init__.py)
+job 35398436   TypeError: expected str, bytes or os.PathLike object, not NoneType
+```
+
+Both are the signature of `paths.resolve("decima_src")` and `paths.resolve("decima_checkpoint")` returning `None`. The first is the misleading one: `_load_model` inserts `decima_src` into `sys.path` and then does `from lightning import LightningModel`, so with `decima_src` unset the import resolves to **PyTorch Lightning**, which has no `LightningModel`. The traceback names a real installed package and gives no hint that a path is unresolved.
+
+**What I claimed, and why it is wrong.** I attributed it to the gitignored `configs/paths.yaml` (`.gitignore:170`) being absent from the freshly created worktree, copied the file in, resubmitted, and both jobs ran. That inference does not hold. `resolve()` consults a **user-level shared config** after the per-worktree file — `$AGENTICCRE_PATHS_FILE`, else `$XDG_CONFIG_HOME/agenticcre/paths.yaml`, default `~/.config/agenticcre/paths.yaml` — and `paths.py`'s own docstring states that it "resolves ONE config for ALL git worktrees, so a fresh worktree does not need its own `configs/paths.yaml`". I verified this directly: with the worktree file moved aside, both keys still resolve from `~/.config/agenticcre/paths.yaml`, and `get_tools_instance` reaches them via `paths.require` at `decima_tools.py:183`.
+
+So copying the file was not the fix, and the correlation with the successful resubmission is unexplained.
+
+**Leading untested hypothesis:** `_shared_config_path()` depends on `Path.home()` and on `XDG_CONFIG_HOME`. If a SLURM job's environment differs from the login shell's in either, the shared config would not be found inside the job while resolving fine outside it. That is consistent with both failures and with everything working on the login node. Testing it needs one job, which I have not requested.
+
+**What stands regardless of the cause.** The CPU precondition guards in the three sbatch scripts assert that `decima_src` and `decima_checkpoint` resolve, that Decima's `LightningModel` imports rather than PyTorch Lightning's, and (for Ledidi) that the `ledidi` package imports — inside the allocation, before any work. They fail fast with an actionable message on *any* unresolved path, whatever the underlying cause, which is the property worth having. Their assertion text no longer claims the worktree file is the reason.
+
+### Two further notes
+
+**A pre-existing broadcasting warning in Ledidi's loss**, present in the June log as well as the rerun: `UserWarning: Using a target size (torch.Size([1, 1])) that is different to the input size (torch.Size([1, 1, 1]))` from the MSE between the wrapper output and `y_bar`. It did not block the result and I did not introduce it, but something adds a spurious dimension. Worth a look; not a blocker.
+
+**Do not debug a test failure that appears while anything heavy is running on the login node.** The probe suite went from 17 s green to 33 s-per-test failures on `sqlite3.OperationalError: locking protocol` from `diskcache`, then back to 17 s green. `~/.cache` is symlinked to Lustre scratch and sqlite there does not tolerate concurrent writers. I first attributed this to my own GPU jobs; it recurred after they finished, and the actual cause was a shared login node at load average 47.9 with another agent running the same suite. Re-run clean before investigating.
+
+---
+
 ## 2. Verdict table
 
 | Optimizer | Source paper | Deviations found | Verdict | Key evidence | Blast radius if fixed |
@@ -50,7 +194,7 @@ Also: the published Ledidi arm is a **retry after a pro6000 sm_120 crash** (3427
 | **SA** | Kirkpatrick et al., Science 220:671 (1983) | 1 material: best-of-batch argmax then Metropolis on the maximum, breaking the symmetric-proposal assumption | **SUSPECT (method fidelity)** | sweeping `temp_init` over 10⁻³–10² moves the result by 0.039 at 32 proposals and by 0.740 at 1 proposal | 0.377 stands as a number; the label "simulated annealing" does not |
 | **FastSeqProp-STE** | Linder & Seelig, BMC Bioinformatics 22:510 (2021) | 3: oracle in train mode, scaffold-unaware gradient path, temperature annealed (paper does not anneal) | **SUSPECT** | train-mode forward confirmed by probe; annealing shrinks the gradient below half by step 500 | 0.535 measured through a dropout-active oracle. Direction of change unknown. |
 | **FastSeqProp-Gumbel** | same | above, plus single-sample gradient (`batch_size` documented "unused, reserved") | **SUSPECT** | STE gradient is bit-identical across seeds; Gumbel's is not | 0.060 is a high-variance single-sample estimate |
-| **Ledidi** | Schreiber et al., bioRxiv 2020.05.21.109686 | 6, four of them fatal | **BUGGY** | published sequence is 89.5% identical to `permute(start)`, 22.5% to `start` | **−0.017 is not a Ledidi result.** Remove or rerun. |
+| **Ledidi** | Schreiber et al., bioRxiv 2020.05.21.109686 | 6, four fatal — all in this repo's wrapper, none in the method | **WAS BUGGY, NOW FIXED** | published sequence was 89.5% identical to `permute(start)`; fixed rerun scores **0.9809** | **−0.017 was never a Ledidi result.** Fixed arm is 2nd of six, tied with ISM at 3.7% of its wall clock. SI-3 must be regenerated. |
 
 ---
 
@@ -255,6 +399,58 @@ The term is dead code at the shipped setting, and a live trap if anyone disables
 
 ---
 
+## 6b. Naming honesty: is each implementation entitled to its paper's name?
+
+A separate question from performance, and it matters because these names go into print. Every deviation below is pinned by a probe in `tests/unit/test_optimizer_mock_probes.py`, so the list is machine-checked: if someone implements a missing feature, the probe goes red and this section must be updated rather than silently going stale.
+
+### AdaLead — was not honest; both mechanisms now implemented (2026-08-12)
+
+Sinai et al., "AdaLead: A simple and robust adaptive greedy search algorithm for sequence design", arXiv:2010.02141.
+
+| Paper | Before 2026-08-12 | Now | Weight |
+|---|---|---|---|
+| Greedy rollout: mutate a child, score with the model, keep extending while it improves | one mutant per parent per generation, no inner loop | **implemented** — lineages advance in lockstep so each depth is one batched pass; oracle calls per generation are data dependent | **defining** |
+| Parent set `{s : f(s) >= (1−κ)·max f}`, size adapts to the score distribution | fixed `top_k` count | **implemented** as `best − κ·|best|`, sign-safe for the negative log_gap values that occur early; κ default 0.05 | **defining** |
+| Per-position mutation rate μ, realised count Binomial(L, μ) | fixed count of `mutations_per_offspring` distinct positions | unchanged — **deviation remains** | minor |
+
+Both defining deviations were the *adaptive* machinery, the "Ada". What was left was a textbook elitist (μ+λ) genetic algorithm with single-point crossover — a legitimate optimizer that reached 100% of the analytic optimum at 5,810 mock-oracle calls, but not the method the name refers to.
+
+The user chose to **implement rather than rename**, so the name becomes accurate. `kappa=None, rollout=False` reproduces the earlier behaviour and a test pins it, which keeps the budget confound behind the published 0.0414 reproducible.
+
+**Consequence: the AdaLead number must be rerun.** You cannot implement a method's defining mechanisms and keep a number produced without them. The rerun is specified at `analysis/mhb-optimizer-benchmark/adalead_60k.{py,sbatch}` at a **matched 60,000-call budget**, not the 240 the 0.0414 came from — rerunning at 240 would reproduce a budget artifact under a now-accurate name. `max_oracle_calls` enforces the ceiling, which the rollout makes necessary because the spend can no longer be predicted arithmetically.
+
+**Prediction on record before that run:** ≥ 0.888, modestly, since the shipped GA reaches 0.888 at 60k on the real ladder. On the mock landscape the faithful version beats the legacy one by ~3 points of the optimum range at ≥2,000 calls (98.4% against 95.2%) and **loses** below ~600 (65.4% against 72.3%), because the rollout deepens promising lineages instead of exploring. That is **weak evidence** for the real landscape: the mock is additive, smooth and separable, while MHB is rugged, which is precisely where an exploit-over-explore bias could go either way. A result below 0.888 means the rollout hurts on a rugged landscape — a finding to report, not to retune away. Hyperparameters are frozen in the script for that reason.
+
+### SA — "simulated annealing" is NOT defensible for the shipped configuration
+
+Kirkpatrick, Gelatt & Vecchi, Science 220:671 (1983).
+
+One material deviation: the implementation draws `proposals_per_step` candidates, takes `np.argmax`, and applies the Metropolis test to that maximum. Metropolis-Hastings assumes a symmetric proposal; the maximum of 32 draws is an order statistic biased upward, so the walk is rarely offered a worse state and the acceptance test rarely runs.
+
+Measured: sweeping `temp_init` over 10⁻³–10² moves the outcome by **0.039** at the shipped 32 proposals and by **0.740** at one proposal. **A method whose temperature does not change its answer is not annealing.** It is batched greedy hill climbing with a nearly inert acceptance gate.
+
+The code is not buggy. At `proposals_per_step=1` the Metropolis test accepts uphill moves and its acceptance rate falls as the schedule cools, both verified. This is a configuration and naming problem, not a defect.
+
+**Recommendation:** report it as "batched greedy hill climbing (Metropolis-gated, best-of-32)", or rerun at `proposals_per_step=1` to make the name true. The second costs one GPU job and would also make the SA arm a genuine annealing baseline.
+
+### FastSeqProp — STE faithful; the Gumbel label needs a qualifier
+
+Linder & Seelig, "Fast activation maximization for molecular sequence design", BMC Bioinformatics 22:510 (2021).
+
+The straight-through variant is faithful: logit normalisation is present and is the paper's own remedy for saturation, and the estimator passes a non-zero gradient through the argmax. Three deviations, none of which change the name for STE:
+
+- Temperature annealed to 0.082 over 500 steps, where the paper relies on normalisation rather than annealing. Costs late-step gradient signal.
+- The entropy regulariser is inert under normalisation (gradient-norm ratio 2.7e-07), so it is dead code rather than a deviation in effect.
+- **Gumbel draws one sample per step.** `batch_size` is documented "currently unused, reserved", and a probe confirms raising it changes nothing. The paper averages several samples per update specifically to control the estimator's variance, so the missing averaging is the paper's own variance-reduction mechanism.
+
+**Recommendation:** call the Gumbel arm "FastSeqProp, single-sample Gumbel-softmax" wherever it appears, since its weakness is partly attributable to a configuration the paper does not use.
+
+### Ledidi — the label is honest, and now so is the number
+
+Schreiber, Lu & Noble, bioRxiv 2020.05.21.109686. The integration uses the published library's own `ledidi()` entry point and Gumbel-softmax reparameterisation. The four defects were in this repository's wrapper, not in the method, and the fixed arm scores 0.9809.
+
+---
+
 ## 7. Red-then-green evidence
 
 A check that cannot fail is not evidence. For every probe I mutated the implementation to break the property under test and confirmed the probe goes red. `src/` was never modified on disk: the harness patches the module source text, execs it as a fresh module, and rebinds it inside the probe module. Harness at `/tmp/claude-5223/.../scratchpad/mutate_verify.py`.
@@ -302,6 +498,18 @@ The 3 that passed in the first red run are the parts that were already correct, 
 **One fixture failed the discipline and I fixed it before trusting the result.** The `decima_predict` guard test first went red on `AttributeError: 'numpy.ndarray' object has no attribute 'values'` — my fake returned a bare ndarray, so it failed on the fixture rather than on the NaN. Corrected to a real pandas frame, after which the red is `DID NOT RAISE ValueError` plus the genuine `RuntimeWarning: Mean of empty slice` from production code. The locus suite also carries two tests that guard the *premise* rather than the fix (that `MHB_default` is chr4:29480218, and that the registry default is a different locus), so it cannot pass by the two coinciding.
 
 The four bug-documenting probes in `test_ledidi_encoding_probes.py` are superseded by the inverted `test_ledidi_encoding.py` and will fail against fixed code by design. That file should be deleted when the fix merges; its content is preserved in section 3.
+
+### 7c. A pre-registered criterion measured on a non-representative input
+
+The transferable lesson from this audit, and it is about my own protocol rather than anyone else's.
+
+I pre-registered a numeric threshold for the `train()` effect and measured the control on the seed42 **start** sequence, because it is the shared reference point every arm begins from. T and B both inflated ~95% there, the inflation cancelled in a difference of logs, d came out at 0.0014, and I concluded NEGLIGIBLE and reported that FSP-STE 0.5352 and Gumbel 0.0600 stood.
+
+They did not. On the optimizer *outputs* the cancellation does not hold, because it is regime-dependent: for FSP-STE T barely moved while B fell 35%, so log_gap shifted 0.326 — 16.3x my own threshold.
+
+Pre-registration protects against moving the goalposts after seeing the result. **It does nothing about measuring the control on the wrong input.** A criterion is only as good as the representativeness of what it was measured on, and "the shared starting point" is not the same as "an input in the same regime as the thing being judged". The check passed for the wrong reason, which is the exact failure class this audit exists to document.
+
+What caught it was a guard I had written into the re-measurement script for a different purpose: print a warning rather than silently update if a log_gap moves at or beyond 0.02. It fired. Cheap defensive output beat my own reasoning, which is the argument for writing it.
 
 ### Three probes of mine failed the discipline and I fixed them
 

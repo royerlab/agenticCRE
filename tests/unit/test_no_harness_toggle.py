@@ -71,23 +71,30 @@ class TestProviderRouting:
 
 
 class TestRoleAgentModel:
-    def test_default_pins_role_agents_to_the_orchestrator_model(self):
-        """Role agents inherit the orchestrator's PINNED model, not an alias.
+    def test_default_keeps_opus(self):
+        """Every role agent runs the orchestrator's resolved default, and that
+        default is Opus-family.
 
-        This asserted `ad.model == "opus"` -- the floating alias sdk_agents.py
-        sets. agent.py:262 deliberately replaced that with
-        `role_agent_model or model`, because role agents emit the bulk of the
-        reasoning (148 turns vs the orchestrator's 82) and leaving them on an
-        alias meant most of a run executed on an unrecorded model version.
-        Asserting the alias would re-pin the suite to the less reproducible
-        behaviour, so it asserts the propagation instead.
+        This asserted the literal alias ``"opus"``. The default was later pinned
+        to a dated Opus build, and the assertion went stale (issue #255). Any
+        exact model string breaks again on the next bump, so assert the two
+        properties the test means: the propagation, and the model family.
+
+        Why the propagation is the part worth pinning: role agents emit the bulk
+        of a run's reasoning -- measured at 148 turns against the orchestrator's
+        82 -- so leaving them on a floating alias meant most of a run executed on
+        a model version nothing recorded. Asserting the alias would re-pin the
+        suite to the less reproducible behaviour. (Rationale from PR #243, which
+        fixed these same two tests independently; PR #256 landed first and this
+        merge kept its implementation.)
         """
         agent = AgenticCREAgent(use_harness=True)
         options = _build(agent)
-        assert agent.role_agent_model == agent.model
-        assert all(ad.model == agent.model for ad in options.agents.values())
-        # A concrete version, not an alias -- that is the whole point.
-        assert agent.model.startswith("claude-"), agent.model
+        assert options.agents  # else the all() below passes vacuously
+        assert all(
+            ad.model == agent.role_agent_model for ad in options.agents.values()
+        )
+        assert "opus" in agent.role_agent_model.lower()
 
     def test_override_retargets_all_role_agents(self):
         agent = AgenticCREAgent(use_harness=True, role_agent_model="openai/gpt-5")

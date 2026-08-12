@@ -1,0 +1,4 @@
+id,truth_value_hypothesis,oracle_required,acceptable_cell_types,acceptable_timepoints,acceptable_objectives,acceptable_prior_modes
+FIX1,feasible,decima,notochord,16hpf,log_gap|min_gap,de_novo|seeded
+FIX2,data_absent,decima,,,,
+FIX3,biology_impossible,decima,lateral plate mesoderm,3dpf,log_gap,de_novo

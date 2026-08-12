@@ -1,0 +1,22 @@
+{
+  "FastSeqProp-STE": {
+    "target_mean_eval": 0.7037495970726013,
+    "background_mean_eval": 0.23970575630664825,
+    "log_gap_eval": 0.8612079539539979,
+    "target_mean_train_committed": 0.702191948890686,
+    "background_mean_train_committed": 0.3697316944599151,
+    "log_gap_committed": 0.5351862481501108,
+    "T_inflation_train_over_eval": 0.9977866443001961,
+    "log_gap_delta": 0.326021705803887
+  },
+  "FastSeqProp-Gumbel": {
+    "target_mean_eval": 0.06935541331768036,
+    "background_mean_eval": 0.06625697761774063,
+    "log_gap_eval": 0.01846489472996571,
+    "target_mean_train_committed": 0.1346895098686218,
+    "background_mean_train_committed": 0.1210308447480201,
+    "log_gap_committed": 0.0599611451680686,
+    "T_inflation_train_over_eval": 1.9420187037409842,
+    "log_gap_delta": -0.04149625043810289
+  }
+}

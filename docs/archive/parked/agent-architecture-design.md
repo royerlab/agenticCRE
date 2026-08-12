@@ -2,6 +2,14 @@
 
 **Worktree:** `../agenticCRE-agent-architecture-design`
 **Branch:** `agent-architecture-design`
+**Archived code:** `_archive/agent-architecture-design-2026-05/`
+
+> **Correction (2026-08-12).** The branch holds no commits — its HEAD is an
+> ancestor of `main`. The implementation below was uncommitted worktree content,
+> so "this worktree stays as a reference" gave it no protection. The files that
+> exist nowhere else are now committed under
+> `_archive/agent-architecture-design-2026-05/`, which also records what `main`
+> superseded.
 
 Contains a full SpatialAgent-inspired implementation of:
 
