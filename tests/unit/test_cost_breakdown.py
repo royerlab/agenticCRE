@@ -18,21 +18,41 @@ from agenticcre.sdk.result import DesignResult
 
 
 def _bare_agent() -> AgenticCREAgent:
-    """Construct an AgenticCREAgent WITHOUT running a real query — just the
-    attributes the instrumentation methods touch."""
-    agent = AgenticCREAgent.__new__(AgenticCREAgent)
-    agent._result = DesignResult()
-    agent._role_usage_est = {}
-    agent._pending_obs = {}
-    agent._obs_step_counter = 0
-    agent._subagent_role_by_parent = {}
-    agent._subagent_pending_reasoning = {}
-    agent._pending_reasoning_blocks = []
-    agent._final_text = ""
-    # Non-FileLoggingHooks => _direct_log / write_observation short-circuit
-    # (no disk I/O), so the instrumentation can be exercised hermetically.
-    agent._hooks = ReasoningCaptureHooks(session_id="test")
-    return agent
+    """Construct a real AgenticCREAgent, but never run a query against it.
+
+    ``__init__`` only assigns attributes and one uuid4 — no GPU, no network, no
+    disk — so the real constructor is the hermetic choice. Leaving ``log_dir``
+    unset gives ``_hooks = ReasoningCaptureHooks``, and every ``_direct_log`` /
+    ``write_observation`` call site guards on ``isinstance(..., FileLoggingHooks)``,
+    so the instrumentation runs without touching disk.
+
+    This used to be ``AgenticCREAgent.__new__(AgenticCREAgent)`` plus a hand-listed
+    set of attributes. That set went stale when ``__init__`` gained
+    ``_reasoning_provenance``, and ``_process_message`` then raised
+    ``AttributeError`` from production code on a half-built object (issue #255).
+    Construct the object properly instead, so the fixture cannot drift again.
+    """
+    return AgenticCREAgent(log_dir=None, verbose=False)
+
+
+def test_agent_fixture_carries_every_constructor_attribute():
+    """Guard against fixture drift (issue #255).
+
+    The instrumentation methods under test read whatever ``__init__`` sets. A
+    fixture that hand-lists a subset goes stale the moment ``__init__`` gains an
+    attribute, and the symptom is an ``AttributeError`` inside production code
+    that looks like a production bug. Compare the fixture's instance dict
+    against a real construction so the drift fails here, by name, instead.
+    """
+    agent = _bare_agent()
+    real = AgenticCREAgent(log_dir=None, verbose=False)
+    missing = sorted(set(vars(real)) - set(vars(agent)))
+    assert not missing, f"fixture is missing constructor attributes: {missing}"
+
+    # Hermetic: every _direct_log / write_observation call site guards on
+    # isinstance(_hooks, FileLoggingHooks), so ReasoningCaptureHooks — an
+    # unrelated class — keeps the instrumentation off disk.
+    assert isinstance(agent._hooks, ReasoningCaptureHooks)
 
 
 def test_resultmessage_usage_captured():
