@@ -3,9 +3,9 @@
 **Date:** 2026-08-11, with updates through 2026-08-12
 **Author:** ml-scientist agent
 **Scope:** AdaLead, Simulated Annealing, FastSeqProp (STE and Gumbel), Ledidi, against greedy ISM. Oracle wiring reviewed second.
-**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. Sections 1 through 12 as first written used no GPU and modified nothing under `src/`. Sections 1b and 1c record what changed afterwards: the user authorised a fix branch and two GPU runs, both of which are now complete.
+**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. Sections 1 through 12 as first written used no GPU and modified nothing under `src/`. Sections 1b and 1c record what changed afterwards: the user authorised a fix branch, then four GPU runs. Three are complete (Ledidi fixed, train-vs-eval, FastSeqProp re-measure); SA at one proposal is running. Two further runs are specified and unsubmitted.
 
-**If you read one thing:** section 1 is the audit as found. **Section 1c is the outcome, and it inverts the headline** — the fixed Ledidi arm scores **0.9809** against ISM's 0.9894 at 3.7% of the wall clock.
+**If you read one thing:** section 1 is the audit as found. **Section 1c is the outcome, and two published numbers moved.** The fixed Ledidi arm scores **0.9809** against ISM's 0.9894. FastSeqProp-STE's true eval-mode score is **0.861**, not 0.535 — which overturned a NEGLIGIBLE verdict I had pre-registered myself.
 
 ---
 
@@ -43,9 +43,9 @@ Also: the published Ledidi arm is a **retry after a pro6000 sm_120 crash** (3427
 
 ---
 
-## 1c. Both GPU runs, 2026-08-12
+## 1c. GPU runs, 2026-08-12
 
-Cleared by the user, submitted, complete. Pre-registered criteria were written before each.
+Each was cleared by the user before submission, and each had its criteria pre-registered before it ran.
 
 ### Ledidi, fixed: 0.9809. Second place, effectively tied with ISM, at 3.7% of the wall clock.
 
