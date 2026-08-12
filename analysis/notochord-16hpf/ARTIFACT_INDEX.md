@@ -58,9 +58,10 @@ Dir: `notochord_16hpf_multisite/direct_34658342/`
 
 ## Figure-ready data
 
-- **Off-target heatmap** (celltype × design, % of target): `offtarget_profiles.csv` (source) → `figures/offtarget_heatmap.{png,pdf}`
-- **Cross-locus activity** (T at MHB vs pIGLET14a vs pIGLET24b): `multisite/cross_locus_comparison.csv`
+- **SI Panel B — off-target heatmap** (celltype × design, % of target): `multisite/offtarget_profiles.csv` → `figures/offtarget_heatmap.{png,pdf}`
+- **SI Panel A — cross-locus activity** (T at MHB vs pIGLET14a vs pIGLET24b, log): `multisite/offtarget_profiles_summary.json` → `figures/crosslocus_activity.{png,pdf}`
 - **ISM trajectories**: `ism_*.csv`
+- All Decima scores are **Zebrahub Decima (V2)** — name the checkpoint in every caption (per CLAUDE.md).
 
 ## PRs
 - #215 (MERGED) — Run 1 + Run 2 bundles
