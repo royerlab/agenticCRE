@@ -413,6 +413,17 @@ Then call ``decima_optimize_seeds_wait(run_id)``. Record one
 ``ism_designs`` entry per (seed, objective) with its ``objective`` and
 ``seed_source`` (``"random_seed"`` or ``"endogenous_warmstart"``).
 
+**MANDATORY — never fire-and-forget ISM.** ``decima_optimize_seeds`` is
+non-blocking: it returns a ``run_id`` immediately. This is a headless batch run
+with NO background-task-completion notification and NO way to be "woken up" when
+the SLURM jobs finish. You MUST call ``decima_optimize_seeds_wait(run_id)`` (it
+blocks until completion) and use its results before ending your turn. Do NOT
+"arm a background waiter", do NOT pause to "wait for a notification", and do NOT
+hand-roll your own ``sbatch`` and poll it asynchronously — any uncollected ISM
+job means the run terminates with no optimized sequences. If a built-in tool
+fails, fix the call or report the failure explicitly; never substitute a
+fire-and-forget async job for the built-in ISM path.
+
 Reasoning before the call: state the seed set, the 3 objectives, and
 why a sweep (to expose the activity/specificity trade-off the Pareto
 step will rank).

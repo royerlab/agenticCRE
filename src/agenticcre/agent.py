@@ -52,6 +52,7 @@ from agenticcre.sdk_agents import (
 )
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
+from agenticcre.ism_guard import detect_uncollected_ism, ISM_WAIT_SENTINEL
 from agenticcre.sdk.prompts import (
     TOOL_RISK_CLASSIFICATION,
     apply_celltype_resolution_mode,
@@ -609,12 +610,26 @@ class AgenticCREAgent:
                     self._ingest_message(msg)
                     if self._msg_has_askuserquestion(msg):
                         asked = True
-                if not asked:
-                    break
-                if self.verbose:
-                    print("[headless] AskUserQuestion raised — injecting "
-                          "no-human sentinel and continuing.")
-                await client.query(HEADLESS_ASKUSER_SENTINEL)
+                if asked:
+                    if self.verbose:
+                        print("[headless] AskUserQuestion raised — injecting "
+                              "no-human sentinel and continuing.")
+                    await client.query(HEADLESS_ASKUSER_SENTINEL)
+                    continue
+                # Async-ISM guard: never let the run complete while an ISM job
+                # submitted via decima_optimize_seeds is still uncollected. This
+                # headless runtime has NO background-completion notification, so a
+                # fire-and-forget submit + turn-end would terminate the run before
+                # the ISM finishes (observed on MHB@16hpf job 34667013). Inject a
+                # blocking-wait directive and keep going until it is collected.
+                uncollected = detect_uncollected_ism(self._result.tool_calls)
+                if uncollected:
+                    if self.verbose:
+                        print(f"[headless] uncollected ISM run(s) {uncollected} — "
+                              "injecting decima_optimize_seeds_wait directive.")
+                    await client.query(ISM_WAIT_SENTINEL.format(run_ids=uncollected))
+                    continue
+                break
 
     @staticmethod
     async def run(
