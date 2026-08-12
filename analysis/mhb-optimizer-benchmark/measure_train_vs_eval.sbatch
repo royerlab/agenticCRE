@@ -33,4 +33,24 @@ export PYTHONPATH="$WT/src:${PYTHONPATH:-}"
 
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
+# Preconditions, on CPU, before the allocation does any work. configs/paths.yaml
+# is gitignored (.gitignore:170), so a FRESH WORKTREE lacks it and decima_src
+# resolves to None -- which makes `from lightning import LightningModel` hit
+# PyTorch Lightning instead of Decima's own module. That killed job 35398435 in
+# 20 s.
+python - <<'GUARD'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("src").resolve()))
+from agenticcre.data import paths
+missing = [k for k in ("decima_src", "decima_checkpoint") if not paths.resolve(k)]
+assert not missing, (
+    f"paths.resolve returned None for {missing}. configs/paths.yaml is "
+    f"gitignored; copy it from the main worktree into this one."
+)
+sys.path.insert(0, paths.resolve("decima_src"))
+from lightning import LightningModel  # noqa: F401  (Decima's, not PyTorch Lightning's)
+print("[guard] decima_src, decima_checkpoint and lightning all resolve")
+GUARD
+
 python analysis/mhb-optimizer-benchmark/measure_train_vs_eval.py "$OUTDIR"

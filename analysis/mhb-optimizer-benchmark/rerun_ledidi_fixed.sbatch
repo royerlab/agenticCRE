@@ -70,6 +70,22 @@ src = Path(lt.__file__).read_text()
 assert "_model.train()" not in src, "oracle still switched to train mode"
 assert "_build_position_lock" in src and "_build_model_mask" in src
 print("[guard] fixed tree confirmed")
+
+# Preconditions. configs/paths.yaml is gitignored (.gitignore:170), so a FRESH
+# WORKTREE does not have it and every one of these resolves to None. That cost a
+# GPU allocation once (jobs 35398435/35398436 died in 9-20 s on
+# "cannot import name 'LightningModel'" and "expected str ... not NoneType").
+# Check it here, on CPU, before the allocation does any work.
+from agenticcre.data import paths
+missing = [k for k in ("decima_src", "decima_checkpoint") if not paths.resolve(k)]
+assert not missing, (
+    f"paths.resolve returned None for {missing}. configs/paths.yaml is "
+    f"gitignored; copy it from the main worktree into this one."
+)
+sys.path.insert(0, paths.resolve("decima_src"))
+from lightning import LightningModel  # noqa: F401  (Decima's, not PyTorch Lightning's)
+assert lt._check_ledidi_available(), "the ledidi package did not import"
+print("[guard] decima_src, decima_checkpoint, lightning and ledidi all resolve")
 GUARD
 
 python analysis/mhb-optimizer-benchmark/run_optimizer.py \
