@@ -6,7 +6,11 @@ Internal reference for the [`cellxgene_census`](https://chanzuckerberg.github.io
 - Tutorials: https://chanzuckerberg.github.io/cellxgene-census/examples.html
 - Schema: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_schema.html
 
-This PR ships **one tool**: `census_browse`. Tools 2 (`census_validate_expression`) and 3 (`census_de_genes`) are scoped for the follow-up; see `docs/design/census-integration-plan.md`.
+This doc covers all three Census tools:
+
+- **`census_browse`** — celltype/tissue discovery (4 modes; ~1-7s)
+- **`census_validate_expression`** — population mean/var of a gene list in a target celltype (~15-300s, scales with n_cells)
+- **`census_de_genes`** — Wilcoxon top-N markers via scanpy (~10s for max_cells=5,000; ~30-90s for max_cells=50,000)
 
 ---
 
@@ -193,6 +197,101 @@ These are first-call times on HPC compute. Small metadata tables (`summary_cell_
 | User passes a celltype not in Census | Mode B returns `n_cells: 0`, no dominant tissue | Use Mode D with `contains=` to discover the right label first |
 
 The SDK wrapper distinguishes input-validation errors (no `suggestion` key) from network failures (includes a `suggestion` key with remediation hint).
+
+---
+
+## Tool: `census_validate_expression`
+
+Population-level mean and variance for a list of Ensembl gene IDs in a target celltype (and optionally a target tissue). Use it AFTER design to sanity-check that the marker genes near a designed sequence are actually expressed in the target celltype.
+
+```python
+census_validate_expression(
+    gene_ids=["ENSG00000118137", "ENSG00000110245"],   # APOA1, APOC3 (Ensembl, not symbols)
+    target_celltype="hepatocyte",
+    organism="human" | "mouse",
+    tissue="liver",                  # optional; uses tissue_general by default
+    use_tissue_general=True,
+    census_version=None,             # override env var
+)
+```
+
+Returns:
+
+```python
+{
+  "organism": "human",
+  "target_celltype": "hepatocyte",
+  "tissue": "liver",
+  "n_cells": 112485,
+  "n_genes_requested": 2,
+  "n_genes_found": 2,
+  "genes": [
+    {"feature_id": "ENSG00000118137", "feature_name": "APOA1", "mean": 72.12, "variance": 183291.46},
+    {"feature_id": "ENSG00000110245", "feature_name": "APOC3", "mean": 34.77, "variance":  60331.26},
+  ],
+  "missing_gene_ids": [],
+  "guidance": "Computed expression for 2/2 requested genes across 112,485 hepatocyte cells.",
+  "census_version": "2025-11-08",
+}
+```
+
+**Performance**: scales with `n_cells × n_genes`. ~15-40s for ~100k cells × few genes; ~270s for 1.27M T cells × 3 genes. Keep `gene_ids` ≤ 20 for interactive latency, and prefer applying `tissue` to narrow the cell population.
+
+**Genes-not-found path**: any Ensembl IDs not in Census's `var` table are returned in `missing_gene_ids`. Common cause: passing gene symbols instead of IDs (Census uses `feature_id` = Ensembl).
+
+**Biological sanity check** (verified): hepatocyte/T-cell APOA1 mean ratio ≈ 3,600× — the tool reports tissue-specific expression cleanly.
+
+---
+
+## Tool: `census_de_genes`
+
+Wilcoxon top-N differentially-expressed (marker) genes for a target celltype vs off-targets, via `cellxgene_census.get_anndata` + `scanpy.tl.rank_genes_groups`. Output drives endogenous-seed selection: top markers' promoters are good candidate ISM seeds for cell-type-specific enhancer design.
+
+```python
+census_de_genes(
+    target_celltype="hepatocyte",
+    organism="human" | "mouse",
+    off_target_celltypes=["T cell", "macrophage"],   # None = vs all other celltypes
+    tissue="liver",
+    n_genes=50,
+    max_cells=50000,                 # subsample cap; 5,000 = fast iteration
+    use_tissue_general=True,
+    seed=0,                          # subsampling reproducibility
+    census_version=None,
+)
+```
+
+Returns:
+
+```python
+{
+  "organism": "human",
+  "target_celltype": "hepatocyte",
+  "off_target_celltypes": ["T cell", "macrophage"],
+  "tissue": "liver",
+  "method": "wilcoxon",
+  "n_cells_used": 5000, "n_cells_target": 1466, "n_cells_off": 3534,
+  "subsampled": true, "max_cells": 5000,
+  "top_genes": [
+    {"feature_id": "ENSG00000084674", "feature_name": "APOB",
+     "score": 80.5, "log2fc": 7.95, "pval": 0.0, "adj_pval": 0.0, "rank": 1},
+    {"feature_id": "ENSG00000171564", "feature_name": "FGB",  "log2fc": 6.90, ...},
+    {"feature_id": "ENSG00000091513", "feature_name": "TF",   "log2fc": 7.49, ...},
+    ...
+  ],
+  "guidance": "Computed top-50 hepatocyte markers via Wilcoxon over 5,000 cells (1,466 target / 3,534 off-target). Subsampled — re-run with larger max_cells for more power.",
+  "census_version": "2025-11-08",
+}
+```
+
+**Performance**: ~10s for `max_cells=5000`, ~50s for `max_cells=50000`. Cell counts > `max_cells` are always subsampled (seeded). The bottleneck is `get_anndata` (densification + S3 download), not the scanpy call.
+
+**Reference strategy**:
+
+- If `off_target_celltypes` is **provided**, the query pulls only target + off-target cells, and DE compares target vs other listed celltypes.
+- If **omitted**, `get_anndata` returns every primary celltype matching the tissue filter, and the tool injects a synthetic group `(target | "other")` so Wilcoxon is target vs everything else. This is more biologically rigorous but pulls more cells (slower, harder to subsample meaningfully).
+
+**Biological sanity check** (verified, hepatocyte vs T cell + macrophage in liver): top 15 markers are APOB, FGB, FGG, TF, FGA, PLG, A1CF, ALB, PAH, C3, ALDOB, CPS1, ASGR1, GC, MGST1 — every one a textbook liver-secreted protein.
 
 ---
 

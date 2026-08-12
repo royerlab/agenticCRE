@@ -74,6 +74,48 @@ def _json_content(result: Any) -> Dict[str, Any]:
                 "default": "Genentech/decima-model",
                 "description": "Decima only: HF repo or repo::filename.",
             },
+            "checkpoint_filename": {
+                "type": "string",
+                "description": (
+                    "Decima only: checkpoint file. Defaults to 'rep0.safetensors'; "
+                    "'rep0.ckpt' is selectable but slower to deserialise."
+                ),
+            },
+            "anchor_gene": {
+                "type": "string",
+                "description": (
+                    "REQUIRED for model='decima'. Decima is gene-anchored: it "
+                    "predicts the pseudobulk expression of this gene from its "
+                    "524,288 bp window, with `sequence` spliced in. Pick a marker "
+                    "gene for the target celltype (e.g. 'ALB' for hepatocyte). "
+                    "~18.4k genes are modelled, not all of Ensembl."
+                ),
+            },
+            "insert_offset_bp": {
+                "type": "integer",
+                "default": -10000,
+                "description": (
+                    "Decima only: signed offset of the spliced element from the "
+                    "anchor gene TSS, in transcription orientation "
+                    "(negative = upstream). Must land inside the 524,288 bp window."
+                ),
+            },
+            "device": {
+                "type": "string",
+                "default": "cpu",
+                "description": (
+                    "Decima only: 'cpu' (~16 s/forward) or 'cuda'/'cuda:0'. "
+                    "Use a GPU for anything beyond a handful of sequences."
+                ),
+            },
+            "include_reference_delta": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "Decima only: also predict the unedited reference window and "
+                    "report the delta, proving the splice changed the output."
+                ),
+            },
         },
         "required": ["sequence"],
     },

@@ -4,6 +4,9 @@ output/
 cache/
 results/
 videos/
+# extracted model weights + Lightning run dirs (e.g. an unpacked Malinois
+# artifact tarball, ~80MB). Regenerable, and this repo is going public.
+artifacts/
 
 # per-theme raw/heavy run outputs (kept local in the worktree, never committed)
 analysis/*/outputs/

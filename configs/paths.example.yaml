@@ -31,6 +31,16 @@ atac_bam_dir:          ""   # AGENTICCRE_ATAC_BAM_DIR
 zebrafish_fasta:       ""   # AGENTICCRE_ZEBRAFISH_FASTA  (GRCz11 genome.fa)
 zebrafish_gtf:         ""   # AGENTICCRE_ZEBRAFISH_GTF    (GRCz11 genes.gtf.gz)
 reference_root:        ""   # AGENTICCRE_REFERENCE_ROOT   (root of shared alignment references, optional)
+hg38_fasta:            ""   # AGENTICCRE_HG38_FASTA       (GRCh38/hg38 genome.fa + .fai, UCSC "chr1" naming;
+                            #                              required by mammalian Decima unless genomepy has hg38 installed)
+
+# --- mammalian Decima (human) ---
+# metadata.h5ad supplies the per-gene 524,288 bp window + gene-mask offsets. It is
+# auto-discovered in the HuggingFace cache (Genentech/decima-data); set this only to
+# override that. decima_env_name is the conda env owning the `decima` package; the
+# oracle shells into it when the current interpreter cannot import decima.
+decima_metadata_h5ad:  ""   # AGENTICCRE_DECIMA_METADATA_H5AD
+decima_env_name:       ""   # AGENTICCRE_DECIMA_ENV  (default: gReLu-decima-hf)
 
 # Human/mouse genome FASTAs/GTFs are read directly from these env vars by the
 # agent (no key needed here): AGENTICCRE_HUMAN_FASTA / _GTF, AGENTICCRE_HG38_FASTA /

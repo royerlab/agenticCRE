@@ -75,11 +75,6 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "census_browse": "LOW",  # ~1-7s S3 network read, no GPU
     # PR #134 Option 1: sub-agent reasoning capture (instant disk write).
     "record_step": "LOW",
-    # DEPRECATED 2026-04-23 — superseded by grelu_* (model="mpra-gosai").
-    # Kept for backward-compat schema lookups; not registered in MCP servers.
-    "coda_optimize": "HIGH",
-    "coda_predict": "MEDIUM",
-    "coda_list_celltypes": "LOW",
 }
 
 
@@ -177,7 +172,7 @@ TIERED_REASONING_REQUIREMENTS = """
 
 The level of reasoning expected before a tool call depends on the tool's risk tier.
 
-### HIGH-risk tools (optimization: decima_optimize, mammalian_optimize, similarity_optimize, multi_init_optimize, coda_optimize, ledidi_optimize)
+### HIGH-risk tools (optimization: decima_optimize, mammalian_optimize, similarity_optimize, multi_init_optimize, ledidi_optimize)
 
 These are expensive GPU operations that run for minutes. Before calling, explain:
 - **Goal**: What you're trying to achieve and why this optimization approach
@@ -187,7 +182,7 @@ These are expensive GPU operations that run for minutes. Before calling, explain
 
 This reasoning can be in natural language — no specific block format is required.
 
-### MEDIUM-risk tools (prediction/analysis: decima_predict, mammalian_predict, jaspar_scan, coda_predict, etc.)
+### MEDIUM-risk tools (prediction/analysis: decima_predict, mammalian_predict, jaspar_scan, etc.)
 
 State the tool and a brief rationale (1-2 sentences). Example:
 "I'll use decima_predict to check the optimized sequence's activity across all cell types,
@@ -957,11 +952,11 @@ runs as pipeline candidates until real AAVS1 flanks are supplied. `catlas` and
 
 ### CODA deprecation
 
-As of 2026-04-23, CODA/Malinois tools (`coda_optimize`, `coda_predict`,
-`coda_list_celltypes`) are deprecated and not registered. If a user references
-them, transparently substitute `mammalian_optimize(model='mpra-gosai', ...)` /
-`mammalian_predict(model='mpra-gosai', ...)` /
-`mammalian_list_celltypes(model='mpra-gosai')`.
+CODA/Malinois was retired in favour of gReLU MPRA-Gosai, which is the same assay
+(Gosai 2024 lentiMPRA, same three log2FC heads). If a user asks for CODA, say it
+was retired and substitute `model='mpra-gosai'` on the `mammalian_*` tools. Note
+the substitution changes the numbers, not just the tool: mpra-gosai is a
+fine-tuned Enformer, so it cannot reproduce published Malinois scores.
 
 ### Census disambiguation protocol
 
@@ -1021,7 +1016,24 @@ You are designing regulatory elements for mouse (Mus musculus).
 
 ### Genome and model
 
-- Genome assembly: mm10.
+- Mouse runs TWO genome builds at once. Do not assume one.
+  - **Annotation space = GRCm39.** `mammalian_known_cres` (NCBI RefSeq FE),
+    `get_tss_coordinates` and `extract_promoters` all return GRCm39 coordinates.
+    NCBI's mouse annotation *is* GRCm39; it cannot return mm10.
+  - **Design/flank space = mm10.** The `Rosa26_mouse` insertion site, the 524 kb
+    Borzoi flanks, and Borzoi's own track annotations are mm10, matching the
+    build its mouse head was trained on.
+  This is fine — the designed element is an *insert*, so its provenance build
+  need not match the flanks it is spliced into.
+- **Never read one build's coordinates out of the other's FASTA.** It does not
+  error; it returns different DNA. The same mouse interval on GRCm39 and mm10 is
+  ~25% identical, i.e. chance, and the true sequence can be tens of kb away.
+  When calling `extract_genomic_sequences`, pass `assembly=` explicitly — it
+  SELECTS the matching FASTA. Use `assembly="GRCm39"` for anything that came from
+  `mammalian_known_cres` or a TSS lookup, and `assembly="mm10"` for coordinates
+  taken from the insertion site or a Borzoi track.
+- **State the build next to every coordinate you report.** A correct coordinate
+  with no build named is still unusable at the bench.
 - Prefer the high-level mammalian MCP tools for mouse work:
   `mammalian_list_celltypes`, `mammalian_known_cres`, `mammalian_predict`,
   and `mammalian_optimize`.

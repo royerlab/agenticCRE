@@ -1,20 +1,20 @@
 """
 Census Tool Wrappers for Claude Agent SDK Integration.
 
-Agent-facing wrapper around `agenticcre.tools.census_tools.CensusTools` for
-human + mouse celltype discovery via the CZ CELLxGENE Census atlas.
+Agent-facing wrappers around `agenticcre.tools.census_tools.CensusTools` for
+human + mouse celltype discovery, expression validation, and DE-gene
+analysis against the CZ CELLxGENE Census atlas.
 
-This module ships **one tool** in this PR:
+Three tools:
 
 - `census_browse(organism, tissue, cell_type, contains, top_n)` — single tool,
-  four modes (atlas-wide / tissue-only / celltype-only / both), each returning
-  a `guidance` string the orchestrator can use to decide whether to ask the
-  user a clarifying question.
-
-Two follow-up tools are scoped for the next PR — see
-`docs/design/census-integration-plan.md`:
-- `census_validate_expression` — mean/var lookup of a gene list
-- `census_de_genes` — Wilcoxon top-N markers via scanpy
+  four modes (atlas-wide / tissue-only / celltype-only / both). Always
+  returns a `guidance` string the orchestrator can use to decide whether
+  to ask the user a clarifying question.
+- `census_validate_expression(gene_ids, target_celltype, organism, tissue)`
+  — population-level mean and variance for a gene list in a target celltype.
+- `census_de_genes(target_celltype, organism, off_target_celltypes, ...)`
+  — Wilcoxon top-N marker genes for the target vs off-targets, via scanpy.
 
 See `docs/reference/census-doc.md` for the API reference.
 """
@@ -120,13 +120,126 @@ def census_browse(
 census_search_celltypes = census_browse
 
 
+def census_validate_expression(
+    gene_ids: List[str],
+    target_celltype: str,
+    organism: str = "human",
+    tissue: Optional[str] = None,
+    use_tissue_general: bool = True,
+    census_version: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Look up population mean/variance for a list of Ensembl gene IDs in a
+    target celltype (and optionally a target tissue).
+
+    Use to sanity-check a designed sequence: after grelu_optimize produces a
+    putative enhancer, look up the marker genes' population expression in
+    the target celltype to confirm the biological premise.
+
+    Args:
+        gene_ids: list of Ensembl IDs (`ENSG…` for human, `ENSMUSG…` for mouse).
+            Symbols are NOT accepted.
+        target_celltype: exact celltype label.
+        organism: "human" or "mouse".
+        tissue: optional tissue restriction (e.g., "liver").
+        use_tissue_general: True → coarse `tissue_general`; False → fine.
+        census_version: optional LTS version pin.
+
+    Returns: dict with organism, target_celltype, tissue, n_cells,
+        n_genes_requested, n_genes_found, genes (list of dicts with
+        feature_id/feature_name/mean/variance, sorted by mean desc),
+        missing_gene_ids, guidance, census_version.
+    """
+    tools = get_census_tools_instance(census_version=census_version)
+    try:
+        return tools.validate_expression(
+            gene_ids=gene_ids,
+            target_celltype=target_celltype,
+            organism=organism,
+            tissue=tissue,
+            use_tissue_general=use_tissue_general,
+        )
+    except ValueError as e:
+        return {"error": "Invalid input to census_validate_expression", "details": str(e)}
+    except Exception as e:
+        return {
+            "error": "census_validate_expression failed",
+            "details": str(e),
+            "suggestion": (
+                "Verify outbound HPC network access (Census streams from S3); "
+                "confirm gene_ids are Ensembl IDs (not symbols); confirm "
+                "celltype label exists via census_browse."
+            ),
+        }
+
+
+def census_de_genes(
+    target_celltype: str,
+    organism: str = "human",
+    off_target_celltypes: Optional[List[str]] = None,
+    tissue: Optional[str] = None,
+    n_genes: int = 50,
+    max_cells: int = 50000,
+    use_tissue_general: bool = True,
+    seed: int = 0,
+    census_version: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Compute Wilcoxon top-N differentially-expressed genes for a target
+    celltype vs off-targets, via scanpy on a Census-fetched AnnData.
+
+    Output drives endogenous-seed selection: the top markers' promoters are
+    high-quality candidate ISM seeds for cell-type-specific enhancer design.
+
+    Args:
+        target_celltype: exact celltype label.
+        organism: "human" or "mouse".
+        off_target_celltypes: list of celltypes to compare against. If None,
+            target is compared vs every other celltype in the resulting
+            AnnData ("rest" strategy).
+        tissue: optional tissue restriction.
+        n_genes: top-N to return (default 50).
+        max_cells: subsample cap to keep DE tractable (default 50,000).
+        use_tissue_general: coarse vs fine tissue column.
+        seed: subsampling random seed.
+        census_version: optional LTS version pin.
+
+    Returns: dict with organism, target_celltype, off_target_celltypes,
+        tissue, method, n_cells_used, n_cells_target, n_cells_off,
+        subsampled, max_cells, top_genes (list of dicts with feature_id,
+        feature_name, score, log2fc, pval, adj_pval, rank), guidance,
+        census_version.
+
+    Performance: ~30-90s for max_cells=50,000; ~10s for max_cells=5,000.
+    """
+    tools = get_census_tools_instance(census_version=census_version)
+    try:
+        return tools.de_genes(
+            target_celltype=target_celltype,
+            organism=organism,
+            off_target_celltypes=off_target_celltypes,
+            tissue=tissue,
+            n_genes=n_genes,
+            max_cells=max_cells,
+            use_tissue_general=use_tissue_general,
+            seed=seed,
+        )
+    except ValueError as e:
+        return {"error": "Invalid input to census_de_genes", "details": str(e)}
+    except Exception as e:
+        return {
+            "error": "census_de_genes failed",
+            "details": str(e),
+            "suggestion": (
+                "Verify outbound HPC network access; confirm celltype labels "
+                "via census_browse; if memory error, reduce max_cells."
+            ),
+        }
+
+
 # =============================================================================
 # TOOL SCHEMAS (Anthropic API format)
 # =============================================================================
 
 CENSUS_TOOL_SCHEMAS: List[Dict[str, Any]] = [
-    # Schemas for census_validate_expression and census_de_genes will be
-    # added in the follow-up PR.
     {
         "name": "census_browse",
         "description": (
@@ -189,8 +302,110 @@ CENSUS_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "required": [],
         },
     },
-    # Schemas for census_validate_expression and census_de_genes will be added
-    # in the next commit on this branch.
+    {
+        "name": "census_validate_expression",
+        "description": (
+            "Look up population-level mean and variance for a list of "
+            "Ensembl gene IDs in a target celltype (and optionally tissue) "
+            "from CZ CELLxGENE Census. Use AFTER grelu_optimize to "
+            "sanity-check that the marker genes near a designed sequence "
+            "are actually expressed in the target celltype. Always uses "
+            "Ensembl IDs — symbols are not accepted. Costs ~15s per query."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "gene_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Ensembl gene IDs (e.g., ['ENSG00000118137'] for human, "
+                        "'ENSMUSG…' for mouse). Keep ≤ 20 for interactive latency."
+                    ),
+                },
+                "target_celltype": {
+                    "type": "string",
+                    "description": "Exact celltype label (use census_browse first).",
+                },
+                "organism": {
+                    "type": "string",
+                    "enum": ["human", "mouse"],
+                    "default": "human",
+                },
+                "tissue": {
+                    "type": "string",
+                    "description": "Optional tissue restriction (e.g., 'liver').",
+                },
+                "use_tissue_general": {
+                    "type": "boolean",
+                    "default": True,
+                },
+            },
+            "required": ["gene_ids", "target_celltype"],
+        },
+    },
+    {
+        "name": "census_de_genes",
+        "description": (
+            "Compute Wilcoxon top-N differentially-expressed (marker) genes "
+            "for a target celltype vs off-targets in CZ CELLxGENE Census. "
+            "Returns ranked Ensembl IDs with log-fold-change and adjusted "
+            "p-value. Use to pick endogenous regulatory regions for ISM "
+            "seeds: the top markers' promoters are good cell-type-specific "
+            "enhancer candidates. Subsamples to max_cells (default 50,000); "
+            "~30-90s wall time, ~10s for max_cells=5,000."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "target_celltype": {
+                    "type": "string",
+                    "description": "Exact celltype label (use census_browse first).",
+                },
+                "organism": {
+                    "type": "string",
+                    "enum": ["human", "mouse"],
+                    "default": "human",
+                },
+                "off_target_celltypes": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Optional explicit list of off-target celltypes to "
+                        "compare against. If omitted, target is compared "
+                        "vs every other celltype in the result (`rest`)."
+                    ),
+                },
+                "tissue": {
+                    "type": "string",
+                    "description": "Optional tissue restriction.",
+                },
+                "n_genes": {
+                    "type": "integer",
+                    "default": 50,
+                    "description": "Top-N markers to return.",
+                },
+                "max_cells": {
+                    "type": "integer",
+                    "default": 50000,
+                    "description": (
+                        "Subsample cap. Use 5,000 for fast iteration, "
+                        "50,000+ for publication-quality DE."
+                    ),
+                },
+                "use_tissue_general": {
+                    "type": "boolean",
+                    "default": True,
+                },
+                "seed": {
+                    "type": "integer",
+                    "default": 0,
+                    "description": "Subsampling random seed.",
+                },
+            },
+            "required": ["target_celltype"],
+        },
+    },
 ]
 
 
@@ -200,8 +415,8 @@ CENSUS_TOOL_SCHEMAS: List[Dict[str, Any]] = [
 
 TOOL_FUNCTIONS = {
     "census_browse": census_browse,
-    # `census_validate_expression` and `census_de_genes` arrive in the
-    # follow-up PR. See `docs/design/census-integration-plan.md`.
+    "census_validate_expression": census_validate_expression,
+    "census_de_genes": census_de_genes,
 }
 
 

@@ -42,9 +42,6 @@ GPU_TOOLS: Set[str] = {
     "decima_predict",
     "multi_init_optimize",
     "similarity_optimize",
-    # CODA/Malinois tools (human MPRA model)
-    "coda_predict",
-    "coda_optimize",
 }
 
 # Tools that are CPU-only and fast (<1 sec)
@@ -60,8 +57,6 @@ CPU_TOOLS: Set[str] = {
     "atac_score",
     "de_analyze",
     "promoter_extract",
-    # CODA/Malinois CPU tools
-    "coda_list_celltypes",
 }
 
 
