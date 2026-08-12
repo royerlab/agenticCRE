@@ -484,6 +484,20 @@ async def extract_promoters_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "Interpret coordinates as 1-based inclusive (default true)",
                 "default": True,
             },
+            "assembly": {
+                "type": "string",
+                "description": (
+                    "Genome build the coordinates are on. SELECTS the FASTA, so pass "
+                    "it whenever the coordinates came from another tool. Mouse runs "
+                    "two builds at once: NCBI/GENCODE annotation (mammalian_known_cres, "
+                    "get_tss_coordinates) is GRCm39, while the Rosa26 insertion site "
+                    "and Borzoi track annotations are mm10. The same interval on the "
+                    "two is ~25% identical (chance), and reading the wrong one returns "
+                    "wrong DNA rather than an error. Omitting it uses the species "
+                    "annotation default and returns an assembly_warning. "
+                    "human: GRCh38/hg38 | mouse: GRCm39, mm10 | zebrafish: GRCz11"
+                ),
+            },
         },
         "required": ["regions"],
     },
@@ -590,6 +604,88 @@ async def census_browse_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+@tool(
+    "census_validate_expression",
+    enrich_description(
+        "Look up population mean/variance for a list of Ensembl gene IDs in "
+        "a target celltype from CZ CELLxGENE Census. Use AFTER grelu_optimize "
+        "to sanity-check that marker genes near a designed sequence are "
+        "actually expressed in the target celltype. Ensembl IDs only — "
+        "symbols not accepted. Cost: ~15s per query.",
+        "census_validate_expression",
+        when_to_use=(
+            "Use AFTER a design step to validate biological premise; or "
+            "BEFORE design to confirm the user's gene list is expressed."
+        ),
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "gene_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Ensembl IDs (ENSG... for human, ENSMUSG... for mouse).",
+            },
+            "target_celltype": {"type": "string"},
+            "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
+            "tissue": {"type": "string"},
+            "use_tissue_general": {"type": "boolean", "default": True},
+        },
+        "required": ["gene_ids", "target_celltype"],
+    },
+)
+async def census_validate_expression_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_census()
+    result = await asyncio.to_thread(mod.census_validate_expression, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
+@tool(
+    "census_de_genes",
+    enrich_description(
+        "Compute Wilcoxon top-N marker genes for a target celltype vs "
+        "off-targets in CZ CELLxGENE Census via scanpy.rank_genes_groups. "
+        "Returns ranked Ensembl IDs with log-fold-change and adjusted p-value. "
+        "Use to pick endogenous regulatory regions for ISM seeds — top "
+        "markers' promoters are good cell-type-specific enhancer candidates. "
+        "Subsamples to max_cells (default 50,000); ~30-90s for max_cells=50k, "
+        "~10s for max_cells=5k.",
+        "census_de_genes",
+        when_to_use=(
+            "Use BEFORE design to select endogenous ISM seeds, or to "
+            "build the off_target list for a Specificity transform."
+        ),
+        prerequisites="Run census_browse first to confirm celltype labels",
+    ),
+    {
+        "type": "object",
+        "properties": {
+            "target_celltype": {"type": "string"},
+            "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
+            "off_target_celltypes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Explicit off-targets. Omit to compare vs `rest`.",
+            },
+            "tissue": {"type": "string"},
+            "n_genes": {"type": "integer", "default": 50},
+            "max_cells": {
+                "type": "integer",
+                "default": 50000,
+                "description": "5,000 = fast; 50,000+ = publication-quality.",
+            },
+            "use_tissue_general": {"type": "boolean", "default": True},
+            "seed": {"type": "integer", "default": 0},
+        },
+        "required": ["target_celltype"],
+    },
+)
+async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    mod = _get_census()
+    result = await asyncio.to_thread(mod.census_de_genes, **args)
+    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+
+
 # ---------------------------------------------------------------------------
 # Zebrahub-Multiome peaks-parts-list (V3) — biologist distal-enhancer tool
 # ---------------------------------------------------------------------------
@@ -679,8 +775,8 @@ async def peaks_from_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 def create_discovery_server():
     """Create the discovery MCP server.
 
-    Tools (15): 13 atlas/ATAC/DE/promoter/sequence tools + Census browse +
-    peaks-parts-list discovery.
+    Tools (17): 13 atlas/ATAC/DE/promoter/sequence tools + peaks-parts-list
+    discovery + 3 Census tools (browse / validate_expression / de_genes).
     """
     return create_sdk_mcp_server(
         "discovery",
@@ -700,6 +796,8 @@ def create_discovery_server():
             extract_genomic_sequences_mcp,
             get_tss_coordinates_mcp,
             census_browse_mcp,
+            census_validate_expression_mcp,
+            census_de_genes_mcp,
             peaks_from_de_genes_mcp,
         ],
     )

@@ -43,7 +43,7 @@ def test_fetch_known_cres_combines_requested_sources(monkeypatch: pytest.MonkeyP
     df = annotations.fetch_known_cres("SOX2", "homo_sapiens")
 
     assert list(df["source"]) == ["encode_screen", "ncbi_rfe"]
-    assert list(df.columns) == annotations.KNOWN_CRE_COLUMNS
+    assert list(df.columns) == annotations.KNOWN_CRE_ANNOTATED_COLUMNS
 
 
 def test_fetch_known_cres_rejects_non_mammalian_species() -> None:

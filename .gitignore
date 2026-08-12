@@ -4,6 +4,9 @@ output/
 cache/
 results/
 videos/
+# extracted model weights + Lightning run dirs (e.g. an unpacked Malinois
+# artifact tarball, ~80MB). Regenerable, and this repo is going public.
+artifacts/
 
 # per-theme raw/heavy run outputs (kept local in the worktree, never committed)
 analysis/*/outputs/
@@ -218,6 +221,18 @@ reports/
 # which regenerates them. Overrides the analysis/*/figures re-include just above.
 analysis/polygraph-validation/figures/
 
+# MHB optimizer-benchmark (SI-3) figures: rendered panels are LOCAL-ONLY, same policy
+# as polygraph above. The reproduction code is committed instead and rebuilds them from
+# the CSVs in sequences/ in seconds with no GPU:
+#   make_si3_panel.py · make_panel.py · budget_sweep/make_budget_panel.py
+# figures/README.md documents the locus, cassette and CSV->panel map and STAYS TRACKED
+# (it is not matched by the two patterns below).
+# NB the older E0/E0b images (unified_optimizer_mhb, budget_vs_score_mhb) were committed
+# before this rule; .gitignore does not un-track, so they remain tracked deliberately.
+analysis/mhb-optimizer-benchmark/figures/*.png
+analysis/mhb-optimizer-benchmark/figures/*.pdf
+analysis/mhb-optimizer-benchmark/figures/*.svg
+
 # Retired code: tracked under src/agenticcre/_retired/ for reference
 # (preserved per D-3 in the role-based agent refactor).
 # Untracked scratch only when needed:
@@ -304,3 +319,10 @@ analysis/**/reasoning_trace*.txt
 # Helper scripts the agent writes at runtime — artifacts, not source.
 results/cre-designbench/agent_written_helpers/
 .current_array_job
+
+# Figure S1 (objective-function choice): images are regenerable in seconds
+# from committed data by committed scripts, so keep them local only.
+# See analysis/seed-exploration/figures/si1-pareto-sweep/README.md (tracked).
+analysis/seed-exploration/figures/si1-pareto-sweep/*.pdf
+analysis/seed-exploration/figures/si1-pareto-sweep/*.png
+analysis/seed-exploration/figures/si1-pareto-sweep/*.svg

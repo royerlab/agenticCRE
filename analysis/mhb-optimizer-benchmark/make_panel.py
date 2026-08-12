@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """Render the unified optimizer head-to-head figure for MHB@16hpf (log_gap, seed42).
 
+SUPERSEDED for the manuscript by make_si3_panel.py (SI-3), which ships the budget
+ladder alongside these bars as rule R6 requires. Retained as provenance E0.
+Two cautions if you read this figure:
+  * panel C pairs best-over-trajectory scores with run-total wall-clock -- two
+    different operating points. Use SI-3 panel (c) for any cost claim.
+  * panel C's "~55x slower" title is a budget confound: wall-clock tracks oracle
+    calls, and ISM here was given ~120x more calls than the runner-up.
+
 Styled via the figure-style skill (apply_style + get_palette + save_figure → PNG+PDF
-with the 18-check verification harness). 2x2 panels:
+with the figure-style verification harness). 2x2 panels:
   A) final log_gap per method (bars) + ISM seed-spread overlay
   B) convergence vs native optimization step (per-method units)
   C) convergence vs wall-clock time (log x) — comparable cost axis

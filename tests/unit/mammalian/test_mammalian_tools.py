@@ -38,14 +38,62 @@ def test_mammalian_predict_dispatches_to_grelu(monkeypatch: pytest.MonkeyPatch) 
     ]
 
 
-def test_mammalian_predict_decima_uses_env_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mammalian_predict_decima_requires_anchor_gene() -> None:
+    """Decima scores a *gene's* expression, so a bare element is not enough.
+
+    Passing a ~200 bp string with no anchor gene was bug (d): there was no way
+    for a caller to say which locus the element belongs in.
+    """
     import agenticcre.sdk.tools.mammalian_tools as mt
-    from agenticcre.oracles import DecimaEnvUnavailable
 
-    monkeypatch.setenv("CONDA_DEFAULT_ENV", "gReLu")
-
-    with pytest.raises(DecimaEnvUnavailable, match="gReLu-decima-hf"):
+    with pytest.raises(ValueError, match="requires anchor_gene"):
         mt.mammalian_predict("A" * 200, organism="human", model="decima")
+
+
+def test_mammalian_predict_decima_passes_context_to_loader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The decima branch must forward the anchoring context, not a bare string.
+
+    Runs from the default ``gReLu`` env: the loader bridges to
+    ``gReLu-decima-hf`` rather than raising ``DecimaEnvUnavailable``.
+    """
+    import agenticcre.sdk.tools.mammalian_tools as mt
+
+    captured = {}
+
+    class FakeLoader:
+        def __init__(self, **kwargs):
+            captured["init"] = kwargs
+            self.checkpoint_filename = "rep0.safetensors"
+
+        def predict(self, sequence, **kwargs):
+            captured["predict"] = {"sequence": sequence, **kwargs}
+            return {"ok": True, "summary": {"n_tracks": 8856}}
+
+    monkeypatch.setattr(mt, "MammalianDecimaLoader", FakeLoader)
+
+    result = mt.mammalian_predict(
+        "A" * 200,
+        organism="human",
+        model="decima",
+        celltypes=["hepatocyte"],
+        anchor_gene="ALB",
+        insert_offset_bp=-5_000,
+        device="cuda",
+    )
+
+    assert captured["init"]["organism"] == "human"
+    assert captured["init"]["device"] == "cuda"
+    assert captured["predict"]["sequence"] == "A" * 200
+    assert captured["predict"]["anchor_gene"] == "ALB"
+    assert captured["predict"]["insert_offset_bp"] == -5_000
+    assert captured["predict"]["celltypes"] == ["hepatocyte"]
+
+    assert result["model"] == "decima"
+    assert result["anchor_gene"] == "ALB"
+    assert result["insert_offset_bp"] == -5_000
+    assert result["predictions"]["summary"]["n_tracks"] == 8856
 
 
 def test_mammalian_predict_rejects_zebrafish() -> None:
@@ -120,9 +168,9 @@ def test_mammalian_optimize_borzoi_adds_construct_metadata(
     )
 
     assert result["model"] == "borzoi"
-    assert result["construct"]["insertion_site"] == "Rosa26_mouse_GRCm39"
+    assert result["construct"]["insertion_site"] == "Rosa26_mouse"
     assert result["construct"]["insertion_site_species"] == "mouse"
-    assert result["construct"]["assembly"] == "GRCm39"
+    assert result["construct"]["assembly"] == "mm10"
     assert "524kb" in result["construct"]["borzoi_context_note"]
 
 
@@ -308,3 +356,83 @@ def test_tool_schemas_register_four_tools() -> None:
         "mammalian_known_cres",
         "mammalian_list_celltypes",
     }
+
+
+def test_mouse_default_site_matches_borzoi_training_assembly():
+    """The default mouse site must be on the build Borzoi-mouse was trained on.
+
+    Borzoi is the only mouse oracle, so a mismatch here has nowhere to fall back
+    to. gReLU's registry declares "genome": "mm10" for ("borzoi", "mouse") but
+    NOTHING in the codebase reads that field, so the pairing was previously
+    unenforced -- a GRCm39 default sat silently against an mm10-trained head.
+    """
+    from agenticcre.sdk.tools.mammalian_tools import _DEFAULT_INSERTION_SITE
+    from agenticcre.construct.registry import get_insertion_site
+    from agenticcre.tools.grelu_tools import MODEL_REGISTRY
+
+    site = get_insertion_site(_DEFAULT_INSERTION_SITE["mouse"])
+    declared = MODEL_REGISTRY[("borzoi", "mouse")]["genome"]
+    assert site.assembly.lower() == declared.lower(), (
+        f"default mouse site is {site.assembly} but Borzoi-mouse is trained on "
+        f"{declared}; flanks would come from the wrong build"
+    )
+
+
+def test_known_cres_computes_tss_relation_strand_aware():
+    """The tool must compute position relative to the TSS, not leave it inferable.
+
+    A live run described five RefSeq elements as "proximal -- overlapping the TSS
+    region" when all five were 84-96 kb UPSTREAM (they were the farthest in the
+    set), and called two upstream elements "downstream". It had the intervals but
+    never fetched the TSS, so it filled the gap with plausible prose. Every claim
+    was wrong and none was computed.
+
+    Strand-awareness is the part that is easy to get wrong: on a '-' strand gene,
+    upstream is a HIGHER coordinate.
+    """
+    import pandas as pd
+    from agenticcre.annotations import _annotate_tss_relation
+    from agenticcre.annotations.gene_coords import GeneWindow
+
+    df = pd.DataFrame({
+        "source": ["ncbi_rfe"] * 4,
+        "cre_id": ["a", "b", "c", "d"],
+        "chrom": ["chr1"] * 4,
+        "start": [900, 1900, 2900, 990],
+        "end": [1100, 2100, 3100, 1010],
+        "biotype": [None] * 4,
+        "evidence": [None] * 4,
+    })
+
+    def _window(strand):
+        return GeneWindow(
+            gene_symbol="X", species="mouse", gene_id="1", chrom="chr1",
+            tss=1000, start=0, end=5000, strand=strand,
+            accession="NC_TEST", assembly="GRCm39",
+        )
+
+    import agenticcre.annotations as ann
+
+    for strand, expect in (
+        # + strand: TSS at 1000, so 2000/3000 are downstream.
+        ("+", ["overlapping_tss", "downstream", "downstream", "overlapping_tss"]),
+        # - strand: the SAME coordinates flip -- higher coordinate is upstream.
+        ("-", ["overlapping_tss", "upstream", "upstream", "overlapping_tss"]),
+    ):
+        orig = ann.resolve_gene_window if hasattr(ann, "resolve_gene_window") else None
+        import agenticcre.annotations.gene_coords as gc
+        saved = gc.resolve_gene_window
+        gc.resolve_gene_window = lambda g, s, _w=_window(strand): _w
+        try:
+            out = _annotate_tss_relation(df.copy(), "X", "mouse")
+        finally:
+            gc.resolve_gene_window = saved
+
+        assert list(out["side"]) == expect, f"strand {strand}: {list(out['side'])}"
+        assert out["tss_source"].iloc[0] == "NCBI"
+        # Signed on the gene's own axis, so upstream is always negative.
+        for side, dist in zip(out["side"], out["distance_to_tss"]):
+            if side == "upstream":
+                assert dist < 0
+            elif side == "downstream":
+                assert dist > 0

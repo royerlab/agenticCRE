@@ -381,28 +381,6 @@ class ToolRegistry:
 
         self._initialized_modules.add("ledidi")
 
-    def register_coda_tools(self):
-        """Register CODA/Malinois human MPRA prediction tools.
-
-        DEPRECATED 2026-04-23: superseded by gReLU MPRA-Gosai
-        (grelu_optimize with model='mpra-gosai'). Kept for benchmark
-        reproducibility; not auto-registered in register_all_tools().
-        """
-        if "coda" in self._initialized_modules:
-            return
-
-        from agenticcre.sdk.tools.coda_tools import (
-            TOOL_FUNCTIONS,
-            CODA_TOOL_SCHEMAS
-        )
-
-        schema_by_name = {s["name"]: s for s in CODA_TOOL_SCHEMAS}
-        for name, func in TOOL_FUNCTIONS.items():
-            schema = schema_by_name.get(name, {"name": name, "description": ""})
-            self.register_tool(name=name, function=func, schema=schema, module="coda")
-
-        self._initialized_modules.add("coda")
-
     def register_grelu_tools(self):
         """Register gReLU tools (human + mouse via Borzoi / ATAC-CATlas / MPRA-Gosai)."""
         if "grelu" in self._initialized_modules:
@@ -466,12 +444,9 @@ class ToolRegistry:
 
         # Human + mouse via gReLU (Borzoi, ATAC-CATlas, MPRA-Gosai)
         # MPRA-Gosai supersedes CODA/Malinois as the 200bp human MPRA tool.
+        # CODA/Malinois was archived 2026-08-10 to _archive/coda-2026-08/
+        # (never registered here; no MCP server or role agent exposed it).
         self.register_grelu_tools()
-
-        # CODA/Malinois is deprecated (2026-04-23) — use grelu_optimize(model="mpra-gosai").
-        # Intentionally not registered here. Call register_coda_tools() explicitly
-        # if needed for benchmark reproducibility.
-        # self.register_coda_tools()
 
     def get_tool(self, name: str) -> Optional[ToolRegistration]:
         """Get a tool by name."""

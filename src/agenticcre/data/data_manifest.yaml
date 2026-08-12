@@ -39,6 +39,38 @@ artifacts:
   human_atac_catlas:   {kind: model_checkpoint, tier: 2, managed_by: grelu, source: {type: hf_model, repo_id: "Genentech/human-atac-catlas-model", filename: "model.ckpt"}, notes: "Already public via gReLU."}
   human_mpra_gosai:    {kind: model_checkpoint, tier: 2, managed_by: grelu, source: {type: hf_model, repo_id: "Genentech/human-mpra-gosai-2024-model", filename: "model.ckpt"}, notes: "Already public via gReLU."}
 
+  # ---- Quarantined: CODA / Malinois (retired from the agent path 2026-08) ---
+  # Recorded, not wired. The implementation modules were archived to
+  # _archive/coda-2026-08/ because no MCP server registered them and no role
+  # agent held them. These two paths are the ONLY record of how to run Malinois
+  # again -- both are machine-local, so without this entry the capability is
+  # unrecoverable from a fresh clone even though the weights still exist.
+  #
+  # Malinois remains the only MPRA-supervised scorer of an isolated 200 bp
+  # element with no genomic context; Decima and Borzoi score a locus, not an
+  # insert. mpra-gosai covers the same assay (same Gosai 2024 lentiMPRA, same
+  # three log2FC heads) but is a fine-tuned Enformer -- so it substitutes the
+  # capability, NOT the numbers. Malinois-derived figures cannot be regenerated
+  # from mpra-gosai and must never be silently relabelled.
+  coda_malinois_artifact:
+    kind: model_checkpoint
+    tier: 2
+    source: {type: external}
+    env_var: CODA_ARTIFACT_PATH
+    legacy_default: "/hpc/scratch/group.data.science/yang-joon.kim/coda/malinois_artifacts__20211113_021200__287348.tar.gz"
+    sha256: TBD
+    size: ~52MB
+    license: "Gosai et al. 2024 (boda2) — verify redistribution terms before publishing"
+    notes: "RETIRED from the agent path. Requires coda_boda2_repo. See _archive/coda-2026-08/README.md."
+  coda_boda2_repo:
+    kind: external
+    tier: 2
+    source: {type: external, url: "https://github.com/sjgosai/boda2"}
+    env_var: BODA_PATH
+    legacy_default: "/hpc/scratch/group.data.science/yang-joon.kim/boda2"
+    license: "see upstream repo"
+    notes: "RETIRED. Must be on PYTHONPATH for the Malinois artifact to load."
+
   # ---- Tier 1: reference genomes (canonical public mirrors) ----------------
   zebrafish_grcz11_fasta:
     kind: genome_fasta
@@ -121,7 +153,24 @@ artifacts:
     sha256: TBD
     size: ~800MB
     license: "UCSC (open)"
-    notes: "DECISION: Borzoi mouse — does it expect mm10 or GRCm39? Verify before relying on either."
+    notes: "RESOLVED 2026-08-10: Borzoi's mouse head is trained on mm10, so mm10 is the mouse
+      default (see _DEFAULT_INSERTION_SITE and test_mouse_default_site_matches_borzoi_training_assembly).
+      GRCm39 stays available for GRCm39-only hosts via an explicit insertion_site."
+  mouse_mm10_gtf:
+    kind: gtf
+    tier: 1
+    source: {type: url, url: "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M25/gencode.vM25.annotation.gtf.gz"}
+    dest: "genomes/mm10/genes.gtf.gz"
+    env_var: AGENTICCRE_MM10_GTF
+    env_aliases: [AGENTICCRE_MOUSE_GTF]
+    legacy_default: "/hpc/reference/sequencing_alignment/alignment_references/mouse_genome_mm10/genes/genes.gtf.gz"
+    sha256: TBD
+    size: ~28MB
+    license: "GENCODE (open)"
+    notes: "vM25 is the FINAL mm10 GENCODE release (M26+ are GRCm39 only). Pairs with
+      mouse_mm10_fasta so mouse TSS/promoter coordinates land on the same build as the
+      Borzoi flanks; without it, extract_promoters returns GRCm39 coordinates next to
+      mm10 flanks and a reader cannot tell which browser to paste them into."
 
   # ---- Tier 1: lab-generated single-cell / multiome data (host on Zenodo) --
   zebrahub_rna_master:

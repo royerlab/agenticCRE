@@ -353,3 +353,462 @@ class TestBackwardsCompat:
         from agenticcre.tools.census_tools import CensusTools
         # Class-level identity check — bound methods are new objects per access.
         assert CensusTools.search_celltypes is CensusTools.browse_celltypes
+
+
+# ---------------------------------------------------------------------------
+# validate_expression — edge cases (real-data validation done in smoke test)
+# ---------------------------------------------------------------------------
+
+class TestValidateExpressionEdgeCases:
+    """Tests focus on edge cases the smoke test doesn't hit
+    (zero cells, zero matched genes, input validation)."""
+
+    def _patch_query_yielding(self, n_obs, n_vars, mv_df=None, var_df=None):
+        """Patch open_soma + axis_query so the with-block yields a fake query
+        with the given .n_obs / .n_vars."""
+        if var_df is None:
+            var_df = pd.DataFrame(columns=["feature_id", "feature_name", "soma_joinid"])
+        if mv_df is None:
+            mv_df = pd.DataFrame()
+
+        fake_query = MagicMock()
+        fake_query.n_obs = n_obs
+        fake_query.n_vars = n_vars
+        fake_query.__enter__ = MagicMock(return_value=fake_query)
+        fake_query.__exit__ = MagicMock(return_value=False)
+
+        var_handle = MagicMock()
+        var_handle.concat.return_value.to_pandas.return_value = var_df
+        fake_query.var = MagicMock(return_value=var_handle)
+
+        fake_axis = MagicMock()
+        fake_axis.axis_query = MagicMock(return_value=fake_query)
+        fake_data = MagicMock()
+        fake_data.__getitem__ = lambda self, key: fake_axis
+
+        fake_census = MagicMock()
+        fake_census.__getitem__ = lambda self, key: fake_data
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        return (
+            patch("cellxgene_census.open_soma", return_value=fake_census),
+            patch("cellxgene_census.experimental.pp.mean_variance",
+                  return_value=mv_df),
+        )
+
+    def test_zero_cells_returns_clean_dict(self):
+        from agenticcre.tools.census_tools import CensusTools
+        open_p, mv_p = self._patch_query_yielding(n_obs=0, n_vars=3)
+        with open_p, mv_p:
+            tools = CensusTools()
+            result = tools.validate_expression(
+                gene_ids=["ENSG00000118137"],
+                target_celltype="totally_fake_celltype",
+            )
+        assert result["n_cells"] == 0
+        assert result["n_genes_found"] == 0
+        assert result["missing_gene_ids"] == ["ENSG00000118137"]
+        assert "census_browse" in result["guidance"]
+
+    def test_zero_vars_returns_missing_genes(self):
+        from agenticcre.tools.census_tools import CensusTools
+        open_p, mv_p = self._patch_query_yielding(n_obs=10000, n_vars=0)
+        with open_p, mv_p:
+            tools = CensusTools()
+            result = tools.validate_expression(
+                gene_ids=["ENSGFAKE", "ENSGFAKE2"],
+                target_celltype="hepatocyte",
+            )
+        assert result["n_cells"] == 10000
+        assert result["n_genes_found"] == 0
+        assert result["missing_gene_ids"] == ["ENSGFAKE", "ENSGFAKE2"]
+        assert "Ensembl IDs" in result["guidance"]
+
+    def test_unsupported_organism_raises(self):
+        from agenticcre.tools.census_tools import CensusTools
+        tools = CensusTools()
+        with pytest.raises(ValueError, match="Unsupported organism"):
+            tools.validate_expression(
+                gene_ids=["ENSG00000118137"],
+                target_celltype="hepatocyte",
+                organism="zebrafish",
+            )
+
+
+class TestValidateExpressionSDKWrapper:
+    def test_unsupported_organism_returns_invalid_input(self):
+        from agenticcre.sdk.tools.census_tools import census_validate_expression
+        result = census_validate_expression(
+            gene_ids=["ENSG00000118137"],
+            target_celltype="hepatocyte",
+            organism="zebrafish",
+        )
+        assert "error" in result
+        assert "Invalid input" in result["error"]
+        assert "suggestion" not in result
+
+    def test_network_failure_returns_remediation(self):
+        from agenticcre.sdk.tools.census_tools import census_validate_expression
+        with patch("cellxgene_census.open_soma",
+                   side_effect=ConnectionError("S3 timeout")):
+            result = census_validate_expression(
+                gene_ids=["ENSG00000118137"],
+                target_celltype="hepatocyte",
+            )
+        assert "error" in result
+        assert "suggestion" in result
+
+
+# ---------------------------------------------------------------------------
+# de_genes — edge cases (real-data validation in smoke test)
+# ---------------------------------------------------------------------------
+
+class TestDEGenesEdgeCases:
+    def _patch_get_anndata(self, adata):
+        """Patch the two-stage fetch used by de_genes.
+
+        Stage 1 (``get_obs``) chooses soma_joinids; stage 2 (``get_anndata``)
+        pulls expression for only those cells via ``obs_coords``.
+        """
+        import numpy as np
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+        obs_index = pd.DataFrame(
+            {
+                "soma_joinid": np.arange(adata.n_obs),
+                "cell_type": list(adata.obs["cell_type"]),
+            }
+        )
+        return (
+            patch("cellxgene_census.open_soma", return_value=fake_census),
+            patch("cellxgene_census.get_obs", return_value=obs_index),
+            patch("cellxgene_census.get_anndata", return_value=adata),
+        )
+
+    def test_zero_cells_short_circuits(self):
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+        empty = ad.AnnData(
+            X=np.zeros((0, 3)),
+            obs=pd.DataFrame({"cell_type": []}),
+            var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+        )
+        open_p, obs_p, anndata_p = self._patch_get_anndata(empty)
+        with open_p, obs_p, anndata_p:
+            tools = CensusTools()
+            r = tools.de_genes(target_celltype="hepatocyte")
+        assert r["n_cells_used"] == 0
+        assert r["top_genes"] == []
+        assert "census_browse" in r["guidance"]
+
+    def test_no_target_cells_short_circuits(self):
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+        adata = ad.AnnData(
+            X=np.random.rand(100, 3).astype("float32"),
+            obs=pd.DataFrame({"cell_type": ["T cell"] * 100}),
+            var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+        )
+        open_p, obs_p, anndata_p = self._patch_get_anndata(adata)
+        with open_p, obs_p, anndata_p:
+            tools = CensusTools()
+            r = tools.de_genes(target_celltype="hepatocyte")
+        assert r["n_cells_target"] == 0
+        assert r["top_genes"] == []
+
+    def test_no_off_target_cells_short_circuits(self):
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+        adata = ad.AnnData(
+            X=np.random.rand(100, 3).astype("float32"),
+            obs=pd.DataFrame({"cell_type": ["hepatocyte"] * 100}),
+            var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+        )
+        open_p, obs_p, anndata_p = self._patch_get_anndata(adata)
+        with open_p, obs_p, anndata_p:
+            tools = CensusTools()
+            r = tools.de_genes(
+                target_celltype="hepatocyte",
+                off_target_celltypes=["T cell"],
+            )
+        assert r["n_cells_off"] == 0
+        assert r["top_genes"] == []
+        assert "off-target" in r["guidance"]
+
+    def test_expression_fetch_is_bounded_by_max_cells(self):
+        """de_genes must subsample BEFORE pulling the expression matrix.
+
+        Passing obs_value_filter straight to get_anndata materializes every
+        matching cell x every gene before max_cells is applied. Measured at
+        95 GB RSS for a max_cells=4000 request against human heart, because the
+        "rest" strategy matches every cell in the tissue. The fetch must be
+        restricted with obs_coords instead.
+        """
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+
+        n_total, max_cells = 5000, 100
+        obs_index = pd.DataFrame(
+            {
+                "soma_joinid": np.arange(n_total),
+                "cell_type": ["hepatocyte"] * 2500 + ["T cell"] * 2500,
+            }
+        )
+        captured = {}
+
+        def fake_get_anndata(census, **kwargs):
+            captured.update(kwargs)
+            coords = kwargs["obs_coords"]
+            sub = obs_index.set_index("soma_joinid").loc[coords]
+            return ad.AnnData(
+                X=np.random.rand(len(coords), 3).astype("float32"),
+                obs=pd.DataFrame({"cell_type": sub["cell_type"].to_numpy()}),
+                var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+            )
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        with patch("cellxgene_census.open_soma", return_value=fake_census), \
+                patch("cellxgene_census.get_obs", return_value=obs_index), \
+                patch("cellxgene_census.get_anndata", side_effect=fake_get_anndata):
+            tools = CensusTools()
+            r = tools.de_genes(
+                target_celltype="hepatocyte", max_cells=max_cells, n_genes=3
+            )
+
+        assert "obs_coords" in captured, "expression fetch must be coordinate-bounded"
+        assert "obs_value_filter" not in captured, (
+            "obs_value_filter on get_anndata fetches the whole matched matrix "
+            "before subsampling -- this is the 95 GB regression"
+        )
+        assert len(captured["obs_coords"]) <= max_cells
+        assert r["subsampled"] is True
+        assert r["n_cells_used"] <= max_cells
+        # Stratification must keep both groups populated, not just the majority.
+        assert r["n_cells_target"] > 0 and r["n_cells_off"] > 0
+
+    def test_explicit_off_targets_get_their_own_sampling_budget(self):
+        """Every explicitly-named off-target must survive subsampling.
+
+        With explicit off_target_celltypes the DE call groups by cell_type, so
+        each off-target is its own scanpy group. Pooling them into one
+        "everything else" bucket and sampling once lets a rare off-target land
+        with a single cell, and Wilcoxon raises rather than degrading.
+
+        Observed live: a real agent run requesting three explicit cardiac
+        off-targets failed with "many groups with n=1 after subsampling", while
+        the same query in rest-mode succeeded.
+        """
+        from agenticcre.tools.census_tools import _stratified_cell_ids
+        import numpy as np
+
+        # One dominant target plus three off-targets spanning 3 orders of
+        # magnitude -- proportional sampling would starve the rarest.
+        cell_types = (
+            ["cardiac muscle cell"] * 400_000
+            + ["fibroblast of cardiac tissue"] * 190_000
+            + ["endothelial cell"] * 170_000
+            + ["macrophage"] * 300
+        )
+        obs = pd.DataFrame(
+            {"soma_joinid": np.arange(len(cell_types)), "cell_type": cell_types}
+        )
+
+        ids, dropped = _stratified_cell_ids(
+            obs, "cardiac muscle cell", max_cells=4000, seed=0, per_celltype=True
+        )
+        counts = obs.set_index("soma_joinid").loc[ids, "cell_type"].value_counts()
+
+        assert dropped == []
+        assert len(ids) <= 4000
+        assert set(counts.index) == set(cell_types), "every named group must be sampled"
+        assert counts.min() >= 3, f"a group was starved: {counts.to_dict()}"
+
+    def test_de_genes_wires_per_celltype_sampling_for_explicit_off_targets(self):
+        """Guards the WIRING, not just the sampler.
+
+        The two tests around this one call _stratified_cell_ids directly, so
+        they stay green even if de_genes forgets to pass per_celltype=True. This
+        one drives the real de_genes path with explicit off_target_celltypes and
+        inspects the coordinates actually requested, so flipping that argument
+        turns it red.
+        """
+        from agenticcre.tools.census_tools import CensusTools, MIN_GROUP_CELLS
+        import anndata as ad
+        import numpy as np
+
+        # macrophage is rare enough that pooling the off-targets and drawing once
+        # gives it an expected count below 1 (2000 * 8/36008), i.e. the n=1/n=0
+        # group that makes Wilcoxon raise -- while still being comfortably above
+        # MIN_GROUP_CELLS, so correct per-celltype sampling must retain it.
+        cell_types = (
+            ["cardiac muscle cell"] * 40_000
+            + ["fibroblast of cardiac tissue"] * 19_000
+            + ["endothelial cell"] * 17_000
+            + ["macrophage"] * 8
+        )
+        obs_index = pd.DataFrame(
+            {"soma_joinid": np.arange(len(cell_types)), "cell_type": cell_types}
+        )
+        lookup = obs_index.set_index("soma_joinid")["cell_type"]
+        captured = {}
+
+        def fake_get_anndata(census, **kwargs):
+            captured.update(kwargs)
+            coords = kwargs["obs_coords"]
+            return ad.AnnData(
+                X=np.random.rand(len(coords), 3).astype("float32"),
+                obs=pd.DataFrame({"cell_type": lookup.loc[coords].to_numpy()}),
+                var=pd.DataFrame({"feature_id": ["a", "b", "c"]}, index=["a", "b", "c"]),
+            )
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        with patch("cellxgene_census.open_soma", return_value=fake_census), \
+                patch("cellxgene_census.get_obs", return_value=obs_index), \
+                patch("cellxgene_census.get_anndata", side_effect=fake_get_anndata):
+            CensusTools().de_genes(
+                target_celltype="cardiac muscle cell",
+                off_target_celltypes=[
+                    "fibroblast of cardiac tissue",
+                    "endothelial cell",
+                    "macrophage",
+                ],
+                tissue="heart",
+                max_cells=4000,
+                n_genes=3,
+            )
+
+        fetched = lookup.loc[captured["obs_coords"]].value_counts()
+        assert set(fetched.index) == set(cell_types), (
+            f"an explicitly-named off-target was dropped from the fetch: {fetched.to_dict()}"
+        )
+        assert fetched.min() >= MIN_GROUP_CELLS, (
+            "a named off-target was starved below the Wilcoxon minimum -- this is "
+            f"the 'many groups with n=1' live failure: {fetched.to_dict()}"
+        )
+
+    def test_unused_categorical_levels_do_not_break_explicit_mode(self):
+        """Census returns cell_type as a Categorical carrying the WHOLE schema.
+
+        scanpy iterates the categories, so grouping on the raw column asks it to
+        compute statistics for hundreds of empty groups and it raises. Found by a
+        live agent run, which diagnosed it precisely: "scanpy.rank_genes_groups
+        runs on the whole obs['cell_type'] categorical and hits hundreds of
+        singleton groups". This is why rest-mode succeeded while explicit-mode
+        failed -- rest-mode builds a fresh _de_group column with no unused levels.
+        """
+        from agenticcre.tools.census_tools import CensusTools
+        import anndata as ad
+        import numpy as np
+
+        present = (
+            ["hepatocyte"] * 60 + ["Kupffer cell"] * 40 + ["hepatic stellate cell"] * 30
+        )
+        # The categorical carries 170 levels; only 3 are populated.
+        all_levels = sorted(set(present) | {f"other_celltype_{i}" for i in range(167)})
+        obs_index = pd.DataFrame(
+            {"soma_joinid": np.arange(len(present)), "cell_type": present}
+        )
+
+        def fake_get_anndata(census, **kwargs):
+            coords = kwargs["obs_coords"]
+            sub = obs_index.set_index("soma_joinid").loc[coords, "cell_type"]
+            return ad.AnnData(
+                X=np.random.rand(len(coords), 20).astype("float32"),
+                obs=pd.DataFrame(
+                    {"cell_type": pd.Categorical(sub.to_numpy(), categories=all_levels)}
+                ),
+                var=pd.DataFrame(
+                    {"feature_id": [f"g{i}" for i in range(20)]},
+                    index=[f"g{i}" for i in range(20)],
+                ),
+            )
+
+        fake_census = MagicMock()
+        fake_census.__enter__ = MagicMock(return_value=fake_census)
+        fake_census.__exit__ = MagicMock(return_value=False)
+
+        with patch("cellxgene_census.open_soma", return_value=fake_census), \
+                patch("cellxgene_census.get_obs", return_value=obs_index), \
+                patch("cellxgene_census.get_anndata", side_effect=fake_get_anndata):
+            r = CensusTools().de_genes(
+                target_celltype="hepatocyte",
+                off_target_celltypes=["Kupffer cell", "hepatic stellate cell"],
+                tissue="liver",
+                max_cells=130,
+                n_genes=5,
+            )
+
+        assert "error" not in r
+        assert r["top_genes"], "explicit-mode DE returned no genes"
+        assert r["n_cells_target"] > 0 and r["n_cells_off"] > 0
+
+    def test_groups_too_small_for_wilcoxon_are_dropped_not_fatal(self):
+        """A celltype with too few cells is reported, not allowed to poison the call."""
+        from agenticcre.tools.census_tools import _stratified_cell_ids, MIN_GROUP_CELLS
+        import numpy as np
+
+        cell_types = ["hepatocyte"] * 500 + ["T cell"] * 500 + ["rare doublet"] * 1
+        obs = pd.DataFrame(
+            {"soma_joinid": np.arange(len(cell_types)), "cell_type": cell_types}
+        )
+
+        ids, dropped = _stratified_cell_ids(
+            obs, "hepatocyte", max_cells=200, seed=0, per_celltype=True
+        )
+        counts = obs.set_index("soma_joinid").loc[ids, "cell_type"].value_counts()
+
+        assert dropped == ["rare doublet"]
+        assert "rare doublet" not in counts.index
+        assert counts.min() >= MIN_GROUP_CELLS
+
+
+class TestDEGenesSDKWrapper:
+    def test_unsupported_organism_returns_invalid_input(self):
+        from agenticcre.sdk.tools.census_tools import census_de_genes
+        result = census_de_genes(target_celltype="hepatocyte", organism="zebrafish")
+        assert "error" in result
+        assert "Invalid input" in result["error"]
+        assert "suggestion" not in result
+
+    def test_network_failure_returns_remediation(self):
+        from agenticcre.sdk.tools.census_tools import census_de_genes
+        with patch("cellxgene_census.open_soma",
+                   side_effect=ConnectionError("S3 timeout")):
+            result = census_de_genes(target_celltype="hepatocyte")
+        assert "error" in result
+        assert "suggestion" in result
+
+
+# ---------------------------------------------------------------------------
+# Schema coverage
+# ---------------------------------------------------------------------------
+
+class TestAllSchemas:
+    def test_all_three_tools_have_schemas(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        names = {s["name"] for s in CENSUS_TOOL_SCHEMAS}
+        assert names == {"census_browse", "census_validate_expression", "census_de_genes"}
+
+    def test_validate_expression_required_fields(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        s = next(x for x in CENSUS_TOOL_SCHEMAS if x["name"] == "census_validate_expression")
+        assert "gene_ids" in s["input_schema"]["required"]
+        assert "target_celltype" in s["input_schema"]["required"]
+
+    def test_de_genes_required_fields(self):
+        from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
+        s = next(x for x in CENSUS_TOOL_SCHEMAS if x["name"] == "census_de_genes")
+        assert "target_celltype" in s["input_schema"]["required"]

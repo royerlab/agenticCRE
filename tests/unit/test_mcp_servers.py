@@ -710,14 +710,35 @@ class TestDiscoveryServer:
             assert len(parsed["promoters"]) == 1
 
     def test_discovery_server_tool_count(self):
-        """Verify the server creates with 15 tools (adds coordinate extraction)."""
+        """Verify the server registers all 17 discovery tools.
+
+        A bare count is a weak assertion -- it catches an accidental drop but
+        says nothing about WHICH tool vanished, and it is exactly the kind of
+        check that gets bumped without thought. Assert the census trio by name
+        too: those were absent from main for months because PR #92 merged into a
+        branch that had already been merged away, and nothing failed when they
+        disappeared.
+        """
         with patch("agenticcre.mcp.discovery_server.create_sdk_mcp_server") as mock_create:
             mock_create.return_value = MagicMock()
             from agenticcre.mcp.discovery_server import create_discovery_server
             create_discovery_server()
             args = mock_create.call_args
             assert args[0][0] == "discovery"
-            assert len(args[1]["tools"]) == 15  # +extract_genomic_sequences (2026-05-31)
+            tools = args[1]["tools"]
+            # 14 atlas/ATAC/DE/promoter/sequence/peaks + 3 census
+            assert len(tools) == 17
+            # SdkMcpTool exposes the REGISTERED tool name, which is what the
+            # agent actually calls -- not the wrapper function's __name__.
+            names = {t.name for t in tools}
+            for required in (
+                "census_browse",
+                "census_de_genes",
+                "census_validate_expression",
+            ):
+                assert required in names, (
+                    f"{required} is not registered on discovery; registered: {sorted(names)}"
+                )
 
 
 # ---------------------------------------------------------------------------

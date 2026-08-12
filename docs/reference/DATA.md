@@ -3,16 +3,31 @@
 AgenticCRE needs several external datasets and model checkpoints that are **not
 committed to this repository** (they are large and/or third-party). The shipped
 source contains no machine-specific paths — instead, each dataset is resolved at
-run time from an **environment variable** or a local **`configs/paths.yaml`**
-(copy `configs/paths.example.yaml`). Repo-internal data under `data/` is found
-automatically relative to the repo root.
+run time from an **environment variable**, a per-worktree **`configs/paths.yaml`**
+(copy `configs/paths.example.yaml`), or a **user-level shared config**.
+Repo-internal data under `data/` is found automatically relative to the repo root.
 
-Resolution order for every entry: **environment variable → `configs/paths.yaml`
-→ built-in default / clear error.** See `src/agenticcre/data/paths.py`.
+Resolution order for every entry: **environment variable → per-worktree
+`configs/paths.yaml` → shared config (`$AGENTICCRE_PATHS_FILE`, default
+`~/.config/agenticcre/paths.yaml`) → built-in default / clear error.** See
+`src/agenticcre/data/paths.py`.
+
+> **Git worktrees:** `configs/paths.yaml` is git-ignored and does **not**
+> propagate between worktrees — a fresh worktree would otherwise resolve nothing
+> and the Decima tools would fail. Put your machine's paths in the **shared
+> config** (`~/.config/agenticcre/paths.yaml`) once and every worktree resolves
+> them. A required path that is still unset now raises a clear, actionable error
+> (`paths.require`) instead of a cryptic `NoneType` deep in a downstream library.
 
 ## Quick start
 
 ```bash
+# Recommended — ONE shared config for all git worktrees:
+mkdir -p ~/.config/agenticcre
+cp configs/paths.example.yaml ~/.config/agenticcre/paths.yaml   # then edit paths
+# (or point $AGENTICCRE_PATHS_FILE at a config elsewhere)
+
+# OR per-worktree / per-shell:
 cp configs/paths.example.yaml configs/paths.yaml   # then edit paths, OR:
 export DECIMA_CHECKPOINT_DIR=/path/to/decima/checkpoint/version_0
 export AGENTICCRE_CISBP_PWM_DIR=/path/to/celloracle/motif_data
