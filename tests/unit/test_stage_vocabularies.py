@@ -1,12 +1,14 @@
 """Guard the zebrafish stage vocabularies against silent drift.
 
-Two zebrafish Decima checkpoints, two stage vocabularies, NO shared strings:
+Three zebrafish datasets, three stage vocabularies, NO shared strings:
 
-  * Zebrahub  (RNA, V2 schema, `timepoint`)    -> "10hpf" ... "10dpf"
-  * DanioCell (RNA, V3 schema, `stage.group`)  -> "  3-4" ... "120"
+  * Zebrahub Decima (RNA, V2 schema, `timepoint`)   -> "10hpf" ... "10dpf"
+  * DanioCell Decima (RNA, V3 schema, `stage.group`) -> "  3-4" ... "120"
+  * Zebrahub multiome ATAC (`<celltype>_<stage>`)    -> "0somites" ... "30somites"
 
-Both were hardcoded from guesswork, both were wrong, and both carried the same
-phantom `18hpf`.
+Every one of the three was hardcoded from guesswork, and all three were wrong.
+Two of them carried the same phantom `18hpf`. The ATAC list was worst: it
+accepted only strings absent from the data and rejected every string present.
 
 The Zebrahub literal in `sdk/prompts.py` was wrong in both directions for
 months: a phantom `18hpf`, and six real timepoints (`12hpf`, `19hpf`, `2dpf`,
@@ -126,6 +128,98 @@ def test_daniocell_leading_whitespace_is_preserved():
     )
     assert " 24-34" in DANIOCELL_STAGE_GROUPS
     assert "24-34" not in DANIOCELL_STAGE_GROUPS
+
+
+# --- Zebrahub multiome ATAC: a third, load-bearing vocabulary --------------
+
+def test_atac_stages_are_somites_and_gate_on_the_real_vocabulary():
+    """atac_check_availability GATES on this list, so a wrong list refuses all.
+
+    The old literal ["16hpf", "24hpf", "48hpf"] admitted three strings that
+    appear nowhere in the data and rejected all six that do.
+    """
+    from agenticcre.sdk.tools.atac_tools import (
+        ZEBRAHUB_ATAC_DEFAULT_STAGE,
+        ZEBRAHUB_ATAC_STAGES,
+        atac_check_availability,
+    )
+
+    assert len(ZEBRAHUB_ATAC_STAGES) == 6
+    assert all(s.endswith("somites") for s in ZEBRAHUB_ATAC_STAGES)
+    assert not any("hpf" in s or "dpf" in s for s in ZEBRAHUB_ATAC_STAGES)
+    # No overlap with either RNA vocabulary.
+    assert not set(ZEBRAHUB_ATAC_STAGES) & set(ZEBRAHUB_DECIMA_TIMEPOINTS)
+
+    # The default must survive its own gate — it previously could not.
+    assert ZEBRAHUB_ATAC_DEFAULT_STAGE in ZEBRAHUB_ATAC_STAGES
+    assert atac_check_availability("zebrahub", ZEBRAHUB_ATAC_DEFAULT_STAGE).get(
+        "note"
+    ) != f"ATAC data not available for timepoint '{ZEBRAHUB_ATAC_DEFAULT_STAGE}'"
+
+    # An hpf string must be refused, and the refusal must name the real
+    # vocabulary rather than implying a coverage limit.
+    refused = atac_check_availability("zebrahub", "16hpf")
+    assert refused["available"] is False
+    assert refused["available_timepoints"] == ZEBRAHUB_ATAC_STAGES
+    assert "SOMITES" in refused["note"]
+
+
+def test_atac_default_arg_is_a_real_stage():
+    """The signature default is baked in at import; assert the bound value."""
+    import inspect
+
+    from agenticcre.sdk.tools.atac_tools import (
+        ZEBRAHUB_ATAC_STAGES,
+        atac_peaks_near_tss,
+    )
+
+    default = inspect.signature(atac_peaks_near_tss).parameters["timepoint"].default
+    assert default in ZEBRAHUB_ATAC_STAGES, (
+        f"atac_peaks_near_tss defaults to {default!r}, which its own "
+        f"availability gate rejects"
+    )
+
+
+@pytest.mark.slow
+def test_atac_stages_match_the_pseudobulk_cache():
+    """Verify against the `<celltype>_<stage>` column names in the V3 cache."""
+    import csv
+    import re
+
+    from agenticcre.sdk.tools.atac_tools import ZEBRAHUB_ATAC_STAGES
+
+    cache = _atac_pseudobulk_path()
+    if cache is None:
+        pytest.skip("Zebrahub-Multiome pseudobulk cache unreachable — cannot "
+                    "verify the ATAC stage vocabulary against ground truth")
+    with open(cache, newline="") as fh:
+        header = next(csv.reader(fh))
+    found = {m.group(0) for c in header for m in [re.search(r"\d+somites?$", c)] if m}
+    assert found == set(ZEBRAHUB_ATAC_STAGES), (
+        f"cache stages {sorted(found)} != literal {sorted(ZEBRAHUB_ATAC_STAGES)}"
+    )
+
+
+def _atac_pseudobulk_path():
+    """leiden_by_pseudobulk.csv, or None. Env override, then registered path."""
+    import os
+
+    from agenticcre.data import paths
+
+    cand = os.environ.get("AGENTICCRE_ATAC_PSEUDOBULK")
+    if cand and Path(cand).exists():
+        return cand
+    for key in ("zebrahub_master", "zebrahub_atac"):
+        try:
+            base = paths.resolve(key)
+        except Exception:
+            continue
+        if not base:
+            continue
+        p = Path(base).parent / "leiden_by_pseudobulk.csv"
+        if p.exists():
+            return str(p)
+    return None
 
 
 # --- ground truth: skips (visibly) when the checkpoint is unreachable -------
