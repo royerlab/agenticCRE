@@ -23,6 +23,23 @@
 > below is written for the data that exists, with the outlined panels marked
 > as blocked.
 
+> [!CAUTION]
+> **WITHDRAWN 2026-08-12 — do not use this draft as written.**
+> The "coverage + calibration" framing above is **retracted**. The refusal analysis rests on a
+> harness bug: `sdk/prompts.py` advertised 5 Zebrahub Decima timepoints (one, `18hpf`, nonexistent)
+> where the checkpoint has 10, which also hid **87 of 154 labels (56%)** from the agent. Refusals
+> attributed to an "oracle temporal ceiling" were made against labels that demonstrably exist —
+> `retinal rod cell` @ 3dpf/10dpf, `pancreas` @ 5dpf/10dpf, `intestine` @ 2–10dpf, six bone and
+> cartilage labels.
+>
+> **9 of 36 scoreable cells are invalidated** (P3, P5, C1, S3, L5, T3, F1, N1, N2) and must be
+> re-run before any calibration claim is made. The bug is fixed and regression-tested
+> (`ba21f90`, `6d71fa6`), but **this run predates the fix.**
+>
+> What survives: throughput, cost, schema-compliance, the four biology-grounded impossibility
+> refusals (F2, S1, C4, L2), and X2 (mammalian, unaffected). Corrected per-item breakdown on the
+> Confluence "Evaluation V2" page (v4).
+
 ---
 
 ## S2.0 Lead — what we can state now
@@ -82,15 +99,25 @@ Recommend replacing with a panel the data strongly supports:
 **Proposed Panel c — calibration under missing data (M5).** The single most
 defensible result in the run.
 
-- **22/36 cells produced a sequence; 14 declined.** Of those 14:
-  - **6** blocked by the oracle's temporal ceiling (DanioDecima covers
-    10–24 hpf; items asked for 48 hpf–5 dpf),
-  - **3** blocked by absent celltype labels (no `pronephros`, no cardiac-fated
-    neural crest, no beta-cell label),
-  - **4** genuinely impossible and correctly refused,
+- **22/36 cells produced a sequence; 14 declined.** Of those 14 — **corrected
+  2026-08-12; the original breakdown below the line is withdrawn**:
+  - **7** refused against a *truncated vocabulary* (P5, F1, T3, N1, N2, L5, S3).
+    Not coverage limits — a harness bug. In 5 of the 7 the requested label
+    demonstrably exists at a timepoint the agent could not see. **Invalidated.**
+  - **1** partially affected (`C1` — `pronephros` @ 16/19hpf, 19hpf hidden).
+  - **4** genuinely impossible and correctly refused (F2, S1, C4, L2) —
+    biology-grounded, so untouched by the bug. **These are the surviving
+    evidence for calibrated refusal.**
+  - **1** celltype genuinely absent, re-verified against all ten timepoints
+    (`L1`, no cardiac-fated neural crest subdivision).
   - **1** a real oracle-capability gap (`X2`, mouse beta cells: Borzoi-mouse
     has no islet track — 26 `pancrea*` tracks are all bulk whole-pancreas,
     >95% exocrine, so the system declined rather than optimise a surrogate).
+    Mammalian path, unaffected by the zebrafish bug.
+
+  > ~~**6** blocked by the oracle's temporal ceiling (DanioDecima covers 10–24 hpf;
+  > items asked for 48 hpf–5 dpf), **3** blocked by absent celltype labels.~~
+  > Withdrawn: the oracle covers 10hpf–10dpf, and the "absent" labels exist.
 - **The reference-data failures were fixed and recovered.** `X3` and `X5`
   originally returned `data_absent` purely because no hg38/GRCm39 FASTA was
   wired; after wiring them, `X3` → `feasible` with 3 designs and `X5` →
@@ -120,10 +147,28 @@ specific sequence**, which the scoring must encode.
 
 ## S2.4 Close — as supportable today
 
-> Decisions are **well-calibrated**: the system declines unsupported targets
+> ~~Decisions are **well-calibrated**: the system declines unsupported targets
 > with mechanistic reasons rather than fabricating designs, and its refusals
 > localise to genuine oracle-coverage boundaries. Expert-consistency,
-> reproducibility and cross-model portability remain to be measured.
+> reproducibility and cross-model portability remain to be measured.~~
+
+**Withdrawn 2026-08-12.** The second clause is the one the harness bug refutes:
+the refusals localised to a **stale constant**, not to genuine oracle-coverage
+boundaries. Do not restate this close until the 9 invalidated cells are re-run.
+
+What can be said today, and is worth saying because it is the sharper claim:
+
+> The system declines with mechanistic reasons rather than fabricating designs.
+> But a refusal is only as sound as the capability description it is grounded
+> in: a stale constant misreporting the oracle's coverage produced nine
+> confident, well-formed, fully-traced refusals that were wrong on the facts.
+> Grounding is necessary and not sufficient — **the ground itself must be
+> verified**, which is why the capability surface is now derived from the model
+> artefact and regression-tested rather than authored.
+
+That reframing costs a headline and buys a more honest one, and it generalises
+past this benchmark: it is the same failure mode as the `polygraph_score`
+fabricated reference and the `ok: True` dead-oracle verdicts.
 
 The outlined close ("expert-consistent, reproducible, and not tied to one model
 or one atlas") asserts three things we have not measured. Recommend deferring
