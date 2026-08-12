@@ -1620,6 +1620,10 @@ class ZebrafishDecimaTools:
         mutations_per_offspring: int = 3,
         recombination_rate: float = 0.1,
         top_k: int = 10,
+        kappa: Optional[float] = 0.05,
+        rollout: bool = True,
+        max_rollout_depth: int = 20,
+        max_oracle_calls: Optional[int] = None,
         objective_mode: str = "log_gap",
         ratio_epsilon: float = 0.1,
         output_csv: Optional[str] = None,
@@ -1628,21 +1632,38 @@ class ZebrafishDecimaTools:
     ) -> Dict[str, Any]:
         """Optimize sequence using AdaLead evolutionary search.
 
-        Maintains a population of N sequences. Each generation:
-          1. Select top-k by fitness score.
-          2. Generate N offspring: mutate a random top-k parent (mutations_per_offspring
-             random base changes); with probability recombination_rate, swap a random
-             segment with a second top-k parent (single-point crossover).
-          3. Batch-score all N offspring in one GPU forward pass.
-          4. Keep the best N sequences from offspring + current population (elitist).
+        Implements Algorithm 1 of Sinai et al. Each generation:
+          1. Select the parent set adaptively: every sequence scoring within
+             ``kappa`` of the current best, so the pool SIZE tracks the score
+             distribution. This relative threshold is the "Ada" in AdaLead.
+          2. Seed one child per population slot: pick a parent, optionally
+             single-point-recombine with a second, then mutate.
+          3. **Greedy rollout.** Keep extending each child while the model says it
+             improved on its own previous score. All lineages advance in lockstep,
+             so each rollout depth costs one batched forward pass. Oracle calls per
+             generation are therefore data dependent, not fixed.
+          4. Keep the best N from the population plus everything the rollout saw
+             (elitist).
 
-        Total GPU calls: n_generations + 1 (initial scoring).
-        Total candidates: n_population * n_generations (default: 600).
-        Wall time: ~(n_generations + 1) * ~50s ≈ 25 min on H200.
+        Oracle-call count is data dependent because of step 3. Use
+        ``max_oracle_calls`` to cap it exactly for a budget-matched comparison; the
+        loop stops mid-generation when the next batch would exceed it, and the
+        returned dict reports ``oracle_calls``.
 
         Based on: Sinai et al. "AdaLead: A simple and robust adaptive greedy
         search algorithm for sequence design." arXiv:2010.02141 (2020).
         Adapted for DanioDecima's batched prediction API.
+
+        Deviation from the paper that remains: mutation applies a fixed count of
+        ``mutations_per_offspring`` distinct positions rather than an independent
+        per-position rate mu, so the realised edit count is constant instead of
+        Binomial(L, mu). Labelled minor in
+        docs/reviews/optimizer-implementation-audit-2026-08-11.md section 6b.
+
+        History: before 2026-08-12 neither the rollout nor the adaptive threshold
+        existed, which left an elitist (mu+lambda) genetic algorithm carrying
+        AdaLead's name. Pass ``kappa=None, rollout=False`` to reproduce that
+        earlier behaviour.
 
         Args:
             start_sequence: Starting sequence(s). Either a single 200bp string, or a
@@ -1657,7 +1678,17 @@ class ZebrafishDecimaTools:
             n_generations: Number of generations (default: 30).
             mutations_per_offspring: Random base changes per offspring (default: 3).
             recombination_rate: Probability of crossover per offspring (default: 0.1).
-            top_k: Parent pool size for recombination (default: 10).
+            top_k: Fixed parent-pool size, used ONLY when kappa is None (default: 10).
+            kappa: Adaptive parent threshold from the paper — parents are every
+                sequence scoring >= best - kappa*|best|, which equals (1-kappa)*best
+                for positive scores and stays well defined for negative ones
+                (log_gap can be negative early). Paper default 0.05. None restores
+                the pre-2026-08-12 fixed top_k selection.
+            rollout: Run the paper's greedy rollout (default: True). False restores
+                the pre-2026-08-12 single-mutant-per-parent behaviour.
+            max_rollout_depth: Safety bound on rollout length (default: 20).
+            max_oracle_calls: Hard cap on total forward passes, for budget-matched
+                comparisons. None means no cap.
             objective_mode: 'log_gap', 'simple', or 'hybrid_ratio'.
             ratio_epsilon: Epsilon for log_gap/ratio objectives.
             output_csv: Path to save per-generation trajectory CSV.
@@ -1760,53 +1791,110 @@ class ZebrafishDecimaTools:
             print(f"  Total candidates: {n_population * n_generations:,}")
             print(f"  Initial best: {best_score:.4f}")
 
-        # ── Evolutionary loop ─────────────────────────────────────────────
-        for gen in range(n_generations):
-            # Rank population by score and select top-k parents
-            ranked_idx = np.argsort(pop_scores)[::-1]
-            parents = [population[i] for i in ranked_idx[:top_k]]
+        def _mutate(seq_list):
+            """Change `mutations_per_offspring` distinct positions to other bases."""
+            child = list(seq_list)
+            positions = rng.choice(element_length, size=mutations_per_offspring,
+                                   replace=False)
+            for pos in positions:
+                child[pos] = rng.choice(bases[bases != child[pos]])
+            return child
 
-            # Generate n_population offspring
-            offspring = []
-            for _ in range(n_population):
-                # Pick random parent from top-k
-                parent = list(rng.choice(parents))
-
-                # Mutate: change mutations_per_offspring random positions
-                positions = rng.choice(element_length, size=mutations_per_offspring,
-                                       replace=False)
-                for pos in positions:
-                    parent[pos] = rng.choice(bases[bases != parent[pos]])
-
-                # Optional single-point crossover with a second parent
-                if recombination_rate > 0 and rng.random() < recombination_rate:
-                    parent2 = list(rng.choice(parents))
-                    xover_pt = rng.randint(1, element_length)
-                    parent = parent[:xover_pt] + parent2[xover_pt:]
-
-                offspring.append(''.join(parent))
-
-            # Batch-score all offspring — cap batch_size to avoid OOM with large populations
-            off_preds = self.predict_activity_batch(offspring, cargo_seq,
-                                                     batch_size=_score_batch_size)
-            if off_preds.ndim == 1:
-                off_preds = off_preds.reshape(1, -1)
-
-            off_scores, off_t, off_b = [], [], []
-            for i in range(n_population):
+        def _score_many(seqs):
+            """Batch-score sequences; returns (scores, targets, backgrounds)."""
+            preds = self.predict_activity_batch(seqs, cargo_seq,
+                                                batch_size=_score_batch_size)
+            if preds.ndim == 1:
+                preds = preds.reshape(1, -1)
+            out_s, out_t, out_b = [], [], []
+            for i in range(len(seqs)):
                 s, t, b = self._compute_objective(
-                    off_preds[i], target_indices, background_indices,
+                    preds[i], target_indices, background_indices,
                     objective_mode, ratio_epsilon,
                 )
-                off_scores.append(s)
-                off_t.append(t)
-                off_b.append(b)
+                out_s.append(s)
+                out_t.append(t)
+                out_b.append(b)
+            return out_s, out_t, out_b
 
-            # Elitist selection: keep best n_population from parents + offspring
-            combined_seqs = population + offspring
-            combined_scores = pop_scores + off_scores
-            combined_t = pop_t + off_t
-            combined_b = pop_b + off_b
+        oracle_calls = n_population          # the initial population scoring above
+        budget_exhausted = False
+
+        # ── Evolutionary loop ─────────────────────────────────────────────
+        for gen in range(n_generations):
+            if budget_exhausted:
+                break
+
+            # ── Parent selection ──────────────────────────────────────────
+            # Paper (Algorithm 1): the parent set is every sequence within kappa of
+            # the current best, so its SIZE adapts to the score distribution. That
+            # relative threshold is the "Ada" in AdaLead. kappa=None restores the
+            # earlier fixed top_k behaviour.
+            if kappa is None:
+                ranked_idx = np.argsort(pop_scores)[::-1]
+                parents = [population[i] for i in ranked_idx[:top_k]]
+            else:
+                best_now = max(pop_scores)
+                # (1 - kappa) * best for positive scores, written sign-safely
+                # because log_gap can be negative early on.
+                threshold = best_now - kappa * abs(best_now)
+                parents = [s for s, sc in zip(population, pop_scores)
+                           if sc >= threshold]
+                if not parents:                     # degenerate (e.g. NaN) — fall back
+                    parents = [population[int(np.argmax(pop_scores))]]
+
+            # ── Seed one child per population slot: recombine, then mutate ──
+            seeds, seed_parent_score = [], []
+            parent_score_of = dict(zip(population, pop_scores))
+            for _ in range(n_population):
+                pick = str(rng.choice(parents))
+                child = list(pick)
+                if (recombination_rate > 0 and len(parents) > 1
+                        and rng.random() < recombination_rate):
+                    other = list(str(rng.choice(parents)))
+                    xover_pt = rng.randint(1, element_length)
+                    child = child[:xover_pt] + other[xover_pt:]
+                seeds.append(_mutate(child))
+                seed_parent_score.append(parent_score_of.get(pick, max(pop_scores)))
+
+            # ── Greedy rollout ────────────────────────────────────────────
+            # Paper: keep extending a child while the MODEL says it improved on the
+            # previous step, so the number of oracle calls per generation is data
+            # dependent. All lineages advance in lockstep so each depth is one
+            # batched forward pass.
+            gen_seqs, gen_scores, gen_t, gen_b = [], [], [], []
+            alive = list(zip([''.join(s) for s in seeds], seed_parent_score))
+            depth = 0
+            while alive:
+                seqs = [s for s, _ in alive]
+                if max_oracle_calls is not None and oracle_calls + len(seqs) > max_oracle_calls:
+                    budget_exhausted = True
+                    break
+                s_list, t_list, b_list = _score_many(seqs)
+                oracle_calls += len(seqs)
+                gen_seqs.extend(seqs)
+                gen_scores.extend(s_list)
+                gen_t.extend(t_list)
+                gen_b.extend(b_list)
+
+                depth += 1
+                if not rollout or depth >= max_rollout_depth:
+                    break
+                # a lineage survives only while it beats its own previous score
+                nxt = []
+                for (seq, prev), sc in zip(alive, s_list):
+                    if sc > prev:
+                        nxt.append((''.join(_mutate(list(seq))), sc))
+                alive = nxt
+
+            if not gen_seqs:                        # budget ran out before any scoring
+                break
+
+            # Elitist selection over the population plus everything the rollout saw
+            combined_seqs = population + gen_seqs
+            combined_scores = pop_scores + gen_scores
+            combined_t = pop_t + gen_t
+            combined_b = pop_b + gen_b
             top_idx = np.argsort(combined_scores)[::-1][:n_population]
             population = [combined_seqs[i] for i in top_idx]
             pop_scores = [combined_scores[i] for i in top_idx]
@@ -1832,6 +1920,10 @@ class ZebrafishDecimaTools:
                 'background_mean': gen_best_b,
                 'pop_mean_score': float(np.mean(pop_scores)),
                 'pop_diversity': len(set(population)),
+                'oracle_calls': oracle_calls,
+                'n_scored_this_gen': len(gen_seqs),
+                'n_parents': len(parents),
+                'rollout_depth': depth,
                 'best_score': best_score,
                 'sequence': population[gen_best_idx],
                 'time_elapsed': elapsed,
@@ -1865,6 +1957,9 @@ class ZebrafishDecimaTools:
             'target_mean': best_t,
             'background_mean': best_b,
             'optimizer': 'adalead',
+            'oracle_calls': oracle_calls,
+            'kappa': kappa,
+            'rollout': rollout,
             'objective_mode': objective_mode,
             'ratio_epsilon': ratio_epsilon,
         }

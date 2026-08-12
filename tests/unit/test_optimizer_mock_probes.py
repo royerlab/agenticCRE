@@ -161,12 +161,12 @@ def test_mock_oracle_is_monotone_in_hamming_distance_to_plant():
 # AdaLead — Sinai et al., arXiv:2010.02141
 # ═══════════════════════════════════════════════════════════════════════════
 
-def test_adalead_oracle_budget_is_population_times_generations():
-    """AdaLead's total oracle spend, measured. Establishes the budget confound.
+def test_adalead_legacy_mode_reproduces_the_pre_fix_accounting():
+    """``kappa=None, rollout=False`` restores the earlier fixed spend.
 
-    The published head-to-head ran AdaLead at its defaults (20 x 30) against
-    ISM at 100 rounds. ISM spends 3*L per round. At L=200 that is 60,000
-    calls against AdaLead's 600 -- a 100x budget gap, not a 1x comparison.
+    Kept so the pre-2026-08-12 behaviour stays reachable and the budget confound
+    behind the published 0.0414 remains reproducible: the head-to-head ran 8 x 30
+    = 240 oracle calls against ISM's 60,000.
     """
     tools, _ = make_tools()
     rng = np.random.RandomState(3)
@@ -177,46 +177,123 @@ def test_adalead_oracle_budget_is_population_times_generations():
         start_sequence=start, target_celltype="mhb", timepoint="16hpf",
         n_population=8, n_generations=5, objective_mode="log_gap",
         ratio_epsilon=RATIO_EPS, verbose=False, seed=42,
+        kappa=None, rollout=False,
     )
-    # 8 to score the initial population, then 8 per generation. No inner rollout.
+    # 8 to score the initial population, then exactly 8 per generation
     assert tools.model.calls == 8 + 8 * 5, (
         f"expected {8 + 8 * 5} oracle calls, measured {tools.model.calls}"
     )
 
 
-def test_adalead_has_no_greedy_rollout():
-    """The defining AdaLead step is missing.
+def test_adalead_greedy_rollout_extends_improving_lineages():
+    """Algorithm 1's rollout is present: oracle calls per generation vary.
 
-    Algorithm 1 of the paper mutates a child, scores it with the MODEL, and
-    keeps extending that child while the score improves. The rollout length is
-    data dependent, so oracle calls per generation must vary. This
-    implementation always spends exactly n_population per generation, which
-    proves the rollout is absent.
+    The paper mutates a child, scores it with the MODEL, and keeps extending that
+    child while the score improves. Rollout length is data dependent, so the
+    number of sequences scored per generation cannot be constant. Before
+    2026-08-12 it was always exactly n_population, which is how the absence was
+    detected.
     """
     tools, _ = make_tools()
     rng = np.random.RandomState(4)
     start = _rand_seq(rng, ELEMENT_LEN)
 
-    per_generation = []
-    n_pop, n_gen = 6, 6
-    before = 0
-    tools.model.calls = 0
+    batch_sizes = []
     orig = tools.predict_activity_batch
 
     def counting(seqs, *a, **kw):
-        nonlocal before
-        before = len(seqs)
-        per_generation.append(before)
+        batch_sizes.append(len(seqs))
         return orig(seqs, *a, **kw)
 
     tools.predict_activity_batch = counting
-    tools.optimize_sequence_adalead(
+    res = tools.optimize_sequence_adalead(
         start_sequence=start, target_celltype="mhb", timepoint="16hpf",
-        n_population=n_pop, n_generations=n_gen, objective_mode="log_gap",
+        n_population=6, n_generations=6, objective_mode="log_gap",
         ratio_epsilon=RATIO_EPS, verbose=False, seed=7,
     )
-    assert len(per_generation) == n_gen + 1          # init + one batch per generation
-    assert set(per_generation) == {n_pop}           # never varies => no rollout
+
+    # more batches than generations+1, because each rollout depth is one batch
+    assert len(batch_sizes) > 6 + 1, (
+        f"only {len(batch_sizes)} batches for 6 generations: no rollout happened"
+    )
+    # and lineages die off as they stop improving, so depths shrink within a run
+    assert len(set(batch_sizes)) > 1, (
+        f"batch size never varied ({set(batch_sizes)}): rollout is not data dependent"
+    )
+    hist = res["history"]
+    assert "rollout_depth" in hist.columns
+    assert (hist["rollout_depth"] >= 1).all()
+    assert hist["rollout_depth"].max() > 1, "no generation ever extended a lineage"
+
+
+def test_adalead_rollout_only_extends_children_that_improved():
+    """A lineage must survive exactly while it beats its own previous score.
+
+    Checked by construction rather than by outcome: on the planted landscape the
+    surviving count at each depth can never exceed the number that improved at
+    the previous depth.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(24)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    batches = []
+    orig = tools.predict_activity_batch
+
+    def capture(seqs, *a, **kw):
+        out = orig(seqs, *a, **kw)
+        batches.append((list(seqs), out))
+        return out
+
+    tools.predict_activity_batch = capture
+    tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=8, n_generations=3, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=31, recombination_rate=0.0,
+    )
+
+    # within one generation the batch size is non-increasing across depths
+    sizes = [len(s) for s, _ in batches]
+    runs, cur = [], [sizes[0]]
+    for n in sizes[1:]:
+        if n > cur[-1]:
+            runs.append(cur); cur = [n]
+        else:
+            cur.append(n)
+    runs.append(cur)
+    for run in runs:
+        assert run == sorted(run, reverse=True), (
+            f"a rollout grew instead of shrinking: {run}"
+        )
+    assert any(len(r) > 1 for r in runs), "no multi-depth rollout observed"
+
+
+def test_adalead_respects_max_oracle_calls():
+    """The hard budget cap, required for a budget-matched rerun.
+
+    Rollout makes the spend data dependent, so a matched comparison needs an exact
+    ceiling rather than an arithmetic prediction.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(25)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    cap = 120
+    tools.model.calls = 0
+    res = tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=8, n_generations=1000, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=13,
+        max_oracle_calls=cap,
+    )
+    assert tools.model.calls <= cap, (
+        f"cap {cap} exceeded: measured {tools.model.calls}"
+    )
+    assert res["oracle_calls"] == tools.model.calls, (
+        f"reported {res['oracle_calls']} but oracle saw {tools.model.calls}"
+    )
+    # the cap, not n_generations, is what stopped it
+    assert res["num_generations"] < 1000
 
 
 def test_adalead_recombination_produces_children_unlike_both_parents():
@@ -675,22 +752,57 @@ def test_the_parameter_predicate_answers_both_ways():
     assert "zzz" not in _params(sample)
 
 
-def test_adalead_selects_parents_by_fixed_count_not_adaptive_threshold():
-    """Deviation 2 from Sinai et al., arXiv:2010.02141.
+def test_adalead_parent_set_is_the_adaptive_kappa_threshold():
+    """Algorithm 1's relative threshold is present and its pool size adapts.
 
-    Algorithm 1 selects the parent set as ``{s : f(s) >= (1 - kappa) * max f}``,
-    whose SIZE varies with the score distribution. That relative threshold is
-    where the "Ada" in AdaLead comes from. This implementation takes a fixed
-    ``top_k`` count, so the parent pool never adapts.
+    The paper selects parents as ``{s : f(s) >= (1 - kappa) * max f}``, whose SIZE
+    tracks the score distribution — that adaptivity is the "Ada" in AdaLead. The
+    implementation writes it sign-safely as ``best - kappa*|best|``, which equals
+    ``(1-kappa)*best`` for positive scores and stays well defined for the negative
+    log_gap values that occur early.
     """
     tools, _ = make_tools()
     params = _params(tools.optimize_sequence_adalead)
-    assert "top_k" in params, "expected the fixed-count parameter"
-    for adaptive in ("kappa", "threshold", "recomb_threshold", "quantile"):
-        assert adaptive not in params, (
-            f"{adaptive!r} appeared: the adaptive threshold may now exist, "
-            "so the report's deviation list needs updating"
-        )
+    assert "kappa" in params, "the adaptive threshold is missing"
+    assert "top_k" in params, "the legacy fixed-count path should remain reachable"
+
+    rng = np.random.RandomState(26)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    wide = tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=12, n_generations=6, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=5, kappa=0.5,
+    )["history"]
+    narrow = tools.optimize_sequence_adalead(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        n_population=12, n_generations=6, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=5, kappa=0.001,
+    )["history"]
+
+    assert "n_parents" in wide.columns
+    # a looser threshold admits more parents; a fixed top_k could not respond
+    assert wide["n_parents"].mean() > narrow["n_parents"].mean(), (
+        f"kappa did not change the parent-pool size "
+        f"(kappa=0.5 mean {wide['n_parents'].mean():.2f}, "
+        f"kappa=0.001 mean {narrow['n_parents'].mean():.2f})"
+    )
+    # and the pool is not pinned to one value, i.e. it tracks the distribution
+    assert wide["n_parents"].nunique() > 1 or narrow["n_parents"].nunique() > 1
+
+
+def test_adalead_kappa_threshold_is_sign_safe():
+    """``best - kappa*|best|`` must equal ``(1-kappa)*best`` when best > 0, and
+    must still admit the best sequence when best < 0.
+
+    log_gap is negative for a poor starting sequence, where a literal
+    ``(1-kappa)*max`` would raise the bar above the maximum and empty the pool.
+    """
+    for best, kappa in ((2.0, 0.05), (0.5, 0.2), (-0.3, 0.05), (-1.7, 0.5)):
+        thresh = best - kappa * abs(best)
+        assert thresh <= best, f"threshold {thresh} excludes the best score {best}"
+        if best > 0:
+            assert thresh == pytest.approx((1 - kappa) * best)
 
 
 def test_adalead_mutates_a_fixed_count_not_a_per_position_rate():
