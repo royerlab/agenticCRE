@@ -907,6 +907,161 @@ refuses it — but that safety depends on nobody reaching for `-D`.
    must clear personally. If no one will run it before 2026-08-31, landing the code still has
    value as a record but does not add a figure.
 
+## Loose ends closed after the main report
+
+### Two redundant probe files removed from the root worktree
+
+Authorized by the user. Both preconditions were verified before deleting.
+
+| File | Bytes | Precondition checked |
+|---|---|---|
+| `tests/unit/test_ledidi_encoding_probes.py` | 8,915 | Committed **nowhere** — `git cat-file -e` against every ref under `refs/heads` and `refs/remotes` found no copy, and `git log --all` shows 0 commits touching the path. Its content is preserved in `docs/reviews/optimizer-implementation-audit-2026-08-11.md` §3 "Ledidi: the four fatal defects" (L1–L4), committed on `fix/ledidi-encoding`. |
+| `tests/unit/test_optimizer_mock_probes.py` | 32,859 | **Byte-identical** to the committed copy — sha256 `9b110021b41b5bec…` matches on the root copy, `refs/heads/fix/ledidi-encoding`, and `refs/remotes/origin/fix/ledidi-encoding`. |
+
+The audit doc had already recorded the plan at its line 304: the bug-documenting probes "should be
+deleted when the fix merges; its content is preserved in section 3". The probes assert that the
+base-order permutation **exists**, so they invert once the fix lands. Their successor
+`tests/unit/test_ledidi_encoding.py` (PR #239) asserts correct behaviour instead.
+
+One nuance worth recording: because the probes file was never committed, no CI run could have
+failed on it. The risk was a human running `pytest tests/unit` in the root worktree after the fix
+merged and reading a deliberate red as a regression.
+
+### `CLAUDE.md` checkpoint ambiguity fixed — and every number verified first
+
+The heading read "DanioDecima Model Checkpoint (Zebrafish)" above a path containing
+`zebrahub-decima`. The heading and the path disagreed, which is how three agents in this session
+conflated the two checkpoints; one shipped "DanioCell" into a public-bound README and corrected it
+at `0b72b9a`.
+
+**`CLAUDE.md` is gitignored** (`.gitignore:293`, from PR #200). The edit is local-only, lands in no
+PR, and gets no review, so the replacement text is written to stand alone.
+
+I verified every figure against the checkpoint rather than relaying it, by reading
+`data_out_..._Human_Decima_0.h5ad` in that directory:
+
+- `obs` columns are `timepoint` + `zebrafish_anatomy_ontology_class_fine` → **V2 Zebrahub**. The V3
+  DanioCell tell is `identity.super` + `stage.group`.
+- `n_obs = 304`, with **154** unique anatomy labels and **10** timepoints. 154 × 10 = 1540, so 304
+  is a count of realised pairs and occupancy is **19.7%**.
+- Heads per timepoint: 10hpf 12, 12hpf 23, 14hpf 25, 16hpf 25, 19hpf 27, 24hpf 32, 2dpf 41,
+  3dpf 36, 5dpf 38, 10dpf 45. Sums to 304.
+- **No 18hpf head exists.**
+
+The replacement block names Zebrahub, gives the schema tell as a runnable three-line check, tables
+the per-timepoint counts, warns that 304 is not a product, and cross-references the DanioCell
+section by its exact heading. It asserts nothing about DanioCell's head counts, since nobody has
+read them.
+
+### Out of my scope, recorded so it is not lost: `src/agenticcre/sdk/prompts.py`
+
+I did not touch these — `src/` is outside my authority. Four sites are wrong in three distinct
+ways, and one commonly-cited site is actually right.
+
+| Line | Text | Problem |
+|---|---|---|
+| 108 | "304 celltypes @ 10–24hpf timepoints" | Wrong twice. 304 counts pairs, not celltypes (there are 154). And "10–24hpf" omits 2dpf/3dpf/5dpf/10dpf, which hold 160 of the 304 heads — **53% of the head space is hidden**. |
+| 649 | "304 cell type × developmental timepoint pairs" | **Correct.** Do not change this one. |
+| 855 | `"timepoints": ["10hpf","14hpf","16hpf","18hpf","24hpf"]` | Offers phantom `18hpf` and omits six real timepoints. The five listed cover 94 real heads, **31% of 304**. |
+| 869 | "Available timepoints: 10hpf, 14hpf, 16hpf, 18hpf, 24hpf" | Same list in prose. |
+| 870 | "304 cell type predictions available per timepoint" | 304 is the total across all timepoints. 16hpf has **25**. |
+| 1385 | "activity across all 304 cell types" | 304 pairs, not cell types. |
+
+Line 870 is the one the PI flagged; 108, 855 and 1385 are the same error class and should be fixed
+in the same pass.
+
+## Recurring failure mode: SIGPIPE under `set -o pipefail`
+
+**This codebase has now been bitten by the SIGPIPE class three times.** Recording the pattern
+here so the next person recognises it in one step instead of three.
+
+| Date | Instance |
+|---|---|
+| 2026-07-28 | `bbb7489` "a SIGPIPE test that certified nothing" |
+| 2026-07-28 | `f84ba61` "the BrokenPipeError handler is unreachable on POSIX" |
+| 2026-08-11 | `1f6fd63` this report's prune script — 22 of 35 targets silently skipped |
+
+### The shape
+
+A short-circuiting consumer at the end of a pipeline, under `pipefail`:
+
+```bash
+set -o pipefail
+producer | transform | grep -q "$needle"      # <-- the trap
+```
+
+`grep -q` exits the moment it matches. If a producer upstream still has bytes to write, it takes
+SIGPIPE and exits 141. `pipefail` makes the pipeline's status that 141, so a **successful match
+reports failure**. The caller reads "not found". Nothing prints, and the exit status is a plausible
+1, so it looks like a legitimate negative result.
+
+Any early-exiting consumer does this: `grep -q`, `head -n1`, `read` in a while loop that breaks.
+
+### What it cost here, and the reproduction
+
+`registered()` derived the worktree list per target as
+`git worktree list --porcelain | awk '/^worktree /{print $2}' | grep -qxF "$path"`. Measured on
+a 75-line list:
+
+```
+match at line 24  -> pipeline reports FAILURE   (docs-update)
+match at line 38  -> pipeline reports FAILURE   (main)
+match at line 39  -> pipeline reports FAILURE   (mammalian)
+match at line 56  -> pipeline reports SUCCESS   (pr-b-schemas)
+```
+
+The same four paths all match correctly with `grep -xF` against a *file*. So 22 of 35 valid
+targets reported "directory exists but git does not track it as a worktree", and the script would
+have looked like a near-no-op while removing nothing.
+
+### Why it is hard to catch
+
+Three properties, each of which defeats a normal debugging reflex:
+
+1. **Silent.** No error, no stderr, exit 0 overall. The wrong answer is a plausible one.
+2. **Position-dependent.** It fails for some inputs and not others in the same run, which reads
+   like data variation rather than a bug.
+3. **The minimal reproduction can pass.** My first isolated test of the exact same pipeline
+   returned success, because the timing that produces the SIGPIPE depends on buffering and on how
+   many stages are in the pipe. Concluding "the bug was imaginary" at that point would have been
+   the natural move and would have been wrong.
+
+### The fix
+
+Capture once, then match without a pipe. This is also cheaper when the check runs per item:
+
+```bash
+LIST=$(producer | transform)          # one call, status checked here
+while IFS= read -r line; do
+  [ "$line" = "$needle" ] && return 0
+done <<< "$LIST"
+return 1
+```
+
+The capture-then-match form is the one I verified: it fixed all 22 false negatives and the script
+has been correct since. I did **not** establish which alternative pipeline terminators are safe —
+a 5,000-line synthetic pipe did not misfire under `grep -qx`, `grep -cx`, or `grep -m1`, so I have
+no measurement to support recommending one over another. Do not pipe into a short-circuiting
+consumer under `pipefail` at all; that is the rule the evidence supports.
+
+### One live instance of the same shape, not demonstrated to misfire
+
+`scripts/envs/create_grelu_decima_hf.sh:26` has the pattern — the script sets `set -euo pipefail`
+at line 6 and then runs:
+
+```bash
+if conda env list | awk '{print $1}' | grep -qx "${ENV_NAME}"; then
+```
+
+A false negative there would make the script try to `conda create` an environment that already
+exists. **I could not make it misfire.** With a 91-line `conda env list` and the name matching at
+line 9, the pipeline still reported success. So this is a latent risk of the same shape, not a
+demonstrated bug, and I am not claiming otherwise. Worth hardening the next time that file is
+touched; not worth a fix on its own. It is in `scripts/`, outside the docs-only scope I held.
+
+I did not audit the Python side for the same class. `bbb7489` and `f84ba61` were both Python
+SIGPIPE issues, so that is where a systematic sweep would start.
+
 ## What I did not do
 
 - I deleted nothing and ran no destructive git command. My authority in this session was docs
