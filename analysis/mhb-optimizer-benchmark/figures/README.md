@@ -1,11 +1,13 @@
 # MHB optimizer-benchmark figures — what they are and how to rebuild them
 
-Three figures live here. **SI-3 (`si3_optimizer_choice`) is the manuscript figure**; the other two
-are its provenance (E0 / E0b) and are superseded for the manuscript.
+Four figures live here. **`si3_specificity` is the current SI-3 manuscript figure**; it re-derives
+every arm from its own run artifact and replaces `si3_optimizer_choice` for the manuscript.
+The remaining two are provenance (E0 / E0b).
 
 | Figure | Role | Generator | Panels |
 |---|---|---|---|
-| `si3_optimizer_choice.{png,pdf,svg}` | **SI-3, manuscript** | `../make_si3_panel.py` | 4 (a–d) |
+| `si3_specificity.{png,pdf}` | **SI-3, manuscript** | `../make_si3_specificity.py` | 6 (a–f) |
+| `si3_optimizer_choice.{png,pdf,svg}` | SI-3 predecessor, superseded | `../make_si3_panel.py` | 4 (a–d) |
 | `unified_optimizer_mhb.{png,pdf}` | E0 — 6-method head-to-head, superseded | `../make_panel.py` | 4 (a–d) |
 | `budget_vs_score_mhb.{png,pdf}` | E0b — budget ladder, folded into SI-3 panel b | `../budget_sweep/make_budget_panel.py` | 1 |
 
@@ -23,8 +25,12 @@ Rebuild everything from a clean checkout — all three read **only committed CSV
 source scripts/activate_grelu.sh          # or: module load anaconda && conda activate gReLu
 cd analysis/mhb-optimizer-benchmark
 
-python make_si3_panel.py                                    # SI-3 (default paths)
-python make_si3_panel.py --print-caption                    # the caption, with all caveats
+python derive_si3_specificity.py --check-committed          # re-read every run artifact
+python make_si3_specificity.py                              # SI-3 (current)
+python make_si3_specificity.py --print-caption              # the caption, with all caveats
+
+python make_si3_panel.py                                    # SI-3 predecessor, superseded
+python make_si3_panel.py --print-caption
 
 python make_panel.py \
   --combined sequences/combined_trajectories.csv \
@@ -103,7 +109,52 @@ seed42 scores **0.989**.
 
 ---
 
-## Which CSV feeds which panel
+## si3_specificity — which input feeds which panel
+
+`make_si3_specificity.py` reads **one** table, `../sequences/si3_rederived.csv`, plus three
+committed CSVs. The derived table is written by `../derive_si3_specificity.py`, which reads each
+arm's own run artifact and records that file path in the row's `source_file` column — so every
+number in the figure traces to the file that produced it, and the script hand-types none of them.
+
+| Panel | Inputs | What it shows |
+|---|---|---|
+| **a** log_gap per arm (points) | `si3_rederived.csv` (7)<br>`ism_seed_distribution.csv` (8) | one dot per arm; ISM's 8 starts as open circles and a shaded band |
+| **b** published → re-derived | `si3_rederived.csv` `prior_log_gap` → `log_gap` | the 1-of-6 survival tally |
+| **c** matched budget | `budget_scores.csv` (13)<br>`si3_rederived.csv` off-ladder arms | the ladder, plus SA-1prop @32k and AdaLead @59,993 |
+| **d** activity dumbbells | `si3_rederived.csv` `target_mean`, `background_mean` | brightness reorders the arms; AdaLead leads at T 2.081 |
+| **e** time-to-best | `si3_rederived.csv` `time_to_best_s`<br>`budget_walltime.csv` (13) | why no speed multiple is printed |
+| **f** limits | none (prose) | what the figure does not license |
+
+Two artifact roots are needed by the derivation, because the runs live in the worktrees that
+produced them. Both default correctly; override with `--refresh-root` / `--ledidi-root`:
+
+```
+agenticCRE-si3-refresh/analysis/mhb-optimizer-benchmark/outputs   SA-1prop, AdaLead 60k, both FSP
+agenticCRE-ledidi-fix/analysis/mhb-optimizer-benchmark/outputs    Ledidi post-encoding-fix
+```
+
+`--check-committed` asserts that PR #244's committed JSON copies under `../sequences/` still match
+the raw runs. They did at 2026-08-12, byte for byte.
+
+**ISM ranks third, not fourth.** Two arms sit above it (SA-1prop 1.232, AdaLead 1.193). PR #244's
+body and the handoff brief both said "fourth"; the ordering in `si3_rederived.csv` says third, and
+`tests/unit/test_si3_specificity.py::test_ism_ranks_third_at_the_matched_start` pins it.
+
+**Panel (a)'s resolution comes from ISM, and it is coarser than the ordering.** ISM's 8 start
+sequences span 1.059–1.178 at the same 60,000 calls — a spread of 0.119, which is 3.0x the gap
+between the top two arms (0.039). The matched-benchmark start (0.989) is below all 8. Nothing in
+this figure resolves rank.
+
+**Ledidi's step count is recorded three ways and only one is right.** `final_scores.csv` stores 38
+in an `n_steps` column, but 38 is the *edit count* (`num_edits` in the run summary; the final
+`input_loss` is also 38.0). `ledidi_history.csv` has 1,000 iterations. The derivation reads the
+history file and reports 1,000 gradient steps; it assigns Ledidi **no** oracle-call budget, because
+a gradient step is not a forward-pass equivalent. A "~541 steps" figure appears in PR #244's body
+and is not derivable from any Ledidi artifact.
+
+---
+
+## si3_optimizer_choice (superseded) — which CSV feeds which panel
 
 All under `../sequences/`. Full provenance and the caveat ledger: `../sequences/README.md`.
 
