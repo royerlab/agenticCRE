@@ -151,6 +151,7 @@ EXECUTE=0
 DO_FETCH=1
 ONLY_BATCH=""
 declare -a ACK_DATA=()
+declare -a EXCLUDE=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -159,6 +160,7 @@ while [ $# -gt 0 ]; do
     --no-fetch)  DO_FETCH=0 ;;
     --batch)     shift; ONLY_BATCH="${1:-}" ;;
     --ack-data)  shift; ACK_DATA+=("${1:-}") ;;
+    --exclude)   shift; EXCLUDE+=("${1:-}") ;;
     -h|--help)   sed -n '2,50p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -173,6 +175,15 @@ say()  { printf '%s\n' "$*"; }
 ok()   { printf '  ok      %s\n' "$*"; }
 warn() { printf '  SKIP    %s\n' "$*"; }
 deny() { printf '  REFUSE  %s\n' "$*"; REFUSALS=$((REFUSALS + 1)); }
+
+# A target named with --exclude is never touched, whatever the guards say.
+# The length test keeps this safe under `set -u` when nothing was excluded.
+is_excluded() {
+  local n="$1" x
+  [ "${#EXCLUDE[@]}" -eq 0 ] && return 1
+  for x in "${EXCLUDE[@]}"; do [ "$x" = "$n" ] && return 0; done
+  return 1
+}
 
 is_protected() {
   local n="$1" p
@@ -313,6 +324,11 @@ run_batch() {
   local e name expect
   for e in "${entries[@]}"; do
     name="${e%%|*}"; expect="${e##*|}"
+    if is_excluded "$name"; then
+      warn "$name — excluded on the command line; not evaluated, not removed"
+      SKIPPED=$((SKIPPED + 1))
+      continue
+    fi
     if check_target "$name" "$expect"; then
       if [ "$EXECUTE" -eq 1 ]; then
         if git -C "$ROOT_WT" worktree remove "$REPO_PARENT/$name" 2>&1 | sed 's/^/          /'; then
