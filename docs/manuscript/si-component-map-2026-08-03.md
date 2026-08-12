@@ -21,7 +21,7 @@ The proposed tiering said "6 of 9 are assembly-only." **Verified: 2 of 9 figures
 | SI-5 | Tier 1 assembly | **needs_rederivation** | Fig 1b's caption numbers **are not in the data** |
 | SI-Table-1 | Tier 1 | **assembly_only** ✓ | Confirmed. 60 tools verified two independent ways |
 | SI-6 | Tier 2 | **replot_from_data** | Cheaper than expected — but has a caption trap |
-| SI-7 | Tier 2 | **needs_rederivation** | The honest generator exists, is tracked, and **has never been run** |
+| SI-7 | Tier 2 | ~~needs_rederivation~~ → **RENDERED, bounded** | Corrected 2026-08-12 (PR #247). Three detector bugs found; oracle **9/10**, behaviour **5/5**, objective/seed cannot fail. See §SI-7 |
 | SI-8 | Tier 2 | **replot_from_data** | Edit-distance panel **proven impossible** from these runs |
 | SI-9 | Tier 2 | **needs_rederivation** | The artifact behind the published table was never saved |
 | Tier3-B cross-locus | "drop" | **assembly_only — upgrade** | Panels *are* rendered PDF+PNG. Only unprotected, not missing |
@@ -323,7 +323,43 @@ Zero PDFs anywhere (searched every worktree + scratch). Must be re-rendered for 
 
 ---
 
-### SI-7 — Plan accuracy per target · `needs_rederivation`
+### SI-7 — Plan accuracy per target · ~~`needs_rederivation`~~ → **RENDERED (2026-08-12)**
+
+> ## ⚠ CORRECTION (2026-08-12) — this section's premise was wrong three times over
+>
+> The assessment below said the honest generator "has never been run" and treated
+> running it as the cheap unblock. It was run — and it published a wrong number,
+> because **three separate detector bugs** sat under it. All three shared one root
+> cause: **a detector inferring from prose instead of reading the field the prompt
+> mandated.** Full evidence: `docs/superpowers/specs/2026-08-11-si7-respec-design.md`.
+>
+> 1. **Oracle read from prose.** `"coda" in text` matched the agent's own
+>    *deprecation notice*; the stale gold also expected `coda`, so two errors
+>    cancelled into a false "correct".
+> 2. **One column meant two things.** `oracle_score` carried a behavioural verdict
+>    on 5 targets and an oracle verdict on 10, pooled into "hard tier 16.7%".
+> 3. **The behaviour check demanded a forbidden action** — an `AskUserQuestion`
+>    tool call under a prompt saying `Do NOT call any tools`, so it could not pass
+>    for any agent on any input.
+>
+> **Delivered:** `analysis/eval-plan-quality/figures/si7-plan-quality/`, PDF + SVG +
+> PNG, vector throughout, 16/17 harness. Generator
+> `scripts/visualization/publication/plot_si7_plan_quality.py`; corrected scores
+> committed at `analysis/eval-plan-quality/data/tier1_scores_corrected.csv`.
+>
+> **Claim it supports:** oracle **9/10** on gradeable targets (95% Wilson
+> [0.60, 0.98], moderate confidence); behaviour **5/5** on adversarial targets
+> (95% Wilson [0.57, 1.00], 0 FP on 10 controls, low confidence).
+>
+> **Cannot support:** hard-tier accuracy (n=1), any difficulty gradient,
+> objective/seed as capabilities (constant gold *and* constant answer), or
+> **anything about harness value** — no vanilla-LLM arm.
+>
+> ⚠ **Item 2 of §4's do-now list is now WRONG** — do not run
+> `plot_eval_results.py`. Its plain `pd.read_csv` turns `"n/a"` into `NaN`, so
+> unscoreable cells count as failures. Use `plot_si7_plan_quality.py`.
+>
+> The original assessment follows, retained for the record.
 Claim: Fig 2a
 
 **Numbers — re-derived from `$S/eval_run2_strict/tier1_scores.csv`** (Sonnet 4.5, strict plan-only):
@@ -462,7 +498,7 @@ Format/tracking census (measured), for findability only:
 | # | Action | Cost | Closes |
 |---|---|---|---|
 | 1 | `git add docs/manuscript/v1-plan-2026-08-03.md` + this file | seconds | §1.5 — three SIs' provenance chain |
-| 2 | Run `python scripts/evaluation/plot_eval_results.py` against `eval_run2_strict/tier1_scores.csv` | one command | SI-7's honest panels (never yet run) |
+| 2 | ~~Run `plot_eval_results.py`~~ **SUPERSEDED 2026-08-12** — that script's plain `pd.read_csv` turns `"n/a"` into `NaN` and scores unscoreable cells as failures. Use `plot_si7_plan_quality.py`; SI-7 is rendered (PR #247) | done | — |
 | 3 | Promote 4 cross-locus panels from scratch → `analysis/` | ~0.5 MB | Tier3-B entirely; upgrades it to assembly-only |
 | 4 | Add do-not-cite caveat to `scaffold-campaigns/README.md`; strike or recompute `qc_composite` | minutes | §1.2 — unblocks the only real-scaffold asset |
 | 5 | Promote `scripts/sequence_length/` + `scripts/biologist_peaks_distal/04_*.py` to main | `/finish-worktree` | SI-2 and SI-4 regenerability |
