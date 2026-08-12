@@ -49,6 +49,29 @@ export PYTHONPATH="$WT/src:${PYTHONPATH:-}"
 
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
+# GUARD: refuse to spend GPU time measuring the bug again. PR #239 is open but
+# unmerged, so main still decodes A,T,C,G. Assert the FIXED tree resolves before
+# doing any work -- run_optimizer.py:24 inserts its own REPO/src at sys.path[0],
+# which can win over PYTHONPATH, so verify rather than assume.
+python - <<'GUARD'
+import sys
+from pathlib import Path
+REPO = Path("analysis/mhb-optimizer-benchmark/run_optimizer.py").resolve().parents[2]
+sys.path.insert(0, str(REPO / "src"))
+import inspect
+from agenticcre.sdk.tools import ledidi_tools as lt
+print(f"[guard] ledidi_tools: {lt.__file__}")
+print(f"[guard] _BASES: {lt._BASES}")
+assert lt._BASES == ["A", "C", "G", "T"], f"BROKEN DECODE: {lt._BASES}"
+p = inspect.signature(lt.ledidi_edit).parameters
+for name in ("cargo_seq", "insertion_site"):
+    assert name in p, f"missing {name}: this is not the fixed tree"
+src = Path(lt.__file__).read_text()
+assert "_model.train()" not in src, "oracle still switched to train mode"
+assert "_build_position_lock" in src and "_build_model_mask" in src
+print("[guard] fixed tree confirmed")
+GUARD
+
 python analysis/mhb-optimizer-benchmark/run_optimizer.py \
     --method ledidi \
     --outdir "$OUTDIR" \
