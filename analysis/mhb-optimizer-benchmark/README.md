@@ -11,13 +11,13 @@ overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (co
 
 | Method | log_gap | T | B | wall-clock |
 |---|---|---|---|---|
-| **SA (1 proposal)** — simulated annealing | **1.23** | **2.03** | 0.52 | ~2.3 h |
+| **SA (1 proposal)** — simulated annealing | **1.23** | 2.03 | 0.52 | ~2.3 h |
 | **ISM** (greedy) | 0.99 | 1.29 | 0.42 | ~5.1 h |
 | **Ledidi** (gradient editing) | 0.98 | 1.25 | 0.41 | ~11 min |
 | **FastSeqProp-STE** (gradient) | 0.98 | 1.10 | 0.35 | **~2.2 min** |
 | SA (best-of-32) — batched greedy hill climbing | 0.38 | 0.27 | 0.15 | ~39 min |
 | FastSeqProp-Gumbel (single-sample) | 0.06 | 0.18 | 0.17 | ~2.3 min |
-| AdaLead (rerunning at 60k) | 0.04 | 0.04 | 0.03 | ~1.2 min |
+| **AdaLead** (rollout + κ, 60k calls) | **1.19** | **2.08** | 0.56 | ~2.1 h |
 
 > **Of six arms, only ISM's original number survived re-derivation.** Ledidi
 > −0.0174 → 0.9809 (one-hot decode permuted 155 of 200 positions). FastSeqProp-STE
@@ -38,6 +38,15 @@ matched, and for the gradient methods they cannot be made so** — a gradient st
 forward-pass equivalent, which is why panel (c) of the figure omits them from the oracle-call axis.
 Do not read any wall-clock ratio in this table as a like-for-like speedup. Where budgets *can* be
 matched (the three discrete methods) the ladder in `budget_sweep/` is the comparison to use.
+
+⚠ **AdaLead's 1.19 is real but its CAUSE is open.** Same method, seed and target as the
+published 0.0414, which used 240 oracle calls against this run's 59,993 — so "0.0414 was starvation"
+is confirmed 29-fold. But **neither newly implemented mechanism fired**: the greedy rollout stopped at
+depth 1 in 97.6% of generations (mean depth 1.03), and κ=0.05 admitted all 8 of 8 parents in 98.2%,
+which is what the legacy `top_k=min(10,8)=8` already did. So the +0.305 over the ladder's own 60k GA
+run (0.888) is **not attributable to the rollout or the threshold**. Unseparated candidates: different
+hyperparameters from that ladder run, or RNG-path divergence (the rewritten loop draws from `rng` in a
+different order, so seed 42 gives a different trajectory). n=1.
 
 **SA appears twice because the two configurations are different methods.** "Simulated annealing" is
 defensible only at `proposals_per_step=1`, where the Metropolis test governs — that run accepts 8.0% of

@@ -136,19 +136,48 @@ def main() -> int:
             "ism_60k": 0.9893695290027144,
             "ledidi_fixed": 0.980911,
         },
-        "rollout_behaviour": {
-            "mean_rollout_depth": float(hist["rollout_depth"].mean()),
-            "max_rollout_depth_seen": int(hist["rollout_depth"].max()),
-            "mean_n_parents": float(hist["n_parents"].mean()),
-            "mean_scored_per_generation": float(hist["n_scored_this_gen"].mean()),
-        },
+        "rollout_behaviour": None,   # filled just below so the verdict can read it
     }
+    b = {
+        "mean_rollout_depth": float(hist["rollout_depth"].mean()),
+        "max_rollout_depth_seen": int(hist["rollout_depth"].max()),
+        "mean_n_parents": float(hist["n_parents"].mean()),
+        "mean_scored_per_generation": float(hist["n_scored_this_gen"].mean()),
+    }
+    out["rollout_behaviour"] = b
+    # Verdict gated on the MECHANISM, not only on the score.
+    #
+    # The first version of this rule compared scores alone, and on the real run it
+    # printed "ROLLOUT HELPS" while the telemetry showed the rollout never fired:
+    # mean depth 1.02, and 97.6% of generations stopping at depth 1. A rule that can
+    # only ever attribute the delta to the mechanism -- whatever the mechanism did --
+    # is a check that cannot fail. So the causal claim now requires evidence that the
+    # mechanism operated.
     delta = out["comparison"]["delta_vs_shipped_GA"]
-    out["verdict"] = (
-        "ROLLOUT HELPS on the real landscape" if delta > 0.02 else
-        "ROLLOUT HURTS on the real landscape — report, do not retune" if delta < -0.02 else
-        "NO MATERIAL DIFFERENCE at 60k"
-    )
+    rollout_fired = b["mean_rollout_depth"] > 1.20        # lineages extended on average
+    kappa_selective = b["mean_n_parents"] < 0.75 * HPARAMS["n_population"]
+    out["mechanism_active"] = {
+        "rollout_fired": bool(rollout_fired),
+        "kappa_was_selective": bool(kappa_selective),
+        "note": ("mean_rollout_depth ~1 means children did not beat their parents, so "
+                 "the rollout stopped immediately; mean_n_parents ~= n_population means "
+                 "kappa admitted the whole population, which is what the legacy "
+                 "top_k=min(10, n_population) already did."),
+    }
+    if not (rollout_fired or kappa_selective):
+        out["verdict"] = (
+            f"SCORE MOVED {delta:+.3f} BUT NEITHER MECHANISM FIRED — the delta is NOT "
+            f"attributable to the rollout or the adaptive threshold. Candidate causes: "
+            f"different hyperparameters from the ladder run, or RNG-path divergence "
+            f"(the rewritten loop draws from rng in a different order, so the same seed "
+            f"gives a different trajectory). n=1, no replicate."
+        )
+    else:
+        out["verdict"] = (
+            "ROLLOUT/THRESHOLD HELPS on the real landscape" if delta > 0.02 else
+            "ROLLOUT/THRESHOLD HURTS — report, do not retune" if delta < -0.02 else
+            "NO MATERIAL DIFFERENCE at 60k"
+        )
 
     print("\n" + "=" * 72)
     print(f"best log_gap {score:.6f}  (T {res['target_mean']:.4f} "
