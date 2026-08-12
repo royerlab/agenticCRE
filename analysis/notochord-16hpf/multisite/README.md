@@ -31,6 +31,45 @@ complete and valid.
 2. **pIGLET14a > pIGLET24b** for both warm-starts (higher T and simple_gap). pIGLET14a is the better safe-harbor choice for notochord@16hpf.
 3. **col2a1b holds discrimination better.** log_gap at both loci is 0.708 for col2a1b vs 0.574–0.578 for ihhb. ihhb has marginally higher raw T at pIGLET14a (3.27 vs 3.10) but weaker specificity.
 
+## SI figures — cross-locus activity + off-target specificity
+
+**Combined 2-panel composite (for direct SI insertion): `../figures/composite_crosslocus_specificity.{png,pdf}`**
+— Panel A (activity) + Panel B (specificity) in one file; built + verified with the
+figure-style harness (`plot_composite_figure.py`). The two panels also exist standalone
+below.
+
+![Composite A|B](../figures/composite_crosslocus_specificity.png)
+
+All activity values are **Zebrahub Decima (V2)** (checkpoint
+`.../pretrained_decima-human_rep0_lr3e-05_seed42/version_0`; 304 heads, 24 background
+tasks at 16hpf). Source data `offtarget_profiles.csv` (job 35312751);
+`compute_offtarget_profiles.py` + `plot_{crosslocus_activity,offtarget_heatmap}.py`.
+
+**Panel A — target activity across insertion sites** — `../figures/crosslocus_activity.{png,pdf}`
+
+![Cross-locus activity](../figures/crosslocus_activity.png)
+
+Absolute notochord (target) activity T for the two warm-starts across the three
+insertion sites (log scale). Filled marker = passes the off-target audit, hollow =
+fails. Activity drops **2–6×** from the MHB-default context to the safe-harbor loci
+(ihhb 10.3→3.3→1.8; col2a1b 7.6→3.1→2.2) yet stays ~25–65× above the endogenous
+notochord ceiling (n=20 candidates, T 0.02–0.09).
+
+**Panel B — off-target specificity heatmap** — `../figures/offtarget_heatmap.{png,pdf}`
+
+![Off-target heatmap](../figures/offtarget_heatmap.png)
+
+Predicted activity of each design as % of the notochord (target) level, for all 24
+off-target cell types at 16hpf. Columns = (ihhb, col2a1b) × (MHB-default, pIGLET14a,
+pIGLET24b); diverging scale centred on the 50%-of-target audit threshold (cool <50% =
+specific, red >50% = off-target); cells failing the rule are outlined; each column is
+annotated with absolute target activity T and the audit verdict. Both **MHB** designs
+pass (0/24 >50%); all four **safe-harbor** designs fail (10–20/24 >50%) — specificity
+is achievable at the MHB locus and collapses when re-optimised at pIGLET14a/24b. The
+worst off-targets include notochord's midline/paraxial neighbours (adaxial, floor
+plate, somite) but also unrelated types (brain, head mesenchyme, telencephalon, heart),
+i.e. a broad specificity loss, not just adjacent-lineage bleed.
+
 ## Off-target audit (comp-biologist Q3) — BOTH pIGLET14a designs FAIL
 
 Re-predicted each pIGLET14a winner at its own locus context (same legacy EBFP
