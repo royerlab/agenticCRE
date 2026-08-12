@@ -253,6 +253,13 @@ DEAD_BACKEND_SIGNS = (
     "expected str, bytes or os.PathLike object, not NoneType",   # unset path
     "Atlas file not found",
     "No such file or directory",
+    # MCP transport timeouts. An unreachable server is a dead backend even
+    # though the call "returns": X3 gave up after 7 timed-out probes across
+    # three servers and emitted a spurious data_absent for a target it had
+    # designed successfully in an earlier run — yet scored infra_failure_ratio
+    # 0.0, so the guard passed it and it banked a DONE sentinel.
+    "timed out after",
+    "no response or progress for",
 )
 
 

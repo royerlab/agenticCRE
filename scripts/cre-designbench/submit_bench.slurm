@@ -115,15 +115,26 @@ export HDF5_USE_FILE_LOCKING=FALSE
 # Lustre (no POSIX locking) with concurrent cells contending on shared CLI
 # state, fixed by the per-cell XDG_CACHE_HOME above. These vars were innocent.
 #
-# UNITS: MCP_TIMEOUT_MS is explicitly milliseconds. MCP_TOOL_IDLE_TIMEOUT and
-# MCP_TOOL_TIMEOUT carry no unit suffix and the CLI reports the default as
-# "1800s", so they are read as SECONDS. The earlier 21600000 was therefore
-# ~250 days on those two — not a value worth re-testing. 4h comfortably
-# exceeds the longest observed ISM stage while staying inside the job wall.
-export MCP_TOOL_IDLE_TIMEOUT="${MCP_TOOL_IDLE_TIMEOUT:-14400}"
-export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-14400}"
+# UNITS: ALL THREE ARE MILLISECONDS. Established by arithmetic, not inference:
+# setting 14400 produced errors reading "timed out after 14s" — i.e. the value
+# is divided by 1000 for display, so the CLI's "1800s" default is 1800000 ms.
+#
+# An earlier revision set 14400 here believing the unsuffixed vars were
+# SECONDS (reasoning only from the "1800s" default message). That did not
+# raise the timeout to 4h — it CUT it to 14.4s, a ~125x reduction below the
+# default, and produced 207 "timed out after 14s" errors across a 4-cell pilot
+# plus 36 in a single-cell test. One cell (X3) gave up after 7 probes and
+# emitted a spurious data_absent for a target it had previously designed.
+#
+# The failures land on the FIRST call to each MCP server: server cold start
+# takes ~20 min on this cluster, far beyond any short per-call timeout.
+#
+# 4h in ms. Comfortably exceeds both cold start and the longest ISM stage,
+# while staying inside the job wall.
+export MCP_TOOL_IDLE_TIMEOUT="${MCP_TOOL_IDLE_TIMEOUT:-14400000}"
+export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-14400000}"
 export MCP_TIMEOUT_MS="${MCP_TIMEOUT_MS:-14400000}"
-echo "mcp timeouts: idle=${MCP_TOOL_IDLE_TIMEOUT}s tool=${MCP_TOOL_TIMEOUT}s ms=${MCP_TIMEOUT_MS}"
+echo "mcp timeouts (ms): idle=${MCP_TOOL_IDLE_TIMEOUT} tool=${MCP_TOOL_TIMEOUT} ms=${MCP_TIMEOUT_MS}"
 
 # Must be a shared NFS path (login node polls what GPU nodes write).
 export AGENTICCRE_SLURM_OUTPUT_DIR="${AGENTICCRE_SLURM_OUTPUT_DIR:-$REPO_ROOT/results/cre-designbench}"
