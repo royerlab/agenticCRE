@@ -74,9 +74,13 @@ async def test_extract_genomic_sequences_mcp_wraps_result() -> None:
 def test_mouse_reference_extracts_literature_interval_if_available() -> None:
     # The user-provided GRCm39 CellRanger reference should support real sequence
     # extraction for coordinate-anchored mouse candidates.
+    # GRCm39 coordinate (near the GRCm39 Rosa26 at chr6:113,053,325). assembly=
+    # is required for mouse because two builds are staged and the same interval
+    # on each is ~25% identical -- passing it selects the matching FASTA.
     result = extract_genomic_sequences(
         ["chr6:113043843-113044042"],
         species="mouse",
+        assembly="GRCm39",
     )
     if "error" in result:
         pytest.skip(result["error"])

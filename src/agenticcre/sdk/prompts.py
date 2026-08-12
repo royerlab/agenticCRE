@@ -1017,21 +1017,20 @@ You are designing regulatory elements for mouse (Mus musculus).
 ### Genome and model
 
 - Mouse runs TWO genome builds at once. Do not assume one.
-  - **Annotation space = GRCm39.** `mammalian_known_cres` (NCBI RefSeq FE),
-    `get_tss_coordinates` and `extract_promoters` all return GRCm39 coordinates.
-    NCBI's mouse annotation *is* GRCm39; it cannot return mm10.
-  - **Design/flank space = mm10.** The `Rosa26_mouse` insertion site, the 524 kb
-    Borzoi flanks, and Borzoi's own track annotations are mm10, matching the
-    build its mouse head was trained on.
-  This is fine — the designed element is an *insert*, so its provenance build
-  need not match the flanks it is spliced into.
-- **Never read one build's coordinates out of the other's FASTA.** It does not
-  error; it returns different DNA. The same mouse interval on GRCm39 and mm10 is
-  ~25% identical, i.e. chance, and the true sequence can be tens of kb away.
-  When calling `extract_genomic_sequences`, pass `assembly=` explicitly — it
-  SELECTS the matching FASTA. Use `assembly="GRCm39"` for anything that came from
-  `mammalian_known_cres` or a TSS lookup, and `assembly="mm10"` for coordinates
-  taken from the insertion site or a Borzoi track.
+  - **Default = mm10.** The `Rosa26_mouse` insertion site, the 524 kb Borzoi
+    flanks, Borzoi's own track annotations, and `extract_promoters` /
+    `get_tss_coordinates` are all mm10 — the build Borzoi's mouse head was
+    trained on.
+  - **NCBI annotation = GRCm39.** `mammalian_known_cres` returns GRCm39
+    intervals and cannot do otherwise; NCBI's mouse annotation *is* GRCm39. Its
+    payload states this in its `assembly` field.
+- **`extract_genomic_sequences` REQUIRES `assembly=` for mouse** and raises
+  without it. Two builds are staged, the same interval on each is ~25% identical
+  (chance), and reading the wrong one returns plausible DNA rather than an error
+  — so the tool refuses to guess. Pass the build your COORDINATES are on:
+  `assembly="GRCm39"` for anything from `mammalian_known_cres` or NCBI,
+  `assembly="mm10"` for the insertion site or a Borzoi track coordinate. It
+  SELECTS the matching FASTA.
 - **State the build next to every coordinate you report.** A correct coordinate
   with no build named is still unusable at the bench.
 - Prefer the high-level mammalian MCP tools for mouse work:
