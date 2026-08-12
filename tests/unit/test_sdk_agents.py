@@ -229,6 +229,16 @@ class TestBiologistToolBoundaryD11:
     Lookup tools stay. Confirming that a label exists in the oracle
     vocabulary is the biologist's need; resolving which of the 304 task
     heads are target versus background is the ML scientist's.
+
+    **What these tests establish, and what they do not.** They assert the
+    composition of the tool list the SDK hands to the CLI. They do NOT
+    prove the biologist cannot call ``predict_activity`` — that depends on
+    whether the CLI enforces ``AgentDefinition.tools``, which this repo
+    cannot test without a live session. Evidence in the PR body: across
+    7997 recorded sub-agent calls no role ever landed an out-of-grant MCP
+    call, but the built-in ``Edit`` leaked three times, so built-in grants
+    are advisory and the MCP case is unproven rather than confirmed. The
+    biologist also keeps ``Bash``, which no tool grant can fence.
     """
 
     # Removed from the biologist grant to close D-11.
@@ -302,6 +312,33 @@ class TestBiologistToolBoundaryD11:
             assert name not in section, (
                 f"orchestrator roster still offers {name} to the biologist"
             )
+
+    @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
+    def test_serialized_agents_payload_carries_no_predictor(self, organism):
+        """Pin the last boundary this repo controls.
+
+        ``claude_agent_sdk/_internal/client.py:96`` serializes each
+        ``AgentDefinition`` as
+        ``{k: v for k, v in asdict(agent_def).items() if v is not None}``
+        and sends it in the ``initialize`` control request, so the list
+        asserted here is the exact ``tools`` list the CLI receives. The
+        Python SDK does no filtering of its own.
+
+        What happens after that is the Node CLI's business and is NOT
+        verified by this test. See the PR body for the evidence on whether
+        MCP grants are enforced: 7997 recorded sub-agent calls show no
+        out-of-grant MCP call, while the built-in ``Edit`` leaked three
+        times, so built-in grants are demonstrably advisory.
+        """
+        from dataclasses import asdict
+        agent_def = get_all_agents(organism)["biologist-agent"]
+        payload = {k: v for k, v in asdict(agent_def).items() if v is not None}
+        assert "tools" in payload, "tools dropped from the initialize payload"
+        bare = self._bare(payload["tools"])
+        assert not (bare & self.FORBIDDEN), (
+            f"organism={organism!r}: the initialize payload still offers "
+            f"{sorted(bare & self.FORBIDDEN)} to the biologist"
+        )
 
     @pytest.mark.parametrize("organism", ["zebrafish", "human", "mouse"])
     def test_biologist_prompt_states_the_boundary(self, organism):
