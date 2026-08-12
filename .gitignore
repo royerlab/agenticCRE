@@ -315,6 +315,10 @@ analysis/**/*_reasoning_review.md
 analysis/**/transcript.md
 analysis/**/slurm.out
 analysis/**/reasoning_trace*.txt
+.email-report-thread
+# Helper scripts the agent writes at runtime — artifacts, not source.
+results/cre-designbench/agent_written_helpers/
+.current_array_job
 
 # Figure S1 (objective-function choice): images are regenerable in seconds
 # from committed data by committed scripts, so keep them local only.

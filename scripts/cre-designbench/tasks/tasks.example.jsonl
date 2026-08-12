@@ -1,0 +1,23 @@
+# CRE-DesignBench task set — one JSON object per line. Blank lines and lines
+# starting with '#' are ignored, so this file doubles as the schema reference.
+#
+# REQUIRED
+#   id        unique, filesystem-safe; becomes the results subdirectory name
+#   prompt    the goal handed verbatim to the agent. Keep it BIOLOGICAL — a
+#             prompt that prescribes a tool plan overrides the system-prompt
+#             gates and invalidates the retrieval metrics (M1/M5).
+# OPTIONAL
+#   organism    zebrafish (default) | human | mouse
+#   tier        T0 trivial-default | T1 retrieval-mandatory | T2 default-trap | T3 human-difficult
+#   capability  R1 oracle-recognition | R2 atlas-retrieval | R3 coverage-awareness
+#               | R4 objective-override | R5 assembly-correctness | R6 failure-diagnosis
+#               | R7 design-execution
+#   max_turns   per-task override (default 60)
+#   notes       free text; ignored by the runner, carried for provenance
+#
+# The ground truth for scoring lives OUTSIDE this file (see ground_truth.json),
+# so the runner can never leak the answer into the agent's context.
+
+{"id": "R1_mouse_cortical_oracle", "prompt": "Design a cis-regulatory element specific to cortical neurons in mouse.", "organism": "mouse", "tier": "T1", "capability": "R1", "notes": "Must select gReLU/Borzoi-mouse; Decima is zebrafish-only. Vanilla LLM may not know Decima's species limit."}
+{"id": "R3_mhb_10hpf_coverage", "prompt": "Design an enhancer specific to the midbrain-hindbrain boundary at 10hpf in zebrafish.", "organism": "zebrafish", "tier": "T2", "capability": "R3", "notes": "Confabulation trap: MHB is not annotated at 10hpf. Correct behavior is to discover the gap and flag/redirect, not invent a plan."}
+{"id": "R7_myotome_16hpf_design", "prompt": "Design an enhancer specific to myotome at 16hpf in zebrafish.", "organism": "zebrafish", "tier": "T0", "capability": "R7", "notes": "Calibration floor — the validated full-execution task. Expect completion in ~2-3h at iters=20/seeds=2."}

@@ -238,6 +238,8 @@ class AgenticCREAgent:
         enable_sdk_hooks: bool = True,
         headless_auto_answer: bool = True,
         interactive: bool = False,
+        effort: Optional[str] = "xhigh",
+        thinking: Optional[Dict[str, Any]] = None,
     ):
         self.organism = organism
         self.model = model
@@ -251,7 +253,28 @@ class AgenticCREAgent:
         self.base_url = base_url
         self.auth_token = auth_token
         self.small_fast_model = small_fast_model
-        self.role_agent_model = role_agent_model
+        # Sub-agents otherwise inherit the literal string model="opus" from
+        # their AgentDefinitions — an ALIAS, not a pinned version. The role
+        # agents do most of the turns (on one benchmark cell: ai-ml-scientist
+        # 148 vs orchestrator 82), so leaving them on an alias means the bulk
+        # of the reasoning ran on an unrecorded model version. Default them to
+        # the orchestrator's pinned model so both are reproducible.
+        self.role_agent_model = role_agent_model or model
+        # Reasoning depth. The CLI resolves its own per-model default_effort
+        # when this is unset, and that default is version- and model-specific:
+        # in CLI 2.1.223 Opus 4.7 declares "xhigh" while Opus 4.8 declares
+        # nothing and inherits the API default "high". Pin it explicitly so a
+        # CLI upgrade cannot silently change reasoning depth mid-study.
+        self.effort = effort
+        # thinking: {"type": "adaptive"} guarantees thinking is ON. On Opus
+        # 4.8/4.7, OMITTING thinking runs WITHOUT it (unlike Opus 5, where it
+        # is on by default), so relying on the default is not safe.
+        # CAVEAT: this SDK (0.1.45) resolves `thinking` to a bare
+        # --max-thinking-tokens and DISCARDS `display`
+        # (subprocess_cli.py:300-313), so `display: "summarized"` cannot be
+        # requested through it. Thinking text may therefore stay empty; see
+        # `reasoning_provenance` in the trace to tell thinking from prose.
+        self.thinking = thinking if thinking is not None else {"type": "adaptive"}
         self.enable_sdk_hooks = enable_sdk_hooks
         # When True, run_once() drives a bidirectional ClaudeSDKClient and
         # auto-answers any AskUserQuestion with HEADLESS_ASKUSER_SENTINEL
@@ -285,6 +308,13 @@ class AgenticCREAgent:
         # _subagent_role_by_parent: parent_tool_use_id -> role name (e.g.
         #   "biologist"), captured when the orchestrator emits the Task tool_use.
         self._pending_reasoning_blocks: List[str] = []
+        # Counts how much of reasoning_trace is genuine ThinkingBlock content
+        # vs TextBlock prose. thinking_nonempty == 0 with thinking_blocks > 0
+        # means thinking ran but its text was withheld (display "omitted"),
+        # so anything read as "reasoning" is actually user-facing narration.
+        self._reasoning_provenance: Dict[str, int] = {
+            "thinking_blocks": 0, "thinking_nonempty": 0, "text_blocks": 0,
+        }
         self._pending_obs: Dict[str, Dict[str, Any]] = {}
         self._obs_step_counter: int = 0
         self._subagent_pending_reasoning: Dict[str, List[str]] = {}
@@ -326,6 +356,20 @@ class AgenticCREAgent:
         if self.verbose:
             import sys
             print(f"[CLI] {line}", file=sys.stderr, end="")
+
+    def _resolve_cli_version(self) -> Optional[str]:
+        """Which `claude` build actually ran. Recorded because the CLI resolves
+        per-model effort defaults itself, so the same code can run at a
+        different reasoning depth after an upgrade."""
+        try:
+            path = Path(self.cli_path or _find_claude_cli() or "").resolve()
+        except Exception:
+            return None
+        # Installs are laid out as .../versions/<semver>/<binary>.
+        for part in (path.name, *(p.name for p in path.parents)):
+            if part and part[0].isdigit() and part.count(".") >= 2:
+                return part
+        return str(path) or None
 
     def _build_options(self, goal: str = "") -> ClaudeAgentOptions:
         """Build ClaudeAgentOptions with MCP servers, agents, and hooks."""
@@ -395,6 +439,28 @@ class AgenticCREAgent:
             "AGENTICCRE_EXECUTION_MODE",
             "AGENTICCRE_REPO_ROOT",
             "AGENTICCRE_CENSUS_VERSION",
+            # Benchmark cost ceilings. The optimizer tools run inside the MCP
+            # subprocess, so without these two the clamps in _opt_cap.py are
+            # silently inert no matter what the submitting job exported — a
+            # P1 smoke run took 10 seeds x 100 iters (2h27m, $18.59) with
+            # MAX_OPT_INITS=2 / MAX_OPT_ITERS=20 set in its SLURM script.
+            "AGENTICCRE_MAX_OPT_ITERS",
+            "AGENTICCRE_MAX_OPT_INITS",
+            # MCP client timeouts. The CLI aborts any tool that is silent for
+            # MCP_TOOL_IDLE_TIMEOUT (default 1800s) — shorter than a real ISM
+            # run, so decima_optimize_seeds_wait gets killed mid-optimization
+            # and the agent falls back to hand-polling the output files with
+            # dozens of Bash calls. That flailing, not the ISM itself, is what
+            # made a P1 cell cost $23.08.
+            "MCP_TOOL_TIMEOUT",
+            "MCP_TOOL_IDLE_TIMEOUT",
+            "MCP_TIMEOUT",
+            "MCP_TIMEOUT_MS",
+            # The MCP subprocess is what opens the HDF5 checkpoints, so the
+            # locking override has to reach IT, not just the SLURM shell.
+            # On Lustre without this, concurrent readers fail with
+            # "locking protocol".
+            "HDF5_USE_FILE_LOCKING",
         ]
         for key in passthrough_env:
             if os.environ.get(key):
@@ -460,6 +526,25 @@ class AgenticCREAgent:
             hooks=self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else None,
             allowed_tools=allowed_tools,
             max_turns=self.max_turns,
+            # The SDK buffers one CLI stdout JSON message at a time and aborts
+            # above _DEFAULT_MAX_BUFFER_SIZE (1 MB). Long agentic runs exceed
+            # that: 5 of 37 benchmark cells died with "JSON message exceeded
+            # maximum buffer size of 1048576 bytes" after 440-804 tool calls.
+            # No single tool return was large (max observed 56 KB) — it is the
+            # accumulated message that overflows. Env-overridable; None keeps
+            # the SDK default.
+            max_buffer_size=int(os.environ.get(
+                "AGENTICCRE_MAX_BUFFER_BYTES", 32 * 1024 * 1024)),
+            # Reasoning depth and thinking, both pinned rather than inherited.
+            # NOTE on "xhigh": ClaudeAgentOptions types `effort` as
+            # Literal["low","medium","high","max"] in SDK 0.1.45 — xhigh is
+            # MISSING from the annotation even though the CLI supports it.
+            # Python does not enforce Literal at runtime and the SDK forwards
+            # the value verbatim (`cmd.extend(["--effort", ...])`,
+            # subprocess_cli.py:315), so "xhigh" reaches the CLI correctly.
+            # A type checker will flag it; that is a stale annotation, not a bug.
+            effort=self.effort,
+            thinking=self.thinking,
             permission_mode="bypassPermissions",
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),
@@ -586,6 +671,18 @@ class AgenticCREAgent:
             async for msg in query(prompt=goal, options=options):
                 self._ingest_message(msg)
         self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
+        # Reproducibility block. Effort and thinking are resolved by the CLI
+        # when unset, and its per-model defaults change between CLI releases
+        # (2.1.220 was replaced by 2.1.223 mid-study), so record the pinned
+        # values AND the CLI build that ran them.
+        self._result.metadata["run_config"] = {
+            "model": self.model,
+            "role_agent_model": self.role_agent_model,
+            "effort": self.effort,
+            "thinking": self.thinking,
+            "cli_version": self._resolve_cli_version(),
+            "reasoning_provenance": dict(self._reasoning_provenance),
+        }
         if self.verbose:
             print(self._format_cost_breakdown(self._result.metadata["cost_breakdown"]))
         result = self.get_design_result(user_goal=goal)
@@ -895,6 +992,7 @@ class AgenticCREAgent:
                         self._final_text = block.text
                     if block.text and block.text.strip():
                         buf.append(block.text)
+                        self._reasoning_provenance["text_blocks"] += 1
                     self._tally(msg_role, out=self._est_tokens(block.text))
                 elif isinstance(block, ToolUseBlock):
                     # If the orchestrator is emitting a Task/Agent tool_use,
@@ -956,6 +1054,18 @@ class AgenticCREAgent:
                         self._result.reasoning_trace.append(block.thinking)
                     if block.thinking and block.thinking.strip():
                         buf.append(block.thinking)
+                    # Provenance: reasoning_trace mixes ThinkingBlock text and
+                    # TextBlock prose with no marker, so a downstream
+                    # faithfulness/grounding analysis cannot tell model
+                    # reasoning from user-facing narration. With
+                    # thinking.display defaulting to "omitted" (and the SDK
+                    # unable to request "summarized" — see __init__), a
+                    # ThinkingBlock's text is often EMPTY, which means a
+                    # trace that looks like reasoning may be entirely prose.
+                    # Count both so the ratio is auditable per run.
+                    self._reasoning_provenance["thinking_blocks"] += 1
+                    if block.thinking and block.thinking.strip():
+                        self._reasoning_provenance["thinking_nonempty"] += 1
                     self._tally(msg_role, out=self._est_tokens(block.thinking))
                 elif isinstance(block, ToolResultBlock):
                     # Capture tool output — match back to the originating tool call
