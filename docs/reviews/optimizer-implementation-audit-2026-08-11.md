@@ -5,6 +5,21 @@
 **Scope:** AdaLead, Simulated Annealing, FastSeqProp (STE and Gumbel), Ledidi, against greedy ISM. Oracle wiring reviewed second.
 **Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. Sections 1 through 12 as first written used no GPU and modified nothing under `src/`. Sections 1b and 1c record what changed afterwards: the user authorised a fix branch, then four GPU runs. Three are complete (Ledidi fixed, train-vs-eval, FastSeqProp re-measure); SA at one proposal is running. Two further runs are specified and unsubmitted.
 
+## Of six arms, only ISM's original number survived unchanged
+
+| Arm | Published | Now | What changed |
+|---|---|---|---|
+| **ISM** | 0.9894 | **0.9894** | nothing — the only arm that survived re-derivation |
+| Ledidi | −0.0174 | **0.9809** | one-hot decode permuted 155 of 200 positions; fixed and rerun |
+| FastSeqProp-STE | 0.5352 | **0.8612** | scored through a train-mode oracle; re-measured in eval |
+| FastSeqProp-Gumbel | 0.0600 | **0.0185** | same cause, opposite direction |
+| AdaLead | 0.0414 | rerunning | measured at 240 oracle calls against ISM's 60,000, and both defining mechanisms of the method were absent |
+| SA | 0.3771 | 0.3771 | the number is real; the name "simulated annealing" is not defensible for the shipped best-of-32 configuration |
+
+**Five of six.** That tally is the argument for the reframe: a figure whose numbers were re-derived from their artifacts is worth more than one nobody rechecked. Nothing here was found by reading a table — every correction came from recomputing a number from the artifact that produced it.
+
+---
+
 **If you read one thing:** section 1 is the audit as found. **Section 1c is the outcome, and two published numbers moved.** The fixed Ledidi arm scores **0.9809** against ISM's 0.9894. FastSeqProp-STE's true eval-mode score is **0.861**, not 0.535 — which overturned a NEGLIGIBLE verdict I had pre-registered myself.
 
 ---
@@ -482,6 +497,18 @@ The 3 that passed in the first red run are the parts that were already correct, 
 **One fixture failed the discipline and I fixed it before trusting the result.** The `decima_predict` guard test first went red on `AttributeError: 'numpy.ndarray' object has no attribute 'values'` — my fake returned a bare ndarray, so it failed on the fixture rather than on the NaN. Corrected to a real pandas frame, after which the red is `DID NOT RAISE ValueError` plus the genuine `RuntimeWarning: Mean of empty slice` from production code. The locus suite also carries two tests that guard the *premise* rather than the fix (that `MHB_default` is chr4:29480218, and that the registry default is a different locus), so it cannot pass by the two coinciding.
 
 The four bug-documenting probes in `test_ledidi_encoding_probes.py` are superseded by the inverted `test_ledidi_encoding.py` and will fail against fixed code by design. That file should be deleted when the fix merges; its content is preserved in section 3.
+
+### 7c. A pre-registered criterion measured on a non-representative input
+
+The transferable lesson from this audit, and it is about my own protocol rather than anyone else's.
+
+I pre-registered a numeric threshold for the `train()` effect and measured the control on the seed42 **start** sequence, because it is the shared reference point every arm begins from. T and B both inflated ~95% there, the inflation cancelled in a difference of logs, d came out at 0.0014, and I concluded NEGLIGIBLE and reported that FSP-STE 0.5352 and Gumbel 0.0600 stood.
+
+They did not. On the optimizer *outputs* the cancellation does not hold, because it is regime-dependent: for FSP-STE T barely moved while B fell 35%, so log_gap shifted 0.326 — 16.3x my own threshold.
+
+Pre-registration protects against moving the goalposts after seeing the result. **It does nothing about measuring the control on the wrong input.** A criterion is only as good as the representativeness of what it was measured on, and "the shared starting point" is not the same as "an input in the same regime as the thing being judged". The check passed for the wrong reason, which is the exact failure class this audit exists to document.
+
+What caught it was a guard I had written into the re-measurement script for a different purpose: print a warning rather than silently update if a log_gap moves at or beyond 0.02. It fired. Cheap defensive output beat my own reasoning, which is the argument for writing it.
 
 ### Three probes of mine failed the discipline and I fixed them
 

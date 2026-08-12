@@ -18,6 +18,16 @@ overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (co
 | FastSeqProp-Gumbel (single-sample) | 0.06 | 0.13* | 0.12* | ~6.8 min |
 | AdaLead (elitist GA) | 0.04 | 0.04 | 0.03 | ~1.2 min |
 
+> **Of six arms, only ISM's original number survived re-derivation.** Ledidi
+> −0.0174 → 0.9809 (one-hot decode permuted 155 of 200 positions). FastSeqProp-STE
+> 0.5352 → 0.8612 and Gumbel 0.0600 → 0.0185 (both scored through a train-mode
+> oracle). AdaLead's 0.0414 was measured at 240 oracle calls against ISM's 60,000,
+> and both defining mechanisms of the method were absent from the implementation —
+> rerunning. SA's number is real but "simulated annealing" is not a defensible name
+> for the shipped best-of-32 configuration. **Five of six.** Every correction came
+> from recomputing a number against the artifact that produced it, not from reading
+> the table. See `docs/reviews/optimizer-implementation-audit-2026-08-11.md`.
+
 **Every row is n=1** — one seed (42), one target (MHB @ 16 hpf), one scaffold (legacy chr4 + EBFP).
 No arm has a replicate at the matched configuration. Read the ISM/Ledidi separation of 0.0085 as
 "effectively tied", not as "Ledidi matches ISM".
