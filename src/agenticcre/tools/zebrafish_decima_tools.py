@@ -2230,10 +2230,25 @@ class ZebrafishDecimaTools:
         # 2. Precompute genomic background (fixed, detached)
         self._precompute_background(cargo_seq)
 
-        # 3. Set model to train mode for gradient flow, but freeze its params
-        # We need train mode so batch norm / dropout behave consistently,
-        # but model params stay frozen — only logits are learnable.
-        self.model.train()
+        # 3. Freeze the model's params. Gradients flow to `logits` regardless of
+        # mode, so the oracle stays in eval() throughout.
+        #
+        # This previously called self.model.train(), on the reasoning that train
+        # mode made "batch norm / dropout behave consistently". That is inverted.
+        # Train mode activates dropout and makes BatchNorm use batch statistics
+        # while MUTATING running_mean / running_var -- buffers, which
+        # requires_grad=False does not protect. Two measured consequences:
+        #   - absolute activity inflated ~95% (T 0.082716 -> 0.161456 on a control).
+        #     That cancels in log_gap only when T and B move together, and it did
+        #     NOT cancel on this optimizer's own output: FSP-STE's log_gap was
+        #     0.535 as recorded and 0.861 when re-measured in eval mode.
+        #   - eval-mode log_gap drifted -0.020359 after 40 train-mode forwards, and
+        #     cumulatively. The periodic hard evaluation below runs INSIDE that
+        #     window, so `best_result` was a max over ~50 evaluations of a moving
+        #     target, and the drifted buffers outlived the call.
+        # See docs/reviews/optimizer-implementation-audit-2026-08-11.md section F1b.
+        _caller_was_training = self.model.training
+        self.model.eval()
         for param in self.model.parameters():
             param.requires_grad = False
 
@@ -2272,145 +2287,151 @@ class ZebrafishDecimaTools:
             print(f"  Gumbel-softmax: {use_gumbel}")
             print(f"  Eval every: {eval_every} steps")
 
-        for step in range(max_iterations):
-            optimizer.zero_grad()
+        try:
+            for step in range(max_iterations):
+                optimizer.zero_grad()
 
-            # --- Logit normalization (FastSeqProp key innovation) ---
-            if logit_normalization:
-                # Per-position centering and scaling across the 4 bases
-                normed = (logits - logits.mean(dim=0, keepdim=True)) / (
-                    logits.std(dim=0, keepdim=True) + 1e-8
-                )
-            else:
-                normed = logits
-
-            # --- Sequence sampling ---
-            soft = torch.softmax(normed / current_temp, dim=0)  # (4, L) for entropy
-
-            if use_gumbel:
-                # Gumbel-softmax: stochastic sampling with STE gradients
-                element_ste = F.gumbel_softmax(normed, tau=current_temp, hard=True, dim=0)
-            else:
-                # Deterministic STE (original FastSeqProp)
-                hard = F.one_hot(soft.argmax(dim=0), 4).T.float()  # (4, L) discrete
-                element_ste = hard.detach() + soft - soft.detach()  # STE trick
-
-            # --- Build full 524kb input ---
-            full_input = self._build_gradient_input(
-                element_ste.unsqueeze(0), cargo_seq
-            )  # (1, 5, 524288)
-
-            # --- Forward pass through Decima ---
-            predictions = self.model.forward(full_input).squeeze()  # (n_tasks,)
-
-            # --- Compute differentiable objective ---
-            loss = self._compute_gradient_objective(
-                predictions, target_indices, background_indices,
-                objective_mode, **obj_kwargs
-            )
-
-            # --- Optional entropy regularization ---
-            if entropy_weight > 0:
-                entropy = -(soft * torch.log(soft + 1e-10)).sum()
-                loss = loss - entropy_weight * entropy  # encourage exploration
-
-            # --- Backward + update ---
-            loss.backward()
-            optimizer.step()
-
-            # --- Temperature annealing ---
-            current_temp *= temperature_anneal
-
-            # --- Periodic hard-sequence evaluation ---
-            if step % eval_every == 0 or step == max_iterations - 1:
-                with torch.no_grad():
-                    # Decode argmax sequence
-                    hard_indices = logits.argmax(dim=0)  # (L,)
-                    bases = ['A', 'C', 'G', 'T']
-                    hard_seq = ''.join(bases[idx.item()] for idx in hard_indices)
-
-                    # Proper hard-sequence evaluation (matches ISM scoring)
-                    hard_preds = self.predict_activity(hard_seq, cargo_seq)
-
-                    target_mean = float(hard_preds[target_indices].mean())
-                    bg_mean = float(hard_preds[background_indices].mean())
-
-                    # Compute hard-eval score using the same objective logic
-                    if objective_mode == "simple":
-                        hard_score = target_mean - bg_mean
-                    elif objective_mode == "log_gap":
-                        hard_score = (
-                            np.log(target_mean + ratio_epsilon) -
-                            np.log(bg_mean + ratio_epsilon)
-                        )
-                    elif objective_mode == "min_gap":
-                        bg_acts = hard_preds[background_indices]
-                        k = min(min_gap_top_k, len(bg_acts))
-                        bg_worst = np.partition(bg_acts, -k)[-k:].mean()
-                        hard_score = target_mean - lambda_offtarget * bg_worst
-                    elif objective_mode == "target_only":
-                        hard_score = target_mean
-                    else:
-                        hard_score = target_mean - bg_mean
-
-                    # Count edits from start
-                    n_edits = sum(
-                        1 for a, b in zip(start_sequence, hard_seq) if a != b
+                # --- Logit normalization (FastSeqProp key innovation) ---
+                if logit_normalization:
+                    # Per-position centering and scaling across the 4 bases
+                    normed = (logits - logits.mean(dim=0, keepdim=True)) / (
+                        logits.std(dim=0, keepdim=True) + 1e-8
                     )
+                else:
+                    normed = logits
 
-                    record = {
-                        'step': step,
-                        'loss': float(loss.item()),
-                        'hard_score': hard_score,
-                        'target_mean': target_mean,
-                        'background_mean': bg_mean,
-                        'temperature': current_temp,
-                        'n_edits': n_edits,
-                        'sequence': hard_seq,
-                        'time_elapsed': time.time() - start_time,
-                    }
-                    results.append(record)
+                # --- Sequence sampling ---
+                soft = torch.softmax(normed / current_temp, dim=0)  # (4, L) for entropy
 
-                    # Incremental CSV save
-                    if output_csv:
-                        pd.DataFrame(results).to_csv(output_csv, index=False)
+                if use_gumbel:
+                    # Gumbel-softmax: stochastic sampling with STE gradients
+                    element_ste = F.gumbel_softmax(normed, tau=current_temp, hard=True, dim=0)
+                else:
+                    # Deterministic STE (original FastSeqProp)
+                    hard = F.one_hot(soft.argmax(dim=0), 4).T.float()  # (4, L) discrete
+                    element_ste = hard.detach() + soft - soft.detach()  # STE trick
 
-                    # Update best
-                    if hard_score > best_result['score']:
-                        best_result = {
-                            'score': hard_score,
-                            'sequence': hard_seq,
+                # --- Build full 524kb input ---
+                full_input = self._build_gradient_input(
+                    element_ste.unsqueeze(0), cargo_seq
+                )  # (1, 5, 524288)
+
+                # --- Forward pass through Decima ---
+                predictions = self.model.forward(full_input).squeeze()  # (n_tasks,)
+
+                # --- Compute differentiable objective ---
+                loss = self._compute_gradient_objective(
+                    predictions, target_indices, background_indices,
+                    objective_mode, **obj_kwargs
+                )
+
+                # --- Optional entropy regularization ---
+                if entropy_weight > 0:
+                    entropy = -(soft * torch.log(soft + 1e-10)).sum()
+                    loss = loss - entropy_weight * entropy  # encourage exploration
+
+                # --- Backward + update ---
+                loss.backward()
+                optimizer.step()
+
+                # --- Temperature annealing ---
+                current_temp *= temperature_anneal
+
+                # --- Periodic hard-sequence evaluation ---
+                if step % eval_every == 0 or step == max_iterations - 1:
+                    with torch.no_grad():
+                        # Decode argmax sequence
+                        hard_indices = logits.argmax(dim=0)  # (L,)
+                        bases = ['A', 'C', 'G', 'T']
+                        hard_seq = ''.join(bases[idx.item()] for idx in hard_indices)
+
+                        # Proper hard-sequence evaluation (matches ISM scoring)
+                        hard_preds = self.predict_activity(hard_seq, cargo_seq)
+
+                        target_mean = float(hard_preds[target_indices].mean())
+                        bg_mean = float(hard_preds[background_indices].mean())
+
+                        # Compute hard-eval score using the same objective logic
+                        if objective_mode == "simple":
+                            hard_score = target_mean - bg_mean
+                        elif objective_mode == "log_gap":
+                            hard_score = (
+                                np.log(target_mean + ratio_epsilon) -
+                                np.log(bg_mean + ratio_epsilon)
+                            )
+                        elif objective_mode == "min_gap":
+                            bg_acts = hard_preds[background_indices]
+                            k = min(min_gap_top_k, len(bg_acts))
+                            bg_worst = np.partition(bg_acts, -k)[-k:].mean()
+                            hard_score = target_mean - lambda_offtarget * bg_worst
+                        elif objective_mode == "target_only":
+                            hard_score = target_mean
+                        else:
+                            hard_score = target_mean - bg_mean
+
+                        # Count edits from start
+                        n_edits = sum(
+                            1 for a, b in zip(start_sequence, hard_seq) if a != b
+                        )
+
+                        record = {
                             'step': step,
+                            'loss': float(loss.item()),
+                            'hard_score': hard_score,
                             'target_mean': target_mean,
                             'background_mean': bg_mean,
+                            'temperature': current_temp,
+                            'n_edits': n_edits,
+                            'sequence': hard_seq,
+                            'time_elapsed': time.time() - start_time,
                         }
-                        no_improvement_count = 0
-                    else:
-                        no_improvement_count += 1
+                        results.append(record)
 
-                    # Progress reporting
-                    if verbose:
-                        print(
-                            f"Step {step:4d}: "
-                            f"loss={loss.item():.4f}, "
-                            f"score={hard_score:.4f}, "
-                            f"target={target_mean:.4f}, "
-                            f"bg={bg_mean:.4f}, "
-                            f"edits={n_edits}, "
-                            f"temp={current_temp:.4f}"
-                        )
+                        # Incremental CSV save
+                        if output_csv:
+                            pd.DataFrame(results).to_csv(output_csv, index=False)
 
-                    # Early stopping
-                    if no_improvement_count >= early_stopping_patience:
+                        # Update best
+                        if hard_score > best_result['score']:
+                            best_result = {
+                                'score': hard_score,
+                                'sequence': hard_seq,
+                                'step': step,
+                                'target_mean': target_mean,
+                                'background_mean': bg_mean,
+                            }
+                            no_improvement_count = 0
+                        else:
+                            no_improvement_count += 1
+
+                        # Progress reporting
                         if verbose:
                             print(
-                                f"Early stopping at step {step} "
-                                f"({early_stopping_patience} evals without improvement)"
+                                f"Step {step:4d}: "
+                                f"loss={loss.item():.4f}, "
+                                f"score={hard_score:.4f}, "
+                                f"target={target_mean:.4f}, "
+                                f"bg={bg_mean:.4f}, "
+                                f"edits={n_edits}, "
+                                f"temp={current_temp:.4f}"
                             )
-                        break
 
-        # Restore model to eval mode
-        self.model.eval()
+                        # Early stopping
+                        if no_improvement_count >= early_stopping_patience:
+                            if verbose:
+                                print(
+                                    f"Early stopping at step {step} "
+                                    f"({early_stopping_patience} evals without improvement)"
+                                )
+                            break
+
+        finally:
+            # Mode is state on a process-wide singleton, so restore whatever the
+            # caller had even if the loop raised.
+            if _caller_was_training:
+                self.model.train()
+            else:
+                self.model.eval()
 
         # Final results
         history_df = pd.DataFrame(results)

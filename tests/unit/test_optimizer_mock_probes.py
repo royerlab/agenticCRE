@@ -701,16 +701,27 @@ def test_gumbel_single_sample_gradient_is_high_variance():
     assert gum_spread > 0, "Gumbel gradient showed no sampling noise at all"
 
 
-def test_fastseqprop_puts_the_oracle_in_train_mode():
-    """The optimizer flips Decima to train() -- dropout on, BatchNorm using
-    batch statistics and updating its running buffers. The gradient is then
-    taken through a different function than the one used for scoring."""
+def test_fastseqprop_never_puts_the_oracle_in_train_mode():
+    """Every forward pass, gradient and hard-eval alike, must run in eval().
+
+    Before 2026-08-12 the optimizer called ``self.model.train()`` at :2141 and did
+    not restore ``eval()`` until :2413, so dropout was active and BatchNorm used
+    batch statistics while mutating its running buffers — which
+    ``requires_grad = False`` does not prevent. Two measured consequences:
+
+    - absolute activity inflated ~95% (T 0.082716 -> 0.161456 on a control), which
+      cancels in log_gap only when T and B move together and did NOT cancel on the
+      optimizer's own output (FSP-STE log_gap 0.535 -> 0.861 once re-measured);
+    - eval-mode log_gap drifted -0.020359 after 40 train-mode forwards,
+      cumulatively, against a 0.01 threshold — so the periodic hard evaluation
+      at :2238, which runs inside that window, selected a best score against a
+      moving target.
+    """
     tools, _ = make_tools()
     rng = np.random.RandomState(15)
     start = _rand_seq(rng, ELEMENT_LEN)
 
-    tools.model.eval()
-    assert not tools.model.training
+    tools.model.train()                      # start in the wrong mode on purpose
     seen = []
     real_forward = tools.model.forward
 
@@ -724,7 +735,57 @@ def test_fastseqprop_puts_the_oracle_in_train_mode():
         max_iterations=3, eval_every=1, objective_mode="log_gap",
         ratio_epsilon=RATIO_EPS, verbose=False,
     )
-    assert any(seen), "expected at least one forward pass in train mode"
+    assert seen, "no forward pass was observed"
+    assert not any(seen), (
+        f"{sum(seen)}/{len(seen)} forward passes ran in train mode"
+    )
+    # The caller arrived in train mode, so the contract is to hand it back that
+    # way. An earlier version of this test asserted the model ends in eval, which
+    # contradicted the restore behaviour rather than testing it.
+    assert tools.model.training, "the caller's mode was not restored"
+
+
+def test_fastseqprop_leaves_an_eval_mode_caller_in_eval_mode():
+    """The common case: caller in eval, optimizer runs, caller still in eval."""
+    tools, _ = make_tools()
+    rng = np.random.RandomState(28)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    tools.model.eval()
+    tools.optimize_sequence_gradient(
+        start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+        max_iterations=3, eval_every=1, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False,
+    )
+    assert not tools.model.training, "the oracle was left in train mode"
+
+
+def test_fastseqprop_restores_the_callers_mode_on_exception():
+    """Mode is state on a shared singleton, so it must be restored even on error.
+
+    ``get_tools_instance`` hands out one instance per process, so leaking a mode
+    change contaminates every later prediction in that process.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(27)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    tools.model.train()                      # caller's mode, deliberately unusual
+    boom = RuntimeError("forced failure inside the loop")
+
+    def explode(x):
+        raise boom
+
+    tools.model.forward = explode
+    with pytest.raises(RuntimeError):
+        tools.optimize_sequence_gradient(
+            start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+            max_iterations=3, eval_every=1, objective_mode="log_gap",
+            ratio_epsilon=RATIO_EPS, verbose=False,
+        )
+    assert tools.model.training, (
+        "the caller's train mode was not restored after an exception"
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
