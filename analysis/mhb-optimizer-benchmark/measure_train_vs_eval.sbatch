@@ -31,6 +31,14 @@ source scripts/activate_grelu.sh
 export AGENTICCRE_EXECUTION_MODE=direct
 export PYTHONPATH="$WT/src:${PYTHONPATH:-}"
 
+# Per-job cache, on node-local scratch. genomepy builds a diskcache (sqlite) at
+# import time, and ~/.cache is symlinked to Lustre, where sqlite does not tolerate
+# concurrent writers: two GPU jobs importing genomepy at once raced and job
+# 35403325 died on "sqlite3.OperationalError: locking protocol" before running any
+# science. Same isolation CLAUDE.md prescribes for genomepy caches in SLURM tasks.
+export XDG_CACHE_HOME="${TMPDIR:-/tmp}/agenticcre_cache_${SLURM_JOB_ID:-$$}"
+mkdir -p "$XDG_CACHE_HOME"
+
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 # Preconditions, on CPU, before the allocation does any work. configs/paths.yaml

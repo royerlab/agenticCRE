@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """Rerun AdaLead at a matched 60,000-oracle-call budget, with the paper's mechanisms.
 
-Why this run exists. The greedy rollout and the adaptive ``(1-kappa)*best`` parent
-threshold are AdaLead's two defining mechanisms and neither was implemented before
-2026-08-12. They are now, so the published 0.0414 was produced by a different
-algorithm than the one the name refers to and the arm must be remeasured.
+Why this run exists. The greedy rollout and the adaptive parent threshold are
+AdaLead's two defining mechanisms and neither was implemented before 2026-08-12.
+They are now, so the published 0.0414 was produced by a different algorithm than
+the one the name refers to and the arm must be remeasured.
+
+The threshold is implemented as ``best - kappa*|best|``, NOT as the paper's literal
+``(1-kappa)*best``. The two agree exactly for positive scores. They diverge when
+the best score is negative, which log_gap is early in a run: at best=-0.5, kappa=0.05
+the literal form gives -0.475, which sits ABOVE the maximum and empties the parent
+pool, while this form gives -0.525 and the pool survives. The deviation preserves
+the paper's semantics everywhere the paper is defined. Documented at
+zebrafish_decima_tools.py:1683 and :1838.
 
 Why 60,000 and not 240. The published number used 240 oracle calls against ISM's
 60,000, so it measures starvation rather than the method: the ladder in
