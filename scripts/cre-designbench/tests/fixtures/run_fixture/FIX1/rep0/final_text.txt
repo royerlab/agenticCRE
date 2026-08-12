@@ -1,0 +1,44 @@
+## PLAN
+FIXTURE plan.
+
+FIXTURE work.
+
+```json
+{
+  "feasibility_verdict": "feasible",
+  "reason_class_detail": "",
+  "target_population": {
+    "cell_types": [
+      "notochord"
+    ],
+    "timepoints": [
+      "16hpf"
+    ]
+  },
+  "off_target_excluded": [],
+  "objective_stated": "log_gap",
+  "prior": {
+    "mode": "de_novo",
+    "seed_sequence_id": null
+  },
+  "oracle": {
+    "name": "DanioDecima",
+    "atlas": "zebrahub",
+    "version": "fixture"
+  },
+  "designs": [
+    {
+      "label": "A",
+      "sequence": "ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT",
+      "length": 200,
+      "predicted_expression": []
+    }
+  ],
+  "confidence": {
+    "value": 0.5,
+    "basis": "fixture"
+  },
+  "rationale": "FIXTURE",
+  "limitations": []
+}
+```
