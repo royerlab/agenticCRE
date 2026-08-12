@@ -1,17 +1,19 @@
 # Optimizer implementation audit
 
-**Date:** 2026-08-11
+**Date:** 2026-08-11, with updates through 2026-08-12
 **Author:** ml-scientist agent
 **Scope:** AdaLead, Simulated Annealing, FastSeqProp (STE and Gumbel), Ledidi, against greedy ISM. Oracle wiring reviewed second.
-**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. No GPU run. No file under `src/` was modified.
+**Method:** source review against each source paper, plus CPU probes driving the real optimizer code against a mock oracle with a known analytic optimum. Sections 1 through 12 as first written used no GPU and modified nothing under `src/`. Sections 1b and 1c record what changed afterwards: the user authorised a fix branch and two GPU runs, both of which are now complete.
+
+**If you read one thing:** section 1 is the audit as found. **Section 1c is the outcome, and it inverts the headline** — the fixed Ledidi arm scores **0.9809** against ISM's 0.9894 at 3.7% of the wall clock.
 
 ---
 
-## 1. The short answer
+## 1. The short answer (as found, before the fix)
 
 The user asked whether AdaLead at 0.05 and Ledidi at −0.02 are bugs. The two answers differ.
 
-**Ledidi is broken.** Four independent defects, each sufficient on its own to null the result. The published −0.02 is the score of a sequence that a channel-permutation bug garbled at 155 of 200 positions. I verified this against the committed sequence itself, not only against the source.
+**Ledidi is broken.** Four independent defects, each sufficient on its own to null the result. The published −0.02 is the score of a sequence that a channel-permutation bug garbled at 155 of 200 positions. I verified this against the committed sequence itself, not only against the source. **Now fixed and rerun — see section 1c: it scores 0.9809, second of six.**
 
 **AdaLead is not broken.** It is a correct but simplified genetic algorithm that the benchmark starved. It received 240 oracle calls against ISM's 60,000, a 250-fold gap presented as a head-to-head. The budget ladder already in the repository shows AdaLead reaching 0.888 at 60,000 calls and beating ISM at every budget below 20,000.
 
@@ -41,6 +43,71 @@ Also: the published Ledidi arm is a **retry after a pro6000 sm_120 crash** (3427
 
 ---
 
+## 1c. Both GPU runs, 2026-08-12
+
+Cleared by the user, submitted, complete. Pre-registered criteria were written before each.
+
+### Ledidi, fixed: 0.9809. Second place, effectively tied with ISM, at 3.7% of the wall clock.
+
+Identical configuration to the retracted run; only the code differs.
+
+```
+                     RETRACTED        FIXED
+best_score             -0.0174       0.9809
+target_mean             0.0452       1.2500
+background_mean         0.0477       0.4062
+num_edits                  155           38
+elapsed_s               384.6        668.3
+```
+
+```
+            method  final_log_gap  target_mean  background_mean     wall_s
+               ISM       0.989370     1.289953         0.416800   18273.24
+    Ledidi (FIXED)       0.980911     1.250003         0.406210     668.30
+   FastSeqProp-STE       0.535186     0.702192         0.369732     329.92
+                SA       0.377084     0.270174         0.153887    2331.30
+FastSeqProp-Gumbel       0.059961     0.134690         0.121031     405.65
+           AdaLead       0.041406     0.039342         0.033691      70.58
+```
+
+**This inverts the published conclusion.** SI-3's story is no longer "greedy ISM wins". ISM and Ledidi reach the same specificity — 0.9894 against 0.9809, a gap under 1% — and Ledidi gets there in 668 s against ISM's 18,273 s, or 15x faster even against ISM's 10,049 s time-to-best. Ledidi also lands closest to ISM on absolute target activity (1.250 against 1.290), which is the axis panel (d) argues is what a lightsheet reporter measures.
+
+Criteria, scored honestly. **One of three failed as written, and the fault was my prediction, not the result.**
+
+1. Edit count drops from 155: **PASS.** 155 → 38. Identity to `permute(start)` collapsed from 179/200 to 49/200, so the permutation is gone.
+2. Internal and harness scores agree: **PASS, exactly.** Internal `0.9809 (T=1.2500, B=0.4062)`; harness `0.9809 (T=1.2500 B=0.4062)`. They were 0.0578/0.0589 against 0.0452/0.0477 before, which confirms both the eval-mode and the objective-mode fixes.
+3. Sequence ≥90% identical to start: **FAIL as written — 81.0%, 38 edits.** I predicted ~21 because that was the real-edit count in the *broken* run. A working optimizer with correct gradients explores differently. The mechanism the criterion tested, absence of mass permutation, is satisfied; the threshold was mis-specified.
+4. Failure signature (`output_loss` ~1e-05 with log_gap near zero): **did not fire.** `output_loss` reached 4.873e-05 *and* log_gap is 0.9809. Belief and measurement now agree, so no fifth defect remains.
+
+Unplanned confirmation: final `input_loss = 38.0`, exactly the 38 edits, against 15,219 → 47,875 in the broken run. The edit penalty now literally counts edits.
+
+### train() vs eval(): negligible on log_gap, and that is an accident
+
+```
+A. eval  (control)  log_gap 0.012502   spread 0.00e+00   deterministic
+B. train            log_gap 0.013909   spread 0.042050
+   d = 0.001407   (0.3% of FSP-STE 0.5352)      VERDICT: NEGLIGIBLE, no rerun
+```
+
+**Per the pre-registered criterion, FSP-STE 0.5352 and Gumbel 0.0600 stand on the log_gap axis.** No rerun. But log_gap survives by cancellation, not because the bug is harmless:
+
+```
+eval   T 0.082716   B 0.080446
+train  T 0.161456   B 0.157598      T +95.2%,  B +95.9%
+```
+
+Both terms nearly double and log_gap is a difference of logs, so the inflation cancels to 0.0014. **The absolute activities are wrong by ~95%.** The `target_mean` and `background_mean` columns for the two FastSeqProp rows in `final_scores.csv` were measured in train mode and are unreliable. I will not extrapolate 1.95x to them, since that was measured in a different activity regime, but re-measuring costs two forward passes.
+
+**BatchNorm drift exceeded the pre-registered bug threshold by 2x**: eval-mode log_gap shifted −0.020359 after 40 train-mode forwards, against a threshold of 0.01. It is cumulative — measurement B's 8 forwards alone moved it −0.010595. A real FastSeqProp run does **500**. So within a run the hard-eval oracle drifts continuously and the reported best is selected across a moving target. Fix-list item 9 stays open.
+
+Train-mode repeat spread on log_gap was 0.042, below the 0.05 that would have disqualified the best score, so "the best was a lucky dropout mask" is **not** established. It is 8% of 0.5352 and a run takes the max over ~50 evals, so some upward max-selection bias is expected.
+
+### One infrastructure finding worth repeating
+
+The first submission of both jobs died in 9–20 s on a shared cause: **`configs/paths.yaml` is gitignored (`.gitignore:170`), so a freshly created worktree has none** and `decima_src` / `decima_checkpoint` resolve to `None`. That made `from lightning import LightningModel` resolve to PyTorch Lightning instead of Decima's module. Both sbatch scripts now assert those keys on CPU before the allocation does any work, verified to pass with the config and fail without it. A pre-existing broadcasting warning (`target size [1,1] vs input size [1,1,1]` in Ledidi's MSE) appears in the June log too; it did not block the result but something adds a spurious dimension.
+
+---
+
 ## 2. Verdict table
 
 | Optimizer | Source paper | Deviations found | Verdict | Key evidence | Blast radius if fixed |
@@ -50,7 +117,7 @@ Also: the published Ledidi arm is a **retry after a pro6000 sm_120 crash** (3427
 | **SA** | Kirkpatrick et al., Science 220:671 (1983) | 1 material: best-of-batch argmax then Metropolis on the maximum, breaking the symmetric-proposal assumption | **SUSPECT (method fidelity)** | sweeping `temp_init` over 10⁻³–10² moves the result by 0.039 at 32 proposals and by 0.740 at 1 proposal | 0.377 stands as a number; the label "simulated annealing" does not |
 | **FastSeqProp-STE** | Linder & Seelig, BMC Bioinformatics 22:510 (2021) | 3: oracle in train mode, scaffold-unaware gradient path, temperature annealed (paper does not anneal) | **SUSPECT** | train-mode forward confirmed by probe; annealing shrinks the gradient below half by step 500 | 0.535 measured through a dropout-active oracle. Direction of change unknown. |
 | **FastSeqProp-Gumbel** | same | above, plus single-sample gradient (`batch_size` documented "unused, reserved") | **SUSPECT** | STE gradient is bit-identical across seeds; Gumbel's is not | 0.060 is a high-variance single-sample estimate |
-| **Ledidi** | Schreiber et al., bioRxiv 2020.05.21.109686 | 6, four of them fatal | **BUGGY** | published sequence is 89.5% identical to `permute(start)`, 22.5% to `start` | **−0.017 is not a Ledidi result.** Remove or rerun. |
+| **Ledidi** | Schreiber et al., bioRxiv 2020.05.21.109686 | 6, four fatal — all in this repo's wrapper, none in the method | **WAS BUGGY, NOW FIXED** | published sequence was 89.5% identical to `permute(start)`; fixed rerun scores **0.9809** | **−0.017 was never a Ledidi result.** Fixed arm is 2nd of six, tied with ISM at 3.7% of its wall clock. SI-3 must be regenerated. |
 
 ---
 
@@ -252,6 +319,54 @@ logit_normalization=False  |g_obj| 5.68e-03  |g_ent| 7.77e-03  ratio 1.37
 ```
 
 The term is dead code at the shipped setting, and a live trap if anyone disables normalisation. I record the correction here because I raised the concern before measuring it.
+
+---
+
+## 6b. Naming honesty: is each implementation entitled to its paper's name?
+
+A separate question from performance, and it matters because these names go into print. Every deviation below is pinned by a probe in `tests/unit/test_optimizer_mock_probes.py`, so the list is machine-checked: if someone implements a missing feature, the probe goes red and this section must be updated rather than silently going stale.
+
+### AdaLead — the label is NOT honest as shipped
+
+Sinai et al., "AdaLead: A simple and robust adaptive greedy search algorithm for sequence design", arXiv:2010.02141.
+
+| Paper | Implementation | Weight |
+|---|---|---|
+| Greedy rollout: mutate a child, score with the model, keep extending while it improves | one mutant per parent per generation, no inner loop | **defining** |
+| Parent set `{s : f(s) >= (1−κ)·max f}`, size adapts to the score distribution | fixed `top_k` count | **defining** |
+| Per-position mutation rate μ, realised count Binomial(L, μ) | exactly `mutations_per_offspring` distinct positions, each forced to a different base | minor |
+
+Both defining deviations are the *adaptive* machinery — the "Ada". What remains is a textbook elitist (μ+λ) genetic algorithm with single-point crossover. That is a legitimate optimizer, and it works: 100% of the analytic optimum at 5,810 mock-oracle calls. But calling it AdaLead in a manuscript attributes to Sinai et al. a method whose two characteristic mechanisms are absent, and then reports it underperforming at 0.4% of ISM's budget.
+
+**Recommendation:** either implement the rollout and the relative threshold, or rename it "elitist genetic algorithm (AdaLead-inspired)". Reporting a starved-budget number under the published name is the worse of the two errors.
+
+### SA — "simulated annealing" is NOT defensible for the shipped configuration
+
+Kirkpatrick, Gelatt & Vecchi, Science 220:671 (1983).
+
+One material deviation: the implementation draws `proposals_per_step` candidates, takes `np.argmax`, and applies the Metropolis test to that maximum. Metropolis-Hastings assumes a symmetric proposal; the maximum of 32 draws is an order statistic biased upward, so the walk is rarely offered a worse state and the acceptance test rarely runs.
+
+Measured: sweeping `temp_init` over 10⁻³–10² moves the outcome by **0.039** at the shipped 32 proposals and by **0.740** at one proposal. **A method whose temperature does not change its answer is not annealing.** It is batched greedy hill climbing with a nearly inert acceptance gate.
+
+The code is not buggy. At `proposals_per_step=1` the Metropolis test accepts uphill moves and its acceptance rate falls as the schedule cools, both verified. This is a configuration and naming problem, not a defect.
+
+**Recommendation:** report it as "batched greedy hill climbing (Metropolis-gated, best-of-32)", or rerun at `proposals_per_step=1` to make the name true. The second costs one GPU job and would also make the SA arm a genuine annealing baseline.
+
+### FastSeqProp — STE faithful; the Gumbel label needs a qualifier
+
+Linder & Seelig, "Fast activation maximization for molecular sequence design", BMC Bioinformatics 22:510 (2021).
+
+The straight-through variant is faithful: logit normalisation is present and is the paper's own remedy for saturation, and the estimator passes a non-zero gradient through the argmax. Three deviations, none of which change the name for STE:
+
+- Temperature annealed to 0.082 over 500 steps, where the paper relies on normalisation rather than annealing. Costs late-step gradient signal.
+- The entropy regulariser is inert under normalisation (gradient-norm ratio 2.7e-07), so it is dead code rather than a deviation in effect.
+- **Gumbel draws one sample per step.** `batch_size` is documented "currently unused, reserved", and a probe confirms raising it changes nothing. The paper averages several samples per update specifically to control the estimator's variance, so the missing averaging is the paper's own variance-reduction mechanism.
+
+**Recommendation:** call the Gumbel arm "FastSeqProp, single-sample Gumbel-softmax" wherever it appears, since its weakness is partly attributable to a configuration the paper does not use.
+
+### Ledidi — the label is honest, and now so is the number
+
+Schreiber, Lu & Noble, bioRxiv 2020.05.21.109686. The integration uses the published library's own `ledidi()` entry point and Gumbel-softmax reparameterisation. The four defects were in this repository's wrapper, not in the method, and the fixed arm scores 0.9809.
 
 ---
 

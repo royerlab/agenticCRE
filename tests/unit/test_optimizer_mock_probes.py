@@ -651,6 +651,175 @@ def test_fastseqprop_puts_the_oracle_in_train_mode():
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Naming fidelity: is each implementation entitled to its paper's name?
+#
+# The performance questions are settled elsewhere in this file. These probes ask
+# a different one, for the manuscript's sake: does the code do what the paper
+# whose name it carries specifies? Each deviation is pinned here so the report's
+# deviation list is machine-checked. If someone later adds a missing feature,
+# the corresponding probe goes RED and the report must be updated rather than
+# quietly drifting out of date.
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _params(fn):
+    import inspect
+    return set(inspect.signature(fn).parameters)
+
+
+def test_the_parameter_predicate_answers_both_ways():
+    """Guard the guard, so the source-level probes below cannot be vacuous."""
+    def sample(a, b=1, *, c=2):
+        pass
+    assert _params(sample) == {"a", "b", "c"}
+    assert "a" in _params(sample)
+    assert "zzz" not in _params(sample)
+
+
+def test_adalead_selects_parents_by_fixed_count_not_adaptive_threshold():
+    """Deviation 2 from Sinai et al., arXiv:2010.02141.
+
+    Algorithm 1 selects the parent set as ``{s : f(s) >= (1 - kappa) * max f}``,
+    whose SIZE varies with the score distribution. That relative threshold is
+    where the "Ada" in AdaLead comes from. This implementation takes a fixed
+    ``top_k`` count, so the parent pool never adapts.
+    """
+    tools, _ = make_tools()
+    params = _params(tools.optimize_sequence_adalead)
+    assert "top_k" in params, "expected the fixed-count parameter"
+    for adaptive in ("kappa", "threshold", "recomb_threshold", "quantile"):
+        assert adaptive not in params, (
+            f"{adaptive!r} appeared: the adaptive threshold may now exist, "
+            "so the report's deviation list needs updating"
+        )
+
+
+def test_adalead_mutates_a_fixed_count_not_a_per_position_rate():
+    """Deviation 3. The paper flips each position independently with rate mu.
+
+    Here exactly ``mutations_per_offspring`` distinct positions change, and each
+    is forced to a DIFFERENT base. The paper's mutate() can redraw the same base,
+    so its realised edit count is Binomial(L, mu) rather than a constant.
+    """
+    tools, _ = make_tools()
+    params = _params(tools.optimize_sequence_adalead)
+    assert "mutations_per_offspring" in params
+    for rate in ("mutation_rate", "mu", "per_position_rate"):
+        assert rate not in params, f"{rate!r} appeared; update the report"
+
+    # Behavioural, on the INITIAL population only. Those are the one generation
+    # whose parent is known to be the start sequence, so the realised edit count
+    # is directly observable: the paper's Binomial(L, mu) would spread, a fixed
+    # count cannot.
+    #
+    # An earlier version of this probe read every sequence the oracle saw across
+    # 4 generations and asserted a constant 3 edits from the start sequence. That
+    # was wrong and it failed, correctly: mutations ACCUMULATE, because each
+    # generation mutates the previous generation's survivors, so counts ran
+    # 3, 6, 7, 9, 10, 11, 12. "Exactly 3" holds against the PARENT, not against
+    # the original. Restricting to generation 0 is what makes the parent known.
+    n_pop = 6
+    a = "A" * ELEMENT_LEN
+    tools.model.seen.clear()
+    tools.optimize_sequence_adalead(
+        start_sequence=a, target_celltype="mhb", timepoint="16hpf",
+        n_population=n_pop, n_generations=1, mutations_per_offspring=3,
+        recombination_rate=0.0, top_k=2, objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPS, verbose=False, seed=3,
+    )
+    initial = tools.model.seen[:n_pop]          # [start] + n_pop-1 mutants of it
+    counts = sorted({ELEMENT_LEN - s.count("A") for s in initial})
+    assert counts == [0, 3], (
+        f"expected the start sequence plus mutants at exactly 3 edits, saw {counts}"
+    )
+
+
+def test_sa_applies_metropolis_to_the_batch_maximum():
+    """The deviation that decides whether "simulated annealing" is honest.
+
+    Textbook SA draws ONE proposal from a symmetric distribution and accepts with
+    ``min(1, exp(delta/T))``. This implementation draws
+    ``proposals_per_step`` and applies the test to the argmax. Pinned two ways:
+    the recorded ``batch_best_score`` must equal the best of the batch, and an
+    accepted step must adopt exactly that candidate.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(21)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    n_prop, n_iter = 8, 40
+    tools.model.seen.clear()
+    hist = _sa(tools, start, proposals=n_prop, iters=n_iter)["history"].iloc[:-1]
+
+    assert "batch_best_score" in hist.columns
+    assert set(hist["n_proposals"].unique()) == {n_prop}
+
+    # The load-bearing check: recompute each step's batch from the sequences the
+    # oracle actually saw and require the recorded batch_best_score to be their
+    # MAXIMUM. Asserting only that an accepted step adopts the candidate it
+    # scored would hold however the candidate was picked, so it would not
+    # distinguish argmax from a uniform draw.
+    seen = tools.model.seen[1:]                       # [0] is the initial score
+    assert len(seen) == n_prop * n_iter
+    for step in range(n_iter):
+        batch = seen[step * n_prop:(step + 1) * n_prop]
+        best = max(score_of(tools, s) for s in batch)
+        assert hist.iloc[step]["batch_best_score"] == pytest.approx(best, abs=1e-9), (
+            f"step {step}: recorded batch_best_score "
+            f"{hist.iloc[step]['batch_best_score']:.6f} is not the batch maximum "
+            f"{best:.6f} -- Metropolis is not being applied to the argmax"
+        )
+
+    accepted = hist[hist["accepted"]]
+    assert len(accepted) > 0
+    assert np.allclose(accepted["specificity"], accepted["batch_best_score"])
+
+
+def test_sa_spends_proposals_per_step_oracle_calls_each_step():
+    """SA's budget is max_iterations x proposals_per_step, measured."""
+    tools, _ = make_tools()
+    rng = np.random.RandomState(22)
+    start = _rand_seq(rng, ELEMENT_LEN)
+
+    tools.model.calls = 0
+    _sa(tools, start, proposals=8, iters=20)
+    # 1 initial single-sequence score, then 8 per step
+    assert tools.model.calls == 1 + 8 * 20, (
+        f"expected {1 + 8 * 20} oracle calls, measured {tools.model.calls}"
+    )
+
+
+def test_gumbel_draws_one_sample_per_step_regardless_of_batch_size():
+    """FastSeqProp averages several samples per step; this draws one.
+
+    Linder & Seelig reduce the variance of the straight-through estimator by
+    sampling k sequences per update and averaging. ``batch_size`` is documented
+    "currently unused, reserved", so the variance measured in
+    ``test_gumbel_single_sample_gradient_is_high_variance`` is never averaged
+    down. Pinned behaviourally: raising ``batch_size`` changes nothing.
+    """
+    tools, _ = make_tools()
+    rng = np.random.RandomState(23)
+    start = _rand_seq(rng, ELEMENT_LEN)
+    assert "batch_size" in _params(tools.optimize_sequence_gradient)
+
+    calls = {}
+    for bs in (1, 8):
+        tools.model.calls = 0
+        tools.optimize_sequence_gradient(
+            start_sequence=start, target_celltype="mhb", timepoint="16hpf",
+            max_iterations=4, eval_every=2, objective_mode="log_gap",
+            ratio_epsilon=RATIO_EPS, use_gumbel=True, batch_size=bs,
+            entropy_weight=0.0, verbose=False,
+        )
+        calls[bs] = tools.model.calls
+
+    assert calls[1] == calls[8], (
+        f"batch_size now changes the work done ({calls}); it may have been "
+        "wired up, so the report's deviation list needs updating"
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Task indexing: label-based indices are consumed positionally
 # ═══════════════════════════════════════════════════════════════════════════
 
