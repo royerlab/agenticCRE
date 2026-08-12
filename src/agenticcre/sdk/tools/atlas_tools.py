@@ -32,6 +32,31 @@ from agenticcre.data import paths
 DEFAULT_REGISTRY_PATH = str(paths.repo_path("data", "atlases", "atlas_registry.json"))
 
 
+# DanioCell (V3 schema) stage vocabulary — VERBATIM `stage.group` values.
+#
+# Read from the checkpoint, not authored: identical across three independent
+# DanioCell checkpoints (pretrained rep0/rep1 and a random init) at
+# 1047 heads / 14 stages / 153 labels. Asserted by
+# tests/unit/test_zebrahub_timepoints.py.
+#
+# These are hpf RANGES (3 hpf -> 120 hpf = 5 dpf), NOT "<N>hpf" strings, and the
+# LEADING WHITESPACE IS PART OF THE VALUE (right-aligned in the source atlas).
+# Since tasks are matched by exact string equality, "24hpf" and even "24-34"
+# both match zero heads where " 24-34" matches. Do not strip these.
+#
+# The previous literal here was ["10hpf", "14hpf", "18hpf", "24hpf"]: wrong
+# format, wrong count, and carrying the same phantom 18hpf that made the
+# Zebrahub vocabulary silently wrong. See ZEBRAHUB_DECIMA_TIMEPOINTS in
+# sdk/prompts.py for the sibling (V2) checkpoint — the two are NOT
+# interchangeable and their stage vocabularies share no strings.
+DANIOCELL_STAGE_GROUPS = [
+    "  3-4", "  5-6", "  7-9", " 10-12", " 14-21", " 24-34", " 36-46",
+    " 48-58", " 60-70", " 72-82", " 84-94", " 96-106", "108-118", "120",
+]
+DANIOCELL_TOTAL_HEADS = 1047
+DANIOCELL_N_LABELS = 153
+
+
 def _load_registry(registry_path: Optional[str] = None) -> Dict[str, Any]:
     """Load atlas registry from JSON file."""
     if registry_path is None:
@@ -55,7 +80,13 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "description": "Comprehensive zebrafish developmental atlas from CZ Biohub",
                 "url": "https://zebrahub.ds.czbiohub.org/",
                 "data_url": "https://zebrahub.ds.czbiohub.org/download",
-                "timepoints": ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf", "48hpf", "5dpf"],
+                # Zebrahub Decima head space — keep in sync with
+                # prompts.ZEBRAHUB_DECIMA_TIMEPOINTS (single source of truth,
+                # asserted by tests/unit/test_zebrahub_timepoints.py). The old
+                # literal had a phantom 18hpf, used "48hpf" where the vocabulary
+                # says "2dpf", and omitted 12hpf/19hpf/3dpf/10dpf entirely.
+                "timepoints": ["10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
+                               "24hpf", "2dpf", "3dpf", "5dpf", "10dpf"],
                 "modalities": ["RNA", "ATAC"],
                 "species": "Danio rerio",
                 "n_cells": 500000,
@@ -70,9 +101,16 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "description": "Zebrafish single-cell atlas from Sanger Institute",
                 "url": "https://www.sanger.ac.uk/tool/daniocell/",
                 "data_url": "https://www.ebi.ac.uk/arrayexpress/",
-                "timepoints": ["10hpf", "14hpf", "18hpf", "24hpf"],
+                # Verbatim stage.group values; see DANIOCELL_STAGE_GROUPS.
+                "timepoints": list(DANIOCELL_STAGE_GROUPS),
                 "modalities": ["RNA"],
                 "species": "Danio rerio",
+                # UNVERIFIED placeholders: n_cells, reference, description and
+                # url were never checked against a source, and at least two are
+                # wrong (DanioCell is Sur et al. 2023 from the Farrell lab, not
+                # Wagner et al. 2018 from Sanger). Left as-is rather than
+                # replaced with a second unchecked guess. Only `timepoints`
+                # above is verified against the checkpoint.
                 "n_cells": 100000,
                 "reference": "Wagner et al., Science 2018",
                 "local_paths": {}

@@ -100,7 +100,7 @@ these dimensions rather than following a rigid decision tree.
 - **Cross-species** → use Decima (zebrafish) plus mammalian/gReLU tools for human/mouse validation
 
 ### Organism → Tool Mapping
-- **Zebrafish** → `decima_*` tools (Danio rerio, 304 celltypes @ 10–24hpf timepoints)
+- **Zebrafish** → `decima_*` tools (Danio rerio, 304 prediction heads = (celltype, timepoint) pairs over 10 timepoints 10hpf–10dpf; sparse, ~20% occupancy)
 - **Human** → prefer `mammalian_*` tools, which wrap Census, known-CRE annotations,
   gReLU, and human Decima prediction:
     - `mammalian_list_celltypes(model="census")` for tissue/celltype discovery.
@@ -842,12 +842,43 @@ If tools are not available or fail:
 # ORGANISM-SPECIFIC CONTEXT
 # =============================================================================
 
+# --- Zebrahub Decima head space: SINGLE SOURCE OF TRUTH ---------------------
+# Read from the checkpoint's hyper_parameters['data_params']['tasks'] and
+# re-confirmed against the sibling data_out_*.h5ad obs (304/304 row-identical)
+# on 2026-08-11. tests/unit/test_zebrahub_timepoints.py asserts these against
+# the live checkpoint whenever it is reachable.
+#
+# This replaced ["10hpf","14hpf","16hpf","18hpf","24hpf"], which was wrong in
+# BOTH directions: 18hpf does not exist, and six real timepoints (12hpf, 19hpf,
+# 2dpf, 3dpf, 5dpf, 10dpf) were invisible to the agent. Because
+# decima_filter_tasks matches timepoints by EXACT STRING, an agent asking for
+# "48hpf" or "120hpf" got zero heads where "2dpf"/"5dpf" would have matched —
+# so ~10 of 36 CRE-DesignBench items refused against a nonexistent "oracle
+# stops at 24hpf" ceiling. Never hardcode a capability surface again without a
+# test that fails when it drifts.
+ZEBRAHUB_DECIMA_TIMEPOINTS = [
+    "10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
+    "24hpf", "2dpf", "3dpf", "5dpf", "10dpf",
+]
+
+# The panel is SPARSE, not a cross product: 154 anatomical labels x 10
+# timepoints would be 1540, but only 304 (label, timepoint) heads exist —
+# 19.7% occupancy. So "304 cell types" is a mislabel (a head is
+# celltype x timepoint) and "304 per timepoint" is wrong by ~12x at 16hpf.
+# Never assume a label exists at a given timepoint; query for it.
+ZEBRAHUB_DECIMA_HEADS_PER_TIMEPOINT = {
+    "10hpf": 12, "12hpf": 23, "14hpf": 25, "16hpf": 25, "19hpf": 27,
+    "24hpf": 32, "2dpf": 41, "3dpf": 36, "5dpf": 38, "10dpf": 45,
+}
+ZEBRAHUB_DECIMA_TOTAL_HEADS = 304
+ZEBRAHUB_DECIMA_N_LABELS = 154
+
 ORGANISM_CONTEXT = {
     "zebrafish": {
         "name": "Zebrafish (Danio rerio)",
         "genome": "GRCz11",
         "model": "Decima",
-        "timepoints": ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf"],
+        "timepoints": list(ZEBRAHUB_DECIMA_TIMEPOINTS),
         "default_timepoint": "16hpf",
         "cell_types_example": [
             "myotome", "neural crest", "neural tube", "notochord",
@@ -861,8 +892,17 @@ You are designing regulatory elements for zebrafish (Danio rerio).
 Key information:
 - Genome assembly: GRCz11
 - Prediction model: Decima (trained on zebrafish scRNA-seq data)
-- Available timepoints: 10hpf, 14hpf, 16hpf, 18hpf, 24hpf
-- 304 cell type predictions available per timepoint
+- Available timepoints (EXACTLY these ten strings — the tools match timepoints
+  by exact string equality, so "48hpf" or "120hpf" will return zero heads even
+  though 2dpf and 5dpf exist):
+  10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf, 2dpf, 3dpf, 5dpf, 10dpf
+- 304 prediction heads TOTAL, where one head is a (cell type, timepoint) pair —
+  not 304 per timepoint. The panel is sparse: 154 anatomical labels x 10
+  timepoints would be 1540, so only ~20% of combinations have a head.
+  Heads per timepoint: 10hpf 12, 12hpf 23, 14hpf 25, 16hpf 25, 19hpf 27,
+  24hpf 32, 2dpf 41, 3dpf 36, 5dpf 38, 10dpf 45.
+- NEVER assume a cell type exists at a given timepoint. Query for it. A label
+  present at one timepoint is frequently absent at the next.
 
 Common cell types at 16hpf:
 - myotome (muscle precursors)
