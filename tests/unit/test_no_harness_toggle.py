@@ -72,9 +72,21 @@ class TestProviderRouting:
 
 class TestRoleAgentModel:
     def test_default_keeps_opus(self):
+        """Every role agent runs the orchestrator's resolved default, and that
+        default is Opus-family.
+
+        This asserted the literal alias ``"opus"``. The default was later pinned
+        to a dated Opus build, and the assertion went stale (issue #255). Any
+        exact model string breaks again on the next bump, so assert the two
+        properties the test means: the propagation, and the model family.
+        """
         agent = AgenticCREAgent(use_harness=True)
         options = _build(agent)
-        assert all(ad.model == "opus" for ad in options.agents.values())
+        assert options.agents  # else the all() below passes vacuously
+        assert all(
+            ad.model == agent.role_agent_model for ad in options.agents.values()
+        )
+        assert "opus" in agent.role_agent_model.lower()
 
     def test_override_retargets_all_role_agents(self):
         agent = AgenticCREAgent(use_harness=True, role_agent_model="openai/gpt-5")
