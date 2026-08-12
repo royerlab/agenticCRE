@@ -1,0 +1,4 @@
+condition,target_celltype,objective,ledidi_variant,ledidi_score,ledidi_start_score,ledidi_edits,ledidi_wall_s,ism_score,ism_start_score,ism_wall_s,source
+myotome / simple,myotome,simple,full-context edit penalty (l=1e-5),0.01043701171875,0.0093808658421039,141,173.85138964653015,0.0427788496017456,0.009977713227272,10128.206622123718,ledidi_vs_ism_20260211_001546
+myotome / simple (element-only penalty),myotome,simple,element-only edit penalty (l=0.1),0.0100872032344341,,89,240.6317427158356,0.0427788496017456,,10128.206622123718,ledidi_fixed_20260212_100755
+MHB / log_gap,midbrain hindbrain boundary,log_gap (eps=0.1),"full-context edit penalty (l=1e-5), EBFP cargo",-0.01743053138178996,,155,384.56379556655884,0.9893695290027144,,18273.23535680771,E0 final_scores.csv
