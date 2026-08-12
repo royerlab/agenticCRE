@@ -102,6 +102,23 @@ Both terms nearly double and log_gap is a difference of logs, so the inflation c
 
 Train-mode repeat spread on log_gap was 0.042, below the 0.05 that would have disqualified the best score, so "the best was a lucky dropout mask" is **not** established. It is 8% of 0.5352 and a run takes the max over ~50 evals, so some upward max-selection bias is expected.
 
+### The NEGLIGIBLE verdict above was OVERTURNED by the re-measurement (job 35398631)
+
+I pre-registered that criterion on the seed42 **start** sequence and then generalised it to the optimizer outputs. **The generalisation does not hold**, because the cancellation is regime-dependent:
+
+```
+FastSeqProp-STE     T 0.702192 -> 0.703750 (0.998x, unchanged)   B 0.369732 -> 0.239706 (-35%)
+                    log_gap 0.535186 -> 0.861208   delta +0.326   = 16.3x my threshold
+FastSeqProp-Gumbel  T 0.134690 -> 0.069355 (1.942x)              B 0.121031 -> 0.066257
+                    log_gap 0.059961 -> 0.018465   delta -0.041   =  2.1x my threshold
+```
+
+For STE nothing cancelled — T barely moved while B fell 35%. Corrected standings put **FSP-STE third at 0.861**, close to ISM and Ledidi rather than mid-table, and Gumbel last at 0.018.
+
+**So FSP-STE 0.5352 and Gumbel 0.0600 do not stand, and my earlier statement that they did was wrong.** The error was measuring the control on a non-representative input: optimized sequences sit in a different activity regime and I had no basis for assuming the ratio transfers. That is a check that passed for the wrong reason, in my own protocol, and it is the same failure class this audit was written to catch.
+
+**Neither corrected value is published.** 0.861208 is the honest score of the committed sequence, but not of the method: that sequence was *selected* as the argmax over ~50 hard evaluations made in train mode, against a noisy and drifting objective. Quoting it as "FastSeqProp-STE" would attribute to the method a number produced by a defective procedure. The recommendation is to fix item 9 and rerun both arms with the oracle held in `eval()`.
+
 ### F1b. BatchNorm drift: a defect in FastSeqProp's procedure, not a caveat on its number
 
 Recorded separately from the NEGLIGIBLE verdict above, because it is a different kind of problem and the verdict would otherwise bury it.
@@ -370,19 +387,23 @@ The term is dead code at the shipped setting, and a live trap if anyone disables
 
 A separate question from performance, and it matters because these names go into print. Every deviation below is pinned by a probe in `tests/unit/test_optimizer_mock_probes.py`, so the list is machine-checked: if someone implements a missing feature, the probe goes red and this section must be updated rather than silently going stale.
 
-### AdaLead — the label is NOT honest as shipped
+### AdaLead — was not honest; both mechanisms now implemented (2026-08-12)
 
 Sinai et al., "AdaLead: A simple and robust adaptive greedy search algorithm for sequence design", arXiv:2010.02141.
 
-| Paper | Implementation | Weight |
-|---|---|---|
-| Greedy rollout: mutate a child, score with the model, keep extending while it improves | one mutant per parent per generation, no inner loop | **defining** |
-| Parent set `{s : f(s) >= (1−κ)·max f}`, size adapts to the score distribution | fixed `top_k` count | **defining** |
-| Per-position mutation rate μ, realised count Binomial(L, μ) | exactly `mutations_per_offspring` distinct positions, each forced to a different base | minor |
+| Paper | Before 2026-08-12 | Now | Weight |
+|---|---|---|---|
+| Greedy rollout: mutate a child, score with the model, keep extending while it improves | one mutant per parent per generation, no inner loop | **implemented** — lineages advance in lockstep so each depth is one batched pass; oracle calls per generation are data dependent | **defining** |
+| Parent set `{s : f(s) >= (1−κ)·max f}`, size adapts to the score distribution | fixed `top_k` count | **implemented** as `best − κ·|best|`, sign-safe for the negative log_gap values that occur early; κ default 0.05 | **defining** |
+| Per-position mutation rate μ, realised count Binomial(L, μ) | fixed count of `mutations_per_offspring` distinct positions | unchanged — **deviation remains** | minor |
 
-Both defining deviations are the *adaptive* machinery — the "Ada". What remains is a textbook elitist (μ+λ) genetic algorithm with single-point crossover. That is a legitimate optimizer, and it works: 100% of the analytic optimum at 5,810 mock-oracle calls. But calling it AdaLead in a manuscript attributes to Sinai et al. a method whose two characteristic mechanisms are absent, and then reports it underperforming at 0.4% of ISM's budget.
+Both defining deviations were the *adaptive* machinery, the "Ada". What was left was a textbook elitist (μ+λ) genetic algorithm with single-point crossover — a legitimate optimizer that reached 100% of the analytic optimum at 5,810 mock-oracle calls, but not the method the name refers to.
 
-**Recommendation:** either implement the rollout and the relative threshold, or rename it "elitist genetic algorithm (AdaLead-inspired)". Reporting a starved-budget number under the published name is the worse of the two errors.
+The user chose to **implement rather than rename**, so the name becomes accurate. `kappa=None, rollout=False` reproduces the earlier behaviour and a test pins it, which keeps the budget confound behind the published 0.0414 reproducible.
+
+**Consequence: the AdaLead number must be rerun.** You cannot implement a method's defining mechanisms and keep a number produced without them. The rerun is specified at `analysis/mhb-optimizer-benchmark/adalead_60k.{py,sbatch}` at a **matched 60,000-call budget**, not the 240 the 0.0414 came from — rerunning at 240 would reproduce a budget artifact under a now-accurate name. `max_oracle_calls` enforces the ceiling, which the rollout makes necessary because the spend can no longer be predicted arithmetically.
+
+**Prediction on record before that run:** ≥ 0.888, modestly, since the shipped GA reaches 0.888 at 60k on the real ladder. On the mock landscape the faithful version beats the legacy one by ~3 points of the optimum range at ≥2,000 calls (98.4% against 95.2%) and **loses** below ~600 (65.4% against 72.3%), because the rollout deepens promising lineages instead of exploring. That is **weak evidence** for the real landscape: the mock is additive, smooth and separable, while MHB is rugged, which is precisely where an exploit-over-explore bias could go either way. A result below 0.888 means the rollout hurts on a rugged landscape — a finding to report, not to retune away. Hyperparameters are frozen in the script for that reason.
 
 ### SA — "simulated annealing" is NOT defensible for the shipped configuration
 
