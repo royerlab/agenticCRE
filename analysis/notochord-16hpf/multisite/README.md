@@ -33,6 +33,13 @@ complete and valid.
 
 ## SI figures — cross-locus activity + off-target specificity
 
+**Combined 2-panel composite (for direct SI insertion): `../figures/composite_crosslocus_specificity.{png,pdf}`**
+— Panel A (activity) + Panel B (specificity) in one file; built + verified with the
+figure-style harness (`plot_composite_figure.py`). The two panels also exist standalone
+below.
+
+![Composite A|B](../figures/composite_crosslocus_specificity.png)
+
 All activity values are **Zebrahub Decima (V2)** (checkpoint
 `.../pretrained_decima-human_rep0_lr3e-05_seed42/version_0`; 304 heads, 24 background
 tasks at 16hpf). Source data `offtarget_profiles.csv` (job 35312751);
