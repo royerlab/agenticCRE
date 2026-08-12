@@ -79,13 +79,20 @@ implies a summary over a distribution that was never measured.
 THE ONE ARM WITH REPLICATES SETS THE RESOLUTION OF THE WHOLE PANEL, AND IT IS COARSER THAN THE ORDERING.
 ISM was run from 8 further start sequences (5 random, 3 endogenous) at the same 60,000 calls -- open
 circles and the shaded band in panel (a), the vertical bar in panel (c). Those 8 span 1.059 to 1.178,
-mean 1.140, a spread of 0.119. That spread is 3.0x the gap between the two top-ranked arms (SA-1prop
+mean 1.140, a spread of 0.119. That spread is 3.05x the gap between the two top-ranked arms (SA-1prop
 1.232 against AdaLead 1.193, gap 0.039). The matched-benchmark start scores 0.989, BELOW all 8, so
 ISM's third place is a property of the one start sequence the benchmark fixed, not of the method:
 against ISM's best start, AdaLead's iso-budget lead falls from 0.203 to 0.014. Every one of the 8 had
 converged=False at round 100, so 0.119 is a lower bound on ISM's start sensitivity. These 8 vary the
 START, not the RNG seed, and no other arm has an equivalent measurement -- which is why the figure
-reports an ordering and claims no ranking. Source:
+reports an ordering and claims no ranking.
+
+TWO DIFFERENT THINGS ARE BOTH CALLED "SEED 42" AND THEY SCORE DIFFERENTLY. In the source table above,
+the row labelled random_seed42 scores 1.174; the ISM arm plotted in every panel of this figure scores
+0.989. They are not the same run disagreeing with itself. The 1.174 run uses a random start sequence
+GENERATED WITH seed 42, one of the 8 in the band. The 0.989 arm uses the fixed 200 bp start string that
+all seven arms share, read from the benchmark's config_ism.json. Quoting 1.174 as "the benchmark ISM
+number" is wrong, and so is reading the two as a reproducibility failure. Source of the 8:
 seed-exploration-log-gap-midbrain_hindbrain_boundary/figures/seed_exploration_summary.csv.
 
 SA APPEARS TWICE, UNDER TWO NAMES, because the two configurations are different methods and the gap
@@ -156,7 +163,7 @@ def _panel_a_log_gap(ax, table: pd.DataFrame, ism_seeds: pd.DataFrame, colors: d
     # bound). The band is drawn across every arm because it sets the resolution of the whole
     # panel -- any two arms inside it are not separated by these data.
     ax.axvspan(lo, hi, color=colors["ISM"], alpha=0.10, lw=0, zorder=1)
-    ax.annotate("ISM at 8 other starts,\nsame 60k budget", (hi, len(table) - 1.45),
+    ax.annotate("ISM at 8 other START\nsequences, same 60k budget", (hi, len(table) - 1.45),
                 textcoords="offset points", xytext=(4, 0), ha="left", va="center",
                 fontsize=6, color=colors["ISM"])
 
@@ -279,8 +286,10 @@ def _panel_d_activity(ax, table: pd.DataFrame, colors: dict) -> None:
     ax.set_xlabel("activity (filled = target, open = background)")
     ax.set_ylabel("optimizer arm")
     ax.set_title("d. brightness reorders the arms", loc="left")
+    # Below the marker, not above: the panel title occupies the space above row 0.
     ax.annotate("AdaLead leads on T (2.081)", (2.081, 0), textcoords="offset points",
-                xytext=(-8, 14), ha="right", fontsize=6, color=colors["AdaLead 60k"],
+                xytext=(-6, -16), ha="right", va="top", fontsize=6,
+                color=colors["AdaLead 60k"],
                 arrowprops=dict(arrowstyle="-", lw=0.5, color=colors["AdaLead 60k"]))
 
 
@@ -333,8 +342,13 @@ def _panel_e_walltime(ax, table: pd.DataFrame, walltime: pd.DataFrame, colors: d
 _LIMITS = [
     ("no ranking claim.",
      "Six arms are n = 1: one seed, one target, one scaffold. The seventh, ISM, spans "
-     "1.06-1.18 across 8 starts at the same 60k budget -- wider than the gap between the "
-     "top two arms (0.039). Nothing here resolves rank."),
+     "1.06-1.18 across 8 other START sequences at the same 60k budget -- 3.05x the gap "
+     "between the top two arms (0.039), and all 8 sit above the 0.989 plotted here. "
+     "Nothing in this figure resolves rank."),
+    ("no reading 1.174 as this ISM.",
+     "One of those 8 is labelled random_seed42 and scores 1.174: a start GENERATED with "
+     "seed 42, not the fixed start string all seven arms share. The arm plotted here is "
+     "0.989. Same label, different meaning -- not a reproducibility failure."),
     ("no speed multiple.",
      "Budgets differ across arms and cannot be matched for the gradient methods. Panel (e) "
      "measures 2.07x on one method at one budget."),
@@ -362,12 +376,12 @@ def _panel_f_limits(fig, ax) -> None:
     ax.remove()
     fig.text(box.x0, box.y1, "f. what this figure does not license", fontsize=8, va="bottom")
 
-    y = box.y1 - 0.035
+    y = box.y1 - 0.032
     for head, body in _LIMITS:
         fig.text(box.x0, y, head, fontsize=6, weight="bold", va="top")
-        wrapped = textwrap.fill(body, width=64)
-        fig.text(box.x0, y - 0.030, wrapped, fontsize=6, va="top", linespacing=1.45)
-        y -= 0.030 + 0.024 * (wrapped.count("\n") + 1) + 0.022
+        wrapped = textwrap.fill(body, width=66)
+        fig.text(box.x0, y - 0.027, wrapped, fontsize=6, va="top", linespacing=1.40)
+        y -= 0.027 + 0.023 * (wrapped.count("\n") + 1) + 0.014
 
 
 def main() -> None:

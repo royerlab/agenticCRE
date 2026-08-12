@@ -141,16 +141,26 @@ body and the handoff brief both said "fourth"; the ordering in `si3_rederived.cs
 `tests/unit/test_si3_specificity.py::test_ism_ranks_third_at_the_matched_start` pins it.
 
 **Panel (a)'s resolution comes from ISM, and it is coarser than the ordering.** ISM's 8 start
-sequences span 1.059–1.178 at the same 60,000 calls — a spread of 0.119, which is 3.0x the gap
-between the top two arms (0.039). The matched-benchmark start (0.989) is below all 8. Nothing in
-this figure resolves rank.
+sequences span 1.059–1.178 at the same 60,000 calls — a spread of 0.119, which is **3.05x** the gap
+between the top two arms (0.039). The matched-benchmark start (0.989) is below all 8. Against ISM's
+best start, AdaLead's iso-budget lead falls from 0.203 to **+0.014**. Nothing in this figure
+resolves rank.
+
+**Two different things are both called "seed 42".** `ism_seed_distribution.csv`'s `random_seed42`
+row scores **1.174** — a random start sequence *generated with* seed 42, one of the 8 in the band.
+The ISM arm plotted in every panel scores **0.989** — the fixed 200 bp start string all seven arms
+share, from the benchmark's `config_ism.json`. They are not one run disagreeing with itself. Do not
+quote 1.174 as the benchmark ISM number. `test_the_two_seed42_numbers_are_distinguishable_in_the_data`
+fails if the two ever coincide.
 
 **Ledidi's step count is recorded three ways and only one is right.** `final_scores.csv` stores 38
 in an `n_steps` column, but 38 is the *edit count* (`num_edits` in the run summary; the final
 `input_loss` is also 38.0). `ledidi_history.csv` has 1,000 iterations. The derivation reads the
 history file and reports 1,000 gradient steps; it assigns Ledidi **no** oracle-call budget, because
-a gradient step is not a forward-pass equivalent. A "~541 steps" figure appears in PR #244's body
-and is not derivable from any Ledidi artifact.
+a gradient step is not a forward-pass equivalent. The "~541 steps" in PR #244's body is the
+**retracted** run's iteration count: `outputs/ledidi/ledidi_history.csv` has exactly 541 rows
+(early-stopped), against `outputs/ledidi_fixed/ledidi_history.csv`'s 1,000. It was lifted from a
+note about the old run and applied to the fixed arm's row.
 
 ---
 

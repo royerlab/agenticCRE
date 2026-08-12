@@ -128,6 +128,20 @@ def test_time_to_best_is_recorded_separately_from_total_wall(derived):
     assert ism["time_to_best_s"] < ism["wall_total_s"]
 
 
+def test_the_two_seed42_numbers_are_distinguishable_in_the_data(derived):
+    """The seed-exploration table's random_seed42 scores 1.174; the ISM arm this figure plots
+    scores 0.989. Same label, different meaning: a start GENERATED with seed 42 versus the
+    fixed start string every arm shares. This probe fails if the two ever coincide, which
+    would mean someone reconciled them and the caption's warning became wrong."""
+    seeds = pd.read_csv(_ANALYSIS / "sequences/ism_seed_distribution.csv")
+    labelled = seeds[seeds["seed"] == "seed=42"]
+    assert len(labelled) == 1
+    assert labelled.iloc[0]["final_log_gap"] == pytest.approx(1.174019079018341, abs=1e-12)
+    plotted = derived[derived["short"] == "ISM"].iloc[0]["log_gap"]
+    assert plotted == pytest.approx(0.9893695290027144, abs=1e-12)
+    assert labelled.iloc[0]["final_log_gap"] != plotted
+
+
 def test_ism_start_spread_exceeds_the_gap_between_the_top_two_arms(derived):
     """The resolution argument: the only arm with replicates is coarser than the ordering."""
     seeds = pd.read_csv(_ANALYSIS / "sequences/ism_seed_distribution.csv")
@@ -179,6 +193,11 @@ def test_caption_carries_the_caveats():
         "must NOT be presented beside any PR #218": "the cross-scaffold ban",
         # Protects: the resolution argument that keeps the ordering from reading as a ranking.
         "COARSER THAN THE ORDERING": "the ISM-spread resolution argument",
+        # Protects: the random_seed42 (1.174) vs benchmark seed42 (0.989) disambiguation.
+        # Without it a reader quotes 1.174 as the benchmark ISM number, or reads the two as
+        # one run contradicting itself.
+        'BOTH CALLED "SEED 42"': "the two-meanings-of-seed-42 warning",
+        "config_ism.json": "the fixed start string's actual source, naming what 0.989 is",
     }
     missing = {tok: why for tok, why in tokens.items() if tok not in caption}
     assert not missing, f"caption lost these protections: {missing}"
@@ -201,7 +220,7 @@ def test_caption_prints_no_bare_speed_multiple():
         "2.07x",  # one method, one nominal budget, two implementations -- panel (e)
         "1.11x",  # identical array work, GPU node families -- job 35174049
         "10x",    # the legacy-vs-real-reporter scaffold difference in absolute T
-        "3.0x",   # ISM's start spread against the top-two gap
+        "3.05x",  # ISM's start spread against the top-two gap (0.119009 / 0.039039)
         "55x",    # appears ONLY as a named retraction; the next assert enforces that
     }
     assert multiples <= allowed, f"unvetted speed multiple in caption: {multiples - allowed}"
