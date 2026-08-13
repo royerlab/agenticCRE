@@ -263,3 +263,44 @@ def test_derived_rows_name_their_source_file(derived):
     for _, row in derived.iterrows():
         assert row["source_file"].endswith((".json", ".csv"))
         assert not math.isnan(row["log_gap"])
+
+
+def test_committed_caption_matches_the_generator() -> None:
+    """The committed caption must equal ``--print-caption`` byte for byte.
+
+    READ THIS BEFORE DELETING. ``.gitignore`` originally excluded
+    ``figures/*_caption.txt`` for a stated reason: the generator is the caption's
+    single source, so a committed copy could drift from the figure it describes.
+    That reason is sound. This test is what makes committing the caption safe --
+    it converts the drift risk into a failing test, so the caption can be quoted
+    from the repo without opening a shell.
+
+    A failure means the generator's caption text changed and the committed copy
+    was not refreshed. Fix it by re-running::
+
+        python analysis/mhb-optimizer-benchmark/make_si3_specificity.py
+
+    and committing the result. Do NOT relax this to a substring or token check --
+    a token assertion over prose cannot tell "the claim changed" from "the claim
+    was removed", which is the trap that let ``"524 kb"`` keep passing against a
+    sentence retracting it.
+    """
+    import subprocess
+    import sys
+
+    script = _ANALYSIS / "make_si3_specificity.py"
+    committed = _ANALYSIS / "figures" / "si3_specificity_caption.txt"
+    assert committed.is_file(), f"committed caption missing: {committed}"
+
+    generated = subprocess.run(
+        [sys.executable, str(script), "--print-caption"],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=str(_ANALYSIS.parents[1]),
+    ).stdout
+
+    assert generated == committed.read_text(), (
+        "the committed caption no longer matches the generator; re-run "
+        "make_si3_specificity.py and commit the refreshed caption"
+    )

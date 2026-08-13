@@ -336,3 +336,8 @@ analysis/seed-exploration/figures/si1-pareto-sweep/*.svg
 analysis/eval-plan-quality/figures/si7-plan-quality/*.pdf
 analysis/eval-plan-quality/figures/si7-plan-quality/*.png
 analysis/eval-plan-quality/figures/si7-plan-quality/*.svg
+
+# The caption is committed (see the drift test in tests/unit/test_si3_specificity.py,
+# which fails if it stops matching `make_si3_specificity.py --print-caption`). Later rules
+# win, so this negation must stay below the exclusion above.
+!analysis/mhb-optimizer-benchmark/figures/*_caption.txt
