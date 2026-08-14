@@ -10,6 +10,12 @@ The axis layout is discovered rather than assumed: CYX, CZYX, TCYX and TCZYX
 all pass through unchanged, and the `axes` column records what each file
 actually declares.
 
+Geometry is resolved per FOV from the OME-XML, then from the Micro-Manager
+sidecar, then from a sibling FOV in the same folder. The fallbacks matter: in a
+multi-file OME series only the first file carries a complete Pixels element, so
+the second stage position arrives with no pixel size or z step of its own. Every
+`warnings` entry names the source that was used.
+
 Two gates run after the manifest is built. A gate that fires prints a loud
 warning and writes a marker into the `warnings` column, but does not stop the
 script -- the operator needs the whole manifest to decide what to do.
@@ -17,6 +23,10 @@ script -- the operator needs the whole manifest to decide what to do.
     Gate 1  Exposure or binning differs across arms, which voids any
             cross-embryo intensity comparison.
     Gate 2  Channel roles could not be resolved from the channel names.
+
+A separate calibration notice fires when the z step is more than 20x the lateral
+pixel size, which means the lateral calibration is probably stale. It is a
+notice, not a gate: it reports a value to verify, not a reason to stop.
 
 The exit status is non-zero only on a real error: no files found, or a TIFF
 that cannot be read. An unreadable TIFF still leaves the rest of the manifest
@@ -65,6 +75,7 @@ def _load_io_helpers() -> Any:
 
 
 _io = _load_io_helpers()
+check_calibration_plausibility = _io.check_calibration_plausibility
 classify_channels = _io.classify_channels
 discover_fovs = _io.discover_fovs
 parse_mm_metadata = _io.parse_mm_metadata
@@ -166,10 +177,7 @@ def build_row(fov: dict[str, Any]) -> dict[str, Any]:
                 f"metadata declares {label}={declared[label]} but the header has {axis}={actual}"
             )
 
-    pixel_size = header["pixel_size_um"]
-    if pixel_size is None and metadata["pixel_size_um"] is not None:
-        pixel_size = metadata["pixel_size_um"]
-        warnings.append("pixel size came from the metadata sidecar, not the OME-XML")
+    geometry = resolve_geometry(header, metadata, axes, warnings)
 
     row = {
         "date": fov["date"] or "",
@@ -184,9 +192,11 @@ def build_row(fov: dict[str, Any]) -> dict[str, Any]:
         "channel_names": "|".join(channel_names),
         "bf_channel_index": "" if roles["bf_index"] is None else roles["bf_index"],
         "gfp_channel_index": "" if roles["gfp_index"] is None else roles["gfp_index"],
-        "pixel_size_um": _format_number(pixel_size),
-        "z_step_um": _format_number(header["z_step_um"]),
-        "time_interval_s": _format_number(header["time_interval_s"]),
+        # The three geometry columns are filled by finalize_geometry(), after
+        # the cross-FOV backfill has had a chance to run.
+        "pixel_size_um": "",
+        "z_step_um": "",
+        "time_interval_s": "",
         "exposure_ms_per_channel": _format_exposure(metadata["exposure_ms_per_channel"]),
         "binning": metadata["binning"] or "",
         "objective": metadata["objective"] or "",
@@ -194,7 +204,131 @@ def build_row(fov: dict[str, Any]) -> dict[str, Any]:
     }
     row["_roles_confident"] = roles["confident"]
     row["_ambiguity"] = roles["ambiguity"]
+    row["_geometry"] = geometry
     return row
+
+
+def resolve_geometry(
+    header: dict[str, Any], metadata: dict[str, Any], axes: str, warnings: list[str]
+) -> dict[str, float | None]:
+    """Resolve pixel size, z step and time interval for one FOV.
+
+    The OME-XML wins. The Micro-Manager sidecar is the first fallback, which is
+    what the second and later positions of a multi-file OME series need: only the
+    first file of such a series carries a complete Pixels element, so a later
+    position arrives with no geometry at all.
+
+    A z step or a time interval is only meaningful when the file has that axis.
+    Micro-Manager writes `Interval_ms` -- and copies it into the OME-XML as
+    `TimeIncrement` -- even for a single-timepoint z-stack, so a value that
+    contradicts the axis layout is dropped rather than reported. Keeping it would
+    invent a timelapse that was never acquired, and would report it on only the
+    FOVs whose OME-XML happens to be complete.
+    """
+    geometry: dict[str, float | None] = {
+        "pixel_size_um": header["pixel_size_um"],
+        "z_step_um": header["z_step_um"],
+        "time_interval_s": header["time_interval_s"],
+    }
+    # Each field, and the axis that has to exist for it to mean anything.
+    required_axis = {"pixel_size_um": None, "z_step_um": "Z", "time_interval_s": "T"}
+
+    for field, axis in required_axis.items():
+        if axis is None or axis in axes or geometry[field] is None:
+            continue
+        warnings.append(
+            f"{field}={geometry[field]:g} reported but the file has no {axis} axis; left empty"
+        )
+        geometry[field] = None
+
+    found = metadata.get("found_keys", {})
+    for field, axis in required_axis.items():
+        if geometry[field] is not None or (axis is not None and axis not in axes):
+            continue
+        fallback = metadata.get(field)
+        if fallback is None:
+            continue
+        geometry[field] = fallback
+        warnings.append(
+            f"{field} backfilled from the Micro-Manager metadata "
+            f"({found.get(field, 'sidecar')}), not the OME-XML"
+        )
+    return geometry
+
+
+def backfill_geometry_across_fovs(rows: list[dict[str, Any]]) -> None:
+    """Borrow still-missing geometry from another FOV in the same folder.
+
+    One folder is one acquisition, so sibling stage positions share the pixel
+    size and the z step. This runs after the sidecar fallback and only fills
+    what is still empty.
+    """
+    by_folder: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_folder.setdefault(str(Path(row["path"]).parent), []).append(row)
+
+    for group in by_folder.values():
+        for field in ("pixel_size_um", "z_step_um", "time_interval_s"):
+            donors = [row for row in group if row["_geometry"][field] is not None]
+            if not donors:
+                continue
+            values = {row["_geometry"][field] for row in donors}
+            for row in group:
+                if row["_geometry"][field] is not None:
+                    continue
+                if field == "z_step_um" and "Z" not in row["axes"]:
+                    continue
+                if field == "time_interval_s" and "T" not in row["axes"]:
+                    continue
+                if len(values) > 1:
+                    row["warnings"].append(
+                        f"{field} missing and sibling FOVs disagree ({sorted(values)}); left empty"
+                    )
+                    continue
+                row["_geometry"][field] = donors[0]["_geometry"][field]
+                row["warnings"].append(
+                    f"{field} backfilled from sibling FOV {donors[0]['position']} in the same folder"
+                )
+
+
+def finalize_geometry(rows: list[dict[str, Any]]) -> list[str]:
+    """Check calibration plausibility, then write the geometry columns.
+
+    Returns the lines of a calibration notice, if any FOV looks wrong.
+    """
+    flagged: list[dict[str, Any]] = []
+    for row in rows:
+        geometry = row["_geometry"]
+        message = check_calibration_plausibility(geometry["pixel_size_um"], geometry["z_step_um"])
+        if message:
+            row["warnings"].append(message)
+            flagged.append(row)
+        row["pixel_size_um"] = _format_number(geometry["pixel_size_um"])
+        row["z_step_um"] = _format_number(geometry["z_step_um"])
+        row["time_interval_s"] = _format_number(geometry["time_interval_s"])
+
+    if not flagged:
+        return []
+    lines = [
+        "",
+        "-" * 78,
+        f"CALIBRATION NOTICE: {len(flagged)} of {len(rows)} FOV(s) report an implausible pixel size",
+        "-" * 78,
+    ]
+    for row in flagged:
+        label = f"{row['arm']}/{row['embryo']}/{row['position']}"
+        lines.append(
+            f"  {label:<34} pixel_size_um={row['pixel_size_um']} z_step_um={row['z_step_um']}"
+        )
+    lines += [
+        "",
+        "  A z step this much larger than the lateral pixel size pairs a low-magnification",
+        "  overview stack with a high-magnification lateral calibration. Micro-Manager",
+        "  copies whatever the pixel-size preset last held, so treat pixel_size_um as",
+        "  unverified. Resolve it against the image before drawing any scale bar.",
+        "-" * 78,
+    ]
+    return lines
 
 
 def check_exposure_binning_gate(rows: list[dict[str, Any]]) -> list[str]:
@@ -302,11 +436,13 @@ def print_summary(rows: list[dict[str, Any]], out_path: Path) -> None:
         ("axes", 6),
         ("shape", 18),
         ("dtype", 8),
-        ("channel_names", 26),
+        ("channel_names", 22),
         ("bf", 3),
         ("gfp", 3),
-        ("exposure_ms_per_channel", 26),
-        ("binning", 8),
+        ("exposure_ms_per_channel", 24),
+        ("binning", 7),
+        ("pixel_size_um", 13),
+        ("z_step_um", 9),
     ]
     print("  ".join(name.ljust(width) for name, width in columns))
     print("  ".join("-" * width for _, width in columns))
@@ -413,11 +549,13 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("no readable OME-TIFF among %d discovered file(s)", len(fovs))
         return 1
 
+    backfill_geometry_across_fovs(rows)
+    notice_lines = finalize_geometry(rows)
     gate_lines = check_exposure_binning_gate(rows) + check_channel_role_gate(rows)
 
     write_manifest(rows, out_path)
     print_summary(rows, out_path)
-    for line in gate_lines:
+    for line in notice_lines + gate_lines:
         print(line)
 
     if failures:

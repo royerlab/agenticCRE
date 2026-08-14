@@ -58,6 +58,16 @@ _FOLDER_RE = re.compile(
 # Micro-Manager stage position, e.g. the Pos0 in ..._MMStack_Pos0.ome.tif
 _POSITION_RE = re.compile(r"(?P<position>Pos\d+)", re.IGNORECASE)
 
+# Micro-Manager names each per-plane metadata block
+# `FrameKey-<frame>-<channel>-<slice>`. The middle integer is the channel index,
+# and on real acquisitions it is the only channel identity present: the block
+# body carries neither `Channel` nor `ChannelIndex`.
+_FRAMEKEY_RE = re.compile(r"^FrameKey-(?P<frame>\d+)-(?P<channel>\d+)-(?P<slice>\d+)", re.IGNORECASE)
+
+# A z-step this many times the lateral pixel size means the lateral calibration
+# is almost certainly stale. See `check_calibration_plausibility`.
+_MAX_PLAUSIBLE_Z_TO_XY_RATIO = 20.0
+
 # OME PhysicalSize*Unit -> multiplier into micrometres.
 _UNIT_TO_UM = {
     "nm": 1e-3,
@@ -549,17 +559,123 @@ def _normalise_binning(value: Any) -> str | None:
     return text or None
 
 
-def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 16) -> dict[str, Any]:
+def _channel_label_for_block(
+    block_key: str, block: dict[str, Any], names: list[str]
+) -> tuple[str | None, str]:
+    """Name the channel a per-plane block belongs to.
+
+    Returns `(label, source)`. The block key is the primary source: real
+    acquisitions key each block `FrameKey-<frame>-<channel>-<slice>` and carry no
+    channel identity in the body at all, so the middle integer mapped through
+    `ChNames` is the only correct answer. The body lookups stay as a fallback for
+    files that do write `Channel` or `ChannelIndex`.
+    """
+    match = _FRAMEKEY_RE.match(block_key)
+    if match is not None:
+        index = int(match.group("channel"))
+        if index < len(names) and names[index]:
+            return names[index], f"block key {block_key.split('-')[0]}-*-{index}-* via ChNames"
+        return f"ch{index}", f"block key channel index {index} (no ChNames entry)"
+
+    label_key, label = _first_present(block, ("Channel", "ChannelName", "Channel-Label"))
+    if label not in (None, "", [], {}):
+        return str(label), f"block body {label_key}"
+
+    index_key, index = _first_present(block, ("ChannelIndex", "ChannelIdx"))
+    if isinstance(index, (int, float)):
+        position = int(index)
+        if position < len(names) and names[position]:
+            return names[position], f"block body {index_key} via ChNames"
+        return f"ch{position}", f"block body {index_key}"
+
+    return None, "no channel identity in the block key or body"
+
+
+def check_calibration_plausibility(
+    pixel_size_um: float | None,
+    z_step_um: float | None,
+    max_ratio: float = _MAX_PLAUSIBLE_Z_TO_XY_RATIO,
+) -> str | None:
+    """Flag a lateral pixel size that cannot go with the z step. Returns a warning.
+
+    Micro-Manager copies whatever calibration the pixel-size preset last held,
+    so `PhysicalSizeX` is often stale while the z step is correct. A z step more
+    than `max_ratio` times the lateral pixel size is the signature: it pairs a
+    low-magnification overview stack with a high-magnification lateral figure.
+
+    This reports the suspicion and does not correct anything. The scale bar of
+    any downstream figure depends on `pixel_size_um`, so resolve it against the
+    image before using either number.
+    """
+    if not pixel_size_um or not z_step_um or pixel_size_um <= 0 or z_step_um <= 0:
+        return None
+    ratio = z_step_um / pixel_size_um
+    if ratio <= max_ratio:
+        return None
+    return (
+        f"implausible calibration: z_step_um={z_step_um:g} is {ratio:.0f}x the "
+        f"lateral pixel_size_um={pixel_size_um:g} (over {max_ratio:g}x). "
+        "The lateral calibration is probably stale Micro-Manager metadata. "
+        "Resolve pixel_size_um against the image before drawing a scale bar."
+    )
+
+
+def _channel_names_from_summary(summary: dict[str, Any]) -> tuple[list[str], str | None]:
+    """Read the channel-name list out of a Summary block."""
+    key, value = _first_present(summary, ("ChNames", "ChannelNames", "ChName", "Channels"))
+    names: list[str] = []
+    if isinstance(value, list):
+        for item in value:
+            if isinstance(item, dict):  # a list of channel objects
+                names.append(str(item.get("Name") or item.get("Label") or item.get("Config") or ""))
+            else:
+                names.append(str(item))
+    elif isinstance(value, str):
+        names = [value]
+    return names, (key if names else None)
+
+
+def _summary_exposures(summary: dict[str, Any], names: list[str]) -> tuple[dict[str, float], str | None]:
+    """Read exposures from the Summary, if it carries any."""
+    exposures: dict[str, float] = {}
+    key, value = _first_present(
+        summary, ("ChExposures", "ChannelExposures", "Exposures", "Exposure-ms_per_channel")
+    )
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            number = _to_float(item)
+            if number is not None:
+                exposures[names[index] if index < len(names) else f"ch{index}"] = number
+        if exposures:
+            return exposures, key
+
+    # A single Summary-level exposure applies to every channel.
+    key, value = _first_present(summary, ("Exposure-ms", "Exposure", "ExposureMs", "Core-Exposure"))
+    number = _to_float(value.get("PropVal") if isinstance(value, dict) else value)
+    if number is not None:
+        for index in range(max(len(names), 1)):
+            exposures[names[index] if index < len(names) else f"ch{index}"] = number
+        return exposures, f"{key} (Summary-level, applied to every channel)"
+    return {}, None
+
+
+def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 64) -> dict[str, Any]:
     """Read a Micro-Manager `_metadata.txt` without loading it whole.
 
     Returns `exposure_ms_per_channel`, `binning`, `objective`, `channel_names`,
-    `declared_counts`, `pixel_size_um`, `found_keys`, `bytes_read` and
-    `warnings`.
+    `declared_counts`, `pixel_size_um`, `z_step_um`, `time_interval_s`,
+    `found_keys`, `bytes_read` and `warnings`.
 
-    Exposure often lives in the per-plane blocks rather than the Summary, so
-    when the Summary has no exposure this reads up to `max_frame_blocks`
-    following blocks to harvest one exposure per channel. Every lookup tries
-    several spellings; a miss is recorded in `warnings`, never raised.
+    Exposure usually lives in the per-plane blocks rather than the Summary, so
+    when the Summary has no exposure this reads following blocks to harvest one
+    exposure per channel, up to `max_frame_blocks`. The channel each block
+    belongs to comes from the block key (`FrameKey-<frame>-<channel>-<slice>`),
+    because real acquisitions put no channel identity in the block body at all.
+    Reading stops as soon as every channel in `ChNames` has an exposure; a block
+    body can run tens of kilobytes, so the early stop matters.
+
+    Every lookup tries several spellings and records the one that matched under
+    `found_keys`. A miss is recorded in `warnings`, never raised.
     """
     meta_path = Path(path)
     warnings: list[str] = []
@@ -571,6 +687,8 @@ def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 16) -> dict[str,
         "channel_names": [],
         "declared_counts": {},
         "pixel_size_um": None,
+        "z_step_um": None,
+        "time_interval_s": None,
         "found_keys": found,
         "bytes_read": 0,
         "warnings": warnings,
@@ -580,7 +698,14 @@ def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 16) -> dict[str,
         return result
 
     summary: dict[str, Any] = {}
-    frame_blocks: list[dict[str, Any]] = []
+    names: list[str] = []
+    names_key: str | None = None
+    frame_blocks: list[tuple[str, dict[str, Any]]] = []
+    summary_exposures: dict[str, float] = {}
+    summary_exposure_key: str | None = None
+    block_exposures: dict[str, float] = {}
+    block_exposure_source: str | None = None
+
     with _JsonMemberReader(meta_path) as reader:
         for key, raw in reader.members(max_members=1 + max_frame_blocks):
             try:
@@ -590,26 +715,39 @@ def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 16) -> dict[str,
                 continue
             if key == "Summary" and isinstance(value, dict):
                 summary = value
-            elif isinstance(value, dict):
-                frame_blocks.append(value)
+                names, names_key = _channel_names_from_summary(summary)
+                summary_exposures, summary_exposure_key = _summary_exposures(summary, names)
+                continue
+            if not isinstance(value, dict):
+                continue
+            frame_blocks.append((key, value))
+            if summary_exposures:
+                # The Summary answered exposure; one block still serves the
+                # binning and pixel-size fallbacks below.
+                break
+
+            label, label_source = _channel_label_for_block(key, value, names)
+            exposure_key, exposure_value = _first_present(
+                value, ("Exposure-ms", "Exposure", "ExposureMs", "Camera-Exposure")
+            )
+            number = _to_float(
+                exposure_value.get("PropVal") if isinstance(exposure_value, dict) else exposure_value
+            )
+            if label is not None and number is not None and label not in block_exposures:
+                block_exposures[label] = number
+                block_exposure_source = f"frame-block:{exposure_key} + {label_source}"
+            # Stop as soon as every declared channel has an exposure. A block
+            # runs tens of kilobytes, so reading further is pure waste.
+            if names and all(name in block_exposures for name in names):
+                break
         result["bytes_read"] = reader.bytes_read
 
     if not summary:
         warnings.append("no Summary block found in the metadata file")
 
     # -- channel names ----------------------------------------------------
-    key, value = _first_present(summary, ("ChNames", "ChannelNames", "ChName", "Channels"))
-    names: list[str] = []
-    if isinstance(value, list):
-        for item in value:
-            if isinstance(item, dict):  # a list of channel objects
-                names.append(str(item.get("Name") or item.get("Label") or item.get("Config") or ""))
-            else:
-                names.append(str(item))
-        found["channel_names"] = key or ""
-    elif isinstance(value, str):
-        names = [value]
-        found["channel_names"] = key or ""
+    if names_key:
+        found["channel_names"] = names_key
     if not names:
         warnings.append("no channel names in the Summary (tried ChNames, ChannelNames, ChName, Channels)")
     result["channel_names"] = names
@@ -643,7 +781,7 @@ def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 16) -> dict[str,
         key, value = _search_key(summary, r"binning")
     binning = _normalise_binning(value)
     if binning is None:
-        for block in frame_blocks:
+        for _, block in frame_blocks:
             key, value = _first_present(block, ("Binning", "Core-Binning", "Camera-Binning"))
             if value is None:
                 key, value = _search_key(block, r"binning")
@@ -680,53 +818,64 @@ def parse_mm_metadata(path: str | Path, max_frame_blocks: int = 16) -> dict[str,
     result["objective"] = objective
 
     # -- pixel size -------------------------------------------------------
-    key, value = _first_present(summary, ("PixelSize_um", "PixelSizeUm", "PixelSize", "PixelAspect"))
+    # Real acquisitions keep the lateral calibration in the per-plane blocks
+    # (`PixelSizeUm`), not the Summary, so the blocks are a first-class source
+    # here rather than a last resort.
+    key, value = _first_present(summary, ("PixelSize_um", "PixelSizeUm", "PixelSize"))
     pixel_size = _to_float(value.get("PropVal") if isinstance(value, dict) else value)
     if pixel_size is not None:
         found["pixel_size_um"] = key or ""
+    else:
+        for block_key, block in frame_blocks:
+            key, value = _first_present(block, ("PixelSizeUm", "PixelSize_um", "PixelSize"))
+            pixel_size = _to_float(value.get("PropVal") if isinstance(value, dict) else value)
+            if pixel_size is None:
+                # `PixelSizeAffine` is "sx;0;0;0;sy;0"; the first field is sx.
+                key, affine = _first_present(block, ("PixelSizeAffine",))
+                if isinstance(affine, str) and ";" in affine:
+                    pixel_size = _to_float(affine.split(";")[0])
+            if pixel_size is not None:
+                found["pixel_size_um"] = f"frame-block:{key}"
+                break
     result["pixel_size_um"] = pixel_size
 
+    # -- z step and time interval ------------------------------------------
+    key, value = _first_present(
+        summary, ("z-step_um", "z_step_um", "zStep_um", "zStepUm", "z-step-um", "SliceThickness")
+    )
+    if value in (None, "", [], {}):
+        key, value = _search_key(summary, r"z.?step")
+    z_step = _to_float(value.get("PropVal") if isinstance(value, dict) else value)
+    if z_step is not None:
+        found["z_step_um"] = key or ""
+    result["z_step_um"] = z_step
+
+    key, value = _first_present(summary, ("Interval_ms", "IntervalMs", "Interval-ms"))
+    interval_ms = _to_float(value.get("PropVal") if isinstance(value, dict) else value)
+    if interval_ms is not None:
+        found["time_interval_s"] = key or ""
+        result["time_interval_s"] = interval_ms / 1000.0
+    else:
+        result["time_interval_s"] = None
+
     # -- exposure per channel ---------------------------------------------
-    exposures: dict[str, float] = {}
-    key, value = _first_present(summary, ("ChExposures", "ChannelExposures", "Exposures", "Exposure-ms_per_channel"))
-    if isinstance(value, list):
-        for index, item in enumerate(value):
-            number = _to_float(item)
-            if number is not None:
-                label = names[index] if index < len(names) else f"ch{index}"
-                exposures[label] = number
-        found["exposure"] = key or ""
-    if not exposures:
-        # A single Summary-level exposure applies to every channel.
-        key, value = _first_present(summary, ("Exposure-ms", "Exposure", "ExposureMs", "Core-Exposure"))
-        number = _to_float(value.get("PropVal") if isinstance(value, dict) else value)
-        if number is not None:
-            for index in range(max(len(names), 1)):
-                exposures[names[index] if index < len(names) else f"ch{index}"] = number
-            found["exposure"] = f"{key} (Summary-level, applied to every channel)"
-    if not exposures and frame_blocks:
-        # Fall back to the per-plane blocks, one exposure per channel.
-        exposure_key: str | None = None
-        for block in frame_blocks:
-            ekey, evalue = _first_present(block, ("Exposure-ms", "Exposure", "ExposureMs", "Camera-Exposure"))
-            number = _to_float(evalue.get("PropVal") if isinstance(evalue, dict) else evalue)
-            if number is None:
-                continue
-            exposure_key = exposure_key or ekey
-            _, channel = _first_present(block, ("Channel", "ChannelName", "Channel-Label"))
-            if channel in (None, "", [], {}):
-                _, index = _first_present(block, ("ChannelIndex", "ChannelIdx"))
-                if isinstance(index, (int, float)) and int(index) < len(names):
-                    channel = names[int(index)]
-                else:
-                    channel = f"ch{index if index is not None else len(exposures)}"
-            exposures.setdefault(str(channel), number)
-        if exposures:
-            found["exposure"] = f"frame-block:{exposure_key}"
+    # Harvested during the streaming read above: the Summary when it carries
+    # exposures, otherwise the per-plane blocks keyed by channel index.
+    exposures = summary_exposures or block_exposures
+    if summary_exposures:
+        found["exposure"] = summary_exposure_key or ""
+    elif block_exposures:
+        found["exposure"] = block_exposure_source or ""
     if not exposures:
         warnings.append(
             f"no exposure found in the Summary or the first {len(frame_blocks)} frame block(s); "
             "cross-arm intensity comparison cannot be checked"
+        )
+    elif names and not all(name in exposures for name in names):
+        missing = [name for name in names if name not in exposures]
+        warnings.append(
+            f"no exposure found for channel(s) {missing} in the first {len(frame_blocks)} frame block(s); "
+            f"raise max_frame_blocks above {max_frame_blocks} if the channels are not interleaved"
         )
     result["exposure_ms_per_channel"] = exposures
 
