@@ -92,3 +92,28 @@ Vision figure interpretation is listed there as gap **P1.2**. `_vision_interpret
 in this directory is a starting point, but wiring it into `main`'s rewritten
 report builder is a behavior change to production report output and needs a test
 plan plus an API key.
+
+## Draft test files (added 2026-08-14)
+
+`test_observation_log_draft.py` and `test_synthesis_server_draft.py` were the last two
+files in the `agent-architecture-design` worktree whose bytes existed nowhere in git.
+They are archived here so the worktree could be removed without losing them.
+
+Both are **superseded** by `main`'s versions at the same original paths, verified by
+comparing behaviours rather than hashes (the drafts differ from main's files):
+
+| draft | tests | superseded by |
+|---|---|---|
+| `test_observation_log_draft.py` | 4 | `tests/unit/test_observation_log.py`, 11 tests |
+| `test_synthesis_server_draft.py` | 9 | `tests/unit/test_synthesis_server.py`, 27 tests, incl. path-traversal and symlink-escape coverage the drafts lack |
+
+They test private helpers of the draft `synthesis_server.py`, which is itself preserved
+byte-for-byte here as `synthesis_server_draft.py`.
+
+**One assertion did not carry over.** The draft's
+`test_format_observation_history_includes_failures` pins a `✗` failure marker. No test on
+`main` asserts that marker, and the glyph changed: `synthesis_server.py:264` renders
+`"✅" if rec.get("success") else "❌"`. The behaviour survives; only the assertion on the
+character was dropped. Reinstating it means asserting `❌`, not `✗`.
+
+Do not run these files. They import against the 2026-05 tree and will fail on current `main`.
