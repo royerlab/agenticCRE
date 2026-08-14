@@ -193,6 +193,7 @@ logger = logging.getLogger("wetlab_validation.quantify")
 
 DEFAULT_BASE = Path("/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-validation")
 SIDECAR_NAME = "orientation.json"
+SELFTEST_DIRNAME = "_selftest"
 
 # Fields of view that are NOT independent samples. Same embryo, two stage positions.
 # Evidence, all measured: identical stage X (-3025.6) with stage Y 561.4 um apart;
@@ -285,6 +286,20 @@ YOLK_RIM_SHARE_LIMIT = 0.35  # above this share, the band is tracing the yolk, n
 THRESHOLD_K_SIGMA = 5.0     # threshold = background median + K * robust sigma
 GATE_K_SIGMA = 5.0
 GATE_MIN_FRACTION = 0.10
+
+# Mask-validity gate. A region claiming to localise the notochord must contain the
+# GFP it claims to localise. `HOT_PERCENTILE` picks the brightest in-embryo GFP
+# pixels; the region must hold at least `HOT_FRACTION_FLOOR` of them AND must not be
+# depleted of them relative to its own area share (`HOT_ENRICHMENT_FLOOR`).
+#
+# The area-normalised criterion is the load-bearing one. A raw fraction alone would
+# reject a small accurate mask and accept a large sloppy one: a region covering 40%
+# of the embryo holds 40% of the bright pixels by chance.
+HOT_PERCENTILE = 0.5
+HOT_FRACTION_FLOOR = 0.20
+HOT_ENRICHMENT_FLOOR = 1.0
+# Two views of one embryo must not disagree about how much tissue the region covers.
+CROSS_VIEW_AREA_RATIO_LIMIT = 2.0
 # Below this, the control's own notochord/body ratio shows no enrichment, so there
 # is no working reference to express the design arm as a fraction of.
 GATE_MIN_REFERENCE = 1.05
@@ -324,10 +339,13 @@ BATCH_CAVEATS = [
     "Stage may not be matched between arms (OBSERVATION, recorded in orientation.json, not a "
     "measurement): the randomseed embryo looks more developed than the tbxta pair. Notochord "
     "size and expression timing would then differ, weakening cross-arm comparison on its own.",
-    "The notochord ribbon is placed at a depth below the DORSAL body surface, and which surface "
-    "is dorsal is decided from the yolk position, which is anatomy rather than a measurement on "
-    "these frames. The dorsoventral call in orientation.json is graded LOW on all three fields "
-    "of view and no human has signed off on any of them, so it is not used here either.",
+    "The notochord region is the trunk's central band and is SIDE-AGNOSTIC: it uses no "
+    "dorsoventral axis at all. Two earlier versions did -- one offset from a trunk medial axis, "
+    "one measured inward from the dorsal surface -- and both are withdrawn because they landed on "
+    "yolk periderm and on the dark yolk rim respectively. The dorsoventral call in "
+    "orientation.json is graded LOW on all three fields of view with no human sign-off, which is "
+    "why the current region avoids depending on it. The cost is that the band also contains the "
+    "neural tube, so it is not the notochord.",
     "All three embryos are curled, so the trunk lies across the yolk in projection. Any part of "
     "the notochord hidden behind the yolk cannot be reached from a single projection and is "
     "missing from the notochord region.",
@@ -1050,6 +1068,121 @@ def measure_channel(
     return out
 
 
+def mask_validity(gfp_projection: np.ndarray, regions: np.ndarray) -> dict[str, Any]:
+    """Test whether the notochord region contains the GFP it claims to localise.
+
+    THIS USES GFP, AND IT IS NOT CIRCULAR -- but only because it runs one way.
+    Defining a region from GFP and then measuring GFP inside it manufactures the
+    result. Testing a brightfield-derived region against GFP can only FALSIFY it:
+    a region that claims to localise the signal must contain the signal, so
+    failing this proves the region wrong. Passing it proves nothing -- a mask
+    covering the whole embryo would pass the fraction test trivially, which is
+    what the area-normalised criterion is for.
+
+    The asymmetry is a rule, not a remark. This result must never be used to
+    choose, tune or rank a mask, and `--core-fraction` must never be moved to make
+    it pass. It gates the OUTPUT: when it fails, the ratio is withheld rather than
+    printed with a warning beside it, because a number that is definitionally
+    wrong should not reach a CSV column that someone later plots.
+
+    Measured on this batch, tbxta/embryo3/Pos0: 16 of 25055 bright pixels fall in
+    the region, 0.1%, while the region covers 27% of the embryo. That is not a
+    marginal failure.
+    """
+    notochord = regions == LBL_NOTOCHORD
+    embryo = notochord | (regions == LBL_BODY) | (regions == LBL_YOLK)
+    if not embryo.any() or not notochord.any():
+        return {"evaluated": False, "reason": "no embryo or no notochord region"}
+
+    # Ranked WITHIN THE EMBRYO. Ranking over the whole frame instead lets off-embryo
+    # pixels into the top 0.5% -- 8.5% of them on this batch -- and answers a
+    # different question, because whether the notochord region holds the embryo's
+    # brightest GFP does not depend on how bright the mounting medium is. The
+    # whole-frame variant is computed too and reported beside it, because the two
+    # differ by about 2x here and a reader comparing against a whole-frame number
+    # needs to see both rather than conclude one of them is wrong.
+    cutoff = float(np.percentile(gfp_projection[embryo], 100.0 - HOT_PERCENTILE))
+    hot = embryo & (gfp_projection >= cutoff)
+    n_hot = int(hot.sum())
+    if n_hot == 0:
+        return {"evaluated": False, "reason": "no bright pixels above the cutoff"}
+
+    frame_cutoff = float(np.percentile(gfp_projection, 100.0 - HOT_PERCENTILE))
+    frame_hot = gfp_projection >= frame_cutoff
+    n_frame_hot = int(frame_hot.sum())
+    frame_fraction = float((frame_hot & notochord).sum() / n_frame_hot) if n_frame_hot else float("nan")
+
+    area_share = float(notochord.sum() / embryo.sum())
+    hot_fraction = float((hot & notochord).sum() / n_hot)
+    enrichment = hot_fraction / area_share if area_share > 0 else float("nan")
+
+    reasons: list[str] = []
+    if hot_fraction < HOT_FRACTION_FLOOR:
+        reasons.append(
+            f"only {hot_fraction:.1%} of the brightest {HOT_PERCENTILE}% of in-embryo GFP pixels "
+            f"({int((hot & notochord).sum())} of {n_hot}) fall inside the notochord region, below "
+            f"the {HOT_FRACTION_FLOOR:.0%} floor"
+        )
+    if np.isfinite(enrichment) and enrichment < HOT_ENRICHMENT_FLOOR:
+        reasons.append(
+            f"the region covers {area_share:.1%} of the embryo but holds {hot_fraction:.1%} of the "
+            f"bright pixels, an enrichment of {enrichment:.3f}x -- it is DEPLETED of the signal it "
+            f"claims to localise, by a factor of {1 / enrichment:.1f}" if enrichment > 0 else
+            f"the region covers {area_share:.1%} of the embryo and holds {hot_fraction:.1%} of the "
+            f"bright pixels: enrichment {enrichment:.3f}x"
+        )
+    return {
+        "evaluated": True,
+        "hot_percentile": HOT_PERCENTILE,
+        "n_hot_pixels": n_hot,
+        "hot_cutoff": cutoff,
+        "hot_fraction_in_notochord": hot_fraction,
+        "hot_fraction_in_body": float((hot & (regions == LBL_BODY)).sum() / n_hot),
+        "hot_fraction_in_yolk": float((hot & (regions == LBL_YOLK)).sum() / n_hot),
+        "notochord_area_share_of_embryo": area_share,
+        "enrichment_over_chance": enrichment,
+        "hot_fraction_in_notochord_whole_frame": frame_fraction,
+        "n_hot_pixels_whole_frame": n_frame_hot,
+        "passed": not reasons,
+        "reasons": reasons,
+    }
+
+
+def cross_view_area_check(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Flag groups whose overlapping views disagree about the region's area share.
+
+    Two stage positions on one embryo image much of the same tissue, so a large
+    disagreement about how much of it the notochord region covers is mask
+    instability and cannot be biology.
+    """
+    by_group: dict[str, dict[str, float]] = {}
+    for row in rows:
+        if not row["is_primary"]:
+            continue
+        key = f"{row['arm']}/{row['embryo']}/{row['position']}"
+        name, group = view_group(key)
+        if name and group and len(group["fovs"]) > 1:
+            by_group.setdefault(name, {})[key] = row["core_area_fraction_of_trunk"]
+
+    out: dict[str, list[str]] = {}
+    for name, shares in by_group.items():
+        values = [v for v in shares.values() if v and v > 0]
+        if len(values) < 2:
+            continue
+        spread = max(values) / min(values)
+        if spread > CROSS_VIEW_AREA_RATIO_LIMIT:
+            detail = ", ".join(f"{k.rsplit('/', 1)[1]} {v:.1%}" for k, v in shares.items())
+            message = (
+                f"the notochord region covers a different share of the non-yolk tissue in each view "
+                f"of {name} ({detail}), a spread of {spread:.1f}x above the "
+                f"{CROSS_VIEW_AREA_RATIO_LIMIT:.0f}x limit. These views image much of the same "
+                f"tissue, so this is mask instability and cannot be biology"
+            )
+            for key in shares:
+                out.setdefault(key, []).append(message)
+    return out
+
+
 def ratio(numerator: float, denominator: float) -> float:
     """Guard the ratio. A body mean at or below background makes it meaningless."""
     if not np.isfinite(numerator) or not np.isfinite(denominator) or denominator <= 0:
@@ -1293,6 +1426,21 @@ def render_proposal(
     return path
 
 
+def cell(value: Any, width: int, precision: int = 3, blank: str = "WITHHELD") -> str:
+    """Format a numeric cell, or the blank marker when the value was withheld.
+
+    Suppressed columns hold an empty string, not a number, so every table that
+    formats them has to expect one. A `:.3f` on an empty string raises, which is
+    how this was found.
+    """
+    if value == "" or value is None:
+        return f"{blank:>{width}}"
+    try:
+        return f"{float(value):>{width}.{precision}f}"
+    except (TypeError, ValueError):
+        return f"{str(value):>{width}}"
+
+
 def _wrap(text: str, width: int) -> str:
     words, lines, current = text.split(), [], ""
     for word in words:
@@ -1329,6 +1477,10 @@ CSV_COLUMNS = [
     "pixel_size_um_inferred", "notochord_area_um2", "body_excl_yolk_area_um2", "yolk_area_um2",
     "gfp_notochord_mean_raw", "gfp_background_quadrant_spread",
     "gfp_plane_span_across_embryo", "gradient_exceeds_effect",
+    "notochord_region_validated", "ratio_suppressed", "ratio_suppressed_reason",
+    "hot_fraction_in_notochord", "hot_fraction_in_body", "hot_fraction_in_yolk",
+    "notochord_area_share_of_embryo", "hot_enrichment_over_chance", "n_hot_pixels",
+    "hot_fraction_in_notochord_whole_frame",
     "region_of_interest", "core_fraction", "core_area_fraction_of_trunk", "core_components",
     "core_share_hugging_yolk_rim",
     "half_thickness_median_ds", "yolk_circularity", "trunk_components",
@@ -1351,7 +1503,7 @@ def build_row(
     record: dict[str, Any], mask_source: str, plane_set: str, planes_used: int,
     n_planes: int, projection: str, model: str, gfp: dict[str, Any], bf: dict[str, Any],
     diagnostics: dict[str, Any], gfp_u: dict[str, float], confidence: str,
-    axial: dict[str, Any],
+    axial: dict[str, Any], validity: dict[str, Any],
 ) -> dict[str, Any]:
     noto = gfp["notochord"]["mean"]
     body_ex = gfp["body_excl_yolk"]["mean"]
@@ -1363,6 +1515,21 @@ def build_row(
     key = fov_key(record)
     group_name, group = view_group(key)
     area = PIXEL_SIZE_UM ** 2
+
+    # The ratio is WITHHELD, not annotated, when the notochord region fails
+    # validation. `blank` goes into the CSV so no later reader can plot a number
+    # that does not describe the notochord.
+    validated = bool(validity.get("evaluated") and validity.get("passed"))
+    suppress_reasons = list(validity.get("reasons", []))
+    if not validity.get("evaluated"):
+        suppress_reasons.append(
+            f"the mask-validity gate could not be evaluated: {validity.get('reason', 'unknown')}")
+    blank = "" if not validated else None
+
+    def held(value: Any) -> Any:
+        """Return the value, or an empty cell when the region failed validation."""
+        return blank if blank is not None else value
+
     return {
         "arm": record["arm"], "embryo": record["embryo"], "position": record["position"],
         "role": ROLE_OF_ARM.get(record["arm"], "role not recorded"),
@@ -1382,12 +1549,31 @@ def build_row(
         "gfp_yolk_mean": round(gfp["yolk"]["mean"], 3),
         "gfp_background_mean": round(gfp["background_stats"]["mean"], 3),
         "gfp_background_median": round(gfp["background_stats"]["median"], 3),
-        "specificity_ratio_body_excl_yolk": round(gfp_ex, 4),
-        "specificity_ratio_body_incl_yolk": round(ratio(noto, body_in), 4),
+        "notochord_region_validated": validated,
+        "ratio_suppressed": not validated,
+        "ratio_suppressed_reason": " | ".join(suppress_reasons),
+        "hot_fraction_in_notochord": round(validity.get("hot_fraction_in_notochord", float("nan")), 5)
+        if validity.get("evaluated") else "",
+        "hot_fraction_in_body": round(validity.get("hot_fraction_in_body", float("nan")), 4)
+        if validity.get("evaluated") else "",
+        "hot_fraction_in_yolk": round(validity.get("hot_fraction_in_yolk", float("nan")), 4)
+        if validity.get("evaluated") else "",
+        "notochord_area_share_of_embryo": round(
+            validity.get("notochord_area_share_of_embryo", float("nan")), 4)
+        if validity.get("evaluated") else "",
+        "hot_enrichment_over_chance": round(validity.get("enrichment_over_chance", float("nan")), 4)
+        if validity.get("evaluated") else "",
+        "n_hot_pixels": validity.get("n_hot_pixels", "") if validity.get("evaluated") else "",
+        "hot_fraction_in_notochord_whole_frame": round(
+            validity.get("hot_fraction_in_notochord_whole_frame", float("nan")), 5)
+        if validity.get("evaluated") else "",
+        "specificity_ratio_body_excl_yolk": held(round(gfp_ex, 4)),
+        "specificity_ratio_body_incl_yolk": held(round(ratio(noto, body_in), 4)),
         "gfp_threshold": round(gfp["threshold"], 3),
         "gfp_background_noise_sigma": round(gfp["background_stats"]["noise_sigma"], 3),
         "gfp_background_spatial_sigma": round(gfp["background_stats"]["spatial_sigma"], 3),
-        "fraction_notochord_above_threshold": round(gfp["notochord"]["fraction_above_threshold"], 4),
+        "fraction_notochord_above_threshold": held(
+            round(gfp["notochord"]["fraction_above_threshold"], 4)),
         "fraction_body_excl_yolk_above_threshold": round(gfp["body_excl_yolk"]["fraction_above_threshold"], 4),
         "fraction_yolk_above_threshold": round(gfp["yolk"]["fraction_above_threshold"], 4),
         "bf_notochord_mean_raw": round(bf["notochord"]["mean_raw"], 3),
@@ -1398,7 +1584,7 @@ def build_row(
         "bf_contrast_ratio_body_excl_yolk": round(bf_ex, 4),
         "bf_contrast_ratio_body_incl_yolk": round(
             ratio(bf["notochord"]["mean_raw"], bf["body_incl_yolk"]["mean_raw"]), 4),
-        "gfp_over_bf_contrast_excl_yolk": round(ratio(gfp_ex, bf_ex), 4),
+        "gfp_over_bf_contrast_excl_yolk": held(round(ratio(gfp_ex, bf_ex), 4)),
         "notochord_px": gfp["notochord"]["n_pixels"],
         "body_excl_yolk_px": gfp["body_excl_yolk"]["n_pixels"],
         "yolk_px": gfp["yolk"]["n_pixels"],
@@ -1436,8 +1622,14 @@ def grade_confidence(diagnostics: dict[str, Any], mask_source: str) -> str:
     A mask that a human has corrected is not graded here at all -- the grade
     describes the automatic proposal.
     """
+    # "human" is reserved for a run where a named person edited the masks. Nothing
+    # else may claim it. An externally supplied mask whose provenance was not
+    # asserted is "unverified", not "corrected" -- the same false-provenance trap
+    # that had to be fixed in orientation.json.
+    if mask_source.startswith("human:"):
+        return f"human-corrected by {mask_source.split(':', 1)[1]} (not graded)"
     if mask_source != "auto":
-        return "human-corrected (not graded)"
+        return "external mask, provenance UNVERIFIED (not graded)"
     reasons = 0
     if diagnostics["notochord"]["largest_share"] < 0.5:
         reasons += 1
@@ -1478,22 +1670,30 @@ def evaluate_gate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if row["arm"] != CONTROL_ARM:
             continue
         margin = ratio(row["gfp_notochord_mean"], row["gfp_background_noise_sigma"])
+        # The assay gate asks whether NOTOCHORD GFP clears the background. When the
+        # notochord region failed validation the question has no subject, so the gate
+        # is not evaluable on that view -- it cannot pass and it cannot fail.
+        evaluable = bool(row["notochord_region_validated"])
+        fraction = row["fraction_notochord_above_threshold"] if evaluable else float("nan")
         passed = bool(
-            np.isfinite(margin) and margin >= GATE_K_SIGMA
-            and row["fraction_notochord_above_threshold"] >= GATE_MIN_FRACTION
+            evaluable and np.isfinite(margin) and margin >= GATE_K_SIGMA
+            and fraction >= GATE_MIN_FRACTION
         )
         per_fov.append({
             "fov": f"{row['arm']}/{row['embryo']}/{row['position']}",
             "gfp_notochord_mean_bgsub": row["gfp_notochord_mean"],
             "background_noise_sigma": row["gfp_background_noise_sigma"],
             "margin_in_sigma": round(margin, 2) if np.isfinite(margin) else None,
-            "fraction_above_threshold": row["fraction_notochord_above_threshold"],
+            "fraction_above_threshold": fraction if evaluable else None,
+            "evaluable": evaluable,
+            "not_evaluable_reason": "" if evaluable else row["ratio_suppressed_reason"],
             "specificity_ratio_body_excl_yolk": row["specificity_ratio_body_excl_yolk"],
             "specificity_ratio_body_incl_yolk": row["specificity_ratio_body_incl_yolk"],
             "mask_confidence": row["mask_confidence"],
             "mask_usable": "unusable" not in row["mask_confidence"],
             "passed": passed,
         })
+    evaluable = [f for f in per_fov if f["evaluable"]]
     passing = [f for f in per_fov if f["passed"]]
     usable = [f for f in passing if f["mask_usable"]]
 
@@ -1522,6 +1722,14 @@ def evaluate_gate(rows: list[dict[str, Any]]) -> dict[str, Any]:
                          f"background_model={PRIMARY_BACKGROUND_MODEL}"),
         "per_fov": per_fov,
         "n_control_fovs": len(per_fov),
+        "n_evaluable": len(evaluable),
+        "evaluable": bool(evaluable),
+        "not_evaluable_reason": (
+            "" if evaluable else
+            "every control view's notochord region failed the mask-validity gate, so there is no "
+            "notochord measurement to test against the background. The assay gate is NOT a fail -- "
+            "it cannot be evaluated at all, and the design arm is uninterpretable until a human "
+            "draws the region"),
         "n_passed": len(passing),
         "n_passed_with_usable_mask": len(usable),
         "passed": bool(passing),
@@ -1550,9 +1758,62 @@ def evaluate_gate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # --------------------------------------------------------------------------
 
 
+def sensitivity_verdict(
+    rows: list[dict[str, Any]], baseline_csv: Path, perturbation: str
+) -> list[str]:
+    """Compare a perturbed run against the deliverable baseline, without claiming a pass.
+
+    Moving the notochord label onto tissue that carries no notochord should lower
+    the specificity ratio. That inference only holds if the UNPERTURBED region
+    passed the mask-validity gate: a drop from a baseline that was never a
+    notochord measurement demonstrates nothing, and a rise is equally
+    uninterpretable rather than evidence of anything.
+    """
+    lines: list[str] = []
+    if not baseline_csv.is_file():
+        return [f"no baseline at {baseline_csv.name}; run without --perturb-notochord first, "
+                "then the direction can be compared"]
+    with baseline_csv.open(newline="") as handle:
+        baseline = {f"{r['arm']}/{r['embryo']}/{r['position']}": r
+                    for r in csv.DictReader(handle) if r["is_primary"] == "True"}
+
+    for row in rows:
+        if not row["is_primary"]:
+            continue
+        fov = f"{row['arm']}/{row['embryo']}/{row['position']}"
+        before = baseline.get(fov)
+        if before is None:
+            lines.append(f"{fov}: not present in the baseline CSV")
+            continue
+        before_valid = before.get("notochord_region_validated") == "True"
+        before_ratio = before.get("specificity_ratio_body_excl_yolk", "")
+        after_ratio = row["specificity_ratio_body_excl_yolk"]
+
+        if not before_valid or before_ratio == "":
+            lines.append(
+                f"{fov}: DIRECTION NOT DEMONSTRATED. The unperturbed notochord region failed the "
+                f"mask-validity gate, so its ratio is withheld and there is no valid baseline to "
+                f"move away from. A sensitivity check against an invalid region is uninterpretable "
+                f"in either direction. Re-run this once a human mask exists.")
+            continue
+        if after_ratio == "" or after_ratio is None:
+            lines.append(
+                f"{fov}: baseline {float(before_ratio):.3f}, perturbed region itself REJECTED by the "
+                f"mask-validity gate so its ratio is withheld. The perturbation did move the label "
+                f"off the signal, which is the intended direction, but no number is emitted for it.")
+            continue
+        delta = float(after_ratio) - float(before_ratio)
+        verdict = ("DROPPED as expected" if delta < 0 else
+                   "ROSE, the OPPOSITE of the expected direction -- this is evidence the baseline "
+                   "region is off-target, since moving the label improved the number")
+        lines.append(f"{fov}: baseline {float(before_ratio):.3f} -> perturbed "
+                     f"{float(after_ratio):.3f} ({delta:+.3f}) -- {verdict}")
+    return lines
+
+
 def print_report(
     rows: list[dict[str, Any]], gate: dict[str, Any], artefacts: dict[str, dict[str, Path]],
-    csv_path: Path, perturbation: str | None,
+    csv_path: Path, perturbation: str | None, sensitivity: list[str] | None = None,
 ) -> None:
     say = print
     say("")
@@ -1560,6 +1821,8 @@ def print_report(
     say("STAGE 06  GFP SPECIFICITY WITHIN EMBRYOS")
     if perturbation:
         say(f"PERTURBATION RUN -- {perturbation}. These numbers are a falsification test, not a result.")
+        say("A perturbation is only interpretable against a baseline whose region passed the")
+        say("mask-validity gate. Where it did not, the direction is NOT demonstrated -- see below.")
     say("=" * 108)
 
     arms: dict[str, set[str]] = {}
@@ -1605,12 +1868,21 @@ def print_report(
     say(f"criterion: {gate['criterion']}")
     say(f"evaluated on: {gate['evaluated_on']}")
     for entry in gate["per_fov"]:
+        if not entry["evaluable"]:
+            say(f"  {entry['fov']:<26} NOT EVALUABLE -- the notochord region failed the "
+                f"mask-validity gate, so 'notochord GFP' has no subject on this view")
+            continue
         say(f"  {entry['fov']:<26} notochord GFP {entry['gfp_notochord_mean_bgsub']:>9.2f} "
             f"over noise sigma {entry['background_noise_sigma']:>7.2f} "
             f"= {entry['margin_in_sigma']:>8} sigma   "
             f"fraction>thr {entry['fraction_above_threshold']:.3f}   "
             f"-> {'PASS' if entry['passed'] else 'FAIL'}")
-    if not gate["passed"]:
+    if not gate["evaluable"]:
+        say("")
+        say("ASSAY GATE CANNOT BE EVALUATED. " + gate["not_evaluable_reason"] + ".")
+        say("This is NOT the same as the experiment having failed: the images show a bright axial")
+        say("GFP line. What failed is the automatic notochord region, so nothing here measures it.")
+    elif not gate["passed"]:
         say("")
         say("GATE FAILED. No tbxta field of view shows notochord GFP above the background threshold.")
         say("The experiment did not work, so the design arm is UNINTERPRETABLE and no design")
@@ -1647,6 +1919,36 @@ def print_report(
 
     say("")
     say("-" * 108)
+    say("MASK-VALIDITY GATE -- does the notochord region contain the GFP it claims to localise?")
+    say("-" * 108)
+    say(f"Rule: of the brightest {HOT_PERCENTILE}% of in-embryo GFP pixels, the notochord region")
+    say(f"must hold at least {HOT_FRACTION_FLOOR:.0%} AND must not be depleted relative to its own")
+    say(f"area share (enrichment >= {HOT_ENRICHMENT_FLOOR}). This uses GFP to FALSIFY a brightfield")
+    say("region, never to define or tune one, so it can only reject, never endorse.")
+    say("Ranked within the embryo. The last column ranks over the whole frame instead, which lets")
+    say("off-embryo pixels into the top 0.5% and roughly halves the share; it is reported so a")
+    say("whole-frame number from elsewhere can be compared rather than mistaken for a discrepancy.")
+    say(f"{'fov':<26}{'in noto':>9}{'in body':>9}{'in yolk':>9}{'noto area':>11}"
+        f"{'enrich':>9}  {'verdict':<28}{'noto, whole frame':>18}")
+    for row in rows:
+        if not row["is_primary"]:
+            continue
+        fov = f"{row['arm']}/{row['embryo']}/{row['position']}"
+        if row["hot_fraction_in_notochord"] == "":
+            say(f"{fov:<26}   not evaluated")
+            continue
+        say(f"{fov:<26}{row['hot_fraction_in_notochord']:>8.2%} {row['hot_fraction_in_body']:>8.1%} "
+            f"{row['hot_fraction_in_yolk']:>8.1%} {row['notochord_area_share_of_embryo']:>10.1%} "
+            f"{row['hot_enrichment_over_chance']:>8.3f}  "
+            f"{'PASS' if row['notochord_region_validated'] else 'REJECTED -- ratio withheld':<28}"
+            f"{row['hot_fraction_in_notochord_whole_frame']:>17.2%}")
+    say("")
+    say("Where a region is REJECTED, specificity_ratio and the threshold fraction are WITHHELD from")
+    say("the table and left EMPTY in measurements.csv. They are not printed with a caveat, because a")
+    say("number that does not describe the notochord must not reach a column someone later plots.")
+
+    say("")
+    say("-" * 108)
     say(f"PRIMARY TABLE   plane_set={PRIMARY_PLANE_SET} (first 11 planes of every stack), "
         f"projection={PRIMARY_PROJECTION}, background={PRIMARY_BACKGROUND_MODEL}")
     say("-" * 108)
@@ -1657,6 +1959,12 @@ def print_report(
         if not row["is_primary"]:
             continue
         fov = f"{row['arm']}/{row['embryo']}/{row['position']}"
+        if row["ratio_suppressed"]:
+            say(f"{fov:<26}{row['gfp_notochord_mean']:>9.2f}{row['gfp_body_excl_yolk_mean']:>9.2f}"
+                f"{row['gfp_body_incl_yolk_mean']:>9.2f}{row['gfp_yolk_mean']:>9.2f}"
+                f"{'WITHHELD':>10}{'WITHHELD':>10}{'WITHHELD':>9}"
+                f"{row['bf_contrast_ratio_body_excl_yolk']:>9.3f}  {row['mask_confidence']}")
+            continue
         say(f"{fov:<26}{row['gfp_notochord_mean']:>9.2f}{row['gfp_body_excl_yolk_mean']:>9.2f}"
             f"{row['gfp_body_incl_yolk_mean']:>9.2f}{row['gfp_yolk_mean']:>9.2f}"
             f"{row['specificity_ratio_body_excl_yolk']:>10.3f}"
@@ -1678,9 +1986,10 @@ def print_report(
     for row in rows:
         fov = f"{row['arm']}/{row['embryo']}/{row['position']}"
         say(f"{fov:<26}{row['plane_set']:<11}{row['projection']:<6}{row['background_model']:<9}"
-            f"{row['specificity_ratio_body_excl_yolk']:>17.3f}"
-            f"{row['specificity_ratio_body_incl_yolk']:>17.3f}"
-            f"{row['gfp_notochord_mean']:>11.2f}  {'<== PRIMARY' if row['is_primary'] else ''}")
+            f"{cell(row['specificity_ratio_body_excl_yolk'], 17)}"
+            f"{cell(row['specificity_ratio_body_incl_yolk'], 17)}"
+            f"{cell(row['gfp_notochord_mean'], 11, 2)}  "
+            f"{'<== PRIMARY' if row['is_primary'] else ''}")
     say("")
     say(f"PRIMARY = {PRIMARY_PLANE_SET} + {PRIMARY_PROJECTION} + {PRIMARY_BACKGROUND_MODEL}.")
     say("  plane_set: matched11 takes the first 11 planes of every stack. Verified from the")
@@ -1707,9 +2016,9 @@ def print_report(
         if not row["is_primary"]:
             continue
         fov = f"{row['arm']}/{row['embryo']}/{row['position']}"
-        say(f"{fov:<26}{row['bf_contrast_ratio_body_excl_yolk']:>14.3f}"
-            f"{row['specificity_ratio_body_excl_yolk']:>15.3f}"
-            f"{row['gfp_over_bf_contrast_excl_yolk']:>10.3f}")
+        say(f"{fov:<26}{cell(row['bf_contrast_ratio_body_excl_yolk'], 14)}"
+            f"{cell(row['specificity_ratio_body_excl_yolk'], 15)}"
+            f"{cell(row['gfp_over_bf_contrast_excl_yolk'], 10)}")
 
     say("")
     say("-" * 108)
@@ -1747,8 +2056,11 @@ def print_report(
                                  ("body including yolk", "reference_ratio_incl_yolk")):
                 column = ("specificity_ratio_body_excl_yolk" if "excluding" in variant
                           else "specificity_ratio_body_incl_yolk")
-                fraction = ratio(row[column] - 1.0, gate[key] - 1.0)
-                say(f"  {fov:<26} {variant:<22} ratio {row[column]:.3f} vs control "
+                if row[column] == "" or row[column] is None:
+                    say(f"  {fov:<26} {variant:<22} WITHHELD by the mask-validity gate")
+                    continue
+                fraction = ratio(float(row[column]) - 1.0, gate[key] - 1.0)
+                say(f"  {fov:<26} {variant:<22} ratio {float(row[column]):.3f} vs control "
                     f"{gate[key]:.3f}  -> {fraction:.2f} of the control's excess over 1.0")
         say("N=1 embryo per arm. This is a description of two embryos, not a comparison of two")
         say("designs. No significance test was run and neither arm is claimed to beat the other.")
@@ -1794,6 +2106,14 @@ def print_report(
         say(f"  * {caveat}")
     say(f"  * {CALIBRATION_NOTE}")
 
+    if sensitivity is not None:
+        say("")
+        say("-" * 108)
+        say("SENSITIVITY CHECK vs THE DELIVERABLE BASELINE")
+        say("-" * 108)
+        for line in sensitivity:
+            say(f"  {_wrap(line, 104)}")
+
     say("")
     say("-" * 108)
     say("FILES")
@@ -1836,6 +2156,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--masks", default=None,
                         help="directory holding corrected masks_<arm>_<embryo>_<Pos>.tif; a field "
                              "of view without a file there falls back to the auto proposal")
+    parser.add_argument("--mask-provenance", choices=["unverified", "human"], default="unverified",
+                        help="who made the masks in --masks. `human` requires --reviewed-by and is "
+                             "the ONLY value that lets the output claim a person was involved. "
+                             "Anything else writes 'provenance UNVERIFIED' and routes the output to "
+                             "the _selftest subdirectory (default: unverified)")
+    parser.add_argument("--reviewed-by", default=None,
+                        help="name of the person who edited the masks; required with "
+                             "--mask-provenance human")
     parser.add_argument("--perturb-notochord", choices=["head", "shell"], default=None,
                         help="falsification test: move the notochord label onto tissue it should "
                              "not be on and remeasure. `head` uses the thick tissue the band "
@@ -1861,6 +2189,20 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = Path(args.manifest) if args.manifest else base / "manifest.csv"
     sidecar_path = Path(args.sidecar) if args.sidecar else base / SIDECAR_NAME
     quant_dir = Path(args.quant_dir) if args.quant_dir else base / "quant"
+
+    if args.mask_provenance == "human" and not args.reviewed_by:
+        logger.error("--mask-provenance human requires --reviewed-by <name>; nothing may claim a "
+                     "person was involved without naming them")
+        return 2
+
+    # Test runs never land beside the deliverable. A file called
+    # `measurements_corrected.csv` next to `measurements.csv` was read as a
+    # human-corrected result and quoted downstream; it was a scratch run.
+    is_selftest = bool(args.perturb_notochord) or (
+        args.masks is not None and args.mask_provenance != "human")
+    if is_selftest:
+        quant_dir = quant_dir / SELFTEST_DIRNAME
+        logger.info("self-test run: writing to %s, not to the deliverable directory", quant_dir)
     quant_dir.mkdir(parents=True, exist_ok=True)
 
     manifest = read_manifest(manifest_path)
@@ -1929,11 +2271,25 @@ def main(argv: list[str] | None = None) -> int:
             loaded = load_masks(masks_dir, fov_slug(record), shape)
             if loaded is not None:
                 regions_full = loaded
-                mask_source = f"external:{masks_dir}"
-                logger.info("  using corrected masks from %s", masks_dir)
+                # The directory NAME only. A full path -- /tmp or otherwise -- must not
+                # reach a deliverable column; the run's JSON sidecar carries it instead.
+                if args.mask_provenance == "human":
+                    mask_source = f"human:{args.reviewed_by}"
+                else:
+                    mask_source = f"external:{masks_dir.name}"
+                logger.info("  using masks from %s (provenance %s)",
+                            masks_dir, args.mask_provenance)
             else:
                 logger.warning("  no corrected mask for %s in %s; using the auto proposal",
                                fov_slug(record), masks_dir)
+
+        # The mask-validity gate runs on the primary projection and the final mask,
+        # whether that mask is the auto proposal or a supplied one.
+        validity = mask_validity(gfp_proj[(PRIMARY_PLANE_SET, PRIMARY_PROJECTION)], regions_full)
+        diagnostics["mask_validity"] = validity
+        if validity.get("evaluated") and not validity["passed"]:
+            for reason in validity["reasons"]:
+                diagnostics["notes"].append("MASK-VALIDITY GATE FAILED: " + reason)
 
         confidence = grade_confidence(diagnostics, mask_source)
 
@@ -1948,7 +2304,7 @@ def main(argv: list[str] | None = None) -> int:
                         record, mask_source, plane_set,
                         gfp_proj["matched_planes"] if plane_set == "matched11" else gfp_proj["n_planes"],
                         gfp_proj["n_planes"], projection, model, gfp, bf,
-                        diagnostics, gfp_u, confidence, axial_by_set[plane_set],
+                        diagnostics, gfp_u, confidence, axial_by_set[plane_set], validity,
                     ))
 
         written = write_masks(quant_dir, fov_slug(record), regions_full,
@@ -1964,17 +2320,33 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("no field of view matched; nothing measured")
         return 1
 
-    csv_path = guarded_path(quant_dir, args.out_name)
+    out_name = args.out_name
+    if is_selftest and not out_name.startswith("selftest_"):
+        out_name = f"selftest_{out_name}"
+    csv_path = guarded_path(quant_dir, out_name)
     with csv_path.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
+    cross_view = cross_view_area_check(rows)
+    for row in rows:
+        extra = cross_view.get(f"{row['arm']}/{row['embryo']}/{row['position']}", [])
+        for message in extra:
+            marker = "CROSS-VIEW INSTABILITY: " + message
+            if marker not in row["flags"]:
+                row["flags"] = f"{row['flags']} | {marker}" if row["flags"] else marker
+
     gate = evaluate_gate(rows)
     gate_path = guarded_path(quant_dir, f"{prefix}assay_gate.json")
     gate_path.write_text(json.dumps(gate, indent=2) + "\n")
 
-    print_report(rows, gate, artefacts, csv_path, perturbation_description)
+    sensitivity = None
+    if args.perturb_notochord:
+        sensitivity = sensitivity_verdict(
+            rows, quant_dir.parent / "measurements.csv", args.perturb_notochord)
+
+    print_report(rows, gate, artefacts, csv_path, perturbation_description, sensitivity)
     return 0
 
 
