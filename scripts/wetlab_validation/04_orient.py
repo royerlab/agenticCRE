@@ -369,18 +369,42 @@ def frame_edge_contact(mask: np.ndarray, margin_fraction: float = 0.02) -> dict[
 
 
 def find_yolk(mask: np.ndarray, edge_report: dict[str, Any]) -> dict[str, Any]:
-    """Locate the yolk as the largest disk that fits inside the mask.
+    """Return the largest disk that fits inside the mask. This is NOT the yolk.
 
-    The yolk is the thickest part of a 24 hpf embryo by a wide margin, so the
-    maximum of the distance transform lands on it. Erosion does not work here:
-    the trunk is thick enough that eroding by the yolk radius keeps half the
-    mask, and the surviving component snakes along the body.
+    The name is kept because callers use it as a yolk proxy, but read the
+    limitation before trusting the centre. The premise -- that the yolk is the
+    thickest part of the embryo by a wide margin, so the distance-transform
+    maximum lands on it -- fails for a curled embryo. The mask is the union of
+    yolk and trunk, and in a curled embryo the trunk overlies the yolk in
+    projection, so the thickest point of the mask is the *overlap*, not the yolk.
 
-    Where the mask runs off the frame the distance transform is measured
-    against the frame edge, which shrinks a clipped yolk and can move the
-    maximum into the trunk. Replicating the mask across that edge before the
-    transform removes the artificial boundary. The result is still marked
-    unreliable, because a clipped yolk has no measurable centre.
+    Measured on tbxta/embryo3/Pos0: this function returns centre (380, 331) with
+    radius 57, which sits on trunk tissue, while the yolk is near (445, 265) --
+    more than a radius away. The disk is well inside the frame, so no
+    frame-based test can catch it.
+
+    What the returned flags do and do not mean:
+
+        not_truncated_by_frame  the disk does not reach the frame boundary.
+                                That is all it tests. An earlier version called
+                                this `reliable`, which claimed far more than it
+                                checked.
+        placement_verified      always False. Nothing here confirms the disk is
+                                on the yolk. Intensity and circularity tests were
+                                tried on this data and were not dependable, so
+                                no such test is claimed.
+
+    Consequence for callers: `call_dorsal` projects from this centre, so on any
+    FOV where placement is unverified its projection is not a measurement and
+    must not be reported as one. `call_anterior` uses only the *relative*
+    distance from each tip to this centre, which is far more forgiving -- on
+    tbxta/Pos0 the corrected yolk centre gives tip distances 125 against 344, a
+    ratio of 2.76 rather than 1.40, so the anterior call is unchanged and its
+    margin is wider than recorded.
+
+    Where the mask runs off the frame the distance transform is measured against
+    the frame edge, which shrinks a clipped disk. Replicating the mask across
+    that edge before the transform removes the artificial boundary.
     """
     pad = max(mask.shape) // 4
     padded = np.pad(mask, pad, mode="edge")
@@ -389,9 +413,9 @@ def find_yolk(mask: np.ndarray, edge_report: dict[str, Any]) -> dict[str, Any]:
     centre = np.unravel_index(int(np.argmax(distance)), distance.shape)
     radius = float(distance[centre])
 
-    # Reliability is about the yolk, not the embryo. A tail tip that runs off the
-    # top of the frame says nothing about a yolk sitting in the middle. Only a
-    # disk that reaches the frame boundary is actually truncated.
+    # Frame truncation only. A tail tip that runs off the top of the frame says
+    # nothing about a disk sitting in the middle, and a disk in the middle sitting
+    # on the wrong structure is invisible to this test.
     height, width = mask.shape
     overhang = max(
         radius - centre[0],
@@ -403,13 +427,19 @@ def find_yolk(mask: np.ndarray, edge_report: dict[str, Any]) -> dict[str, Any]:
     return {
         "centre_yx": (int(centre[0]), int(centre[1])),
         "radius_px": radius,
-        "reliable": not truncated,
+        "not_truncated_by_frame": not truncated,
+        "placement_verified": False,
         "yolk_overhang_px": float(overhang),
         "note": (
-            f"the yolk disk reaches the frame boundary (overhang {overhang:+.0f} px), so the yolk "
-            "is truncated and its centre is a guess"
+            f"the disk reaches the frame boundary (overhang {overhang:+.0f} px), so it is "
+            "truncated and its centre is a guess"
             if truncated
             else ""
+        ),
+        "placement_note": (
+            "the disk is the thickest point of the mask, which in a curled embryo is where the "
+            "trunk overlies the yolk rather than the yolk itself. Placement on the yolk is NOT "
+            "tested. Measured off by more than a radius on tbxta/embryo3/Pos0."
         ),
     }
 
@@ -532,7 +562,8 @@ def call_anterior(
             "distance_b": distance_b,
             "ratio": near_ratio,
             "picks": "tip_a" if near_head == tip_a else "tip_b",
-            "yolk_reliable": yolk["reliable"],
+            "disk_not_truncated_by_frame": yolk["not_truncated_by_frame"],
+            "disk_placement_verified": yolk["placement_verified"],
         },
         "cues_agree": agree,
         "decided_by": decided_by,
@@ -621,13 +652,25 @@ def call_dorsal(
         projection = float(vector @ normal)
         alignment = abs(projection) / norm if norm > 0 else 0.0
         direction = normal * (1.0 if projection >= 0 else -1.0)
+        # The projection is measured FROM the disk centre, so if the disk is not
+        # verified to sit on the yolk the number describes nothing physical. It is
+        # withheld rather than printed, because a figure that shows "0.49" invites
+        # a reader to treat it as a measurement. The direction is still returned,
+        # as a proposal, and the axis is graded LOW.
+        placed = yolk["not_truncated_by_frame"] and yolk["placement_verified"]
         return {
             "dorsal_unit_yx": (float(direction[0]), float(direction[1])),
-            "method": "yolk centre to trunk centroid, projected across the head-tail axis",
+            "method": (
+                "disk centre to trunk centroid, projected across the head-tail axis"
+                + ("" if placed else " -- NOT a measurement: the disk is not verified to sit "
+                                    "on the yolk, so the numbers below describe an unplaced disk")
+            ),
             "trunk_area_px": int(trunk.sum()),
-            "projection_px": round(projection, 1),
-            "alignment": round(float(alignment), 2),
-            "confident": bool(alignment > 0.5 and yolk["reliable"]),
+            "projection_px": round(projection, 1) if placed else None,
+            "alignment": round(float(alignment), 2) if placed else None,
+            "projection_px_unplaced": round(projection, 1),
+            "alignment_unplaced": round(float(alignment), 2),
+            "confident": bool(alignment > 0.5 and placed),
         }
 
     centroid = np.array(ndi.center_of_mass(mask), dtype=float)
@@ -637,8 +680,10 @@ def call_dorsal(
         "dorsal_unit_yx": (float(direction[0]), float(direction[1])),
         "method": "fallback: opposite the mask centroid, which the yolk dominates",
         "trunk_area_px": int(trunk.sum()),
-        "projection_px": round(offset, 1),
-        "alignment": 0.0,
+        "projection_px": None,
+        "alignment": None,
+        "projection_px_unplaced": round(offset, 1),
+        "alignment_unplaced": 0.0,
         "confident": False,
     }
 
@@ -727,7 +772,7 @@ def grade_axes(anterior: dict[str, Any], dorsal: dict[str, Any], yolk: dict[str,
         anterior_grade = "low"
 
     dorsal_grade = "high" if dorsal["confident"] else "low"
-    if not yolk["reliable"] and dorsal_grade == "high":
+    if not (yolk["not_truncated_by_frame"] and yolk["placement_verified"]) and dorsal_grade == "high":
         dorsal_grade = "medium"
 
     order = {"low": 0, "medium": 1, "high": 2}
@@ -790,7 +835,8 @@ def orient_fov(row: dict[str, str], step: int = DOWNSAMPLE) -> dict[str, Any]:
     if not dorsal["confident"]:
         notes.append(
             f"dorsal is a weak proposal: yolk-to-trunk alignment with the dorsoventral axis is "
-            f"{dorsal['alignment']:.2f}, below the 0.5 threshold, so the sign is close to a coin "
+            f"{dorsal['alignment_unplaced']:.2f} (from an unplaced disk, so not a measurement), "
+            "below the 0.5 threshold, so the sign is close to a coin "
             "flip. Confirm the dorsal side from the thumbnail before using this transform."
         )
 
@@ -835,6 +881,9 @@ def orient_fov(row: dict[str, str], step: int = DOWNSAMPLE) -> dict[str, Any]:
             "trunk_area_px": dorsal["trunk_area_px"],
             "projection_px": dorsal["projection_px"],
             "alignment": dorsal["alignment"],
+            "projection_px_unplaced": dorsal["projection_px_unplaced"],
+            "alignment_unplaced": dorsal["alignment_unplaced"],
+            "disk_placement_verified": yolk["placement_verified"],
             "confident": dorsal["confident"],
         },
         "regionprops_reference_only": {
@@ -1345,11 +1394,13 @@ def print_report(entries: dict[str, Any], sidecar: Path, thumbnails: dict[str, P
         proximity = entry["anterior_evidence"]["yolk_proximity"]
         print(f"                  cue thickness      ratio {thickness['ratio']:.2f}  picks {thickness['picks']}")
         print(f"                  cue yolk proximity ratio {proximity['ratio']:.2f}  picks {proximity['picks']}"
-              f"  (yolk reliable: {proximity['yolk_reliable']})")
+              f"  (disk not clipped: {proximity['disk_not_truncated_by_frame']}, "
+              f"placement verified: {proximity['disk_placement_verified']})")
         dorsal = entry["dorsal_evidence"]
         print(f"  dorsal          {dorsal['method']}")
-        print(f"                  projection {dorsal['projection_px']:+.1f} px across the axis, "
-              f"alignment {dorsal['alignment']:.2f} (need > 0.50), "
+        suffix = "" if dorsal["projection_px"] is not None else "  [NOT a measurement]"
+        print(f"                  projection {dorsal['projection_px_unplaced']:+.1f} px across the "
+              f"axis, alignment {dorsal['alignment_unplaced']:.2f} (need > 0.50){suffix}, "
               f"trunk area {dorsal['trunk_area_px']} px, confident={dorsal['confident']}")
         grades = entry.get("confidence_per_axis", {})
         if grades:
