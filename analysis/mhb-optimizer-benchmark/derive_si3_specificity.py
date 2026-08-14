@@ -231,11 +231,13 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
 
 
 def main() -> None:
-    default_refresh = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-                           "agenticCRE-si3-refresh/analysis/mhb-optimizer-benchmark/outputs")
-    default_ledidi = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/"
-                          "agenticCRE-ledidi-fix/analysis/mhb-optimizer-benchmark/outputs")
     here = Path(__file__).resolve().parent
+    # Both roots default to this theme's own gitignored outputs/ directory. They used
+    # to point at the agenticCRE-si3-refresh and agenticCRE-ledidi-fix worktrees, which
+    # were scratch and have since been removed; the raw artifacts were copied here
+    # first, hash-verified. Pass --refresh-root / --ledidi-root to read elsewhere.
+    default_refresh = here / "outputs"
+    default_ledidi = here / "outputs"
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh-root", type=Path, default=default_refresh)
