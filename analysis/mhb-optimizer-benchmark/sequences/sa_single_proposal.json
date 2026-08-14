@@ -1,0 +1,44 @@
+{
+  "config": {
+    "proposals_per_step": 1,
+    "max_iterations": 32000,
+    "temp_init": 1.0,
+    "temp_exponent": 0.5,
+    "mutations_per_step": 3,
+    "objective_mode": "log_gap",
+    "ratio_epsilon": 0.1,
+    "seed": 42
+  },
+  "score": {
+    "best_log_gap": 1.2316029213869961,
+    "target_mean": 2.028810739517212,
+    "background_mean": 0.5212389826774597,
+    "accept_rate_overall": 0.16375,
+    "published_batched_log_gap": 0.3770839047106953,
+    "delta_vs_batched": 0.8545190166763008
+  },
+  "N1_acceptance_test_governs": {
+    "steps": 32000,
+    "offered_worse": 29323,
+    "accepted_uphill": 2563,
+    "uphill_fraction": 0.08009375,
+    "threshold": 0.01,
+    "pass": true
+  },
+  "N2_schedule_bites": {
+    "band": [
+      -0.1,
+      0.0
+    ],
+    "n_in_band": 9837,
+    "early_accept": 0.4936966246441643,
+    "late_accept": 0.02744460256149624,
+    "gap": 0.4662520220826681,
+    "early_mean_temp": 0.019956560483879737,
+    "late_mean_temp": 0.007508106720191001,
+    "threshold": 0.1,
+    "pass": true
+  },
+  "verdict": "DEFENSIBLE at proposals_per_step=1",
+  "note": "The score is deliberately excluded from the naming verdict."
+}

@@ -304,3 +304,22 @@ def test_committed_caption_matches_the_generator() -> None:
         "the committed caption no longer matches the generator; re-run "
         "make_si3_specificity.py and commit the refreshed caption"
     )
+
+
+def test_provenance_paths_are_never_machine_absolute() -> None:
+    """``source_file`` must be repo-relative, or ``../<worktree>/...`` at worst.
+
+    An absolute ``/hpc/.../github_repos/agenticCRE-<x>/...`` string pins this CSV to
+    one machine and to sibling worktrees that get pruned. Two rows once cited
+    ``agenticCRE-figsi3``, a scratch worktree that no longer holds the data, so the
+    recorded provenance was already dead. ``_rel()`` in the derivation script keeps
+    the form portable.
+
+    A failure means a new arm was added with ``str(path)`` instead of ``_rel(path)``.
+    """
+    frame = pd.read_csv(_DERIVED)
+    absolute = [s for s in frame["source_file"] if str(s).startswith("/")]
+    assert not absolute, (
+        "source_file must not be machine-absolute; use _rel() in "
+        f"derive_si3_specificity.py. Offending rows: {absolute}"
+    )

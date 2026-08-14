@@ -36,6 +36,31 @@ _BUDGET_FORWARD = "forward_pass"   # discrete search: budget counts oracle forwa
 _BUDGET_GRADIENT = "gradient_step"  # gradient methods: NO forward-pass-equivalent budget
 
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _rel(p: Path) -> str:
+    """Record provenance relative to the repo root, never machine-absolute.
+
+    An absolute ``/hpc/.../github_repos/agenticCRE-<x>/...`` string pins this CSV to
+    one machine AND to sibling worktrees that get pruned. Two rows already cited
+    ``agenticCRE-figsi3``, which no longer holds the data. A path inside the repo
+    becomes plainly repo-relative; a path in a sibling worktree becomes
+    ``../agenticCRE-<x>/...``, which still names the worktree without the machine
+    prefix. Every arm also has a committed copy under ``sequences/``, so a pruned
+    worktree costs provenance detail, not the number.
+    """
+    p = Path(p).resolve()
+    try:
+        return str(p.relative_to(_REPO_ROOT))
+    except ValueError:
+        pass
+    try:
+        return str(Path("..") / p.relative_to(_REPO_ROOT.parent))
+    except ValueError:
+        return str(p)
+
+
 def _load_json(primary: Path, fallback: Path, check: bool) -> dict:
     """Read the raw run JSON, falling back to PR #244's committed copy."""
     if primary.exists():
@@ -89,7 +114,7 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
         status="new arm",
         prior_log_gap=float("nan"),
         prior_target_mean=float("nan"),
-        source_file=str(refresh_root / "sa_single_proposal/sa_single_proposal.json"),
+        source_file=_rel(refresh_root / "sa_single_proposal/sa_single_proposal.json"),
     ))
 
     # --- AdaLead rerun at a matched 60k --------------------------------------------
@@ -110,7 +135,7 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
         status="corrected",
         prior_log_gap=0.0414060345800857,      # 2c33fd3^1 final_scores.csv, at 240 calls
         prior_target_mean=0.039342366,
-        source_file=str(refresh_root / "adalead_60k/adalead_60k.json"),
+        source_file=_rel(refresh_root / "adalead_60k/adalead_60k.json"),
     ))
 
     # --- ISM (unchanged; no rerun) --------------------------------------------------
@@ -127,7 +152,7 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
         status="unchanged",
         prior_log_gap=float(final.loc["ISM", "final_log_gap"]),
         prior_target_mean=float(final.loc["ISM", "target_mean"]),
-        source_file=str(seq_dir / "final_scores.csv"),
+        source_file=_rel(seq_dir / "final_scores.csv"),
     ))
 
     # --- Ledidi post-encoding-fix ---------------------------------------------------
@@ -151,7 +176,7 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
         status="corrected",
         prior_log_gap=-0.01743053138178996,    # 2c33fd3^1 final_scores.csv
         prior_target_mean=0.04516664892435074,
-        source_file=str(ledidi_root / "ledidi_fixed/summary.json"),
+        source_file=_rel(ledidi_root / "ledidi_fixed/summary.json"),
         n_gradient_steps=int(pd.read_csv(led_hist)["iteration"].max()) + 1,
     ))
 
@@ -176,7 +201,7 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
             status="corrected",
             prior_log_gap=prior,
             prior_target_mean=prior_t,
-            source_file=str(refresh_root / tag / "summary.json"),
+            source_file=_rel(refresh_root / tag / "summary.json"),
             n_gradient_steps=summary["hparams"]["max_iterations"],
         ))
 
@@ -197,7 +222,7 @@ def build_table(refresh_root: Path, ledidi_root: Path, seq_dir: Path,
         status="renamed (number unchanged)",
         prior_log_gap=float(final.loc["SA (best-of-32)", "final_log_gap"]),
         prior_target_mean=float(final.loc["SA (best-of-32)", "target_mean"]),
-        source_file=str(seq_dir / "final_scores.csv"),
+        source_file=_rel(seq_dir / "final_scores.csv"),
     ))
 
     table = pd.DataFrame(rows).sort_values("log_gap", ascending=False).reset_index(drop=True)
