@@ -513,12 +513,30 @@ def measure_extent(
         "top": int(rows.min()) * step, "bottom": int(height - 1 - rows.max()) * step,
         "left": int(cols.min()) * step, "right": int(width - 1 - cols.max()) * step,
     }
+    # How wide the mask still is at each extreme. A gap threshold alone is a
+    # brittle test: changing the segmentation moved tbxta/Pos0's bottom gap from
+    # 36 to 80 px and flipped the verdict, while the mask was 592 to 1036 px wide
+    # at that row either way. A body that stops abruptly while still that wide is
+    # truncated; one that tapers to nothing before the edge is a real tip. The
+    # width is the evidence, so it decides.
+    extent_at_edge = {
+        "top": int(mask[int(rows.min())].sum()) * step,
+        "bottom": int(mask[int(rows.max())].sum()) * step,
+        "left": int(mask[:, int(cols.min())].sum()) * step,
+        "right": int(mask[:, int(cols.max())].sum()) * step,
+    }
+    near = {edge: gap <= 120 for edge, gap in gaps.items()}
+    truncated = sorted(
+        edge for edge in gaps
+        if near[edge] and extent_at_edge[edge] >= 0.10 * (width if edge in ("top", "bottom") else height) * step
+    )
     span_rows = (int(rows.max()) - int(rows.min())) * step
     span_cols = (int(cols.max()) - int(cols.min())) * step
     usable = pixel_size_um and np.isfinite(pixel_size_um)
     return {
         "ok": True, "gap_px": gaps,
-        "clipped_edges": sorted(e for e, g in gaps.items() if g <= 40),
+        "width_at_extreme_px": extent_at_edge,
+        "clipped_edges": truncated,
         "bbox_px": (span_cols, span_rows),
         "bbox_mm": (span_cols * pixel_size_um / 1000.0, span_rows * pixel_size_um / 1000.0)
         if usable else None,
@@ -980,24 +998,66 @@ def write_readme(
     add("below name the same clipping in the *as-acquired* frame, so one cut edge reads as")
     add("`bottom` there and `left` here — a different frame, not a contradiction.")
     add("")
-    add("| frame | bounding box | clearance to frame edge (px) | clipped |")
-    add("|---|---|---|---|")
+    add("An edge counts as truncating when the mask both approaches it and is still substantially")
+    add("wide there. A body that stops abruptly while hundreds of px wide is cut; one that tapers to")
+    add("nothing before the edge is a real tip. A clearance threshold on its own was too brittle:")
+    add("changing the segmentation moved tbxta/Pos0's bottom clearance from 36 to 80 px and flipped")
+    add("the verdict, while the mask was 592 to 1036 px wide at that row either way. The width is")
+    add("the evidence, so it decides.")
+    add("")
+    add("| frame | bounding box | clearance (px) | mask width at each extreme (px) | truncated |")
+    add("|---|---|---|---|---|")
     for key in sorted(extents):
         info = extents[key]
         if not info.get("ok"):
-            add(f"| `{key}` | not measured ({info.get('reason')}) | — | — |")
+            add(f"| `{key}` | not measured ({info.get('reason')}) | — | — | — |")
             continue
         box = (
             f"{info['bbox_mm'][0]:.2f} x {info['bbox_mm'][1]:.2f} mm"
             if info["bbox_mm"] else f"{info['bbox_px'][0]} x {info['bbox_px'][1]} px"
         )
         clipped = ", ".join(info["clipped_edges"]) if info["clipped_edges"] else "**no**"
-        add(f"| `{key}` | {box} | `{info['gap_px']}` | {clipped} |")
+        add(f"| `{key}` | {box} | `{info['gap_px']}` | `{info['width_at_extreme_px']}` | {clipped} |")
+    add("")
+    add("The bounding box understates the body length of a curled embryo, and on tbxta/Pos0 the")
+    add("brightfield mask is also missing the yolk interior (see the segmentation note below), so")
+    add("read that row's box as a lower bound.")
     add("")
     if stitch:
-        add("Each tbxta position on its own is clipped, on complementary edges — which is what the")
-        add("stitch geometry predicts and an independent corroboration of the offset. **The")
-        add("stitched frame is not clipped**: the whole embryo fits once the two tiles are joined.")
+        add("Each tbxta position on its own is truncated, on complementary edges — which is what the")
+        add("stitch geometry predicts and an independent corroboration of the offset. Measured on the")
+        add("stitched mask, Pos0's rows hold 73% of the embryo and Pos1's hold 92%, so neither tile")
+        add("sees all of it. **The stitched frame is not truncated**: the whole embryo fits once the")
+        add("two tiles are joined.")
+        add("")
+        add("### Segmentation note: the yolk interior on tbxta/Pos0")
+        add("")
+        add("`04_orient.segment_embryo` thresholds `|projection - median|`, and that yolk images as")
+        add("bright granular tissue sitting near the field median, so the test fails across it. The")
+        add("yolk arrives as a notch open to the frame edge, which `binary_fill_holes` cannot close.")
+        add("Measured: a 40-px disk at the hand-located yolk centre is **0%** inside the mask, while")
+        add("the same disk at the returned `find_yolk` centre is 100% inside it — the disk sits on")
+        add("trunk tissue. Reported by the quantify stage and reproduced here.")
+        add("")
+        add("How much this costs depends on the projection: the mask covers 11.3% of that frame on a")
+        add("mean projection and 14.7% on the median projection this pipeline uses, against 19.0%")
+        add("expected from the stitched mask. So the median projection recovers about a third of the")
+        add("loss and about 23% of the in-frame embryo is still missing.")
+        add("")
+        add("**Not fixed here, deliberately.** A convex-hull envelope with texture add-back does seal")
+        add("that yolk (77% of the disk recovered, mask 18.1% against the 19.0% target) but it")
+        add("inflates randomseed from 24.5% to 31.7% of the frame, toward the 37% at which the")
+        add("quantify stage measured mounting debris merging into the embryo. Closing-based envelopes")
+        add("at radius 20 and 40 leave the yolk at 0%. There is no setting that fixes one FOV without")
+        add("degrading the other, and nothing this stage produces depends on it: the orientation")
+        add("transforms are identical under either mask, and the extent table above now uses a test")
+        add("that does not flip between them.")
+        add("")
+        add("`06_quantify.embryo_region` **does** seal the yolk, and should: its background region")
+        add("must exclude the autofluorescing yolk, so a yolk left outside the embryo mask would")
+        add("contaminate every background-subtracted number. The two definitions differ on purpose —")
+        add("orientation wants a tight, debris-free boundary for axis-finding; quantification wants")
+        add("the whole animal.")
         add("")
 
     add("## Batch caveats")

@@ -309,6 +309,40 @@ def segment_embryo(projection: np.ndarray) -> tuple[np.ndarray, list[str]]:
     direction: a brightfield embryo is darker than the field in places and
     brighter in others, so thresholding the raw intensity splits it in half.
     Thresholding `|projection - median|` keeps it whole.
+
+    KNOWN DEFECT, confirmed and not fixed here
+    ------------------------------------------
+    This loses the yolk interior on tbxta/embryo3/Pos0. That yolk images as
+    bright granular tissue sitting near the field median, so the deviation test
+    fails across it, and the yolk arrives as a notch open to the frame edge which
+    `binary_fill_holes` cannot close. A 40-px disk at the hand-located yolk
+    centre is 0% inside the returned mask. Reported by the quantify stage and
+    reproduced here.
+
+    How much it costs depends on the projection the caller passes in: the mask
+    covers 11.3% of that frame from a mean projection and 14.7% from the median
+    projection this pipeline uses, against 19.0% expected from the stitched mask.
+    So the median projection recovers about a third of the loss and roughly 23%
+    of the in-frame embryo is still missing. The sibling FOV is fine -- Pos1
+    measures 23.5% against 74531/73636 predicted, within 1.2%.
+
+    Why it is not fixed: a convex-hull envelope with texture add-back does seal
+    that yolk (77% of the disk recovered, mask 18.1% against the 19.0% target)
+    but inflates randomseed/embryo1/Pos0 from 24.5% to 31.7% of the frame,
+    heading for the 37% at which the quantify stage measured mounting debris
+    merging into the embryo. Closing-based envelopes at radius 20 and 40 -- the
+    approach `06_quantify.embryo_region` uses -- leave the yolk at 0% on a median
+    projection. No setting fixed one FOV without degrading the other, so this
+    stage keeps the tight, debris-free boundary that axis-finding wants, and
+    records the loss instead of trading it for a worse one.
+
+    Nothing here depends on the difference: the proposed transform is identical
+    under either mask on all three FOVs. `find_yolk` does depend on it, and says
+    so.
+
+    `06_quantify.embryo_region` seals the yolk and should, because its background
+    region has to exclude the autofluorescing yolk. Two definitions, different
+    jobs, both documented.
     """
     notes: list[str] = []
     deviation = gaussian(np.abs(projection - float(np.median(projection))), sigma=3)
@@ -372,16 +406,26 @@ def find_yolk(mask: np.ndarray, edge_report: dict[str, Any]) -> dict[str, Any]:
     """Return the largest disk that fits inside the mask. This is NOT the yolk.
 
     The name is kept because callers use it as a yolk proxy, but read the
-    limitation before trusting the centre. The premise -- that the yolk is the
-    thickest part of the embryo by a wide margin, so the distance-transform
-    maximum lands on it -- fails for a curled embryo. The mask is the union of
-    yolk and trunk, and in a curled embryo the trunk overlies the yolk in
-    projection, so the thickest point of the mask is the *overlap*, not the yolk.
+    limitation before trusting the centre.
 
-    Measured on tbxta/embryo3/Pos0: this function returns centre (380, 331) with
-    radius 57, which sits on trunk tissue, while the yolk is near (445, 265) --
-    more than a radius away. The disk is well inside the frame, so no
-    frame-based test can catch it.
+    On tbxta/embryo3/Pos0 this function returns centre (380, 331) radius 57,
+    which sits on trunk tissue while the yolk is around (475, 250) -- roughly two
+    radii away. The disk is well inside the frame, so no frame-based test catches
+    it.
+
+    An earlier version of this docstring blamed the premise: that the yolk is the
+    thickest part of the embryo, which fails for a curled embryo where the trunk
+    overlies the yolk in projection. That was wrong, and the real cause is
+    upstream. `segment_embryo` never puts that yolk in the mask at all, because
+    the yolk images as bright granular tissue near the field median and the
+    `|projection - median|` test fails across it. Measured: a 40-px disk at the
+    hand-located yolk centre is **0%** inside the mask, while the same disk at
+    this function's returned centre is 100% inside it. With no mask over the
+    yolk, the distance transform there is zero, so the maximum has nowhere to go
+    but the trunk. See `segment_embryo` for why that is not fixed here.
+
+    So the premise is sound and the input is not. On a mask with the yolk sealed
+    the disk lands on the yolk sphere.
 
     What the returned flags do and do not mean:
 

@@ -101,8 +101,18 @@ analysis:
    absolute GFP tracks injection efficiency as much as enhancer strength.
 4. **Stage may not be matched.** The `randomseed` embryo looks more developed than
    the `tbxta` pair. That is an observation, not a measurement.
-5. **The embryo is clipped in every frame.** At 0.731 um/px a frame spans
-   1.50 x 1.79 mm and a 2-3 dpf embryo is longer.
+5. **The two `tbxta` fields clip the embryo; the `randomseed` field does not.** At
+   0.731 um/px a frame spans 1.50 x 1.79 mm. A *curled* embryo fits inside that,
+   and the `randomseed` embryo does — its mask clears every frame edge by at least
+   148 px. Both `tbxta` fields run to within 36 px of an edge, the bottom on `Pos0`
+   and the top on `Pos1`, which is why they were stitched. For those two, any
+   `fraction_*` measurement is a fraction of the *visible* region, not of the whole
+   structure.
+
+   An earlier version of this file said the embryo was clipped in **every** frame,
+   reasoning that a 2-3 dpf embryo is longer than 1.79 mm. That is true of arc
+   length and irrelevant to a curled animal's footprint. The `frame_edge` gaps in
+   `orientation.json` are the evidence and they say otherwise for `randomseed`.
 
 **No scale bar appears anywhere.** The acquisition reports 0.14 um/px, which is a
 stale Micro-Manager preset: it would put the frame at 287 x 343 um, smaller than
