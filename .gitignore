@@ -341,3 +341,9 @@ analysis/eval-plan-quality/figures/si7-plan-quality/*.svg
 # which fails if it stops matching `make_si3_specificity.py --print-caption`). Later rules
 # win, so this negation must stay below the exclusion above.
 !analysis/mhb-optimizer-benchmark/figures/*_caption.txt
+
+# Manuscript git-history bundles: local insurance for the two sibling manuscript
+# repos, one of which has an unreachable Overleaf remote (401). ~134 MB. Never commit
+# these. Excluded by EXTENSION, not by directory -- git cannot re-include a file whose
+# parent directory is excluded, and the README beside them must stay tracked.
+analysis/manuscript-history-bundles/*.bundle
