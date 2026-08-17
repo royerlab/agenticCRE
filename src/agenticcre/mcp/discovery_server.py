@@ -250,7 +250,17 @@ async def list_available_species_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "timepoint": {
                 "type": "string",
-                "description": "Developmental timepoint to check",
+                "description": (
+                    "Developmental stage to check. Zebrahub ATAC is staged in "
+                    "SOMITES, not hpf: one of 0somites, 5somites, 10somites, "
+                    "15somites, 20somites, 30somites (~10-24 hpf). This is a "
+                    "DIFFERENT vocabulary from the Decima RNA timepoints "
+                    "(10hpf...10dpf) — an hpf value here returns nothing."
+                ),
+                "enum": [
+                    "0somites", "5somites", "10somites",
+                    "15somites", "20somites", "30somites",
+                ],
             },
         },
         "required": [],
@@ -279,8 +289,17 @@ async def atac_check_availability_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "timepoint": {
                 "type": "string",
-                "description": "Developmental timepoint (default: 16hpf)",
-                "default": "16hpf",
+                "description": (
+                    "Developmental stage (default: 15somites). Zebrahub ATAC is "
+                    "staged in SOMITES, not hpf — a value like '16hpf' matches "
+                    "nothing. 15somites is the closest stage to the repo-wide "
+                    "16hpf default."
+                ),
+                "enum": [
+                    "0somites", "5somites", "10somites",
+                    "15somites", "20somites", "30somites",
+                ],
+                "default": "15somites",
             },
             "atlas_id": {
                 "type": "string",
