@@ -3,6 +3,25 @@
 This directory is the **prose-evolution layer** for the AgenticCRE paper. Compile-ready
 LaTeX lives in the separate `agenticCRE-manuscript` repo (which is git-synced to Overleaf).
 
+> ## Drafting does not happen here (2026-08-17)
+>
+> **Prose drafting moved to Claude Cowork plus Overleaf.** Do not start writing manuscript
+> text into this directory. It stays for the machine-readable and provenance material that
+> the code produces and that the paper cites — the CRE-DesignBench scoring spec, the
+> figure provenance, the code audit, the V1 plan.
+>
+> The `manuscript-drafts` branch was deleted on 2026-08-17. It was 0 commits ahead of
+> `main`, had no remote, and its worktree was already gone, so nothing was lost; its
+> content is on `main`.
+>
+> **Which repo holds the LaTeX.** The live source is
+> `github_repos/manuscript-agentic-reg-seq-design` (remote `royerlab/manuscript-agentic-reg-seq-design`).
+> `github_repos/agenticCRE-manuscript` is a **stale May-2026 Overleaf clone** whose sections
+> are roughly a fifth the size, and whose Overleaf remote returns 401 from HPC. Several
+> pointer docs below still name the stale one; a session that follows them edits a
+> near-empty manuscript. Both repositories' full git history is bundled locally at
+> `analysis/manuscript-history-bundles/` (gitignored, see its README).
+
 ## What lives here
 
 - `paper-plan.md` — single source of truth for target journal, figure list, section ↔
