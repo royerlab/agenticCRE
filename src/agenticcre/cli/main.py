@@ -11,6 +11,7 @@ Usage:
     agenticcre list-celltypes --timepoint 24hpf
 """
 
+import os
 import sys
 import json
 from pathlib import Path
@@ -28,6 +29,8 @@ except ImportError:
 
 from .display import AgenticCREDisplay, TaskStatus
 from .orchestrator import CLIOrchestrator
+from . import banner as _banner
+from .theme import make_console
 
 # Create Typer app
 app = typer.Typer(
@@ -36,22 +39,31 @@ app = typer.Typer(
     add_completion=False,
 )
 
-console = Console()
+console = make_console()
+
+# Module-level UI options set by the `main()` callback so that
+# `print_banner()` and the shared `console` reflect the global flags
+# (`--quiet`, `--big`, `--no-color`) regardless of which subcommand runs.
+_UI_OPTS: Dict[str, object] = {
+    "quiet": False,
+    "big": False,
+    "no_color": False,
+    "layout": "auto",
+}
 
 
 def print_banner():
-    """Print the AgenticCRE banner."""
-    banner = """
-[bold cyan]    ___                    __  _      __________  ______
-   /   | ____ ____  ____  / /_(_)____/ ____/ __ \\/ ____/
-  / /| |/ __ `/ _ \\/ __ \\/ __/ / ___/ /   / /_/ / __/
- / ___ / /_/ /  __/ / / / /_/ / /__/ /___/ _, _/ /___
-/_/  |_\\__, /\\___/_/ /_/\\__/_/\\___/\\____/_/ |_/_____/
-      /____/[/bold cyan]
+    """Print the AgenticCRE startup banner.
 
-[dim]Agentic toolkit for cis-regulatory element design[/dim]
-"""
-    console.print(banner)
+    Delegates to :mod:`agenticcre.cli.banner`; the variant (helix, big
+    wordmark, or one-liner) is chosen from the global UI options set by
+    the ``main()`` callback.
+    """
+    _banner.print_startup_banner(
+        console,
+        quiet=_UI_OPTS["quiet"],
+        big=_UI_OPTS["big"],
+    )
 
 
 @app.command()
@@ -435,7 +447,12 @@ def _run_with_ui(
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
         log_dir = str(output) if output else None
 
-        ui = StreamingUI(console=console, show_reasoning=True, interactive=True)
+        ui = StreamingUI(
+            console=console,
+            show_reasoning=True,
+            interactive=True,
+            layout=_UI_OPTS.get("layout", "auto"),
+        )
         try:
             result = asyncio.run(ui.run_agent(
                 prompt=goal,
@@ -887,6 +904,7 @@ def stream_design(
         console=console,
         show_reasoning=show_reasoning,
         interactive=interactive,
+        layout=_UI_OPTS.get("layout", "auto"),
     )
 
     asyncio.run(
@@ -1203,12 +1221,59 @@ def main(
         "--version", "-V",
         help="Show version and exit"
     ),
+    quiet: bool = typer.Option(
+        False,
+        "--quiet",
+        help="Render the compact one-line startup banner"
+    ),
+    big: bool = typer.Option(
+        False,
+        "--big",
+        help="Render the full 'agenticCRE' wordmark startup banner"
+    ),
+    no_color: bool = typer.Option(
+        False,
+        "--no-color",
+        help="Disable colored output (also honors the NO_COLOR env var)"
+    ),
+    layout: str = typer.Option(
+        "auto",
+        "--layout",
+        help="Streaming layout for `stream` / `design --engine sdk`: "
+             "'dashboard' (mission-control grid), 'adaptive' (single-column), "
+             "'calm' (minimal), or 'auto' (default: pick by terminal width)."
+    ),
 ):
     """
     AgenticCRE - Agentic toolkit for cis-regulatory element design.
 
     Use 'agenticcre design' to start designing regulatory elements.
     """
+    global console
+
+    # Record banner-variant preferences for print_banner() to read.
+    _UI_OPTS["quiet"] = quiet
+    _UI_OPTS["big"] = big
+
+    # Record streaming-layout preference for StreamingUI to read.
+    layout = (layout or "auto").lower()
+    if layout not in {"dashboard", "adaptive", "calm", "auto"}:
+        console.print(
+            f"[red]Error: invalid --layout '{layout}'. "
+            "Choose one of: dashboard, adaptive, calm, auto.[/red]"
+        )
+        raise typer.Exit(2)
+    _UI_OPTS["layout"] = layout
+
+    # Rebuild the shared console with color disabled when requested via the
+    # flag or the NO_COLOR environment variable. make_console() already
+    # honors NO_COLOR on its own, but rebuilding here keeps the module-level
+    # `console` (used by every subcommand) consistent with the flag.
+    disable_color = no_color or bool(os.environ.get("NO_COLOR"))
+    _UI_OPTS["no_color"] = disable_color
+    if disable_color:
+        console = make_console(no_color=True)
+
     if version:
         console.print("[bold]AgenticCRE[/bold] v0.1.0")
         raise typer.Exit()

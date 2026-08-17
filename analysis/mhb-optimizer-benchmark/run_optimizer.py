@@ -175,6 +175,12 @@ def run_ledidi(outdir: Path) -> dict:
         objective_mode="log_gap",
         ratio_epsilon=RATIO_EPSILON,
         cargo_seq=cargo,
+        # Pin the optimizer to the SAME locus this function scores at below.
+        # ledidi_edit resolves its tools through the construct registry, whose
+        # default is pIGLET14a (chr14) since PR #218, while _make_tools() above
+        # pins chr4. Without this the sequence is optimized at chr14 and scored
+        # at chr4. MHB_default IS ("4", 29480218) -- see CHROMOSOME/TSS_START.
+        insertion_site="MHB_default",
         verbose=True,
         output_csv=str(outdir / "ledidi_history.csv"),
     )

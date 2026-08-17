@@ -1,8 +1,38 @@
 #!/usr/bin/env python3
 """
+*** DEPRECATED -- NOT THE PUBLICATION RENDERER. DO NOT USE FOR SI-7. ***
+
+    The manuscript figure is produced by
+        scripts/visualization/publication/plot_si7_plan_quality.py
+    which is style-verified, asserts its ground truth before rendering, and
+    emits vector PDF + SVG. Use that. This script is retained only because
+    docs/manuscript/si-component-map-2026-08-03.md (lines 313, 444) designates
+    its command, and removing it would strand that reference.
+
+    Two independent reasons not to trust this script's numbers:
+
+    1. It counted unscoreable cells as failures. The score columns take the
+       literal value "n/a", which is in pandas' DEFAULT NA sentinel list, so the
+       plain `pd.read_csv` on line ~143 turned those 5 cells into NaN. The guard
+       on line ~46, `~df[dim].isin(["n/a", "error"])`, then failed to exclude
+       them -- they were no longer the *string* "n/a" -- so they stayed in the
+       denominator and were scored as wrong. Fixed 2026-08-11 by reading with
+       keep_default_na=False, but the two scripts still differ in styling and
+       only plot_si7_plan_quality.py checks its own output.
+
+    2. It renders `oracle_score` as "Oracle" accuracy. Before 2026-08-11 that
+       column also carried the behavioural verdict for targets 10/11/12/14/15,
+       so any figure made from an older CSV pools two different measurements
+       into one bar. Regenerate the CSV with scripts/evaluation/score_plans.py
+       before plotting anything from it.
+
+    It also uses RdYlGn (not colourblind-safe) and rasterises its heatmap.
+
+    Background: docs/superpowers/specs/2026-08-11-si7-respec-design.md
+
 Generate Figure 3A: Agent plan quality evaluation results.
 
-Produces publication-quality plots from Tier 1 + Tier 2 evaluation scores.
+Produces plots from Tier 1 + Tier 2 evaluation scores.
 
 Usage:
     python plot_eval_results.py \
@@ -140,7 +170,20 @@ def main():
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    tier1_df = pd.read_csv(args.tier1)
+    print(
+        "\n*** DEPRECATED: this is NOT the SI-7 publication renderer. ***\n"
+        "    Use scripts/visualization/publication/plot_si7_plan_quality.py.\n"
+        "    See this file's module docstring for why these panels are not\n"
+        "    trustworthy (RdYlGn, no ground-truth assertions, rasterised grid).\n"
+    )
+
+    # keep_default_na=False is MANDATORY: "n/a" is a pandas default NA sentinel,
+    # so a plain read turns unscoreable cells into NaN, which then survive the
+    # isin(["n/a"]) guard in plot_tier1_accuracy and are counted as failures.
+    # dtype=str preserves the zero-padded target ids 01..09.
+    tier1_df = pd.read_csv(
+        args.tier1, keep_default_na=False, dtype={"target_id": str}
+    )
 
     plot_tier1_accuracy(tier1_df, output_dir)
     plot_per_target_heatmap(tier1_df, output_dir)

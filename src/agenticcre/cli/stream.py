@@ -36,15 +36,17 @@ from rich.prompt import Prompt
 from rich.rule import Rule
 from rich.text import Text
 
+from agenticcre.cli import dashboard
+from agenticcre.cli.theme import make_console
 from agenticcre.hooks import _strip_mcp_prefix
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 
 
 # Risk tier styling
 RISK_STYLES = {
-    "HIGH": ("bold red", "red"),
-    "MEDIUM": ("bold yellow", "yellow"),
-    "LOW": ("bold green", "green"),
+    "HIGH": ("agcre.risk.high", "agcre.bad"),
+    "MEDIUM": ("agcre.risk.med", "agcre.warn"),
+    "LOW": ("agcre.risk.low", "agcre.ok"),
 }
 
 
@@ -90,10 +92,17 @@ class StreamingUI:
         console: Optional[Console] = None,
         show_reasoning: bool = True,
         interactive: bool = True,
+        layout: str = "auto",
     ):
-        self.console = console or Console()
+        self.console = console or make_console()
         self.show_reasoning = show_reasoning
         self.interactive = interactive
+        # Streaming layout mode: auto|dashboard|adaptive|calm.
+        #   auto      -> dashboard when width >= NARROW_THRESHOLD, else adaptive
+        #   dashboard -> always the mission-control Layout
+        #   adaptive  -> the existing stacked single-column Group view
+        #   calm      -> adaptive for now (see _render TODO)
+        self.layout = layout
 
         # Display state (updated by message processing)
         self._reasoning_text: List[str] = []
@@ -106,6 +115,7 @@ class StreamingUI:
         self._ism_viewers: Dict[str, Any] = {}
         self._ism_lead_label: Optional[str] = None  # label of seed shown in full render
         self._done = False
+        self._goal = ""  # the design prompt — pinned at the very top of the dashboard
         self._lock = threading.Lock()
 
     async def run_agent(
@@ -146,6 +156,11 @@ class StreamingUI:
 
         # Prompt for goal at startup if not provided (Claude-Code-like UX)
         if not prompt:
+            if not self.interactive:
+                self.console.print(
+                    "[agcre.warn]Batch mode requires a prompt; exiting.[/agcre.warn]"
+                )
+                return None
             self.console.print(
                 Panel(
                     Text(
@@ -153,25 +168,27 @@ class StreamingUI:
                         "  Design a synthetic enhancer for zebrafish at 16hpf\n"
                         "  Design a muscle-specific enhancer at 16hpf\n"
                         "  List zebrafish cell types at 24hpf",
-                        style="dim",
+                        style="agcre.dim",
                     ),
-                    title="[bold cyan]AgenticCRE[/bold cyan]",
-                    border_style="cyan",
+                    title="[agcre.title]AgenticCRE[/agcre.title]",
+                    border_style="agcre.border.accent",
                 )
             )
-            prompt = Prompt.ask("[bold cyan]Goal[/bold cyan]", console=self.console).strip()
+            prompt = Prompt.ask("[agcre.accent]Goal[/agcre.accent]", console=self.console).strip()
             if not prompt:
-                self.console.print("[yellow]No goal entered — exiting.[/yellow]")
+                self.console.print("[agcre.warn]No goal entered — exiting.[/agcre.warn]")
                 return
             self.console.print()
         else:
             self.console.print(
                 Panel(
-                    Text(f"Goal: {prompt}", style="bold white"),
-                    title="[bold cyan]AgenticCRE[/bold cyan]",
-                    border_style="cyan",
+                    Text(f"Goal: {prompt}", style="agcre.txt"),
+                    title="[agcre.title]AgenticCRE[/agcre.title]",
+                    border_style="agcre.border.accent",
                 )
             )
+
+        self._goal = prompt or ""  # pin the prompt at the top of the dashboard for the whole run
 
         agent = AgenticCREAgent(
             organism=organism,
@@ -179,13 +196,13 @@ class StreamingUI:
             verbose=False,
             max_turns=max_turns,
             log_dir=log_dir,
-            interactive=True,  # human can answer AskUserQuestion → substring+gate resolution
+            interactive=self.interactive,
         )
 
         options = agent._build_options(prompt)
         if log_dir:
             self.console.print(
-                f"[dim]Logging session to: {agent._hooks.session_dir}[/dim]\n"
+                f"[agcre.dim]Logging session to: {agent._hooks.session_dir}[/agcre.dim]\n"
             )
 
         with Live(
@@ -236,18 +253,18 @@ class StreamingUI:
                                 break  # task complete
 
                         # Task done — REPL: ask for next message
-                        if not repl:
+                        if not repl or not self.interactive:
                             break
 
                         live.stop()
                         self.console.print()
-                        self.console.print(Rule("[dim]Task complete[/dim]", style="dim"))
+                        self.console.print(Rule("[agcre.dim]Task complete[/agcre.dim]", style="agcre.dim"))
                         self.console.print(
-                            "[dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/dim]"
+                            "[agcre.dim]Enter a follow-up, or empty / 'exit' / Ctrl-D to quit.[/agcre.dim]"
                         )
                         try:
                             next_prompt = Prompt.ask(
-                                "[bold cyan]>[/bold cyan]",
+                                "[agcre.accent]>[/agcre.accent]",
                                 default="",
                                 console=self.console,
                             ).strip()
@@ -262,7 +279,7 @@ class StreamingUI:
                             live.start()
 
             except KeyboardInterrupt:
-                self.console.print("\n[yellow]Agent stopped by user.[/yellow]")
+                self.console.print("\n[agcre.warn]Agent stopped by user.[/agcre.warn]")
             finally:
                 poll_task.cancel()
                 try:
@@ -273,13 +290,13 @@ class StreamingUI:
         # Final result + log dir reminder
         from agenticcre.hooks import FileLoggingHooks
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=prompt)
         if log_dir and isinstance(agent._hooks, FileLoggingHooks):
             agent._hooks.end_session(result)
         self._print_final_result(result)
         if log_dir and getattr(agent._hooks, "session_dir", None):
             self.console.print(
-                f"[dim]Session logs: {agent._hooks.session_dir}[/dim]"
+                f"[agcre.dim]Session logs: {agent._hooks.session_dir}[/agcre.dim]"
             )
         # Return the result so callers (e.g. `agenticcre design --engine sdk`)
         # can persist flat artifacts; the `stream` command ignores the return.
@@ -428,30 +445,223 @@ class StreamingUI:
                 return True
         return False
 
+    @staticmethod
+    def _question_items(tool_input: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Normalize canonical batched and legacy singular question payloads."""
+        questions = tool_input.get("questions")
+        if isinstance(questions, list):
+            items = [question for question in questions if isinstance(question, dict)]
+            if items:
+                return items
+
+        return [
+            {
+                "header": tool_input.get("header", ""),
+                "question": tool_input.get("question", "The agent has a question:"),
+                "options": tool_input.get("options", []),
+                "multiSelect": tool_input.get("multiSelect", False),
+            }
+        ]
+
     def _handle_question(self, msg: Any) -> str:
         """Handle an AskUserQuestion by prompting the user."""
-        from claude_agent_sdk import AssistantMessage, ToolUseBlock
+        from claude_agent_sdk import ToolUseBlock
+
+        if not self.interactive:
+            from agenticcre.agent import HEADLESS_ASKUSER_SENTINEL
+
+            return HEADLESS_ASKUSER_SENTINEL
 
         for block in msg.content:
             if isinstance(block, ToolUseBlock) and block.name == "AskUserQuestion":
-                question = block.input.get("question", "The agent has a question:")
+                tool_input = block.input if isinstance(block.input, dict) else {}
+                questions = self._question_items(tool_input)
+                question_text = Text()
+
+                for question_index, item in enumerate(questions, 1):
+                    header = str(item.get("header") or "").strip()
+                    question = str(item.get("question") or "The agent has a question:")
+                    if len(questions) > 1:
+                        question_text.append(f"{question_index}. ", style="bold")
+                    if header:
+                        question_text.append(f"{header}: ", style="bold")
+                    question_text.append(question + "\n")
+
+                    options = item.get("options") or []
+                    for option_index, option in enumerate(options, 1):
+                        if isinstance(option, dict):
+                            label = str(option.get("label") or option_index)
+                            description = str(option.get("description") or "")
+                        else:
+                            label = str(option)
+                            description = ""
+                        question_text.append(f"   {option_index}. {label}")
+                        if description:
+                            question_text.append(f" — {description}", style="dim")
+                        question_text.append("\n")
+                    if item.get("multiSelect"):
+                        question_text.append(
+                            "   Select one or more options.\n", style="dim"
+                        )
+                    if question_index < len(questions):
+                        question_text.append("\n")
+
                 self.console.print()
                 self.console.print(
                     Panel(
-                        Text(question, style="bold"),
-                        title="[bold yellow]Agent Question[/bold yellow]",
-                        border_style="yellow",
+                        question_text,
+                        title="[agcre.warn]Agent Question[/agcre.warn]",
+                        border_style="agcre.warn",
                         padding=(1, 2),
                     )
                 )
-                answer = Prompt.ask("[yellow]Your answer[/yellow]", console=self.console)
+                answers = []
+                for question_index, item in enumerate(questions, 1):
+                    prompt_label = "Your answer"
+                    if len(questions) > 1:
+                        prompt_label += f" ({question_index}/{len(questions)})"
+                    answer = Prompt.ask(
+                        f"[agcre.warn]{prompt_label}[/agcre.warn]",
+                        console=self.console,
+                    )
+                    question = str(item.get("question") or f"Question {question_index}")
+                    answers.append((question, answer))
                 self.console.print()
-                return answer
+                if len(answers) == 1:
+                    return answers[0][1]
+                formatted = ["Answers to the agent's questions:"]
+                formatted.extend(
+                    f"- {question}: {answer}" for question, answer in answers
+                )
+                return "\n".join(formatted)
 
         return ""
 
-    def _render(self) -> Group:
-        """Render the complete streaming UI."""
+    def _resolve_layout_mode(self) -> str:
+        """Resolve the effective layout branch for :meth:`_render`.
+
+        Returns one of ``"dashboard"`` or ``"adaptive"``:
+
+        * ``auto``      -> ``dashboard`` if the console is at least
+          :data:`dashboard.NARROW_THRESHOLD` cols wide, else ``adaptive``.
+        * ``dashboard`` -> always ``dashboard``.
+        * ``adaptive`` / ``calm`` -> ``adaptive`` (calm == adaptive for now;
+          # TODO: dedicated calm focal view).
+        """
+        mode = (self.layout or "auto").lower()
+        if mode == "dashboard":
+            return "dashboard"
+        if mode in ("adaptive", "calm"):
+            return "adaptive"
+        # auto (and any unknown value): decide by width
+        if self.console.size.width >= dashboard.NARROW_THRESHOLD:
+            return "dashboard"
+        return "adaptive"
+
+    def _lead_ism_viewer(self):
+        """Return the ISMViewer whose state should feed the dashboard ISM slice.
+
+        Mirrors the lead choice used by :meth:`_render_ism_viewers`: the single
+        viewer when there is exactly one, else the locked-in lead label if any,
+        else the first viewer. Returns ``None`` when no viewer exists.
+        """
+        viewers = self._ism_viewers
+        if not viewers:
+            return None
+        if len(viewers) == 1:
+            return next(iter(viewers.values()))
+        if self._ism_lead_label and self._ism_lead_label in viewers:
+            return viewers[self._ism_lead_label]
+        return next(iter(viewers.values()))
+
+    def _dashboard_snapshot(self) -> "dashboard.RunState":
+        """Build a :class:`dashboard.RunState` from the current display state.
+
+        Called under ``self._lock``. Maps StreamingUI's existing fields onto the
+        shared dashboard contract; the ISM slice comes from the lead ISMViewer's
+        ``.state`` (empty-safe when no optimization is running yet).
+        """
+        # Reasoning: latest thinking block, capped to the last ~12 lines.
+        reasoning = ""
+        if self.show_reasoning and self._reasoning_text:
+            reasoning = "\n".join(self._reasoning_text[-1].splitlines()[-12:])
+
+        # Tool events -> dashboard tool rows.
+        tools: List[dict] = []
+        for event in self._tool_events:
+            if event.status == "running":
+                state = "running"
+            else:  # success / failure
+                state = "done"
+            detail = event.result_summary or ""
+            if not detail and event.tool_input:
+                detail = str(event.tool_input)
+            if len(detail) > 60:
+                detail = detail[:57] + "..."
+            tools.append(dict(
+                name=event.bare_name,
+                risk=event.risk_tier.lower(),
+                state=state,
+                detail=detail,
+                duration=event.elapsed_str,
+            ))
+
+        # Status breadcrumb: name of the currently running tool, if any.
+        status = ""
+        running = [e for e in self._tool_events if e.status == "running"]
+        if running:
+            status = running[-1].bare_name
+
+        snap = dashboard.RunState(
+            goal=self._goal,
+            status=status,
+            reasoning=reasoning,
+            tools=tools,
+            tasks=[],  # TODO(follow-up): StreamingUI has no task plan yet.
+            turns=self._num_turns,
+            cost=f"${self._cost_usd:.4f}" if self._cost_usd else "",
+            model="",  # StreamingUI does not currently track the model string.
+            done=self._done,
+        )
+
+        # ISM slice from the lead viewer's accumulated state.
+        viewer = self._lead_ism_viewer()
+        if viewer is not None and viewer.state.rounds:
+            state = viewer.state
+            last = state.rounds[-1]
+            snap.sequence = state.current_sequence or ""
+            snap.mutated_positions = set(state.mutated_positions)
+            snap.current_pos = last.position
+            snap.target = last.target_mean
+            snap.background = last.background_mean
+            snap.gap_history = [
+                r.target_mean - r.background_mean for r in state.rounds
+            ]
+            snap.mutation_log = [
+                dict(round=r.round_num, pos=r.position, old=r.old_base,
+                     new=r.base, delta=r.delta_specificity)
+                for r in state.rounds
+            ]
+
+        return snap
+
+    def _render(self):
+        """Render the streaming UI.
+
+        Branches on :meth:`_resolve_layout_mode`:
+
+        * ``"dashboard"`` -> a populated ``dashboard.render_dashboard`` Layout
+          built from a :class:`dashboard.RunState` snapshot.
+        * ``"adaptive"``  -> the existing stacked ``Group`` view (unchanged).
+        """
+        if self._resolve_layout_mode() == "dashboard":
+            with self._lock:
+                snapshot = self._dashboard_snapshot()
+            return dashboard.render_dashboard(
+                snapshot, width=self.console.size.width
+            )
+
+        # --- adaptive branch: the existing Group view (unchanged) ---
         components = []
 
         with self._lock:
@@ -464,9 +674,9 @@ class StreamingUI:
 
                 components.append(
                     Panel(
-                        Text(latest, style="dim italic"),
-                        title="[bold]Reasoning[/bold]",
-                        border_style="cyan",
+                        Text(latest, style="agcre.reason"),
+                        title="[agcre.title]Reasoning[/agcre.title]",
+                        border_style="agcre.border.accent",
                         padding=(0, 1),
                     )
                 )
@@ -488,8 +698,8 @@ class StreamingUI:
                 components.append(
                     Panel(
                         Markdown(text),
-                        title="[bold]Agent Output[/bold]",
-                        border_style="green",
+                        title="[agcre.title]Agent Output[/agcre.title]",
+                        border_style="agcre.border.ok",
                         padding=(0, 1),
                     )
                 )
@@ -497,19 +707,19 @@ class StreamingUI:
             # Status footer
             if self._done:
                 footer = Text()
-                footer.append(f"Done  ", style="bold green")
-                footer.append(f"Turns: {self._num_turns}  ", style="dim")
-                footer.append(f"Cost: ${self._cost_usd:.4f}", style="dim")
+                footer.append(f"Done  ", style="agcre.foot.done")
+                footer.append(f"Turns: {self._num_turns}  ", style="agcre.dim")
+                footer.append(f"Cost: ${self._cost_usd:.4f}", style="agcre.dim")
                 components.append(footer)
             elif self._tool_events:
                 running = [e for e in self._tool_events if e.status == "running"]
                 if running:
                     footer = Text()
-                    footer.append(f"Running: {running[-1].bare_name} ({running[-1].elapsed_str})", style="yellow")
+                    footer.append(f"Running: {running[-1].bare_name} ({running[-1].elapsed_str})", style="agcre.info")
                     components.append(footer)
 
         if not components:
-            components.append(Text("[dim]Waiting for agent response...[/dim]"))
+            components.append(Text("Waiting for agent response...", style="agcre.dim"))
 
         return Group(*components)
 
@@ -577,50 +787,50 @@ class StreamingUI:
         for event in self._tool_events[-8:]:
             # Status icon
             if event.status == "running":
-                icon = Text("⣾", style="bold cyan")
+                icon = Text("⣾", style="agcre.info")
             elif event.status == "success":
-                icon = Text("✓", style="bold green")
+                icon = Text("✓", style="agcre.ok")
             else:
-                icon = Text("✗", style="bold red")
+                icon = Text("✗", style="agcre.bad")
 
             # Tool name
-            tool_text = Text(event.bare_name, style="bold white")
+            tool_text = Text(event.bare_name, style="agcre.txt")
 
             # Risk tier
-            risk_style, _ = RISK_STYLES.get(event.risk_tier, ("dim", "dim"))
+            risk_style, _ = RISK_STYLES.get(event.risk_tier, ("agcre.dim", "agcre.dim"))
             risk_text = Text(event.risk_tier, style=risk_style)
 
             # Elapsed time
-            time_text = Text(event.elapsed_str, style="dim")
+            time_text = Text(event.elapsed_str, style="agcre.dim")
 
             # Detail: brief input summary
             detail = Text()
             if event.bare_name in ("decima_optimize", "similarity_optimize"):
                 target = event.tool_input.get("target_celltype", "?")
-                detail.append(f"target={target}", style="dim")
+                detail.append(f"target={target}", style="agcre.dim")
             elif event.bare_name == "decima_optimize_seeds":
                 n_seeds = event.tool_input.get("n_seeds", len(event.tool_input.get("seeds", [])) or 3)
                 target = event.tool_input.get("target_celltype", "?")
-                detail.append(f"{n_seeds} seeds, target={target}", style="dim")
+                detail.append(f"{n_seeds} seeds, target={target}", style="agcre.dim")
             elif event.bare_name == "decima_predict":
                 seq = event.tool_input.get("sequence", "")
-                detail.append(f"seq={seq[:20]}...", style="dim") if seq else None
+                detail.append(f"seq={seq[:20]}...", style="agcre.dim") if seq else None
             elif event.result_summary:
-                detail.append(event.result_summary[:40], style="dim")
+                detail.append(event.result_summary[:40], style="agcre.dim")
 
             table.add_row(icon, tool_text, risk_text, time_text, detail)
 
         return Panel(
             table,
-            title="[bold]Tool Calls[/bold]",
-            border_style="blue",
+            title="[agcre.title]Tool Calls[/agcre.title]",
+            border_style="agcre.border",
             padding=(0, 1),
         )
 
     def _print_final_result(self, result) -> None:
         """Print the final design result."""
         self.console.print()
-        self.console.print(Rule("[bold]Result[/bold]", style="green"))
+        self.console.print(Rule("[agcre.title]Result[/agcre.title]", style="agcre.border.ok"))
 
         if result.designed_sequence:
             self.console.print(f"[bold]Status:[/bold] {result.status}")
@@ -630,7 +840,7 @@ class StreamingUI:
             from agenticcre.cli.ism_viewer import BASE_COLORS
             seq_text = Text()
             for i, base in enumerate(result.designed_sequence):
-                color = BASE_COLORS.get(base.upper(), "white")
+                color = BASE_COLORS.get(base.upper(), "agcre.txt")
                 seq_text.append(base, style=color)
                 if (i + 1) % 60 == 0:
                     seq_text.append("\n")
@@ -640,11 +850,11 @@ class StreamingUI:
                 self.console.print()
                 for key, val in result.scores.items():
                     if isinstance(val, float):
-                        self.console.print(f"  {key}: [cyan]{val:.4f}[/cyan]")
+                        self.console.print(f"  {key}: [agcre.accent2]{val:.4f}[/agcre.accent2]")
                     else:
-                        self.console.print(f"  {key}: [cyan]{val}[/cyan]")
+                        self.console.print(f"  {key}: [agcre.accent2]{val}[/agcre.accent2]")
         else:
             self.console.print(f"[bold]Status:[/bold] {result.status}")
-            self.console.print("[dim]No designed sequence extracted.[/dim]")
+            self.console.print("[agcre.dim]No designed sequence extracted.[/agcre.dim]")
 
         self.console.print()

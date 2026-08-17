@@ -38,7 +38,7 @@ checkpoint changes the *weights*, not the *interface*.
 |---|---|
 | **Lab artifact path** | ``/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
 | **Training data** | Zebrahub multiome (annotated_data/objects_v2) |
-| **Cell-type count** | 304 (28 broad cell types × 6 developmental timepoints, with refinements) |
+| **Head count** | 304 heads, where one head = (anatomical label, timepoint). 154 labels x 10 timepoints, SPARSE (~20% occupancy) — not a cross product, and not 304 per timepoint. |
 | **Reference genome** | GRCz11 |
 | **Pretraining** | Initialized from the human Decima checkpoint, then zebrafish-tuned (lr=3e-5, seed=42) |
 | **Owner** | Mathias Voges (Royer lab); see CLAUDE.md "Reference Data Paths" |
@@ -83,9 +83,13 @@ unambiguously means DanioDecima for zebrafish.
   for cell types with low cell counts in the training atlas. The
   biologist agent's "Q1 — atlas: is this celltype well-characterized?"
   check is the line of defense.
-- **Timepoint coverage gaps.** Zebrahub's 6 developmental timepoints
-  are not uniform; predictions for timepoints far from the nearest
-  training timepoint are extrapolations.
+- **Timepoint coverage gaps.** Zebrahub's 10 developmental timepoints
+  (`10hpf`, `12hpf`, `14hpf`, `16hpf`, `19hpf`, `24hpf`, `2dpf`, `3dpf`,
+  `5dpf`, `10dpf`) are not uniform — per-timepoint head counts range from
+  12 to 45 — and predictions for timepoints far from the nearest training
+  timepoint are extrapolations. Match these strings EXACTLY: tasks are
+  selected by string equality, so `48hpf` matches nothing where `2dpf`
+  matches 41 heads.
 - **GRCz11 vs GRCz12 mismatch.** All training was on GRCz11. Coordinates
   from GRCz12-derived annotations need lift-over before use as
   ``insertion_site`` arguments.

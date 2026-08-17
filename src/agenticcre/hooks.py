@@ -51,16 +51,17 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
 
     optimization_tools = {
         "decima_optimize", "similarity_optimize", "multi_init_optimize",
-        "coda_optimize", "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
+        "ledidi_edit", "ledidi_optimize", "ledidi_compare_to_ism",
         "mammalian_optimize",
     }
     prediction_tools = {
-        "decima_predict", "coda_predict", "mammalian_predict",
+        "decima_predict", "mammalian_predict",
     }
     analysis_tools = {
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
+        "quick_ood_score", "batch_ood_analysis",
         "polygraph_score", "compare_naturalness",
         "motif_scan", "motif_interpret",
         "score_motif_windows",
@@ -73,7 +74,7 @@ def _categorize_tool(tool_name: str) -> TaskCategory:
         "peaks_from_de_genes",
     }
     lookup_tools = {
-        "decima_list_celltypes", "decima_filter_tasks", "coda_list_celltypes",
+        "decima_list_celltypes", "decima_filter_tasks",
         "mammalian_list_celltypes",
         "get_similarity_weights", "compare_candidates", "rank_candidates",
     }
@@ -546,6 +547,9 @@ class FileLoggingHooks:
         self.session_dir: Optional[Path] = None
         self.tool_calls_file: Optional[Path] = None
         self.observation_log_file: Optional[Path] = None  # M2
+        self._previous_session_dir_env: Optional[str] = None
+        self._had_previous_session_dir_env = False
+        self._owns_session_dir_env = False
 
         # DEFECT-1 (2026-06): the orchestrator's final SDK assistant text.
         # AgenticCREAgent pushes this via ``set_final_text`` before
@@ -583,6 +587,10 @@ class FileLoggingHooks:
         # that observation_log lives in, even when the sub-agent runs in
         # a separate SDK conversation context.
         import os as _os
+        if not self._owns_session_dir_env:
+            self._had_previous_session_dir_env = "AGENTICCRE_SESSION_DIR" in _os.environ
+            self._previous_session_dir_env = _os.environ.get("AGENTICCRE_SESSION_DIR")
+            self._owns_session_dir_env = True
         _os.environ["AGENTICCRE_SESSION_DIR"] = str(self.session_dir)
 
         metadata = {
@@ -806,6 +814,21 @@ class FileLoggingHooks:
                 f"[logging] auto-review failed (non-fatal): {e}",
                 file=sys.stderr,
             )
+
+        self._restore_session_dir_env()
+
+    def _restore_session_dir_env(self) -> None:
+        """Restore the process environment value that preceded this session."""
+        if not self._owns_session_dir_env:
+            return
+
+        import os as _os
+        if self._had_previous_session_dir_env:
+            assert self._previous_session_dir_env is not None
+            _os.environ["AGENTICCRE_SESSION_DIR"] = self._previous_session_dir_env
+        else:
+            _os.environ.pop("AGENTICCRE_SESSION_DIR", None)
+        self._owns_session_dir_env = False
 
     def finalize_subagent_observation_logs(self) -> Dict[str, Any]:
         """Emit per-role ``{role}_observation_log.jsonl`` files in

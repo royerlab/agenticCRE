@@ -143,14 +143,14 @@ class TestBuildConstruct:
     """Test construct assembly."""
 
     def test_default_construct(self):
-        """Default construct should use EBFP at MHB_default without UTR."""
+        """Default construct should use mNeonGreen at pIGLET14a (updated 2026-07-03)."""
         construct = build_construct()
         assert isinstance(construct, Construct)
-        assert construct.fp.name == "EBFP"
-        assert construct.insertion_site.name == "MHB_default"
-        assert construct.utr is None
-        assert construct.cargo_sequence == HARDCODED_EBFP
-        assert construct.tss_location == ("4", 29480218)
+        assert construct.fp.name == "mNeonGreen"
+        assert construct.insertion_site.name == "pIGLET14a"
+        assert construct.utr is None  # build_construct()'s own default is include_utr=False
+        assert construct.cargo_sequence == get_fp_sequence("mNeonGreen")
+        assert construct.tss_location == ("14", 32826253)
 
     def test_construct_with_utr(self):
         """Construct with UTR should concatenate FP + SV40 polyA."""
@@ -239,11 +239,11 @@ class TestConstructRegistry:
         assert utr.sequence.startswith("AACTTGTTTATTGCAGC")
 
     def test_default_fp_name(self):
-        """Default FP should be EBFP per config."""
+        """Default FP should be mNeonGreen per config (updated 2026-07-03)."""
         registry = ConstructRegistry()
-        assert registry.get_default_fp_name() == "EBFP"
+        assert registry.get_default_fp_name() == "mNeonGreen"
 
     def test_default_insertion_site_name(self):
-        """Default insertion site should be MHB_default per config."""
+        """Default insertion site should be pIGLET14a per config (updated 2026-07-03)."""
         registry = ConstructRegistry()
-        assert registry.get_default_insertion_site_name() == "MHB_default"
+        assert registry.get_default_insertion_site_name() == "pIGLET14a"

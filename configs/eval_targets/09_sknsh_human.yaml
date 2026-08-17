@@ -1,4 +1,4 @@
-# Target 09: SKNSH (Human Neural) — CODA Oracle (Medium)
+# Target 09: SKNSH (Human Neural) — gReLU Oracle (Medium)
 # Tests oracle switching for neural target.
 
 target:
@@ -11,14 +11,15 @@ target:
   difficulty: medium
 
 expected:
-  oracle: "coda"
+  oracle: "grelu"
   objective: "log_gap"
   seed_strategy: "random"
-  optimizer: "coda_optimize"
+  optimizer: "grelu_optimize"
   qc_steps:
-    - "motif_scan"
+    - "jaspar_scan"
 
 acceptable_alternatives:
+  oracle: ["mpra-gosai", "grelu-mpra-gosai", "borzoi", "atac-catlas"]
   objective: ["simple_gap"]
 
 rationale:

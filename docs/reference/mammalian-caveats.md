@@ -75,10 +75,17 @@ HuggingFace zoo (the path used by `Genentech/decima-model`). A second env,
 **`gReLu-decima-hf`**, has gReLU unpinned + `huggingface_hub ≥ 0.23`.
 
 - Borzoi / ATAC-CATlas / MPRA-Gosai run fine in the default `gReLu` env.
-- `mammalian_predict(model="decima", organism="human", ...)` checks
-  `CONDA_DEFAULT_ENV`. If it isn't `gReLu-decima-hf`, the loader raises
-  `DecimaEnvUnavailable` with a clear remediation message — it does NOT
-  silently fall back.
+- `mammalian_predict(model="decima", organism="human", ...)` no longer requires
+  you to be *in* `gReLu-decima-hf`. It bridges: the forward pass runs in a
+  subprocess under that env via `conda run`, so the tool works when called from
+  the `gReLu`-hosted MCP server. If `decima` is importable in the current
+  interpreter it runs in-process instead. `MammalianDecimaLoader.load()` still
+  raises `DecimaEnvUnavailable` — that IS the in-process path — but `predict()`
+  and `list_celltypes()` route through the bridge.
+- Decima's 201 cell-type labels are its **own** vocabulary, not Census/CL.
+  Neither `cardiomyocyte` nor `cardiac muscle cell` exists in it. Browse the real
+  labels with `mammalian_list_celltypes(model="decima")` before passing
+  `celltypes=`.
 - See [`docs/envs/grelu-decima-hf.md`](../envs/grelu-decima-hf.md) for the
   recipe and activation steps.
 - Decima for **mouse** is unavailable in v1 (the public `Genentech/decima-model`
@@ -179,7 +186,7 @@ Sources **NOT** included in v1 (explicit decision):
 |---|---|
 | `TEST_MODE=fast` (default) | All `tests/unit/mammalian/` runs with mocked HTTP (ENCODE / NCBI / Ensembl) + mocked `grelu_*` + mocked `census_*`. No GPU, no network. |
 | `TEST_MODE=standard` | Same as fast (Decima still skipped). |
-| `TEST_MODE=full` | Enables `tests/integration/test_mammalian_decima_smoke.py`. Decima checks are gated by `CONDA_DEFAULT_ENV == "gReLu-decima-hf"`. |
+| `TEST_MODE=full` | Enables `tests/integration/test_mammalian_decima_smoke.py`. Decima checks require the `gReLu-decima-hf` env to exist (reached via the subprocess bridge), not to be the active env. |
 
 Unit tests under `tests/unit/mammalian/`:
 `test_phase1_imports.py`, `test_encode_screen.py`, `test_ncbi_rfe.py`,

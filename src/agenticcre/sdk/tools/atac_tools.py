@@ -15,12 +15,13 @@ workflow gracefully skips ATAC-based refinement.
 Usage:
     from agenticcre.sdk.tools.atac_tools import atac_peaks_near_tss
 
-    # Check if ATAC data is available
-    check = atac_check_availability("zebrahub", "16hpf")
+    # Check if ATAC data is available. NOTE: Zebrahub ATAC is staged in
+    # SOMITES, not hpf -- see ZEBRAHUB_ATAC_STAGES below.
+    check = atac_check_availability("zebrahub", "15somites")
     if check["available"]:
         result = atac_peaks_near_tss(
             genes=["myod1", "myog"],
-            timepoint="16hpf",
+            timepoint="15somites",
             window=2000
         )
 """
@@ -31,6 +32,34 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from agenticcre.data import paths
+
+
+# Zebrahub multiome ATAC stage vocabulary — VERBATIM, read from the data.
+#
+# Source: the `<celltype>_<stage>` column names of
+# leiden_by_pseudobulk.csv in the Zebrahub-Multiome V3 cache. Six stages,
+# matching the "28 celltypes x 6 timepoints" the cache is documented with.
+#
+# THESE ARE SOMITE STAGES, NOT hpf. The previous literal here was
+# ["16hpf", "24hpf", "48hpf"], which is wrong in format, count and value: it
+# accepted three strings that appear nowhere in the data and rejected all six
+# that do. Because atac_check_availability GATES on membership, the effect was
+# an authoritative-looking "ATAC data not available for timepoint 'X'" for
+# every real stage.
+#
+# Somite stages span roughly 10-24 hpf (somite number -> hours follows standard
+# Kimmel et al. 1995 staging; treat any hpf equivalence as APPROXIMATE and for
+# interpretation only). Only the strings below are valid for matching.
+#
+# Distinct from BOTH Decima head vocabularies — see ZEBRAHUB_DECIMA_TIMEPOINTS
+# in sdk/prompts.py (RNA, V2) and DANIOCELL_STAGE_GROUPS in atlas_tools.py
+# (RNA, V3). Three datasets, three vocabularies, no shared strings.
+ZEBRAHUB_ATAC_STAGES = [
+    "0somites", "5somites", "10somites", "15somites", "20somites", "30somites",
+]
+
+# Closest stage to the repo-wide 16hpf default (~15 somites at 28.5 C).
+ZEBRAHUB_ATAC_DEFAULT_STAGE = "15somites"
 
 
 # Default paths for ATAC data (resolved via env / configs/paths.yaml; may be None)
@@ -97,15 +126,23 @@ def atac_check_availability(
         if exists:
             any_available = True
 
-    # For Zebrahub, timepoints with ATAC
-    atac_timepoints = ["16hpf", "24hpf", "48hpf"] if atlas_id == "zebrahub" else []
+    # For Zebrahub, stages with ATAC (somite stages; see ZEBRAHUB_ATAC_STAGES)
+    atac_timepoints = list(ZEBRAHUB_ATAC_STAGES) if atlas_id == "zebrahub" else []
 
     if timepoint and timepoint not in atac_timepoints:
         return {
             "available": False,
             "atlas_id": atlas_id,
             "timepoint": timepoint,
-            "note": f"ATAC data not available for timepoint '{timepoint}'",
+            # Name the vocabulary in the message. A bare "not available" reads
+            # as a coverage limit when the real cause is usually a format
+            # mismatch: Zebrahub ATAC is staged in somites, not hpf.
+            "note": (
+                f"ATAC data not available for timepoint '{timepoint}'. "
+                f"Zebrahub ATAC is staged in SOMITES, not hpf — valid values "
+                f"are {atac_timepoints}. This is a different vocabulary from "
+                f"the Decima RNA timepoints (10hpf...10dpf)."
+            ),
             "available_timepoints": atac_timepoints,
         }
 
@@ -120,7 +157,9 @@ def atac_check_availability(
 
 def atac_peaks_near_tss(
     genes: List[str],
-    timepoint: str = "16hpf",
+    # Was "16hpf", which atac_check_availability now (correctly) refuses:
+    # Zebrahub ATAC has no hpf stages, so the default could never succeed.
+    timepoint: str = ZEBRAHUB_ATAC_DEFAULT_STAGE,
     atlas_id: str = "zebrahub",
     window: int = 2000,
     min_accessibility: float = 0.1,

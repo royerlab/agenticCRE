@@ -15,10 +15,17 @@ three human cell lines: **K562 (erythroleukemia), HepG2 (hepatoma),
 SKNSH (neuroblastoma)**.
 
 This is the **MPRA-native human predictor** for this project,
-replacing the deprecated standalone CODA / Malinois integration. The
-old ``coda_*`` MCP tools were dropped in PR-C; the file
-``coda_tools.py`` remains on disk for benchmark reproducibility but
-new code uses ``predict_activity(model="grelu-mpra-gosai")``.
+replacing the retired standalone CODA / Malinois integration. The old
+``coda_*`` MCP tools were dropped in PR-C, and ``coda_tools.py`` was
+archived to ``_archive/coda-2026-08/`` on 2026-08-10. Use
+``predict_activity(model="grelu-mpra-gosai")``.
+
+Both are trained on the same Gosai et al. 2024 lentiMPRA with the same
+three log2FC heads, so this substitutes the **capability**. It does not
+reproduce the **numbers**: Malinois is BassetBranched over a 600 bp
+receptive field, this is a fine-tuned Enformer. Never relabel a
+Malinois score as an mpra-gosai score. To regenerate Malinois numbers,
+see ``_archive/coda-2026-08/README.md``.
 
 ## Inputs
 

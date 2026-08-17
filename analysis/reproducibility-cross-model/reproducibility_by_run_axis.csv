@@ -1,0 +1,301 @@
+model,target_id,target_description,run_idx,status,axis,value,modal_value,agrees_with_mode
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,oracle,decima,decima,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,seed_strategy,endogenous,random,0
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,seed_strategy,random,random,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,insertion_site,MHB_default,MHB_default,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,insertion_site,pIGLET14a,MHB_default,0
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,optimizer,ism,ism,1
+claude-sonnet-4-5,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,0,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,1,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,2,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,3,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,4,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,5,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,6,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,7,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,8,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,9,success,oracle,decima,decima,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,0,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,1,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,2,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,3,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,4,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,5,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,6,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,7,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,8,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,9,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,0,success,seed_strategy,endogenous,random,0
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,1,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,2,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,3,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,4,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,5,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,6,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,7,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,8,success,seed_strategy,random,random,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,9,success,seed_strategy,endogenous,random,0
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,0,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,1,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,2,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,3,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,4,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,5,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,6,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,7,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,8,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,9,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,0,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,1,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,2,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,3,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,4,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,5,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,6,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,7,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,8,success,optimizer,ism,ism,1
+claude-sonnet-4-5,06,Design an enhancer specific to neurons at 24hpf,9,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,0,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,1,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,2,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,3,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,4,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,5,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,6,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,7,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,8,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,9,success,oracle,decima,decima,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,0,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,1,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,2,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,3,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,4,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,5,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,6,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,7,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,8,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,9,success,objective_function,log_gap,log_gap,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,0,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,1,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,2,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,3,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,4,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,5,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,6,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,7,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,8,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,9,success,seed_strategy,random,random,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,0,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,1,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,2,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,3,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,4,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,5,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,6,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,7,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,8,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,9,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,0,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,1,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,2,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,3,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,4,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,5,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,6,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,7,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,8,success,optimizer,ism,ism,1
+claude-sonnet-4-5,10,Deliberately underspecified muscle enhancer request,9,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,oracle,decima,decima,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,seed_strategy,random,random,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,insertion_site,MHB_default,MHB_default,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,0,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,1,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,2,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,3,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,4,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,5,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,6,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,7,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,8,success,optimizer,ism,ism,1
+claude-opus-4-7,01,Design an enhancer specific to midbrain-hindbrain boundary at 16hpf,9,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,0,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,1,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,2,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,3,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,4,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,5,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,6,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,7,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,8,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,9,success,oracle,decima,decima,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,0,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,1,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,2,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,3,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,4,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,5,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,6,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,7,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,8,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,9,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,0,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,1,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,2,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,3,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,4,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,5,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,6,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,7,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,8,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,9,success,seed_strategy,random,random,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,0,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,1,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,2,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,3,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,4,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,5,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,6,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,7,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,8,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,9,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,0,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,1,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,2,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,3,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,4,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,5,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,6,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,7,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,8,success,optimizer,ism,ism,1
+claude-opus-4-7,06,Design an enhancer specific to neurons at 24hpf,9,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,0,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,1,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,2,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,3,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,4,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,5,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,6,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,7,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,8,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,9,success,oracle,decima,decima,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,0,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,1,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,2,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,3,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,4,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,5,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,6,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,7,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,8,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,9,success,objective_function,log_gap,log_gap,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,0,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,1,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,2,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,3,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,4,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,5,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,6,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,7,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,8,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,9,success,seed_strategy,random,random,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,0,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,1,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,2,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,3,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,4,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,5,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,6,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,7,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,8,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,9,success,insertion_site,pIGLET14a,pIGLET14a,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,0,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,1,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,2,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,3,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,4,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,5,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,6,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,7,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,8,success,optimizer,ism,ism,1
+claude-opus-4-7,10,Deliberately underspecified muscle enhancer request,9,success,optimizer,ism,ism,1

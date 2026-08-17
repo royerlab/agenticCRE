@@ -19,31 +19,36 @@ src/agenticcre/
 │   ├── display.py          # Rich display components
 │   ├── ism_viewer.py       # ISM optimization viewer (DNA coloring, metrics)
 │   └── stream.py           # Agent streaming bridge
-├── mcp/                    # 4 MCP servers (41 tools)
+├── mcp/                    # 6 stdio MCP servers (60 tools)
 │   ├── prediction_server.py
 │   ├── optimization_server.py
 │   ├── analysis_server.py
 │   ├── discovery_server.py
+│   ├── synthesis_server.py
+│   ├── mammalian_server.py
+│   ├── server_runner.py
 │   ├── schema_utils.py
 │   └── slurm_wrapper.py
 ├── sdk/
 │   ├── result.py           # DesignResult, ReasoningTrace
 │   ├── prompts.py          # System prompts, risk classification
 │   ├── execution.py        # SLURM routing
-│   ├── tools/              # 14 tool modules
+│   ├── tools/              # Python wrappers behind MCP and legacy registry
 │   └── client.py           # Legacy AgenticCREClient (still works)
-├── skills/                 # Claude Code slash commands
+├── skills/                 # Status-gated role/model prompt content
 └── _retired/               # Superseded infrastructure (reference)
 ```
 
-### Available Tools (41)
+### Available Tools (60)
 
 | Server | Tools | Count |
 |--------|-------|-------|
-| **prediction** | `decima_predict`, `decima_filter_tasks`, `decima_list_celltypes`, `coda_predict`, `coda_list_celltypes` | 5 |
-| **optimization** | `decima_optimize`, `decima_optimize_seeds`, `decima_optimize_seeds_wait`, `similarity_optimize`, `multi_init_optimize`, `coda_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`, `get_similarity_weights`, `compare_candidates`, `rank_candidates` | 12 |
-| **analysis** | `jaspar_scan`, `get_jaspar_motif_info`, `summarize_motif_hits`, `tfmodisco_discover`, `interpret_tfmodisco_results`, `validate_motifs`, `get_known_markers`, `compare_to_literature`, `polygraph_score`, `compare_naturalness`, `motif_scan`, `motif_interpret` | 12 |
-| **discovery** | `atlas_search`, `atlas_info`, `atlas_check_local`, `atlas_download`, `list_available_species`, `atac_check_availability`, `atac_peaks_near_tss`, `refine_promoter_boundaries`, `de_analysis`, `list_available_celltypes`, `extract_promoters`, `get_tss_coordinates` | 12 |
+| **prediction** | Decima/gReLU prediction plus `predict_activity`, `filter_celltypes`, `list_celltypes` dispatchers | 8 |
+| **optimization** | Decima seeds/ISM, similarity, Ledidi, gReLU, ranking, and `optimize_sequence` | 13 |
+| **analysis** | Motif/TF analyses, QC, legacy and current OOD scoring, Pareto ranking | 17 |
+| **discovery** | Atlas, ATAC, DE, promoter/sequence extraction, Census, peak discovery | 15 |
+| **synthesis** | `report_subagent`, `verification_subagent`, `record_step` | 3 |
+| **mammalian** | Prediction, model-dependent optimization, cell types, known CREs | 4 |
 
 ### SLURM Integration
 
@@ -60,7 +65,8 @@ Login Node                         Compute Node (GPU)
 +------------------------+        +------------------------+
 ```
 
-SLURM-eligible: `decima_optimize`, `decima_predict`, `similarity_optimize`, `multi_init_optimize`
+SLURM-eligible: `decima_optimize`, `decima_predict`, `similarity_optimize`, `multi_init_optimize`,
+`grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, and `ledidi_compare_to_ism`.
 
 On a compute node (interactive or batch), tools run directly — no SLURM overhead.
 
@@ -82,14 +88,16 @@ pytest tests/ -m "not e2e and not slow" -v
 sbatch tests/run_e2e_slurm.sh
 ```
 
-Test modes (via `TEST_MODE` env var): `fast` (mock everything), `standard` (mock GPU only), `full` (real GPU + API key).
+`TEST_MODE` controls marker skipping and the configuration used when a test explicitly requests the
+`MockToolRegistry` fixture. It does not globally intercept production tool calls; tests must inject their
+mock dependencies explicitly.
 
 ### Key Dependencies
 
 - `claude-agent-sdk>=0.1.45` — Claude Agent SDK (spawns Claude Code subprocess)
 - `anthropic>=0.39.0` — Claude API client
 - `torch>=2.0` — PyTorch (for Decima model)
-- `grelu` — Sequence modeling toolkit
+- `grelu` — External sequence-modeling capability dependency (provided by the documented HPC env)
 - `scanpy/anndata` — Single-cell analysis
 
 ### Adding a New Tool
@@ -102,7 +110,7 @@ Test modes (via `TEST_MODE` env var): `fast` (mock everything), `standard` (mock
 
 ### Adding a New Objective Function
 
-1. Add the mode to `optimize_sequence()` in `sdk/tools/zebrafish_decima_tools.py`
+1. Add the mode to `optimize_sequence()` in `tools/zebrafish_decima_tools.py`
 2. Document in `docs/research/objective-functions/OBJECTIVE_FUNCTION_REFERENCE.md`
 3. Run per-celltype evaluation per the [mandatory protocol](docs/lessons/objective-function-evaluation-protocol.md)
 

@@ -1,0 +1,294 @@
+#!/usr/bin/env python
+"""CRE-DesignBench: run ONE (task, replicate) cell headlessly and persist logs.
+
+One SLURM array element == one cell. The flat array index maps to
+(task, replicate) so the whole benchmark is a single `--array` submission that
+can be requeued element-wise.
+
+Idempotence contract (what makes auto-relaunch safe):
+  <out>/<task_id>/rep<N>/DONE      written ONLY on a clean finish -> cell is skipped
+  <out>/<task_id>/rep<N>/FAILED    written on error, carries a failure class
+A relaunch re-runs anything without DONE, so resubmitting the whole array is
+always safe and never duplicates completed work.
+
+Usage (SLURM):
+    python run_bench_task.py --tasks tasks.jsonl --out RESULTS --reps 5 \
+        --index $SLURM_ARRAY_TASK_ID
+Usage (manual, one cell):
+    python run_bench_task.py --tasks tasks.jsonl --out RESULTS --reps 5 \
+        --task-id R1_oracle_species --rep 0
+"""
+import argparse
+import asyncio
+import json
+import os
+import time
+import traceback
+from pathlib import Path
+from typing import Optional
+
+STDERR_TAIL_LINES = 40
+
+# Failure classes drive the monitor's requeue decision. Transient -> requeue;
+# permanent -> leave for a human. Order matters: first match wins.
+FAILURE_PATTERNS = [
+    # Both routes to the headless deadlock: a backgrounded sub-agent, and a
+    # backgrounded Bash used as a wait primitive.
+    ("dead_backend", ("locking protocol",)),
+    ("async_stall", ("Async agent launched", '"run_in_background": true',
+                     "'run_in_background': True")),
+    ("oom", ("CUDA out of memory", "OutOfMemoryError", "Killed", "oom-kill")),
+    ("timeout", ("TimeoutError", "DUE TO TIME LIMIT", "asyncio.TimeoutError")),
+    ("api_overload", ("overloaded_error", "rate_limit", "529", "429")),
+    ("api_auth", ("authentication_error", "invalid x-api-key", "401")),
+    ("disk", ("No space left", "Errno 122", "Disk quota exceeded")),
+    ("node_fail", ("NODE_FAIL", "Socket timed out", "srun: error")),
+]
+# Classes worth an automatic retry. Everything else needs eyes on it.
+TRANSIENT = {"oom", "timeout", "api_overload", "node_fail", "dead_backend",
+             "async_stall", "schema_invalid"}
+
+
+def classify_failure(text: str) -> str:
+    """Map an error blob to a failure class used by the monitor."""
+    for label, needles in FAILURE_PATTERNS:
+        if any(n.lower() in text.lower() for n in needles):
+            return label
+    return "unknown"
+
+
+def load_tasks(path: Path) -> list[dict]:
+    """Read tasks.jsonl. Required per task: id, prompt. Optional: organism,
+    tier, capability, max_turns, notes."""
+    tasks = []
+    for lineno, raw in enumerate(Path(path).read_text().splitlines(), 1):
+        raw = raw.strip()
+        if not raw or raw.startswith("#"):
+            continue
+        try:
+            t = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"{path}:{lineno}: invalid JSON — {exc}")
+        for key in ("id", "prompt"):
+            if not t.get(key):
+                raise SystemExit(f"{path}:{lineno}: task missing required '{key}'")
+        tasks.append(t)
+    ids = [t["id"] for t in tasks]
+    dupes = {i for i in ids if ids.count(i) > 1}
+    if dupes:
+        raise SystemExit(f"{path}: duplicate task ids: {sorted(dupes)}")
+    return tasks
+
+
+def cell_for_index(tasks: list[dict], reps: int, index: int) -> tuple[dict, int]:
+    """Flat array index -> (task, replicate). Replicate-major so that a partial
+    array still covers every task at least once (rep0 for all tasks first)."""
+    total = len(tasks) * reps
+    if not 0 <= index < total:
+        raise SystemExit(f"index {index} out of range for {len(tasks)} tasks x {reps} reps = {total}")
+    rep, task_i = divmod(index, len(tasks))
+    return tasks[task_i], rep
+
+
+async def run_cell(task: dict, rep: int, cell_dir: Path, model: str,
+                   max_turns: int, arm: str = "A",
+                   out_root: Optional[Path] = None,
+                   effort: str = "xhigh") -> dict:
+    """Run one headless agent design. Mirrors run_matrix.run_condition, but
+    keyed on (task, replicate) with a DONE/FAILED sentinel for resumability.
+
+    Also emits the handoff's deliverables: the §2 schema object (extracted from
+    the reply) and the §3 trace at ``<out>/traces/{run_id}.json``, plus one
+    append-only row in ``<out>/runs.jsonl``."""
+    from agenticcre.agent import AgenticCREAgent  # lazy: heavy deps
+    import bench_schema as bs
+
+    cell_dir.mkdir(parents=True, exist_ok=True)
+    run_id = bs.make_run_id(arm, task["id"], rep)
+    meta = {
+        "task_id": task["id"], "rep": rep, "status": "ok",
+        "run_id": run_id, "arm": arm,
+        "tier": task.get("tier"), "capability": task.get("capability"),
+        "organism": task.get("organism", "zebrafish"), "model": model,
+        "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
+        "slurm_array_task_id": os.environ.get("SLURM_ARRAY_TASK_ID"),
+        "node": os.environ.get("SLURMD_NODENAME"),
+        "max_opt_iters": os.environ.get("AGENTICCRE_MAX_OPT_ITERS"),
+        "max_opt_inits": os.environ.get("AGENTICCRE_MAX_OPT_INITS"),
+        "effort": effort,
+    }
+    agent = None
+    result = None
+    t0 = time.monotonic()
+    try:
+        agent = AgenticCREAgent(
+            organism=task.get("organism", "zebrafish"),
+            model=model,
+            verbose=False,
+            log_dir=str(cell_dir),
+            max_turns=task.get("max_turns", max_turns),
+            # Headless: no human is present to answer anything.
+            confirm_design_plan=False,
+            clarify_at_start=False,
+            interactive=False,
+            headless_auto_answer=True,
+            use_harness=True,
+            # Pinned, not inherited: the CLI resolves its own per-model effort
+            # default and that default changes between CLI releases.
+            effort=effort,
+        )
+        # Frozen item wording + the identical output contract (handoff §1/§2).
+        result = await agent.run_once(bs.build_prompt(task["prompt"]))
+        (cell_dir / "final_text.txt").write_text(agent.final_text or "")
+        (cell_dir / "design_result.json").write_text(
+            json.dumps(result.to_dict(), indent=2, default=str))
+        meta["num_turns"] = result.metadata.get("num_turns")
+        meta["total_cost_usd"] = result.metadata.get("total_cost_usd")
+        meta["n_tool_calls"] = len(result.tool_calls)
+        # Token-level usage is the only way to see WHERE the money went;
+        # it cannot be reconstructed after the run. On a $23.08 P1 cell,
+        # cache_creation_input_tokens alone was 621,436.
+        meta["usage"] = result.metadata.get("usage")
+        meta["cost_breakdown"] = result.metadata.get("cost_breakdown")
+        # Pinned model/effort/thinking + the CLI build that ran them, and how
+        # much of the reasoning trace is real thinking vs prose.
+        meta["run_config"] = result.metadata.get("run_config")
+        # An empty final answer is a silent failure — the run "succeeded" but
+        # produced nothing gradeable. Treat it as a failure so it gets requeued.
+        if not (agent.final_text or "").strip():
+            meta["status"] = "error"
+            meta["error"] = "empty final_text (agent produced no answer)"
+            meta["failure_class"] = "empty_output"
+    except Exception as exc:
+        meta["status"] = "error"
+        meta["error"] = f"{type(exc).__name__}: {exc}"
+        tb = traceback.format_exc()
+        (cell_dir / "error.txt").write_text(tb)
+        meta["failure_class"] = classify_failure(tb)
+    finally:
+        meta["wall_seconds"] = round(time.monotonic() - t0, 1)
+        if agent is not None and getattr(agent, "_stderr_lines", None):
+            tail = "".join(agent._stderr_lines[-STDERR_TAIL_LINES:])
+            meta["stderr_tail"] = tail
+            if meta["status"] == "error" and meta.get("failure_class") == "unknown":
+                meta["failure_class"] = classify_failure(tail)
+        (cell_dir / "run_meta.json").write_text(json.dumps(meta, indent=2, default=str))
+
+        # §3 trace + runs.jsonl row. Written even for failures — a dead job
+        # must still leave a record with status "failed" and the error.
+        try:
+            root = out_root or cell_dir.parent.parent
+            trace = bs.build_trace(
+                run_id=run_id, item=task, rep=rep, arm=arm, meta=meta,
+                result=result, final_text=(getattr(agent, "final_text", "") or ""),
+                repo_root=Path(__file__).resolve().parents[2])
+            meta["schema_valid"] = trace["schema_valid"]
+            meta["schema_violations"] = trace["schema_violations"]
+            # A run with no valid §2 object is UNGRADEABLE — the trace is the
+            # deliverable, so this is a failure even though the agent replied
+            # and exited 0. Without this, a stalled run banks a DONE sentinel
+            # and is never retried (observed: P1 backgrounded its sub-agent,
+            # ended the turn in 27s "waiting for the completion notification",
+            # and was recorded as success).
+            if meta["status"] == "ok" and not trace["schema_valid"]:
+                meta["status"] = "error"
+                meta["error"] = f"schema invalid: {trace['schema_violations']}"
+                blob = json.dumps(trace["tool_calls"], default=str) + (
+                    getattr(agent, "final_text", "") or "")
+                stalled = ("Async agent launched" in blob
+                           or '"run_in_background": true' in blob.lower())
+                meta["failure_class"] = "async_stall" if stalled else "schema_invalid"
+
+            # A verdict reached off a DEAD ORACLE is worse than no verdict: it
+            # is confident, well-formed, fully-traced and wrong. Those backend
+            # errors arrive as ordinary tool RESULTS (ok=True), so nothing else
+            # catches them. Observed: C4 returned data_absent after every
+            # prediction call failed with HDF5 "locking protocol".
+            meta["infra_failure_ratio"] = trace.get("infra_failure_ratio", 0.0)
+            if meta["infra_failure_ratio"] >= 0.5:
+                meta["status"] = "error"
+                meta["failure_class"] = "dead_backend"
+                meta["error"] = (
+                    f"{100 * meta['infra_failure_ratio']:.0f}% of MCP calls hit "
+                    f"backend failures: {trace.get('infra_failures')}")
+
+            # Persist the trace/runs row only AFTER the guard has settled
+            # meta["status"], so they never record a stale "ok" for a run that
+            # actually failed.
+            trace["status"] = meta["status"]
+            trace["error"] = meta.get("error")
+            (cell_dir / "trace.json").write_text(json.dumps(trace, indent=2, default=str))
+            traces_dir = root / "traces"
+            traces_dir.mkdir(parents=True, exist_ok=True)
+            (traces_dir / f"{run_id}.json").write_text(
+                json.dumps(trace, indent=2, default=str))
+            bs.append_runs_jsonl(root / "runs.jsonl", trace)
+            (cell_dir / "run_meta.json").write_text(
+                json.dumps(meta, indent=2, default=str))
+        except Exception as exc:   # never let trace assembly lose the run
+            (cell_dir / "trace_error.txt").write_text(traceback.format_exc())
+            print(f"[warn] trace assembly failed: {type(exc).__name__}: {exc}")
+
+        # Sentinels last, so a crash mid-write never marks a cell complete.
+        if meta["status"] == "ok":
+            (cell_dir / "DONE").write_text(f"{meta['wall_seconds']}s\n")
+            (cell_dir / "FAILED").unlink(missing_ok=True)
+        else:
+            (cell_dir / "FAILED").write_text(
+                f"{meta.get('failure_class', 'unknown')}: {meta.get('error', '')}\n")
+    return meta
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="CRE-DesignBench single-cell runner")
+    p.add_argument("--tasks", required=True, help="path to tasks.jsonl")
+    p.add_argument("--out", required=True, help="results root for this run")
+    p.add_argument("--reps", type=int, default=5, help="replicates per task (M3 consistency)")
+    p.add_argument("--index", type=int, help="flat SLURM array index")
+    p.add_argument("--task-id", help="explicit task id (with --rep)")
+    p.add_argument("--rep", type=int, help="explicit replicate (with --task-id)")
+    p.add_argument("--model", default="claude-opus-4-8")
+    p.add_argument("--arm", default="A", help="run-matrix arm label (A/B/C/D)")
+    p.add_argument("--effort", default=os.environ.get("EFFORT", "xhigh"),
+                   choices=["low", "medium", "high", "xhigh", "max"],
+                   help="reasoning depth (default xhigh). NOTE: the SDK's type "
+                        "annotation omits 'xhigh', but the CLI supports it and "
+                        "the value is forwarded verbatim — verified.")
+    p.add_argument("--max-turns", type=int, default=60)
+    p.add_argument("--force", action="store_true", help="re-run even if DONE exists")
+    a = p.parse_args(argv)
+
+    tasks = load_tasks(Path(a.tasks))
+    if a.index is not None:
+        task, rep = cell_for_index(tasks, a.reps, a.index)
+    elif a.task_id is not None and a.rep is not None:
+        matches = [t for t in tasks if t["id"] == a.task_id]
+        if not matches:
+            raise SystemExit(f"no task with id {a.task_id!r}")
+        task, rep = matches[0], a.rep
+    else:
+        raise SystemExit("need --index, or both --task-id and --rep")
+
+    cell_dir = Path(a.out) / task["id"] / f"rep{rep}"
+    if (cell_dir / "DONE").exists() and not a.force:
+        print(f"[skip] {task['id']} rep{rep} already DONE")
+        return 0
+
+    print(f"[run] {task['id']} rep{rep} (tier={task.get('tier')}, "
+          f"organism={task.get('organism', 'zebrafish')}, effort={a.effort})")
+    meta = asyncio.run(run_cell(task, rep, cell_dir, a.model, a.max_turns,
+                                arm=a.arm, out_root=Path(a.out),
+                                effort=a.effort))
+    print(f"[{meta['status']}] {task['id']} rep{rep} "
+          f"{meta['wall_seconds']}s turns={meta.get('num_turns')} "
+          f"cost=${meta.get('total_cost_usd')} "
+          f"schema_valid={meta.get('schema_valid')} "
+          f"{meta.get('failure_class', '')}")
+    if meta.get("schema_violations"):
+        print(f"  schema violations: {meta['schema_violations']}")
+    # Non-zero exit on failure so sacct/seff reflect reality.
+    return 0 if meta["status"] == "ok" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

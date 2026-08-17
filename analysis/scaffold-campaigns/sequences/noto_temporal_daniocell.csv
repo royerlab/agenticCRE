@@ -1,0 +1,31 @@
+sequence,stage,requested,target_mean,bg_mean,log_gap,n_celltypes_bg,n_above_50pct,frac_50pct,n_above_25pct,frac_25pct,passes_50pct,worst_offtarget,worst_ratio
+NOTO_v2_ISM_random_seed_42,7-9,,0.0255,0.0135,0.6355,14,5,35.7,13,92.9,False,periderm,1.548
+NOTO_v2_ISM_random_seed_42,10-12,,0.0477,0.0148,1.1719,12,2,16.7,7,58.3,False,progenitors,0.548
+NOTO_v2_ISM_random_seed_42,14-21,16 hpf,0.3537,0.0574,1.8185,73,4,5.5,7,9.6,False,xanthoblasts,2.216
+NOTO_v2_ISM_random_seed_42,24-34,24 hpf,0.7558,0.1024,1.9994,90,6,6.7,8,8.9,False,xanthophores,1.752
+NOTO_v2_ISM_random_seed_42,36-46,,1.3288,0.1478,2.1962,95,7,7.4,8,8.4,False,parachordal cartilage,0.857
+NOTO_v2_ISM_random_seed_42,48-58,48 hpf,1.5391,0.2064,2.0093,105,7,6.7,15,14.3,False,melanoblasts,1.237
+NOTO_v2_ISM_random_seed_42,60-70,,0.5812,0.2611,0.8003,104,31,29.8,46,44.2,False,retinal pigmented epithelium,3.303
+NOTO_v2_ISM_random_seed_42,84-94,,0.7133,0.3256,0.7843,111,36,32.4,48,43.2,False,retinal pigmented epithelium,4.469
+NOTO_v2_ISM_random_seed_42,108-118,,1.0802,0.4045,0.9822,109,30,27.5,45,41.3,False,retinal pigmented epithelium,3.343
+NOTO_v2_ISM_random_seed_42,120,,0.8293,0.3052,0.9995,89,23,25.8,34,38.2,False,retinal pigmented epithelium,2.947
+NOTO_v2_ISM_NOTO16_C02_noto_v2,7-9,,0.0377,0.0202,0.6256,14,5,35.7,13,92.9,False,periderm,1.565
+NOTO_v2_ISM_NOTO16_C02_noto_v2,10-12,,0.0599,0.021,1.0503,12,2,16.7,9,75.0,False,prechordal plate,0.571
+NOTO_v2_ISM_NOTO16_C02_noto_v2,14-21,16 hpf,0.3633,0.066,1.7048,73,3,4.1,10,13.7,False,xanthoblasts,2.037
+NOTO_v2_ISM_NOTO16_C02_noto_v2,24-34,24 hpf,0.8167,0.1176,1.9378,90,4,4.4,10,11.1,False,xanthophores,1.634
+NOTO_v2_ISM_NOTO16_C02_noto_v2,36-46,,1.0819,0.1609,1.9058,95,7,7.4,14,14.7,False,iridoblasts,0.982
+NOTO_v2_ISM_NOTO16_C02_noto_v2,48-58,48 hpf,1.1959,0.2183,1.7007,105,9,8.6,26,24.8,False,xanthoblasts,1.315
+NOTO_v2_ISM_NOTO16_C02_noto_v2,60-70,,0.5846,0.2768,0.7476,104,36,34.6,49,47.1,False,xanthoblasts,2.123
+NOTO_v2_ISM_NOTO16_C02_noto_v2,84-94,,0.5097,0.3202,0.465,111,43,38.7,58,52.3,False,melanocytes,3.583
+NOTO_v2_ISM_NOTO16_C02_noto_v2,108-118,,1.042,0.4215,0.905,109,33,30.3,48,44.0,False,retinal pigmented epithelium,2.5
+NOTO_v2_ISM_NOTO16_C02_noto_v2,120,,0.7793,0.3021,0.9475,89,27,30.3,32,36.0,False,melanoblasts/melanocytes,2.302
+NOTO_v2_ISM_NOTO16_C03_foxa2,7-9,,0.0373,0.0234,0.4649,14,8,57.1,14,100.0,False,periderm,1.906
+NOTO_v2_ISM_NOTO16_C03_foxa2,10-12,,0.0745,0.0275,0.996,12,3,25.0,10,83.3,False,progenitors,0.641
+NOTO_v2_ISM_NOTO16_C03_foxa2,14-21,16 hpf,0.5693,0.105,1.6902,73,4,5.5,6,8.2,False,xanthoblasts,2.424
+NOTO_v2_ISM_NOTO16_C03_foxa2,24-34,24 hpf,1.4249,0.1981,1.973,90,7,7.8,8,8.9,False,xanthophores,1.875
+NOTO_v2_ISM_NOTO16_C03_foxa2,36-46,,2.4454,0.2706,2.2015,95,7,7.4,8,8.4,False,melanocytes,0.845
+NOTO_v2_ISM_NOTO16_C03_foxa2,48-58,48 hpf,2.9146,0.3776,2.0437,105,6,5.7,14,13.3,False,melanocytes,1.001
+NOTO_v2_ISM_NOTO16_C03_foxa2,60-70,,1.3591,0.4651,1.0722,104,24,23.1,43,41.3,False,xanthoblasts,1.856
+NOTO_v2_ISM_NOTO16_C03_foxa2,84-94,,1.1464,0.5759,0.6885,111,37,33.3,49,44.1,False,retinal pigmented epithelium,3.589
+NOTO_v2_ISM_NOTO16_C03_foxa2,108-118,,2.2273,0.6555,1.2231,109,22,20.2,40,36.7,False,retinal pigmented epithelium,1.981
+NOTO_v2_ISM_NOTO16_C03_foxa2,120,,1.3577,0.5141,0.9712,89,23,25.8,33,37.1,False,retinal pigmented epithelium,2.819

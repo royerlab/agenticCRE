@@ -22,6 +22,19 @@ from agenticcre.polygraph.reference import load_reference_sequences
 # Cache for reference k-mer embeddings (loaded once per session)
 _ref_kmer_cache: Dict[str, np.ndarray] = {}
 _ref_seq_cache: Dict[str, List[str]] = {}
+# Cache for reference self-distance null distributions. Deterministic in
+# (reference_set, k, n_neighbors) under a fixed RandomState(42), so memoize it —
+# recomputing is ~100-130s and bit-identical every call. NOTE: the key assumes
+# _get_cached_reference_kmers uses the default max_ref (5000); if a caller ever
+# threads max_ref through, add it to BOTH this key and the k-mer cache key.
+_ref_self_dist_cache: Dict[str, np.ndarray] = {}
+
+
+def _reset_caches() -> None:
+    """Clear all module-level reference caches (tests / long-lived sessions)."""
+    _ref_kmer_cache.clear()
+    _ref_seq_cache.clear()
+    _ref_self_dist_cache.clear()
 
 
 def _get_cached_reference_kmers(
@@ -49,7 +62,7 @@ def _get_cached_reference_seqs(reference_set: str) -> List[str]:
 
 def quick_ood_score(
     sequences: List[str],
-    reference_set: str = "zebrafish_atac",
+    reference_set: str = "decima_fullwindow",
     k: int = 6,
     n_neighbors: int = 10,
     compute_edit_distance: bool = True,
@@ -67,6 +80,8 @@ def quick_ood_score(
     Args:
         sequences: List of designed DNA sequences
         reference_set: Name of reference set or path to TSV
+            (default: decima_fullwindow — oracle in-distribution check
+            against DanioDecima's training windows)
         k: K-mer size (default 6)
         n_neighbors: Number of neighbors for KNN distance
         compute_edit_distance: Whether to compute edit distances (slower)
@@ -89,17 +104,22 @@ def quick_ood_score(
     designed_df = pd.DataFrame({"Sequence": sequences, "Group": "designed"})
     designed_kmers = pgseq.kmer_frequencies(designed_df, k=k, normalize=True).values
 
-    # Compute reference self-distances (for percentile calculation)
-    # Use a sample for efficiency
-    n_ref_sample = min(500, len(ref_kmers))
-    rng = np.random.RandomState(42)
-    ref_sample_idx = rng.choice(len(ref_kmers), n_ref_sample, replace=False)
-    ref_self_dists = []
-    for i in ref_sample_idx:
-        dists_i = np.linalg.norm(ref_kmers - ref_kmers[i], axis=1)
-        dists_i = np.sort(dists_i)[1:n_neighbors + 1]  # exclude self
-        ref_self_dists.append(np.mean(dists_i))
-    ref_self_dists = np.array(ref_self_dists)
+    # Compute reference self-distances (for percentile calculation).
+    # Deterministic in (reference_set, k, n_neighbors) with fixed seed 42 ->
+    # memoize; the loop is ~100-130s and produces an identical array every call.
+    null_cache_key = f"{reference_set}_k{k}_nn{n_neighbors}"
+    if null_cache_key not in _ref_self_dist_cache:
+        # Use a sample for efficiency
+        n_ref_sample = min(500, len(ref_kmers))
+        null_rng = np.random.RandomState(42)
+        ref_sample_idx = null_rng.choice(len(ref_kmers), n_ref_sample, replace=False)
+        ref_self_dists = []
+        for i in ref_sample_idx:
+            dists_i = np.linalg.norm(ref_kmers - ref_kmers[i], axis=1)
+            dists_i = np.sort(dists_i)[1:n_neighbors + 1]  # exclude self
+            ref_self_dists.append(np.mean(dists_i))
+        _ref_self_dist_cache[null_cache_key] = np.array(ref_self_dists)
+    ref_self_dists = _ref_self_dist_cache[null_cache_key]
 
     # Edit distance (optional)
     ref_seqs = None
@@ -142,7 +162,8 @@ def quick_ood_score(
         if compute_edit_distance and ref_seqs:
             # Sample 500 references for speed
             sample_size = min(500, len(ref_seqs))
-            sample_idx = rng.choice(len(ref_seqs), sample_size, replace=False)
+            edit_rng = np.random.RandomState(42)
+            sample_idx = edit_rng.choice(len(ref_seqs), sample_size, replace=False)
             min_edit = min(editdistance.eval(seq_upper, ref_seqs[j]) for j in sample_idx)
             score["edit_distance_to_nearest"] = min_edit
 

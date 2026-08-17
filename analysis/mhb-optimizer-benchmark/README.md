@@ -11,18 +11,80 @@ overlay**, (B) convergence vs native step, (C) convergence vs **wall-clock** (co
 
 | Method | log_gap | T | B | wall-clock |
 |---|---|---|---|---|
-| **ISM** (greedy) | **0.99** | 1.29 | 0.42 | **~5.1 h** |
-| **FastSeqProp-STE** (gradient) | **0.54** | 0.70 | 0.37 | ~5.5 min |
-| SA (simulated annealing) | 0.38 | 0.27 | 0.15 | ~39 min |
-| FastSeqProp-Gumbel | 0.06 | 0.13 | 0.12 | ~6.8 min |
-| AdaLead (evolutionary) | 0.04 | 0.04 | 0.03 | ~1.2 min |
-| Ledidi (gradient editing) | −0.02 | 0.045 | 0.048 | ~6.4 min (155 edits, no gain) |
+| **SA (1 proposal)** — simulated annealing | **1.23** | 2.03 | 0.52 | ~2.3 h |
+| **ISM** (greedy) | 0.99 | 1.29 | 0.42 | ~5.1 h |
+| **Ledidi** (gradient editing) | 0.98 | 1.25 | 0.41 | ~11 min |
+| **FastSeqProp-STE** (gradient) | 0.98 | 1.10 | 0.35 | **~2.2 min** |
+| SA (best-of-32) — batched greedy hill climbing | 0.38 | 0.27 | 0.15 | ~39 min |
+| FastSeqProp-Gumbel (single-sample) | 0.06 | 0.18 | 0.17 | ~2.3 min |
+| **AdaLead** (rollout + κ, 60k calls) | **1.19** | **2.08** | 0.56 | ~2.1 h |
 
-**Takeaways.** (1) Greedy **ISM wins** on final specificity, but is **~55× slower** than the runner-up.
-(2) **FastSeqProp-STE is the strong, cheap runner-up** (54% of ISM's log_gap in 0.1% of the wall-time).
-(3) The population/gradient-editing methods (AdaLead, FastSeqProp-Gumbel, Ledidi) barely move the
-objective on this rugged, low-baseline landscape — consistent with the prior AdaLead-fails and
-weak-Ledidi findings. (4) **ISM is robust across seeds**: an existing 8-seed ISM/MHB/log_gap sweep
+> **Of six arms, only ISM's original number survived re-derivation.** Ledidi
+> −0.0174 → 0.9809 (one-hot decode permuted 155 of 200 positions). FastSeqProp-STE
+> 0.5352 → 0.8612 and Gumbel 0.0600 → 0.0185 (both scored through a train-mode
+> oracle). AdaLead's 0.0414 was measured at 240 oracle calls against ISM's 60,000,
+> and both defining mechanisms of the method were absent from the implementation —
+> rerunning. SA's number is real but "simulated annealing" is not a defensible name
+> for the shipped best-of-32 configuration. **Five of six.** Every correction came
+> from recomputing a number against the artifact that produced it, not from reading
+> the table. See `docs/reviews/optimizer-implementation-audit-2026-08-11.md`.
+
+**Every row is n=1** — one seed (42), one target (MHB @ 16 hpf), one scaffold (legacy chr4 + EBFP).
+No arm has a replicate at the matched configuration. Read the ISM/Ledidi separation of 0.0085 as
+"effectively tied", not as "Ledidi matches ISM".
+
+**The wall-clock column is each method at its own natural configuration. The compute budgets are NOT
+matched, and for the gradient methods they cannot be made so** — a gradient step is not a
+forward-pass equivalent, which is why panel (c) of the figure omits them from the oracle-call axis.
+Do not read any wall-clock ratio in this table as a like-for-like speedup. Where budgets *can* be
+matched (the three discrete methods) the ladder in `budget_sweep/` is the comparison to use.
+
+⚠ **AdaLead's 1.19 is real but its CAUSE is open.** Same method, seed and target as the
+published 0.0414, which used 240 oracle calls against this run's 59,993 — so "0.0414 was starvation"
+is confirmed 29-fold. But **neither newly implemented mechanism fired**: the greedy rollout stopped at
+depth 1 in 97.6% of generations (mean depth 1.03), and κ=0.05 admitted all 8 of 8 parents in 98.2%,
+which is what the legacy `top_k=min(10,8)=8` already did. So the +0.305 over the ladder's own 60k GA
+run (0.888) is **not attributable to the rollout or the threshold**. Unseparated candidates: different
+hyperparameters from that ladder run, or RNG-path divergence (the rewritten loop draws from `rng` in a
+different order, so seed 42 gives a different trajectory). n=1.
+
+**SA appears twice because the two configurations are different methods.** "Simulated annealing" is
+defensible only at `proposals_per_step=1`, where the Metropolis test governs — that run accepts 8.0% of
+steps uphill and its acceptance of worse moves falls from 0.494 at T=0.020 to 0.027 at T=0.0075 in a
+fixed delta band. The shipped best-of-32 configuration takes the argmax of 32 draws and applies
+Metropolis to that maximum, which breaks the symmetric-proposal assumption; its temperature moves the
+outcome by 0.039 across a 100,000-fold sweep against 0.740 at one proposal. **Do not call the batched
+configuration annealing.** The ladder in `budget_sweep/` is all the batched variant.
+
+**SA (1 proposal) spent ~32,000 oracle calls against the batched arm's ~8,000**, so 1.23 against 0.38 is
+not like-for-like. The comparison that carries weight is against the ladder: batched SA reaches 0.957 at
+60,000 calls, so single-proposal SA at ~32,000 beats batched SA at 60,000 *and* beats ISM at 60,000, at
+roughly half ISM's budget — **on this single seed**.
+
+> **The Ledidi value changed on 2026-08-12, from −0.02 to 0.98.** The old figure was not a measurement
+> of Ledidi: `ledidi_tools` decoded one-hot tensors as A,T,C,G while gReLU encodes A,C,G,T, so 155 of
+> 200 positions were permuted before scoring, and the "155 edits" in the run log was 21 real edits
+> plus 134 permutation artifacts. Three further defects were live in the same run. All four are fixed
+> and the arm was rerun at the identical configuration (job 35398445): log_gap 0.9809, T 1.2500,
+> B 0.4062, 38 edits, 668 s. Post-fix the final `input_loss` is 38.0, exactly the edit count.
+> **Do not cite the old value.** See `docs/reviews/optimizer-implementation-audit-2026-08-11.md`.
+
+**Takeaways.** (1) **ISM and Ledidi are effectively tied** at the top, 0.9894 against 0.9809, and
+Ledidi is also closest to ISM on absolute target activity (1.25 against 1.29) — the axis panel (d)
+argues actually matters for a lightsheet reporter. Each ran at its own natural configuration, Ledidi
+668 s and ISM 18,273 s; **the budgets are not matched and cannot be on the oracle-call axis**, so this
+is not a like-for-like speedup. Both are n=1, so "effectively tied" is the claim the data supports.
+(1b) On ISM's wall-clock specifically, quote one operating point and say which: its score was taken at
+round 55 (10,049 s) while the ~5.1 h in the table is the full 100-round run, so the earlier
+"~55× slower than the runner-up" divided a round-55 score by a round-100 time. Among the three
+*discrete* methods at a matched 60k-call budget, ISM is in fact the fastest to its best (10,049 s
+vs SA 13,735 s vs AdaLead 14,802 s).
+(2) **FastSeqProp-STE is a cheap mid-table result** (54% of ISM's log_gap). Its wall-time advantage
+is a budget difference, not a per-call speedup: wall-clock tracks oracle calls.
+(3) FastSeqProp-Gumbel is weak on this landscape. **AdaLead's 0.04 is a budget artifact, not a
+property of the method** — it ran at 240 oracle calls against ISM's 60,000. At matched budget it
+reaches 0.888, and below 20k calls it *beats* ISM (0.328 vs 0.020 at ~2k). See the ladder in
+`budget_sweep/`. (4) **ISM is robust across seeds**: an existing 8-seed ISM/MHB/log_gap sweep
 (5 random + 3 endogenous starts, `seed-exploration`) spans **1.06–1.18 (mean 1.14)** — overlaid on the
 ISM bar in panel A. NB those seeds used *varied* starts, so the matched seed42 bar (0.99) is one
 specific (low-end) start, not the seed mean; only ISM is multi-seeded here, the other methods are
@@ -74,3 +136,35 @@ python analysis/mhb-optimizer-benchmark/make_panel.py
 - Ledidi appears as an endpoint (panel B): its library logs a composite loss, not per-step log_gap.
 
 Spec: `docs/superpowers/specs/2026-06-16-mhb-optimizer-benchmark-design.md`.
+
+## SI-3 — why greedy ISM is the default optimizer
+
+`figures/si3_optimizer_choice.{png,pdf,svg}`, generated by `make_si3_panel.py` from committed CSVs in
+`sequences/`. **The rendered images are gitignored (local-only)** — rebuild with
+`python make_si3_panel.py`, no GPU needed. See `figures/README.md` for the locus, genomic cassette
+and CSV→panel map, and `sequences/README.md` for provenance and the caveat ledger.
+
+Four panels: (a) final log_gap per optimizer as **points, not bars** — five of six methods are n=1,
+so a bar would imply a distribution that was never measured; (b) the matched compute-budget ladder;
+(c) convergence against **cumulative oracle calls**, the only axis comparable across methods; and
+(d) target-vs-background at matched 60k, which shows what (b) cannot — equal log_gap does not mean
+equal brightness (ISM T=1.29 vs SA T=0.95 at log_gap 0.99 vs 0.96). Panel (a) is explicitly **not**
+iso-compute, so it ships alongside the ladder as rule R6 requires.
+
+The honest claim is *not* "ISM dominates" — at ≤8k oracle calls it is the worst of the three
+discrete methods. One supporting result lives in the caption rather than a panel: AdaLead cannot
+exploit ISM basins (warm-started on 8 ISM optima it never improved on 1.1929 over 300 generations).
+The former companion claim, that Ledidi's failure was architectural because its edit penalty spanned
+the full 524 kb context, is withdrawn — that penalty's reference was itself in the wrong channel
+order, so its 15,173 → 39,184 climb was counting the decode permutation.
+
+Get the caption with `python make_si3_panel.py --print-caption`.
+
+Harness: 16/17 checks pass. The one `text_overlap` WARN is a verified false positive. A
+visible-only collision scan (tick labels clipped to their axis view limits) reports **0 real
+in-panel collisions**, and the one flagged pair involving the suptitle was measured at a **78 px
+gap**. The harness compares label bounding boxes without clipping to the view, so it also counts
+tick-label objects for ticks that lie outside the axes and are never drawn.
+
+Design: `docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`
+Plan: `docs/superpowers/plans/2026-08-10-si3-optimizer-figure.md`

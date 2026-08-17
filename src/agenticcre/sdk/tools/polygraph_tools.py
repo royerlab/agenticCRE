@@ -15,25 +15,15 @@ Usage:
 
     result = polygraph_score(
         sequences=["ATCGATCG...", ...],
-        reference_set="zebrafish_promoters"
+        reference_set="zebrafish_cre_catalog"
     )
     for s in result["scores"]:
         print(f"Sequence {s['sequence_id']}: naturalness={s['naturalness']:.2f}")
 """
 
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
 
 import numpy as np
-
-from agenticcre.data import paths
-
-
-# Default paths for precomputed embeddings (committed to this repo under data/)
-DEFAULT_EMBEDDING_PATHS = {
-    "zebrafish_promoters": str(paths.repo_path("data", "references", "zebrafish_promoters_embeddings.pkl")),
-    "zebrafish_enhancers": str(paths.repo_path("data", "references", "zebrafish_enhancers_embeddings.pkl")),
-}
 
 
 def compute_sequence_embedding(
@@ -136,202 +126,116 @@ def _euclidean_distance(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.linalg.norm(a - b))
 
 
-def load_reference_embeddings(
-    reference_set: str,
-) -> Tuple[np.ndarray, List[str]]:
-    """
-    Load precomputed reference embeddings.
-
-    Args:
-        reference_set: Name of reference set (e.g., "zebrafish_promoters")
-
-    Returns:
-        Tuple of (embeddings array, sequence names list)
-    """
-    import pickle
-
-    if reference_set in DEFAULT_EMBEDDING_PATHS:
-        path = DEFAULT_EMBEDDING_PATHS[reference_set]
-    else:
-        path = reference_set  # Treat as path
-
-    if not Path(path).exists():
-        raise FileNotFoundError(
-            f"Reference embeddings not found: {path}. "
-            "Please generate with scripts/compute_reference_embeddings.py"
-        )
-
-    with open(path, 'rb') as f:
-        data = pickle.load(f)
-
-    return data["embeddings"], data.get("names", [])
-
-
 def polygraph_score(
     sequences: List[str],
-    reference_set: str = "zebrafish_promoters",
+    reference_set: str = "zebrafish_cre_catalog",
     embedding_model: str = "kmer",
     k: int = 6,
     percentile_threshold: float = 90.0,
+    allow_synthetic: bool = False,
+    synthetic_seed: int = 42,
 ) -> Dict[str, Any]:
     """
-    Score sequence "naturalness" by comparing to natural promoter embeddings.
+    Score sequence "naturalness" against a real reference CRE catalog.
 
-    The naturalness score indicates how similar a designed sequence is to
-    natural regulatory sequences. Higher scores suggest the sequence is
-    more "realistic" and may have better biological function.
+    Thin adapter over ``agenticcre.polygraph.scoring.quick_ood_score`` (the
+    engine) that preserves the legacy ``polygraph_score`` return contract for
+    existing consumers (``agent.py``, ``client.py``, ``cli/orchestrator.py``,
+    all of which read ``scores[0]["naturalness"]``). The naturalness score
+    indicates how similar a designed sequence is to natural regulatory
+    sequences: higher = more natural (in-distribution vs. the reference set).
 
     Args:
         sequences: List of DNA sequences to score
-        reference_set: Reference sequence set for comparison:
-                      - "zebrafish_promoters": Natural zebrafish promoters
-                      - "zebrafish_enhancers": Natural zebrafish enhancers
-                      - Or path to custom embeddings file
-        embedding_model: Model for computing embeddings ("kmer", "dnabert")
-        k: K-mer size if using kmer model
-        percentile_threshold: Threshold for "synthetic" classification
+        reference_set: Name of a real reference set understood by
+                       ``agenticcre.polygraph.reference`` (default:
+                       "zebrafish_cre_catalog" — ~5000 natural zebrafish
+                       promoter + distal-enhancer windows). Also accepts a
+                       path to a custom reference TSV.
+        embedding_model: Retained for signature stability; the engine always
+                         uses k-mer embeddings internally.
+        k: K-mer size passed through to the engine.
+        percentile_threshold: Retained for signature stability (unused by the
+                               engine-backed contract; no natural/synthetic
+                               classification is performed here — use
+                               ``ood_percentile`` per-sequence instead).
+        allow_synthetic: No-op, retained only for signature stability. The
+                         synthetic (random-GC) fallback has been removed —
+                         this tool ALWAYS fails closed on a missing real
+                         reference, regardless of this flag.
+        synthetic_seed: No-op, retained only for signature stability (paired
+                        with allow_synthetic; no synthetic path remains).
 
     Returns:
         Dict with:
             - scores: List of score dicts, each containing:
                 - sequence_id: Index of sequence
-                - naturalness: Naturalness score (0-1, higher = more natural)
-                - synthetic_distance: Distance to natural distribution
-                - nearest_natural: Name/ID of most similar natural sequence
-                - nearest_distance: Distance to nearest natural
-                - percentile: Percentile rank among reference sequences
+                - naturalness: 1 - ood_percentile/100 (0-1, higher = more natural)
+                - synthetic_distance: k-NN k-mer distance to the reference set
+                - nearest_distance: distance to the single nearest reference
+                - ood_percentile: engine OOD percentile (0-100)
             - mean_naturalness: Mean naturalness across all sequences
-            - n_natural: Number classified as "natural-like"
-            - n_synthetic: Number classified as "synthetic-like"
-            - distribution: Statistics of the score distribution
+            - n_sequences: Number of input sequences
+            - reference_set: Which reference set was used
+            - reference_available: True if the real reference set was loaded;
+              False on the fail-closed path (see below).
+            - simulated_reference: Always False — the synthetic-reference path
+              has been removed entirely.
+            - distribution: The engine's aggregate summary statistics.
+
+        FAIL-CLOSED: if the reference set is missing/unknown, returns instead
+        ``{"error": <str>, "scores": [], "reference_available": False,
+        "simulated_reference": False, "reference_set": <str>}`` — no
+        fabricated naturalness. Callers must check ``reference_available``
+        before trusting ``naturalness``.
 
     Example:
         >>> result = polygraph_score(["ATCGATCG" * 50])
         >>> print(f"Naturalness: {result['scores'][0]['naturalness']:.2f}")
     """
     if not sequences:
+        return {"error": "No sequences provided", "scores": []}
+
+    from agenticcre.polygraph.scoring import quick_ood_score
+    from agenticcre.polygraph.reference import load_reference_sequences
+
+    try:
+        load_reference_sequences(reference_set, max_sequences=1)  # fail-closed probe
+    except (FileNotFoundError, ValueError) as e:
         return {
-            "error": "No sequences provided",
+            "error": f"{reference_set} reference not available: {e}",
             "scores": [],
+            "reference_available": False,
+            "simulated_reference": False,
+            "reference_set": reference_set,
         }
 
-    # Try to load reference embeddings
-    try:
-        ref_embeddings, ref_names = load_reference_embeddings(reference_set)
-    except FileNotFoundError:
-        # Generate synthetic reference if not available
-        ref_embeddings, ref_names = _generate_synthetic_reference(
-            embedding_model, k
-        )
+    engine_result = quick_ood_score(
+        sequences, reference_set=reference_set, k=k, compute_edit_distance=False
+    )
 
-    # Compute embeddings for input sequences
-    query_embeddings = []
-    for seq in sequences:
-        emb = compute_sequence_embedding(seq, model=embedding_model, k=k)
-        query_embeddings.append(emb)
-
-    query_embeddings = np.array(query_embeddings)
-
-    # Compute distances to all reference sequences
     scores = []
-    all_naturalness = []
-
-    for i, query_emb in enumerate(query_embeddings):
-        # Find distances to all reference sequences
-        distances = []
-        for j, ref_emb in enumerate(ref_embeddings):
-            dist = _euclidean_distance(query_emb, ref_emb)
-            distances.append((dist, j))
-
-        distances.sort(key=lambda x: x[0])
-
-        # Nearest neighbor
-        nearest_dist, nearest_idx = distances[0]
-        nearest_name = ref_names[nearest_idx] if nearest_idx < len(ref_names) else f"ref_{nearest_idx}"
-
-        # Compute mean distance to top-k references
-        k_nearest = 10
-        mean_dist_topk = np.mean([d[0] for d in distances[:k_nearest]])
-
-        # Convert distance to naturalness score (0-1)
-        # Lower distance = higher naturalness
-        # Using sigmoid-like transformation
-        max_expected_dist = 1.0  # Normalize based on typical distances
-        naturalness = 1.0 / (1.0 + mean_dist_topk / max_expected_dist)
-
-        # Compute percentile (how many reference sequences are more distant)
-        ref_distances = [_euclidean_distance(ref_embeddings[j], ref_embeddings[0])
-                        for j in range(min(100, len(ref_embeddings)))]
-        percentile = float(np.mean([1 if d > nearest_dist else 0 for d in ref_distances])) * 100
-
-        all_naturalness.append(naturalness)
-
+    for s in engine_result["per_sequence"]:
+        naturalness = 1.0 - s["ood_percentile"] / 100.0  # higher = more natural
         scores.append({
-            "sequence_id": i,
-            "naturalness": float(naturalness),
-            "synthetic_distance": float(mean_dist_topk),
-            "nearest_natural": nearest_name,
-            "nearest_distance": float(nearest_dist),
-            "percentile": float(percentile),
+            "sequence_id": s["sequence_idx"],
+            "naturalness": round(naturalness, 6),
+            "synthetic_distance": s["kmer_knn_distance"],
+            "nearest_distance": s["nearest_ref_distance"],
+            "ood_percentile": s["ood_percentile"],
         })
 
-    # Classify as natural vs synthetic
-    threshold = np.percentile(all_naturalness, percentile_threshold) if all_naturalness else 0.5
-    n_natural = sum(1 for s in scores if s["naturalness"] >= threshold)
-    n_synthetic = len(scores) - n_natural
+    mean_naturalness = sum(x["naturalness"] for x in scores) / len(scores)
 
     return {
         "scores": scores,
-        "mean_naturalness": float(np.mean(all_naturalness)) if all_naturalness else 0.0,
-        "std_naturalness": float(np.std(all_naturalness)) if all_naturalness else 0.0,
-        "n_natural": n_natural,
-        "n_synthetic": n_synthetic,
+        "mean_naturalness": round(mean_naturalness, 6),
         "n_sequences": len(sequences),
         "reference_set": reference_set,
-        "embedding_model": embedding_model,
-        "distribution": {
-            "min": float(np.min(all_naturalness)) if all_naturalness else 0.0,
-            "max": float(np.max(all_naturalness)) if all_naturalness else 0.0,
-            "median": float(np.median(all_naturalness)) if all_naturalness else 0.0,
-        },
+        "reference_available": True,
+        "simulated_reference": False,
+        "distribution": engine_result["summary"],
     }
-
-
-def _generate_synthetic_reference(
-    embedding_model: str,
-    k: int,
-    n_samples: int = 100,
-    seq_length: int = 500,
-) -> Tuple[np.ndarray, List[str]]:
-    """
-    Generate synthetic reference embeddings when real ones aren't available.
-
-    Uses random sequences with varying GC content to simulate natural promoters.
-    This is a fallback - real embeddings should be used in production.
-    """
-    import random
-
-    embeddings = []
-    names = []
-
-    for i in range(n_samples):
-        # Vary GC content (natural promoters typically 40-60% GC)
-        gc_content = random.uniform(0.35, 0.65)
-
-        # Generate sequence with target GC
-        sequence = []
-        for _ in range(seq_length):
-            if random.random() < gc_content:
-                sequence.append(random.choice(['G', 'C']))
-            else:
-                sequence.append(random.choice(['A', 'T']))
-
-        seq = ''.join(sequence)
-        emb = compute_sequence_embedding(seq, model=embedding_model, k=k)
-        embeddings.append(emb)
-        names.append(f"synthetic_ref_{i}")
-
-    return np.array(embeddings), names
 
 
 def compare_naturalness(
@@ -419,11 +323,15 @@ POLYGRAPH_TOOL_SCHEMAS = [
     {
         "name": "polygraph_score",
         "description": (
-            "Score the 'naturalness' of designed DNA sequences by comparing them "
-            "to embeddings of natural promoter/enhancer sequences. Returns a 0-1 "
-            "naturalness score where higher values indicate the sequence is more "
-            "similar to natural regulatory elements. Useful for quality control of "
-            "designed sequences."
+            "Score the 'naturalness' of designed DNA sequences against a real "
+            "reference CRE catalog (thin adapter over quick_ood_score). Returns "
+            "a 0-1 naturalness score where higher values indicate the sequence is "
+            "more in-distribution vs. natural regulatory elements. FAILS CLOSED: "
+            "if the reference_set is missing/unknown, it returns an error "
+            "(reference_available=False) rather than a score. Prefer "
+            "quick_ood_score for the primary naturalness/OOD check (same engine, "
+            "richer output); use this tool only when the legacy naturalness "
+            "contract is needed."
         ),
         "input_schema": {
             "type": "object",
@@ -435,15 +343,19 @@ POLYGRAPH_TOOL_SCHEMAS = [
                 },
                 "reference_set": {
                     "type": "string",
-                    "description": "Reference set for comparison",
-                    "default": "zebrafish_promoters",
-                    "enum": ["zebrafish_promoters", "zebrafish_enhancers"]
-                },
-                "embedding_model": {
-                    "type": "string",
-                    "description": "Embedding model to use",
-                    "default": "kmer",
-                    "enum": ["kmer", "dnabert"]
+                    "description": (
+                        "Real reference set to score naturalness against (default: "
+                        "zebrafish_cre_catalog — ~5000 natural zebrafish promoter + "
+                        "distal-enhancer windows)."
+                    ),
+                    "default": "zebrafish_cre_catalog",
+                    "enum": [
+                        "zebrafish_cre_catalog",
+                        "zebrafish_atac",
+                        "decima_train",
+                        "decima_fullwindow",
+                        "decima_systematic"
+                    ]
                 }
             },
             "required": ["sequences"]

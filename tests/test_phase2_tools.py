@@ -375,29 +375,64 @@ class TestPolygraphScoreTool:
         assert 'sequences' in input_schema['properties']
         assert 'reference_set' in input_schema['properties']
 
-    def test_polygraph_score_basic(self, sample_sequence):
-        """Test basic polygraph scoring."""
+    def test_polygraph_schema_reference_enum_is_catalog(self):
+        """reference_set enum/default must point at the real CRE catalog —
+        zebrafish_promoters/zebrafish_enhancers were deleted by Task 5 and
+        must not be advertised (they fail closed on every call)."""
+        schema = _get_schema_by_name(polygraph_tools.POLYGRAPH_TOOL_SCHEMAS, 'polygraph_score')
+        ref = schema['input_schema']['properties']['reference_set']
+
+        assert ref['default'] == 'zebrafish_cre_catalog'
+        assert 'zebrafish_cre_catalog' in ref['enum']
+        assert 'zebrafish_promoters' not in ref['enum']
+
+    def test_polygraph_schema_embedding_model_removed(self):
+        """embedding_model is a no-op in the engine-backed adapter (engine
+        always uses k-mer internally) — must not be advertised as a live
+        knob in the polygraph_score schema."""
+        schema = _get_schema_by_name(polygraph_tools.POLYGRAPH_TOOL_SCHEMAS, 'polygraph_score')
+        assert 'embedding_model' not in schema['input_schema']['properties']
+
+    def test_polygraph_score_real_catalog(self, sample_sequence):
+        """polygraph_score routes to the engine against the real CRE catalog."""
+        pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
+        result = polygraph_tools.polygraph_score(
+            sequences=[sample_sequence], reference_set="zebrafish_cre_catalog")
+        assert result["reference_available"] is True
+        assert result["simulated_reference"] is False
+        assert len(result["scores"]) == 1
+        nat = result["scores"][0]["naturalness"]
+        assert 0.0 <= nat <= 1.0
+        assert "mean_naturalness" in result
+
+    def test_polygraph_score_output_fields(self, sample_sequence):
+        """Successful path (default reference_set) returns the legacy contract fields."""
+        pytest.importorskip("polygraph")  # Genentech polygraph pkg; absent in plain-pip CI
+        result = polygraph_tools.polygraph_score(
+            sequences=[sample_sequence]
+        )
+
+        assert result['reference_available'] is True
+        assert result['simulated_reference'] is False
+        assert len(result['scores']) == 1
+        score = result['scores'][0]
+        assert 'sequence_id' in score
+        assert 'naturalness' in score
+        assert 'synthetic_distance' in score
+        assert 'nearest_distance' in score
+        assert 'mean_naturalness' in result
+
+    def test_polygraph_score_unknown_reference_fails_closed(self, sample_sequence):
+        """An unknown/unavailable reference_set must fail closed, not fabricate."""
         result = polygraph_tools.polygraph_score(
             sequences=[sample_sequence],
             reference_set='zebrafish_promoters'
         )
 
-        assert 'scores' in result
-        assert isinstance(result['scores'], list)
-        assert len(result['scores']) == 1
-
-    def test_polygraph_score_output_fields(self, sample_sequence):
-        """Test polygraph score output has expected fields."""
-        result = polygraph_tools.polygraph_score(
-            sequences=[sample_sequence]
-        )
-
-        score = result['scores'][0]
-        assert 'sequence_id' in score
-        assert 'naturalness' in score
-
-        # Naturalness should be in [0, 1]
-        assert 0 <= score['naturalness'] <= 1
+        assert result.get('reference_available') is False
+        assert result.get('simulated_reference') is False
+        assert result['scores'] == []
+        assert result.get('error')  # non-empty explanation
 
     def test_kmer_embedding_function(self):
         """Test that k-mer embedding function exists and works."""

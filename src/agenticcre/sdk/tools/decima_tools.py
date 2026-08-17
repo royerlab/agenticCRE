@@ -63,6 +63,12 @@ EBFP_CARGO_SEQ = (
 # Lazy import to avoid loading heavy dependencies at module import
 _tools_instance: Optional[Any] = None
 
+# Legacy chr4 MHB locus. Kept only as the sentinel default for the deprecated
+# get_tools_instance(tss_location=...) parameter: any value other than this one
+# means the caller passed a locus explicitly, and gets a DeprecationWarning
+# because the registry decides the locus (0826546 / PR #218).
+_DEFAULT_TSS_LOCATION: Tuple[str, int] = ("4", 29480218)
+
 
 def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
     """
@@ -94,7 +100,7 @@ def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
 def get_tools_instance(
     checkpoint_dir: Optional[str] = None,
     genome: str = "GRCz11",
-    tss_location: Tuple[str, int] = ("4", 29480218),
+    tss_location: Tuple[str, int] = _DEFAULT_TSS_LOCATION,
     device: str = "cuda",
     insertion_site: Optional[str] = None,
     **kwargs
@@ -106,22 +112,52 @@ def get_tools_instance(
         checkpoint_dir: Path to Decima checkpoint directory.
                        Defaults to DECIMA_CHECKPOINT_DIR env var.
         genome: Genome assembly (default: GRCz11)
-        tss_location: TSS location tuple (chrom, position). Ignored if
-                      insertion_site is provided.
+        tss_location: DEPRECATED AND IGNORED. The locus always comes from the
+                      construct registry: ``insertion_site`` when given, else the
+                      registry default (pIGLET14a, chr14:32826253). Passing a
+                      value here has no effect and emits a DeprecationWarning.
+                      Use ``insertion_site`` instead, or add a named site to
+                      configs/constructs.yaml.
         device: Device to use ('cuda' or 'cpu')
         insertion_site: Optional preset insertion site name from construct
-                       registry (e.g., 'pIGLET14a'). Overrides tss_location.
+                       registry (e.g., 'pIGLET14a'). Selects the locus.
+
+    Note:
+        The registry became the sole source of the locus in 0826546 (PR #218),
+        which made the realistic reporter scaffold the default. The docstring
+        continued to claim ``tss_location`` was honoured unless
+        ``insertion_site`` was given. It is ignored either way. The old guard is
+        deliberately NOT restored: reinstating it would silently move every
+        caller's scaffold back to chr4, roughly a 10x shift in absolute target
+        activity, and would invalidate committed figures.
 
     Returns:
         ZebrafishDecimaTools instance
     """
     global _tools_instance
 
-    # Resolve insertion site from registry if provided
-    if insertion_site is not None:
-        from agenticcre.construct import get_insertion_site
-        site = get_insertion_site(insertion_site)
-        tss_location = site.tss_location
+    # Resolve insertion site. When unspecified, use the registry default
+    # (pIGLET14a) instead of the hardcoded chr4 fallback, keeping the two
+    # defaults in sync with configs/constructs.yaml.
+    #
+    # This overwrites any caller-supplied tss_location unconditionally, which is
+    # deliberate (0826546 / PR #218) but was undocumented: the docstring claimed
+    # tss_location applied unless insertion_site was given. Warn rather than
+    # silently discard, so a caller passing a locus finds out.
+    from agenticcre.construct import get_insertion_site
+    from agenticcre.construct.registry import _get_registry
+    if tss_location != _DEFAULT_TSS_LOCATION:
+        import warnings
+        warnings.warn(
+            f"tss_location={tss_location!r} is ignored; the locus comes from the "
+            f"construct registry. Pass insertion_site=<name> instead, or add a "
+            f"named site to configs/constructs.yaml.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+    if insertion_site is None:
+        insertion_site = _get_registry().get_default_insertion_site_name()
+    tss_location = get_insertion_site(insertion_site).tss_location
 
     # Invalidate singleton if tss_location changed
     if _tools_instance is not None:
@@ -139,11 +175,15 @@ def get_tools_instance(
 
         from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
-        # Get checkpoint dir from env var / configs (already reads
-        # DECIMA_CHECKPOINT_DIR); may be None -> downstream load surfaces a
-        # clear error.
+        # Resolve the DanioDecima checkpoint (env var / per-worktree
+        # configs/paths.yaml / user-level shared config). require() raises a
+        # clear, actionable error if it is unconfigured — instead of a None
+        # flowing into glob/torch.load as a cryptic "not NoneType".
         if checkpoint_dir is None:
-            checkpoint_dir = paths.resolve("decima_checkpoint")
+            checkpoint_dir = paths.require(
+                "decima_checkpoint",
+                hint="Point it at the DanioDecima checkpoint dir containing version_0/.",
+            )
 
         _tools_instance = ZebrafishDecimaTools(
             checkpoint_dir=checkpoint_dir,
@@ -153,6 +193,10 @@ def get_tools_instance(
             **kwargs
         )
 
+    # Reset per-call scaffold state so it never leaks across tool calls (a prior
+    # decima_optimize must not silently scaffold a later decima_predict). Each tool
+    # sets its own scaffold after obtaining the instance.
+    _tools_instance.minimal_promoter_seq = ""
     return _tools_instance
 
 
@@ -175,6 +219,7 @@ def decima_predict(
     return_full: bool = False,
     target_celltype: Optional[str] = None,
     timepoint: str = "16hpf",
+    legacy_scaffold: bool = False,
 ) -> Dict[str, Any]:
     """
     Predict regulatory activity across 304 zebrafish cell types.
@@ -234,9 +279,24 @@ def decima_predict(
         cargo_seq = construct.cargo_sequence
 
     tools = get_tools_instance(insertion_site=insertion_site)
+
+    # Realistic reporter scaffold (default), consistent with decima_optimize: score
+    # the enhancer UPSTREAM of the beta-globin minimal promoter driving mNeonGreen +
+    # SV40 polyA. An explicit fp_name/cargo_seq or legacy_scaffold=True reverts to the
+    # legacy element-at-TSS EBFP model. Passed PER-CALL so it never depends on
+    # leftover singleton state.
+    from agenticcre.construct import build_scaffold
+    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
+    if legacy_scaffold or explicit_cargo:
+        mp_seq = ""
+    else:
+        scaffold = build_scaffold()
+        cargo_seq = scaffold.transcript_body
+        mp_seq = scaffold.minimal_promoter_seq
     predictions = tools.predict_activity(
         element_sequence=sequence,
-        cargo_seq=cargo_seq
+        cargo_seq=cargo_seq,
+        minimal_promoter_seq=mp_seq,
     )
 
     result = {
@@ -256,6 +316,23 @@ def decima_predict(
         )
         target_idx = target_tasks.index.values
         background_idx = background_tasks.index.values
+        # Fail loud on an unresolvable pair. filter_celltypes matches by exact
+        # equality against a sparse panel (the Zebrahub checkpoint fills 19.7% of
+        # 154 labels x 10 timepoints), so an absent combination is ordinary.
+        # np.mean of an empty selection returns NaN with only a RuntimeWarning,
+        # and a NaN then wins any downstream argmax, so silence here produces a
+        # normal-looking result dict that poisons whatever ranks it.
+        if len(target_idx) == 0:
+            raise ValueError(
+                f"No tasks found for target_celltype={target_celltype!r} at "
+                f"timepoint={timepoint!r}. Call decima_filter_tasks or "
+                f"list_celltypes to see the pairs this checkpoint exposes."
+            )
+        if len(background_idx) == 0:
+            raise ValueError(
+                f"No background tasks at timepoint={timepoint!r}: cannot form a "
+                f"specificity comparison for {target_celltype!r}."
+            )
         target_mean = float(np.mean(predictions[target_idx]))
         background_mean = float(np.mean(predictions[background_idx]))
         result["target_celltype"] = target_celltype
@@ -351,6 +428,9 @@ def decima_optimize(
     peak_timepoint: Optional[str] = None,
     # Objective function mode
     objective_mode: str = "log_gap",
+    # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
+    # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
+    legacy_scaffold: bool = False,
 ) -> Dict[str, Any]:
     """
     Optimize DNA sequence for target cell type specificity.
@@ -449,6 +529,28 @@ def decima_optimize(
             print(f"Using {fp_name} cargo from construct registry ({len(cargo_seq)} bp)")
 
     tools = get_tools_instance(insertion_site=insertion_site)
+
+    # Realistic reporter scaffold (default): model the enhancer UPSTREAM of a
+    # minimal promoter driving FP+polyA, matching the wet-lab reporter. An explicit
+    # fp_name/cargo_seq, or legacy_scaffold=True, reproduces the pre-2026-07
+    # element-at-TSS EBFP model (no minimal promoter). Set on the tools instance; the
+    # ISM optimize_sequence inherits it (the gradient/FastSeqProp path uses legacy
+    # placement and is scaffold-unaware). ISM still mutates only the enhancer.
+    # get_tools_instance() resets this to '' on entry, so it never leaks across tools.
+    from agenticcre.construct import build_scaffold
+    explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
+    if legacy_scaffold or explicit_cargo:
+        tools.minimal_promoter_seq = ''
+    else:
+        scaffold = build_scaffold()
+        cargo_seq = scaffold.transcript_body
+        tools.minimal_promoter_seq = scaffold.minimal_promoter_seq
+        if verbose:
+            print(
+                f"Using realistic scaffold: {scaffold.minimal_promoter.full_name} "
+                f"+ {scaffold.fp.name} + SV40 polyA "
+                f"(minP {len(scaffold.minimal_promoter_seq)}bp, cargo {len(cargo_seq)}bp)"
+            )
 
     # Generate random sequence if not provided
     if start_sequence is None:

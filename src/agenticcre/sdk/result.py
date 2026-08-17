@@ -549,6 +549,7 @@ class DesignResult:
             "scores": self.scores,
             "reasoning_trace": self.reasoning_trace,
             "tool_calls": self.tool_calls,
+            "status": self.status,
             "success": self.success,
             "error_message": self.error_message,
             "metadata": self.metadata,

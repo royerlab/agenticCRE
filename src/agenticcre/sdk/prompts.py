@@ -53,6 +53,7 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "tfmodisco_discover": "MEDIUM",
     "motif_validate": "MEDIUM",
     "polygraph_score": "MEDIUM",
+    "quick_ood_score": "MEDIUM",  # fail-closed real-reference OOD (PR #228)
     # PR-E.2 (D-7): comp-biologist motif scanner + TF role classifier
     "fimo_scan": "LOW",
     "classify_tfs": "LOW",
@@ -74,11 +75,6 @@ TOOL_RISK_CLASSIFICATION: Dict[str, str] = {
     "census_browse": "LOW",  # ~1-7s S3 network read, no GPU
     # PR #134 Option 1: sub-agent reasoning capture (instant disk write).
     "record_step": "LOW",
-    # DEPRECATED 2026-04-23 — superseded by grelu_* (model="mpra-gosai").
-    # Kept for backward-compat schema lookups; not registered in MCP servers.
-    "coda_optimize": "HIGH",
-    "coda_predict": "MEDIUM",
-    "coda_list_celltypes": "LOW",
 }
 
 
@@ -104,7 +100,7 @@ these dimensions rather than following a rigid decision tree.
 - **Cross-species** → use Decima (zebrafish) plus mammalian/gReLU tools for human/mouse validation
 
 ### Organism → Tool Mapping
-- **Zebrafish** → `decima_*` tools (Danio rerio, 304 celltypes @ 10–24hpf timepoints)
+- **Zebrafish** → `decima_*` tools (Danio rerio, 304 prediction heads = (celltype, timepoint) pairs over 10 timepoints 10hpf–10dpf; sparse, ~20% occupancy)
 - **Human** → prefer `mammalian_*` tools, which wrap Census, known-CRE annotations,
   gReLU, and human Decima prediction:
     - `mammalian_list_celltypes(model="census")` for tissue/celltype discovery.
@@ -120,7 +116,7 @@ these dimensions rather than following a rigid decision tree.
 ### Validation Depth
 - **Quick exploration** → `decima_predict` / `mammalian_predict` / `grelu_predict` only (check activity, iterate)
 - **Standard** → resolve celltypes → optimize → predict → motif scan (typical workflow)
-- **Publication-ready** → full pipeline: resolve celltypes/known CREs → optimize → predict → jaspar_scan → motif_validate → polygraph_score
+- **Publication-ready** → full pipeline: resolve celltypes/known CREs → optimize → predict → jaspar_scan → motif_validate → quick_ood_score
 
 ### Tools by Function
 
@@ -144,7 +140,12 @@ these dimensions rather than following a rigid decision tree.
 - `jaspar_scan`: Known TF motif identification (JASPAR database)
 - `tfmodisco_discover`: De novo motif discovery (needs attribution data)
 - `motif_validate`: Cross-reference motifs against known cell type markers
-- `polygraph_score`: Sequence naturalness assessment
+- `quick_ood_score`: Oracle in-distribution / extrapolation guard (real
+  reference set, ref `decima_fullwindow`; fails closed if the asset is missing)
+- `polygraph_score`: Biological naturalness vs a real CRE catalog (ref
+  `zebrafish_cre_catalog`; fails closed if the asset is missing). Run
+  alongside `quick_ood_score` — both are legitimate OOD checks that test
+  different things
 
 **Exploration** (gather information):
 - `list_celltypes` (D-1 dispatcher): pick model via `model=`. List / filter
@@ -171,7 +172,7 @@ TIERED_REASONING_REQUIREMENTS = """
 
 The level of reasoning expected before a tool call depends on the tool's risk tier.
 
-### HIGH-risk tools (optimization: decima_optimize, mammalian_optimize, similarity_optimize, multi_init_optimize, coda_optimize, ledidi_optimize)
+### HIGH-risk tools (optimization: decima_optimize, mammalian_optimize, similarity_optimize, multi_init_optimize, ledidi_optimize)
 
 These are expensive GPU operations that run for minutes. Before calling, explain:
 - **Goal**: What you're trying to achieve and why this optimization approach
@@ -181,7 +182,7 @@ These are expensive GPU operations that run for minutes. Before calling, explain
 
 This reasoning can be in natural language — no specific block format is required.
 
-### MEDIUM-risk tools (prediction/analysis: decima_predict, mammalian_predict, jaspar_scan, coda_predict, etc.)
+### MEDIUM-risk tools (prediction/analysis: decima_predict, mammalian_predict, jaspar_scan, etc.)
 
 State the tool and a brief rationale (1-2 sentences). Example:
 "I'll use decima_predict to check the optimized sequence's activity across all cell types,
@@ -250,7 +251,7 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 ### Do NOT Ask When (use defaults):
 - **Timepoint not specified** → default to 16hpf
 - **Sequence length not specified** → default to 200bp
-- **Reporter/cargo not specified** → default to EBFP @ MHB_default
+- **Reporter/cargo not specified** → default to the realistic scaffold: mNeonGreen + mouse β-globin minimal promoter + SV40 polyA @ pIGLET14a (enhancer optimized upstream of the promoter). Legacy EBFP @ MHB via legacy_scaffold=True.
 - **Objective function not specified** → default to log_gap
 - **Specificity level not specified** → default to high specificity
 - **Element type not specified** → default to enhancer
@@ -398,7 +399,7 @@ Sequence length:   {length}bp (default: 200)
 Objective:         {objective_mode} (default: log_gap)
 Optimizer:         {optimizer} (default: decima_optimize ISM, 100 rounds)
 Starting sequence: {random / user-provided / from DE gene}
-Reporter:          {fp_name} @ {insertion_site} (default: EBFP @ MHB_default)
+Reporter:          {fp_name} @ {insertion_site} (default: mNeonGreen + β-globin minP + SV40 polyA @ pIGLET14a)
 
 Target tasks:      {N_target} cell types matched
 Background tasks:  {N_background} cell types
@@ -413,7 +414,7 @@ Background tasks:  {N_background} cell types
 | Objective        | log_gap                   | User requests pure max activity (→target_only) or specificity gap (→simple) |
 | Optimizer       | decima_optimize (ISM)     | User has existing sequence (→similarity_optimize) |
 | Iterations      | 100                       | User requests quick test (→25) or thorough (→200) |
-| Reporter        | EBFP @ MHB_default        | User specifies different FP or site    |
+| Reporter        | mNeonGreen + β-globin minP @ pIGLET14a | Different FP/site, or legacy_scaffold=True (EBFP @ MHB) |
 
 ### Rules
 - You MAY call `decima_filter_tasks` before presenting the plan to populate
@@ -673,10 +674,12 @@ reasoning, name the source doc.
   docs/research/seed-exploration.md.
 
 ### Out-of-distribution validation
-- Polygraph naturalness scoring distinguishes high-model-score sequences
-  that resemble natural regulatory DNA from those that exploit model
-  extrapolation. A high specificity score with low naturalness is a
-  warning sign — do not trust it without OOD validation.
+- Run BOTH real-reference, fail-closed OOD checks — they test different
+  things: quick_ood_score (oracle in-distribution / extrapolation guard,
+  ref decima_fullwindow) and polygraph_score (biological naturalness vs a
+  real CRE catalog, ref zebrafish_cre_catalog). A high specificity score
+  with low naturalness / high OOD percentile on either is a warning sign —
+  do not trust it without OOD validation.
 - Source: docs/design/polygraph-ood-analysis.md.
 
 ### Per-celltype evaluation principle
@@ -686,8 +689,8 @@ reasoning, name the source doc.
   — marked MANDATORY in the codebase.)
 
 ### Insertion sites (zebrafish)
-- MHB locus default: chr4:29480218.
-- pIGLET14a (safe-harbor attP): chr14:32826253.
+- Default insertion site: pIGLET14a (safe-harbor attP): chr14:32826253.
+- MHB locus (legacy, chr4:29480218) — use legacy_scaffold=True to reproduce.
 - pIGLET24b (safe-harbor attP): chr24:26386749.
 - Source: CLAUDE.md Construct Registry; configs/constructs.yaml.
 
@@ -718,7 +721,7 @@ AGENT_SELECTION_GUIDANCE = """
 When a task is complex, you can delegate to specialized subagents:
 - **design-agent**: Sequence optimization (decima_optimize, similarity_optimize, multi_init_optimize)
 - **analysis-agent**: Motif analysis and interpretation (jaspar_scan, tfmodisco_discover, motif_validate)
-- **validation-agent**: Quality checking and verification (decima_predict, polygraph_score)
+- **validation-agent**: Quality checking and verification (decima_predict, quick_ood_score)
 
 For simple single-tool tasks, call tools directly — no need to delegate.
 """
@@ -743,12 +746,12 @@ with precise cell-type specificity and temporal control.
 
 2. **analysis-agent**: Motif and regulatory analysis
    - Use for: Interpreting designed sequences, identifying TF binding sites
-   - Tools: jaspar_scan, tfmodisco_discover, motif_validate, polygraph_score
+   - Tools: jaspar_scan, tfmodisco_discover, motif_validate, quick_ood_score
    - Note: Some tools require attribution data or reference sequences
 
 3. **validation-agent**: Quality control specialist
    - Use for: Verifying design quality, checking off-targets, final QC
-   - Tools: decima_predict, polygraph_score, motif_validate
+   - Tools: decima_predict, quick_ood_score, motif_validate
 
 ## Standard Workflow
 
@@ -778,7 +781,9 @@ For each tool call, follow the tiered reasoning requirements:
 ### 4. Validate Results
 Always validate important designs:
 - Verify specificity scores with decima_predict
-- Check naturalness with polygraph_score (if available)
+- Check naturalness / OOD with BOTH quick_ood_score (oracle in-distribution)
+  and polygraph_score (biological naturalness vs a real CRE catalog) —
+  both are real-reference, fail-closed checks that test different things
 - Validate motifs if biologically relevant
 
 ### 5. Synthesize and Report
@@ -837,12 +842,43 @@ If tools are not available or fail:
 # ORGANISM-SPECIFIC CONTEXT
 # =============================================================================
 
+# --- Zebrahub Decima head space: SINGLE SOURCE OF TRUTH ---------------------
+# Read from the checkpoint's hyper_parameters['data_params']['tasks'] and
+# re-confirmed against the sibling data_out_*.h5ad obs (304/304 row-identical)
+# on 2026-08-11. tests/unit/test_zebrahub_timepoints.py asserts these against
+# the live checkpoint whenever it is reachable.
+#
+# This replaced ["10hpf","14hpf","16hpf","18hpf","24hpf"], which was wrong in
+# BOTH directions: 18hpf does not exist, and six real timepoints (12hpf, 19hpf,
+# 2dpf, 3dpf, 5dpf, 10dpf) were invisible to the agent. Because
+# decima_filter_tasks matches timepoints by EXACT STRING, an agent asking for
+# "48hpf" or "120hpf" got zero heads where "2dpf"/"5dpf" would have matched —
+# so ~10 of 36 CRE-DesignBench items refused against a nonexistent "oracle
+# stops at 24hpf" ceiling. Never hardcode a capability surface again without a
+# test that fails when it drifts.
+ZEBRAHUB_DECIMA_TIMEPOINTS = [
+    "10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
+    "24hpf", "2dpf", "3dpf", "5dpf", "10dpf",
+]
+
+# The panel is SPARSE, not a cross product: 154 anatomical labels x 10
+# timepoints would be 1540, but only 304 (label, timepoint) heads exist —
+# 19.7% occupancy. So "304 cell types" is a mislabel (a head is
+# celltype x timepoint) and "304 per timepoint" is wrong by ~12x at 16hpf.
+# Never assume a label exists at a given timepoint; query for it.
+ZEBRAHUB_DECIMA_HEADS_PER_TIMEPOINT = {
+    "10hpf": 12, "12hpf": 23, "14hpf": 25, "16hpf": 25, "19hpf": 27,
+    "24hpf": 32, "2dpf": 41, "3dpf": 36, "5dpf": 38, "10dpf": 45,
+}
+ZEBRAHUB_DECIMA_TOTAL_HEADS = 304
+ZEBRAHUB_DECIMA_N_LABELS = 154
+
 ORGANISM_CONTEXT = {
     "zebrafish": {
         "name": "Zebrafish (Danio rerio)",
         "genome": "GRCz11",
         "model": "Decima",
-        "timepoints": ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf"],
+        "timepoints": list(ZEBRAHUB_DECIMA_TIMEPOINTS),
         "default_timepoint": "16hpf",
         "cell_types_example": [
             "myotome", "neural crest", "neural tube", "notochord",
@@ -856,8 +892,17 @@ You are designing regulatory elements for zebrafish (Danio rerio).
 Key information:
 - Genome assembly: GRCz11
 - Prediction model: Decima (trained on zebrafish scRNA-seq data)
-- Available timepoints: 10hpf, 14hpf, 16hpf, 18hpf, 24hpf
-- 304 cell type predictions available per timepoint
+- Available timepoints (EXACTLY these ten strings — the tools match timepoints
+  by exact string equality, so "48hpf" or "120hpf" will return zero heads even
+  though 2dpf and 5dpf exist):
+  10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf, 2dpf, 3dpf, 5dpf, 10dpf
+- 304 prediction heads TOTAL, where one head is a (cell type, timepoint) pair —
+  not 304 per timepoint. The panel is sparse: 154 anatomical labels x 10
+  timepoints would be 1540, so only ~20% of combinations have a head.
+  Heads per timepoint: 10hpf 12, 12hpf 23, 14hpf 25, 16hpf 25, 19hpf 27,
+  24hpf 32, 2dpf 41, 3dpf 36, 5dpf 38, 10dpf 45.
+- NEVER assume a cell type exists at a given timepoint. Query for it. A label
+  present at one timepoint is frequently absent at the next.
 
 Common cell types at 16hpf:
 - myotome (muscle precursors)
@@ -947,11 +992,11 @@ runs as pipeline candidates until real AAVS1 flanks are supplied. `catlas` and
 
 ### CODA deprecation
 
-As of 2026-04-23, CODA/Malinois tools (`coda_optimize`, `coda_predict`,
-`coda_list_celltypes`) are deprecated and not registered. If a user references
-them, transparently substitute `mammalian_optimize(model='mpra-gosai', ...)` /
-`mammalian_predict(model='mpra-gosai', ...)` /
-`mammalian_list_celltypes(model='mpra-gosai')`.
+CODA/Malinois was retired in favour of gReLU MPRA-Gosai, which is the same assay
+(Gosai 2024 lentiMPRA, same three log2FC heads). If a user asks for CODA, say it
+was retired and substitute `model='mpra-gosai'` on the `mammalian_*` tools. Note
+the substitution changes the numbers, not just the tool: mpra-gosai is a
+fine-tuned Enformer, so it cannot reproduce published Malinois scores.
 
 ### Census disambiguation protocol
 
@@ -1011,7 +1056,23 @@ You are designing regulatory elements for mouse (Mus musculus).
 
 ### Genome and model
 
-- Genome assembly: mm10.
+- Mouse runs TWO genome builds at once. Do not assume one.
+  - **Default = mm10.** The `Rosa26_mouse` insertion site, the 524 kb Borzoi
+    flanks, Borzoi's own track annotations, and `extract_promoters` /
+    `get_tss_coordinates` are all mm10 — the build Borzoi's mouse head was
+    trained on.
+  - **NCBI annotation = GRCm39.** `mammalian_known_cres` returns GRCm39
+    intervals and cannot do otherwise; NCBI's mouse annotation *is* GRCm39. Its
+    payload states this in its `assembly` field.
+- **`extract_genomic_sequences` REQUIRES `assembly=` for mouse** and raises
+  without it. Two builds are staged, the same interval on each is ~25% identical
+  (chance), and reading the wrong one returns plausible DNA rather than an error
+  — so the tool refuses to guess. Pass the build your COORDINATES are on:
+  `assembly="GRCm39"` for anything from `mammalian_known_cres` or NCBI,
+  `assembly="mm10"` for the insertion site or a Borzoi track coordinate. It
+  SELECTS the matching FASTA.
+- **State the build next to every coordinate you report.** A correct coordinate
+  with no build named is still unusable at the bench.
 - Prefer the high-level mammalian MCP tools for mouse work:
   `mammalian_list_celltypes`, `mammalian_known_cres`, `mammalian_predict`,
   and `mammalian_optimize`.

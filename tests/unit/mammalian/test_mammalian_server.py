@@ -142,9 +142,12 @@ async def test_mammalian_optimize_mcp_borzoi_adds_construct_metadata() -> None:
         result = await mammalian_optimize_mcp.handler(args)
 
     parsed = json.loads(result["content"][0]["text"])
-    assert parsed["construct"]["insertion_site"] == "Rosa26_mouse_GRCm39"
+    # mm10 is the mouse default: Borzoi's mouse head was trained on mm10, and
+    # Rosa26_mouse carries the canonical published coordinate while the GRCm39
+    # entry is a self-declared GTF-derived TSS proxy.
+    assert parsed["construct"]["insertion_site"] == "Rosa26_mouse"
     assert parsed["construct"]["insertion_site_species"] == "mouse"
-    assert parsed["construct"]["assembly"] == "GRCm39"
+    assert parsed["construct"]["assembly"] == "mm10"
 
 
 def test_mammalian_server_tool_count() -> None:

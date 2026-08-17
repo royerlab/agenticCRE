@@ -52,7 +52,17 @@ _MODEL_ALIASES = {
     "atlas": "atlas",
 }
 
-_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse_GRCm39"}
+# Mouse defaults to the mm10 Rosa26 coordinate, for two independent reasons:
+#   1. Borzoi's mouse head was trained on mm10, and Borzoi is the only mouse
+#      oracle. Feeding GRCm39 flanks put the input off the training build.
+#   2. Rosa26_mouse carries the canonical published coordinate (Zambrowicz et al.
+#      1997 PNAS), whereas Rosa26_mouse_GRCm39 is self-declared in
+#      configs/constructs.yaml as a GTF-derived "TSS proxy; verify canonical
+#      cut-site before production".
+# The mm10 genome is staged via `agenticcre fetch-data --artifact mouse_mm10_fasta`.
+# Pass insertion_site="Rosa26_mouse_GRCm39" explicitly for a GRCm39-only host --
+# resolution is assembly-keyed, so the flanks follow the site automatically.
+_DEFAULT_INSERTION_SITE = {"human": "AAVS1_human", "mouse": "Rosa26_mouse"}
 
 
 def _normalise_model(model: str) -> str:
@@ -213,11 +223,24 @@ def mammalian_predict(
     aggregate_length: str = "sum",
     checkpoint: str = "Genentech/decima-model",
     insertion_site: Optional[str] = None,
+    anchor_gene: Optional[str] = None,
+    insert_offset_bp: int = -10_000,
+    device: str = "cpu",
+    checkpoint_filename: Optional[str] = None,
+    include_reference_delta: bool = False,
 ) -> Dict[str, Any]:
     """Predict mammalian regulatory activity with gReLU or human Decima.
 
-    ``model='decima'`` uses ``MammalianDecimaLoader`` and therefore raises
-    ``DecimaEnvUnavailable`` outside the separate ``gReLu-decima-hf`` env.
+    ``model='decima'`` runs the human Decima oracle. Decima is **gene-anchored**:
+    it consumes a 524,288 bp, 5-channel (4 one-hot + gene mask) window centred on
+    a named gene and predicts *that gene's* pseudobulk expression across 8,856
+    cell-type tracks. A bare ~200 bp enhancer is therefore not a valid input --
+    ``sequence`` is spliced into ``anchor_gene``'s locus at ``insert_offset_bp``
+    from the TSS (negative = upstream), mirroring the zebrafish reporter
+    semantics. ``anchor_gene`` is required for ``model='decima'``.
+
+    The forward pass runs in the isolated ``gReLu-decima-hf`` env via a
+    subprocess bridge, so this works from the default ``gReLu`` env.
     """
     org = normalise_mammalian_organism(organism)
     mdl = _normalise_model(model)
@@ -226,14 +249,37 @@ def mammalian_predict(
     _validate_model_organism(mdl, org)
 
     if mdl == "decima":
-        predictions = MammalianDecimaLoader(
+        if not anchor_gene:
+            raise ValueError(
+                "mammalian_predict(model='decima') requires anchor_gene=. Decima "
+                "predicts the pseudobulk expression of a named gene from its "
+                "524,288 bp genomic window, so a candidate element must be "
+                "spliced into a chosen locus (e.g. anchor_gene='ALB', "
+                "insert_offset_bp=-10000). Use mammalian_list_celltypes to see "
+                "Decima's own cell-type vocabulary, which is NOT the Census CL "
+                "vocabulary."
+            )
+        loader = MammalianDecimaLoader(
             organism=org,
             checkpoint=checkpoint,
-        ).predict(sequence, celltypes=celltypes)
+            filename=checkpoint_filename,
+            device=device,
+        )
+        predictions = loader.predict(
+            sequence,
+            celltypes=celltypes,
+            anchor_gene=anchor_gene,
+            insert_offset_bp=insert_offset_bp,
+            include_reference_delta=include_reference_delta,
+        )
         return {
             "model": "decima",
             "organism": org,
             "checkpoint": checkpoint,
+            "checkpoint_filename": loader.checkpoint_filename,
+            "anchor_gene": anchor_gene,
+            "insert_offset_bp": insert_offset_bp,
+            "device": device,
             "celltypes": list(celltypes or []),
             "predictions": _json_safe(predictions),
         }
@@ -350,10 +396,55 @@ def mammalian_known_cres(
         sources=sources,
         window_kb=window_kb,
     )
+    from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
+
+    assembly = ASSEMBLY_BY_SPECIES.get(org, "unknown")
     return {
         "gene_symbol": gene_symbol,
         "organism": org,
         "species": org,
+        # These coordinates are NCBI's, so they are on NCBI's build -- GRCm39 for
+        # mouse, GRCh38 for human. That is not negotiable from here, and for
+        # mouse it differs from the mm10 build Borzoi's flanks use.
+        #
+        # It used to be omitted, and a live run inferred "mm10" from surrounding
+        # context and fed these GRCm39 intervals to an mm10 FASTA. The same
+        # coordinates on the two builds are ~25% identical -- chance -- so the
+        # model was scored on the wrong region with nothing flagging it. Never
+        # make a caller deduce the build.
+        "assembly": assembly,
+        # Position relative to the TSS is COMPUTED, per element, strand-aware --
+        # never left for the caller to infer. A live run described elements as
+        # "proximal, overlapping the TSS region" when they were 84-96 kb upstream,
+        # and called upstream elements downstream, because it had the intervals
+        # but not the TSS and filled the gap with plausible prose.
+        "tss_note": (
+            "Each record carries distance_to_tss (SIGNED on the gene's own axis: "
+            "negative = upstream, positive = downstream) and side "
+            "(upstream / downstream / overlapping_tss). Quote these; do not infer "
+            "position from the raw coordinates, and note that on a '-' strand gene "
+            "upstream means a HIGHER coordinate. Distances are measured from "
+            "NCBI's TSS (tss_source), which differs from the GENCODE TSS that "
+            "get_tss_coordinates returns -- 13 kb apart for Tnnt2 on the same "
+            "build. Do not mix the two in one calculation."
+        ),
+        "assembly_note": (
+            f"Coordinates are {assembly} (NCBI). "
+            + (
+                # Mouse default is mm10 (Borzoi's training build, the Rosa26
+                # site, Borzoi's own track annotations). These NCBI intervals are
+                # NOT on it, so the assembly argument is mandatory here -- with
+                # two builds staged, extract_genomic_sequences refuses to guess.
+                "Mouse design space is mm10, but these NCBI intervals are "
+                "GRCm39. You MUST pass assembly='GRCm39' to "
+                "extract_genomic_sequences -- it selects the matching FASTA. "
+                "Omitting it raises (two mouse builds are staged); passing "
+                "'mm10' would silently return ~25%-identical DNA from the wrong "
+                "build rather than an error."
+                if org == "mouse"
+                else "This matches the human design build (GRCh38/hg38)."
+            )
+        ),
         "sources": list(sources or ("encode_screen", "ncbi_rfe")),
         "window_kb": int(window_kb),
         "count": int(len(df)),
@@ -402,10 +493,48 @@ def mammalian_list_celltypes(
         return {"source": "census", "model": "census", "organism": org, **result}
 
     if mdl == "decima":
-        raise NotImplementedError(
-            "Human Decima celltype/task listing is not exposed in mammalian v1. "
-            "Use model='census' for atlas labels or gReLU models for task metadata."
-        )
+        # Decima's 201 labels are a mixed vocabulary -- CL-canonical
+        # ("CD8-positive, alpha-beta T cell"), atlas-native ("Amygdala
+        # excitatory") and informal ("type II pneumocyte") -- with no ontology
+        # term column, so the Census canonicalisation does NOT transfer:
+        # neither "cardiomyocyte" nor "cardiac muscle cell" exists here.
+        # Browsing the real vocabulary is therefore the only way to pick a
+        # target, and the unknown-celltype errors raised by the predict path
+        # explicitly tell the caller to come here.
+        _validate_model_organism(mdl, org)
+        loader = MammalianDecimaLoader(organism=org)
+        result = loader.list_celltypes()
+        if not result.get("ok", True) or "error" in result:
+            return {"source": "decima", "model": "decima", "organism": org, **result}
+
+        # The worker returns bare label strings plus a label -> n_tracks map.
+        # Pair them so the caller can see how much evidence backs each label.
+        track_counts = result.get("track_counts") or {}
+        rows = [
+            {"cell_type": label, "n_tracks": int(track_counts.get(label, 0))}
+            for label in (result.get("celltypes") or [])
+        ]
+        if contains:
+            needle = contains.lower()
+            rows = [r for r in rows if needle in r["cell_type"].lower()]
+        rows.sort(key=lambda r: (-r["n_tracks"], r["cell_type"]))
+        total = len(rows)
+        return {
+            "source": "decima",
+            "model": "decima",
+            "organism": org,
+            "n_celltypes": total,
+            "n_celltypes_total": result.get("n_celltypes"),
+            "n_tracks": result.get("n_tracks"),
+            "celltypes": rows[:max_rows],
+            "truncated": total > max_rows,
+            "guidance": (
+                "Decima labels are its OWN vocabulary, not Census/CL -- neither "
+                "'cardiomyocyte' nor 'cardiac muscle cell' exists here. Pass one of "
+                "these strings verbatim as `celltypes=` to mammalian_predict."
+                + ("" if total else f" No label contains {contains!r}; retry without a filter.")
+            ),
+        }
 
     _validate_model_organism(mdl, org)
     return grelu_list_celltypes(

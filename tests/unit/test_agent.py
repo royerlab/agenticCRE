@@ -490,6 +490,12 @@ class TestSubagentLiveCapture:
         assert "running fimo" in obs["reasoning"]
 
 
+def test_design_result_to_dict_includes_authoritative_status():
+    result = DesignResult(status="designed", success=True)
+
+    assert result.to_dict()["status"] == "designed"
+
+
 class TestGetDesignResult:
     """Tests for get_design_result()."""
 

@@ -104,7 +104,7 @@ def _get_multi_init():
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
+                "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (mouse beta-globin minimal promoter + mNeonGreen + SV40 polyA at pIGLET14a; the enhancer is optimized UPSTREAM of the promoter). Passing any cargo_seq (or fp_name) disables the scaffold and reverts to the legacy element-at-TSS model.",
             },
             "output_csv": {
                 "type": "string",
@@ -168,7 +168,9 @@ async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     enrich_description(
         "Wait for parallel seeds submitted by decima_optimize_seeds to finish "
         "and return their final scores. Blocks until all SLURM jobs complete. "
-        "Returns per-seed results and the best-performing seed",
+        "Returns per-seed results and the best-performing seed. MANDATORY after "
+        "decima_optimize_seeds — calling it is the ONLY way ISM results become "
+        "available; there is no background-completion notification.",
         "decima_optimize_seeds_wait",
         when_to_use=(
             "Call this after decima_optimize_seeds once you are ready to use "
@@ -249,7 +251,13 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "decima_optimize_seeds",
         when_to_use=(
             "Use when you want to compare multiple seeds or need robustness evidence. "
-            "Seeds run in parallel (not sequentially) — wall time equals the slowest seed"
+            "Seeds run in parallel (not sequentially) — wall time equals the slowest seed. "
+            "NON-BLOCKING: returns a run_id immediately. You MUST then call "
+            "decima_optimize_seeds_wait(run_id) to block until the jobs finish — there is "
+            "NO background-completion notification and NO way to be 'woken up'. If you end "
+            "your turn (or 'arm a background waiter') without calling "
+            "decima_optimize_seeds_wait, the run terminates and the ISM results are lost. "
+            "Never fire-and-forget."
         ),
         prerequisites="Run decima_filter_tasks first to verify cell type exists",
     ),
@@ -321,7 +329,7 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo sequence appended after element. Defaults to EBFP.",
+                "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (beta-globin minP + mNeonGreen + SV40 polyA at pIGLET14a). Passing cargo_seq disables the scaffold (legacy element-at-TSS).",
             },
         },
         "required": ["target_celltype", "seeds"],

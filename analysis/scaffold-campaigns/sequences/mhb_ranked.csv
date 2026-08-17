@@ -1,0 +1,4 @@
+id,source,target_mean,background_mean,log_gap,passes_50pct,worst_offtarget,worst_ratio,polygraph,qc_composite,qc_status,verdict
+ism_seed42,ISM,1.1228,0.3307,1.2224,False,telencephalon,1.025,0.924,0.708,FAIL,caveat
+ism_seed888,ISM,0.9617,0.2889,1.2025,False,telencephalon,1.055,0.923,0.669,FAIL,caveat
+ism_seed137,ISM,0.9422,0.2712,1.2451,False,telencephalon,1.031,0.924,0.702,FAIL,caveat

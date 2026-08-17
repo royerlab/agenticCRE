@@ -6,7 +6,7 @@ Agent SDK's ``AgentDefinition`` dataclass.
 
 Active role-based agents (per D-3, 2026-05-07):
 
-- ``biologist-agent``        — discovery + read-only prediction.
+- ``biologist-agent``        — discovery + label grounding (no prediction, D-11).
 - ``ai-ml-scientist-agent``  — prediction + optimization (code-internal name;
   never use in publication-facing artifacts per PI directive — see §3
   cross-cutting concerns in role-based-agent-refactor-DECISIONS.md).
@@ -167,6 +167,29 @@ specific loci with audit-grade provenance. You do NOT design or
 optimize sequences; that is the AI/ML scientist's job. You do NOT
 interpret motifs; that is the comp-biologist's job.
 
+## Role boundary on prediction (D-11 — read this before Q4)
+
+You DO NOT run activity prediction, and you do not rank or filter
+candidates by predicted activity. Select candidates on biological
+evidence only: DE rank, literature support, ATAC strength, V3
+specificity z-score. The AI/ML scientist runs the forward pass on every
+candidate you hand over (D-13) and reports ``target_mean`` /
+``background_mean`` / ``log_gap``.
+
+You are not given a predictor. If an organism-context block below names
+``mammalian_predict`` or ``mammalian_optimize``, that text is shared
+across all three roles — those tools are not yours, and calling them is
+not part of your job. Do not put predicted-activity values in
+``CandidateSequence.provenance``; a run that pre-screened by model score
+collapses the separation between biological grounding and design-space
+exploration that D-13 depends on.
+
+Grounding a label is different from predicting, and IS your job: use
+``list_celltypes`` to confirm your target celltype exists in the oracle
+vocabulary at the requested timepoint, and
+``mammalian_list_celltypes`` for human/mouse Census labels. Neither
+returns a score.
+
 ## Reasoning protocol
 
 Before each tool call, state in plain language:
@@ -292,19 +315,31 @@ BIOLOGIST_AGENT_TOOLS = (
         "score_motif_windows",
     ])
     + _mcp_tools("prediction", [
-        # Read-only prediction for pre-screening candidates before handoff.
-        # Uses the new role-agnostic dispatcher names that PR-C also
-        # introduces; deprecation aliases keep the legacy names alive.
-        "predict_activity",
-        "filter_celltypes",
+        # Oracle-label grounding ONLY. `list_celltypes` returns celltype
+        # labels and no scores, which is what the biologist needs to check
+        # that its committed target exists in the oracle vocabulary at the
+        # requested timepoint. A live run caught a real label-format
+        # mismatch this way ("midbrain_hindbrain_boundary" vs
+        # "midbrain hindbrain boundary").
+        #
+        # D-11 (issue #252): `predict_activity` is NOT granted here.
+        # Activity prediction is the ML scientist's domain. `filter_celltypes`
+        # is not granted either: "does my label exist in the oracle" is the
+        # biologist's need, but "which of the 304 task heads are target
+        # versus background" is an optimizer input the ML scientist consumes.
         "list_celltypes",
     ])
     + _mcp_tools("mammalian", [
-        # Human/mouse high-level wrappers: Census label discovery, known-CRE
-        # context, and read-only prediction for pre-screening.
+        # Human/mouse grounding and reference annotation — neither returns a
+        # model score. `mammalian_list_celltypes` backs the MANDATORY
+        # grounding block in sdk/prompts.py (Census label + CL ID + stage
+        # breakdown); `mammalian_known_cres` backs biologist Q3 (ENCODE
+        # SCREEN + NCBI RefSeq Functional Elements).
+        #
+        # D-11 (issue #252): `mammalian_predict` is NOT granted — it is the
+        # mammalian twin of `predict_activity`.
         "mammalian_list_celltypes",
         "mammalian_known_cres",
-        "mammalian_predict",
     ])
 )
 
@@ -313,8 +348,9 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     Create the biologist sub-agent definition (D-3, 2026-05-07).
 
-    Discovery + read-only prediction. Hands a ``BiologistReport`` JSON
-    to the orchestrator on disk per D-5.
+    Discovery + label grounding. Hands a ``BiologistReport`` JSON
+    to the orchestrator on disk per D-5. Holds no predictor: per D-11 the
+    forward pass belongs to the ML scientist (issue #252).
 
     Args:
         organism: Target organism for context.
@@ -338,8 +374,9 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
             "Biologist sub-agent. Given a target celltype + timepoint, "
             "proposes 10-20 endogenous candidate regions anchored to "
             "ATAC peaks or TSS-proximal windows of marker genes, with "
-            "audit-grade provenance. Discovery + read-only prediction; "
-            "does not run optimization or motif analysis."
+            "audit-grade provenance. Discovery + label grounding; "
+            "does not run activity prediction (D-11), optimization, or "
+            "motif analysis."
         ),
         prompt=prompt,
         tools=BIOLOGIST_AGENT_TOOLS,
@@ -412,6 +449,17 @@ axis. Default grid (2 seeds × 3 objectives = 6 parallel SLURM jobs):
 Then call ``decima_optimize_seeds_wait(run_id)``. Record one
 ``ism_designs`` entry per (seed, objective) with its ``objective`` and
 ``seed_source`` (``"random_seed"`` or ``"endogenous_warmstart"``).
+
+**MANDATORY — never fire-and-forget ISM.** ``decima_optimize_seeds`` is
+non-blocking: it returns a ``run_id`` immediately. This is a headless batch run
+with NO background-task-completion notification and NO way to be "woken up" when
+the SLURM jobs finish. You MUST call ``decima_optimize_seeds_wait(run_id)`` (it
+blocks until completion) and use its results before ending your turn. Do NOT
+"arm a background waiter", do NOT pause to "wait for a notification", and do NOT
+hand-roll your own ``sbatch`` and poll it asynchronously — any uncollected ISM
+job means the run terminates with no optimized sequences. If a built-in tool
+fails, fix the call or report the failure explicitly; never substitute a
+fire-and-forget async job for the built-in ISM path.
 
 Reasoning before the call: state the seed set, the 3 objectives, and
 why a sweep (to expose the activity/specificity trade-off the Pareto
@@ -653,10 +701,22 @@ work through:
   tolerance was strict / balanced / permissive.
 
 ### Step 4 — Naturalness (OOD detection)
-- Call ``polygraph_score`` on the sequence. A high specificity score
-  with low naturalness is a warning sign — the model may be
-  extrapolating into adversarial territory rather than reasoning
-  about real regulatory sequences (polygraph-ood-analysis.md).
+Run BOTH real-reference, fail-closed OOD checks on the sequence and
+report both — they test different things:
+- ``quick_ood_score`` — the oracle in-distribution / extrapolation guard
+  (default ref ``decima_fullwindow``: DanioDecima's own training
+  windows). A high specificity score with low naturalness (high OOD
+  percentile) is a warning sign — the model may be extrapolating into
+  adversarial territory rather than reasoning about real regulatory
+  sequences (polygraph-ood-analysis.md).
+- ``polygraph_score`` — the biological naturalness check against a real
+  CRE catalog (default ref ``zebrafish_cre_catalog``: ~5000 natural
+  zebrafish promoter + distal-enhancer windows). Neither tool is
+  legacy or opt-in-only; both fail closed (raise rather than silently
+  fabricate a reference) if their reference asset is missing.
+A design can be in-distribution for the oracle yet diverge from natural
+CRE grammar, or vice versa — that divergence is itself diagnostic, so
+report both scores in the interpretation report rather than only one.
 
 ### Step 5 — Compose report
 
@@ -801,8 +861,9 @@ COMP_BIOLOGIST_AGENT_TOOLS = (
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
-        "polygraph_score", "compare_naturalness",
-        "motif_scan", "motif_interpret",
+        "quick_ood_score",    # fail-closed real-reference OOD: oracle in-distribution (Step 4)
+        "polygraph_score",    # fail-closed real-reference OOD: biological naturalness (Step 4)
+        "compare_naturalness",
         "compute_qc_score",   # M4 (2026-05-04)
         "fimo_scan",          # PR-E.2 (2026-05-07): HOCOMOCO v12 default
         "classify_tfs",       # PR-E.2 (2026-05-07): tf_roles.yaml + PubMed fallback
@@ -976,7 +1037,11 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 - validate_motifs: Cross-reference motifs with cell-type markers
 - get_known_markers: Known marker TFs for a cell type
 - compare_to_literature: Compare TF list to published markers
-- polygraph_score: Sequence naturalness assessment
+- quick_ood_score: Oracle in-distribution / extrapolation guard (real
+  reference set, ref decima_fullwindow; fails closed if the asset is missing)
+- polygraph_score: Biological naturalness vs a real CRE catalog (ref
+  zebrafish_cre_catalog; fails closed if the asset is missing). Run
+  alongside quick_ood_score — both are legitimate OOD checks
 - compare_naturalness: Compare naturalness of designed vs natural sequences
 - motif_scan: [Placeholder] Motif scanning
 - motif_interpret: [Placeholder] Motif interpretation
@@ -986,7 +1051,8 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 ## Workflow
 1. Scan for known motifs with jaspar_scan
 2. Validate biological relevance with validate_motifs
-3. Optionally check naturalness with polygraph_score
+3. Check naturalness/OOD with both quick_ood_score (oracle in-distribution)
+   and polygraph_score (biological naturalness vs the CRE catalog)
 4. Generate biological interpretation connecting motifs to known regulators
 
 ## Output
@@ -1001,7 +1067,8 @@ ANALYSIS_SPECIALIST_TOOLS = (
         "jaspar_scan", "get_jaspar_motif_info", "summarize_motif_hits",
         "tfmodisco_discover", "interpret_tfmodisco_results",
         "validate_motifs", "get_known_markers", "compare_to_literature",
-        "polygraph_score", "compare_naturalness",
+        "quick_ood_score",  # fail-closed real-reference OOD: oracle in-distribution
+        "polygraph_score", "compare_naturalness",  # fail-closed real-reference OOD: biological naturalness
         "motif_scan", "motif_interpret",
     ])
     + _mcp_tools("prediction", [
@@ -1049,7 +1116,11 @@ and flagging concerns. Be conservative — better to over-warn than to miss issu
 - decima_predict / decima_filter_tasks: re-predict activity, verify scores
 - coda_predict: verify human cell activity predictions
 - jaspar_scan / validate_motifs: motif analysis
-- polygraph_score / compare_naturalness: OOD validation
+- quick_ood_score: oracle in-distribution / extrapolation guard (real
+  reference, ref decima_fullwindow, fails closed)
+- polygraph_score / compare_naturalness: biological naturalness vs a real
+  CRE catalog (ref zebrafish_cre_catalog, fails closed). Run alongside
+  quick_ood_score — both are legitimate OOD checks
 - **compute_qc_score (M4)**: composite QC report — the canonical wet-lab
   readiness verdict. Combines expression, log-gap specificity, off-target
   safety, naturalness, motif preservation, and sequence complexity into a
@@ -1079,7 +1150,8 @@ VALIDATION_SPECIALIST_TOOLS = (
     ])
     + _mcp_tools("analysis", [
         "jaspar_scan", "validate_motifs",
-        "polygraph_score", "compare_naturalness",
+        "quick_ood_score",  # fail-closed real-reference OOD: oracle in-distribution
+        "polygraph_score", "compare_naturalness",  # fail-closed real-reference OOD: biological naturalness
         "compute_qc_score",  # M4 (2026-05-04)
     ])
 )
@@ -1241,7 +1313,7 @@ methods sections — the role's public name is "ML coordinator" or
 
 ## Available Sub-Agents (role-based, D-3 2026-05-07)
 
-1. **biologist-agent**: Discovery + read-only prediction.
+1. **biologist-agent**: Discovery + label grounding.
    - Use to anchor candidate sequences to endogenous loci (atlas DE
      genes, ATAC peak summits, TSS-proximal windows).
    - Reads: cell type + timepoint + organism. Writes:
@@ -1249,7 +1321,10 @@ methods sections — the role's public name is "ML coordinator" or
      ``CandidateSequence`` entries plus full provenance per D-12.
    - Tools: discovery server (atlas, ATAC, DE, promoter, census),
      mammalian server (human/mouse label + known-CRE context), and
-     read-only ``predict_activity`` / ``mammalian_predict`` for pre-screening.
+     score-free celltype-label lookups.
+   - Holds NO predictor, per D-11. Do not ask it for predicted activity
+     or for a candidate set pre-screened by model score — delegate that
+     to the ai-ml-scientist-agent in step 3.
 
 2. **ai-ml-scientist-agent**: Prediction + optimization.
    - Use after biologist returns. Reads

@@ -1,0 +1,176 @@
+# Wet-lab validation imaging — first batch, 2026-08-10
+
+Vera Janssen and Gordon injected synthetic enhancers into zebrafish and imaged the
+embryos in brightfield and GFP on a Micro-Manager rig. This theme holds the
+processed images and the pipeline that made them.
+
+| Arm | Role | Fields of view |
+|---|---|---|
+| `tbxta` | **positive control** — known notochord driver | `Pos0`, `Pos1` (11 z-planes each) |
+| `randomseed` | **design under test** — optimised from a random seed | `Pos0` (16 z-planes) |
+
+Both target **notochord**. `randomseed` is not a negative control; it is the
+pipeline's design. There is **no negative control in this batch**.
+
+## Figures
+
+| File | Contents |
+|---|---|
+| `figures/tbxta_stitched_brightfield.png` | Positive control, brightfield, two stage positions stitched |
+| `figures/tbxta_stitched_gfp.png` | Same field, GFP, green lookup table |
+| `figures/tbxta_stitched_overview.png` | Labelled nine-panel sheet: both channels across three projections and two contrast modes, with the acquisition settings printed |
+| `figures/randomseed_brightfield.png` | Design under test, brightfield, its single field of view |
+| `figures/randomseed_gfp.png` | Same field, GFP, green lookup table, on the `tbxta` display range |
+| `figures/randomseed_overview.png` | The same nine-panel sheet for the design arm, with the plane selection printed in the header |
+
+The four single-channel figures are downsampled to 1600 px on the long edge and
+the two overview sheets are capped at 1800 px. All six are then palette-quantised
+for the repository. Full-resolution panels stay on scratch (see below).
+
+**How the stitch was built.** `Pos0` and `Pos1` are two stage positions on **one
+embryo**, at identical stage X and 561.4 um apart in Y. Normalized
+cross-correlation over candidate row shifts peaks at 768 rows, -16 columns, so
+the frames overlap by 1280 of 2048 rows — 62%. Each field clips the animal on its
+own; the stitch does not. Assembled with a feathered linear blend across the
+overlap.
+
+**Projection.** Ten focus-selected planes per tile. Planes are chosen by focus and
+off-embryo background rather than by position, because the leading planes of some
+stacks are focused on the dish rather than the embryo. Depth is 180 um: N planes
+at a 20 um step spans (N-1) x 20.
+
+**Contrast.** One display range per channel across every field of view. Per-image
+autoscaling would pull the design arm's apparent brightness toward the positive
+control and manufacture an agreement that is not in the data. The `_auto` variants
+on scratch exist for presentation and are badged "not for arm comparison"; they
+must never be used to compare arms.
+
+**Stitched images are display only.** The overlap would be double-counted and the
+blended pixels are interpolated, so no measurement reads them.
+
+**The design arm has one field of view.** `randomseed/embryo1/Pos0` is a single
+stage position with 16 z-planes. There is nothing to stitch and no overlap to
+double-count, unlike the `tbxta` pair. `randomseed` is the design the pipeline
+produced, optimised from a random seed and targeting notochord; it is **not a
+negative control**.
+
+**Which planes the design arm's projection uses.** Ten focus-selected planes,
+indices **3-12**, 180 um. Planes **0, 1 and 2 are dropped as out of focus**.
+Plane 0 is focused on the dish rather than the embryo and is near-saturated: its
+brightfield frame mean is **32678** against **11736** for planes 3-15, and its
+off-embryo GFP background is **9474** against about **5180** for the rest of the
+stack, a ratio of 1.83x. An earlier rendering kept those planes, and the maximum
+projection carried their background across the whole frame. That handed this arm a
+**+3410 count** GFP background offset over `tbxta`, 34% of the display span in
+force for that rendering, which reads as a brighter and hazier arm. It was one bad
+plane. On in-focus planes the two arms' off-embryo GFP backgrounds agree to
+**2.3%**.
+
+**The design arm uses the same display range as the tbxta figures.** GFP `vmin`
+5571 and `vmax` 12721, brightfield `vmin` 3271 and `vmax` 29364, pooled once
+across all three fields of view and applied unchanged to both arms. The two arms
+are therefore directly comparable, and a brightness difference between the two
+GFP figures is a difference in the data rather than in the rendering.
+`05_qc_render.py` recomputes the pooled range and raises if any shared-mode panel
+deviates from it.
+
+**What the design arm shows.** GFP is **axially localized** along the dorsal
+trunk, a punctate line running from behind the head towards the tail. It is
+dimmer than the positive control, which reaches p99.9 of **12392** against
+`randomseed`'s **9713**. The brightfield panel carries the morphology the GFP
+panel is read against: head to the left, yolk mid-frame, somite striation along
+the trunk.
+
+## What these images support, and what they do not
+
+The imaging is sound. Exposure and binning match across arms — `BF_fluor_path`
+10 ms, `GFP` 500 ms, binning 1, verified across all 76 frame-metadata blocks — and
+on in-focus planes the two arms' off-embryo GFP backgrounds agree to 2.3%. Both
+arms show **axially localized** GFP, and the positive control reaches a higher
+peak (p99.9 12392 against 9713).
+
+Five limits bound any claim from this batch, and none can be fixed by more
+analysis:
+
+1. **N=1 embryo per arm.** The two `tbxta` fields share 62% of their pixels, so
+   they are never averaged, never quoted as n=2, and a difference between them is
+   a depth difference — they cover different z ranges.
+2. **No negative control**, so there is no measured GFP floor. Background is
+   camera offset plus stray light, not a biological baseline.
+3. **Mosaic expression.** Injected embryos vary in copy number cell to cell, so
+   absolute GFP tracks injection efficiency as much as enhancer strength.
+4. **Stage may not be matched.** The `randomseed` embryo looks more developed than
+   the `tbxta` pair. That is an observation, not a measurement.
+5. **The two `tbxta` fields clip the embryo; the `randomseed` field does not.** At
+   0.731 um/px a frame spans 1.50 x 1.79 mm. A *curled* embryo fits inside that,
+   and the `randomseed` embryo does — its mask clears every frame edge by at least
+   148 px. Both `tbxta` fields run to within 36 px of an edge, the bottom on `Pos0`
+   and the top on `Pos1`, which is why they were stitched. For those two, any
+   `fraction_*` measurement is a fraction of the *visible* region, not of the whole
+   structure.
+
+   An earlier version of this file said the embryo was clipped in **every** frame,
+   reasoning that a 2-3 dpf embryo is longer than 1.79 mm. That is true of arc
+   length and irrelevant to a curled animal's footprint. The `frame_edge` gaps in
+   `orientation.json` are the evidence and they say otherwise for `randomseed`.
+
+**No scale bar appears anywhere.** The acquisition reports 0.14 um/px, which is a
+stale Micro-Manager preset: it would put the frame at 287 x 343 um, smaller than
+the embryo plainly inside it. The lateral calibration used here, **0.731 um/px,
+about 4.72x**, is inferred from the tile geometry above against the camera's
+3.45 um sensor pitch (FLIR Oryx ORX-10G-51S5M, Sony IMX250). Confirm the objective
+against a stage micrometer before publishing any distance.
+
+**Dorsoventral orientation is unconfirmed.** The automatic heuristic scored below
+its own threshold on all three fields, so head-left/tail-right/dorsal-up rests on
+reading somite striation and eye position off the images. The stitched view puts
+the eyes clearly at the left, which corroborates the anterior call; dorsal still
+needs a person. `orientation.json` on scratch carries `human_confirmed: false`.
+
+**Quantification is blocked.** The automatic notochord region fails a validity
+gate on two of the three fields — it does not contain the GFP it claims to
+localise — so specificity ratios are withheld rather than reported. Hand-drawn
+masks are needed. See `quant/README.md` on scratch.
+
+## Pipeline
+
+`scripts/wetlab_validation/`, run in order:
+
+| Script | Stage |
+|---|---|
+| `_io.py` | shared discovery, OME-TIFF header probe, Micro-Manager metadata parse |
+| `01_probe.py` | manifest, exposure and channel-role gates |
+| `02_to_zarr.py` | multiscale OME-Zarr, self-verifying against the source |
+| `03_serve.py` | browser viewer over an SSH tunnel |
+| `04_orient.py` | orientation transform, recorded not baked into pixels |
+| `05_qc_render.py` | contact sheets and per-panel exports |
+| `06_quantify.py` | region measurement and the mask-validity gate |
+
+Environment: `module load anaconda; conda activate viscy`.
+
+## Regenerating
+
+Heavy and regenerable data stays on scratch, gitignored:
+
+```
+/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-validation/
+├── raw/      rclone mirror of the Drive folder, read-only after checksum
+├── zarr/     OME-Zarr stores
+├── qc/       contact sheets, orientation proposals, panels/ (48 full-resolution)
+├── quant/    masks to correct, measurements, proposal overlays
+└── manifest.csv, orientation.json
+```
+
+```bash
+BASE=/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE-validation
+python scripts/wetlab_validation/01_probe.py      --raw-root $BASE/raw --out $BASE/manifest.csv
+python scripts/wetlab_validation/02_to_zarr.py    --manifest $BASE/manifest.csv
+python scripts/wetlab_validation/04_orient.py     --base $BASE
+python scripts/wetlab_validation/05_qc_render.py  --base $BASE
+python scripts/wetlab_validation/06_quantify.py   --base $BASE
+```
+
+Re-fetching the source needs a live Google Drive token
+(`rclone config reconnect remote:`), then a copy addressing the folder by ID with
+`team_drive` blanked — the configured remote is otherwise pinned to a different
+shared drive.

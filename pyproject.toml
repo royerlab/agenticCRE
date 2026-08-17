@@ -45,6 +45,8 @@ dependencies = [
     # external-data resolution + downloads (agenticcre.paths / fetch-data)
     "platformdirs>=3.0",
     "huggingface-hub>=0.20",
+    # genomic flank retrieval for the Borzoi 524 kb safe-harbor context builder
+    "pyfaidx>=0.7",
     # CLI dependencies
     "rich>=13.0.0",
     "typer>=0.9.0",
@@ -146,7 +148,7 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 markers = [
-    "unit: Fast unit tests with no external dependencies (<10s)",
+    "unit: Fast unit tests with no external dependencies",
     "integration: Integration tests with mocked GPU tools (1-5min)",
     "e2e: End-to-end tests requiring GPU and API access (10-30min)",
     "gpu: Tests requiring GPU access",

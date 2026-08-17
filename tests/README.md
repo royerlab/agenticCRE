@@ -5,7 +5,7 @@ A multi-level testing framework that enables fast iteration by allowing full age
 ## Quick Commands
 
 ```bash
-# Fast feedback loop (< 30 sec) - Run during development
+# Fast feedback loop (< 1 min on the reviewed HPC environment)
 TEST_MODE=fast pytest tests/unit -x -q
 
 # Before committing (< 2 min)
@@ -17,19 +17,20 @@ sbatch tests/run_e2e_slurm.sh
 
 ## Test Levels
 
-| Level | What's Mocked | Runtime | When to Run |
-|-------|---------------|---------|-------------|
-| **Unit** | Everything | <10s | Every save/commit |
-| **Integration** | GPU tools + Claude API | <2min | Every push |
-| **E2E** | Nothing | 10-30min | Weekly or pre-release |
+| Level | Isolation | Observed/expected runtime | When to run |
+|-------|-----------|---------------------------|-------------|
+| **Unit** | Test-specific mocks; no global interception | <1min | Every save/commit |
+| **Integration** | Mostly mocked component composition | <2min | Every push |
+| **E2E** | Real SDK/GPU/API when credentials and assets exist | 10-30min | Weekly or pre-release |
 
 ## Test Modes
 
-Set via environment variable `TEST_MODE`:
+Set via environment variable `TEST_MODE`. The mode controls marker skipping and configures the
+`MockToolRegistry` fixture when a test requests it; it does not globally patch production tools:
 
-- **fast** (default): Mock everything, fastest iteration
-- **standard**: Mock GPU tools only, run real CPU tools
-- **full**: Run everything real (requires GPU + API key)
+- **fast** (default): Skip E2E, GPU, and slow markers; the mock registry permits no passthrough
+- **standard**: Skip E2E markers; the mock registry permits CPU-tool passthrough
+- **full**: Do not add mode-based skips; real execution still depends on each test's fixtures
 
 ## Directory Structure
 
@@ -45,7 +46,7 @@ tests/
 ├── unit/                # Fast, isolated tests
 ├── integration/         # Component interaction tests
 ├── e2e/                 # Full end-to-end tests
-└── regression/          # Behavioral snapshot tests
+└── regression/          # Placeholder for behavioral snapshots (currently empty)
 ```
 
 ## Using Mock Infrastructure

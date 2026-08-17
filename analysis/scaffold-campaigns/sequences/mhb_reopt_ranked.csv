@@ -1,0 +1,4 @@
+id,objective,start_from,T_start,T_final,tel_ratio_start,tel_ratio_final,neural_tube_ratio,log_gap,qc_status,passes_50pct
+reopt_ism_seed137,"min_gap(top_k=4,lambda=1.5)",warm:ism_seed137,0.944,0.697,1.031,0.803,0.626,1.317,WARN,False
+reopt_ism_seed42,"min_gap(top_k=4,lambda=1.5)",warm:ism_seed42,1.124,0.782,1.025,0.847,0.594,1.252,WARN,False
+reopt_ism_seed888,"min_gap(top_k=4,lambda=1.5)",warm:ism_seed888,0.963,0.635,1.055,0.911,0.606,1.248,WARN,False

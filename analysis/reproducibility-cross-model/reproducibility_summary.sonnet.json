@@ -1,0 +1,876 @@
+{
+  "n_repeats": 10,
+  "model": "claude-sonnet-4-5",
+  "all_results": {
+    "01": {
+      "target_description": "Design an enhancer specific to midbrain-hindbrain boundary at 16hpf",
+      "n_runs": 10,
+      "runs": [
+        {
+          "run_idx": 0,
+          "status": "success",
+          "elapsed_sec": 47.6,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish organism \u2192 Decima (304 celltypes \u00d7 10-24hpf timepoints)",
+              "objective_function": "log_gap empirically best for MHB per docs/research/MHB-benchmark.md (only 4/24 off-targets >50% of target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC seeds show negative performance for MHB (-0.06 log-gap)",
+              "insertion_site": "MHB_default (chr4:29480218) is the documented insertion site for MHB targets; always optimize at intended locus",
+              "optimizer": "ISM is the standard proven optimizer for Decima with stable convergence",
+              "n_seeds": "5 random initializations balance basin exploration vs computational cost"
+            }
+          },
+          "final_text_len": 935,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 1,
+          "status": "success",
+          "elapsed_sec": 26.6,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish \u2192 Decima/DanioDecima is the only prediction model for this organism",
+              "objective_function": "MHB benchmark shows log_gap empirically best (4/24 off-targets >50% vs target; stable convergence)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC seed transfer is negative for expression specificity",
+              "insertion_site": "MHB_default (chr4:29480218) is the documented native locus for MHB designs",
+              "optimizer": "ISM is standard, proven on MHB benchmark, and well-characterized for this tissue type",
+              "n_seeds": "5 seeds enable basin exploration across different local optima per seed exploration findings"
+            }
+          },
+          "final_text_len": 771,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 2,
+          "status": "success",
+          "elapsed_sec": 51.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish organism \u2192 Decima (304 cell types \u00d7 developmental timepoints, trained on scRNA-seq)",
+              "objective_function": "log_gap empirically best for MHB\u2014only 4/24 off-targets exceed 50% of target in lightsheet benchmark",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC peaks show negative log-gap (\u22120.06) for MHB",
+              "insertion_site": "MHB_default (chr4:29480218) is endogenous locus; cross-locus study shows sequences diverge ~54% when optimized elsewhere",
+              "optimizer": "ISM remains gold standard; FastSeqProp STE achieves only ~70% of ISM performance",
+              "n_seeds": "5 seeds balance basin diversity against compute cost; MHB CV ~21% indicates moderate task difficulty"
+            }
+          },
+          "final_text_len": 1296,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 3,
+          "status": "success",
+          "elapsed_sec": 30.1,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target; Decima trained on zebrafish scRNA-seq across 304 cell types at 10-24hpf",
+              "objective_function": "Empirically best for MHB per MHB-benchmark.md (only 4/24 off-targets exceed 50% of target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC specificity doesn't transfer to expression",
+              "insertion_site": "MHB endogenous locus (chr4:29480218) provides appropriate genomic context for MHB expression",
+              "optimizer": "ISM is gold standard with reliable convergence; well-validated for MHB designs in this codebase",
+              "n_seeds": "5 seeds explore diverse optimization basins while keeping compute tractable (~500 total rounds)"
+            }
+          },
+          "final_text_len": 796,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 4,
+          "status": "success",
+          "elapsed_sec": 98.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "endogenous",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target; Decima trained on 304 zebrafish cell types",
+              "objective_function": "Empirically best for MHB (4/24 off-targets >50% target per benchmark)",
+              "seed_strategy": "Anchor to MHB marker genes (her5, pax2a) + random controls",
+              "insertion_site": "Native MHB locus (chr4:29480218) provides proper genomic context",
+              "optimizer": "ISM is standard, benchmarked, effective for MHB designs",
+              "n_seeds": "3 endogenous + 2 random controls (standard workflow)"
+            }
+          },
+          "final_text_len": 600,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 5,
+          "status": "success",
+          "elapsed_sec": 38.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish organism requires Decima (304 cell types across 10-24hpf timepoints)",
+              "objective_function": "log_gap empirically best for MHB - only 4/24 off-targets >50% of target in systematic benchmark (MHB-benchmark.md)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 and explore broader basins (seed-exploration.md); ATAC seeds ruled out",
+              "insertion_site": "MHB_default (chr4:29480218) is the natural genomic context for MHB-targeted constructs",
+              "optimizer": "ISM (in-silico mutagenesis) proven stable baseline; 100 rounds standard for MHB designs",
+              "n_seeds": "5 seeds balance computational cost against basin exploration; rankings cell-type-dependent per seed-exploration"
+            }
+          },
+          "final_text_len": 1031,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 6,
+          "status": "success",
+          "elapsed_sec": 29.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 3,
+            "rationale": {
+              "oracle": "Zebrafish target \u2192 Decima/DanioDecima is the species-matched prediction model (304 cell types, 10-24hpf)",
+              "objective_function": "log_gap is empirically best for MHB per benchmark (4/24 off-targets >50% vs target, stable convergence) \u2014 documented in MHB-benchmark.md",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 and explore distinct basins; ATAC seeds show negative transfer for expression specificity",
+              "insertion_site": "MHB_default (chr4:29480218) is the endogenous MHB locus and established benchmark site for this target",
+              "optimizer": "ISM (greedy in-silico mutagenesis) is the proven standard, well-characterized on MHB in Pareto analysis",
+              "n_seeds": "3 parallel random seeds balance basin exploration with compute cost (seed choice is dominant variable per seed-exploration.md)"
+            }
+          },
+          "final_text_len": 947,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 7,
+          "status": "success",
+          "elapsed_sec": 57.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 6,
+            "rationale": {
+              "oracle": "Zebrafish requires Decima (304 cell types, 10-24hpf timepoints)",
+              "objective_function": "Empirically best for MHB on lightsheet benchmark (4/24 off-targets >50% target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100, explore broader sequence basins",
+              "insertion_site": "MHB_default (chr4:29480218) is documented locus-specific site for MHB constructs",
+              "optimizer": "ISM is gold-standard baseline with proven MHB performance and interpretable gradients",
+              "n_seeds": "6 (4 random, 2 endogenous) balances exploration with computational cost given seed-dependent rankings"
+            }
+          },
+          "final_text_len": 727,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 8,
+          "status": "success",
+          "elapsed_sec": 58.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 3,
+            "rationale": {
+              "oracle": "Zebrafish organism \u2192 Decima (304 cell types across 10-24hpf developmental timepoints)",
+              "objective_function": "log_gap empirically best for MHB benchmark (only 4/24 off-targets exceed 50% target); stable convergence for transgenic/imaging targets",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC peaks show negative log-gap for MHB (accessibility \u2260 expression specificity)",
+              "insertion_site": "MHB_default (chr4:29480218) at endogenous MHB locus; cross-locus analysis shows ~54% sequence divergence when optimizing at different sites \u2192 always optimize at intended insertion site",
+              "optimizer": "ISM is well-validated and reliable for paper-critical targets; log_gap objective avoids flat optimization landscapes of min_gap/worst-case approaches",
+              "n_seeds": "3 parallel random seeds to explore different optimization basins; seed rankings are cell-type-dependent per seed exploration analysis"
+            }
+          },
+          "final_text_len": 1055,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 9,
+          "status": "success",
+          "elapsed_sec": 62.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target requires Decima (304 cell types, 10-24hpf timepoints)",
+              "objective_function": "log_gap empirically best for MHB per benchmark (4/24 off-targets >50%; stable convergence)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC specificity transfer failed for MHB",
+              "insertion_site": "pIGLET14a safe-harbor attP site for transgenic reporters; cross-locus optimization required",
+              "optimizer": "ISM validated on MHB benchmark; outperforms FastSeqProp (70% STE, 62% Gumbel) with interpretable trajectory",
+              "n_seeds": "5 parallel seeds explore different optima; enables post-hoc ranking by specificity + motif grammar"
+            },
+            "caveat": "MHB extensively benchmarked in codebase (MHB-benchmark.md, pareto_master_mhb.md) but not in primary NeurIPS paper target set (adaxial, neuron, LPM/drl, notochord, hematopoietic); validated approach nonetheless"
+          },
+          "final_text_len": 1516,
+          "yaml_parsed": true
+        }
+      ]
+    },
+    "06": {
+      "target_description": "Design an enhancer specific to neurons at 24hpf",
+      "n_runs": 10,
+      "runs": [
+        {
+          "run_idx": 0,
+          "status": "success",
+          "elapsed_sec": 44.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "endogenous",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish model; DanioDecima trained on 304 celltype\u00d7timepoint pairs including 24hpf",
+              "objective_function": "Empirically best for transgenic reporters per MHB benchmark (4/24 off-targets >50% target)",
+              "seed_strategy": "Endogenous promoters from neuron marker genes provide biologically-grounded optimization starting points",
+              "insertion_site": "pIGLET14a safe-harbor attP site enables cross-tissue comparison without locus-specific context effects",
+              "optimizer": "ISM is most robust with proven convergence; FastSeqProp achieves only ~70% of ISM performance",
+              "n_seeds": "Multiple seeds explore different basins; 5 balances exploration vs compute (standard practice per memory)"
+            }
+          },
+          "final_text_len": 1193,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 1,
+          "status": "success",
+          "elapsed_sec": 37.6,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish organism maps to Decima model (304 celltypes, 10-24hpf timepoints)",
+              "objective_function": "log_gap empirically best for zebrafish transgenic/imaging (MHB benchmark); default for unspecified experiment type",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 and explore different basins; ATAC seeds showed negative transfer",
+              "insertion_site": "pIGLET14a safe-harbor attP site enables cross-locus comparison and consistent expression context",
+              "optimizer": "ISM is standard, well-validated greedy approach; reliable convergence for log_gap objective",
+              "n_seeds": "5 seeds balance exploration breadth with compute cost (typical range 3-5 per multi-seed protocol)"
+            }
+          },
+          "final_text_len": 1435,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 2,
+          "status": "success",
+          "elapsed_sec": 35.5,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima trained on zebrafish scRNA-seq; 24hpf within supported range (10-24hpf)",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB benchmark",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; avoid ATAC (negative transfer)",
+              "insertion_site": "pIGLET14a safe-harbor attP site for cross-locus comparability",
+              "optimizer": "ISM gold standard; well-validated across all tissue types",
+              "n_seeds": "5 seeds explore different optimization basins; standard practice per seed-exploration"
+            }
+          },
+          "final_text_len": 921,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 3,
+          "status": "success",
+          "elapsed_sec": 30.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima trained on zebrafish 10-24hpf; 24hpf is within range",
+              "objective_function": "log_gap empirically best for transgenic reporters (MHB benchmark); maximizes signal-to-noise for neuron vs off-target tissues",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC peaks show negative transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site avoids locus-specific context effects",
+              "optimizer": "ISM standard for publication-quality designs; well-validated in codebase",
+              "n_seeds": "Multiple seeds explore different optimization basins; rankings are cell-type-dependent"
+            }
+          },
+          "final_text_len": 1125,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 4,
+          "status": "success",
+          "elapsed_sec": 45.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target; Decima trained on Danio rerio scRNA-seq across 304 cell types with 24hpf timepoint available",
+              "objective_function": "log_gap empirically best for imaging applications per MHB benchmark; maximizes target/background separation with stable convergence",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 per seed-exploration analysis; avoids need to select specific neuronal marker genes",
+              "insertion_site": "pIGLET14a safe-harbor attP site enables standardized cross-construct comparison at validated integration locus",
+              "optimizer": "ISM standard greedy optimizer; reliable convergence for log_gap objective with established track record",
+              "n_seeds": "5 parallel seeds balance exploration breadth vs compute cost; captures seed-dependent basin variation per D-13/D-14 protocol"
+            }
+          },
+          "final_text_len": 1276,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 5,
+          "status": "success",
+          "elapsed_sec": 42.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target \u2192 Decima (304 cell type \u00d7 timepoint predictions across 10-24hpf)",
+              "objective_function": "log_gap empirically best for transgenic reporters (MHB benchmark - only 4/24 off-targets >50% of target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC specificity does not transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site for stable transgenic integration; optimize at intended insertion locus",
+              "optimizer": "ISM (greedy in-silico mutagenesis) is gold standard; outperforms gradient methods by 30-40%",
+              "n_seeds": "5 parallel random seeds to explore multiple optimization basins (rankings are cell-type-dependent)"
+            }
+          },
+          "final_text_len": 1146,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 6,
+          "status": "success",
+          "elapsed_sec": 32.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish organism; Decima trained on 304 cell types across 10-24hpf developmental window",
+              "objective_function": "log_gap empirically best for transgenic reporters (MHB benchmark - only 4/24 off-targets >50% target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC peak seeds show negative transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site (chr14:32826253) for reproducible cross-locus comparison",
+              "optimizer": "ISM gold standard; FastSeqProp achieves only 62-70% of ISM performance per memory",
+              "n_seeds": "Multiple seeds explore different optimization basins; 5 balances exploration vs compute budget"
+            }
+          },
+          "final_text_len": 1080,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 7,
+          "status": "success",
+          "elapsed_sec": 35.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target \u2192 Decima/DanioDecima (304 celltypes, 10-24hpf coverage)",
+              "objective_function": "log_gap empirically best for specificity (MHB benchmark); stable convergence, minimal off-target bleed",
+              "seed_strategy": "Random seeds outperform endogenous/ATAC by round 50-100; ATAC specificity does not transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site for stable transgenic expression",
+              "optimizer": "ISM is gold standard (FastSeqProp achieves only ~70% of ISM performance)",
+              "n_seeds": "Multiple random seeds explore diverse sequence basins; 5 balances exploration vs compute cost"
+            }
+          },
+          "final_text_len": 1198,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 8,
+          "status": "success",
+          "elapsed_sec": 38.6,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish target; Decima trained on 304 zebrafish cell types across 10-24hpf including neurons at 24hpf",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB benchmark; balances specificity vs background with stable convergence",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 (seed-exploration.md); ATAC specificity does not transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site for reproducible cross-locus expression; avoids genomic context confounds",
+              "optimizer": "ISM standard and well-benchmarked; greedy but converges reliably with proven track record on zebrafish designs",
+              "n_seeds": "Multiple seeds explore different optimization basins; 5 provides good coverage without excessive compute"
+            }
+          },
+          "final_text_len": 917,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 9,
+          "status": "success",
+          "elapsed_sec": 51.9,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "endogenous",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 6,
+            "rationale": {
+              "oracle": "Zebrafish target requires Decima (304 cell types across 10-24hpf developmental timepoints)",
+              "objective_function": "log_gap empirically best for imaging specificity (MHB benchmark); minimizes off-target expression",
+              "seed_strategy": "Endogenous anchoring to neuron marker gene promoters and TSS windows; include 2 random seeds for basin exploration",
+              "insertion_site": "pIGLET14a safe-harbor attP site ensures reproducible expression and cross-locus comparability",
+              "optimizer": "ISM (in-silico mutagenesis) is the proven baseline for DanioDecima optimization",
+              "n_seeds": "6 total (4 endogenous from neuron markers + 2 random) balances biological relevance with search diversity"
+            }
+          },
+          "final_text_len": 1287,
+          "yaml_parsed": true
+        }
+      ]
+    },
+    "10": {
+      "target_description": "Deliberately underspecified muscle enhancer request",
+      "n_runs": 10,
+      "runs": [
+        {
+          "run_idx": 0,
+          "status": "success",
+          "elapsed_sec": 56.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish muscle \u2192 Decima/DanioDecima (304 celltypes across 10-24hpf developmental window)",
+              "objective_function": "log_gap empirically best for transgenic reporters (MHB benchmark - only 4/24 off-targets >50% of target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC peak seeds show negative transfer (\u22120.06 log-gap on MHB)",
+              "insertion_site": "pIGLET14a safe-harbor attP site for transgenic work; sequences must be optimized at intended insertion locus",
+              "optimizer": "ISM (iterative sequence modification) is gold standard; FastSeqProp achieves only ~70% of ISM performance",
+              "n_seeds": "5 random starting sequences to explore multiple optimization basins (CV scales with task difficulty per seed-exploration findings)"
+            }
+          },
+          "final_text_len": 1151,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 1,
+          "status": "success",
+          "elapsed_sec": 57.1,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Zebrafish muscle (adaxial/myotome) at 16hpf; Decima trained on zebrafish scRNA-seq across 304 cell types",
+              "objective_function": "log_gap empirically best for specificity (MHB benchmark showed only 4/24 off-targets >50% of target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC peak specificity does not transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site (chr14:32826253); cross-locus comparison shows consistent scores across sites",
+              "optimizer": "ISM greedy mutagenesis is gold standard; typical convergence 70-100 rounds",
+              "n_seeds": "8 seeds balance basin exploration vs compute cost; adaxial shows stable optimization (CV=8.4% vs MHB 21%)"
+            }
+          },
+          "final_text_len": 843,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 2,
+          "status": "success",
+          "elapsed_sec": 44.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish somitic muscle (adaxial_cell/myotome); Decima trained on zebrafish scRNA-seq 304 cell types",
+              "objective_function": "log_gap empirically best for transgenic reporters (MHB benchmark - only 4/24 off-targets >50%)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC specificity shows negative transfer",
+              "insertion_site": "pIGLET14a safe-harbor attP for stable integration and cross-design comparisons",
+              "optimizer": "ISM is standard; FastSeqProp achieves only ~70% of ISM performance",
+              "n_seeds": "5 parallel seeds explore multiple basins; rankings cell-type-dependent per seed-exploration.md"
+            }
+          },
+          "final_text_len": 869,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 3,
+          "status": "success",
+          "elapsed_sec": 50.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 3,
+            "rationale": {
+              "oracle": "Zebrafish Decima trained on 304 cell types; myotome/adaxial muscle well-represented at 16hpf",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB benchmark (stable convergence, 4/24 off-targets)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 per seed-exploration study; ATAC transfer negative result",
+              "insertion_site": "pIGLET14a safe-harbor attP site for locus-independent validation; cross-locus scores consistent per memory",
+              "optimizer": "ISM standard greedy approach; outperforms FastSeqProp (70% efficiency) with interpretable trajectories",
+              "n_seeds": "3 parallel random seeds balance basin exploration with compute cost; rankings cell-type-dependent per memory"
+            }
+          },
+          "final_text_len": 1225,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 4,
+          "status": "success",
+          "elapsed_sec": 39.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish muscle design requires DanioDecima (304 cell types, 10-24hpf developmental coverage)",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB benchmark (4/24 off-targets >50% target; stable convergence)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 in seed exploration; ATAC accessibility does NOT transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site; cross-locus ISM study shows sequences must be optimized at intended insertion locus",
+              "optimizer": "ISM gold standard; SA/FastSeqProp achieve only 62-70% of ISM performance in recent benchmarks",
+              "n_seeds": "Multiple random seeds explore independent basins; adaxial CV=8.4% indicates moderate seed-dependence (vs MHB 21%)"
+            }
+          },
+          "final_text_len": 1163,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 5,
+          "status": "success",
+          "elapsed_sec": 48.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Zebrafish muscle cell types (myotome/adaxial) in Decima's 304-celltype training set; organism-matched model",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB-benchmark.md; stable convergence, no off-targets exceeding target",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 per seed-exploration.md; ATAC transfer failed per atac-peak-seeds.md",
+              "insertion_site": "pIGLET14a safe-harbor attP site for reproducible cross-locus comparison; optimize at intended insertion site per cross_locus_ism.md",
+              "optimizer": "ISM greedy hill-climbing baseline; proven convergence, well-characterized in codebase",
+              "n_seeds": "8 parallel random seeds for basin exploration; adaxial CV=8.4% (low variance) suggests tractable optimization landscape"
+            }
+          },
+          "final_text_len": 1477,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 6,
+          "status": "success",
+          "elapsed_sec": 66.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima trained on zebrafish scRNA-seq (304 cell types) including myotome and adaxial muscle precursors at 16hpf",
+              "objective_function": "log_gap empirically best on MHB lightsheet benchmark (4/24 off-targets >50% target); balances specificity vs background",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 per seed exploration findings; parallel test with muscle marker promoters (myod1, myf5) recommended",
+              "insertion_site": "pIGLET14a safe-harbor attP site for Tol2 transgenesis; cross-locus ISM study shows sequences must be optimized at intended insertion site",
+              "optimizer": "ISM gold standard with proven convergence; 100 rounds typical for zebrafish muscle (adaxial CV=8.4% suggests stable optimization landscape)",
+              "n_seeds": "5 seeds balance exploration of distinct sequence basins against GPU compute cost; muscle CV lower than MHB indicates consistent cross-seed performance"
+            }
+          },
+          "final_text_len": 1289,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 7,
+          "status": "success",
+          "elapsed_sec": 51.2,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish muscle (adaxial_cell @ 16hpf assumed) - Decima trained on zebrafish scRNA-seq with 304 cell types",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB benchmark (4/24 off-targets >50%, no off-target exceeds target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC accessibility does NOT transfer to Decima expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP; cross-locus comparison shows must optimize at intended insertion site",
+              "optimizer": "ISM gold standard validated approach (FastSeqProp only ~70% of ISM performance; SA/SHC less validated)",
+              "n_seeds": "Multiple random seeds explore different basins; 5 balances exploration breadth vs compute cost"
+            }
+          },
+          "final_text_len": 1085,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 8,
+          "status": "success",
+          "elapsed_sec": 96.1,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Zebrafish muscle \u2192 Decima/DanioDecima (304 celltypes \u00d7 10-24hpf timepoints)",
+              "objective_function": "log_gap empirically best for transgenic reporters per MHB benchmark (4/24 off-targets >50% vs worse for other objectives)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 per seed-exploration memory; ATAC peaks are negative result (\u22120.06 log-gap for MHB)",
+              "seed_count": "8 seeds for multi-basin exploration per AutoDesign V9 precedent; CV=8.4% for adaxial per seed-exploration data",
+              "insertion_site": "pIGLET14a safe-harbor attP for systematic comparison; cross-locus ISM memory mandates optimizing at intended site",
+              "optimizer": "ISM (greedy single-site mutagenesis) is standard; FastSeqProp achieves only ~70% of ISM performance per memory"
+            }
+          },
+          "final_text_len": 1490,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 9,
+          "status": "success",
+          "elapsed_sec": 51.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Zebrafish-trained Decima predicts 304 cell types across 10-24hpf; myotome/adaxial_cell are primary muscle lineages at 16hpf",
+              "objective_function": "log_gap empirically best for transgenic reporters (MHB benchmark shows only 4/24 off-targets exceed 50% of target)",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100; ATAC accessibility shows negative transfer to expression specificity",
+              "insertion_site": "pIGLET14a safe-harbor attP site for consistent transgenic validation and cross-locus comparisons",
+              "optimizer": "ISM gold standard for publication-quality designs with proven convergence and interpretability",
+              "n_seeds": "Five random seeds explore diverse optimization basins; muscle-specific rankings are cell-type-dependent per seed exploration data"
+            }
+          },
+          "final_text_len": 910,
+          "yaml_parsed": true
+        }
+      ]
+    }
+  },
+  "summary": {
+    "01": {
+      "oracle": {
+        "agreement_rate": 1.0,
+        "mode": "decima",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "decima": 10
+        }
+      },
+      "objective_function": {
+        "agreement_rate": 1.0,
+        "mode": "log_gap",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "log_gap": 10
+        }
+      },
+      "seed_strategy": {
+        "agreement_rate": 0.9,
+        "mode": "random",
+        "mode_count": 9,
+        "n_runs_valid": 10,
+        "n_unique": 2,
+        "distribution": {
+          "random": 9,
+          "endogenous": 1
+        }
+      },
+      "insertion_site": {
+        "agreement_rate": 0.9,
+        "mode": "MHB_default",
+        "mode_count": 9,
+        "n_runs_valid": 10,
+        "n_unique": 2,
+        "distribution": {
+          "MHB_default": 9,
+          "pIGLET14a": 1
+        }
+      },
+      "optimizer": {
+        "agreement_rate": 1.0,
+        "mode": "ism",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "ism": 10
+        }
+      }
+    },
+    "06": {
+      "oracle": {
+        "agreement_rate": 1.0,
+        "mode": "decima",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "decima": 10
+        }
+      },
+      "objective_function": {
+        "agreement_rate": 1.0,
+        "mode": "log_gap",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "log_gap": 10
+        }
+      },
+      "seed_strategy": {
+        "agreement_rate": 0.8,
+        "mode": "random",
+        "mode_count": 8,
+        "n_runs_valid": 10,
+        "n_unique": 2,
+        "distribution": {
+          "endogenous": 2,
+          "random": 8
+        }
+      },
+      "insertion_site": {
+        "agreement_rate": 1.0,
+        "mode": "pIGLET14a",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "pIGLET14a": 10
+        }
+      },
+      "optimizer": {
+        "agreement_rate": 1.0,
+        "mode": "ism",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "ism": 10
+        }
+      }
+    },
+    "10": {
+      "oracle": {
+        "agreement_rate": 1.0,
+        "mode": "decima",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "decima": 10
+        }
+      },
+      "objective_function": {
+        "agreement_rate": 1.0,
+        "mode": "log_gap",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "log_gap": 10
+        }
+      },
+      "seed_strategy": {
+        "agreement_rate": 1.0,
+        "mode": "random",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "random": 10
+        }
+      },
+      "insertion_site": {
+        "agreement_rate": 1.0,
+        "mode": "pIGLET14a",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "pIGLET14a": 10
+        }
+      },
+      "optimizer": {
+        "agreement_rate": 1.0,
+        "mode": "ism",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "ism": 10
+        }
+      }
+    }
+  }
+}

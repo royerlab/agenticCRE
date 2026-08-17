@@ -72,9 +72,29 @@ class TestProviderRouting:
 
 class TestRoleAgentModel:
     def test_default_keeps_opus(self):
+        """Every role agent runs the orchestrator's resolved default, and that
+        default is Opus-family.
+
+        This asserted the literal alias ``"opus"``. The default was later pinned
+        to a dated Opus build, and the assertion went stale (issue #255). Any
+        exact model string breaks again on the next bump, so assert the two
+        properties the test means: the propagation, and the model family.
+
+        Why the propagation is the part worth pinning: role agents emit the bulk
+        of a run's reasoning -- measured at 148 turns against the orchestrator's
+        82 -- so leaving them on a floating alias meant most of a run executed on
+        a model version nothing recorded. Asserting the alias would re-pin the
+        suite to the less reproducible behaviour. (Rationale from PR #243, which
+        fixed these same two tests independently; PR #256 landed first and this
+        merge kept its implementation.)
+        """
         agent = AgenticCREAgent(use_harness=True)
         options = _build(agent)
-        assert all(ad.model == "opus" for ad in options.agents.values())
+        assert options.agents  # else the all() below passes vacuously
+        assert all(
+            ad.model == agent.role_agent_model for ad in options.agents.values()
+        )
+        assert "opus" in agent.role_agent_model.lower()
 
     def test_override_retargets_all_role_agents(self):
         agent = AgenticCREAgent(use_harness=True, role_agent_model="openai/gpt-5")
@@ -102,7 +122,10 @@ import pytest
 class TestRunOnce:
     @pytest.mark.asyncio
     async def test_run_once_populates_instance(self):
-        agent = AgenticCREAgent(use_harness=False, verbose=False)
+        # headless_auto_answer=False so run_once takes the query() one-shot path
+        # this test mocks; the default (True) drives an unpatched ClaudeSDKClient
+        # which would attempt a real connection (fails "Not logged in" in CI).
+        agent = AgenticCREAgent(use_harness=False, verbose=False, headless_auto_answer=False)
 
         async def fake_query(prompt, options):
             # Simulate the SDK yielding nothing; _process_message untouched.
