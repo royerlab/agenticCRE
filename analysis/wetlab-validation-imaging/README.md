@@ -19,8 +19,12 @@ pipeline's design. There is **no negative control in this batch**.
 | `figures/tbxta_stitched_brightfield.png` | Positive control, brightfield, two stage positions stitched |
 | `figures/tbxta_stitched_gfp.png` | Same field, GFP, green lookup table |
 | `figures/tbxta_stitched_overview.png` | Labelled nine-panel sheet: both channels across three projections and two contrast modes, with the acquisition settings printed |
+| `figures/randomseed_brightfield.png` | Design under test, brightfield, its single field of view |
+| `figures/randomseed_gfp.png` | Same field, GFP, green lookup table, on the `tbxta` display range |
+| `figures/randomseed_overview.png` | The same nine-panel sheet for the design arm, with the plane selection printed in the header |
 
-The two single-channel figures are downsampled to 1600 px and palette-quantised
+The four single-channel figures are downsampled to 1600 px on the long edge and
+the two overview sheets are capped at 1800 px. All six are then palette-quantised
 for the repository. Full-resolution panels stay on scratch (see below).
 
 **How the stitch was built.** `Pos0` and `Pos1` are two stage positions on **one
@@ -43,6 +47,39 @@ must never be used to compare arms.
 
 **Stitched images are display only.** The overlap would be double-counted and the
 blended pixels are interpolated, so no measurement reads them.
+
+**The design arm has one field of view.** `randomseed/embryo1/Pos0` is a single
+stage position with 16 z-planes. There is nothing to stitch and no overlap to
+double-count, unlike the `tbxta` pair. `randomseed` is the design the pipeline
+produced, optimised from a random seed and targeting notochord; it is **not a
+negative control**.
+
+**Which planes the design arm's projection uses.** Ten focus-selected planes,
+indices **3-12**, 180 um. Planes **0, 1 and 2 are dropped as out of focus**.
+Plane 0 is focused on the dish rather than the embryo and is near-saturated: its
+brightfield frame mean is **32678** against **11736** for planes 3-15, and its
+off-embryo GFP background is **9474** against about **5180** for the rest of the
+stack, a ratio of 1.83x. An earlier rendering kept those planes, and the maximum
+projection carried their background across the whole frame. That handed this arm a
+**+3410 count** GFP background offset over `tbxta`, 34% of the display span in
+force for that rendering, which reads as a brighter and hazier arm. It was one bad
+plane. On in-focus planes the two arms' off-embryo GFP backgrounds agree to
+**2.3%**.
+
+**The design arm uses the same display range as the tbxta figures.** GFP `vmin`
+5571 and `vmax` 12721, brightfield `vmin` 3271 and `vmax` 29364, pooled once
+across all three fields of view and applied unchanged to both arms. The two arms
+are therefore directly comparable, and a brightness difference between the two
+GFP figures is a difference in the data rather than in the rendering.
+`05_qc_render.py` recomputes the pooled range and raises if any shared-mode panel
+deviates from it.
+
+**What the design arm shows.** GFP is **axially localized** along the dorsal
+trunk, a punctate line running from behind the head towards the tail. It is
+dimmer than the positive control, which reaches p99.9 of **12392** against
+`randomseed`'s **9713**. The brightfield panel carries the morphology the GFP
+panel is read against: head to the left, yolk mid-frame, somite striation along
+the trunk.
 
 ## What these images support, and what they do not
 
