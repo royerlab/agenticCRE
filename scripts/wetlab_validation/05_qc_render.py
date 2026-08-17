@@ -70,17 +70,38 @@ Projection: three variants
                        Equal plane count across arms. COMPARE ARMS HERE.
     mip_all            MIP over every plane, contamination included. The raw
                        record, not valid for comparing arms.
-    edf_all            extended depth of field: per pixel, the value from
-                       whichever plane has the highest local variance. GFP ONLY,
-                       DISPLAY ONLY.
+    edf_clean          extended depth of field over the clean planes: per pixel,
+                       the value from whichever of them has the highest local
+                       variance. GFP ONLY, DISPLAY ONLY.
 
-EDF is deliberately not produced for brightfield. A translucent specimen in
-brightfield inverts contrast either side of focus, so "highest local variance"
-picks planes of opposite brightness in neighbouring regions and the result is a
-blotchy mosaic. Measured on the randomseed stack: one 60x60 window inside the
-tail spans a 3.9x brightness ratio across z, and the highest-variance plane
-there is plane 0, the one focused on the dish. The brightfield MIP stays the
-brightfield panel.
+EDF honours the contamination filter, and an earlier version did not. It ran the
+focus measure over all 16 planes, and dish debris is genuinely sharp, so the
+argmax preferred plane 0 over the embryo. On randomseed/embryo1/Pos0, 99.9% of
+that panel's pixels came from plane 0 alone. It rendered like the all-planes MIP
+because it nearly was one: 29.80% of its pixels sat above vmax on the shared
+range, against 29.88% for the all-planes MIP and 0.02% for the focus-window MIP.
+The label said EDF and the pixels were one bad plane. Over the clean planes the
+same panel clips 0.02% and spreads its choices evenly, about 10% of the frame per
+plane.
+
+EDF draws from the whole clean run, not from the MIP's window: planes 3-15 on
+that stack, 13 of them, where the MIP uses 3-12 and 10. The matched count exists
+only to equalise plane counts between arms, and only the MIP compares arms, so
+restricting EDF to it would discard clean depth for a constraint that does not
+apply to it. Reaching sharpness through more depth than one plane covers is what
+EDF is for. The count therefore differs per FOV, and every EDF panel names its
+own plane range.
+
+EDF is still not produced for brightfield, but the measurement that used to
+justify that is withdrawn. It read a 3.9x brightness ratio across z in a 60x60
+tail window and named plane 0 as the sharpest plane there -- both taken over all
+planes, so both were the contamination talking. Over the clean planes, 90 such
+windows span 1.05x at the median and 1.64x at worst, and the brightfield plane
+choice is no more scattered than the GFP one: 13 distinct planes each, and the
+same 11-plane spread from p5 to p95. So no measurement here argues against a
+brightfield EDF. It stays absent because nothing needs it -- GFP carries the
+comparison, the brightfield MIP is the established brightfield panel, and this
+change did not evaluate a brightfield EDF, so it does not add one.
 
 Depth spanned by N planes at step s is (N - 1) * s, not N * s. Eleven planes at
 20 um span 200 um. Every caption in an earlier version was one z-step too large.
@@ -177,11 +198,14 @@ SENSOR_PITCH_UM = 3.45
 # as a fraction of the GFP display span. The contaminated run sat at 0.34.
 MAX_BACKGROUND_OFFSET_FRACTION = 0.05
 
-PROJECTIONS = ("mip_matched_focus", "mip_all", "edf_all")
+PROJECTIONS = ("mip_matched_focus", "mip_all", "edf_clean")
 PROJECTION_LABEL = {
     "mip_matched_focus": "MIP, focus-selected window",
     "mip_all": "MIP, all planes",
-    "edf_all": "EDF, all planes",
+    # Named for the plane set it uses, and renamed from `edf_all` when it stopped
+    # using every plane. Panels from the old name are left on disk and reported as
+    # stale rather than deleted; this script never removes a file.
+    "edf_clean": "EDF, clean planes",
 }
 
 
@@ -343,59 +367,131 @@ def _local_variance(plane: np.ndarray, size: int) -> np.ndarray:
     return np.maximum(mean_of_squares - mean * mean, 0.0)
 
 
+def choose_edf_planes(flags: dict[str, Any]) -> list[int]:
+    """The plane set EDF may draw from: the longest contiguous run of clean planes.
+
+    This function is the link the earlier version was missing. The contamination
+    filter was already measuring which planes are focused on the dish, the MIP was
+    already dropping them, and EDF alone ran over every plane. Dish debris is
+    genuinely sharp, so the focus argmax preferred it and the EDF panel came out
+    blown out in the same way the all-planes MIP is.
+
+    The clean run, not the MIP's matched window. Those are two different sets and
+    the difference is deliberate. `choose_window` narrows this same run to a plane
+    COUNT matched across FOVs, because a maximum over more planes collects more
+    signal and an unequal count would put an acquisition artefact into a cross-arm
+    comparison. EDF compares nothing -- it is GFP display only, marked
+    `measurement_valid=False` -- and reaching sharpness through more depth than one
+    plane covers is the whole reason it exists. Restricting it to the matched
+    window would throw away clean depth for a constraint that does not apply to
+    it. On this batch that is 13 planes against the MIP's 10.
+
+    The count therefore differs per FOV, so every EDF panel names its own plane
+    range rather than relying on a batch-wide number.
+
+    A ratio against the median always leaves at least half the planes at or below
+    1.0, so the clean set is never empty and this never returns [].
+    """
+    return longest_contiguous_run(flags["clean"])
+
+
+def extended_depth_of_field(
+    plane_of: Any,
+    planes: list[int],
+    focus_window: int,
+    dtype: Any,
+    smooth: int = 9,
+) -> np.ndarray:
+    """Per pixel, the value from whichever of `planes` resolves the most detail.
+
+    `planes` is the set EDF may draw from and it is required, because handing this
+    every plane is the defect described in `choose_edf_planes` rather than a
+    sensible default. Planes are pulled through `plane_of` one at a time, so peak
+    memory stays at a few plane-sized arrays.
+    """
+    if not planes:
+        raise ValueError("extended_depth_of_field needs at least one candidate plane")
+    order = sorted(set(planes))
+
+    best_focus = None
+    best_index = None
+    for index in order:
+        plane = plane_of(index).astype(np.float32)
+        focus = _local_variance(plane, focus_window)
+        if best_focus is None:
+            best_focus = focus
+            # Seed with the first CANDIDATE plane, not plane 0. A zero-filled map
+            # hands every never-beaten pixel to plane 0, which on this batch is the
+            # dish-focused plane the candidate set exists to exclude -- the bug
+            # would survive the filter through the initialiser.
+            best_index = np.full(plane.shape, index, dtype=np.int16)
+        else:
+            sharper = focus > best_focus
+            best_focus[sharper] = focus[sharper]
+            best_index[sharper] = index
+
+    # Median-filter the plane choice before gathering. In flat background the local
+    # variance is near-identical across planes, so the argmax is noise and gathering
+    # it directly speckles the panel with pixels from unrelated planes. A second
+    # pass gathers from the smoothed map. A median of members of `order` is itself a
+    # member, so smoothing cannot introduce a plane outside the candidate set.
+    best_index = median_filter(best_index, size=smooth, mode="nearest")
+
+    edf = np.zeros(best_index.shape, dtype=dtype)
+    gathered = np.zeros(best_index.shape, dtype=bool)
+    for index in order:
+        chosen = best_index == index
+        if chosen.any():
+            edf[chosen] = plane_of(index)[chosen]
+            gathered |= chosen
+    if not gathered.all():
+        raise ValueError(
+            f"EDF left {int((~gathered).sum())} pixel(s) unassigned, so the index map holds a "
+            f"plane outside the candidate set {order}. Those pixels would render as black."
+        )
+    return edf
+
+
 def read_projections(
     path: Path,
     channel: int,
     window: list[int],
     want_edf: bool,
     edf_window: int = 15,
+    edf_planes: list[int] | None = None,
 ) -> dict[str, Any]:
     """Return the projections of one channel: all planes, the window, and EDF.
 
-    Everything folds in plane by plane, so peak memory is a few plane-sized
-    arrays rather than the whole 160 MB field of view.
+    `window` is the matched clean window the comparison MIP uses. `edf_planes` is
+    the wider clean set EDF draws from, and it is mandatory when `want_edf` so that
+    no caller can reinstate the all-planes EDF by omitting an argument.
+
+    The maxima fold in plane by plane, so peak memory is a few plane-sized arrays
+    rather than the whole 160 MB field of view.
     """
+    if want_edf and not edf_planes:
+        raise ValueError("want_edf needs edf_planes; EDF must not fall back to every plane")
     selected = set(window)
     with tifffile.TiffFile(path, _multifile=False) as handle:
         plane_of, n_planes, axes = _plane_reader(handle, channel)
 
         mip_all = None
         mip_window = None
-        best_focus = None
-        best_index = None
-
         for index in range(n_planes):
             plane = plane_of(index)
             mip_all = plane if mip_all is None else np.maximum(mip_all, plane)
             if index in selected:
                 mip_window = plane if mip_window is None else np.maximum(mip_window, plane)
-            if want_edf:
-                focus = _local_variance(plane.astype(np.float32), edf_window)
-                if best_focus is None:
-                    best_focus = focus
-                    best_index = np.zeros(plane.shape, dtype=np.int16)
-                else:
-                    sharper = focus > best_focus
-                    best_focus[sharper] = focus[sharper]
-                    best_index[sharper] = index
 
-        edf = None
-        if want_edf and best_index is not None:
-            # Median-filter the plane choice before gathering. In flat background
-            # the local variance is near-identical across planes, so the argmax is
-            # noise and gathering it directly speckles the panel with pixels from
-            # unrelated planes. A second pass gathers from the smoothed map.
-            best_index = median_filter(best_index, size=9, mode="nearest")
-            edf = np.zeros(best_index.shape, dtype=mip_all.dtype)
-            for index in range(n_planes):
-                chosen = best_index == index
-                if chosen.any():
-                    edf[chosen] = plane_of(index)[chosen]
+        edf = (
+            extended_depth_of_field(plane_of, edf_planes, edf_window, mip_all.dtype)
+            if want_edf else None
+        )
 
     return {
         "mip_matched_focus": mip_window,
         "mip_all": mip_all,
-        "edf_all": edf,
+        "edf_clean": edf,
         "n_planes": n_planes,
         "axes": axes,
     }
@@ -422,6 +518,52 @@ def depth_um(n_planes: int, z_step_um: float) -> float:
     earlier version multiplied by N and every caption was one step too large.
     """
     return max(0, n_planes - 1) * z_step_um
+
+
+def panel_planes(projection: str, window: dict[str, Any]) -> list[int]:
+    """The plane indices one panel of one FOV holds.
+
+    Three projections, three plane sets. EDF has its own entry because it is
+    neither the matched window nor every plane: it draws from the whole clean run.
+    An earlier version had two branches and EDF fell through to the all-planes one,
+    so its panels claimed 16 planes while running over all 16 as well -- the label
+    was accurate and the projection was wrong.
+    """
+    if projection == "mip_matched_focus":
+        return list(window["window"])
+    if projection == "edf_clean":
+        return list(window["edf_planes"])
+    return list(range(window["n_planes"]))
+
+
+def plane_report(
+    plane_lists: list[list[int]], z_step_um: float, per_tile: bool
+) -> dict[str, str]:
+    """Describe which planes a panel holds, with one entry per contributing tile.
+
+    A stitched panel holds one plane set per tile and they need not agree. The
+    matched MIP window is equal in COUNT by construction but not in position, and
+    each tile's EDF draws from its own clean run, which is 10 planes on one tbxta
+    position and 11 on the other. Naming only the first tile's range would mislabel
+    the second, so both are named.
+
+    Each field collapses on its own. The stitched MIP is 10 planes on both tiles at
+    1-10 and 0-9, which reads as "10 planes (1-10 / 0-9)" rather than repeating the
+    count; the stitched EDF differs in both and reports both.
+    """
+    def joined(values: Any) -> str:
+        return " / ".join(dict.fromkeys(values))
+
+    counts = joined(str(len(planes)) for planes in plane_lists)
+    ranges = joined(f"{planes[0]}-{planes[-1]}" for planes in plane_lists)
+    depths = joined(f"{depth_um(len(planes), z_step_um):g}" for planes in plane_lists)
+    span_text = f"{ranges} per tile" if per_tile else ranges
+    return {
+        "n_planes": counts,
+        "indices": span_text,
+        "depth": depths,
+        "text": f"{counts} planes ({span_text}), {depths} um",
+    }
 
 
 # --------------------------------------------------------------------------
@@ -692,8 +834,14 @@ def render_composite(
     grid: dict[tuple[str, str], dict[str, Any]],
     metadata: dict[str, Any],
     out_path: Path,
+    projections: tuple[str, ...] | list[str] = PROJECTIONS,
 ) -> Path:
-    """Render the contact sheet: 3 projections x (BF, GFP shared, GFP auto).
+    """Render the contact sheet: one row per projection x (BF, GFP shared, GFP auto).
+
+    `projections` is the set the run actually produced, not the module constant.
+    Iterating the constant made `--no-edf` raise `KeyError: ('edf_all',
+    'gfp_shared')`: the flag suppressed the EDF cells and the sheet asked for them
+    anyway, so the flag could not be used at all.
 
     Deliberately lean. Everything needed to interpret a panel is on it -- channel,
     exposure, plane count and window, display range, contrast mode -- and every
@@ -704,15 +852,17 @@ def render_composite(
         ("gfp", "shared", "GFP  ·  SHARED range"),
         ("gfp", "auto", "GFP  ·  AUTO contrast"),
     ]
-    sample = grid[(PROJECTIONS[0], "brightfield_shared")]["image"]
+    sample = grid[(projections[0], "brightfield_shared")]["image"]
     aspect = sample.shape[0] / sample.shape[1]
     cell_width = 5.0
     panel_height = cell_width * aspect
     suptitle_band, title_band, footer_band = 0.95, 0.78, 0.42
-    figure_height = suptitle_band + 3 * (title_band + panel_height) + footer_band
+    rows = len(projections)
+    figure_height = suptitle_band + rows * (title_band + panel_height) + footer_band
 
     figure, axes = plt.subplots(
-        3, 3, figsize=(3 * cell_width + 0.8, figure_height), facecolor="white"
+        rows, len(columns), figsize=(len(columns) * cell_width + 0.8, figure_height),
+        facecolor="white", squeeze=False,
     )
     figure.subplots_adjust(
         left=0.008, right=0.992,
@@ -721,7 +871,7 @@ def render_composite(
         hspace=title_band / panel_height, wspace=0.03,
     )
 
-    for row_index, projection in enumerate(PROJECTIONS):
+    for row_index, projection in enumerate(projections):
         for col_index, (channel, contrast, header) in enumerate(columns):
             axis = axes[row_index, col_index]
             cell = grid[(projection, f"{channel}_{contrast}")]
@@ -861,18 +1011,39 @@ def write_readme(
     add("the longest clean run is kept, every FOV uses the same plane count, and each window is")
     add("centred on that FOV's own sharpest plane.")
     add("")
-    add("| FOV | planes | dropped (background ratio) | window used | depth |")
-    add("|---|---|---|---|---|")
+    edf_column = " EDF planes |" if edf_window else ""
+    add(f"| FOV | planes | dropped (background ratio) | MIP window used |{edf_column}")
+    add("|---|---|---|---|" + ("---|" if edf_window else ""))
     for key in sorted(windows):
         info = windows[key]
         dropped = (
             ", ".join(f"{i} ({info['ratios'][i]:.2f}x)" for i in info["flagged"])
             if info["flagged"] else "none"
         )
+        edf_cell = (
+            f" {info['edf_planes'][0]}–{info['edf_planes'][-1]} "
+            f"({len(info['edf_planes'])} planes, {info['edf_depth_um']:g} um) |"
+            if edf_window else ""
+        )
         add(f"| `{key}` | {info['n_planes']} | {dropped} | "
-            f"{info['window'][0]}–{info['window'][-1]} ({len(info['window'])} planes) | "
-            f"{info['depth_um']:g} um |")
+            f"{info['window'][0]}–{info['window'][-1]} ({len(info['window'])} planes, "
+            f"{info['depth_um']:g} um) |{edf_cell}")
     add("")
+    if edf_window:
+        add("**EDF uses a wider plane set than the MIP, on purpose.** It takes the whole clean run,")
+        add("not the matched count. The matched count exists to equalise plane counts between arms")
+        add("for the cross-arm MIP, and EDF compares nothing — it is GFP display only — so it keeps")
+        add("the clean depth that an extended-depth projection exists to use.")
+        add("")
+        add("An earlier version instead ran EDF over **every** plane, contamination included. Dish")
+        add("debris is genuinely sharp, so the focus argmax preferred plane 0 and **99.9% of that")
+        add("panel came from plane 0 alone**. It clipped 29.80% of its pixels against the shared")
+        add("range, where the all-planes MIP clips 29.88% and the focus-window MIP clips 0.02%: the")
+        add("panel was labelled EDF and was in effect the one plane the filter had already rejected.")
+        add("Restricted to the clean planes it clips 0.02% and draws about 10% of the frame from each")
+        add("of its 13 planes. `test_edf_selection` plants a sharp, dish-bright plane next to")
+        add("in-focus planes and fails if either the plane set or the output pixels include it.")
+        add("")
     add(f"Residual off-embryo GFP background after selection, which is what the fix has to")
     add(f"achieve:")
     add("")
@@ -927,23 +1098,29 @@ def write_readme(
         "arms | **comparing arms** |")
     add("| `mip_all` | MIP over every plane, contamination included | raw record only |")
     if edf_window:
-        add(f"| `edf_all` | per pixel, the plane with the highest local variance in a "
-            f"{edf_window}x{edf_window} window, index map median-filtered | **GFP only, display "
-            "only** |")
+        add(f"| `edf_clean` | per pixel, whichever **clean** plane has the highest local variance "
+            f"in a {edf_window}x{edf_window} window, index map median-filtered | **GFP only, "
+            "display only** |")
     add("")
     add("Depth spanned by N planes at step s is (N-1)s, not Ns: 11 planes at 20 um span 200 um.")
     add("Every caption in an earlier version was one z-step too large.")
     add("")
     if edf_window:
-        add("**There is no brightfield EDF, deliberately.** A translucent specimen in brightfield")
-        add("inverts contrast either side of focus, so \"highest local variance\" picks planes of")
-        add("opposite brightness in neighbouring regions and the panel comes out a blotchy mosaic.")
-        add("Measured on the randomseed stack: one 60x60 window inside the tail spans a **3.9x**")
-        add("brightness ratio across z, and the highest-variance plane there is plane 0 — the one")
-        add("focused on the dish. The brightfield MIP is the brightfield panel; the EDF row of")
-        add("each composite shows that MIP, labelled as a MIP. The GFP EDF is sound because")
-        add("out-of-focus fluorescence blurs rather than inverting, though a few isolated dark")
-        add("pixels survive in flat background where the variance argmax is still noise.")
+        add("**There is no brightfield EDF, and the reason has changed.** It used to rest on a")
+        add("measurement: one 60x60 window inside the tail spanning a **3.9x** brightness ratio")
+        add("across z, with plane 0 the sharpest plane there. Both numbers were taken over all")
+        add("planes, so both were the contamination talking, and that justification is withdrawn.")
+        add("Measured over the clean planes instead, 90 such windows span **1.05x** at the median")
+        add("and **1.64x** at worst, and the brightfield plane choice is no more scattered than the")
+        add("GFP one — 13 distinct planes each, the same 11-plane spread from p5 to p95. Nothing")
+        add("measured here argues against a brightfield EDF.")
+        add("")
+        add("It stays absent because nothing needs it. GFP carries the comparison, the brightfield")
+        add("MIP is the established brightfield panel, and this change did not evaluate a")
+        add("brightfield EDF, so it does not add one. The EDF row of each composite shows the")
+        add("brightfield MIP, labelled as a MIP. The GFP EDF is sound because out-of-focus")
+        add("fluorescence blurs rather than inverting, though a few isolated dark pixels survive in")
+        add("flat background where the variance argmax is still noise.")
         add("")
 
     add("## Pixel size, and why there is still no scale bar")
@@ -1099,9 +1276,13 @@ def write_readme(
     add("One row per panel. Columns worth knowing:")
     add("")
     add("- `contrast_mode` — `shared` or `auto`; see the table above")
-    add("- `projection` — `mip_matched_focus`, `mip_all` or `edf_all`")
+    add("- `projection` — " + ("`mip_matched_focus`, `mip_all` or `edf_clean`" if edf_window
+                               else "`mip_matched_focus` or `mip_all`; this run skipped EDF"))
     add("- `plane_indices` / `planes_dropped` — which planes went into this panel and which the")
-    add("  contamination filter removed")
+    add("  contamination filter removed. A stitched panel names one range per tile, and for EDF")
+    add("  those ranges differ: each tile draws from its own clean run.")
+    add("- panels named `*_edf_all_*` are from before EDF honoured the contamination filter. They")
+    add("  are stale, they are listed as orphans on stdout, and this script never deletes them.")
     add("- `measurement_valid` — `True` only for shared-range `mip_matched_focus` panels of an")
     add("  unstitched FOV. Anything else is for looking at, not for measuring or comparing arms.")
     add("- `caption_hint` — a ready sentence for a slide caption")
@@ -1250,8 +1431,29 @@ def test_stitch_recovers_known_shift() -> list[str]:
     ]
 
 
-def test_edf_picks_the_sharp_plane() -> list[str]:
-    """Assert the focus measure selects the plane where a region is in focus."""
+def test_edf_selection() -> list[str]:
+    """Assert EDF resolves each region to its sharp plane and never to a dirty one.
+
+    Two parts, and only the second covers the contamination defect.
+
+    Part one plants two planes with different sharp halves and checks the focus
+    measure picks the right plane per region. It passed while EDF still ran over
+    every plane and it passes now, so on its own it could not have caught anything:
+    a plane focused on the dish is genuinely sharp, and a test that only asks for
+    sharpness is satisfied by it.
+
+    Part two plants what the randomseed stack actually holds -- a plane that is both
+    sharp and dish-bright, next to in-focus embryo planes -- and asserts two things.
+    The plane set EDF receives excludes it, and no pixel of the output came from it.
+    The planted debris plane sits entirely above every clean plane, so any output
+    pixel above the clean ceiling can only have come from the debris, which makes
+    the second assertion a statement about pixels rather than about internals.
+
+    The part-two block first drives EDF over EVERY plane and requires the debris to
+    win most of the frame. That is the guard that makes the following assertion
+    mean something: if the planted stack did not reproduce the defect, the fix
+    would pass this test for no reason.
+    """
     from scipy.ndimage import gaussian_filter
 
     rng = np.random.default_rng(3)
@@ -1268,9 +1470,67 @@ def test_edf_picks_the_sharp_plane() -> list[str]:
     right_ok = float((~chose_a)[:, 74:118].mean())
     if left_ok < 0.9 or right_ok < 0.9:
         raise AssertionError(f"focus measure failed: {left_ok:.1%} left, {right_ok:.1%} right")
+
+    # A stack shaped like randomseed/embryo1/Pos0: plane 0 focused on the dish,
+    # planes 1-5 on the embryo with focus peaking in the middle. The dish plane is
+    # bright (1.8x the background, as measured on that stack) AND the sharpest plane
+    # in the stack, because debris resolves better than tissue.
+    grain = rng.normal(0, 1, size=(160, 160)).astype(np.float32)
+    tissue = gaussian_filter(rng.normal(0, 1, size=(160, 160)).astype(np.float32), 1.2)
+    dish = 10800.0 + 700.0 * gaussian_filter(grain, 0.5)
+    embryo = [5900.0 + 900.0 * gaussian_filter(tissue, blur) for blur in (3.0, 1.2, 0.3, 1.2, 3.0)]
+    stack = np.stack([dish, *embryo]).astype(np.uint16)
+
+    clean_ceiling = int(stack[1:].max())
+    if int(stack[0].min()) <= clean_ceiling:
+        raise AssertionError(
+            f"planted stack is not separable: dish plane dips to {stack[0].min()} while the clean "
+            f"planes reach {clean_ceiling}, so 'came from the dish plane' is not decidable"
+        )
+
+    profile = {
+        "n_planes": len(stack),
+        "background": [corner_background(p) for p in stack],
+        "focus": [focus_score(p) for p in stack],
+    }
+    profile["median_background"] = float(np.median(profile["background"]))
+    flags = flag_contaminated(profile, 1.05)
+    if flags["flagged"] != [0]:
+        raise AssertionError(f"expected the dish plane flagged, got {flags['flagged']}")
+    if int(np.argmax(profile["focus"])) != 0:
+        raise AssertionError(
+            "the planted dish plane is not the sharpest plane, so this stack does not reproduce "
+            "the defect: EDF preferred plane 0 because it wins on focus, not despite losing"
+        )
+
+    plane_of = (lambda i: stack[i])
+    every_plane = extended_depth_of_field(plane_of, list(range(len(stack))), 15, stack.dtype)
+    from_dish = float(np.mean(every_plane > clean_ceiling))
+    if from_dish < 0.9:
+        raise AssertionError(
+            f"over every plane the debris took only {from_dish:.1%} of the frame; this stack does "
+            "not reproduce the defect, so the assertion below would pass vacuously"
+        )
+
+    chosen = choose_edf_planes(flags)
+    if 0 in chosen:
+        raise AssertionError(f"EDF plane set {chosen} still contains the contaminated plane")
+    clean_edf = extended_depth_of_field(plane_of, chosen, 15, stack.dtype)
+    leaked = float(np.mean(clean_edf > clean_ceiling))
+    if leaked > 0.0:
+        raise AssertionError(
+            f"EDF over planes {chosen} still drew {leaked:.2%} of its pixels from the contaminated "
+            f"plane (above the {clean_ceiling}-count clean ceiling)"
+        )
     return [
         f"  left half sharp in plane A: selected A on {left_ok:.1%} of pixels",
         f"  right half sharp in plane B: selected B on {right_ok:.1%} of pixels",
+        f"  planted dish plane: background {profile['background'][0]:.0f} vs "
+        f"{profile['median_background']:.0f} median ({flags['ratios'][0]:.2f}x), and it is the "
+        f"sharpest plane in the stack",
+        f"  over all {len(stack)} planes the debris wins {from_dish:.1%} of the frame (the defect)",
+        f"  EDF plane set {chosen} excludes it; {leaked:.0%} of the output sits above the "
+        f"{clean_ceiling}-count clean ceiling",
     ]
 
 
@@ -1281,7 +1541,7 @@ def run_selftests() -> int:
         ("contamination filter and focus window", test_plane_selection),
         ("depth is (N-1) x step", test_depth_arithmetic),
         ("stitch offset search recovers a planted shift", test_stitch_recovers_known_shift),
-        ("EDF selects the in-focus plane per region", test_edf_picks_the_sharp_plane),
+        ("EDF selects an in-focus, uncontaminated plane", test_edf_selection),
     ]
     for index, (title, test) in enumerate(blocks, start=1):
         print("=" * 78)
@@ -1419,7 +1679,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
     for item in prepared:
         z_step = float(item["row"]["z_step_um"]) if item["row"].get("z_step_um") else 0.0
         window = choose_window(item["clean_run"], item["profile"]["focus"], window_count)
+        # EDF gets the whole clean run, the MIP gets a matched count out of it.
+        edf_planes = choose_edf_planes(item["flags"])
         item["window"] = window
+        item["edf_planes"] = edf_planes
         windows[item["key"]] = {
             "n_planes": item["profile"]["n_planes"],
             "flagged": item["flags"]["flagged"],
@@ -1427,6 +1690,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             "clean_run": [item["clean_run"][0], item["clean_run"][-1]],
             "window": window,
             "depth_um": depth_um(len(window), z_step),
+            "edf_planes": edf_planes,
+            "edf_depth_um": depth_um(len(edf_planes), z_step),
             "z_step_um": z_step,
             "sharpest": int(max(item["clean_run"], key=lambda i: item["profile"]["focus"][i])),
         }
@@ -1444,22 +1709,26 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
         print(f"  {key}")
         print(f"    {info['n_planes']} planes, dropped {dropped}, clean run "
               f"{info['clean_run'][0]}-{info['clean_run'][1]}, sharpest {info['sharpest']}")
-        print(f"    window {info['window'][0]}-{info['window'][-1]} "
+        print(f"    MIP window {info['window'][0]}-{info['window'][-1]} "
               f"({len(info['window'])} planes = {info['depth_um']:g} um)")
+        print(f"    EDF planes {info['edf_planes'][0]}-{info['edf_planes'][-1]} "
+              f"({len(info['edf_planes'])} planes = {info['edf_depth_um']:g} um), "
+              "the whole clean run")
 
     # Project.
     want_edf = not args.no_edf
     projections = [p for p in PROJECTIONS if want_edf or not p.startswith("edf")]
     loaded: list[dict[str, Any]] = []
     for item in prepared:
-        logger.info("%s: projecting window %s", item["key"], item["window"])
+        logger.info("%s: projecting MIP window %s, EDF planes %s",
+                    item["key"], item["window"], item["edf_planes"] if want_edf else "none")
         try:
             brightfield = read_projections(
                 Path(item["row"]["path"]), item["bf_index"], item["window"], False, args.edf_window
             )
             gfp = read_projections(
                 Path(item["row"]["path"]), item["gfp_index"], item["window"], want_edf,
-                args.edf_window,
+                args.edf_window, item["edf_planes"],
             )
         except (OSError, ValueError) as exc:
             logger.error("%s: %s", item["key"], exc)
@@ -1628,10 +1897,14 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             if item[channel][projection] is not None
         }
         window_text = (
-            f"planes {info['window'][0]}–{info['window'][-1]} of {info['n_planes']} "
+            f"MIP planes {info['window'][0]}–{info['window'][-1]} of {info['n_planes']} "
             f"({info['depth_um']:g} um), "
             + (f"dropped {info['flagged']} as out of focus" if info["flagged"]
                else "none dropped")
+            # The header names both plane sets, because they differ on purpose and a
+            # reader who sees only one will read the EDF panel against the wrong one.
+            + (f"   ·   EDF planes {info['edf_planes'][0]}–{info['edf_planes'][-1]} "
+               f"({info['edf_depth_um']:g} um), the whole clean run" if want_edf else "")
         )
         add_to_plan(item, {
             "sidecar_key": item["key"], "label": f"{row['arm']} / {row['embryo']} / {row['position']}",
@@ -1639,7 +1912,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             "role": ROLE_OF_ARM.get(row["arm"], UNKNOWN_ROLE), "exposures": item["exposures"],
             "brightfield_channel_name": item["bf_channel_name"],
             "gfp_channel_name": item["gfp_channel_name"],
-            "window": info, "window_text": window_text, "stitched": False,
+            "window": info, "windows": [info], "window_text": window_text, "stitched": False,
         }, arrays, stitched=False)
 
     if stitched_bundle:
@@ -1663,7 +1936,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             "brightfield_channel_name": upper["bf_channel_name"],
             "gfp_channel_name": upper["gfp_channel_name"],
             "window": window,
-            "window_text": f"stitched; each tile planes {window['window'][0]}–"
+            # Both tiles, in stitch order. Their MIP windows hold the same plane
+            # count by construction; their EDF plane sets need not, so each panel
+            # reports every set that went into it.
+            "windows": [window, windows[lower["key"]]],
+            "window_text": f"stitched; each tile MIP planes {window['window'][0]}–"
                            f"{window['window'][-1]} of {window['n_planes']}",
             "stitched": True,
         }, arrays, stitched=True)
@@ -1706,17 +1983,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
         width, height = save_panel(
             oriented, spec["norm"], cmap_for(spec["channel"]), panels_dir / spec["filename"]
         )
-        planes = (
-            len(window["window"]) if spec["projection"] == "mip_matched_focus"
-            else window["n_planes"]
+        report = plane_report(
+            [panel_planes(spec["projection"], w) for w in meta["windows"]],
+            window["z_step_um"],
+            spec["stitched"],
         )
-        indices = (
-            f"{window['window'][0]}-{window['window'][-1]}"
-            if spec["projection"] == "mip_matched_focus" else f"0-{window['n_planes'] - 1}"
-        )
-        if spec["stitched"]:
-            indices = f"{indices} per tile"
-        this_depth = depth_um(planes, window["z_step_um"])
+        planes, indices = report["n_planes"], report["indices"]
         exposure = meta["exposures"].get(meta[f"{spec['channel']}_channel_name"])
         exposure_text = f"{exposure:g} ms" if exposure else "exposure unknown"
         valid = (
@@ -1725,7 +1997,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             and not spec["stitched"]
             and not args.fine_rotate
         )
-        plane_text = f"{planes} planes ({indices}), {this_depth:g} um"
+        plane_text = report["text"]
 
         grids.setdefault(composite_key, {})[
             (spec["projection"], f"{spec['channel']}_{spec['contrast_mode']}")
@@ -1734,8 +2006,8 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             "plane_text": plane_text, "exposure_text": exposure_text,
             "clipped_high": float(np.mean(oriented > spec["norm"].vmax)),
         }
-        if spec["channel"] == "brightfield" and spec["projection"] == "mip_all":
-            grids[composite_key][("edf_all", "brightfield_shared")] = grids[composite_key][
+        if want_edf and spec["channel"] == "brightfield" and spec["projection"] == "mip_all":
+            grids[composite_key][("edf_clean", "brightfield_shared")] = grids[composite_key][
                 (spec["projection"], f"{spec['channel']}_shared")
             ]
 
@@ -1745,7 +2017,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             "channel": "GFP" if spec["channel"] == "gfp" else "brightfield",
             "projection": spec["projection"], "contrast_mode": spec["contrast_mode"],
             "n_planes_projected": planes, "plane_indices": indices,
-            "depth_um": f"{this_depth:g}",
+            "depth_um": report["depth"],
             "planes_dropped": ";".join(str(i) for i in window["flagged"]) or "none",
             "vmin": f"{spec['norm'].vmin:.1f}", "vmax": f"{spec['norm'].vmax:.1f}",
             "rot90_k": spec["transform"]["rot90_k"], "flip_lr": spec["transform"]["flip_lr"],
@@ -1774,6 +2046,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             grid, meta,
             qc_dir / f"qc_{meta['arm']}_{meta['embryo']}_{meta['position']}"
             f"{'_stitched' if spec['stitched'] else ''}.png",
+            projections,
         )
 
     # H2 regression guard: panels labelled with different plane counts must not
