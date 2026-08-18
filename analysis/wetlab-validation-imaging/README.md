@@ -22,6 +22,12 @@ pipeline's design. There is **no negative control in this batch**.
 | `figures/randomseed_brightfield.png` | Design under test, brightfield, its single field of view |
 | `figures/randomseed_gfp.png` | Same field, GFP, green lookup table, on the `tbxta` display range |
 | `figures/randomseed_overview.png` | The same nine-panel sheet for the design arm, with the plane selection printed in the header |
+| `figures/v1_tbxta_stitched_bf.png` | V1 batch, tbxta, brightfield, two positions stitched, uniform crop |
+| `figures/v1_tbxta_stitched_fp.png` | Same field, mNeonGreen, green LUT, background subtracted |
+| `figures/v1_tbxta_stitched_composite.png` | Greyscale brightfield with green fluorescence added |
+| `figures/v1_randomseed_bf.png` | V1 batch, random-seed design, brightfield, uniform crop |
+| `figures/v1_randomseed_fp.png` | Same field, mNeonGreen, on the tbxta display range |
+| `figures/v1_randomseed_composite.png` | Greyscale brightfield with green fluorescence added |
 
 The four single-channel figures are downsampled to 1600 px on the long edge and
 the two overview sheets are capped at 1800 px. All six are then palette-quantised
@@ -80,6 +86,38 @@ dimmer than the positive control, which reaches p99.9 of **12392** against
 `randomseed`'s **9713**. The brightfield panel carries the morphology the GFP
 panel is read against: head to the left, yolk mid-frame, somite striation along
 the trunk.
+
+## The V1 panels, and why they support a comparison the Leica batch does not
+
+The six `v1_*` figures come from the 2026-08-10 **Micro-Manager** acquisition, the
+one mirrored into `results/`. They are cropped to a single common box, 2402 x 1522
+px before downsampling, with each embryo centred, so they tile without resizing.
+Nothing is drawn on the pixels.
+
+These two arms **are** directly comparable, and the panels carry one display range
+across both: brightfield 3548-25291, fluorescence 26-3885. One rig, one session,
+one objective; exposure identical at 10 ms brightfield and 500 ms mNeonGreen,
+verified across all 76 frame-metadata blocks; binning 1; and matched 10-plane
+projection windows so neither arm collects more depth. On that shared range tbxta
+carries a bright punctate line along the dorsal trunk and random-seed is dimmer
+and more diffuse. That difference is in the data rather than the rendering.
+
+This is the opposite of the Leica `.lif` batch, where zero of sixteen fluorescence
+classes spanned more than one construct and the file supported exactly one
+two-specimen comparison.
+
+Two geometry notes. The tbxta panel is `Pos0` and `Pos1` joined at the measured
+768-row, -16-column offset; the two positions are one embryo, never two samples.
+The stitch is assembled in the as-acquired frame and oriented afterwards, because
+`rot90` swaps the axes and a row offset becomes a column offset — doing it the
+other way round put the tiles side by side and produced a two-embryo composite on
+the first attempt. Panels smaller than the common box are padded at their own
+empty-field level, 15% on tbxta and none on random-seed; the box is wider than the
+tbxta frame because the random-seed embryo is more extended, and padding was
+preferred over clipping it or rescaling panels against each other.
+
+Fluorescence in these panels has had a smooth background removed, so they show
+contrast rather than absolute level and must not be measured.
 
 ## What these images support, and what they do not
 
