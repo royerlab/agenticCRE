@@ -109,6 +109,11 @@ class ZebrafishDecimaTools:
         )
     """
 
+    # Class-level default so the counter also works on instances built with
+    # __new__ (several tests and probes bypass __init__). __init__ shadows it
+    # with a per-instance zero.
+    _oracle_calls: int = 0
+
     def __init__(
         self,
         checkpoint_dir: str,
@@ -148,6 +153,23 @@ class ZebrafishDecimaTools:
         # optimize_sequence inherits it. NOTE: the gradient/FastSeqProp optimizer
         # (_build_gradient_input) is scaffold-unaware and uses legacy placement.
         self.minimal_promoter_seq: str = ''
+
+        # Oracle-call counter. Counts SEQUENCES pushed through the model by
+        # predict_activity / predict_activity_batch, so an iso-compute budget can
+        # be MEASURED instead of derived from a formula. Read-only accounting:
+        # nothing in this class branches on it. Gradient-path forward passes
+        # (_build_gradient_input -> model.forward) are deliberately NOT counted;
+        # a gradient step is not a forward-pass equivalent.
+        self._oracle_calls: int = 0
+
+    @property
+    def oracle_calls(self) -> int:
+        """Sequences scored through predict_activity / predict_activity_batch."""
+        return self._oracle_calls
+
+    def reset_oracle_calls(self) -> None:
+        """Zero the oracle-call counter."""
+        self._oracle_calls = 0
 
     @classmethod
     def from_construct(cls, construct, checkpoint_dir: str, **kwargs):
@@ -286,6 +308,7 @@ class ZebrafishDecimaTools:
             Activity predictions, shape: (n_tasks,)
         """
         self._load_model()
+        self._oracle_calls += 1
 
         from grelu.sequence.format import strings_to_one_hot
 
@@ -344,6 +367,7 @@ class ZebrafishDecimaTools:
         n_seqs = len(element_sequences)
         if n_seqs == 0:
             return np.empty((0, 0))
+        self._oracle_calls += n_seqs
 
         # Build full genomic context strings + a shared mask (element length is fixed
         # across the batch, so the scaffolded insert occupies the same span).
