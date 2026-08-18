@@ -211,11 +211,16 @@ def test_extraction_always_states_the_assembly_it_used() -> None:
     sequence" when they were GRCm39-derived, because nothing in the payload said
     otherwise and the surrounding context implied mm10.
     """
+    from agenticcre import paths as manifest_paths
     from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
 
-    paths = _get_genome_paths("mouse")
-    if not paths.get("fasta"):
-        pytest.skip("mouse reference not available on this filesystem")
+    # BOTH builds, because the loop below asks for both. Guarding only on the
+    # default would leave this raising FileNotFoundError wherever a single build
+    # is staged -- requesting an unstaged assembly is fail-closed by design, so a
+    # test must check availability itself rather than discover it via the raise.
+    if not (manifest_paths.resolve("mouse_mm10_fasta")
+            and manifest_paths.resolve("mouse_grcm39_fasta")):
+        pytest.skip("both mouse builds required")
 
     regions = [{"chrom": "chr1", "start": 135682711, "end": 135684242}]
     for want in ("mm10", "GRCm39"):
