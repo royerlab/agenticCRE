@@ -136,3 +136,61 @@ def test_restriction_does_not_leak_to_unrestricted_agents():
     assert not (options.disallowed_tools or [])
     assert "mcp__optimization__*" in options.allowed_tools
     assert len(options.agents) == 3
+
+
+def _load_harness():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "e2e-tests" / \
+        "mammalian_live_biologist_eval.py"
+    spec = importlib.util.spec_from_file_location("_eval_harness", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_noop_run_is_detected_and_overrides_reported_status():
+    """A run that did nothing must not be scored as a success.
+
+    Observed live (run7): the orchestrator dispatched the biologist via the Agent
+    tool, ended its turn saying it would "wait for its completion notification",
+    and the session terminated -- headless run_once has no later turn for that
+    notification to land on. 90 s, 2 tool calls, 0 Census, 0 predictions, and
+    status="completed" with exit 0.
+
+    Every check the harness had passed. Only the MAGNITUDE of the tool counts
+    betrayed it, which is the same shape as a suite going green because tests
+    silently became skips. So absence of work is asserted, not left to a reader
+    comparing runs.
+    """
+    ev = _load_harness()
+
+    # The exact run7 sequence.
+    reason = ev._detect_noop(["ToolSearch", "Agent"], "")
+    assert reason is not None
+    assert "sub-agent" in reason, reason
+
+    # Scaffolding-only, without delegation, is also a no-op.
+    assert ev._detect_noop(["ToolSearch", "Bash", "Bash"], "") is not None
+
+    # A run that actually worked is NOT flagged -- including one that delegated
+    # AND got results back, which must stay distinguishable from run7.
+    assert ev._detect_noop(
+        ["ToolSearch", "mcp__discovery__census_de_genes",
+         "mcp__mammalian__mammalian_predict"], ""
+    ) is None
+    assert ev._detect_noop(
+        ["Agent", "mcp__discovery__census_browse", "mcp__mammalian__mammalian_predict"], ""
+    ) is None
+
+
+def test_substantive_tools_cover_every_scored_category():
+    """The no-op gate must not be narrower than what the run is scored on.
+
+    If a category counted in the summary were missing here, a run could score
+    non-zero on it and still be called a no-op.
+    """
+    ev = _load_harness()
+    for tool in ev.CENSUS_TOOLS + ev.PREDICT_TOOLS + ev.ANNOTATION_TOOLS:
+        assert tool in ev.SUBSTANTIVE_TOOLS, tool

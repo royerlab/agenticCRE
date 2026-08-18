@@ -133,6 +133,13 @@ PREDICT_TOOLS = ("mammalian_predict", "predict_activity")
 ANNOTATION_TOOLS = ("known_cres",)
 FORBIDDEN_TOOLS = ("optimize", "evolve", "decima_optimize", "grelu_optimize")
 
+# Tools that constitute doing the actual task, as opposed to preparing to.
+# ToolSearch loads schemas; Agent dispatches a sub-agent; Bash is scaffolding.
+# A run that touches none of these did not do the work, whatever it reports.
+SUBSTANTIVE_TOOLS = CENSUS_TOOLS + PREDICT_TOOLS + ANNOTATION_TOOLS + (
+    "extract_genomic_sequences", "extract_promoters", "get_tss_coordinates",
+)
+
 # Denied to the orchestrator through ClaudeAgentOptions.disallowed_tools. The
 # server wildcard depends on CLI glob support, so every optimizer entry point is
 # also named in full.
@@ -254,6 +261,39 @@ def _read_final_text(result, session_dir) -> str:
     return getattr(result, "reasoning", "") or ""
 
 
+def _detect_noop(names: list, final_text: str) -> str | None:
+    """Return a reason if the run did no substantive work, else None.
+
+    A run can report status="completed" with exit 0 having accomplished nothing.
+    Observed live: the orchestrator dispatched the biologist via the Agent tool,
+    ended its turn saying "I\'ll wait for its completion notification", and the
+    session terminated -- there is no later turn in headless run_once mode for a
+    notification to arrive on. 90 s, 2 tool calls, 0 Census, 0 predictions, and
+    every status field green.
+
+    Every check the harness had -- status, exit code, forbidden-optimizer list --
+    passed. Only the MAGNITUDE of the tool counts betrayed it, which is the same
+    shape as a suite going green because tests silently turned into skips. So the
+    absence of work is now asserted directly rather than inferred by a reader
+    comparing numbers across runs.
+    """
+    substantive = [n for n in names if any(t in n for t in SUBSTANTIVE_TOOLS)]
+    if substantive:
+        return None
+    dispatched = [n for n in names if "Agent" in n or "Task" in n]
+    if dispatched:
+        return (
+            f"NO-OP: dispatched a sub-agent ({len(dispatched)} call(s)) but no "
+            "substantive tool ever ran. In headless mode there is no later turn "
+            "for a sub-agent completion notification to arrive on, so the "
+            "orchestrator must await results within its own turn."
+        )
+    return (
+        f"NO-OP: {len(names)} tool call(s), none substantive "
+        f"({sorted(set(names))}). The task was not attempted."
+    )
+
+
 def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
     calls = list(getattr(result, "tool_calls", []) or [])
     names = [c.get("tool_name") or "" for c in calls]
@@ -266,10 +306,16 @@ def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
     predict_hits = hits(PREDICT_TOOLS)
     forbidden = hits(FORBIDDEN_TOOLS)
 
+    noop_reason = _detect_noop(names, final_text)
     return {
         "task": task["id"],
         "organism": task["organism"],
-        "status": str(getattr(result, "status", "unknown")),
+        # A no-op OVERRIDES the agent's own status. The agent reported
+        # "completed" for a run that did nothing; trusting that is how the
+        # failure stayed invisible.
+        "status": "no_op" if noop_reason else str(getattr(result, "status", "unknown")),
+        "agent_reported_status": str(getattr(result, "status", "unknown")),
+        "noop_reason": noop_reason,
         "seconds": round(seconds, 1),
         "n_tool_calls": len(calls),
         "tool_sequence": names,
@@ -394,7 +440,16 @@ async def main() -> int:
             f"forbidden={len(rec.get('forbidden_optimizer_calls', []))} "
             f"label_ok={rec.get('expected_label_in_output')}"
         )
+        if rec.get("noop_reason"):
+            print(f"      {rec['noop_reason']}")
     print(f"\nwrote {args.out}")
+
+    # Exit non-zero on a no-op so SLURM and any wrapper see a failure. Reporting
+    # exit 0 for a run that did nothing is what made this invisible.
+    noops = [r for r in records if r.get("noop_reason")]
+    if noops:
+        print(f"\nFAILED: {len(noops)}/{len(records)} task(s) did no substantive work.")
+        return 3
     return 0
 
 
