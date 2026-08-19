@@ -80,3 +80,41 @@ That c03 was scored highest by eye and shows no resolvable axial fluorescence in
 frames available, that the frames available cannot resolve axial fluorescence at their
 magnification, and that no autofluorescence floor exists to anchor either observation.
 Nothing stronger.
+
+## Correction, 2026-08-19: yolk is outside the model, not a low-specificity result
+
+This document filed c03's yolk-coincident fluorescence as a specificity failure. That
+framing is wrong, and the reason is checkable.
+
+**The oracle has no yolk head.** The audits score against a 25-label cell-type
+vocabulary, verified by reading `analysis/notochord-16hpf/multisite/offtarget_profiles.csv`
+on main: adaxial cell, brain, common myeloid progenitor, ectodermal cell, floor plate,
+hatching gland cell, head mesenchyme, heart, hematopoietic system, lateral mesoderm,
+lens placode, midbrain hindbrain boundary, myotome, neural crest, neural tube,
+notochord, optic vesicle, otic placode, paraxial mesoderm, periderm, pronephros, somite,
+spinal cord neural tube, telencephalon, trigeminal placode. **No label contains "yolk".**
+The nearest is `periderm`, the enveloping layer, which is not yolk.
+
+So the model issued no prediction for yolk. Fluorescence there can neither confirm nor
+refute one, and **is not a specificity measurement at all.** Calling it low specificity
+implies a prediction was tested and missed. None was.
+
+Any observation from these images falls in one of three classes, and two classes is what
+let this result be misfiled:
+
+| class | for a notochord design | what an observation there means |
+|---|---|---|
+| target | notochord | tests predicted target activity |
+| predicted off-target | floor plate at 0.368x; past ~60 hpf pigment lineage and RPE | tests predicted specificity |
+| **outside the model** | **yolk**, and anything else absent from the 25 labels | **tests nothing; most likely autofluorescence** |
+
+c03's signal sits in the third class. The correct statement is that **the images contain no
+measurement of c03's specificity**, not that its specificity is poor. Whether the yolk
+signal is autofluorescence or something else stays unresolved for the same reason as
+before: no reporter-free specimen was imaged, so there is no floor.
+
+The same three-class test applies to the MHB round now being injected. Telencephalon,
+neural tube and optic vesicle are **predicted** off-targets there — telencephalon activity
+exceeds target at 1.025 to 1.055x across three designs — so signal in them is the expected
+pattern and must not be graded as failure. Yolk signal in an MHB arm would again be
+outside the model.
