@@ -251,21 +251,48 @@ python analysis/mhb-optimizer-benchmark/make_start_sequences.py --check
 `testpaths = ["tests"]` in `pyproject.toml`, so a bare `pytest` does **not** collect
 `test_si3_replication.py`. Name it explicitly.
 
-`verify_legacy_equivalence.py` imports `git show HEAD:...run_optimizer.py` alongside
-the working-tree version, stubs the oracle, drives both through `main()` and compares
-the configuration handed to the optimizer. The three pre-existing methods are
-stochastic, so comparing one re-run score would settle nothing; comparing the inputs
-settles it exactly.
+`verify_legacy_equivalence.py` loads three files out of git alongside their
+working-tree versions and compares them. The pre-existing methods are stochastic, so
+comparing one re-run score would settle nothing; comparing the inputs settles it
+exactly.
 
-### Known limitation — two of the five arms are scaffold-unaware
+| # | what it compares | how |
+|---|---|---|
+| 1 | driver configuration | old and new `run_optimizer.main()` against a stubbed oracle; the kwargs handed to each optimizer must match |
+| 2 | FastSeqProp model input | old and new `_build_gradient_input` on identical state, empty minimal promoter; the `(1, 5, W)` tensors must be equal element for element |
+| 3 | Ledidi construct | old and new `ledidi_edit` against a stubbed Ledidi that records its input and flips one free base; construct, position lock, mask and decoded element must all match |
 
-`optimize_sequence_gradient` (`_build_gradient_input`) and `ledidi_edit`
-(`_build_model_mask`) build their own model input and place `element + cargo` at the
-+1. Neither reads `tools.minimal_promoter_seq`. On `--scaffold real` they therefore
-**optimize under legacy element-at-TSS placement and are scored under
-promoter-anchored placement**. `run_optimizer.py` prints a warning and records
-`scaffold_aware_optimizer: false` in `summary.json`. ISM, SA and AdaLead go through
-`predict_activity` and are scaffold-aware.
+### Scaffold-aware gradient paths (fixed 2026-08-18)
+
+`optimize_sequence_gradient` (`_build_gradient_input`) and `ledidi_edit` build their
+own model input rather than going through `predict_activity`. Both used to place
+`element + cargo` at the +1 unconditionally, ignoring `tools.minimal_promoter_seq`. On
+`--scaffold real` that meant they **optimized under legacy element-at-TSS placement
+and were scored under promoter-anchored placement** — a 129 bp offset the optimizer
+never saw, so the FastSeqProp-STE and Ledidi arms would have measured the offset
+rather than the optimizer.
+
+Both now resolve their placement through `scaffold_layout`, which reads it back out of
+`assemble_scaffolded_window` — the same function the scoring path uses. There is one
+placement implementation, not three.
+
+`run_optimizer.py` proves it per run rather than asserting it:
+
+* **FastSeqProp** — before the budget is spent, the tensor `_build_gradient_input`
+  builds is decoded back to DNA and compared byte for byte, mask included, against
+  `assemble_scaffolded_window`. A mismatch aborts the run.
+* **Ledidi** — `ledidi_edit` returns the `element_start`, the locus and a SHA-256 of
+  the construct it optimized. `run_optimizer.py` computes the same hash independently
+  from its own oracle instance and compares. Because the hash covers the whole window,
+  this also cross-checks the locus.
+
+Both results land in `summary.json` under `construct_identity`, and
+`scaffold_aware_optimizer` is now `true` for every method. `ledidi_edit` also gained a
+`minimal_promoter_seq` argument: it resolves its own tools through
+`get_tools_instance()`, which resets the scaffold to `''` so state cannot leak between
+tool calls, so the caller has to pass it in.
+
+On `--scaffold real` the element starts at `163840 − 200 − 129 = 163511`.
 
 ### Dry-run gate — PASSED (job 35595710, 2026-08-18)
 
@@ -284,3 +311,49 @@ The dry run also confirms the **endogenous-ceiling shape carries to the real
 scaffold**: after 3 ISM rounds the log_gap is 0.053 (T 0.245, B 0.227). Never compare
 that to the legacy chr4/EBFP numbers in the table above — different scaffold,
 roughly 10× different absolute T.
+
+### Dry-run gate, gradient arms — PASSED (jobs 35598051 / 35598052, 2026-08-18)
+
+Re-run after the scaffold-aware fix. FastSeqProp-STE at `--max-iter 30` and Ledidi at
+`--ledidi-max-iter 30`, both `--scaffold real --start-index 0`.
+
+| gate | FastSeqProp-STE (35598051) | Ledidi (35598052) |
+|---|---|---|
+| **a.** optimized construct == scored construct | `constructs_identical: true`, `masks_identical: true` | `constructs_identical: true`, `loci_identical: true` |
+| | SHA-256 `b029a497…4b8dea` on both sides | same SHA-256, `b029a497…4b8dea` |
+| **b.** scaffold from the registry | `pIGLET14a` · `chr14:32826253` · `beta_globin_min` 129 bp · `mNeonGreen` · cargo 876 bp · leader 30 bp · SV40 polyA | identical |
+| | element_start **163511** = 163840 − 200 − 129 | element_start **163511** |
+| **c.** per-cell-type vector | `n_celltypes: 25` (1 target + 24 background) of 304 tasks; `len(best.celltype_predictions) == 25` | same |
+| **d.** measured oracle calls | meter 4, class counter 4, `model.forward` rows **34** | harness meters **0**; optimizer-instrumented `model.forward` rows **34** |
+| **e.** result moved | 30 steps, 0 edits, log_gap −0.1109 | 14 edits, log_gap 0.1119 (start −0.1108, **+0.2228**) |
+
+`seff`: FSP 1.21 GB / 8 GB (15.1%), CPU 44.9% on 2 cores, 00:00:39 of 00:30:00.
+Ledidi 2.07 GB / 8 GB (25.9%), CPU 43.4%, 00:00:38 of 00:30:00. VRAM is the real
+constraint and `seff` cannot see it; both arms hold two DanioDecima copies on the card,
+because `ledidi_edit` resolves its own instance through `get_tools_instance()`.
+
+**What the call counters actually observe on these two arms.** A gradient step is not a
+forward-pass equivalent, so neither arm is on the iso-compute axis and `--budget` does
+not apply to them.
+
+* **FastSeqProp** — only the periodic hard evaluations go through `predict_activity`,
+  so the meter reads 4 while `model.forward` sees 34 rows (30 gradient steps + 4 hard
+  evaluations). `forward_rows_match_oracle_calls` is `false` by construction here.
+* **Ledidi** — none of its work goes through `predict_activity`, and it runs on its own
+  tools instance, so the harness meters read **0**. `run_optimizer.py` now pre-resolves
+  that same singleton and installs a `ForwardPassCounter` on it, which is where the 34
+  rows come from. Without that the arm's entire spend was invisible.
+
+Because the counters cannot be compared across the two arms, **do not print a
+wall-clock multiple for either.** `wall_s_per_oracle_call` and
+`extrapolated_s_at_60k` are `null` for every gradient method: dividing 24 s by 4 hard
+evaluations and scaling to 60,000 produced 104 h, which described nothing.
+
+**The Ledidi retraction is retired.** The published −0.017 was a decode artifact —
+`_onehot_to_sequence` used an `A,T,C,G` literal while gReLU encodes `A,C,G,T`,
+corrupting 149 of 200 positions on every round trip. The fix (`a1abafc`, PR #239)
+derives the order from `grelu.sequence.format.STANDARD_BASES` instead of restating it,
+and is live on this path: `lt._BASES == ['A','C','G','T']` and the
+encode→decode round trip is the identity at 0 corrupted positions. The dry run makes
+14 edits for +0.2228 log_gap, so the arm moves in the right direction rather than
+backwards.

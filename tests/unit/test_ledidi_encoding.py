@@ -186,6 +186,203 @@ def test_mask_with_no_cargo_covers_the_element_only():
     assert float(mask.sum()) == 200.0
 
 
+def test_mask_follows_the_promoter_anchored_placement():
+    """With a minimal promoter the insert moves upstream; the mask must move too.
+
+    ``_build_model_mask`` used to start the insert at ``tss_offset`` whatever the
+    scaffold, so on the real reporter Ledidi masked a span 129 bp downstream of
+    the one ``predict_activity`` masks.
+    """
+    from agenticcre.tools.zebrafish_decima_tools import assemble_scaffolded_window
+
+    window, tss_offset, elem_len, minp_len, cargo_len = 4096, 2048, 200, 129, 717
+    mask = lt._build_model_mask(window, tss_offset, elem_len, cargo_len, minp_len)
+
+    start = tss_offset - elem_len - minp_len
+    assert float(mask.sum()) == float(elem_len + minp_len + cargo_len)
+    assert float(mask[0, start]) == 1.0
+    assert float(mask[0, start - 1]) == 0.0
+    assert float(mask[0, tss_offset]) == 1.0, "cargo starts at the +1 and is masked"
+    assert float(mask[0, tss_offset + cargo_len]) == 0.0
+
+    # and it agrees with what the scoring path marks
+    _, reference = assemble_scaffolded_window(
+        _seq(7, window), _seq(8, elem_len), _seq(9, minp_len), _seq(10, cargo_len),
+        tss_offset, window)
+    assert np.array_equal(mask.numpy()[0], reference.astype(np.float32))
+
+
+# ── 4b. the construct Ledidi optimizes ────────────────────────────────────
+
+WINDOW_SMALL = 4096
+TSS_SMALL = 2048
+
+
+class _Recorder:
+    """Stub for the ``ledidi`` package: records its input, flips one free base."""
+
+    def __init__(self):
+        self.seen = {}
+
+    def __call__(self, model, X, y_bar, **kwargs):
+        self.seen["X_full"] = X.detach().clone()
+        weights = kwargs["initial_weights"]
+        self.seen["editable"] = (
+            (weights[0].abs().sum(dim=0) == 0).nonzero().flatten().tolist()
+        )
+        edited = X.detach().clone()
+        pos = self.seen["editable"][0]
+        col = edited[0, :, pos]
+        cur = int(col.argmax())
+        col.zero_()
+        col[(cur + 1) % 4] = 1.0
+        self.seen["flipped"] = pos
+        return edited
+
+
+def _drive_ledidi_edit(monkeypatch, background, element, minp, cargo):
+    """Run ``ledidi_edit`` against stubs. Returns (result, recorder, tools)."""
+    import sys
+    import types
+
+    n_tasks = 6
+
+    class _Model(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.unused = torch.nn.Parameter(torch.zeros(1))
+
+        def forward(self, x):
+            return x[:, :4, :].mean(dim=2).sum(dim=1, keepdim=True).expand(-1, n_tasks)
+
+    class _Tools:
+        def __init__(self):
+            self.tss_offset = TSS_SMALL
+            self.window_size = WINDOW_SMALL
+            self.chrom, self.tss_start = ("4", 29480218)
+            self.minimal_promoter_seq = ""
+            self.model = _Model()
+            self.scored = []
+            import pandas as pd
+            self.task_df = pd.DataFrame({
+                "cell_type": ["mhb", "mhb"] + [f"bg{i}" for i in range(n_tasks - 2)],
+                "timepoint": ["16hpf"] * n_tasks,
+            })
+
+        def _load_model(self):
+            pass
+
+        def _get_full_sequence(self):
+            return background
+
+        def filter_celltypes(self, target_celltype, timepoint="16hpf"):
+            m = self.task_df["cell_type"] == "mhb"
+            return self.task_df[m], self.task_df[~m]
+
+        def predict_activity(self, element_sequence, cargo_seq="", **kw):
+            # record the construct the SCORER assembles, with the instance scaffold
+            from agenticcre.tools.zebrafish_decima_tools import (
+                assemble_scaffolded_window,
+            )
+            inserted, mask = assemble_scaffolded_window(
+                self._get_full_sequence(), element_sequence,
+                self.minimal_promoter_seq, cargo_seq,
+                self.tss_offset, self.window_size)
+            self.scored.append((element_sequence, inserted, mask))
+            return np.linspace(1.0, 0.2, n_tasks)
+
+    recorder = _Recorder()
+    fake_pkg = types.ModuleType("ledidi")
+    fake_pkg.ledidi = recorder
+    fake_pkg.Ledidi = object
+    monkeypatch.setitem(sys.modules, "ledidi", fake_pkg)
+    monkeypatch.setattr(lt, "_ledidi_available", True)
+
+    from agenticcre.sdk.tools import decima_tools as _dt
+    tools = _Tools()
+    monkeypatch.setattr(_dt, "get_tools_instance", lambda **kw: tools)
+
+    result = lt.ledidi_edit(
+        sequence=element,
+        target_celltype="mhb",
+        timepoint="16hpf",
+        cargo_seq=cargo,
+        minimal_promoter_seq=minp,
+        max_iter=1,
+        batch_size=1,
+        objective_mode="log_gap",
+        ratio_epsilon=0.1,
+        verbose=False,
+    )
+    return result, recorder, tools
+
+
+def test_ledidi_optimizes_the_construct_it_is_scored_in(monkeypatch):
+    """The bytes Ledidi edits == the bytes ``predict_activity`` scores.
+
+    Before the fix ``ledidi_edit`` spliced element+cargo in at ``tss_offset`` and
+    masked from there, while the scoring path put element+minP upstream of the
+    +1. On the real reporter that is a 129 bp offset, so the arm measured the
+    offset instead of the optimizer.
+    """
+    background = _seq(11, WINDOW_SMALL)
+    element, minp, cargo = _seq(12, 200), _seq(13, 129), _seq(14, 717)
+
+    result, recorder, tools = _drive_ledidi_edit(
+        monkeypatch, background, element, minp, cargo)
+    assert "error" not in result, result.get("error")
+
+    optimized = lt._onehot_to_sequence(recorder.seen["X_full"][0].numpy())
+    scored_start = tools.scored[0][1]
+    assert optimized == scored_start, (
+        "Ledidi optimized a different construct than the scorer scores"
+    )
+    assert result["placement"]["start_construct_sha256"] == __import__(
+        "hashlib").sha256(scored_start.encode()).hexdigest()
+
+
+def test_ledidi_edits_land_in_the_promoter_anchored_element_window(monkeypatch):
+    """The editable window, and the extraction, follow the scaffold.
+
+    The recorder flips one base inside whatever span ``ledidi_edit`` declared
+    editable. If the write window and the read window disagreed, the returned
+    element would come back unedited.
+    """
+    background = _seq(15, WINDOW_SMALL)
+    element, minp, cargo = _seq(16, 200), _seq(17, 129), _seq(18, 717)
+
+    result, recorder, _ = _drive_ledidi_edit(
+        monkeypatch, background, element, minp, cargo)
+
+    expected_start = TSS_SMALL - len(element) - len(minp)
+    assert recorder.seen["editable"][0] == expected_start
+    assert recorder.seen["editable"][-1] == expected_start + len(element) - 1
+    assert result["placement"]["element_start"] == expected_start
+    assert result["placement"]["promoter_anchored"] is True
+
+    # the flip the recorder made must be the edit that comes back out
+    assert result["num_edits"] == 1
+    assert result["edit_positions"][0]["position"] == 0
+    assert result["edited_sequence"] != element
+    assert result["edited_sequence"][1:] == element[1:]
+
+
+def test_ledidi_legacy_placement_is_unchanged(monkeypatch):
+    """An empty minimal promoter must still be element-at-TSS."""
+    background = _seq(19, WINDOW_SMALL)
+    element, cargo = _seq(20, 200), _seq(21, 717)
+
+    result, recorder, tools = _drive_ledidi_edit(
+        monkeypatch, background, element, "", cargo)
+
+    assert result["placement"]["element_start"] == TSS_SMALL
+    assert result["placement"]["promoter_anchored"] is False
+    assert recorder.seen["editable"][0] == TSS_SMALL
+    optimized = lt._onehot_to_sequence(recorder.seen["X_full"][0].numpy())
+    assert optimized[TSS_SMALL:TSS_SMALL + len(element)] == element
+    assert optimized == tools.scored[0][1]
+
+
 # ── 5. reported score honours objective_mode ──────────────────────────────
 
 def test_reported_score_honours_objective_mode():

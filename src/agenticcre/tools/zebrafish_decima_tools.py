@@ -90,6 +90,66 @@ def assemble_scaffolded_window(full_seq, element, minimal_promoter_seq, cargo_se
     return inserted, mask
 
 
+def scaffold_layout(element_length, minimal_promoter_seq, cargo_seq,
+                    tss_offset, window_size):
+    """Where the mutable element sits in the window, plus the frozen tail and mask.
+
+    READ BACK OUT of ``assemble_scaffolded_window`` rather than recomputed. The
+    gradient optimizers need the same layout as tensors instead of strings, and a
+    second copy of the placement arithmetic is exactly how the gradient path came
+    to optimize an element-at-TSS construct while the scorer scored a
+    promoter-anchored one.
+
+    Args:
+        element_length: Length of the mutable element, in bp.
+        minimal_promoter_seq: Minimal promoter. '' selects legacy placement.
+        cargo_seq: Transcript body placed downstream of the +1.
+        tss_offset: Offset of the +1 from the window start.
+        window_size: Total model input length.
+
+    Returns:
+        ``(element_start, frozen_tail, mask)``. ``element_start`` is the window
+        offset where the element begins. ``frozen_tail`` is the fixed string that
+        follows it (``minimal_promoter_seq + cargo_seq``). ``mask`` is the insert
+        mask, identical to the one ``assemble_scaffolded_window`` returns.
+
+    Raises:
+        AssertionError: If the placement no longer matches what this function
+            promises, so a change to ``assemble_scaffolded_window`` fails loudly
+            here instead of silently desynchronising the gradient path.
+    """
+    if element_length < 1:
+        raise ValueError(f"element_length must be >= 1, got {element_length}")
+
+    mp_seq = minimal_promoter_seq or ''
+    cargo = cargo_seq or ''
+    probe = 'A' * element_length
+    inserted, mask = assemble_scaffolded_window(
+        'N' * window_size, probe, mp_seq, cargo, tss_offset, window_size)
+
+    marked = np.flatnonzero(mask)
+    element_start = int(marked[0])
+    frozen_tail = mp_seq + cargo
+    tail_start = element_start + element_length
+
+    if inserted[element_start:tail_start] != probe:
+        raise AssertionError(
+            "assemble_scaffolded_window no longer starts the insert with the "
+            "element; scaffold_layout is out of date"
+        )
+    if inserted[tail_start:tail_start + len(frozen_tail)] != frozen_tail:
+        raise AssertionError(
+            "assemble_scaffolded_window no longer places minimal promoter + cargo "
+            "immediately after the element; scaffold_layout is out of date"
+        )
+    if int(marked[-1]) != tail_start + len(frozen_tail) - 1:
+        raise AssertionError(
+            "the insert mask does not end at the end of the frozen tail; "
+            "scaffold_layout is out of date"
+        )
+    return element_start, frozen_tail, mask
+
+
 class ZebrafishDecimaTools:
     """
     Wrapper around zebrafish-specific Decima for genomic context design.
@@ -150,8 +210,8 @@ class ZebrafishDecimaTools:
         # Scaffold: minimal promoter placed between the (mutable) enhancer and the
         # TSS. '' => legacy element-at-TSS behavior. predict_activity /
         # predict_activity_batch read it as the per-instance default, so the ISM
-        # optimize_sequence inherits it. NOTE: the gradient/FastSeqProp optimizer
-        # (_build_gradient_input) is scaffold-unaware and uses legacy placement.
+        # optimize_sequence inherits it. The gradient/FastSeqProp optimizer
+        # (_build_gradient_input) reads it too, through scaffold_layout.
         self.minimal_promoter_seq: str = ''
 
         # Oracle-call counter. Counts SEQUENCES pushed through the model by
@@ -1992,111 +2052,128 @@ class ZebrafishDecimaTools:
     # Gradient-based optimization (FastSeqProp)
     # ========================================================================
 
-    def _precompute_background(self, cargo_seq: str = ''):
+    def _precompute_background(
+        self,
+        cargo_seq: str = '',
+        minimal_promoter_seq: str = '',
+        element_length: int = 0,
+    ):
         """
-        Precompute and cache the frozen genomic background tensors.
+        Precompute and cache the frozen (non-differentiable) parts of the input.
 
-        Splits the one-hot encoded genomic sequence into left/right flanking
-        regions around the element+cargo insertion site. These are frozen
-        (no grad) and reused across all gradient steps.
+        The genomic background on either side of the insert, and the fixed
+        ``minimal_promoter_seq + cargo_seq`` tail that follows the element, are
+        one-hot encoded once and reused across every gradient step. The placement
+        comes from ``scaffold_layout``, i.e. from ``assemble_scaffolded_window``,
+        which is the same function the scoring path uses.
+
+        The cache key includes the minimal promoter and the element length,
+        because both move the insert: a promoter-anchored construct starts at
+        ``tss_offset - len(element + minP)``, not at ``tss_offset``.
 
         Args:
-            cargo_seq: Cargo sequence (e.g., EBFP) to include after the element.
+            cargo_seq: Transcript body placed downstream of the +1.
+            minimal_promoter_seq: Minimal promoter. '' selects legacy placement.
+            element_length: Length of the mutable element, in bp.
         """
-        if hasattr(self, '_bg_left') and self._bg_cargo_seq == cargo_seq:
-            return  # Already cached for this cargo
+        key = (cargo_seq, minimal_promoter_seq, int(element_length))
+        if getattr(self, '_bg_key', None) == key:
+            return  # Already cached for this scaffold + element length
 
         from grelu.sequence.format import strings_to_one_hot
 
-        full_seq = self._get_full_sequence()
+        element_start, frozen_tail, mask = scaffold_layout(
+            element_length, minimal_promoter_seq, cargo_seq,
+            self.tss_offset, self.window_size,
+        )
 
         # One-hot encode the full genomic background
         # strings_to_one_hot returns (4, L) without batch axis
-        bg_onehot = strings_to_one_hot(full_seq, add_batch_axis=False).float()
-        bg_onehot = bg_onehot.to(self.device)
+        bg_onehot = strings_to_one_hot(
+            self._get_full_sequence(), add_batch_axis=False
+        ).float().to(self.device)
 
-        # Element is placed at tss_offset; cargo follows immediately
-        cargo_len = len(cargo_seq)
-        insert_end = self.tss_offset + cargo_len  # element will be variable-length
+        # Left context (upstream of the element) and right context (downstream of
+        # the frozen tail). The element itself is the only differentiable block.
+        tail_end = element_start + element_length + len(frozen_tail)
+        self._bg_left = bg_onehot[:, :element_start].detach()
+        self._bg_right = bg_onehot[:, tail_end:].detach()
 
-        # Store left context (upstream of element)
-        self._bg_left = bg_onehot[:, :self.tss_offset].detach()
-
-        # If cargo_seq is provided, one-hot encode it (frozen)
-        if cargo_seq:
-            self._bg_cargo = strings_to_one_hot(
-                cargo_seq, add_batch_axis=False
+        # minP + cargo, one-hot encoded once and frozen.
+        if frozen_tail:
+            self._bg_tail = strings_to_one_hot(
+                frozen_tail, add_batch_axis=False
             ).float().to(self.device).detach()
         else:
-            self._bg_cargo = None
+            self._bg_tail = None
 
-        # Right context starts after element+cargo
-        # (will be set dynamically based on element length in _build_gradient_input)
-        self._bg_right_full = bg_onehot.detach()
-        self._bg_cargo_seq = cargo_seq
+        self._bg_mask = mask
+        self._bg_element_start = element_start
+        self._bg_key = key
 
     def _build_gradient_input(
         self,
         soft_element: torch.Tensor,
         cargo_seq: str = '',
+        minimal_promoter_seq: Optional[str] = None,
     ) -> torch.Tensor:
         """
-        Build full 524kb model input with differentiable element region.
+        Build the full model input with the element region differentiable.
 
-        Concatenates [bg_left | soft_element | cargo | bg_right] along the
-        position dimension, then appends a mask channel (1 where element+cargo,
-        0 elsewhere).
+        Scaffold-aware. With a non-empty minimal promoter the construct is
+        promoter-anchored: ``element + minP`` ends at the +1 and the cargo starts
+        at it. With an empty one it is the legacy element-at-TSS layout. Both come
+        from ``scaffold_layout`` / ``assemble_scaffolded_window``, so the tensor
+        built here decodes to the exact string ``predict_activity`` scores. Before
+        this was wired the gradient path always used legacy placement, so on the
+        real reporter FastSeqProp optimized one construct and was scored on
+        another, 129 bp away.
+
+        Concatenates ``[bg_left | soft_element | minP+cargo | bg_right]`` along the
+        position dimension, then appends the insert mask channel.
 
         Args:
             soft_element: (batch, 4, element_length) - soft one-hot from STE
             cargo_seq: Cargo sequence string
+            minimal_promoter_seq: Minimal promoter. ``None`` reads the instance
+                scaffold, matching what ``predict_activity`` does.
 
         Returns:
-            (batch, 5, 524288) - ready for model.forward()
+            (batch, 5, window_size) - ready for model.forward()
         """
-        self._precompute_background(cargo_seq)
-
+        mp_seq = (
+            self.minimal_promoter_seq if minimal_promoter_seq is None
+            else minimal_promoter_seq
+        ) or ''
         batch_size = soft_element.shape[0]
         elem_len = soft_element.shape[2]
-        cargo_len = len(cargo_seq)
-        total_insert = elem_len + cargo_len
+        self._precompute_background(cargo_seq, mp_seq, elem_len)
 
-        # Expand left background to batch size
-        bg_left = self._bg_left.unsqueeze(0).expand(batch_size, -1, -1)
+        # Build the window: frozen left | differentiable element | frozen tail |
+        # frozen right.
+        parts = [self._bg_left.unsqueeze(0).expand(batch_size, -1, -1), soft_element]
+        if self._bg_tail is not None:
+            parts.append(self._bg_tail.unsqueeze(0).expand(batch_size, -1, -1))
+        parts.append(self._bg_right.unsqueeze(0).expand(batch_size, -1, -1))
 
-        # Build the insertion region
-        parts = [bg_left, soft_element]
-
-        if self._bg_cargo is not None:
-            cargo_expanded = self._bg_cargo.unsqueeze(0).expand(batch_size, -1, -1)
-            parts.append(cargo_expanded)
-
-        # Right background: everything after element+cargo
-        right_start = self.tss_offset + total_insert
-        bg_right = self._bg_right_full[:, right_start:].unsqueeze(0).expand(
-            batch_size, -1, -1
-        )
-        parts.append(bg_right)
-
-        # Concatenate along position dimension
         seq_tensor = torch.cat(parts, dim=2)  # (batch, 4, L)
 
-        # Ensure correct total length (trim or pad if needed)
-        current_len = seq_tensor.shape[2]
-        if current_len > self.window_size:
-            seq_tensor = seq_tensor[:, :, :self.window_size]
-        elif current_len < self.window_size:
-            pad_len = self.window_size - current_len
-            seq_tensor = F.pad(seq_tensor, (0, pad_len), value=0.0)
+        # scaffold_layout already refuses a construct that does not fit, so a
+        # length mismatch here means the pieces were assembled wrongly. The old
+        # code silently trimmed or zero-padded, which turned an overflowing
+        # construct into a plausible-looking wrong input.
+        if seq_tensor.shape[2] != self.window_size:
+            raise AssertionError(
+                f"assembled gradient input is {seq_tensor.shape[2]} bp, expected "
+                f"{self.window_size}"
+            )
 
-        # Build mask channel: 1 where element+cargo, 0 elsewhere
-        mask = torch.zeros(
-            batch_size, 1, self.window_size,
-            device=soft_element.device, dtype=soft_element.dtype
-        )
-        mask[:, :, self.tss_offset:self.tss_offset + total_insert] = 1.0
+        # Insert mask, taken from the same placement as the sequence.
+        mask = torch.as_tensor(
+            self._bg_mask, device=soft_element.device, dtype=soft_element.dtype
+        ).reshape(1, 1, self.window_size).expand(batch_size, -1, -1)
 
-        # Concatenate sequence + mask → (batch, 5, 524288)
+        # Concatenate sequence + mask → (batch, 5, window_size)
         full_input = torch.cat([seq_tensor, mask], dim=1)
 
         return full_input
@@ -2251,8 +2328,12 @@ class ZebrafishDecimaTools:
         # Scale up for peaked initialization (softmax(5*onehot) ≈ 0.99 at correct base)
         logits = torch.nn.Parameter(element_onehot.clone() * 5.0)
 
-        # 2. Precompute genomic background (fixed, detached)
-        self._precompute_background(cargo_seq)
+        # 2. Precompute genomic background (fixed, detached). Same scaffold the
+        # hard evaluation below scores under: predict_activity reads
+        # self.minimal_promoter_seq, and so does _build_gradient_input.
+        self._precompute_background(
+            cargo_seq, self.minimal_promoter_seq or '', element_length
+        )
 
         # 3. Freeze the model's params. Gradients flow to `logits` regardless of
         # mode, so the oracle stays in eval() throughout.

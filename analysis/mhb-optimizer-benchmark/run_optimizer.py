@@ -67,11 +67,13 @@ from si3_config import (                                          # noqa: E402
 # axis. --budget does not apply to them.
 GRADIENT_METHODS = frozenset({"fastseqprop_ste", "fastseqprop_gumbel", "ledidi"})
 
-# Optimizer paths that build their own model input and do NOT read
-# tools.minimal_promoter_seq (_build_gradient_input / Ledidi's _build_model_mask
-# both place element+cargo at the +1). On the real scaffold these optimize under
-# legacy placement and are then scored under promoter-anchored placement.
-SCAFFOLD_UNAWARE_METHODS = frozenset(
+# Optimizer paths that build their own model input rather than going through
+# predict_activity. They used to place element+cargo at the +1 unconditionally,
+# so on --scaffold real they optimized under legacy placement and were scored
+# under promoter-anchored placement. Both now read the scaffold through
+# scaffold_layout / assemble_scaffolded_window; this set marks the paths whose
+# construct is verified byte-for-byte before the run starts.
+SELF_BUILT_INPUT_METHODS = frozenset(
     {"fastseqprop_ste", "fastseqprop_gumbel", "ledidi"}
 )
 
@@ -294,30 +296,27 @@ def run_fastseqprop(tools, method: str, start, cargo, outdir: Path,
     }
 
 
-def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path) -> dict:
+def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path,
+               max_iter: int = 1000, early_stopping_iter: int = 300) -> dict:
+    from agenticcre.sdk.tools import decima_tools as _decima_tools
     from agenticcre.sdk.tools.ledidi_tools import ledidi_edit
-    res = ledidi_edit(
-        sequence=start,
-        target_celltype=TARGET_CELLTYPE,
-        timepoint=TIMEPOINT,
-        max_iter=1000,
-        learning_rate=0.1,        # >=1.0 NaNs on the 524 kb context
-        tau=1.0,
-        l=0.00001,                # tiny edit penalty (element-region only)
-        batch_size=1,             # 524 kb backprop memory
-        early_stopping_iter=300,
-        eps=0.01,
-        objective_mode="log_gap",
-        ratio_epsilon=RATIO_EPSILON,
-        cargo_seq=cargo,
-        # Pin the optimizer to the SAME locus this run scores at. ledidi_edit
-        # resolves its own tools through the construct registry, whose default is
-        # pIGLET14a; without this a legacy run is optimized at chr14 and scored
-        # at chr4.
-        insertion_site=spec.insertion_site_name,
-        verbose=True,
-        output_csv=str(outdir / "ledidi_history.csv"),
-    )
+
+    # ledidi_edit resolves its OWN ZebrafishDecimaTools through
+    # get_tools_instance(). The OracleMeter and the ForwardPassCounter in main()
+    # wrap a different instance, so without this the whole Ledidi arm reads as
+    # zero oracle calls. get_tools_instance is a singleton keyed on the locus, so
+    # pre-resolving it here returns the object ledidi_edit will use, and
+    # _load_model() is the load it would do anyway -- no second copy on the GPU.
+    led_tools = _decima_tools.get_tools_instance(
+        insertion_site=spec.insertion_site_name)
+    led_tools._load_model()
+    led_fwd = ForwardPassCounter(led_tools.model)
+    try:
+        res = _ledidi_edit_call(
+            ledidi_edit, spec, start, cargo, outdir, max_iter, early_stopping_iter)
+    finally:
+        led_fwd.uninstall()
+
     if "error" in res:
         raise RuntimeError(f"ledidi_edit failed: {res['error']}")
     edited = res["edited_sequence"]
@@ -328,9 +327,135 @@ def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path) -> dict:
         "n_steps": int(res.get("iterations", -1)),
         "step_kind": "gradient_step",
         "num_edits": int(res.get("num_edits", 0)),
-        "hparams": {"max_iter": 1000, "learning_rate": 0.1, "tau": 1.0,
-                    "l": 0.00001, "batch_size": 1, "early_stopping_iter": 300,
+        "placement": res.get("placement"),
+        "optimizer_forward_rows": led_fwd.rows,
+        "optimizer_forward_calls": led_fwd.calls,
+        "hparams": {"max_iter": max_iter, "learning_rate": 0.1, "tau": 1.0,
+                    "l": 0.00001, "batch_size": 1,
+                    "early_stopping_iter": early_stopping_iter,
                     "eps": 0.01},
+    }
+
+
+def _ledidi_edit_call(ledidi_edit, spec: ScaffoldSpec, start, cargo, outdir: Path,
+                      max_iter: int, early_stopping_iter: int) -> dict:
+    return ledidi_edit(
+        sequence=start,
+        target_celltype=TARGET_CELLTYPE,
+        timepoint=TIMEPOINT,
+        max_iter=max_iter,
+        learning_rate=0.1,        # >=1.0 NaNs on the 524 kb context
+        tau=1.0,
+        l=0.00001,                # tiny edit penalty (element-region only)
+        batch_size=1,             # 524 kb backprop memory
+        early_stopping_iter=early_stopping_iter,
+        eps=0.01,
+        objective_mode="log_gap",
+        ratio_epsilon=RATIO_EPSILON,
+        cargo_seq=cargo,
+        # Pin the optimizer to the SAME locus this run scores at. ledidi_edit
+        # resolves its own tools through the construct registry, whose default is
+        # pIGLET14a; without this a legacy run is optimized at chr14 and scored
+        # at chr4.
+        insertion_site=spec.insertion_site_name,
+        # And to the same PLACEMENT. ledidi_edit gets its tools from
+        # get_tools_instance(), which resets minimal_promoter_seq to '' so state
+        # cannot leak between tool calls; without this a real-scaffold run is
+        # optimized element-at-TSS and scored promoter-anchored, 129 bp apart.
+        minimal_promoter_seq=spec.minimal_promoter_seq,
+        verbose=True,
+        output_csv=str(outdir / "ledidi_history.csv"),
+    )
+
+
+# --- construct identity ------------------------------------------------------
+
+def scored_construct(tools, spec: ScaffoldSpec, element: str) -> tuple[str, object]:
+    """The exact window ``predict_activity`` scores for ``element``."""
+    from agenticcre.tools.zebrafish_decima_tools import assemble_scaffolded_window
+    return assemble_scaffolded_window(
+        tools._get_full_sequence(), element, spec.minimal_promoter_seq,
+        spec.cargo_seq, tools.tss_offset, tools.window_size,
+    )
+
+
+def _sha(text: str) -> str:
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def check_gradient_construct(tools, spec: ScaffoldSpec, element: str) -> dict:
+    """Decode what ``_build_gradient_input`` builds and diff it against the scorer.
+
+    FastSeqProp's gradient is taken through this tensor; its hard evaluation is
+    taken through ``predict_activity``. Before the scaffold wiring the two were
+    129 bp apart on the real reporter, so the arm measured the offset rather than
+    the optimizer. This decodes the tensor back to DNA and compares bytes.
+    """
+    from grelu.sequence.format import strings_to_one_hot
+    from agenticcre.tools.zebrafish_decima_tools import scaffold_layout
+
+    onehot = strings_to_one_hot(element, add_batch_axis=False).float()
+    onehot = onehot.to(tools.device).unsqueeze(0)
+    grad_input = tools._build_gradient_input(onehot, spec.cargo_seq)
+    decoded = "".join(
+        "ACGT"[i] for i in grad_input[0, :4].argmax(dim=0).tolist()
+    )
+    mask_opt = grad_input[0, 4].detach().cpu().numpy()
+
+    scored, mask_scored = scored_construct(tools, spec, element)
+    element_start, _, _ = scaffold_layout(
+        len(element), spec.minimal_promoter_seq, spec.cargo_seq,
+        tools.tss_offset, tools.window_size,
+    )
+
+    identical = decoded == scored
+    first_diff = None
+    if not identical:
+        for i, (a, b) in enumerate(zip(decoded, scored)):
+            if a != b:
+                first_diff = {"index": i, "optimized": a, "scored": b}
+                break
+    return {
+        "path": "_build_gradient_input",
+        "element_start": int(element_start),
+        "optimized_construct_sha256": _sha(decoded),
+        "scored_construct_sha256": _sha(scored),
+        "constructs_identical": bool(identical),
+        "masks_identical": bool(np.array_equal(mask_opt, mask_scored)),
+        "first_difference": first_diff,
+        "n_differences": (
+            0 if identical else int(sum(a != b for a, b in zip(decoded, scored)))
+        ),
+    }
+
+
+def check_ledidi_construct(tools, spec: ScaffoldSpec, element: str,
+                           placement: dict | None) -> dict:
+    """Compare the construct ``ledidi_edit`` REPORTS building against ours.
+
+    ``ledidi_edit`` resolves its own tools instance, so this also cross-checks the
+    locus: the hash covers the whole window, and two loci give two windows.
+    """
+    scored, _ = scored_construct(tools, spec, element)
+    expected = _sha(scored)
+    if not placement:
+        return {"path": "ledidi_edit", "constructs_identical": False,
+                "error": "ledidi_edit returned no placement block"}
+    reported = placement.get("start_construct_sha256")
+    return {
+        "path": "ledidi_edit",
+        "element_start": placement.get("element_start"),
+        "optimized_construct_sha256": reported,
+        "scored_construct_sha256": expected,
+        "constructs_identical": bool(reported == expected),
+        "optimizer_locus": placement.get("locus"),
+        "scorer_locus": f"chr{tools.chrom}:{tools.tss_start}",
+        "loci_identical": bool(
+            placement.get("locus") == f"chr{tools.chrom}:{tools.tss_start}"
+        ),
+        "promoter_anchored": placement.get("promoter_anchored"),
+        "minimal_promoter_bp": placement.get("minimal_promoter_bp"),
     }
 
 
@@ -391,6 +516,10 @@ def main(argv=None) -> int:
     ap.add_argument("--entropy-weight", type=float, default=None, dest="entropy_weight")
     ap.add_argument("--max-iter", type=int, default=None, dest="max_iterations")
     ap.add_argument("--patience", type=int, default=None, dest="early_stopping_patience")
+    # Ledidi's own budget. Defaults reproduce the frozen run exactly; they exist
+    # so the dry-run gate can spend minutes instead of the full schedule.
+    ap.add_argument("--ledidi-max-iter", type=int, default=1000)
+    ap.add_argument("--ledidi-early-stop", type=int, default=300)
     ap.add_argument("--tag", type=str, default=None, help="free-text label recorded in summary.json")
     args = ap.parse_args(argv)
 
@@ -406,13 +535,6 @@ def main(argv=None) -> int:
     for k, v in spec.describe().items():
         print(f"  {k:24s} {v}")
     print("=" * 72)
-    if args.scaffold == "real" and args.method in SCAFFOLD_UNAWARE_METHODS:
-        print(
-            f"!! WARNING: '{args.method}' builds its own model input and does NOT "
-            "read tools.minimal_promoter_seq. It OPTIMIZES under legacy "
-            "element-at-TSS placement while this script SCORES under "
-            "promoter-anchored placement. The two differ."
-        )
 
     # --- 2. start sequence ---
     start_fasta = Path(args.start_fasta) if args.start_fasta else None
@@ -431,6 +553,25 @@ def main(argv=None) -> int:
     print(f"celltype panel at {TIMEPOINT}: {panel['n_celltypes']} heads "
           f"({len(target_idx)} target + {len(background_idx)} background) "
           f"of {panel['n_tasks_all_timepoints']} tasks total")
+
+    # The gradient paths build their own model input. Prove it is the SAME
+    # construct this script scores, before spending the budget. FastSeqProp can
+    # be checked up front; Ledidi reports its placement and is checked after.
+    construct_check = None
+    if args.method.startswith("fastseqprop"):
+        construct_check = check_gradient_construct(tools, spec, start)
+        print(f"construct identity [{construct_check['path']}]: "
+              f"element_start={construct_check['element_start']} "
+              f"identical={construct_check['constructs_identical']} "
+              f"masks_identical={construct_check['masks_identical']}")
+        print(f"  optimized sha256 {construct_check['optimized_construct_sha256']}")
+        print(f"  scored    sha256 {construct_check['scored_construct_sha256']}")
+        if not (construct_check["constructs_identical"]
+                and construct_check["masks_identical"]):
+            raise RuntimeError(
+                "the construct handed to the optimizer is not the construct this "
+                f"script scores: {construct_check}"
+            )
 
     fwd = ForwardPassCounter(tools.model)
     meter = OracleMeter(
@@ -461,8 +602,28 @@ def main(argv=None) -> int:
             }
             result = run_fastseqprop(tools, args.method, start, cargo, outdir, overrides)
         else:
-            result = run_ledidi(tools, spec, start, cargo, outdir)
+            result = run_ledidi(
+                tools, spec, start, cargo, outdir,
+                max_iter=args.ledidi_max_iter,
+                early_stopping_iter=args.ledidi_early_stop,
+            )
     elapsed = time.time() - t0
+
+    if args.method == "ledidi":
+        construct_check = check_ledidi_construct(
+            tools, spec, start, result.get("placement")
+        )
+        print(f"construct identity [{construct_check['path']}]: "
+              f"element_start={construct_check.get('element_start')} "
+              f"identical={construct_check['constructs_identical']} "
+              f"loci_identical={construct_check.get('loci_identical')}")
+        print(f"  optimized sha256 {construct_check.get('optimized_construct_sha256')}")
+        print(f"  scored    sha256 {construct_check.get('scored_construct_sha256')}")
+        if not construct_check["constructs_identical"]:
+            raise RuntimeError(
+                "ledidi optimized a different construct than this script scores: "
+                f"{construct_check}"
+            )
 
     # Snapshot the measured spend BEFORE the post-hoc scoring below, which would
     # otherwise inflate it.
@@ -532,6 +693,19 @@ def main(argv=None) -> int:
                 calls_meter - args.budget if args.method not in GRADIENT_METHODS else None
             ),
             "total_including_posthoc_scoring": int(tools.oracle_calls),
+            # What the counters observe, stated rather than implied.
+            #   discrete arms: every scored sequence goes through predict_activity,
+            #     so meter == counter == model.forward rows == the budget.
+            #   fastseqprop: only the periodic HARD evaluations go through
+            #     predict_activity. The gradient steps are extra model.forward
+            #     rows the meter never sees, which is why forward_rows > meter and
+            #     why this arm is off the iso-compute axis.
+            #   ledidi: none of its work goes through predict_activity at all, so
+            #     the meter reads 0 by construction. Its spend is recorded as
+            #     optimizer_forward_rows, measured on the instance it actually uses.
+            "meter_observes_optimizer": args.method not in GRADIENT_METHODS,
+            "optimizer_forward_rows": result.get("optimizer_forward_rows"),
+            "optimizer_forward_invocations": result.get("optimizer_forward_calls"),
         },
         "ladder_rungs_best_so_far": rungs,
         "n_steps": result["n_steps"],
@@ -542,11 +716,24 @@ def main(argv=None) -> int:
         "best": best_eval,
         "final": final_eval,
         "celltype_panel": panel,
-        "scaffold_aware_optimizer": args.method not in SCAFFOLD_UNAWARE_METHODS,
+        # Every path now resolves its placement through scaffold_layout /
+        # assemble_scaffolded_window. For the three that build their own model
+        # input, construct_identity is the byte-level proof rather than a claim.
+        "scaffold_aware_optimizer": True,
+        "builds_own_model_input": args.method in SELF_BUILT_INPUT_METHODS,
+        "construct_identity": construct_check,
         "elapsed_s": elapsed,
-        "wall_s_per_oracle_call": (elapsed / calls_meter) if calls_meter else None,
+        # Per-call wall time is only meaningful where the measured calls ARE the
+        # spend. A gradient arm's four hard evaluations are not its work, so
+        # dividing by them yields a per-call cost that describes nothing and an
+        # extrapolation to 60k that is pure fiction (104 h for a 25 s run).
+        "wall_s_per_oracle_call": (
+            (elapsed / calls_meter)
+            if calls_meter and args.method not in GRADIENT_METHODS else None
+        ),
         "extrapolated_s_at_60k": (
-            (elapsed / calls_meter) * MATCHED_BUDGET if calls_meter else None
+            (elapsed / calls_meter) * MATCHED_BUDGET
+            if calls_meter and args.method not in GRADIENT_METHODS else None
         ),
         "trajectory_csv": str(traj_path),
     }
@@ -562,15 +749,34 @@ def main(argv=None) -> int:
     print(f"[{args.method}/{args.scaffold}/start{args.start_index}] "
           f"log_gap={best_eval['log_gap']:.4f} "
           f"(T={best_eval['target_mean']:.4f} B={best_eval['background_mean']:.4f})")
-    print(f"measured oracle calls: meter={calls_meter} counter={calls_counter} "
-          f"forward_rows={fwd_rows_opt}  (requested {args.budget})")
+    if args.method in GRADIENT_METHODS:
+        why = (
+            "ledidi resolves its own tools instance, so the harness meters see "
+            "none of its work"
+            if args.method == "ledidi"
+            else "hard evaluations only -- gradient steps do not go through "
+                 "predict_activity"
+        )
+        print(f"measured oracle calls: meter={calls_meter} counter={calls_counter} "
+              f"({why})")
+        print(f"model.forward rows: harness-instrumented={fwd_rows_opt} "
+              f"optimizer-instrumented={result.get('optimizer_forward_rows')}")
+        print("this arm is OFF the iso-compute axis: a gradient step is not a "
+              "forward-pass equivalent, so --budget does not apply and no "
+              "60k extrapolation is reported")
+    else:
+        print(f"measured oracle calls: meter={calls_meter} counter={calls_counter} "
+              f"forward_rows={fwd_rows_opt}  (requested {args.budget})")
     print(f"celltype vector: {panel['n_celltypes']} entries")
     rung_txt = "  ".join(
         f"{k}={'--' if v is None else format(v, '.4f')}" for k, v in rungs.items()
     )
     print(f"ladder rungs (best-so-far): {rung_txt}")
-    print(f"elapsed {elapsed:.0f}s -> {60_000 / max(calls_meter, 1) * elapsed / 3600:.2f} h "
-          f"extrapolated at 60k")
+    if summary["extrapolated_s_at_60k"] is not None:
+        print(f"elapsed {elapsed:.0f}s -> "
+              f"{summary['extrapolated_s_at_60k'] / 3600:.2f} h extrapolated at 60k")
+    else:
+        print(f"elapsed {elapsed:.0f}s")
     print(f"wrote {outdir / 'summary.json'}")
     print("=" * 72 + "\n")
     return 0

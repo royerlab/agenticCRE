@@ -1054,13 +1054,14 @@ def test_gradient_input_matches_the_discrete_prediction_path_without_scaffold():
     assert torch.equal(grad_input, disc)
 
 
-def test_gradient_path_ignores_the_minimal_promoter_scaffold():
-    """With a scaffold set, the gradient path and the scoring path disagree.
+def test_gradient_path_uses_the_minimal_promoter_scaffold():
+    """With a scaffold set, the gradient path builds the construct the scorer scores.
 
-    ``assemble_scaffolded_window`` ends element+minP at ``tss_offset``.
-    ``_build_gradient_input`` starts the element AT ``tss_offset`` and drops
-    the promoter entirely. FastSeqProp therefore optimises a different
-    construct than the one its own hard evaluation scores.
+    Inverts the test that used to document the defect. ``_build_gradient_input``
+    started the element AT ``tss_offset`` and dropped the promoter, while
+    ``assemble_scaffolded_window`` ends element+minP AT ``tss_offset``. On the
+    real reporter that is a 129 bp offset the optimizer never saw: FastSeqProp
+    optimised one construct and its own hard evaluation scored another.
     """
     tools, _ = make_tools()
     from grelu.sequence.format import strings_to_one_hot
@@ -1068,22 +1069,148 @@ def test_gradient_path_ignores_the_minimal_promoter_scaffold():
     rng = np.random.RandomState(17)
     seq = _rand_seq(rng, ELEMENT_LEN)
     minp = _rand_seq(rng, 32)
+    cargo = _rand_seq(rng, 64)
+    tools.minimal_promoter_seq = minp
+
+    oh = strings_to_one_hot(seq, add_batch_axis=False).float().unsqueeze(0)
+    grad_input = tools._build_gradient_input(oh, cargo)
+
+    inserted, mask = assemble_scaffolded_window(
+        tools._get_full_sequence(), seq, minp, cargo, TSS_OFFSET, WINDOW)
+    disc = torch.cat(
+        (strings_to_one_hot(inserted, add_batch_axis=False).float(),
+         torch.tensor(mask.reshape(1, -1)).float()), dim=0).unsqueeze(0)
+
+    assert torch.equal(grad_input, disc), (
+        "the gradient path no longer builds the construct the scoring path scores"
+    )
+
+
+def test_gradient_path_anchors_the_element_upstream_of_the_promoter():
+    """Pin WHERE the element lands, so a silent revert to legacy placement is red.
+
+    The previous test compares against ``assemble_scaffolded_window``. If both
+    paths regressed together that comparison would still pass, so the offset is
+    asserted here as a number: element+minP ends at the +1.
+    """
+    tools, _ = make_tools()
+    from grelu.sequence.format import strings_to_one_hot
+    rng = np.random.RandomState(18)
+    seq = _rand_seq(rng, ELEMENT_LEN)
+    minp = _rand_seq(rng, 32)
     tools.minimal_promoter_seq = minp
 
     oh = strings_to_one_hot(seq, add_batch_axis=False).float().unsqueeze(0)
     grad_input = tools._build_gradient_input(oh, "")
 
-    inserted, mask = assemble_scaffolded_window(
-        tools._get_full_sequence(), seq, minp, "", TSS_OFFSET, WINDOW)
-    disc = torch.cat(
-        (strings_to_one_hot(inserted, add_batch_axis=False).float(),
-         torch.tensor(mask.reshape(1, -1)).float()), dim=0).unsqueeze(0)
+    expected_start = TSS_OFFSET - ELEMENT_LEN - len(minp)
+    placed = grad_input[0, :4, expected_start:expected_start + ELEMENT_LEN]
+    assert torch.equal(placed, oh[0]), "element is not at tss_offset - len(element+minP)"
 
-    assert not torch.equal(grad_input, disc), (
-        "expected the scaffold-unaware gradient path to disagree with "
-        "assemble_scaffolded_window"
+    # and it is NOT at the legacy offset
+    legacy = grad_input[0, :4, TSS_OFFSET:TSS_OFFSET + ELEMENT_LEN]
+    assert not torch.equal(legacy, oh[0]), "element still sits at the legacy +1 offset"
+
+    # the mask covers element+minP and stops at the +1 (no cargo here)
+    assert float(grad_input[0, 4, expected_start]) == 1.0
+    assert float(grad_input[0, 4, expected_start - 1]) == 0.0
+    assert float(grad_input[0, 4, TSS_OFFSET - 1]) == 1.0
+    assert float(grad_input[0, 4, TSS_OFFSET]) == 0.0
+
+
+def test_optimized_construct_is_byte_identical_to_the_scored_construct(monkeypatch):
+    """The bytes the optimizer sees == the bytes ``predict_activity`` scores.
+
+    Decodes the gradient tensor back to DNA and compares it against the string
+    the REAL scoring call assembles, captured from ``predict_activity`` rather
+    than rebuilt by the test. This is the property the SI-3 replication needs:
+    FastSeqProp's gradient and its hard evaluation must describe one construct.
+    """
+    import agenticcre.tools.zebrafish_decima_tools as z
+    from grelu.sequence.format import strings_to_one_hot
+
+    tools, _ = make_tools()
+    rng = np.random.RandomState(19)
+    seq = _rand_seq(rng, ELEMENT_LEN)
+    minp = _rand_seq(rng, 32)
+    cargo = _rand_seq(rng, 64)
+    tools.minimal_promoter_seq = minp
+
+    oh = strings_to_one_hot(seq, add_batch_axis=False).float().unsqueeze(0)
+    grad_input = tools._build_gradient_input(oh, cargo)
+
+    # Capture what the scoring path actually assembles.
+    captured = {}
+    real = z.assemble_scaffolded_window
+
+    def spy(full, elem, mp, cargo_seq, off, w):
+        inserted, mask = real(full, elem, mp, cargo_seq, off, w)
+        captured["inserted"], captured["mask"] = inserted, mask
+        return inserted, mask
+
+    monkeypatch.setattr(z, "assemble_scaffolded_window", spy)
+    tools.predict_activity(seq, cargo)
+    assert captured, "predict_activity did not go through assemble_scaffolded_window"
+
+    decoded = "".join(
+        "ACGT"[i] for i in grad_input[0, :4].argmax(dim=0).tolist()
     )
-    # the element itself lands at a different offset in the two paths
-    grad_elem = grad_input[0, :4, TSS_OFFSET:TSS_OFFSET + ELEMENT_LEN]
-    disc_elem = disc[0, :4, TSS_OFFSET:TSS_OFFSET + ELEMENT_LEN]
-    assert not torch.equal(grad_elem, disc_elem)
+    assert decoded == captured["inserted"], (
+        "the optimized construct and the scored construct are different bytes"
+    )
+    assert np.array_equal(
+        grad_input[0, 4].numpy(), captured["mask"].astype(np.float32)
+    ), "the optimized mask and the scored mask differ"
+
+
+def test_legacy_gradient_input_is_unchanged_by_the_scaffold_wiring():
+    """An empty minimal promoter must reproduce element-at-TSS exactly.
+
+    ``--scaffold legacy`` reruns must stay comparable to the published numbers,
+    so the new promoter-aware branch may not perturb the empty-promoter case.
+    """
+    tools, _ = make_tools()
+    from grelu.sequence.format import strings_to_one_hot
+    rng = np.random.RandomState(20)
+    seq = _rand_seq(rng, ELEMENT_LEN)
+    cargo = _rand_seq(rng, 64)
+    tools.minimal_promoter_seq = ""
+
+    oh = strings_to_one_hot(seq, add_batch_axis=False).float().unsqueeze(0)
+    grad_input = tools._build_gradient_input(oh, cargo)
+
+    # element at the +1, cargo immediately after, mask over both
+    assert torch.equal(grad_input[0, :4, TSS_OFFSET:TSS_OFFSET + ELEMENT_LEN], oh[0])
+    cargo_oh = strings_to_one_hot(cargo, add_batch_axis=False).float()
+    assert torch.equal(
+        grad_input[0, :4, TSS_OFFSET + ELEMENT_LEN:TSS_OFFSET + ELEMENT_LEN + len(cargo)],
+        cargo_oh,
+    )
+    assert float(grad_input[0, 4, TSS_OFFSET - 1]) == 0.0
+    assert float(grad_input[0, 4, TSS_OFFSET]) == 1.0
+    assert float(grad_input[0, 4].sum()) == float(ELEMENT_LEN + len(cargo))
+    assert grad_input.shape == (1, 5, WINDOW)
+
+
+def test_scaffold_layout_is_read_out_of_assemble_scaffolded_window(monkeypatch):
+    """``scaffold_layout`` must DERIVE the placement, not restate it.
+
+    A second copy of the arithmetic is how the two paths drifted apart. If
+    ``scaffold_layout`` stops calling ``assemble_scaffolded_window`` this goes red.
+    """
+    import agenticcre.tools.zebrafish_decima_tools as z
+
+    calls = []
+    real = z.assemble_scaffolded_window
+
+    def spy(*a, **kw):
+        calls.append(a)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(z, "assemble_scaffolded_window", spy)
+    start, tail, mask = z.scaffold_layout(48, "C" * 32, "G" * 64, TSS_OFFSET, WINDOW)
+
+    assert calls, "scaffold_layout did not call assemble_scaffolded_window"
+    assert start == TSS_OFFSET - 48 - 32
+    assert tail == "C" * 32 + "G" * 64
+    assert float(mask.sum()) == float(48 + 32 + 64)

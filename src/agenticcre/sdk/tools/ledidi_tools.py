@@ -204,23 +204,35 @@ def _build_model_mask(
     tss_offset: int,
     element_length: int,
     cargo_length: int = 0,
+    minimal_promoter_length: int = 0,
 ) -> "torch.Tensor":
-    """Mask channel marking the whole element+cargo insert.
+    """Mask channel marking the whole insert, at the scaffold's own placement.
 
-    Must agree with ``assemble_scaffolded_window``, which the scoring path uses.
-    Marking only the element left 717 positions of the EBFP cargo unmasked
-    during optimization while scoring masked them, so the oracle saw a different
-    input in the two passes.
+    READ OUT of ``assemble_scaffolded_window`` (via ``scaffold_layout``), which
+    is what the scoring path uses, rather than recomputed here. Two earlier
+    versions of this arithmetic disagreed with the scorer in turn: marking only
+    the element left 717 positions of the EBFP cargo unmasked, and marking from
+    ``tss_offset`` put the whole insert 129 bp downstream of where a
+    promoter-anchored scaffold places it.
+
+    Only lengths matter for a mask, so the promoter and cargo are supplied as
+    lengths and stood in for by placeholder bases.
 
     Returns:
         (1, window_size) float tensor, 1.0 across the insert and 0.0 elsewhere.
     """
     import torch
 
-    mask = torch.zeros(1, window_size)
-    total_insert = element_length + cargo_length
-    mask[0, tss_offset:tss_offset + total_insert] = 1.0
-    return mask
+    from agenticcre.tools.zebrafish_decima_tools import scaffold_layout
+
+    _, _, mask = scaffold_layout(
+        element_length,
+        "C" * minimal_promoter_length,
+        "G" * cargo_length,
+        tss_offset,
+        window_size,
+    )
+    return torch.as_tensor(mask, dtype=torch.float32).reshape(1, window_size)
 
 
 def _build_position_lock(
@@ -312,6 +324,7 @@ def ledidi_edit(
     ratio_epsilon: float = 0.1,  # epsilon used by the log_gap objective
     cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
     insertion_site: Optional[str] = None,  # registry site name; None = registry default
+    minimal_promoter_seq: Optional[str] = None,  # None = whatever the instance carries
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -340,6 +353,12 @@ def ledidi_edit(
             base flipping easier by reducing the initial logit bias.
         batch_size: Number of sequences to sample per iteration (default: 16)
         early_stopping_iter: Stop if no improvement for this many iterations (default: 100)
+        minimal_promoter_seq: Minimal promoter placed between the element and the
+            +1. Non-empty selects promoter-anchored placement, matching
+            ``assemble_scaffolded_window``; '' selects the legacy element-at-TSS
+            layout. ``None`` keeps whatever the resolved tools instance carries.
+            Set on the instance, so the start and final scores below are taken in
+            the same construct the optimization ran in.
         verbose: Print progress during optimization
         output_csv: Optional path to save optimization history
 
@@ -388,6 +407,26 @@ def ledidi_edit(
     from agenticcre.sdk.tools import decima_tools as _decima_tools
     tools = _decima_tools.get_tools_instance(insertion_site=insertion_site)
     tools._load_model()
+
+    # Resolve the scaffold, then SET IT ON THE INSTANCE. get_tools_instance()
+    # resets minimal_promoter_seq to '' on entry so state cannot leak between
+    # tools, which means a caller running on the real reporter has to pass it in.
+    # Setting it here makes the two predict_activity calls below score the same
+    # construct the optimization edits.
+    if minimal_promoter_seq is not None:
+        tools.minimal_promoter_seq = minimal_promoter_seq
+    mp_seq = tools.minimal_promoter_seq or ""
+
+    # Where the element sits in the window. Promoter-anchored when mp_seq is
+    # non-empty, element-at-TSS when it is empty -- read out of
+    # assemble_scaffolded_window, the function the scoring path uses.
+    from agenticcre.tools.zebrafish_decima_tools import (
+        assemble_scaffolded_window,
+        scaffold_layout,
+    )
+    element_start, _frozen_tail, _layout_mask = scaffold_layout(
+        len(sequence), mp_seq, cargo_seq, tools.tss_offset, tools.window_size,
+    )
 
     # Filter tasks for target and background
     target_tasks, background_tasks = tools.filter_celltypes(
@@ -441,7 +480,8 @@ def ledidi_edit(
         Ledidi's internal input_loss counts ALL positions.
         """
         def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot, edit_lambda,
-                     objective_mode="simple", ratio_epsilon=0.1, cargo_length=0):
+                     objective_mode="simple", ratio_epsilon=0.1, cargo_length=0,
+                     minimal_promoter_length=0, element_start=None):
             super().__init__()
             self.objective_mode = objective_mode
             self.ratio_epsilon = ratio_epsilon
@@ -450,13 +490,23 @@ def ledidi_edit(
             self.window_size = tools_instance.window_size
             self.element_length = original_element_onehot.shape[-1]
             self.cargo_length = cargo_length
+            self.minimal_promoter_length = minimal_promoter_length
+            # Where the element begins. NOT tss_offset in general: a
+            # promoter-anchored scaffold puts it at
+            # tss_offset - len(element + minP). The edit penalty below reads this
+            # span, so a stale tss_offset would penalise genomic background
+            # instead of the element.
+            self.element_start = (
+                self.tss_offset if element_start is None else int(element_start)
+            )
             self.edit_lambda = edit_lambda
 
-            # Mask the whole element+cargo insert, matching the span
-            # assemble_scaffolded_window marks on the scoring path.
+            # Mask the whole insert, matching the span assemble_scaffolded_window
+            # marks on the scoring path.
             self.register_buffer('model_mask', _build_model_mask(
                 self.window_size, self.tss_offset,
                 self.element_length, self.cargo_length,
+                self.minimal_promoter_length,
             ))
 
             self.register_buffer('target_idx', torch.tensor(target_idx, dtype=torch.long))
@@ -501,7 +551,9 @@ def ledidi_edit(
 
             # Compute element-region-only edit penalty
             # Extract element region from current sequence
-            element_region = x[:, :, self.tss_offset:self.tss_offset + self.element_length]
+            element_region = x[
+                :, :, self.element_start:self.element_start + self.element_length
+            ]
 
             # Edit penalty: sum of position-wise differences in element region only
             # Using soft edit count: sum(1 - cosine_similarity) or sum(|x - original|)
@@ -527,20 +579,21 @@ def ledidi_edit(
         objective_mode=objective_mode,
         ratio_epsilon=ratio_epsilon,
         cargo_length=len(cargo_seq),
+        minimal_promoter_length=len(mp_seq),
+        element_start=element_start,
     ).to(device)
 
     # Prepare full-length input sequence (element embedded in genomic context).
-    # Insert element + cargo, matching how ISM and FastSeqProp build the
-    # construct, so the oracle scores the element in the same context. Edits stay
-    # element-only: everything outside the element window is pinned by
-    # initial_weights below.
+    # Built by assemble_scaffolded_window itself, so the starting construct is
+    # byte-identical to the one predict_activity scores. Hand-splicing the insert
+    # at tss_offset is what put the Ledidi arm 129 bp downstream of its own
+    # scoring on the real reporter. Edits stay element-only: everything outside
+    # the element window is pinned by initial_weights below.
     from grelu.sequence.format import strings_to_one_hot
-    full_seq = tools._get_full_sequence()
-    full_seq_list = list(full_seq)
-    insert = sequence + cargo_seq
-    for i, base in enumerate(insert):
-        full_seq_list[tools.tss_offset + i] = base
-    full_seq_with_element = ''.join(full_seq_list)
+    full_seq_with_element, _ = assemble_scaffolded_window(
+        tools._get_full_sequence(), sequence, mp_seq, cargo_seq,
+        tools.tss_offset, tools.window_size,
+    )
     X_full = strings_to_one_hot(full_seq_with_element, add_batch_axis=True).float().to(device)
 
     # Pin every position outside the element window to its original base.
@@ -549,7 +602,7 @@ def ledidi_edit(
     # 524 kb window editable. _build_position_lock penalizes only the bases a
     # position does not currently hold. -1000 rather than -inf avoids NaN in
     # backprop.
-    element_window = (tools.tss_offset, tools.tss_offset + len(sequence))
+    element_window = (element_start, element_start + len(sequence))
     initial_weights = _build_position_lock(
         X_full, lock_value=-1000.0, editable=element_window,
     ).to(device)
@@ -557,6 +610,8 @@ def ledidi_edit(
     if verbose:
         print(f"[DEBUG] Full sequence input shape: {X_full.shape}")
         print(f"[DEBUG] Editable region: {element_window[0]} to {element_window[1]}")
+        print(f"[DEBUG] Minimal promoter: {len(mp_seq)} bp "
+              f"({'promoter-anchored' if mp_seq else 'legacy element-at-TSS'} placement)")
         print(f"[DEBUG] Element length: {len(sequence)} bp (edit penalty computed only here)")
         print(f"[DEBUG] Cargo length: {len(cargo_seq)} bp (inserted, masked, locked)")
         print(f"[DEBUG] Edit lambda: {l} (applied to element region only, not full {tools.window_size} bp)")
@@ -579,7 +634,7 @@ def ledidi_edit(
             test_loss = (test_out - y_bar).pow(2).mean()
             test_loss.backward()
             if test_x.grad is not None:
-                grad_in_region = test_x.grad[:, :, tools.tss_offset:tools.tss_offset + len(sequence)]
+                grad_in_region = test_x.grad[:, :, element_start:element_start + len(sequence)]
                 print(f"[DEBUG] Gradient test PASSED - element region grad norm: {grad_in_region.norm().item():.6f}")
             else:
                 print("[DEBUG] Gradient test FAILED - no gradient computed")
@@ -629,8 +684,9 @@ def ledidi_edit(
     if len(X_edited_np.shape) == 3:
         X_edited_np = X_edited_np[0]  # Take first from batch
 
-    # Extract only the element region (not the full 524kb sequence)
-    element_onehot = X_edited_np[:, tools.tss_offset:tools.tss_offset + len(sequence)]
+    # Extract only the element region (not the full 524kb sequence). Read at
+    # element_start, the same offset the element was written to.
+    element_onehot = X_edited_np[:, element_start:element_start + len(sequence)]
     edited_sequence = _onehot_to_sequence(element_onehot)
 
     # Count and identify edits
@@ -685,11 +741,30 @@ def ledidi_edit(
         if verbose:
             print(f"Saved optimization history to: {output_csv}")
 
+    # Report the construct that was actually optimized, so a caller can check it
+    # against the construct IT scores instead of taking the placement on trust.
+    # The hash covers the whole window, so a locus mismatch shows up here too.
+    import hashlib
+    placement = {
+        "element_start": int(element_start),
+        "element_bp": len(sequence),
+        "minimal_promoter_bp": len(mp_seq),
+        "cargo_bp": len(cargo_seq),
+        "tss_offset": int(tools.tss_offset),
+        "window_size": int(tools.window_size),
+        "locus": f"chr{tools.chrom}:{tools.tss_start}",
+        "promoter_anchored": bool(mp_seq),
+        "start_construct_sha256": hashlib.sha256(
+            full_seq_with_element.encode()
+        ).hexdigest(),
+    }
+
     return {
         "edited_sequence": edited_sequence,
         "original_sequence": sequence,
         "num_edits": num_edits,
         "edit_positions": edit_positions,
+        "placement": placement,
         "start_score": start_score,
         "final_score": final_score,
         "improvement": final_score - start_score,

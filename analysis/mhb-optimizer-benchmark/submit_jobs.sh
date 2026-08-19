@@ -9,6 +9,8 @@
 #   ./submit_jobs.sh --submit --method ism --start 0    # queue one cell
 #   ./submit_jobs.sh --submit --budget 1800 --method ism --start 0 \
 #        --time 00:30:00 --tag dryrun     # the section-6 dry-run gate
+#   ./submit_jobs.sh --submit --method ledidi --start 0 --time 00:30:00 \
+#        --tag dryrun --extra "--ledidi-max-iter 30 --ledidi-early-stop 100"
 set -euo pipefail
 
 # Repo-relative. Previously this hardcoded the agenticCRE-mhb-optimizer-benchmark
@@ -25,6 +27,7 @@ ONLY_METHOD=""
 ONLY_START=""
 TAG=""
 TIME_OVERRIDE=""
+EXTRA=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -35,6 +38,9 @@ while [[ $# -gt 0 ]]; do
     --start)    ONLY_START="$2"; shift 2 ;;
     --tag)      TAG="$2"; shift 2 ;;
     --time)     TIME_OVERRIDE="$2"; shift 2 ;;
+    # Passed straight to run_optimizer.py. Used by the dry-run gate to shorten a
+    # gradient arm (--max-iter / --ledidi-max-iter); the 25-run matrix never sets it.
+    --extra)    EXTRA="$2"; shift 2 ;;
     *) echo "unknown flag: $1" >&2; exit 2 ;;
   esac
 done
@@ -77,7 +83,7 @@ mkdir -p \"\$XDG_CACHE_HOME\" && \
 cd $WT && source scripts/activate_grelu.sh && \
 export AGENTICCRE_EXECUTION_MODE=direct && \
 python $BENCH/run_optimizer.py --method $m --scaffold $SCAFFOLD \
---start-fasta $STARTS --start-index $i --budget $BUDGET --outdir $out${TAG:+ --tag $TAG}"
+--start-fasta $STARTS --start-index $i --budget $BUDGET --outdir $out${TAG:+ --tag $TAG}${EXTRA:+ $EXTRA}"
 
     # gpu-i-1 is a pro6000 / Blackwell sm_120 card. gReLu's torch cu124 has no
     # kernel for it and dies with "no kernel image is available".
