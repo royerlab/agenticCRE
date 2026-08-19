@@ -384,6 +384,11 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _decode_column(col) -> str:
+    """One one-hot column back to a base. An all-zero column is N, not A."""
+    return "N" if float(col.sum()) == 0.0 else "ACGT"[int(col.argmax())]
+
+
 def check_gradient_construct(tools, spec: ScaffoldSpec, element: str) -> dict:
     """Decode what ``_build_gradient_input`` builds and diff it against the scorer.
 
@@ -392,15 +397,14 @@ def check_gradient_construct(tools, spec: ScaffoldSpec, element: str) -> dict:
     129 bp apart on the real reporter, so the arm measured the offset rather than
     the optimizer. This decodes the tensor back to DNA and compares bytes.
     """
+    import torch
     from grelu.sequence.format import strings_to_one_hot
     from agenticcre.tools.zebrafish_decima_tools import scaffold_layout
 
     onehot = strings_to_one_hot(element, add_batch_axis=False).float()
     onehot = onehot.to(tools.device).unsqueeze(0)
     grad_input = tools._build_gradient_input(onehot, spec.cargo_seq)
-    decoded = "".join(
-        "ACGT"[i] for i in grad_input[0, :4].argmax(dim=0).tolist()
-    )
+    opt_onehot = grad_input[0, :4].detach().cpu()
     mask_opt = grad_input[0, 4].detach().cpu().numpy()
 
     scored, mask_scored = scored_construct(tools, spec, element)
@@ -409,23 +413,35 @@ def check_gradient_construct(tools, spec: ScaffoldSpec, element: str) -> dict:
         tools.tss_offset, tools.window_size,
     )
 
-    identical = decoded == scored
+    # Compare the ENCODED forms. Decoding first would be lossy: gReLU encodes N
+    # as an all-zero column, so argmax returns 'A' and every genomic N in the
+    # window reads as a false mismatch. chr4 (legacy) carries 200 of them.
+    scored_onehot = strings_to_one_hot(scored, add_batch_axis=False).float().cpu()
+    identical = bool(torch.equal(opt_onehot, scored_onehot))
     first_diff = None
     if not identical:
-        for i, (a, b) in enumerate(zip(decoded, scored)):
-            if a != b:
-                first_diff = {"index": i, "optimized": a, "scored": b}
-                break
+        diff_idx = (opt_onehot != scored_onehot).any(dim=0).nonzero().flatten()
+        if len(diff_idx):
+            i = int(diff_idx[0])
+            first_diff = {
+                "index": i,
+                "optimized": _decode_column(opt_onehot[:, i]),
+                "scored": _decode_column(scored_onehot[:, i]),
+            }
     return {
         "path": "_build_gradient_input",
         "element_start": int(element_start),
-        "optimized_construct_sha256": _sha(decoded),
+        "start_construct_sha256": _sha(
+            "".join(_decode_column(opt_onehot[:, i])
+                    for i in range(opt_onehot.shape[1]))
+        ),
         "scored_construct_sha256": _sha(scored),
         "constructs_identical": bool(identical),
         "masks_identical": bool(np.array_equal(mask_opt, mask_scored)),
         "first_difference": first_diff,
         "n_differences": (
-            0 if identical else int(sum(a != b for a, b in zip(decoded, scored)))
+            0 if identical
+            else int((opt_onehot != scored_onehot).any(dim=0).sum())
         ),
     }
 
@@ -437,18 +453,29 @@ def check_ledidi_construct(tools, spec: ScaffoldSpec, element: str,
     ``ledidi_edit`` resolves its own tools instance, so this also cross-checks the
     locus: the hash covers the whole window, and two loci give two windows.
     """
+    from agenticcre.tools.zebrafish_decima_tools import scaffold_layout
+
     scored, _ = scored_construct(tools, spec, element)
     expected = _sha(scored)
     if not placement:
         return {"path": "ledidi_edit", "constructs_identical": False,
                 "error": "ledidi_edit returned no placement block"}
     reported = placement.get("start_construct_sha256")
+    expected_start, _, _ = scaffold_layout(
+        len(element), spec.minimal_promoter_seq, spec.cargo_seq,
+        tools.tss_offset, tools.window_size,
+    )
+    reported_start = placement.get("element_start")
     return {
         "path": "ledidi_edit",
-        "element_start": placement.get("element_start"),
-        "optimized_construct_sha256": reported,
+        "element_start": reported_start,
+        "expected_element_start": int(expected_start),
+        "element_start_identical": bool(reported_start == expected_start),
+        "start_construct_sha256": reported,
         "scored_construct_sha256": expected,
-        "constructs_identical": bool(reported == expected),
+        "constructs_identical": bool(
+            reported == expected and reported_start == expected_start
+        ),
         "optimizer_locus": placement.get("locus"),
         "scorer_locus": f"chr{tools.chrom}:{tools.tss_start}",
         "loci_identical": bool(
@@ -505,7 +532,7 @@ def main(argv=None) -> int:
                     help="Target MEASURED oracle calls (discrete methods only).")
     ap.add_argument("--seed", type=int, default=None,
                     help="Optimizer RNG seed. Default: the start index.")
-    ap.add_argument("--sa-proposals", type=int, default=8,
+    ap.add_argument("--sa-proposals", type=int, default=1,
                     help="SA proposals per step (8 keeps SA on the 600-call ladder).")
     ap.add_argument("--adalead-population", type=int, default=8)
     # Optional FastSeqProp hparam overrides. Default None => omit from the
@@ -564,7 +591,7 @@ def main(argv=None) -> int:
               f"element_start={construct_check['element_start']} "
               f"identical={construct_check['constructs_identical']} "
               f"masks_identical={construct_check['masks_identical']}")
-        print(f"  optimized sha256 {construct_check['optimized_construct_sha256']}")
+        print(f"  start sha256     {construct_check['start_construct_sha256']}")
         print(f"  scored    sha256 {construct_check['scored_construct_sha256']}")
         if not (construct_check["constructs_identical"]
                 and construct_check["masks_identical"]):
@@ -617,7 +644,7 @@ def main(argv=None) -> int:
               f"element_start={construct_check.get('element_start')} "
               f"identical={construct_check['constructs_identical']} "
               f"loci_identical={construct_check.get('loci_identical')}")
-        print(f"  optimized sha256 {construct_check.get('optimized_construct_sha256')}")
+        print(f"  start sha256     {construct_check.get('start_construct_sha256')}")
         print(f"  scored    sha256 {construct_check.get('scored_construct_sha256')}")
         if not construct_check["constructs_identical"]:
             raise RuntimeError(
@@ -682,10 +709,19 @@ def main(argv=None) -> int:
         "oracle_calls": {
             "measured_meter": calls_meter,
             "measured_counter": calls_counter,
-            "counters_agree": bool(calls_meter == calls_counter),
+            # 0 == 0 is not agreement. ledidi_edit resolves its own tools
+            # instance, so neither counter here observes it and both read 0;
+            # reporting `true` would launder two empty sets as a passing check.
+            "counters_agree": (
+                None if calls_meter == 0 and calls_counter == 0
+                else bool(calls_meter == calls_counter)
+            ),
             "model_forward_rows": fwd_rows_opt,
             "model_forward_invocations": fwd_calls_opt,
-            "forward_rows_match_oracle_calls": bool(fwd_rows_opt == calls_meter),
+            "forward_rows_match_oracle_calls": (
+                None if fwd_rows_opt == 0 and calls_meter == 0
+                else bool(fwd_rows_opt == calls_meter)
+            ),
             "analytic_reference": (
                 args.budget if args.method not in GRADIENT_METHODS else None
             ),

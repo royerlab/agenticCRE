@@ -481,7 +481,10 @@ def verify_ledidi_construct(rev: str, tmp: Path) -> bool:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--rev", default="HEAD", help="git revision to compare against")
+    # NOT "HEAD": once the fix is committed, HEAD IS the fix and the harness
+    # compares each file with itself, passing while proving nothing.
+    ap.add_argument("--rev", default="a70f13b",
+                    help="git revision to compare against (pre-scaffold-fix)")
     args = ap.parse_args(argv)
 
     tmp = Path(tempfile.mkdtemp(prefix="si3_legacy_"))
