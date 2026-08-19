@@ -195,6 +195,15 @@ No construct identifier appears anywhere in the imaging metadata: `comments.txt`
 empty in both folders and the Summary carries only `Prefix`, `UserName` and
 `ComputerName`.
 
+**What the panels still support.** The confound is not symmetric in what it costs.
+The assay-validity conclusion survives intact and needs no architecture match: GFP in
+notochord at all proves the rig, the reporter and the injection worked. So these panels
+are publishable as *the pipeline's design drives notochord fluorescence, shown alongside
+a working positive control*. What dies is every cross-arm magnitude. That is a narrower
+retraction than dropping the panels, and the distinction is worth holding onto — a
+caption that states the supportable claim is better than one that only lists what cannot
+be said.
+
 **What this changes.** Earlier text here said the visible difference between the arms
 "is in the data rather than the rendering". That is true of the rendering and is not
 enough: the difference is in the data, and the data confounds enhancer with promoter.
