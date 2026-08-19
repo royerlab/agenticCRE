@@ -29,8 +29,8 @@ pipeline's design. There is **no negative control in this batch**.
 | `figures/v1_randomseed_fp.png` | Same field, mNeonGreen, on the tbxta display range |
 | `figures/v1_randomseed_composite.png` | Greyscale brightfield with green fluorescence added |
 
-The four single-channel figures are downsampled to 1600 px on the long edge and
-the two overview sheets are capped at 1800 px. All six are then palette-quantised
+The ten panel figures are downsampled to 1600 px on the long edge and the two
+overview sheets are capped at 1800 px. All twelve are then palette-quantised
 for the repository. Full-resolution panels stay on scratch (see below).
 
 **How the stitch was built.** `Pos0` and `Pos1` are two stage positions on **one
@@ -169,6 +169,61 @@ needs a person. `orientation.json` on scratch carries `human_confirmed: false`.
 gate on two of the three fields — it does not contain the GFP it claims to
 localise — so specificity ratios are withheld rather than reported. Hand-drawn
 masks are needed. See `quant/README.md` on scratch.
+
+## Correction: the two V1 arms are not architecture-matched
+
+The two arms differ in **promoter architecture as well as enhancer**, so a brightness
+or specificity difference between them confounds the two variables. Established
+2026-08-19 by reading the GenScript plasmid maps (order `U1351696G0`, on Drive,
+copied to `agenticCRE-validation/constructs/`).
+
+| arm | insert |
+|---|---|
+| `randomseed` | 200 bp design + 129 bp mouse beta-globin minimal promoter |
+| `tbxta` (embryo3) | tbxta fragment running straight into the ATG, **no minimal promoter** |
+
+The design's 200 bp matches `analysis/scaffold-campaigns/sequences/notochord_final_sequences.fasta`
+exactly, and the 129 bp flank is byte-identical to `data/minimal_promoters.fa:beta_globin_min`.
+
+**Which tbxta construct embryo3 received is an inference, not a record.** Two tbxta
+constructs were injected on 2026-08-10: `1_55_attB_1tbxta` (no minimal promoter) and
+`3_56_attB_Hs_T3_tbxta` (409 bp element plus the same minimal promoter, and therefore
+architecture-matched to the design). The folder is named `tbxta`, `curation.csv` maps
+that slug to `1_55_attB_1tbxta`, and the Leica file from the same session names its
+`3_56` series `HS_T3` — so the convention discriminates the two and this one is `1_55`.
+No construct identifier appears anywhere in the imaging metadata: `comments.txt` is
+empty in both folders and the Summary carries only `Prefix`, `UserName` and
+`ComputerName`.
+
+**What this changes.** Earlier text here said the visible difference between the arms
+"is in the data rather than the rendering". That is true of the rendering and is not
+enough: the difference is in the data, and the data confounds enhancer with promoter.
+The tbxta arm remains a valid **assay-validity gate** — notochord fluorescence appears,
+so the rig and the reporter work — and it is **not a yardstick the design can be scaled
+against**. Do not report a tbxta-to-randomseed ratio as an enhancer comparison. The
+within-embryo specificity ratio of 1.1294 recorded for tbxta is not evidence about the
+tbxta enhancer's strength for the same reason.
+
+**The architecture-matched control exists and was imaged**, as three Leica series
+(`HS_T3` at 3.34x, `HS_T3_mounted-6.3x-001` and `-002` at 6.514x). Two caveats before
+using it: those are Leica while the design arm here is Micro-Manager, so that pairing is
+a cross-rig comparison with 1.98x more fluorescence exposure on the Leica side; and the
+tracker scores `HS_T3` at one GFP-positive embryo. Putting both arms on one rig in one
+session is what would fix this.
+
+## Acquisition date: the folder names are the collection date, not the imaging date
+
+Every folder and file in this batch is prefixed `20260810`. The Micro-Manager
+`Summary.StartTime` says the images were taken on **2026-08-12**, at 14:59:17 -0700
+(tbxta, both positions) and 15:09:06 -0700 (randomseed). The Leica `.lif` in the same
+2026-08-10 folder was written 2026-08-12 14:35. The prefix is the egg-collection and
+injection date; imaging happened two days later.
+
+Injection is at the 1-cell stage, so the embryos were **about 48 to 53 hpf** at
+acquisition, the range reflecting an injection hour that is not recorded anywhere.
+Earlier text in this project described them as "2-3 dpf"; that was inferred from
+morphology, not read from a record, and this timestamp-based figure supersedes it.
+`manifest.csv` still has no staged-age column.
 
 ## Pipeline
 
