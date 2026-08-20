@@ -1189,12 +1189,90 @@ def parse_tracker(path: str | Path) -> dict[str, Any]:
 _MATCH_TIERS: tuple[str, ...] = ("exact_slug", "alias", "substring")
 
 
+MHB_INSERT_MD5: dict[str, str] = {
+    "bf37a3530ffe1b212bd9e93ae3406cea": "ISM-random_seed42",
+    "ba892b87ef57ded9e01aedbd740b0350": "ISMps-simple-seed_888",
+    "cc996309319459df250a439f47bc1257": "AD-exploit-her5_c1_C",
+    "25cb5fbb633c222a5b9b4d2ea7114ae8": "MHB_rank1_joint_48-58",
+    "80a8a151c5d457b14dafeef86419fc4b": "MHB_rank10_celltype_48-58",
+    "bb1568d3156e90fe09669f45c0646a62": "peak1_MHB_5prime_chr13 (501 bp, inclusive)",
+    "b29826bcf3bc6b8d585e2e60c166d064": "peak1_MHB_5prime_chr13 (500 bp, half-open)",
+    "61c3721674ea40e17a3c614775401f00": "pax2a_promoter_chr13 (501 bp, inclusive)",
+    "f457e705cd7243df7a121df5263a5e0d": "pax2a_promoter_chr13 (500 bp, half-open)",
+}
+
+
+def insert_md5(sequence: str) -> str:
+    """The identity of a construct is its insert, not its nickname.
+
+    Convention agreed with the design side: md5 of the insert, uppercased,
+    whitespace stripped, no trailing newline.
+    """
+    import hashlib
+
+    folded = "".join(sequence.split()).upper()
+    if not folded:
+        raise ValueError("insert_md5 got an empty sequence")
+    return hashlib.md5(folded.encode()).hexdigest()
+
+
+def lookup_by_md5(parsed: dict[str, Any], digest: str) -> dict[str, Any]:
+    """Resolve a construct by its insert md5, which cannot collide.
+
+    Nine distinct 200 bp molecules answer to "seed42" across the committed MHB
+    pools, six to "seed888" and four to "her5_c1_C", and every md5 differs. The
+    tracker also holds two names truncated mid-string at an open parenthesis, and
+    for `her5_c1_C` the missing tail is what separates four molecules. A spoken
+    name is therefore not an identifier here and this function exists so a
+    manifest never has to treat one as though it were.
+
+    Returns `digest`, `reference_name` (from the design-side list, or None),
+    `resolved` (a tracker construct record, or None), `slug` and `warnings`.
+    Reports a reference hit whose tracker row is absent rather than inventing one.
+    """
+    result: dict[str, Any] = {
+        "digest": (digest or "").strip().lower(),
+        "reference_name": None,
+        "resolved": None,
+        "slug": None,
+        "warnings": [],
+    }
+    if len(result["digest"]) != 32:
+        result["warnings"].append(
+            f"{digest!r} is not a 32-character md5; not attempting a match"
+        )
+        return result
+
+    name = MHB_INSERT_MD5.get(result["digest"])
+    if name is None:
+        result["warnings"].append(
+            f"md5 {result['digest']} is in no known insert list. It is not any "
+            f"construct this repo can name; ask the design side before labelling it."
+        )
+        return result
+    result["reference_name"] = name
+
+    needle = normalise_token(name.split(" (")[0])
+    for entry in parsed.get("constructs", []):
+        if normalise_token(entry["construct_name"]) == needle or entry["construct_slug"] == needle:
+            result["resolved"] = entry
+            result["slug"] = entry["construct_slug"]
+            return result
+    result["warnings"].append(
+        f"md5 {result['digest']} is {name!r} in the design-side list, and no "
+        f"tracker row carries that name. The molecule is identified; its bench "
+        f"record is not."
+    )
+    return result
+
+
 def lookup_alias(
     parsed: dict[str, Any],
     hint: str,
     *,
     block_id: str | None = None,
     date: str | None = None,
+    strict: bool = False,
 ) -> dict[str, Any]:
     """Resolve a Leica series-name hint to a construct.
 
@@ -1205,6 +1283,16 @@ def lookup_alias(
     `block_id` or `date` narrows the search to the constructs recorded in that
     block, which is how a hint ambiguous across the whole workbook resolves: the
     two experiments in this file reuse the token `random`.
+
+    `strict` refuses a hint that resolved on a strong tier while ALSO appearing in
+    a weaker one. Without it, `tbxta` resolves to `1_55_attB_1tbxta` on an exact
+    slug match and only warns that the string also sits inside
+    `3_56_attB_Hs_T3_tbxta`. That is the right default for the notochord round,
+    where the operator used `HS_T3` when they meant the other construct, so the
+    exact match carries real intent. It is the wrong default for a round where one
+    spoken shorthand covers many molecules: nine distinct 200 bp sequences answer
+    to "seed42" across the committed MHB pools. Pass `strict=True` there, and key
+    the manifest on `lookup_by_md5` instead of on a name.
 
     Returns `hint`, `resolved` (a construct record or None), `slug`, `tier`,
     `ambiguous`, `matches`, `weaker_matches` and `warnings`.
@@ -1268,11 +1356,22 @@ def lookup_alias(
             result["slug"] = hits[0]["construct_slug"]
             if result["weaker_matches"]:
                 also = ", ".join(item["construct_name"] for item in result["weaker_matches"])
-                result["warnings"].append(
-                    f"hint {hint!r} resolves to {result['slug']!r} on an "
-                    f"{tier} match, but it also appears in: {also}. Confirm "
-                    f"before labelling anything with it."
-                )
+                if strict:
+                    result["resolved"] = None
+                    result["slug"] = None
+                    result["ambiguous"] = True
+                    result["warnings"].append(
+                        f"strict: hint {hint!r} resolves to "
+                        f"{hits[0]['construct_slug']!r} on an {tier} match, but it "
+                        f"also appears in: {also}. Refusing rather than picking. "
+                        f"Identify the construct by insert md5 with lookup_by_md5."
+                    )
+                else:
+                    result["warnings"].append(
+                        f"hint {hint!r} resolves to {result['slug']!r} on an "
+                        f"{tier} match, but it also appears in: {also}. Confirm "
+                        f"before labelling anything with it."
+                    )
         else:
             result["ambiguous"] = True
             names = ", ".join(entry["construct_name"] for entry in hits)
