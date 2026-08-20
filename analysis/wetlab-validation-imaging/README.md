@@ -12,6 +12,28 @@ processed images and the pipeline that made them.
 Both target **notochord**. `randomseed` is not a negative control; it is the
 pipeline's design. There is **no negative control in this batch**.
 
+## What Tol2 lets these images test
+
+**Read this before quoting any brightness from this theme.** Every embryo here is a Tol2
+F0 transgenic. Tol2 integrates at a random site, so each construct sits in a different
+chromatin context. Copy number varies per embryo, and an F0 animal is mosaic, so copy
+number also varies from cell to cell inside one embryo.
+
+**Absolute fluorescence therefore measures four things at once**: the construct, its
+integration site, its copy number and the cell it is read in. The construct's contribution
+cannot be separated from the other three. No absolute brightness in this theme carries
+construct-level meaning, within an arm or across arms.
+
+**A within-embryo ratio of target tissue to off-target tissue does.** Integration site and
+copy number multiply numerator and denominator by the same factor in the same cells, so
+they cancel. Exposure, camera gain and illumination cancel for the same reason, which is
+what makes the ratio the one quantity that could survive a cross-rig comparison.
+
+The prediction that matches that observable is **log_gap**, target against off-target.
+Predicted **T**, target activity alone, has no counterpart in a Tol2 F0 image. A join of
+predicted T to observed brightness or to a GFP-positive-embryo count tests nothing. One
+such join was published in `c03-negative-result.md` and is retracted there.
+
 ## Figures
 
 | File | Contents |
@@ -81,9 +103,11 @@ GFP figures is a difference in the data rather than in the rendering.
 deviates from it.
 
 **What the design arm shows.** GFP is **axially localized** along the dorsal
-trunk, a punctate line running from behind the head towards the tail. It is
-dimmer than the positive control, which reaches p99.9 of **12392** against
-`randomseed`'s **9713**. The brightfield panel carries the morphology the GFP
+trunk, a punctate line running from behind the head towards the tail. The p99.9
+values, **12392** for the positive control against **9713** for `randomseed`, describe
+the rendering and the acquisition. They are **not** an enhancer comparison: under Tol2
+they carry the two embryos' integration sites and copy numbers, and the two arms also
+differ in promoter architecture (see the correction below). The brightfield panel carries the morphology the GFP
 panel is read against: head to the left, yolk mid-frame, somite striation along
 the trunk.
 
@@ -135,8 +159,10 @@ analysis:
    a depth difference — they cover different z ranges.
 2. **No negative control**, so there is no measured GFP floor. Background is
    camera offset plus stray light, not a biological baseline.
-3. **Mosaic expression.** Injected embryos vary in copy number cell to cell, so
-   absolute GFP tracks injection efficiency as much as enhancer strength.
+3. **Tol2 random integration and mosaic copy number.** Integration site is random and
+   copy number varies per embryo and per cell, so absolute GFP is not a property of the
+   construct at all. See "What Tol2 lets these images test" above. Only a within-embryo
+   target-to-off-target ratio divides these factors out.
 4. **Stage may not be matched.** The `randomseed` embryo looks more developed than
    the `tbxta` pair. That is an observation, not a measurement.
 5. **The two `tbxta` fields clip the embryo; the `randomseed` field does not.** At
@@ -165,10 +191,33 @@ reading somite striation and eye position off the images. The stitched view puts
 the eyes clearly at the left, which corroborates the anterior call; dorsal still
 needs a person. `orientation.json` on scratch carries `human_confirmed: false`.
 
-**Quantification is blocked.** The automatic notochord region fails a validity
-gate on two of the three fields — it does not contain the GFP it claims to
-localise — so specificity ratios are withheld rather than reported. Hand-drawn
-masks are needed. See `quant/README.md` on scratch.
+**Quantification is blocked, and the specificity metric now says so by measurement.**
+`scripts/wetlab_validation/08_specificity.py` computes the within-embryo log ratio
+`L = ln[(target - background) / (off_target - background)]` behind sixteen validity
+gates. It ran on all 23 imaged series across both rigs and **returned no value**: every
+row of `specificity/specificity.csv` on scratch carries `value_status=REFUSED` and an
+empty `L`. That refusal is the intended behaviour of the gates.
+
+Three blockers are fixable at the bench and in the masks. No hand-drawn target mask
+exists, so `mask_provenance` and `two_drawers` fail on 23 of 23 series. The region
+definition also moves the answer more than the enhancer does: `region_stability` exceeds
+its 0.166 log tolerance on 18 of 23 series, and on 12 of 23 after dropping the
+`downsample_step` sweep settings that the module's own `specimen_mask` gate rejects.
+Shading correction was off on all 20 Leica series, so this assay requires flat-fielding
+first.
+
+Two blockers are structural and no acquisition fixes them. Only three designs were
+imaged, and two of those three are predicted tied at 0.009 log units apart, a 0.9% ratio
+difference that no imaging assay resolves. Across the six notochord designs, Spearman rho
+between T and log_gap is 0.928, so this panel cannot separate the two hypotheses even in
+principle. Details and the full gate accounting are in `c03-negative-result.md`.
+
+An earlier version of this paragraph said the automatic region "does not contain the GFP
+it claims to localise". Withdraw that phrasing. The enrichment figures behind it counted
+bright pixels over the whole specimen including the yolk, while the region partitions the
+axial trunk only. Renormalised over the axial trunk the region reads enriched, at 1.275x
+and 1.590x on the two series that phrase came from. The region stays retired on
+`region_stability` and `band_area_share`, which do not depend on that denominator.
 
 ## Correction: the two V1 arms are not architecture-matched
 
@@ -210,8 +259,9 @@ enough: the difference is in the data, and the data confounds enhancer with prom
 The tbxta arm remains a valid **assay-validity gate** — notochord fluorescence appears,
 so the rig and the reporter work — and it is **not a yardstick the design can be scaled
 against**. Do not report a tbxta-to-randomseed ratio as an enhancer comparison. The
-within-embryo specificity ratio of 1.1294 recorded for tbxta is not evidence about the
-tbxta enhancer's strength for the same reason.
+within-embryo specificity ratio of 1.1294 once recorded for tbxta is **withdrawn** on a
+second ground: it came from the automatic geometric region that `08_specificity.py` has
+since retired, and that module now refuses to emit a value for this series.
 
 **The architecture-matched control exists and was imaged**, as three Leica series
 (`HS_T3` at 3.34x, `HS_T3_mounted-6.3x-001` and `-002` at 6.514x). Two caveats before
@@ -247,6 +297,8 @@ morphology, not read from a record, and this timestamp-based figure supersedes i
 | `04_orient.py` | orientation transform, recorded not baked into pixels |
 | `05_qc_render.py` | contact sheets and per-panel exports |
 | `06_quantify.py` | region measurement and the mask-validity gate |
+| `07_render_lif.py` | Leica `.lif` panels, acquisition classes and gates |
+| `08_specificity.py` | within-embryo log ratio `L`, sixteen validity gates, refuses by default |
 
 Environment: `module load anaconda; conda activate viscy`.
 
@@ -260,6 +312,7 @@ Heavy and regenerable data stays on scratch, gitignored:
 ├── zarr/     OME-Zarr stores
 ├── qc/       contact sheets, orientation proposals, panels/ (48 full-resolution)
 ├── quant/    masks to correct, measurements, proposal overlays
+├── specificity/  within-embryo log ratio, gate verdicts, region sweep
 └── manifest.csv, orientation.json
 ```
 
@@ -270,6 +323,7 @@ python scripts/wetlab_validation/02_to_zarr.py    --manifest $BASE/manifest.csv
 python scripts/wetlab_validation/04_orient.py     --base $BASE
 python scripts/wetlab_validation/05_qc_render.py  --base $BASE
 python scripts/wetlab_validation/06_quantify.py   --base $BASE
+python scripts/wetlab_validation/08_specificity.py --base $BASE
 ```
 
 Re-fetching the source needs a live Google Drive token
