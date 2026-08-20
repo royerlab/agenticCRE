@@ -96,15 +96,55 @@ def test_registry_default_is_a_different_locus():
             != get_insertion_site("MHB_default").tss_location)
 
 
-def test_benchmark_harness_pins_ledidi_to_the_matched_locus():
-    """The rerun must not reintroduce the mismatch."""
+@pytest.mark.parametrize("scaffold", ["legacy", "real"])
+def test_benchmark_harness_pins_ledidi_to_the_matched_locus(scaffold, tmp_path):
+    """The rerun must not reintroduce the mismatch.
+
+    Behavioural, not textual. This used to assert the literal string
+    ``insertion_site="MHB_default"`` in run_optimizer.py; that went red when the
+    locus became registry-driven (``spec.insertion_site_name``) even though the
+    property it existed to protect still held. A test on a token pins the token.
+
+    What it protects: ``ledidi_edit`` must be handed the SAME locus the harness
+    then scores the edited sequence at. Checked for both scaffolds, since the
+    real scaffold moves the locus to chr14.
+    """
+    import importlib.util
+    import sys
     from pathlib import Path
 
-    harness = Path(lt.__file__).parents[4] / (
-        "analysis/mhb-optimizer-benchmark/run_optimizer.py")
-    source = harness.read_text()
-    pinned = ('insertion_site="MHB_default"' in source
-              or "insertion_site='MHB_default'" in source)
-    assert pinned, (
-        "run_optimizer.py must pin ledidi_edit to the same locus it scores at"
+    bench = Path(lt.__file__).parents[4] / "analysis/mhb-optimizer-benchmark"
+    sys.path.insert(0, str(bench))
+    spec_v = importlib.util.spec_from_file_location(
+        "si3_verify_legacy", bench / "verify_legacy_equivalence.py")
+    ver = importlib.util.module_from_spec(spec_v)
+    sys.modules["si3_verify_legacy"] = ver
+    spec_v.loader.exec_module(ver)
+    restore = ver._install_stubs()
+    try:
+        spec_r = importlib.util.spec_from_file_location(
+            "si3_run_optimizer_probe", bench / "run_optimizer.py")
+        run_opt = importlib.util.module_from_spec(spec_r)
+        sys.modules["si3_run_optimizer_probe"] = run_opt
+        spec_r.loader.exec_module(run_opt)
+
+        ver.RecordingTools.log = {}
+        run_opt.main(["--method", "ledidi", "--scaffold", scaffold,
+                      "--outdir", str(tmp_path)])
+        log = ver.RecordingTools.log
+    finally:
+        # Module-level rebindings; leaving them installed poisons every later
+        # import in this interpreter.
+        restore()
+        sys.modules.pop("si3_run_optimizer_probe", None)
+        sys.modules.pop("si3_verify_legacy", None)
+        if str(bench) in sys.path:
+            sys.path.remove(str(bench))
+
+    site_name = log["optimizer"]["insertion_site"]
+    scorer_locus = tuple(log["init"]["tss_location"])
+    optimiser_locus = get_insertion_site(site_name).tss_location
+    assert optimiser_locus == scorer_locus, (
+        f"{scaffold}: ledidi_edit optimises at {optimiser_locus} but the harness "
+        f"scores at {scorer_locus}"
     )
