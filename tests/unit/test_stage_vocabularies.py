@@ -137,11 +137,14 @@ def test_atac_stages_are_somites_and_gate_on_the_real_vocabulary():
 
     The old literal ["16hpf", "24hpf", "48hpf"] admitted three strings that
     appear nowhere in the data and rejected all six that do.
+
+    These are assertions on the constant, so they run everywhere. The round trip
+    through atac_check_availability needs configured data paths and lives in the
+    test below; keeping the two apart is what lets this guard stay live in CI.
     """
     from agenticcre.sdk.tools.atac_tools import (
         ZEBRAHUB_ATAC_DEFAULT_STAGE,
         ZEBRAHUB_ATAC_STAGES,
-        atac_check_availability,
     )
 
     assert len(ZEBRAHUB_ATAC_STAGES) == 6
@@ -152,6 +155,31 @@ def test_atac_stages_are_somites_and_gate_on_the_real_vocabulary():
 
     # The default must survive its own gate — it previously could not.
     assert ZEBRAHUB_ATAC_DEFAULT_STAGE in ZEBRAHUB_ATAC_STAGES
+
+
+def test_atac_gate_refuses_an_hpf_string_and_names_the_real_vocabulary():
+    """The gate's behaviour, which only exists once ATAC paths resolve.
+
+    atac_check_availability returns early with a "not configured" payload when no
+    ATAC path is set, and that payload carries neither available_timepoints nor
+    note. configs/paths.yaml is untracked by design (PR #200), so CI always takes
+    that early return and this round trip cannot run there. Skip on the function's
+    own condition rather than asserting a shape the environment cannot produce.
+    """
+    from agenticcre.sdk.tools.atac_tools import (
+        DEFAULT_ATAC_PATHS,
+        ZEBRAHUB_ATAC_DEFAULT_STAGE,
+        ZEBRAHUB_ATAC_STAGES,
+        atac_check_availability,
+    )
+
+    if not any(DEFAULT_ATAC_PATHS["zebrahub"].values()):
+        pytest.skip(
+            "no ATAC path configured (AGENTICCRE_ATAC_* / configs/paths.yaml); "
+            "atac_check_availability returns its not-configured payload"
+        )
+
+    # The default must survive its own gate — it previously could not.
     assert atac_check_availability("zebrahub", ZEBRAHUB_ATAC_DEFAULT_STAGE).get(
         "note"
     ) != f"ATAC data not available for timepoint '{ZEBRAHUB_ATAC_DEFAULT_STAGE}'"

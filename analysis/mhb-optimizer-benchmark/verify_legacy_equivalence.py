@@ -202,13 +202,23 @@ def _install_stubs():
     """
     import agenticcre.tools.zebrafish_decima_tools as z
     import agenticcre.sdk.tools.ledidi_tools as led
-    original = (z.ZebrafishDecimaTools, led.ledidi_edit)
+    import agenticcre.sdk.tools.decima_tools as dt
+    original = (z.ZebrafishDecimaTools, led.ledidi_edit, dt.get_tools_instance)
     RecordingTools.real_cls = z.ZebrafishDecimaTools
     z.ZebrafishDecimaTools = RecordingTools
     led.ledidi_edit = _fake_ledidi_edit
 
+    # run_ledidi pre-resolves the instance ledidi_edit will use, so the oracle-call
+    # counter meters the same object. The real get_tools_instance calls paths.require()
+    # for the Decima checkpoint and RAISES where none is configured, which is every CI
+    # runner -- so without this stub the Ledidi arm cannot be exercised there at all.
+    # Stubbing it is safe for what this test protects: the returned instance is only
+    # metered, the driver's own construction already owns log["init"] via setdefault,
+    # and the locus handed to ledidi_edit is recorded separately in log["optimizer"].
+    dt.get_tools_instance = lambda *_a, **kw: RecordingTools(**kw)
+
     def restore():
-        z.ZebrafishDecimaTools, led.ledidi_edit = original
+        z.ZebrafishDecimaTools, led.ledidi_edit, dt.get_tools_instance = original
 
     return restore
 

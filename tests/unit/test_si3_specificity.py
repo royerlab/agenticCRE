@@ -242,6 +242,10 @@ def test_panel_a_draws_points_not_bars():
 
 def test_figure_renders_and_saves_both_formats(tmp_path):
     module = _load_panel_module()
+    if not module.HAVE_FIGURE_HELPERS:
+        # Only this test draws. The caption and constant probes above stay live without
+        # the plugin, which is the point of the deferred import in the generator.
+        pytest.skip("figure-style plugin (figure_helpers) not installed; rendering needs it")
     if not _DERIVED.exists():
         pytest.skip("derived CSV not generated")
     import sys
