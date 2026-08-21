@@ -347,3 +347,6 @@ analysis/eval-plan-quality/figures/si7-plan-quality/*.svg
 # these. Excluded by EXTENSION, not by directory -- git cannot re-include a file whose
 # parent directory is excluded, and the README beside them must stay tracked.
 analysis/manuscript-history-bundles/*.bundle
+
+# CI-only checkout of the figure-style plugin (see .github/workflows/CI.yaml)
+.ci-plugins/
