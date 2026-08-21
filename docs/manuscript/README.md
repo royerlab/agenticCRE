@@ -24,8 +24,12 @@ LaTeX lives in the separate `agenticCRE-manuscript` repo (which is git-synced to
 
 ## What lives here
 
-- `paper-plan.md` — single source of truth for target journal, figure list, section ↔
-  source mapping, and status tracker. Open this first when resuming work.
+- `v1-plan-2026-08-03.md` — **open this first.** Locked V1 decisions, the defect ledger, the
+  quotable-evidence table, MUST-DO and NOT-TO-DO-NOW. Supersedes `paper-plan.md`.
+- `v1-triage-2026-08-19.md` — the 16-day delta on top of that plan: the five open PI decisions,
+  the must-not-print register, and the 12-day schedule to the 2026-08-31 draft.
+- `paper-plan.md` — **superseded** (2026-05-03; still names CODA and calls Methods an "empty
+  stub"). Kept for history; read the V1 plan instead.
 - `figure-provenance.md` — for each manuscript figure, the source script, dataset, key
   parameters, and producing commit. Updated whenever a figure is regenerated.
 - `sections/*.md` — section-by-section markdown drafts and outlines. Polished prose is
