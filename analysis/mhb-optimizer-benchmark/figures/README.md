@@ -136,6 +136,14 @@ agenticCRE-ledidi-fix/analysis/mhb-optimizer-benchmark/outputs    Ledidi post-en
 `--check-committed` asserts that PR #244's committed JSON copies under `../sequences/` still match
 the raw runs. They did at 2026-08-12, byte for byte.
 
+> **SUPERSEDED FOR RANKING (2026-08-20).** Everything in this section describes the n=1
+> legacy-scaffold figure. `si3_replication.{png,pdf}` now measures the same five methods from
+> five shared starts on the real reporter scaffold, n=5 per arm: AdaLead 1.131, ISM 1.118,
+> SA-1prop 1.075, FSP-STE 1.015, Ledidi 0.993. The resolution argument below was CORRECT --
+> the leading pair are still unseparated, now by replicates (difference 0.013, SE 0.012) rather
+> than by one arm's start spread. But the ORDERING below does not transfer: SA-1prop drops from
+> first to third and ISM rises from third to second. Cite the replication, not this.
+
 **ISM ranks third, not fourth.** Two arms sit above it (SA-1prop 1.232, AdaLead 1.193). PR #244's
 body and the handoff brief both said "fourth"; the ordering in `si3_rederived.csv` says third, and
 `tests/unit/test_si3_specificity.py::test_ism_ranks_third_at_the_matched_start` pins it.

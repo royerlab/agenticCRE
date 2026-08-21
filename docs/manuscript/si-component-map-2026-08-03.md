@@ -16,7 +16,7 @@ The proposed tiering said "6 of 9 are assembly-only." **Verified: 2 of 9 figures
 |---|---|---|---|
 | SI-1 | Tier 1 assembly | **needs_new_experiment** | Zero panels ever rendered; **all source data permanently gone**; 5 generators all broken |
 | SI-2 | Tier 1 assembly | **replot_from_data** | Panels exist but are from a *different experiment*; the punchline has no data |
-| SI-3 | Tier 1 assembly | **rendered** ✓ | 4-panel figure (revised 2026-08-11). Re-renders from committed CSVs; 18 tests |
+| SI-3 | Tier 1 assembly | **rendered + REPLICATED** ✓ | Two figures. `si3_replication` (2026-08-20, PR #271) is the one to cite: 5 optimizers x 5 starts, n=5, real reporter scaffold. `si3_specificity` (2026-08-11) is the n=1 legacy-scaffold audit record |
 | SI-4 | Tier 1 assembly | **rerender_needed** | 16 of 32 panels PNG-only; **generator absent from main** |
 | SI-5 | Tier 1 assembly | **needs_rederivation** | Fig 1b's caption numbers **are not in the data** |
 | SI-Table-1 | Tier 1 | **assembly_only** ✓ | Confirmed. 60 tools verified two independent ways |
@@ -136,10 +136,31 @@ Claim: aggregate metrics mislead; mandatory per-celltype reporting
 
 ---
 
-### SI-3 — Why greedy ISM is the default optimizer · `rendered` ✓
+### SI-3 — Why greedy ISM is the default optimizer · `rendered + REPLICATED` ✓
 Claim: greedy ISM as default — justified on **three legs** (iso-compute quality, tuning-free
 robustness, oracle portability), **not** on "ISM dominates". At ≤8k oracle calls ISM is the *worst*
 of the three discrete methods; the figure says so.
+
+**REPLICATION, 2026-08-20 (PR #271).** `figures/si3_replication.{png,pdf}` runs five optimizers
+from each of five shared random starts on the REAL reporter scaffold, n=5 per arm, 25 runs,
+71.9 GPU-hours. Means: AdaLead 1.1310, ISM 1.1177, SA-1prop 1.0748, FSP-STE 1.0145,
+Ledidi 0.9928.
+
+This **supports** the "not ISM dominates" framing and **strengthens** the iso-compute leg, but it
+changes what can be said:
+- **ISM is second, not first, and is not separated from AdaLead** (difference 0.0133,
+  SE 0.0124, t = 1.07). The three-legged defence of ISM-as-default must not rest on final score.
+- **The resolvable finding is the family split**: discrete beats gradient, 0.104, SE 0.011,
+  t = 9.8.
+- **The gradient arms are two orders of magnitude cheaper** — 551 and ~1,000 forward passes
+  against 60,000 — reaching within 90% of the top score. If "oracle portability" and cost are
+  the argument for a default, that argument now cuts toward the gradient methods, not ISM.
+- **Wall-clock is excluded with evidence.** Five GPU models were assigned by availability;
+  identical work runs 326 min on an A6000 and 130 min on an H100.
+- The legacy single-start ordering did **not** transfer: SA-1prop led there and is third here.
+
+Source data `sequences/si3_replication_results.csv` (25 rows, with the GPU model and GPU memory
+each run received). Caption `figures/si3_replication_caption.txt`.
 
 **Rendered figure (2026-08-10) — supersedes the two-panel assembly below:**
 ```

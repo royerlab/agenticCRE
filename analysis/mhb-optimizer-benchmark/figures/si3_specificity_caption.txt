@@ -12,6 +12,19 @@ the matched start: SA-1prop 1.232 > AdaLead 1.193 > ISM 0.989 > Ledidi 0.981 > F
 SA-batched 0.377 > Gumbel 0.064. ISM ranks THIRD there -- two arms sit above it, both iso-budget or
 better against it -- but see the resolution paragraph below before reading that as a ranking.
 
+REPLICATED 2026-08-20, AND THE ORDERING DID NOT TRANSFER. Every arm below is n=1 on the LEGACY
+scaffold. A separate experiment repeated the comparison properly: si3_replication.png, 25 runs, five
+optimizers each run from the same five random start sequences, on the REAL reporter scaffold, n=5 per
+arm. Its means are AdaLead 1.131, ISM 1.118, SA at one proposal 1.075, FastSeqProp-STE 1.015, Ledidi
+0.993. Two consequences for this figure. First, its resolution argument was CORRECT and is now backed
+by replicates rather than by one arm's start spread: the leading pair differ by 0.013 against a
+standard error of 0.012 on that difference, so the top two are still unseparated. Second, the ORDERING
+here does not survive. SA at one proposal led this figure at 1.232 and places third under replication;
+ISM moves from third to second. Carry no ordering forward from this figure. What replicates is the
+family split -- the three discrete methods beat the two gradient methods, with a difference of 0.104
+against a standard error of 0.011. Read this figure as the audit record it is, not as a result. The two
+figures sit on different scaffolds and their absolute T and B must never appear side by side.
+
 SIX ARMS ARE n=1: one seed, one target, one scaffold, no replicate. So SA at one proposal "beats ISM on
 this single seed", never "beats ISM". Panel (a) draws points rather than bars for that reason -- a bar
 implies a summary over a distribution that was never measured.
