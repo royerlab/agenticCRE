@@ -1189,7 +1189,27 @@ def parse_tracker(path: str | Path) -> dict[str, Any]:
 _MATCH_TIERS: tuple[str, ...] = ("exact_slug", "alias", "substring")
 
 
-MHB_INSERT_MD5: dict[str, str] = {
+# The length of the beta-globin minimal promoter that GenScript appends to a
+# design element to make the plasmid insert. Measured on the committed GenBank
+# files: the "Insert Sequence" feature spans 329 bp, of which the leading 200 bp
+# is the design element.
+MINP_BETA_GLOBIN_LEN = 129
+DESIGN_ELEMENT_LEN = 200
+
+
+# Keyed on the md5 of the 200 bp DESIGN ELEMENT, uppercased -- not on the 329 bp
+# plasmid insert. Verified against the committed GenBank files: for
+# 11_6_MHB_rank1_mNeongreen_tol2.gb the leading 200 bp folds to
+# 25cb5fbb633c222a5b9b4d2ea7114ae8, which is the key below, while the full 329 bp
+# insert folds to 99377df96092c57a656290ff9c1efa3f, which is in no key here.
+#
+# The consequence is load-bearing and is why the name says DESIGN, not INSERT: a
+# construct built WITH the minimal promoter and one built WITHOUT it share their
+# design element, so they collide on this digest. That is the exact difference
+# that confounded the V1 arms, where embryo3 received U1351696G0-1 with no minP.
+# A digest from this table identifies a design element; it does not identify a
+# plasmid. To tell two plasmids apart, hash the insert and compare that.
+MHB_DESIGN_MD5: dict[str, str] = {
     "bf37a3530ffe1b212bd9e93ae3406cea": "ISM-random_seed42",
     "ba892b87ef57ded9e01aedbd740b0350": "ISMps-simple-seed_888",
     "cc996309319459df250a439f47bc1257": "AD-exploit-her5_c1_C",
@@ -1202,22 +1222,34 @@ MHB_INSERT_MD5: dict[str, str] = {
 }
 
 
-def insert_md5(sequence: str) -> str:
-    """The identity of a construct is its insert, not its nickname.
+def design_md5(sequence: str) -> str:
+    """The identity of a construct is its sequence, not its nickname.
 
-    Convention agreed with the design side: md5 of the insert, uppercased,
-    whitespace stripped, no trailing newline.
+    md5 of the sequence, uppercased, whitespace stripped, no trailing newline.
+    Hashes exactly what it is given and folds case, so the same molecule written
+    in lower case and in upper case yields one digest.
+
+    Case folding is not cosmetic here. The same 200 bp design element hashes to
+    85c88ae60aa1ece866904eb9ba1d1e2a folded and 80ff3255c46e5d0e5142d90e9591f040
+    unfolded, and both values have been written down in this project as though
+    each were "the" md5 of that sequence. Two digests for one molecule reads as
+    two molecules, which is the failure this helper exists to prevent. The folded
+    value is the convention; MHB_DESIGN_MD5 is keyed that way.
+
+    To match MHB_DESIGN_MD5, pass the 200 bp design element. Passing a 329 bp
+    plasmid insert returns a digest that is in no key there -- correctly, because
+    it is a different molecule. See the note above that table.
     """
     import hashlib
 
     folded = "".join(sequence.split()).upper()
     if not folded:
-        raise ValueError("insert_md5 got an empty sequence")
+        raise ValueError("design_md5 got an empty sequence")
     return hashlib.md5(folded.encode()).hexdigest()
 
 
 def lookup_by_md5(parsed: dict[str, Any], digest: str) -> dict[str, Any]:
-    """Resolve a construct by its insert md5, which cannot collide.
+    """Resolve a construct by its design-element md5, which cannot collide.
 
     Nine distinct 200 bp molecules answer to "seed42" across the committed MHB
     pools, six to "seed888" and four to "her5_c1_C", and every md5 differs. The
@@ -1243,11 +1275,19 @@ def lookup_by_md5(parsed: dict[str, Any], digest: str) -> dict[str, Any]:
         )
         return result
 
-    name = MHB_INSERT_MD5.get(result["digest"])
+    name = MHB_DESIGN_MD5.get(result["digest"])
     if name is None:
         result["warnings"].append(
-            f"md5 {result['digest']} is in no known insert list. It is not any "
+            f"md5 {result['digest']} is in no known design list. It is not any "
             f"construct this repo can name; ask the design side before labelling it."
+        )
+        result["warnings"].append(
+            f"MHB_DESIGN_MD5 is keyed on the {DESIGN_ELEMENT_LEN} bp design "
+            f"element, uppercased. If this digest came from a plasmid insert, it "
+            f"will always miss: an insert carries a further "
+            f"{MINP_BETA_GLOBIN_LEN} bp of beta-globin minimal promoter. Hash the "
+            f"leading {DESIGN_ELEMENT_LEN} bp instead. If it came from an "
+            f"unfolded sequence, fold the case -- design_md5 does both."
         )
         return result
     result["reference_name"] = name
@@ -1364,7 +1404,7 @@ def lookup_alias(
                         f"strict: hint {hint!r} resolves to "
                         f"{hits[0]['construct_slug']!r} on an {tier} match, but it "
                         f"also appears in: {also}. Refusing rather than picking. "
-                        f"Identify the construct by insert md5 with lookup_by_md5."
+                        f"Identify the construct by design-element md5 with lookup_by_md5."
                     )
                 else:
                     result["warnings"].append(

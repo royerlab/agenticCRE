@@ -1815,6 +1815,76 @@ def test_render_invocations() -> list[str]:
     return out
 
 
+def test_design_md5_convention_is_pinned() -> list[str]:
+    """The digest table is keyed on the 200 bp design element, folded to upper case.
+
+    Two ways to get this wrong have both already happened in this project, so both
+    are pinned here rather than described in a comment.
+
+    Case: the same 200 bp folds to 85c88ae6... and, unfolded, to 80ff3255... . Both
+    values were written down as "the" md5 of that sequence. Two digests for one
+    molecule reads as two molecules.
+
+    Length: MHB_rank1's design element folds to the key asserted below; its full
+    329 bp plasmid insert folds to something in no key at all. Both digests are
+    measured from 11_6_MHB_rank1_mNeongreen_tol2.gb. They are hardcoded because the
+    GenBank files live on gitignored scratch, so this test must not need them.
+
+    If the table is ever re-keyed on inserts, the first assertion fails and names
+    what changed. Fix the table or the callers, not this test.
+    """
+    out: list[str] = []
+    design_md5 = _tracker.design_md5
+    table = _tracker.MHB_DESIGN_MD5
+
+    # Measured: leading 200 bp of MHB_rank1's insert, folded.
+    rank1_design = "25cb5fbb633c222a5b9b4d2ea7114ae8"
+    # Measured: the whole 329 bp insert of the same plasmid, folded.
+    rank1_insert = "99377df96092c57a656290ff9c1efa3f"
+
+    if table.get(rank1_design) != "MHB_rank1_joint_48-58":
+        raise AssertionError(
+            f"the table no longer keys {rank1_design} to MHB_rank1_joint_48-58; it "
+            f"holds {table.get(rank1_design)!r}. The keying convention moved."
+        )
+    if rank1_insert in table:
+        raise AssertionError(
+            f"{rank1_insert} is the 329 bp INSERT digest and it is now a table key. "
+            f"The table mixes design elements and inserts, so a lookup can no longer "
+            f"tell a minP-bearing plasmid from one without it."
+        )
+    out.append("  keyed on the 200 bp design element; the 329 bp insert digest is not a key")
+
+    # The mechanism, on synthetic sequence: appending a minimal promoter must move
+    # the digest. If it did not, the two V1 arms would be indistinguishable here.
+    design = "ACGT" * (_tracker.DESIGN_ELEMENT_LEN // 4)
+    insert = design + "TTGC" * (_tracker.MINP_BETA_GLOBIN_LEN // 4)
+    if design_md5(design) == design_md5(insert):
+        raise AssertionError(
+            "design_md5 gives one digest for a design element and for that element "
+            "plus a promoter; the digest cannot separate the V1 arms"
+        )
+    if design_md5(design.lower()) != design_md5(design.upper()):
+        raise AssertionError(
+            "design_md5 does not fold case, so one molecule has two digests"
+        )
+    out.append("  appending a promoter moves the digest; case folding does not")
+
+    # A miss must say why, since the two ways to miss have different fixes.
+    miss = _tracker.lookup_by_md5({"constructs": []}, rank1_insert)
+    joined = " ".join(miss["warnings"])
+    if miss["reference_name"] is not None or miss["slug"] is not None:
+        raise AssertionError(f"an insert digest resolved to something: {miss!r}")
+    for needle in (str(_tracker.DESIGN_ELEMENT_LEN), "minimal promoter", "fold the case"):
+        if needle not in joined:
+            raise AssertionError(
+                f"a missed lookup does not mention {needle!r}, so the caller cannot "
+                f"tell which of the two mistakes they made; it said: {joined!r}"
+            )
+    out.append("  an insert digest misses, and the miss names both ways to have got here")
+    return out
+
+
 _TESTS = (
     ("the raw-subtree rule takes both branches", test_raw_subtree_selection),
     ("only a Leica series may reach the renderer", test_render_selection_refuses_everything_but_lif),
@@ -1832,6 +1902,7 @@ _TESTS = (
     ("the calibration example keeps [F] and [I] apart", test_calibration_example_keeps_the_two_apart),
     ("the plan admits what it cannot know", test_plan_admits_what_it_cannot_know),
     ("an unfiltered run is one renderer invocation", test_render_invocations),
+    ("the design-element md5 convention is pinned", test_design_md5_convention_is_pinned),
 )
 
 
