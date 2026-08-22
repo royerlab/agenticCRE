@@ -477,6 +477,36 @@ and runs in 1.9 s per field of view.
 
 ---
 
+## The defect that acquisition discipline cannot catch
+
+Added 2026-08-22, after the V1 arms turned out to differ on three axes rather than one.
+
+Most of the action list below is about acquisition: match exposures, image on one rig in one
+session, photograph wild-type siblings, turn on shading correction. Those items are real and
+they address defects that live in the pictures.
+
+The largest defect in the V1 round does not live in the pictures. The two arms differ in
+element species, element length (1049 bp genomic against 200 bp synthetic, 5.2x) and
+promoter architecture. That is a property of the plasmids, fixed before anyone touched a
+microscope, and **no acquisition discipline could have surfaced it** — a perfectly matched
+imaging session on one rig would have produced the same uninterpretable cross-arm
+comparison, and would have looked more trustworthy while doing it.
+
+So a pre-flight construct check earns its place on its own terms, not as an appendix to the
+rig items:
+
+- Read the plasmid map for every arm before the session, not after the images arrive.
+- Record the element length, the element's origin (synthetic or genomic), and whether a
+  minimal promoter is present. Those three fields are what the V1 round lacked.
+- Where an arm is meant to be a yardstick for another, state which axes are matched. If
+  fewer than all of them are, the arm is an assay-validity gate and not a yardstick, and the
+  caption has to say so.
+- Identify every tube by insert digest with its convention stated, never by nickname.
+
+The general form: a check placed downstream of where a defect enters cannot catch it, however
+rigorous the check is. Acquisition rigour was never going to reach a construct-design
+mismatch, and reading the plasmid maps a week earlier would have cost an hour.
+
 ## Ranked action list
 
 Ranked by value, not by ease. Items 1 and 2 change what the paper can say. Item 3

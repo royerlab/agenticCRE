@@ -92,6 +92,21 @@ base at a time, the extension to 1050 bp stops aligning on **either** side — s
 contiguous genomic stretch is exactly 1049 bp, and the genomic/non-genomic transition falls
 exactly on both coordinates the geometry predicted.
 
+The mismatch signature is what makes it a boundary rather than a bad alignment: extending
+one end gives exactly one mismatch, at that end, with the interior 1049 bp still perfect;
+extending both gives two, one at each end.
+
+| extension | plasmid base | forward-strand genome base | position |
+|---|---|---|---|
+| 5' by one | `4561` = **C** | `T` | chr19:14,192,566 |
+| 3' by one | `22` = **G** | `T` | chr19:14,191,516 |
+
+**Both bases are quoted on the forward strand.** The insert is the reverse complement of the
+genome, so the same two genome positions read **A** if quoted in the plasmid's orientation.
+Two sessions computing this independently reported `T` and `A` for the same base and it took
+a check to establish that neither was wrong. State the strand with any base call here, for
+the same reason the md5 convention has to be stated with any digest.
+
 That distinction matters, because "a wrong span would not align full-length at 100%" only
 bounds the span from being too *large*: a truly larger insert would contain this 1049 bp as
 a perfect substring and it would still align. The base-walk is what closes the other
