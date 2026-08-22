@@ -507,6 +507,30 @@ The general form: a check placed downstream of where a defect enters cannot catc
 rigorous the check is. Acquisition rigour was never going to reach a construct-design
 mismatch, and reading the plasmid maps a week earlier would have cost an hour.
 
+### Where the checks that worked came from
+
+Worth recording separately, because it points somewhere other than "be more careful".
+
+Five defects in this sprint's verification work shared one shape: a check that reported
+something healthy while being blind to the failure that mattered. They were not equally
+costly, and the flat count obscures that. Two axes separate them — how long detection took,
+and whether a conclusion escaped in the meantime. Three were caught within minutes and left
+nothing behind. One published a verdict and needed a retraction that has to stay visible;
+that one is the expensive member of the set, and it is expensive because the telemetry that
+would have caught it had already been collected and was simply never read.
+
+The instructive part is *what* caught the fast three. Not an audit of the reasoning, and not
+anyone rereading their own argument more sceptically. Each was caught by a check built for a
+different purpose: a junction test built to locate a boundary caught a reconstruction derived
+from the thing it was reconstructing; a mutation built to prove an assertion caught a test
+that could not fail; a strand comparison built to confirm two bases caught two correct
+readings that contradicted because neither named its frame.
+
+So the transferable practice is to build the incidental check, not to try harder to be right.
+A check aimed slightly to the side of the claim catches the class of error that reviewing the
+claim head-on does not, because the error and the review share an assumption while the
+side-check does not. Observation contributed by the notochord-design session.
+
 ## Ranked action list
 
 Ranked by value, not by ease. Items 1 and 2 change what the paper can say. Item 3
