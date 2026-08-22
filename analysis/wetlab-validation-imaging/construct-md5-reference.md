@@ -65,29 +65,39 @@ insert, the other five a 200 bp element in 329 bp. Read the length off the featu
 | `-13` | `MHB_rank10_celltype_48-58` | 200 | 329 | `80a8a151c5d457b14dafeef86419fc4b` | `a6a6c8463f8dba43b2a4b4895b0a954f` |
 | `-3` | `Hs_T3_tbxta` | 409 | 538 | `4a728cc12ee445701b8f72327bfe2b3e` | `16dd409c11a6f5ae7ae771d83bf6b0f3` |
 
-### `U1351696G0-1` has no digest at either level
+### `U1351696G0-1`: insert reconstructed, `8e98d4b18870bade88b4918ccc6d49b9`
 
-`-1` is the **imaged positive control**, and it is the one construct here that cannot be
-identified by digest. Its `Insert Sequence` feature reads `1..193` on a 5589 bp circular
-plasmid while the mNeonGreen CDS starts at position 28, so the annotated span contains the
-start of the reporter and cannot be a 5' regulatory insert. The span is unreliable, and the
-element cannot be delimited from the feature table either.
+`-1` is the **imaged positive control**, and its GenBank annotation is broken: the
+`Insert Sequence` feature reads `1..193` on a 5589 bp circular plasmid while the mNeonGreen
+CDS starts at position 28, so the annotated span contains 166 bp of the reporter. That span
+is not a truncation of the right answer, it is a different region.
 
-Hashing positions 1..193 as annotated gives `c2a5a0764a9deb4f1f07f3dd2f152357`. **That is a
-digest of a mis-annotated span, not of this construct's insert, and it must not be used as
-an identifier.** It is recorded only so nobody recomputes it and mistakes it for one.
+The real insert **wraps the sequence origin**: `4562..5589` + `1..21`, **1049 bp**, md5
+`8e98d4b18870bade88b4918ccc6d49b9`. Reconstructed by the notochord-design session and
+confirmed here on four independent lines:
 
-Getting a real digest needs the origin-spanning interval reconstructed by hand from the
-backbone alignment. Neither session has done that.
+| line | evidence |
+|---|---|
+| backbone geometry | On all six intact plasmids, `attB_end + 231 = insert_start` and `CDS_start − 7 = insert_end`, exactly. Derived excluding `-1`, and it reproduces `-3`'s 538 bp as well as the five 329 bp cases, so it is not fitted to one length. Applied to `-1`: 4331 + 231 = 4562, and 28 − 7 = 21. |
+| junction bases | Positions 22..27 of `-1` read `gcaaac`, character-identical to `-9`'s 2602..2607. The boundary was predicted from geometry, not from this sequence. |
+| plasmid length | `-1` is 5589 bp against 4869 for the design plasmids, a 720 bp excess, and 329 + 720 = 1049. The same arithmetic gives `-3`'s 538 from its 209 bp excess, where the answer is annotated. |
+| **genome alignment** | The 1049 bp is an **exact, 100%-identity, full-length** match to **GRCz11 chr19:14,191,517-14,192,565**, reverse-complement. `tbxta` occupies 14,187,540-14,191,592 on the **minus** strand, so its TSS is 14,191,592 and this fragment spans **973 bp upstream of the TSS plus 76 bp into the gene body** — a promoter-proximal fragment. |
 
-Two endogenous elements were derived from coordinate names rather than an order file, and
-the name does not say whether its interval is inclusive or half-open, so both are given.
-A construct matching neither is not that genomic window.
+The fourth line settles what the other three could not: `-1` carries genuine zebrafish
+`tbxta` promoter-proximal sequence, driving mNeonGreen with **no minimal promoter** (the
+129 bp β-globin minP is absent from the reconstruction; GC 38.3%).
 
-| row | name | 501 bp (inclusive) | 500 bp (half-open) |
-|---|---|---|---|
-| 1 | `peak1_MHB_5prime` `13:29766363-29766863` | `bb1568d3156e90fe09669f45c0646a62` | `b29826bcf3bc6b8d585e2e60c166d064` |
-| 2 | `pax2a_promoter` `13:29768602-29769102` | `61c3721674ea40e17a3c614775401f00` | `f457e705cd7243df7a121df5263a5e0d` |
+Two caveats, stated as caveats. The span is inferred from shared backbone geometry rather
+than read from an order sheet, so if GenScript's original sheet exists it should supersede
+this. And the genome match confirms the *sequence*, not the *construct boundaries* — it
+tells you what the 1049 bp is, not that the plasmid contains exactly that and nothing more.
+
+> **Superseded.** An earlier version of this section said `-1` had no digest at either
+> level and could not be identified. That was true of what either session had then, not of
+> the file. The digest of the annotated span, `c2a5a0764a9deb4f1f07f3dd2f152357`, is
+> recorded here **only** so nobody recomputes it and mistakes it for an identifier — it
+> hashes 21 bp of real insert plus 166 bp of reporter CDS. Use
+> `8e98d4b18870bade88b4918ccc6d49b9`.
 
 ## Tracker row 8 is unidentified
 
