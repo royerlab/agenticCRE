@@ -226,13 +226,26 @@ or specificity difference between them confounds the two variables. Established
 2026-08-19 by reading the GenScript plasmid maps (order `U1351696G0`, on Drive,
 copied to `agenticCRE-validation/constructs/`).
 
-| arm | insert |
-|---|---|
-| `randomseed` | 200 bp design + 129 bp mouse beta-globin minimal promoter |
-| `tbxta` (embryo3) | tbxta fragment running straight into the ATG, **no minimal promoter** |
+| arm | insert | element | promoter |
+|---|--:|---|---|
+| `randomseed` | 329 bp | 200 bp synthetic design | 129 bp mouse beta-globin minP |
+| `tbxta` (embryo3) | **1049 bp** | 1049 bp zebrafish genomic, `chr19:14,191,517-14,192,565` | **none** — runs straight into the ATG |
 
 The design's 200 bp matches `analysis/scaffold-campaigns/sequences/notochord_final_sequences.fasta`
 exactly, and the 129 bp flank is byte-identical to `data/minimal_promoters.fa:beta_globin_min`.
+
+**The arms differ on three axes, not two.** Beyond promoter architecture, the control's
+element is **5.2x the design's length** (1049 against 200 bp) and is genomic rather than
+synthetic: it covers 973 bp upstream of the `tbxta` TSS plus 76 bp into the gene body, on
+the minus strand. Established 2026-08-22 — `-1`'s GenBank `Insert Sequence` feature is
+mis-annotated, so the span had to be reconstructed and then verified against GRCz11
+(full-length 100% identity, boundaries pinned to the base). See
+`construct-md5-reference.md`.
+
+This widens the confound rather than changing its direction. A promoter difference alone
+might be argued to scale both arms similarly; a 5.2x difference in element length, on top
+of synthetic-versus-genomic, removes any basis for treating the control as a yardstick. It
+does not touch the assay-validity conclusion below.
 
 **Which tbxta construct embryo3 received is an inference, not a record.** Two tbxta
 constructs were injected on 2026-08-10: `1_55_attB_1tbxta` (no minimal promoter) and
