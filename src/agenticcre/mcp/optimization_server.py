@@ -780,6 +780,21 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "Batch size for gradient estimation (default: 16)",
                 "default": 16,
             },
+            "objective_mode": {
+                "type": "string",
+                "enum": ["simple", "log_gap"],
+                "description": "Specificity objective: 'simple' (T-B) or 'log_gap' (log(T+e)-log(B+e)). Default 'simple'.",
+                "default": "simple",
+            },
+            "insertion_site": {
+                "type": "string",
+                "description": "Registry insertion-site name (e.g. 'pIGLET14a'); omit for the registry default. Pin this to score at the same locus you optimized.",
+            },
+            "legacy_scaffold": {
+                "type": "boolean",
+                "description": "False (default) = real reporter scaffold (beta-globin minimal promoter + mNeonGreen + SV40 polyA), matching decima_optimize; True = legacy element-at-TSS (EBFP).",
+                "default": False,
+            },
             "output_csv": {
                 "type": "string",
                 "description": "Path to save editing history CSV.",

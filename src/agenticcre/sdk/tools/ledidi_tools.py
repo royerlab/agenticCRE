@@ -325,6 +325,7 @@ def ledidi_edit(
     cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
     insertion_site: Optional[str] = None,  # registry site name; None = registry default
     minimal_promoter_seq: Optional[str] = None,  # None = whatever the instance carries
+    legacy_scaffold: bool = False,  # False = real reporter (beta-globin minP + mNeonGreen), matching decima_optimize; True = legacy element-at-TSS
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -413,6 +414,17 @@ def ledidi_edit(
     # tools, which means a caller running on the real reporter has to pass it in.
     # Setting it here makes the two predict_activity calls below score the same
     # construct the optimization edits.
+    # Real reporter scaffold by default, consistent with decima_optimize/decima_predict
+    # (decima_tools.py): optimize the enhancer UPSTREAM of the beta-globin minimal
+    # promoter driving mNeonGreen + SV40 polyA. legacy_scaffold=True, or an explicit
+    # cargo_seq / minimal_promoter_seq, reverts to the legacy element-at-TSS layout.
+    from agenticcre.construct import build_scaffold
+    _explicit_scaffold = (cargo_seq != "") or (minimal_promoter_seq is not None)
+    if not legacy_scaffold and not _explicit_scaffold:
+        _scaffold = build_scaffold()
+        cargo_seq = _scaffold.transcript_body
+        minimal_promoter_seq = _scaffold.minimal_promoter_seq
+
     if minimal_promoter_seq is not None:
         tools.minimal_promoter_seq = minimal_promoter_seq
     mp_seq = tools.minimal_promoter_seq or ""
