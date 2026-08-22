@@ -87,10 +87,21 @@ The fourth line settles what the other three could not: `-1` carries genuine zeb
 `tbxta` promoter-proximal sequence, driving mNeonGreen with **no minimal promoter** (the
 129 bp β-globin minP is absent from the reconstruction; GC 38.3%).
 
-Two caveats, stated as caveats. The span is inferred from shared backbone geometry rather
-than read from an order sheet, so if GenScript's original sheet exists it should supersede
-this. And the genome match confirms the *sequence*, not the *construct boundaries* — it
-tells you what the 1049 bp is, not that the plasmid contains exactly that and nothing more.
+**The boundaries are pinned to the base, in both directions.** Walking each end outward one
+base at a time, the extension to 1050 bp stops aligning on **either** side — so the plasmid's
+contiguous genomic stretch is exactly 1049 bp, and the genomic/non-genomic transition falls
+exactly on both coordinates the geometry predicted.
+
+That distinction matters, because "a wrong span would not align full-length at 100%" only
+bounds the span from being too *large*: a truly larger insert would contain this 1049 bp as
+a perfect substring and it would still align. The base-walk is what closes the other
+direction. With both closed, the geometry caveat is retired — this is no longer three
+consistent inferences but a verified span, and an order sheet could add provenance for the
+ordering event without changing what the sequence is.
+
+One caveat stands, narrowed. The alignment fixes the genomic stretch, not GenScript's
+definition of "insert". If the ordered insert included non-genomic linker bases, they fall
+outside this 1049 bp by construction.
 
 > **Superseded.** An earlier version of this section said `-1` had no digest at either
 > level and could not be identified. That was true of what either session had then, not of
