@@ -1203,12 +1203,22 @@ DESIGN_ELEMENT_LEN = 200
 # 25cb5fbb633c222a5b9b4d2ea7114ae8, which is the key below, while the full 329 bp
 # insert folds to 99377df96092c57a656290ff9c1efa3f, which is in no key here.
 #
-# The consequence is load-bearing and is why the name says DESIGN, not INSERT: a
-# construct built WITH the minimal promoter and one built WITHOUT it share their
-# design element, so they collide on this digest. That is the exact difference
-# that confounded the V1 arms, where embryo3 received U1351696G0-1 with no minP.
-# A digest from this table identifies a design element; it does not identify a
-# plasmid. To tell two plasmids apart, hash the insert and compare that.
+# The consequence is why the name says DESIGN, not INSERT: two plasmids carrying
+# the same design element collide on this digest, whatever else differs between
+# them -- promoter, backbone, insertion site. A digest from this table identifies
+# a design element; it does not identify a plasmid. To tell two plasmids apart,
+# hash the insert; the insert digests are tabulated in
+# analysis/wetlab-validation-imaging/construct-md5-reference.md.
+#
+# The live case is one design rebuilt on a second scaffold, which this project has
+# already done once in the V1-to-V2 transition. Checked 2026-08-22 against the
+# seven committed GenBank files: no two resolvable design elements collide today,
+# so this is a hazard to design against rather than an active mismatch.
+#
+# An earlier version of this comment offered the two V1 arms as the example. That
+# was wrong. Those arms differ in enhancer as well as promoter, so a design digest
+# separates them. The promoter difference is real and is recorded in the analysis
+# README, but it is not an instance of this collision.
 MHB_DESIGN_MD5: dict[str, str] = {
     "bf37a3530ffe1b212bd9e93ae3406cea": "ISM-random_seed42",
     "ba892b87ef57ded9e01aedbd740b0350": "ISMps-simple-seed_888",
@@ -1236,9 +1246,14 @@ def design_md5(sequence: str) -> str:
     two molecules, which is the failure this helper exists to prevent. The folded
     value is the convention; MHB_DESIGN_MD5 is keyed that way.
 
-    To match MHB_DESIGN_MD5, pass the 200 bp design element. Passing a 329 bp
-    plasmid insert returns a digest that is in no key there -- correctly, because
-    it is a different molecule. See the note above that table.
+    To match MHB_DESIGN_MD5, pass the design element. Passing a plasmid insert
+    returns a digest that is in no key there -- correctly, because it is a
+    different molecule. See the note above that table.
+
+    Element and insert lengths are not fixed across this inventory. Five of the
+    seven committed plasmids carry a 200 bp element in a 329 bp insert, but
+    U1351696G0-3 carries a 409 bp element in a 538 bp insert. Read the length off
+    the GenBank feature rather than assuming 200.
     """
     import hashlib
 

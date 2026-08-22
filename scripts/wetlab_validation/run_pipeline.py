@@ -1856,13 +1856,15 @@ def test_design_md5_convention_is_pinned() -> list[str]:
     out.append("  keyed on the 200 bp design element; the 329 bp insert digest is not a key")
 
     # The mechanism, on synthetic sequence: appending a minimal promoter must move
-    # the digest. If it did not, the two V1 arms would be indistinguishable here.
+    # the digest. If it did not, one design built on two scaffolds would be
+    # indistinguishable at insert level as well as at design level.
     design = "ACGT" * (_tracker.DESIGN_ELEMENT_LEN // 4)
     insert = design + "TTGC" * (_tracker.MINP_BETA_GLOBIN_LEN // 4)
     if design_md5(design) == design_md5(insert):
         raise AssertionError(
             "design_md5 gives one digest for a design element and for that element "
-            "plus a promoter; the digest cannot separate the V1 arms"
+            "plus a promoter, so an insert digest cannot separate two scaffolds "
+            "carrying one design"
         )
     if design_md5(design.lower()) != design_md5(design.upper()):
         raise AssertionError(

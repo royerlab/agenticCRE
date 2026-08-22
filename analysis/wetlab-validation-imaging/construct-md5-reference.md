@@ -11,13 +11,22 @@ uppercased, whitespace stripped, no trailing newline. Supplied by the notochord-
 session, 2026-08-19. Implemented as `_tracker.design_md5`, with the table as
 `_tracker.MHB_DESIGN_MD5`.
 
-**These digests are of the 200 bp design element, not of the 329 bp plasmid insert.**
-An earlier version of this page called them insert digests, which contradicted its own
-`bp` column. The distinction is load-bearing rather than pedantic: a construct built with
-the minimal promoter and one built without it share a design element, so they collide on
-this digest. That is the exact difference between the two V1 arms, where embryo3 received
-`U1351696G0-1` with no minP. A digest here identifies a design element; it does not
-identify a plasmid.
+**These digests are of the design element, not of the plasmid insert.** An earlier version
+of this page called them insert digests, which contradicted its own `bp` column. Two
+plasmids carrying the same design element collide on a design digest, whatever else differs
+between them, so a design digest identifies a design element and not a plasmid. The insert
+digests are in the table further down; prefer them when identifying a tube.
+
+The live collision case is one design rebuilt on a second scaffold, which this project did
+in the V1-to-V2 transition. Checked 2026-08-22 across the seven committed GenBank files:
+**no two resolvable design elements collide today**, so this is a hazard to design against
+rather than an active mismatch.
+
+> **Correction.** An earlier version of this section, and of the docstring it came from,
+> gave the two V1 arms as the example of that collision. That was wrong: those arms differ
+> in enhancer as well as promoter, so a design digest separates them. The promoter
+> difference is real and is recorded in the README, but it is not an instance of this
+> collision. Caught by the notochord-design session, 2026-08-22.
 
 Case folding matters for the same reason. The 200 bp of `ISM_random_seed_42` folds to
 `85c88ae60aa1ece866904eb9ba1d1e2a`, and unfolded it hashes to
@@ -37,10 +46,39 @@ the test red.
 | 7 | `MHB_rank10_celltype_48-58` | 200 | `80a8a151c5d457b14dafeef86419fc4b` |
 
 Rows 6 and 7: the **built** insert is that 200 bp plus 129 bp of beta-globin minimal
-promoter, 329 bp total, in plasmids `U1351696G0-11` and `-13`. Hashing that 329 bp returns
-a digest in no row of this table, by design. For `MHB_rank1_joint_48-58` the insert folds to
-`99377df96092c57a656290ff9c1efa3f`; the row below holds the design element's
-`25cb5fbb633c222a5b9b4d2ea7114ae8`.
+promoter, 329 bp total, in plasmids `U1351696G0-11` and `-13`. Hashing an insert returns a
+digest in no row of the table above, by design.
+
+## Insert digests, per built plasmid
+
+Read from the `Insert Sequence` feature of each committed GenBank file, folded uppercase.
+Computed independently by two sessions from the same files; all twelve digests agree.
+**Element and insert length are not fixed** — `-3` carries a 409 bp element in a 538 bp
+insert, the other five a 200 bp element in 329 bp. Read the length off the feature.
+
+| plasmid | construct | element bp | insert bp | design md5 | insert md5 |
+|---|---|--:|--:|---|---|
+| `-5` | `ISM_NOTO16_C02_noto_v2` | 200 | 329 | `0f387eebf4eee8da2d8a085fa447081b` | `6670c605e90d329a68919c11664eebd8` |
+| `-7` | `ISM_NOTO16_C03_foxa2` | 200 | 329 | `e75dc5c4961f807bb735450943024036` | `bfb4cd142279fe1ac0fecb5b9f6ae243` |
+| `-9` | `ISM_random_seed_42` | 200 | 329 | `85c88ae60aa1ece866904eb9ba1d1e2a` | `c17d28de1a8b456cd2351b355cb339a9` |
+| `-11` | `MHB_rank1_joint_48-58` | 200 | 329 | `25cb5fbb633c222a5b9b4d2ea7114ae8` | `99377df96092c57a656290ff9c1efa3f` |
+| `-13` | `MHB_rank10_celltype_48-58` | 200 | 329 | `80a8a151c5d457b14dafeef86419fc4b` | `a6a6c8463f8dba43b2a4b4895b0a954f` |
+| `-3` | `Hs_T3_tbxta` | 409 | 538 | `4a728cc12ee445701b8f72327bfe2b3e` | `16dd409c11a6f5ae7ae771d83bf6b0f3` |
+
+### `U1351696G0-1` has no digest at either level
+
+`-1` is the **imaged positive control**, and it is the one construct here that cannot be
+identified by digest. Its `Insert Sequence` feature reads `1..193` on a 5589 bp circular
+plasmid while the mNeonGreen CDS starts at position 28, so the annotated span contains the
+start of the reporter and cannot be a 5' regulatory insert. The span is unreliable, and the
+element cannot be delimited from the feature table either.
+
+Hashing positions 1..193 as annotated gives `c2a5a0764a9deb4f1f07f3dd2f152357`. **That is a
+digest of a mis-annotated span, not of this construct's insert, and it must not be used as
+an identifier.** It is recorded only so nobody recomputes it and mistakes it for one.
+
+Getting a real digest needs the origin-spanning interval reconstructed by hand from the
+backbone alignment. Neither session has done that.
 
 Two endogenous elements were derived from coordinate names rather than an order file, and
 the name does not say whether its interval is inclusive or half-open, so both are given.
