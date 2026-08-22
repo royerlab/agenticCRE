@@ -35,9 +35,28 @@ for _d in _helpers_dirs:
     if (_d / "figure_helpers.py").exists():
         sys.path.insert(0, str(_d))
         break
-from figure_helpers import apply_style, get_palette, save_figure  # noqa: E402
 
-apply_style()
+# figure_helpers ships with the figure-style plugin and is needed only to RENDER.
+# CAPTION, the panel constants and --print-caption are not, and their probes must keep
+# running where the plugin is absent (CI, plain pip). Importing it at module load made the
+# whole module unimportable there, which took five caption/constant tests down with it. So
+# bind the three names defensively and fail at the point of use instead.
+HAVE_FIGURE_HELPERS = True
+try:
+    from figure_helpers import apply_style, get_palette, save_figure  # noqa: E402
+except ModuleNotFoundError:
+    HAVE_FIGURE_HELPERS = False
+
+    def _needs_figure_style(*_args, **_kwargs):
+        raise SystemExit(
+            "figure_helpers.py not found. Rendering this figure needs the figure-style "
+            "plugin; the caption (--print-caption) does not."
+        )
+
+    apply_style = get_palette = save_figure = _needs_figure_style
+
+if HAVE_FIGURE_HELPERS:
+    apply_style()
 
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
