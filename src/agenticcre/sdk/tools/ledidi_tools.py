@@ -405,11 +405,14 @@ def ledidi_edit(
         print(f"[DEBUG] Edit lambda: {l} (applied to element region only, not full {tools.window_size} bp)")
         print(f"[DEBUG] Using initial_weights with -1000 outside element (avoids -inf NaN issue)")
 
-    # Target: we want output to be as negative as possible (high specificity)
-    # The wrapper returns -(target - bg), so we want this to be negative (i.e., specificity positive)
-    # Setting y_bar to -1.0 as a reasonable target (~1.0 specificity)
-    # Using -10 causes loss to be ~100 which may have vanishing gradients
-    y_bar = torch.tensor([[-1.0]], dtype=torch.float32).to(device)
+    # Target: drive the wrapper output (= -specificity) as negative as possible.
+    # Ledidi is target-SEEKING, so the target doubles as the specificity ceiling:
+    # y_bar=-1.0 made every design stop at log_gap=1.0 (a cap, not a maximum). Set an
+    # AGGRESSIVE target beyond what is reachable (log_gap 3.0) so Ledidi keeps pushing
+    # and effectively maximizes; it lands wherever it saturates rather than at the
+    # target. -3.0 keeps the quadratic (output - y_bar)^2 loss/gradients moderate
+    # (the code's old vanishing-gradient worry was about -10).
+    y_bar = torch.tensor([[-3.0]], dtype=torch.float32).to(device)
 
     # Run Ledidi optimization on full sequence with input_mask
     history = None
