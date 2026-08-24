@@ -144,14 +144,19 @@ of the three discrete methods; the figure says so.
 **REPLICATION, 2026-08-20 (PR #271).** `figures/si3_replication.{png,pdf}` runs five optimizers
 from each of five shared random starts on the REAL reporter scaffold, n=5 per arm, 25 runs,
 71.9 GPU-hours. Means: AdaLead 1.1310, ISM 1.1177, SA-1prop 1.0748, FSP-STE 1.0145,
-Ledidi 0.9928.
+Ledidi 1.0680. (Ledidi re-run 2026-08-24, PR #279: its earlier 0.9928 came from a
+hardcoded `y_bar = -1.0` that made the objective a setpoint at specificity 1.0 rather
+than a maximisation. 5 of 5 seeds improved on re-run, paired t = 6.6.)
 
 This **supports** the "not ISM dominates" framing and **strengthens** the iso-compute leg, but it
 changes what can be said:
 - **ISM is second, not first, and is not separated from AdaLead** (difference 0.0133,
   SE 0.0124, t = 1.07). The three-legged defence of ISM-as-default must not rest on final score.
-- **The resolvable finding is the family split**: discrete beats gradient, 0.104, SE 0.011,
-  t = 9.8.
+- **The resolvable finding is the family split**: discrete beats gradient, 0.067, SE 0.014,
+  t = 4.70. (Was 0.104 / t = 9.8 before the Ledidi correction -- a third of that effect was
+  the capped arm.)
+- **The cheapest arm is competitive.** Ledidi reaches 1.0680 on ~1,000 forward passes and is
+  statistically indistinguishable from SA at 60,001 (difference 0.007, t = 0.42).
 - **The gradient arms are two orders of magnitude cheaper** — 551 and ~1,000 forward passes
   against 60,000 — reaching within 90% of the top score. If "oracle portability" and cost are
   the argument for a default, that argument now cuts toward the gradient methods, not ISM.
