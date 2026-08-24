@@ -130,10 +130,19 @@ def main():
                      alpha=0.75, linewidths=0, label=LABELS[m].replace("\n", " "))
     ax_b.set_xscale("log")
     ax_b.set_xlim(df.forward_passes.min() * 0.55, df.forward_passes.max() * 1.9)
+    # Explicit ticks. LogLocator also creates label artists for decades OUTSIDE
+    # the view (10^1, 10^2). They are never drawn, but they still report a window
+    # extent, and the overlap check reads one of them as colliding with the
+    # legend. Pinning the ticks removes the artists instead of explaining them.
+    ax_b.set_xticks([1e3, 1e4, 1e5])
+    ax_b.set_xticks([], minor=True)
     ax_b.set_xlabel("network evaluations (forward passes)")
     ax_b.set_ylabel("specificity, log gap")
     ax_b.set_title("b   specificity against compute spent", loc="left")
-    ax_b.legend(frameon=False, loc="lower right", handletextpad=0.3,
+    # The corrected Ledidi arm lifted the gradient points into the lower-right
+    # corner, so the legend moves to the empty band between the two compute
+    # clusters (~10^3 to 10^4.8 forward passes, where nothing is plotted).
+    ax_b.legend(frameon=False, loc="center", handletextpad=0.3,
                 borderpad=0.2, labelspacing=0.25)
 
     # ---- c. mechanism: target against background, with iso-specificity -------

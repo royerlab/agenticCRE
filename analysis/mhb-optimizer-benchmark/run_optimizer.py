@@ -297,7 +297,8 @@ def run_fastseqprop(tools, method: str, start, cargo, outdir: Path,
 
 
 def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path,
-               max_iter: int = 1000, early_stopping_iter: int = 300) -> dict:
+               max_iter: int = 1000, early_stopping_iter: int = 300,
+               target_specificity: float = 5.0) -> dict:
     from agenticcre.sdk.tools import decima_tools as _decima_tools
     from agenticcre.sdk.tools.ledidi_tools import ledidi_edit
 
@@ -313,7 +314,8 @@ def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path,
     led_fwd = ForwardPassCounter(led_tools.model)
     try:
         res = _ledidi_edit_call(
-            ledidi_edit, spec, start, cargo, outdir, max_iter, early_stopping_iter)
+            ledidi_edit, spec, start, cargo, outdir, max_iter, early_stopping_iter,
+            target_specificity)
     finally:
         led_fwd.uninstall()
 
@@ -331,6 +333,7 @@ def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path,
         "optimizer_forward_rows": led_fwd.rows,
         "optimizer_forward_calls": led_fwd.calls,
         "hparams": {"max_iter": max_iter, "learning_rate": 0.1, "tau": 1.0,
+                    "target_specificity": target_specificity,
                     "l": 0.00001, "batch_size": 1,
                     "early_stopping_iter": early_stopping_iter,
                     "eps": 0.01},
@@ -338,7 +341,8 @@ def run_ledidi(tools, spec: ScaffoldSpec, start, cargo, outdir: Path,
 
 
 def _ledidi_edit_call(ledidi_edit, spec: ScaffoldSpec, start, cargo, outdir: Path,
-                      max_iter: int, early_stopping_iter: int) -> dict:
+                      max_iter: int, early_stopping_iter: int,
+                      target_specificity: float) -> dict:
     return ledidi_edit(
         sequence=start,
         target_celltype=TARGET_CELLTYPE,
@@ -347,6 +351,13 @@ def _ledidi_edit_call(ledidi_edit, spec: ScaffoldSpec, start, cargo, outdir: Pat
         learning_rate=0.1,        # >=1.0 NaNs on the 524 kb context
         tau=1.0,
         l=0.00001,                # tiny edit penalty (element-region only)
+        # Ledidi minimises (out - y_bar)^2 and this wrapper's "out" is
+        # -specificity, so this is the specificity it AIMS AT, not a ceiling it
+        # approaches. Hardcoded at 1.0 until 2026-08-24, which is why every
+        # Ledidi cell in the 2026-08-20 run landed at 0.97-1.00 with its loss
+        # driven to ~4e-6. Set beyond anything reachable so the squared error is
+        # monotone in specificity, i.e. an actual maximisation.
+        target_specificity=target_specificity,
         batch_size=1,             # 524 kb backprop memory
         early_stopping_iter=early_stopping_iter,
         eps=0.01,
@@ -545,6 +556,10 @@ def main(argv=None) -> int:
     ap.add_argument("--patience", type=int, default=None, dest="early_stopping_patience")
     # Ledidi's own budget. Defaults reproduce the frozen run exactly; they exist
     # so the dry-run gate can spend minutes instead of the full schedule.
+    ap.add_argument("--ledidi-target-spec", type=float, default=5.0,
+                    dest="ledidi_target_spec",
+                    help="specificity setpoint Ledidi aims at; must exceed the "
+                         "reachable maximum or the arm is capped there")
     ap.add_argument("--ledidi-max-iter", type=int, default=1000)
     ap.add_argument("--ledidi-early-stop", type=int, default=300)
     ap.add_argument("--tag", type=str, default=None, help="free-text label recorded in summary.json")
@@ -633,6 +648,7 @@ def main(argv=None) -> int:
                 tools, spec, start, cargo, outdir,
                 max_iter=args.ledidi_max_iter,
                 early_stopping_iter=args.ledidi_early_stop,
+                target_specificity=args.ledidi_target_spec,
             )
     elapsed = time.time() - t0
 

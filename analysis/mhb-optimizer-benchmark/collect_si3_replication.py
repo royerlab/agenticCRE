@@ -92,8 +92,19 @@ for f in sorted(glob.glob(str(BENCH / "outputs" / "*" / "summary.json"))):
     s = json.load(open(f))
     best = s.get("best") or {}
     ci = s.get("construct_identity") or {}
+    hp = s.get("hparams") or {}
     hw = job_hardware(outdir)
+    # Ledidi's objective is (achieved - target_specificity)^2, so the setpoint is
+    # part of the result's meaning: a run aimed at 1.0 stops near 1.0. Runs made
+    # before the setpoint was parameterised carry no field and were all aimed at
+    # 1.0, so that is the correct backfill -- not a guess.
+    target_spec = hp.get("target_specificity")
+    if target_spec is None and s.get("method") == "ledidi":
+        target_spec = 1.0
     rows.append({
+        "target_specificity": target_spec,
+        "max_iter": hp.get("max_iter"),
+        "tag": s.get("tag"),
         "method": s.get("method"),
         "seed_index": s.get("start", {}).get("index"),
         "log_gap": best.get("log_gap"),
@@ -111,12 +122,35 @@ for f in sorted(glob.glob(str(BENCH / "outputs" / "*" / "summary.json"))):
         **hw,
     })
 
-df = pd.DataFrame(rows).sort_values(["method", "seed_index"]).reset_index(drop=True)
+df_all = pd.DataFrame(rows).sort_values(["method", "seed_index"]).reset_index(drop=True)
+
+# The outputs directory now holds three generations of Ledidi run: the original
+# capped cells (setpoint 1.0), the 400-iteration setpoint sweep, and the
+# corrected production cells. Keep them all on disk, but the matrix is exactly
+# one cell per (method, seed): production budget, highest setpoint.
+PRODUCTION_ITERS = {"ledidi": 1000}
+mask = df_all.apply(
+    lambda r: r["max_iter"] >= PRODUCTION_ITERS.get(r["method"], 0)
+    if pd.notna(r["max_iter"]) else True, axis=1)
+df = (df_all[mask]
+      .sort_values(["method", "seed_index", "target_specificity"],
+                   na_position="first")
+      .groupby(["method", "seed_index"], as_index=False)
+      .last()
+      .reset_index(drop=True))
+assert len(df) == 25, (
+    f"expected 25 matrix cells after selection, got {len(df)}:\n"
+    f"{df[['method', 'seed_index', 'target_specificity', 'max_iter']]}")
+df_all.to_csv(OUT.with_name("si3_replication_all_runs.csv"), index=False)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 df.to_csv(OUT, index=False)
 
 print(df.to_string(index=False))
 print(f"\nwrote {OUT}  ({len(df)} cells)")
+print(f"wrote {OUT.with_name('si3_replication_all_runs.csv')}  "
+      f"({len(df_all)} runs, including superseded and sweep)")
+led = df[df.method == "ledidi"]
+print(f"\nledidi setpoint in the matrix: {sorted(led.target_specificity.unique())}")
 print("\nper-method wall-clock spread by card (why wall-clock is not an axis):")
 print(df.groupby(["method", "card"])["elapsed_s"]
         .agg(["count", "mean"]).assign(mean_min=lambda d: d["mean"] / 60)
