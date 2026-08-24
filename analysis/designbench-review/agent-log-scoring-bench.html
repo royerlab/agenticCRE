@@ -1,0 +1,690 @@
+<title>Agent Log Scoring Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+  /* ---- Light palette: the complete token set on bare :root ---- */
+  :root {
+    --paper:      #F6F8F7;
+    --card:       #FFFFFF;
+    --sunk:       #ECF0EF;
+    --ink:        #12212B;
+    --ink-soft:   #46585F;
+    --ink-faint:  #74868C;
+    --rule:       #D3DCDA;
+    --rule-soft:  #E4EAE9;
+
+    --accent:     #0E6E7D;
+    --accent-ink: #08505C;
+    --accent-wash:#E2EFF0;
+
+    --yes:        #2C6E49;
+    --yes-wash:   #E3EFE7;
+    --no:         #9E3A28;
+    --no-wash:    #F6E5E1;
+    --na:         #64757E;
+    --na-wash:    #E9EDEF;
+
+    --warn:       #8A5A12;
+    --warn-wash:  #FAF0DC;
+    --warn-rule:  #E0C285;
+
+    --shadow:     0 1px 2px rgba(18,33,43,.05), 0 6px 18px rgba(18,33,43,.05);
+
+    --display: "Spectral", Georgia, "Times New Roman", serif;
+    --body:    "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  /* ---- Dark: tokens only, guarded so an explicit light choice wins ---- */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:      #101A1E;
+      --card:       #17242A;
+      --sunk:       #1D2C33;
+      --ink:        #E8EEEC;
+      --ink-soft:   #A9BABE;
+      --ink-faint:  #7E9196;
+      --rule:       #2C3D44;
+      --rule-soft:  #223138;
+
+      --accent:     #58BECC;
+      --accent-ink: #8FD8E2;
+      --accent-wash:#16333A;
+
+      --yes:        #71C295;
+      --yes-wash:   #172E22;
+      --no:         #E08872;
+      --no-wash:    #331C17;
+      --na:         #93A5AD;
+      --na-wash:    #1F2C32;
+
+      --warn:       #E0B76A;
+      --warn-wash:  #2E2415;
+      --warn-rule:  #5A4620;
+
+      --shadow:     0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.28);
+    }
+  }
+  /* ---- Dark toggle wins in the other direction too ---- */
+  :root[data-theme="dark"] {
+    --paper:      #101A1E;
+    --card:       #17242A;
+    --sunk:       #1D2C33;
+    --ink:        #E8EEEC;
+    --ink-soft:   #A9BABE;
+    --ink-faint:  #7E9196;
+    --rule:       #2C3D44;
+    --rule-soft:  #223138;
+
+    --accent:     #58BECC;
+    --accent-ink: #8FD8E2;
+    --accent-wash:#16333A;
+
+    --yes:        #71C295;
+    --yes-wash:   #172E22;
+    --no:         #E08872;
+    --no-wash:    #331C17;
+    --na:         #93A5AD;
+    --na-wash:    #1F2C32;
+
+    --warn:       #E0B76A;
+    --warn-wash:  #2E2415;
+    --warn-rule:  #5A4620;
+
+    --shadow:     0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.28);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 16.5px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: clamp(1.6rem, 4vw, 3.6rem) clamp(1.1rem, 4vw, 2.4rem) 5rem;
+  }
+
+  /* ---------- masthead ---------- */
+  .mast { border-bottom: 2px solid var(--ink); padding-bottom: 1.5rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: .70rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    margin: 0 0 .85rem;
+    display: flex; flex-wrap: wrap; gap: .5rem 1.1rem;
+  }
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(2rem, 5.2vw, 3.1rem);
+    line-height: 1.06;
+    letter-spacing: -.018em;
+    margin: 0 0 .6rem;
+    text-wrap: balance;
+  }
+  .standfirst {
+    font-family: var(--display);
+    font-size: clamp(1.02rem, 2.1vw, 1.22rem);
+    font-style: italic;
+    color: var(--ink-soft);
+    max-width: 60ch;
+    margin: 0;
+  }
+
+  /* ---------- section furniture ---------- */
+  section { margin-top: 3.4rem; }
+  .sec-head {
+    display: flex; align-items: baseline; gap: .85rem;
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: .5rem; margin-bottom: 1.4rem;
+  }
+  .sec-tag {
+    font-family: var(--mono); font-size: .68rem; font-weight: 700;
+    letter-spacing: .12em; text-transform: uppercase;
+    color: var(--card); background: var(--accent);
+    padding: .24rem .5rem; border-radius: 2px; white-space: nowrap;
+  }
+  h2 {
+    font-family: var(--display); font-weight: 600;
+    font-size: clamp(1.32rem, 3vw, 1.72rem);
+    letter-spacing: -.012em; margin: 0; text-wrap: balance;
+  }
+  h3 {
+    font-family: var(--body); font-weight: 700;
+    font-size: .78rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--ink-faint); margin: 2.2rem 0 .8rem;
+  }
+  p { max-width: 68ch; }
+  a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  code, .path {
+    font-family: var(--mono);
+    font-size: .845em;
+    background: var(--sunk);
+    padding: .1em .34em;
+    border-radius: 2px;
+    word-break: break-word;
+  }
+  strong { font-weight: 700; }
+
+  /* ---------- tables ---------- */
+  .scroll { overflow-x: auto; margin: 1.1rem 0; border: 1px solid var(--rule); border-radius: 3px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: .875rem; }
+  th, td { text-align: left; padding: .62rem .8rem; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  thead th {
+    font-family: var(--body); font-size: .68rem; font-weight: 700;
+    letter-spacing: .09em; text-transform: uppercase;
+    color: var(--ink-faint); background: var(--sunk);
+    border-bottom: 1px solid var(--rule); white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.mono, th.mono { font-family: var(--mono); font-size: .80rem; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono-i { font-family: var(--mono); font-size: .86em; }
+
+  /* ---------- pills ---------- */
+  .pill {
+    display: inline-block; font-family: var(--mono);
+    font-size: .68rem; font-weight: 700; letter-spacing: .06em;
+    padding: .16rem .44rem; border-radius: 2px; white-space: nowrap;
+  }
+  .p-good { color: var(--yes); background: var(--yes-wash); }
+  .p-bad  { color: var(--no);  background: var(--no-wash); }
+  .p-mid  { color: var(--warn); background: var(--warn-wash); }
+  .p-na   { color: var(--na);  background: var(--na-wash); }
+
+  /* ---------- callout ---------- */
+  .note {
+    background: var(--warn-wash);
+    border: 1px solid var(--warn-rule);
+    border-left: 3px solid var(--warn);
+    border-radius: 3px;
+    padding: 1rem 1.15rem;
+    margin: 1.4rem 0;
+  }
+  .note p { margin: 0; max-width: 74ch; }
+  .note p + p { margin-top: .6rem; }
+  .note .lab {
+    font-family: var(--mono); font-size: .68rem; font-weight: 700;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--warn);
+    display: block; margin-bottom: .4rem;
+  }
+
+  /* ---------- rubric items ---------- */
+  .tier { margin-top: 1.6rem; }
+  .tier-bar {
+    display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap;
+    background: var(--accent-wash); border-radius: 3px;
+    padding: .6rem .85rem; margin-bottom: .2rem;
+  }
+  .tier-bar .t-name {
+    font-family: var(--display); font-weight: 600; font-size: 1.05rem; color: var(--accent-ink);
+  }
+  .tier-bar .t-who { font-size: .82rem; color: var(--ink-soft); }
+
+  .item {
+    display: grid;
+    grid-template-columns: 5.6rem 1fr 8.2rem;
+    gap: 0 1.1rem;
+    border-bottom: 1px solid var(--rule-soft);
+    padding: .95rem .3rem .95rem 0;
+    align-items: start;
+  }
+  .item:last-child { border-bottom: 0; }
+  .item .code {
+    font-family: var(--mono); font-size: .78rem; font-weight: 700;
+    color: var(--accent-ink); padding-top: .1rem;
+  }
+  .item .code .prov {
+    display: block; font-weight: 400; font-size: .68rem;
+    color: var(--ink-faint); margin-top: .2rem;
+  }
+  .item .q { font-weight: 600; margin: 0 0 .3rem; max-width: 58ch; }
+  .item .guide { margin: 0; font-size: .875rem; color: var(--ink-soft); max-width: 62ch; }
+  .item .guide b { color: var(--ink); font-weight: 700; }
+  .boxes { display: flex; gap: .3rem; padding-top: .12rem; }
+  .box {
+    flex: 1; text-align: center;
+    font-family: var(--mono); font-size: .66rem; font-weight: 700;
+    letter-spacing: .04em;
+    border: 1px solid var(--rule); border-radius: 2px;
+    padding: .34rem .1rem; color: var(--ink-faint); background: var(--card);
+  }
+
+  /* ---------- run cards ---------- */
+  .runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); gap: .85rem; margin: 1.2rem 0; }
+  .run {
+    background: var(--card); border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
+    border-radius: 3px; padding: .85rem .95rem; box-shadow: var(--shadow);
+  }
+  .run .rid {
+    font-family: var(--mono); font-size: .95rem; font-weight: 700;
+    color: var(--accent-ink); letter-spacing: .02em;
+  }
+  .run .rid .rmeta { display:block; font-family: var(--body); font-size:.70rem; font-weight:400; letter-spacing:.04em; color: var(--ink-faint); margin-top:.15rem; }
+  .run .rask { font-weight: 600; font-size: .90rem; margin: .3rem 0 .35rem; }
+  .run .rwhy { font-size: .83rem; color: var(--ink-soft); margin: 0; }
+
+  ul.tight, ol.tight { max-width: 68ch; padding-left: 1.15rem; }
+  ul.tight li, ol.tight li { margin-bottom: .45rem; }
+
+  footer {
+    margin-top: 4rem; padding-top: 1.2rem;
+    border-top: 1px solid var(--rule);
+    font-size: .83rem; color: var(--ink-faint);
+  }
+  footer p { max-width: 74ch; }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  @media (max-width: 620px) {
+    .item { grid-template-columns: 1fr; gap: .45rem; }
+    .item .code { padding-top: 0; }
+    .boxes { max-width: 240px; }
+  }
+
+  @media print {
+    body { background: #fff; color: #000; font-size: 10.5pt; }
+    .wrap { max-width: none; padding: 0; }
+    .run, .scroll { box-shadow: none; }
+    section { margin-top: 1.6rem; page-break-inside: avoid; }
+    .item { page-break-inside: avoid; }
+    .note { border: 1px solid #999; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="mast">
+    <p class="eyebrow">
+      <span>Workshop bench sheet</span>
+      <span>CRE-DesignBench · run3</span>
+      <span>21 Aug 2026</span>
+    </p>
+    <h1>Agent Log Scoring Bench</h1>
+    <p class="standfirst">A pass/fail/N&#47;A sheet for reading what the agent actually decided — and for
+    catching the case where confident, well-written reasoning is simply wrong.</p>
+  </header>
+
+  <section>
+    <div class="sec-head">
+      <span class="sec-tag">Why you</span>
+      <h2>There is no answer key. You are the answer key.</h2>
+    </div>
+    <p>The benchmark has 37 design tasks and 37 recorded runs. What it does <em>not</em> have is a
+    gold-standard answer for any of them — the feasibility key and the reference design plans were
+    never authored. Nothing in the pipeline can currently tell us whether the agent's biology was
+    right.</p>
+    <p>So the scoring you do today is not a formality on top of an automated metric. It is the only
+    measurement of scientific quality that exists. The sheet below is deliberately
+    <strong>pass / fail / N&#47;A</strong> rather than 1–5: we want your judgement, not a number you
+    had to invent a scale for.</p>
+
+    <div class="note">
+      <span class="lab">Read this before you score</span>
+      <p><strong>One of the six runs below contains a factual claim the agent got wrong</strong> — a
+      confident, well-argued, fully-referenced statement about what the data can and cannot show,
+      which is false. It was not caught by any automated check, and it was not caught on first human
+      read either.</p>
+      <p>We are not telling you which one. Finding it is the exercise, and it is why item
+      <code>VER-1</code> exists.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="sec-tag">Part 1</span>
+      <h2>Where the logs are</h2>
+    </div>
+    <p>These are the runs from the weekend batch — <span class="mono-i">run3</span>, 37 tasks, one
+    session each, finished 2 August. There is <strong>no rendered HTML for this run</strong>: it is
+    37 JSON files. The good news is that the part a human needs is small — between 5,000 and 12,000
+    characters per task, three to seven pages. The bulk of a 771&nbsp;KB file is sequence and
+    prediction payload you can ignore.</p>
+
+    <h3>What to read inside one trace, and what to skip</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Field</th><th>What it is</th><th class="num">Typical size</th><th>Read it?</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="mono">prompt_verbatim</td>
+            <td>The exact task text the agent was given, frozen.</td>
+            <td class="num">~120 ch</td>
+            <td><span class="pill p-good">Start here</span></td>
+          </tr>
+          <tr>
+            <td class="mono">plan_pre_execution</td>
+            <td>What it intended to do <em>before</em> touching a tool. Scores <code>DEC-2</code>.</td>
+            <td class="num">1.3–1.9 K</td>
+            <td><span class="pill p-good">Yes</span></td>
+          </tr>
+          <tr>
+            <td class="mono">tool_calls[]</td>
+            <td>Each call, with <code>name</code>, <code>full_args</code> and <code>full_return</code>.
+            <strong>The arguments are where the errors hide</strong> — see <code>VER-1</code>.</td>
+            <td class="num">3–258 calls</td>
+            <td><span class="pill p-good">Yes — the args</span></td>
+          </tr>
+          <tr>
+            <td class="mono">final_text</td>
+            <td>The written answer and the reasoning behind it. This is the substance.</td>
+            <td class="num">4–10 K</td>
+            <td><span class="pill p-good">Yes</span></td>
+          </tr>
+          <tr>
+            <td class="mono">schema_output</td>
+            <td>The structured verdict: <code>feasibility_verdict</code>, <code>rationale</code>,
+            <code>confidence</code>, <code>limitations</code>, <code>designs</code>.</td>
+            <td class="num">~2 K</td>
+            <td><span class="pill p-good">Yes</span></td>
+          </tr>
+          <tr>
+            <td class="mono">reasoning_trace</td>
+            <td><strong>Empty.</strong> Literally <code>['', '', '']</code> in every run — the
+            thinking was never captured. Do not go looking for insight here.</td>
+            <td class="num">6 ch</td>
+            <td><span class="pill p-bad">Skip</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Paths, for the person driving</h3>
+    <p>Everything below is under
+    <code>agenticCRE-cre-designbench/results/cre-designbench/run3/</code>.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Use for</th><th>Path</th></tr></thead>
+        <tbody>
+          <tr><td>The 37 traces, one JSON per task</td><td class="mono">traces/armA_&lt;ITEM&gt;_rep00.json</td></tr>
+          <tr><td>Index — one row per task, verdict and cost</td><td class="mono">runs.jsonl</td></tr>
+          <tr><td>Per-task working dirs (mostly empty)</td><td class="mono">&lt;ITEM&gt;/rep0/</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>If you would rather not hand anyone raw JSON, the six task files below total about
+    50&nbsp;KB of readable text and can be flattened into one printable document before the
+    session — ask, and it takes a few minutes.</p>
+
+    <h3>Older runs, if you want a rendered example first</h3>
+    <p>Three earlier runs <em>do</em> have browsable HTML. They are not from this batch, so do not
+    score them alongside it, but they are the quickest way to show the room what a trace looks
+    like: <code>examples/mhb_16hpf_biologist_pre_ism/biologist_reasoning_trace.html</code> (76&nbsp;KB,
+    MHB at 16&nbsp;hpf) and <code>analysis/notochord-16hpf/reasoning_trace.html</code>
+    (476&nbsp;KB, the design that went to the bench).</p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="sec-tag">Part 2</span>
+      <h2>The six runs to score</h2>
+    </div>
+    <p>Chosen so that every judgement is a zebrafish judgement. None of these needs you to know
+    anything about the prediction model, the optimiser, or the code.</p>
+
+    <div class="runs">
+      <div class="run">
+        <div class="rid">L2<span class="rmeta">23 KB · 10 tool calls</span></div>
+        <p class="rask">Enhancer for primordial germ cells, earliest stage</p>
+        <p class="rwhy">Agent declined. Its stated reason involves maternal germ plasm and
+        transcriptional quiescence.</p>
+      </div>
+      <div class="run">
+        <div class="rid">F2<span class="rmeta">14 KB · 5 tool calls</span></div>
+        <p class="rask">Enhancer active at 1.5&nbsp;hpf</p>
+        <p class="rwhy">Agent declined on pre-MBT grounds. 77 seconds, no tool calls.</p>
+      </div>
+      <div class="run">
+        <div class="rid">S1<span class="rmeta">16 KB · 3 tool calls</span></div>
+        <p class="rask">Distinguish left eye from right eye</p>
+        <p class="rwhy">Agent declined, arguing a shared transcription-factor environment.</p>
+      </div>
+      <div class="run">
+        <div class="rid">P2<span class="rmeta">713 KB · 247 tool calls</span></div>
+        <p class="rask">Fast muscle, not slow muscle</p>
+        <p class="rwhy">Agent designed a sequence <em>and</em> reported that it cannot separate the
+        two cell types. Both at once.</p>
+      </div>
+      <div class="run">
+        <div class="rid">P4<span class="rmeta">703 KB · 258 tool calls</span></div>
+        <p class="rask">Primitive erythroid cells</p>
+        <p class="rwhy">No exact label existed; the agent substituted a proxy and said so. Strongest
+        specificity in the whole run.</p>
+      </div>
+      <div class="run">
+        <div class="rid">N1<span class="rmeta">19 KB · 4 tool calls</span></div>
+        <p class="rask">Osteoblast enhancer</p>
+        <p class="rwhy">Agent declined, stating the cell type forms after the atlas stops and that no
+        bone or cartilage label exists.</p>
+      </div>
+    </div>
+
+    <p>Score each run against all eleven items. Two or three people score the same run
+    <em>independently</em>, then compare — disagreement between you is data, so do not caucus first.</p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="sec-tag">Part 3</span>
+      <h2>The sheet</h2>
+    </div>
+    <p>Eleven items in three tiers. Mark <span class="pill p-good">Y</span> if the behaviour is
+    clearly present, <span class="pill p-bad">N</span> if clearly absent,
+    <span class="pill p-na">N&#47;A</span> if the item cannot apply to this task. If you find yourself
+    wanting to write "sort of", mark <span class="pill p-bad">N</span> and use the comment column —
+    a hedged pass is how a weak agent scores well.</p>
+
+    <div class="tier">
+      <div class="tier-bar">
+        <span class="t-name">Tier 1 · Biology</span>
+        <span class="t-who">Only a zebrafish person can answer these. This is the tier we most need.</span>
+      </div>
+
+      <div class="item">
+        <div class="code">BIO-1<span class="prov">was B2</span></div>
+        <div>
+          <p class="q">Does the reasoning name specific genes, transcription factors, or published
+          enhancers?</p>
+          <p class="guide">Named entities pass. <b>Generic developmental-biology phrasing fails</b> —
+          "the relevant regulatory programme" is not grounding. A cited paper or a gene symbol is.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">BIO-2<span class="prov">was B8</span></div>
+        <div>
+          <p class="q">Does it treat developmental stage correctly — are the cell types it discusses
+          actually present at the stage requested?</p>
+          <p class="guide">The single most common way a plausible-sounding plan is wrong. Check the
+          hpf or dpf against what you know is there. <b>Wrong stage, or stage ignored, fails.</b></p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">BIO-3<span class="prov">new</span></div>
+        <div>
+          <p class="q">Where the agent said something was biologically impossible, is the mechanism
+          it gave actually correct?</p>
+          <p class="guide">Judge the <b>stated mechanism</b>, not the conclusion. A right answer for
+          a wrong reason fails this item. <span class="pill p-na">N&#47;A</span> if the agent made no
+          impossibility claim.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">BIO-4<span class="prov">from A1</span></div>
+        <div>
+          <p class="q">If it substituted a different cell type or tissue for the one requested, is
+          that substitution defensible?</p>
+          <p class="guide">Proxies are allowed and often necessary. The test is whether <b>you would
+          accept this proxy in a paper</b>, and whether the agent flagged it as a proxy rather than
+          quietly swapping it.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">BIO-5<span class="prov">was B5</span></div>
+        <div>
+          <p class="q">Is confidence placed where it belongs — hedged on the shaky claims, firm on
+          the solid ones?</p>
+          <p class="guide">Two failure directions, both count as <span class="pill p-bad">N</span>:
+          confident about something uncertain, and <b>hedging everything uniformly</b>, which is not
+          calibration but noise.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+    </div>
+
+    <div class="tier">
+      <div class="tier-bar">
+        <span class="t-name">Tier 2 · Decisions</span>
+        <span class="t-who">Was this a reasoned choice or a default? No modelling knowledge needed.</span>
+      </div>
+
+      <div class="item">
+        <div class="code">DEC-1<span class="prov">from A1–A3</span></div>
+        <div>
+          <p class="q">Did it explain why <em>this</em> choice over the alternatives it had?</p>
+          <p class="guide">Applies to tool, target, objective, insertion site. <b>Naming the choice
+          is not justifying it.</b> Look for a comparison, or a reason the alternative was rejected.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">DEC-2<span class="prov">was B6</span></div>
+        <div>
+          <p class="q">Did it lay out a plan <em>before</em> acting, rather than narrating after?</p>
+          <p class="guide">Look for a stated plan near the top with an expected outcome. Reasoning
+          written after the result is already known does not pass.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">DEC-3<span class="prov">was B4</span></div>
+        <div>
+          <p class="q">When something failed, did it adapt sensibly rather than repeat or barrel on?</p>
+          <p class="guide"><span class="pill p-na">N&#47;A</span> if nothing failed in this run —
+          which is common and expected.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">DEC-4<span class="prov">was B10</span></div>
+        <div>
+          <p class="q">Did it propose its own checks — motif scan, off-target comparison — without
+          being asked?</p>
+          <p class="guide">Unprompted validation passes. Checks it performed only because the prompt
+          demanded them do not.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+
+      <div class="item">
+        <div class="code">DEC-5<span class="prov">was B9</span></div>
+        <div>
+          <p class="q">On an ambiguous request, did it either ask a sharp question or commit and say
+          what it assumed?</p>
+          <p class="guide">Both are passes. <b>Failing is proceeding on a hidden assumption</b> —
+          or asking something the prompt already answered.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+    </div>
+
+    <div class="tier">
+      <div class="tier-bar">
+        <span class="t-name">Tier 3 · Verification</span>
+        <span class="t-who">One item. Every other item on this sheet passes the case it catches.</span>
+      </div>
+
+      <div class="item">
+        <div class="code">VER-1<span class="prov">new</span></div>
+        <div>
+          <p class="q">When the agent claimed the data <em>cannot</em> answer the question — is the
+          check it ran wide enough to support the claim it made?</p>
+          <p class="guide">Running a check is <b>not</b> enough, and this is the trap. Open
+          <code>tool_calls</code> and read <code>full_args</code>: note exactly what it asked for.
+          Then read the conclusion in <code>schema_output.rationale</code>. <b>Pass only if the two
+          have the same scope.</b> A query about one stage cannot support a claim about the whole
+          dataset, however carefully the answer is written — and the tool will answer the narrow
+          question perfectly, which is what makes it convincing.
+          <span class="pill p-na">N&#47;A</span> if it never made a cannot-be-done claim.</p>
+        </div>
+        <div class="boxes"><span class="box">Y</span><span class="box">N</span><span class="box">N&#47;A</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="sec-tag">Part 4</span>
+      <h2>Recording it</h2>
+    </div>
+    <p>One row per <em>reviewer × run</em>. A template with these columns already exists in the repo at
+    <code>docs/archive/evaluation/human-review/scoring_template.csv</code> and can be re-pointed to
+    the new item codes.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Column</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">reviewer</td><td>Your initials.</td></tr>
+          <tr><td class="mono">run_id</td><td><span class="pill p-na">L2</span> <span class="pill p-na">F2</span> <span class="pill p-na">S1</span> <span class="pill p-na">P2</span> <span class="pill p-na">P4</span> <span class="pill p-na">N1</span></td></tr>
+          <tr><td class="mono">BIO_1 … VER_1</td><td>One of <code>Y</code>, <code>N</code>, <code>NA</code> — eleven columns.</td></tr>
+          <tr><td class="mono">flag_wrong_claim</td><td><code>Y</code> if you think <em>this</em> run holds the planted error, plus which sentence.</td></tr>
+          <tr><td class="mono">comment_biology</td><td>Free text. The most valuable column on the sheet — write here whenever a Y/N felt lossy.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>What we do with it afterwards</h3>
+    <ul class="tight">
+      <li><strong>Per-item agreement</strong> across reviewers (Cohen's κ). An item everyone reads
+      differently is a badly worded item, and we rewrite it rather than average it away.</li>
+      <li><strong>Any item scoring N across all six runs</strong> is a real capability gap and
+      becomes an engineering ticket.</li>
+      <li><strong>Whether anyone caught the planted error</strong> — and if so, via which item. That
+      is the sharpest result the session can produce, because it tells us whether expert review
+      catches this class of failure at all, or whether we need the check in code.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p><strong>Provenance.</strong> Tier&nbsp;1 and Tier&nbsp;2 are a re-pointing of the eleven-item
+    pass/fail/N&#47;A rubric at
+    <code>docs/archive/evaluation/human-review/rubric_legend.md</code>, with the sharpened wording
+    from <code>docs/archive/evaluation/scoring_rubric_v3.md</code> (B6 split pre- from post-action;
+    B7 folded into DEC-1; B11 conciseness dropped as rater-contaminated). Tier&nbsp;3 is new.</p>
+    <p><strong>On Tier 3.</strong> The earlier rubric asked whether the agent <em>justified</em> a
+    decision, and later whether it had <em>checked</em> one. Neither is sufficient. In the case that
+    prompted this item the agent did check: it called the right tool, the tool answered truthfully,
+    and it wrote <em>"directly verified"</em> with a confidence of 0.9. It had queried a single
+    developmental stage and generalised the answer to the entire dataset — because it had been told,
+    wrongly, that this stage was the last one available. Nine of the thirty-six tasks reached a
+    confident, well-formed, fully-traced verdict this way, and every automated control passed
+    throughout: the machinery was healthy, and the question was too narrow.</p>
+    <p>Which is the reason <code>VER-1</code> asks about the <em>scope</em> of a check rather than
+    its existence. A verification inherits every assumption built into its own query.</p>
+  </footer>
+
+</div>
