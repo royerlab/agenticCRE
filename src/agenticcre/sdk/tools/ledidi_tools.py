@@ -322,6 +322,7 @@ def ledidi_edit(
     eps: float = 0.01,  # Higher eps=0.01 reduces base flip difficulty (4.6 vs 9.2 logits)
     objective_mode: str = "simple",  # "simple" (T-B) or "log_gap" (log(T+e)-log(B+e))
     ratio_epsilon: float = 0.1,  # epsilon used by the log_gap objective
+    target_specificity: float = 5.0,  # setpoint Ledidi drives toward; see y_bar below
     cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
     insertion_site: Optional[str] = None,  # registry site name; None = registry default
     minimal_promoter_seq: Optional[str] = None,  # None = whatever the instance carries
@@ -617,11 +618,27 @@ def ledidi_edit(
         print(f"[DEBUG] Edit lambda: {l} (applied to element region only, not full {tools.window_size} bp)")
         print(f"[DEBUG] Position lock: per-base -1000 outside the element window")
 
-    # Target: we want output to be as negative as possible (high specificity)
-    # The wrapper returns -(target - bg), so we want this to be negative (i.e., specificity positive)
-    # Setting y_bar to -1.0 as a reasonable target (~1.0 specificity)
-    # Using -10 causes loss to be ~100 which may have vanishing gradients
-    y_bar = torch.tensor([[-1.0]], dtype=torch.float32).to(device)
+    # Ledidi minimises (model_output - y_bar)^2, and this wrapper's "output" IS
+    # the loss: -specificity + l * edit_penalty. So y_bar is literally the
+    # specificity Ledidi aims at, and the objective is a SETPOINT, not a maximum.
+    #
+    # This was hardcoded to -1.0 ("a reasonable target (~1.0 specificity)"), which
+    # capped the arm: the gradient vanishes exactly at log_gap 1.0 and any
+    # overshoot is pushed back down. Five MHB runs landed at 0.9737-1.0028 with
+    # output_loss driven to 4e-6 -- the objective satisfied, not exhausted -- and
+    # the same ceiling showed up independently on notochord. The arm was measuring
+    # "can Ledidi hit 1.0", not "how specific can Ledidi get".
+    #
+    # Setting the default beyond anything reachable on this oracle (the best
+    # measured arm is ~1.13) makes the squared error monotone decreasing in
+    # specificity across the whole reachable range, i.e. maximisation.
+    #
+    # The old comment claimed -10 "may have vanishing gradients". That is
+    # backwards for a squared error: d/dx (x - y)^2 = 2(x - y), so a LARGER
+    # residual gives a LARGER gradient, and it is y_bar = -1 that zeroes the
+    # gradient once specificity reaches 1. Kept configurable so the value can be
+    # swept rather than argued about.
+    y_bar = torch.tensor([[-float(target_specificity)]], dtype=torch.float32).to(device)
 
     # Run Ledidi optimization on full sequence with input_mask
     history = None
@@ -773,6 +790,10 @@ def ledidi_edit(
         "target_celltype": target_celltype,
         "timepoint": timepoint,
         "max_iter": max_iter,
+        # Recorded so a result always states the setpoint it aimed at. A run that
+        # stops near this value has hit its target rather than its ceiling.
+        "target_specificity": float(target_specificity),
+        "objective_mode": objective_mode,
         "history": history_records,
         "output_csv": output_csv,
     }
