@@ -18,11 +18,15 @@ result to cite.** The single-start table further down is the older legacy-scaffo
 | **AdaLead** | 1.1310 | 0.0075 | 5 | 60,000 |
 | **ISM** | 1.1177 | 0.0266 | 5 | 60,000 |
 | SA (1 proposal) | 1.0748 | 0.0256 | 5 | 60,001 |
+| **Ledidi** | **1.0680** | 0.0250 | 5 | **~1,000** |
 | FastSeqProp-STE | 1.0145 | 0.0239 | 5 | 551 |
-| Ledidi | 0.9928 | 0.0118 | 5 | ~1,000 |
 
 **What replicates:** the three discrete methods beat the two gradient methods. Difference
-0.104, SE 0.011, t = 9.8.
+0.067, SE 0.014, t = 4.70.
+
+**The cheapest arm is competitive.** Ledidi reaches 1.0680 on about 1,000 forward passes and
+is statistically indistinguishable from SA at 60,001 (difference 0.007, t = 0.42) -- 60x less
+compute for the same result.
 
 **What does NOT:** any ranking among the leaders. AdaLead leads ISM by 0.0133 with SE 0.0124
 on that difference (t = 1.07). Do not write "AdaLead is best".

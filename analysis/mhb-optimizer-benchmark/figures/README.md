@@ -139,7 +139,7 @@ the raw runs. They did at 2026-08-12, byte for byte.
 > **SUPERSEDED FOR RANKING (2026-08-20).** Everything in this section describes the n=1
 > legacy-scaffold figure. `si3_replication.{png,pdf}` now measures the same five methods from
 > five shared starts on the real reporter scaffold, n=5 per arm: AdaLead 1.131, ISM 1.118,
-> SA-1prop 1.075, FSP-STE 1.015, Ledidi 0.993. The resolution argument below was CORRECT --
+> SA-1prop 1.075, Ledidi 1.068, FSP-STE 1.015. The resolution argument below was CORRECT --
 > the leading pair are still unseparated, now by replicates (difference 0.013, SE 0.012) rather
 > than by one arm's start spread. But the ORDERING below does not transfer: SA-1prop drops from
 > first to third and ISM rises from third to second. Cite the replication, not this.

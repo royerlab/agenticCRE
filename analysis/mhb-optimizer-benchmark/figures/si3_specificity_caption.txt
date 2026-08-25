@@ -15,14 +15,19 @@ better against it -- but see the resolution paragraph below before reading that 
 REPLICATED 2026-08-20, AND THE ORDERING DID NOT TRANSFER. Every arm below is n=1 on the LEGACY
 scaffold. A separate experiment repeated the comparison properly: si3_replication.png, 25 runs, five
 optimizers each run from the same five random start sequences, on the REAL reporter scaffold, n=5 per
-arm. Its means are AdaLead 1.131, ISM 1.118, SA at one proposal 1.075, FastSeqProp-STE 1.015, Ledidi
-0.993. Two consequences for this figure. First, its resolution argument was CORRECT and is now backed
+arm. Its means are AdaLead 1.131, ISM 1.118, SA at one proposal 1.075, Ledidi 1.068,
+FastSeqProp-STE 1.015. (The Ledidi arm was re-run 2026-08-24: its first value, 0.993, came from a
+hardcoded y_bar of -1.0 that made its objective a setpoint at specificity 1.0 rather than a
+maximisation. Five of five seeds improved on re-run, paired t = 6.6.) Two consequences for this
+figure. First, its resolution argument was CORRECT and is now backed
 by replicates rather than by one arm's start spread: the leading pair differ by 0.013 against a
 standard error of 0.012 on that difference, so the top two are still unseparated. Second, the ORDERING
 here does not survive. SA at one proposal led this figure at 1.232 and places third under replication;
 ISM moves from third to second. Carry no ordering forward from this figure. What replicates is the
-family split -- the three discrete methods beat the two gradient methods, with a difference of 0.104
-against a standard error of 0.011. Read this figure as the audit record it is, not as a result. The two
+family split -- the three discrete methods beat the two gradient methods, with a difference of 0.067
+against a standard error of 0.014, t = 4.70. That was 0.104 and t = 9.8 before the Ledidi correction;
+a third of the effect was the capped arm, and Ledidi now sits fourth rather than last while spending
+roughly a sixtieth of the discrete arms' forward passes. Read this figure as the audit record it is, not as a result. The two
 figures sit on different scaffolds and their absolute T and B must never appear side by side.
 
 SIX ARMS ARE n=1: one seed, one target, one scaffold, no replicate. So SA at one proposal "beats ISM on
