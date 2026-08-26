@@ -2678,12 +2678,14 @@ RENDERER_JS = r"""/* ===========================================================
     ['N', 'N', 'o-n', 'No.']
   ];
   var OPTS_B = [
-    ['NA-item', 'n/a item', 'o-nai', 'Not applicable by the item\'s own design — this ' +
-      'item cannot apply to this run (e.g. BIO-3 when the run makes no impossibility ' +
-      'claim). A substantive judgement.'],
-    ['NA-agent', 'n/a agent', 'o-naa', 'The agent never created the opportunity ' +
-      '(e.g. DEC-3 when nothing failed). Counted as No by the analysis, and its rate ' +
-      'reported separately, so a run cannot score higher by attempting less.'],
+    ['NA-item', 'n/a item', 'o-nai', 'OUT OF SCOPE for this run by the item\'s own ' +
+      'design, so there is nothing here to judge (e.g. BIO-3 when the run makes no ' +
+      'impossibility claim). A substantive judgement.'],
+    ['NA-agent', 'n/a agent', 'o-naa', 'IN SCOPE, but the event this item keys on ' +
+      'never happened, so the agent gave you no opportunity to judge it (e.g. DEC-3 ' +
+      'when nothing failed; BIO-2 and BIO-6 when no target was chosen). Counted as No ' +
+      'by the analysis, and its rate reported separately, so a run cannot score higher ' +
+      'by attempting less.'],
     ['ABSTAIN', 'abstain', 'o-ab', 'Outside my expertise. Missing data, not a judgement, ' +
       'and different from either n/a. Analysed as absent, never as No.']
   ];
@@ -2694,28 +2696,50 @@ RENDERER_JS = r"""/* ===========================================================
     '<div class="sc-key"><b>What the five answers mean</b>' +
     '<span><b class="k-y">Y</b> yes</span>' +
     '<span><b class="k-n">N</b> no</span>' +
-    '<span><b class="k-nai">n/a item</b> the item cannot apply to this run, by its own ' +
-    'design. A judgement.</span>' +
-    '<span><b class="k-naa">n/a agent</b> the agent never created the opportunity. ' +
-    'The analysis counts this as <b>No</b> and reports its rate, so a run cannot score ' +
-    'higher by attempting less.</span>' +
+    /* The choosing rule, worded as the reviewer guide words it: a scope test.
+       Out of scope is n/a item; in scope but the keyed event never happened is
+       n/a agent. This block and the option tooltips are the two places a
+       reviewer meets the rule at the moment of choosing, and this one is always
+       visible -- a trackpad user may never see a hover title. */
+    '<span><b class="k-nai">n/a item</b> the item is <b>out of scope</b> for this run ' +
+    'by its own design, so there is nothing here to judge. A judgement in itself.</span>' +
+    '<span><b class="k-naa">n/a agent</b> the item <b>is in scope</b>, but the event it ' +
+    'keys on never happened — the agent gave you no opportunity to judge it. The ' +
+    'analysis counts this as <b>No</b> and reports its rate separately, so a run cannot ' +
+    'score higher by attempting less.</span>' +
     '<span><b class="k-ab">abstain</b> outside your expertise. Missing data, not a ' +
     'judgement — analysed as absent, never as No.</span>' +
     '<span class="sc-key-n">A <b>why?</b> note is required on N, n/a item and n/a ' +
     'agent, and optional on Y and abstain.</span></div>';
 
-  /* The one value translation in the renderer, and it is load-bearing.
-     `prescore` says "NA"; the UI has no plain NA. DEC-3's own evidence -- "zero of
-     N recorded calls failed, so there was nothing to adapt to" -- is the definition
-     of NA-agent: the agent never created the opportunity, which the analysis counts
-     as No so that attempting less cannot raise a score. Writing the generic "NA"
-     would be accepted by the endpoint (it is in SCORE_VOCAB) and would silently
-     discard that distinction, which is the F2 failure mode: well-formed and wrong.
-     No plain "NA" ever leaves this UI. */
-  function wireValue(v) {
-    return v === 'NA' ? 'NA-agent' : v;
+  /* The five values this UI can express. `prescore` used to say "NA" for DEC-3 and
+     this function silently rewrote it to "NA-agent"; the data now says "NA-agent"
+     directly, so the rewrite is gone. A rewrite and a schema rule encoding the same
+     decision in two places is a drift point, and the one that would drift silently
+     is the rewrite.
+
+     What replaces it is a GUARD, not nothing. `SCORE_VOCAB` on the endpoint accepts
+     plain "NA", so a value this UI cannot express would be accepted by the server
+     and quietly lose the NA-item / NA-agent distinction -- the F2 failure mode:
+     well-formed and wrong. So an unexpected value refuses to pre-fill and says so
+     on the console. The visible consequence is a missing pre-fill, which shows up
+     in the rail's count; the invisible consequence of translating would be a wrong
+     mark in the CSV. */
+  var UI_VALUES = { 'Y': 1, 'N': 1, 'NA-item': 1, 'NA-agent': 1, 'ABSTAIN': 1 };
+
+  function uiValue(v) {
+    if (v == null) return null;
+    if (UI_VALUES[v]) return v;
+    if (window.console && window.console.error) {
+      window.console.error('[designbench] prescore offered the value ' +
+        JSON.stringify(v) + ', which this UI cannot express. Not pre-filling. ' +
+        'Allowed: ' + Object.keys(UI_VALUES).join(', ') + '. If this is "NA", the ' +
+        'data regressed: the endpoint would accept it and the NA-item/NA-agent ' +
+        'distinction would be lost silently.');
+    }
+    return null;
   }
-  window.DBPRESCORE_MAP = wireValue;
+  window.DBUI_VALUE = uiValue;
 
   function renderScoring(run) {
     var wrap = el('div', 'scoring');
@@ -2761,10 +2785,14 @@ RENDERER_JS = r"""/* ===========================================================
          deliberately stay empty -- pre-filling presence-detection would turn a
          judgement into a rubber stamp and inflate agreement without improving it. */
       var p = pre[it.code];
+      /* Resolved once, here, so the label and the data-prefill attribute cannot
+         disagree about what was offered. A value this UI cannot express becomes
+         null, which turns the row into evidence-only. */
+      var pv = p ? uiValue(p.value) : null;
       if (p && (p.evidence || p.note)) {
-        extra += '<span class="il-pre' + (p.value ? ' il-pre-v' : '') + '">' +
-                 (p.value
-                   ? '<b>Pre-filled ' + esc(wireValue(p.value)) +
+        extra += '<span class="il-pre' + (pv ? ' il-pre-v' : '') + '">' +
+                 (pv
+                   ? '<b>Pre-filled ' + esc(pv) +
                      '</b> &mdash; confirm or change it. '
                    : '<b>Evidence, not an answer.</b> ') +
                  esc(p.evidence || '') +
@@ -2790,7 +2818,7 @@ RENDERER_JS = r"""/* ===========================================================
         td.setAttribute('data-rv', rv);
         /* Read by the glue after restore: applied only where the reviewer has no
            saved mark, so a pre-fill never overwrites an answer. */
-        if (p && p.value) td.setAttribute('data-prefill', wireValue(p.value));
+        if (pv) td.setAttribute('data-prefill', pv);
         tr.appendChild(td);
       }
       tb.appendChild(tr);
