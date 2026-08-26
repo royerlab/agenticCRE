@@ -309,9 +309,19 @@ def prescore_split(marks, meta, modes):
         print("  it is not independent evidence of agreement -- every reviewer saw the same")
         print("  suggestion, so the anchoring does not cancel out between them.")
     if not meta:
-        print("  No --meta runs.json given, so pre-filled marks cannot be separated.")
-        print("  Agreement figures below therefore include DEC-2 and DEC-3 confirmations.")
-        return set(), kind
+        print("  " + "!" * 74)
+        print("  NO --meta runs.json GIVEN, so the anchored cell set cannot be derived.")
+        print("  The anchor is a property of the CORPUS -- the cells carrying a prescore")
+        print("  value, which the reviewer was SHOWN in both display and mark mode -- not")
+        print("  of the export. Without runs.json this tool cannot tell which cells those")
+        print("  are, and it will NOT report an empty anchored bucket: an empty bucket is")
+        print("  indistinguishable from a correct one, and would put every anchored cell")
+        print("  into the headline, inflating it by exactly the anchoring the split exists")
+        print("  to separate. The split is REFUSED below instead.")
+        print("")
+        print("  Re-run with:  --meta runs.json")
+        print("  " + "!" * 74)
+        return set(), kind, False
     pre_cells = set(meta["prefilled"].keys())
     touched = Counter()
     changed = []
@@ -346,7 +356,7 @@ def prescore_split(marks, meta, modes):
         print("  from a reviewer's own mark. Excluding is the conservative choice -- it can")
         print("  only lower the apparent agreement, never raise it -- but it is a choice,")
         print("  not a fact about the data.")
-    return pre_cells, kind
+    return pre_cells, kind, True
 
 
 def _agreement_block(label, cell, items, reviewers, anchor, meta, why_note):
@@ -449,7 +459,7 @@ def _agreement_block(label, cell, items, reviewers, anchor, meta, why_note):
 
 
 def agreement(marks, runs, items, meta, pre_cells, anchor, collapse, mode_conflict,
-              mode_kind):
+              mode_kind, anchor_known):
     """Agreement, reported as two buckets that are never pooled into one number.
 
     The distinction the split exists for: "the reviewer authored this mark" and "this mark
@@ -492,6 +502,12 @@ def agreement(marks, runs, items, meta, pre_cells, anchor, collapse, mode_confli
         bucket.setdefault(key, {})[m["reviewer"]] = val(m["score"])
 
     print("  reviewers: %s" % ", ".join(reviewers))
+    if not anchor_known:
+        print("")
+        print("  SPLIT REFUSED: without --meta the anchored cells cannot be identified, so")
+        print("  a headline figure here would silently include them. No agreement number is")
+        print("  printed. Everything above this section is unaffected.")
+        return
     anchored_items = sorted({k[1] for k in pre_cells}) if pre_cells else []
 
     _agreement_block("HEADLINE - unanchored items (no pre-filled value was shown)",
@@ -672,12 +688,12 @@ def main(argv=None):
     completeness(all_marks, runs, items)
     distribution(all_marks, items, meta)
     per_run(all_marks, runs, items, meta)
-    pre_cells, mode_kind = prescore_split(all_marks, meta, modes)
+    pre_cells, mode_kind, anchor_known = prescore_split(all_marks, meta, modes)
     anchor = None
     if a.anchor:
         anchor = [x.strip() for x in a.anchor.split(",") if x.strip()]
     agreement(all_marks, runs, items, meta, pre_cells, anchor, a.na_agent_as_no,
-              mode_conflict, mode_kind)
+              mode_conflict, mode_kind, anchor_known)
     notes_section(all_notes, all_marks)
     print("")
     return 0

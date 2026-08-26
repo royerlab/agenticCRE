@@ -289,6 +289,40 @@ if not hit:
     print("     without   : %s" % sorted(kg.items())[:4])
 results.append(hit)
 
+def anchored_count(out):
+    m = re.search(r"ANCHORED cells - (\d+) cells", out)
+    return int(m.group(1)) if m else 0
+
+
+# 21. THE INVARIANT eng-frontend's finding is about: the anchor is a property of the
+#     CORPUS, so the same marks exported in either mode must report the SAME anchored
+#     count. If this ever differs, the bucket is being keyed on the export instead.
+d_out, _ = run(*pair("display"))
+m_out, _ = run(*pair("mark"))
+dc, mc = anchored_count(d_out), anchored_count(m_out)
+hit = dc == mc and dc > 0
+print("  %-38s rc=0 found=%-5s %s  (display %d, mark %d)"
+      % ("same anchored count in both modes", hit, "PASS" if hit else "** FAILED **",
+         dc, mc))
+results.append(hit)
+
+# 22. and the bucket must be NON-EMPTY -- 20/20 could pass against an empty one, which is
+#     how the display-mode hole survived a green suite.
+hit = dc == 45 and "no cells in this bucket" not in d_out
+print("  %-38s rc=0 found=%-5s %s" % ("anchored bucket is non-empty (45)", hit,
+                                      "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 23. without --meta the split is REFUSED, not silently empty
+files = pair("display")
+p = subprocess.Popen([sys.executable, TOOL] + files,
+                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+nm = p.communicate()[0].decode("utf-8")
+hit = ("SPLIT REFUSED" in nm and "NO --meta" in nm and "kappa " not in nm)
+print("  %-38s rc=%d found=%-5s %s" % ("no --meta refuses the split", p.returncode, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
 for p in (A, B):
     if os.path.exists(p):
         os.remove(p)

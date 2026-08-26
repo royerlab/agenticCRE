@@ -172,6 +172,13 @@ it pushes agreement up on exactly those items. In `mark` mode the anchored bucke
 the nine zero-failure runs and unanchored on the other 27, so it appears in both buckets
 with different cells in each.
 
+**The anchored set comes from `runs.json`, not from the CSV.** The anchor is what the
+reviewer was *shown*, and both builds show it on the same 45 cells — so keying the bucket on
+the exported mark would empty it in `display` mode and put every anchored cell back into the
+headline. `--meta` is therefore required for the split: **without it the split is refused**
+and no agreement number is printed, rather than reporting an empty anchored bucket that is
+indistinguishable from a correct one.
+
 **Passing files with different modes refuses agreement**, for the same reason a kappa is
 refused on zero variance: a `display` mark is a judgement and a `mark` mark may be an
 untouched default, so comparing them measures the build rather than the reviewers.
@@ -181,4 +188,4 @@ an unrecognised key is carried and reported so a later metadata row cannot break
 the way the first one did.
 
 Evidence: `scratchpad/engA-score/` — `make_synthetic.py` builds test CSVs with planted
-defects, `mutate.py` breaks one thing at a time and asserts the report says so (20/20).
+defects, `mutate.py` breaks one thing at a time and asserts the report says so (23/23).
