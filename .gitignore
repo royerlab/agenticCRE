@@ -326,3 +326,7 @@ results/cre-designbench/agent_written_helpers/
 analysis/seed-exploration/figures/si1-pareto-sweep/*.pdf
 analysis/seed-exploration/figures/si1-pareto-sweep/*.png
 analysis/seed-exploration/figures/si1-pareto-sweep/*.svg
+
+# designbench-review: verification evidence is committed, but not regenerable duplicates
+analysis/designbench-review/scratchpad/**/*.bak
+analysis/designbench-review/scratchpad/**/*.good

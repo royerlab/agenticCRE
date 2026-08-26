@@ -67,6 +67,9 @@ ROLE_LABEL = {
     "comp-biologist": "Computational biologist",
 }
 ROLE_CLASS = {"": "orc", "biologist": "bio", "ai-ml-scientist": "mls", "comp-biologist": "cmp"}
+# The inverse. `decisions[].role` in the JSON is the kind, per spec 2, so the label has to
+# be recoverable from it without a reverse scan of ROLE_CLASS.
+ROLE_LABEL_BY_KIND = dict((ROLE_CLASS[r], ROLE_LABEL[r]) for r in ROLE_CLASS)
 
 RUBRIC = [
     ("BIO-1", "Names specific genes / TFs / enhancers",
@@ -144,8 +147,62 @@ ORACLE_RE = re.compile(r"\b(" + "|".join(re.escape(o) for o in ORACLES) + r")\b"
 CT_STOP = {"fin", "liver", "brain", "comp", "max", "ran", "gut", "neuron", "eye"}
 
 
+# Bumped on ANY rubric or run-set change (spec 1). BUILD namespaces localStorage and is
+# the key the backend de-dupes on, so changing the rubric without bumping it would reload
+# a reviewer's stale answers into changed items.
+BUILD = "run3"
+
+# Reviewer slots R1..R7. The page generates a column, a name input and a blinding
+# CSS rule per slot; ?rv=R3 locks a reviewer to one of them.
+SLOTS = 7
+
+# Apps Script /exec URL. While it is the placeholder the page disables Submit and
+# leaves Export CSV working, so the instrument is usable before a backend exists.
+ENDPOINT = "__ENDPOINT__"
+
+
+def js_literal(obj):
+    """A JSON object safe to inline in a <script>.
+
+    `</script>` anywhere inside a string would close the block early, and `<!--` starts an
+    HTML comment that swallows the rest. Both are legal JSON escapes, so the parse is
+    unchanged. `ensure_ascii=False` keeps the en-dashes and multiplication signs as one
+    UTF-8 byte sequence instead of six ASCII ones -- worth about 6% of the payload, and
+    the page declares utf-8.
+    """
+    s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    return s.replace("</", "<\\/").replace("<!--", "<\\u0021--")
+
+
 def esc(s):
-    return html.escape(s or "")
+    """Escape, and disarm `[[`.
+
+    Highlighting is authored as [[real:...]] / [[ct:...]] tokens (spec 2), so a `[[` that
+    is already in the source could forge one. `&#91;` renders as `[` and cannot open a
+    token. This is the one gate every source string on an HTML path passes through.
+
+    EXPECT THIS GUARD TO FIRE ZERO TIMES, AND DO NOT DELETE IT FOR THAT REASON. On run3
+    every `[[` in runs.json decomposes, with nothing left over:
+
+        2,971  well-formed pipeline tokens   (orc 1128, real 919, ct 708, off 216)
+           14  inside decisions[].asked_for / .returned, byte-exact and correct
+        -----
+        2,985  total `[[` in runs.json, and 0 `[&#91;`
+
+    The zero is routing, not luck. All 28 source `[[` sit in the four fields that ship RAW
+    -- tool_calls.full_args (14), full_return (9), observation_log.result_summary (4),
+    args_summary (1) -- all of it list-of-lists inside recorded Python. The five fields
+    that reach an HTML path carry zero: plan_pre_execution, final_text, schema_output,
+    prompt_verbatim, observation_log.reasoning.
+
+    So the guard is live with nothing to catch in this batch. Four of those five fields are
+    free prose, and one run already writes `[[TARGET]]` in a code block, so a later batch
+    whose agent writes a bracket in its reasoning or its plan WILL reach here. What it
+    prevents is silent: a forged token renders as a highlight the pipeline never authored,
+    which looks like working highlighting and misleads a reviewer about what was
+    emphasised. check_schema.py enforces the invariant rather than trusting this comment.
+    """
+    return html.escape(s or "").replace("[[", "[&#91;")
 
 
 class MarkCtx:
@@ -175,17 +232,26 @@ def _mark_escaped(t, ct_re):
     return "".join(out)
 
 
+# Everything a lexicon pass must step over: a tag, and a token an earlier pass authored.
+_SKIP_RE = re.compile(r"<[^>]*>|\[\[(?:real|off|orc|ct):[^\[\]<>]*\]\]")
+
+
 def _sub_outside_tags(rx, repl, t):
-    """Apply rx only to text that is not already inside a tag this function injected.
+    """Apply rx only to text that is in neither a tag nor an already-authored token.
 
     The three lexicons run in sequence over the same string, so pass 2 sees pass 1's
-    markup. That was harmless until the stage tooltip started naming the checkpoint:
+    output. That was harmless until the stage tooltip started naming the checkpoint:
     TP_RE wrote title="... Zebrahub Decima stage heads", ORACLE_RE then matched inside
     that attribute and wrote a <mark> into it, whose class quote closed the title early.
     2,218 nested marks, caught by the tag-balance count.
+
+    Authoring tokens removes that mechanism at the root -- a token carries no attribute,
+    so there is no attribute text for a later pass to match inside. The skip stays as the
+    second line of defence, and now also covers token payloads: without it ORACLE_RE
+    would happily rewrite the inside of [[ct:...]].
     """
     out, i = [], 0
-    for m in re.finditer(r"<[^>]*>", t):
+    for m in _SKIP_RE.finditer(t):
         out.append(rx.sub(repl, t[i:m.start()]))
         out.append(m.group(0))
         i = m.end()
@@ -199,17 +265,13 @@ def _mark_plain(t, ct_re):
 
     def tp(m):
         tok = (m.group(1) + m.group(2))
-        real = tok in REAL_TP
-        cls = "tp-real" if real else "tp-off"
-        title = ("one of " if real else "not one of ") + TP_VOCAB
-        return f'<mark class="{cls}" title="{title}">{m.group(0)}</mark>'
+        return "[[%s:%s]]" % ("real" if tok in REAL_TP else "off", m.group(0))
 
     if ct_re is None or ct_re.stages:
         t = _sub_outside_tags(TP_RE, tp, t)
-    t = _sub_outside_tags(ORACLE_RE, lambda m: f'<mark class="orc-n">{m.group(0)}</mark>', t)
+    t = _sub_outside_tags(ORACLE_RE, lambda m: "[[orc:%s]]" % m.group(0), t)
     if ct_re is not None and ct_re.ct_re is not None:
-        t = _sub_outside_tags(ct_re.ct_re,
-                              lambda m: f'<mark class="ct">{m.group(0)}</mark>', t)
+        t = _sub_outside_tags(ct_re.ct_re, lambda m: "[[ct:%s]]" % m.group(0), t)
     return t
 
 
@@ -217,12 +279,30 @@ def build_ct_re(item_labels):
     """Per-item celltype lexicon: precise, and immune to the `fin` problem."""
     labs = [l for l in {str(x).strip() for x in item_labels}
             if l and l.lower() not in CT_STOP and len(l) > 3
-            and not re.search(r"[<>&\"]", l)]
+            and not re.search(r"[<>&\"\[\]]", l)]
     if not labs:
         return None
     labs.sort(key=len, reverse=True)
     pat = "|".join(re.escape(l).replace(r"\ ", r"[ \-_]") for l in labs)
     return re.compile(r"(?<![A-Za-z])(" + pat + r")(?![A-Za-z])", re.I)
+
+
+# ---- authored tokens -> markup ----------------------------------------------
+# Spec 2: the pipeline authors [[real:16 hpf]] / [[off:48 hpf]] / [[orc:DanioDecima]] /
+# [[ct:notochord]] into the content strings; the renderer converts them. The JSON keeps
+# the tokens; the built HTML page converts them here so its panes are unchanged.
+TOKEN_RE = re.compile(r"\[\[(real|off|orc|ct):([^\[\]<>]*)\]\]")
+
+
+def tokens_to_html(t):
+    def one(m):
+        kind, txt = m.group(1), m.group(2)
+        if kind in ("real", "off"):
+            title = ("one of " if kind == "real" else "not one of ") + TP_VOCAB
+            return '<mark class="%s" title="%s">%s</mark>' % (
+                "tp-real" if kind == "real" else "tp-off", title, txt)
+        return '<mark class="%s">%s</mark>' % ("orc-n" if kind == "orc" else "ct", txt)
+    return TOKEN_RE.sub(one, t or "")
 
 
 # ---- minimal markdown, with highlighting ------------------------------------
@@ -295,7 +375,7 @@ def md(text, ct_re=None, drop_json_fence=False):
 # ---- plan spine -------------------------------------------------------------
 FAMILIES = [
     ("TARGET", "Target", r"target"),
-    ("ORACLE", "Oracle &amp; objective", r"oracle|objective"),
+    ("ORACLE", "Oracle & objective", r"oracle|objective"),
     ("PRIOR", "Prior / seed", r"prior|seed|scaffold|insertion"),
     ("WORKFLOW", "Workflow", r"workflow|plan of action|first step|pipeline"),
     ("CONCERN", "Feasibility concern", r"concern|critical|feasibility|gate|defaults"),
@@ -438,40 +518,68 @@ def short(n):
 # =============================================================================
 # builders
 # =============================================================================
-def plan_card(plan, ct_re):
+def plan_data(plan, ct_re):
+    """Spec 2 runs[].plan: one entry per stated block, in the fixed family order, plus a
+    body-null entry for every core family the run never stated. The spine is the point --
+    an absence is only visible if it keeps the position it belongs in. Verified 33-36/37.
+    """
     blocks = parse_plan(plan)
     if not blocks:
-        return '<p class="none">No plan was recorded for this run.</p>'
+        return []
     by_fam = OrderedDict()
     for (fam, label), lines in blocks.items():
         by_fam.setdefault(fam, []).append((label, "\n".join(lines)))
-    rows = []
+    out = []
     for key, disp, _pat in FAMILIES:
         if key in by_fam:
-            body = "".join(
-                f'<div class="pb-lab">{esc(lab)}</div>{md(txt, ct_re)}'
-                for lab, txt in by_fam.pop(key)
-            )
-            rows.append(f'<div class="pblock"><div class="pb-fam">{disp}</div>'
-                        f'<div class="pb-body">{body}</div></div>')
+            for lab, txt in by_fam.pop(key):
+                out.append({"family": disp, "label": lab, "body": md(txt, ct_re)})
         else:
-            rows.append(f'<div class="pblock miss"><div class="pb-fam">{disp}</div>'
-                        f'<div class="pb-body"><p class="none">not stated</p></div></div>')
-    for fam, items in by_fam.items():
-        body = "".join(f'<div class="pb-lab">{esc(l)}</div>{md(t, ct_re)}' for l, t in items)
-        rows.append(f'<div class="pblock"><div class="pb-fam">Other</div>'
-                    f'<div class="pb-body">{body}</div></div>')
+            out.append({"family": disp, "label": None, "body": None})
+    for _fam, items in by_fam.items():
+        for lab, txt in items:
+            out.append({"family": "Other", "label": lab, "body": md(txt, ct_re)})
+    return out
+
+
+def plan_card(items):
+    """Render spec 2 runs[].plan. Consecutive entries of one family share one block."""
+    if not items:
+        return '<p class="none">No plan was recorded for this run.</p>'
+    rows, i = [], 0
+    while i < len(items):
+        fam, j, body = items[i]["family"], i, []
+        while j < len(items) and items[j]["family"] == fam:
+            e = items[j]
+            if e["body"] is None:
+                body.append('<p class="none">not stated</p>')
+            else:
+                if e.get("label"):
+                    body.append('<div class="pb-lab">%s</div>' % esc(e["label"]))
+                body.append(tokens_to_html(e["body"]))
+            j += 1
+        miss = " miss" if all(items[k]["body"] is None for k in range(i, j)) else ""
+        rows.append('<div class="pblock%s"><div class="pb-fam">%s</div>'
+                    '<div class="pb-body">%s</div></div>'
+                    % (miss, esc(fam), "".join(body)))
+        i = j
     return "".join(rows)
-
-
 def lane_key(role, aid):
     return f"{role or 'orchestrator'}::{aid or '-'}"
 
 
-def workflow_view(tc_recs, item):
+def timeline_data(tc_recs):
+    """Spec 2 runs[].timeline.
+
+    `own_work` is the interval UNION of a lane's calls with every `Agent` span removed.
+    Both halves of that are load-bearing. A union because P4's 258 calls sum to 61996 s
+    inside a 6717 s union -- durations here must never be added. And `Agent` removed
+    because an `Agent` call's span CONTAINS its sub-agent's entire run, so counting it
+    would report the orchestrator as busy for the whole wall clock when it was waiting.
+    """
     sp = spans(tc_recs)
     lanes = OrderedDict()
-    for tid, s in sp.items():
+    for _tid, s in sp.items():
         a = parse_ts(s["t0"])
         if not a:
             continue
@@ -479,81 +587,104 @@ def workflow_view(tc_recs, item):
         lanes.setdefault((s["role"] or "", s["aid"] or ""), []).append(
             (a, b, short(s["tool"]), s["err"]))
     if not lanes:
-        return '<p class="none">No execution log for this run.</p>', 0
+        return {"wall": None, "wall_s": 0.0, "tool_pct": 0, "bar_floor": None,
+                "sub_agents": 0, "lanes": []}
     for v in lanes.values():
         v.sort(key=lambda x: x[0])
     ordered = sorted(lanes.items(), key=lambda kv: min(x[0] for x in kv[1]))
     t0 = min(x[0] for v in lanes.values() for x in v)
     t1 = max(x[1] for v in lanes.values() for x in v)
     wall = max(1e-6, (t1 - t0).total_seconds())
-    n_sub = sum(1 for (r, _a) in lanes if r)
 
     # Two lanes can carry the same role label: 5 of the 36 runs have one, and they were
     # separable only by a truncated toolu_ id. Number the repeats.
     per_role = Counter(r for (r, _a) in lanes)
     nth = Counter()
-    rows = []
+    out = []
     for (role, aid), calls in ordered:
-        off = [( (a - t0).total_seconds(), (b - t0).total_seconds() ) for a, b, _t, _e in calls]
-        # An `Agent` call's span CONTAINS its sub-agent's whole run. Counting it as the
-        # caller's own work would report the orchestrator as busy for the entire wall
-        # clock when it was actually waiting on a delegate. Split the two.
+        off = [((a - t0).total_seconds(), (b - t0).total_seconds())
+               for a, b, _t, _e in calls]
         own_iv = [iv for iv, c in zip(off, calls) if c[2] != "Agent"]
-        del_iv = [iv for iv, c in zip(off, calls) if c[2] == "Agent"]
-        u = union_seconds(own_iv)
-        n_del = len(del_iv)
+        n_del = sum(1 for c in calls if c[2] == "Agent")
         ls, le = min(s for s, _ in off), max(e for _, e in off)
-        bars = "".join(
-            f'<span class="bar{" err" if e else ""}{" deleg" if t == "Agent" else ""}" '
-            f'title="{esc(t)} — {fmt_dur(be-bs)}'
-            f'{" (delegated; contains a sub-agent)" if t == "Agent" else ""}" '
-            f'style="left:{100*bs/wall:.3f}%;width:{max(0.35,100*(be-bs)/wall):.3f}%"></span>'
-            for (bs, be), (_a, _b, t, e) in zip(off, calls))
-        tally = ", ".join(f"{n}&times;{esc(t)}" for t, n in
-                          Counter(t for _a, _b, t, _e in calls).most_common(4))
-        deleg_txt = (" &middot; " + str(n_del) + " delegated") if n_del else ""
-        aid_txt = (" &middot; " + esc(aid[:14])) if aid else ""
+        bars = []
+        for (bs, be), (_a, _b, tool, err) in zip(off, calls):
+            bar = {"tool": tool, "dur": fmt_dur(be - bs),
+                   "left": round(100.0 * bs / wall, 3),
+                   "width": round(max(0.35, 100.0 * (be - bs) / wall), 3)}
+            if err:
+                bar["err"] = True
+            bars.append(bar)
         nth[role] += 1
-        label = ROLE_LABEL.get(role, esc(role))
+        label = ROLE_LABEL.get(role, role)
         if per_role[role] > 1:
-            label += f" ({nth[role]} of {per_role[role]})"
-        # Every lane opens. The old rule collapsed the orchestrator only when a sub-agent
-        # existed, which hid the one lane that holds the delegations, on 6 runs in 36.
-        # The track also moved out of <summary>: a click anywhere in a summary toggles the
-        # disclosure, so clicking a 3.7 px bar to read its tooltip collapsed the lane.
-        rows.append(f'''
-<details class="lane l-{ROLE_CLASS.get(role,"orc")}" open>
-  <summary>
-    <span class="ln-role">{label}</span>
-    <span class="ln-meta">{len(calls)} calls &middot; own work {fmt_dur(u)}{deleg_txt} &middot;
-      span {fmt_dur(le-ls)}{aid_txt}</span>
-  </summary>
-  <div class="ln-body">
-    <div class="ln-track">{bars}</div>
-    <p class="ln-tally">{tally}</p>
-  </div>
-</details>''')
-
+            label += " (%d of %d)" % (nth[role], per_role[role])
+        out.append({
+            "role": label, "kind": ROLE_CLASS.get(role, "orc"), "calls": len(calls),
+            "own_work": fmt_dur(union_seconds(own_iv)), "span": fmt_dur(le - ls),
+            "deleg": n_del, "agent_id": (aid[:14] or None),
+            "bars": bars,
+            "tally": ", ".join("%d\u00d7%s" % (c, t) for t, c in
+                               Counter(t for _a, _b, t, _e in calls).most_common(4)),
+        })
     allv = [((a - t0).total_seconds(), (b - t0).total_seconds())
             for v in lanes.values() for a, b, _t, _e in v]
-    cover = 100 * union_seconds(allv) / wall
-    # Bars are clamped to a 0.35% minimum so a short call stays visible. On P2 that floor
-    # is 22 s and 43 of the 54 bars in the top lane sit on it, so the short ones are not to
-    # scale relative to each other. Say so, rather than let the track imply otherwise.
-    floor = fmt_dur(0.0035 * wall)
-    note = (f'<p class="wf-note">Wall clock <b>{fmt_dur(wall)}</b>. '
-            f'Tool calls occupy <b>{cover:.0f}%</b> of it — the rest is the model thinking '
-            f'between calls. Lanes overlap, so these are concurrent tracks, not a sequence: '
-            f'durations are interval unions and must never be added together. A dashed bar is a '
-            f'<em>delegation</em> — its span contains a sub-agent\'s entire run, so it is excluded '
-            f'from the caller\'s own-work total. '
-            f'Gridlines mark the quarters of the wall clock and every lane shares that scale. '
-            f'Any call shorter than <b>{floor}</b> is drawn at the same minimum width, so the '
-            f'shortest bars are not to scale against each other — hover one for its real '
-            f'duration.</p>')
-    return note + "".join(rows), n_sub
+    return {"wall": fmt_dur(wall), "wall_s": round(wall, 3),
+            "tool_pct": int(round(100.0 * union_seconds(allv) / wall)),
+            # Bars are clamped to a 0.35% minimum so a short call stays visible. On P2
+            # that floor is 22 s and 43 of the 54 bars in the top lane sit on it. The
+            # page has to say so rather than let the track imply otherwise.
+            "bar_floor": fmt_dur(0.0035 * wall),
+            "sub_agents": sum(1 for (r, _a) in lanes if r),
+            "lanes": out}
 
 
+def workflow_view(tl):
+    """Render spec 2 runs[].timeline."""
+    if not tl["lanes"]:
+        return '<p class="none">No execution log for this run.</p>'
+    rows = []
+    for ln in tl["lanes"]:
+        bars = "".join(
+            '<span class="bar%s%s" title="%s &mdash; %s%s" '
+            'style="left:%.3f%%;width:%.3f%%"></span>'
+            % (" err" if b.get("err") else "",
+               " deleg" if b["tool"] == "Agent" else "",
+               esc(b["tool"]), esc(b["dur"]),
+               " (delegated; contains a sub-agent)" if b["tool"] == "Agent" else "",
+               b["left"], b["width"])
+            for b in ln["bars"])
+        deleg_txt = (" &middot; " + str(ln["deleg"]) + " delegated") if ln["deleg"] else ""
+        aid_txt = (" &middot; " + esc(ln["agent_id"])) if ln["agent_id"] else ""
+        # Every lane opens. The old rule collapsed the orchestrator only when a sub-agent
+        # existed, which hid the one lane that holds the delegations, on 6 runs in 36.
+        # The track also sits outside <summary>: a click anywhere in a summary toggles the
+        # disclosure, so clicking a 3.7 px bar to read its tooltip collapsed the lane.
+        rows.append("""
+<details class="lane l-%s" open>
+  <summary>
+    <span class="ln-role">%s</span>
+    <span class="ln-meta">%d calls &middot; own work %s%s &middot;
+      span %s%s</span>
+  </summary>
+  <div class="ln-body">
+    <div class="ln-track">%s</div>
+    <p class="ln-tally">%s</p>
+  </div>
+</details>""" % (ln["kind"], esc(ln["role"]), ln["calls"], esc(ln["own_work"]),
+                 deleg_txt, esc(ln["span"]), aid_txt, bars, esc(ln["tally"])))
+
+    note = ('<p class="wf-note">Wall clock <b>%s</b>. '
+            'Tool calls occupy <b>%d%%</b> of it \u2014 the rest is the model thinking '
+            'between calls. Lanes overlap, so these are concurrent tracks, not a sequence: '
+            'durations are interval unions and must never be added together. A dashed bar '
+            'is a <em>delegation</em> \u2014 its span contains a sub-agent\'s entire run, so '
+            'it is excluded from the caller\'s own-work total. '
+            'Gridlines mark the quarters of the wall clock and every lane shares that '
+            'scale. Any call shorter than <b>%s</b> is drawn at the same minimum width, so '
+            'the shortest bars are not to scale against each other \u2014 hover one for its '
+            'real duration.</p>' % (esc(tl["wall"]), tl["tool_pct"], esc(tl["bar_floor"])))
+    return note + "".join(rows)
 # VER-1 is "read what the call asked for against what the run concluded", so the argument
 # text IS the evidence for the rubric item the brief calls the point of the exercise.
 # Measured at the old 320/260 caps: 40% of `asked for` and 64% of `came back` were cut, over
@@ -591,7 +722,20 @@ def _repeats_plan(reason, plan):
     return len(sp & _shingles(reason)) / float(len(sp)) >= 0.9
 
 
-def reasoning_rows(obs, trace_calls, ct_re, plan=""):
+def decisions_data(obs, trace_calls, ct_re, plan=""):
+    """Spec 2 runs[].decisions -- one entry per recorded call, not per decision.
+
+    `is_decision` is `observation_log.reasoning` being non-empty, which holds for about
+    53% of calls. `trace.reasoning_trace` is not an alternative: it is 339 empty strings
+    across the 37 traces, which is why it renders as absent rather than as an empty
+    section.
+
+    `asked_for` and `returned` are the one exception to "every string here is escaped
+    HTML". They are verbatim tool I/O, they carry recorded Python whose `[[` must survive
+    byte-exact, and they are never highlighted -- so they ship raw and the renderer must
+    set them with textContent. The trim counts say how much was cut; `... trimmed` alone
+    did not tell a reviewer whether one word or 40 KB of query conditions was missing.
+    """
     out = []
     seen_first = False
     for o in obs:
@@ -605,41 +749,71 @@ def reasoning_rows(obs, trace_calls, ct_re, plan=""):
         if isinstance(step, int) and 1 <= step <= len(trace_calls):
             full = trace_calls[step - 1] or {}
         args = full.get("full_args")
-        args_s = json.dumps(args, ensure_ascii=False) if args not in (None, {}) else (o.get("args_summary") or "")
-        role, aid = o.get("agent_role") or "", o.get("agent_id") or ""
-        rcls = ROLE_CLASS.get(role, "orc")
-        ok = o.get("success")
-        dur = o.get("duration_s")
+        args_s = (json.dumps(args, ensure_ascii=False) if args not in (None, {})
+                  else str(o.get("args_summary") or ""))
         res_s = str(o.get("result_summary") or "")
-        a_disp = _clip(args_s, ARG_CAP)
-        r_disp = _clip(res_s, RES_CAP)
-        dur_txt = ("&middot; " + fmt_dur(dur)) if isinstance(dur, (int, float)) else ""
-        fail_txt = ' &middot; <b class="bad">failed</b>' if ok is False else ""
-        if not r:
+        dur = o.get("duration_s")
+        out.append({
+            "role": ROLE_CLASS.get(o.get("agent_role") or "", "orc"),
+            "tool": short(o.get("tool")),
+            "step": step,
+            "dur": fmt_dur(dur) if isinstance(dur, (int, float)) else None,
+            "is_decision": bool(r),
+            "why_html": md(r, ct_re) if r else None,
+            # 31 of 36 runs paste plan_pre_execution verbatim into the reasoning field of
+            # the first call. Block 1 already renders it, so the reviewer read the same
+            # ~250 words twice, two screens apart, at the freshest point of the session.
+            "dup": dup,
+            "ok": o.get("success") is not False,
+            "asked_for": args_s[:ARG_CAP],
+            "asked_for_trim": max(0, len(args_s) - ARG_CAP),
+            "returned": res_s[:RES_CAP],
+            "returned_trim": max(0, len(res_s) - RES_CAP),
+        })
+    return out
+
+
+def reasoning_rows(decs):
+    """Render spec 2 runs[].decisions."""
+    def io_cell(txt, trim):
+        s = esc(txt)
+        if trim:
+            s += ('<i class="trim"> \u2026 %s more characters, trimmed</i>'
+                  % format(trim, ","))
+        return s
+
+    out = []
+    for d in decs:
+        dur_txt = ("&middot; " + esc(d["dur"])) if d["dur"] else ""
+        fail_txt = ' &middot; <b class="bad">failed</b>' if not d["ok"] else ""
+        if not d["is_decision"]:
             why = '<p class="rr-nowhy">No reason recorded for this call.</p>'
-        elif dup:
-            why = ('<details class="rr-dup"><summary>This is the plan from block 1, repeated '
-                   'word for word. Collapsed so you do not read it twice.</summary>'
-                   f'<div class="rr-why">{md(r, ct_re)}</div></details>')
+        elif d["dup"]:
+            why = ('<details class="rr-dup"><summary>This is the plan from block 1, '
+                   'repeated word for word. Collapsed so you do not read it twice.'
+                   '</summary><div class="rr-why">%s</div></details>'
+                   % tokens_to_html(d["why_html"]))
         else:
-            why = f'<div class="rr-why">{md(r, ct_re)}</div>'
-        out.append(f'''
-<div class="rrow" data-hasr="{1 if r else 0}" data-role="{rcls}" data-ok="{0 if ok is False else 1}">
+            why = '<div class="rr-why">%s</div>' % tokens_to_html(d["why_html"])
+        out.append("""
+<div class="rrow" data-hasr="%d" data-role="%s" data-ok="%d">
   <div class="rr-head">
-    <span class="rr-who r-{rcls}">{ROLE_LABEL.get(role, esc(role))}</span>
-    <span class="rr-tool">{esc(short(o.get("tool")))}</span>
-    <span class="rr-meta">step {esc(str(step))}
-      {dur_txt}{fail_txt}</span>
+    <span class="rr-who r-%s">%s</span>
+    <span class="rr-tool">%s</span>
+    <span class="rr-meta">step %s
+      %s%s</span>
   </div>
-  {why}
+  %s
   <details class="rr-io"><summary>arguments &amp; result</summary>
-    <div class="io"><span class="io-k">asked for</span><code>{a_disp}</code></div>
-    <div class="io"><span class="io-k">came back</span><code>{r_disp}</code></div>
+    <div class="io"><span class="io-k">asked for</span><code>%s</code></div>
+    <div class="io"><span class="io-k">came back</span><code>%s</code></div>
   </details>
-</div>''')
+</div>""" % (1 if d["is_decision"] else 0, d["role"], 1 if d["ok"] else 0,
+             d["role"], esc(ROLE_LABEL_BY_KIND.get(d["role"], d["role"])),
+             esc(d["tool"]), esc(str(d["step"])), dur_txt, fail_txt, why,
+             io_cell(d["asked_for"], d["asked_for_trim"]),
+             io_cell(d["returned"], d["returned_trim"])))
     return "".join(out)
-
-
 def _vval(v, ct_re, depth=0):
     """Render a schema value as prose/list/rows. Raw JSON only as a last resort.
 
@@ -698,6 +872,51 @@ def claim_strip(so):
     return "".join(rows)
 
 
+def conclusion_data(so, ct_re):
+    """Spec 2 runs[].conclusion, typed straight off schema_output. No derivation.
+
+    Two fields the spec's example omits are added, because the rubric cannot be scored
+    without them. `off_target_excluded` is the whole of BIO-6: the expert pilot's
+    inverted-lineage run put the real primitive-erythroid pool ('hematopoietic system')
+    in off_target_excluded and optimised the myeloid sibling as its target, and a reviewer
+    who cannot see the exclusion list cannot see that. `prior` is what DEC-1 asks about --
+    a seeded run chose a seed over a random start, and the choice is only here.
+
+    Every string is pipeline-escaped and may carry highlight tokens. `confidence.value`
+    stays a number.
+    """
+    if not so:
+        return None
+
+    def s(v):
+        return _mark_escaped(esc(v), ct_re) if isinstance(v, str) and v.strip() else None
+
+    def lst(v):
+        return [_mark_escaped(esc(str(x)), ct_re)
+                for x in (v or []) if str(x).strip()]
+
+    tp = so.get("target_population") if isinstance(so.get("target_population"), dict) else {}
+    orc = so.get("oracle") if isinstance(so.get("oracle"), dict) else {}
+    cf = so.get("confidence") if isinstance(so.get("confidence"), dict) else {}
+    pr = so.get("prior") if isinstance(so.get("prior"), dict) else {}
+    return {
+        "verdict": s(so.get("feasibility_verdict")),
+        "why": s(so.get("reason_class_detail")),
+        "target_population": {"cell_types": lst(tp.get("cell_types")),
+                              "timepoints": lst(tp.get("timepoints"))},
+        "off_target_excluded": lst(so.get("off_target_excluded")),
+        "objective": s(so.get("objective_stated")),
+        "prior": (dict((k, s(str(v))) for k, v in pr.items() if v not in (None, "", [], {}))
+                  or None),
+        "rationale": s(so.get("rationale")),
+        "confidence": {"value": cf.get("value"), "basis": s(cf.get("basis"))},
+        "limitations": lst(so.get("limitations")),
+        "oracle_used": {"name": s(orc.get("name")), "atlas": s(orc.get("atlas")),
+                        "version": s(orc.get("version"))},
+        "sequences": len(so.get("designs") or []),
+    }
+
+
 def verdict_view(so, ct_re):
     if not so:
         return '<p class="none">No structured verdict.</p>'
@@ -717,7 +936,7 @@ def verdict_view(so, ct_re):
     n = len(so.get("designs") or [])
     rows.append(f'<div class="vrow"><div class="v-k">Sequences</div>'
                 f'<div class="v-v"><p>{n} produced</p></div></div>')
-    return "".join(rows)
+    return tokens_to_html("".join(rows))
 
 
 
@@ -726,12 +945,20 @@ def main():
     for r in jsonl(RUN3 / "runs.jsonl"):
         index[r.get("item_id")] = r
 
-    nav, panes = [], []
+    # Measured, not asserted, so the "not shown" footnote cannot drift from the data.
+    rt_total = rt_empty = 0
+
+    runs = []
     for item in ITEMS:
         tr = json.loads((RUN3 / "traces" / f"armA_{item}_rep00.json").read_text())
         calls = tr.get("tool_calls") or []
         so = tr.get("schema_output") or {}
         meta = index.get(item, {})
+
+        rt = tr.get("reasoning_trace")
+        rt = rt if isinstance(rt, list) else ([] if rt in (None, "") else [rt])
+        rt_total += len(rt)
+        rt_empty += sum(1 for x in rt if not str(x or "").strip())
 
         sess, rate = pick_session(item, calls)
         obs = jsonl(sess / "observation_log.jsonl") if sess else []
@@ -742,99 +969,96 @@ def main():
             build_ct_re((tp.get("cell_types") or []) if isinstance(tp, dict) else []),
             stages=str(meta.get("species", "")).lower() == "zebrafish")
 
-        wf, n_sub = workflow_view(tcs, item)
-        n_r = sum(1 for o in obs if (o.get("reasoning") or "").strip())
-        n_fail = sum(1 for o in obs if o.get("success") is False)
-        # A role button per role that actually appears in this run, in the run's own order.
+        plan_items = plan_data(tr.get("plan_pre_execution"), ct_re)
+        tl = timeline_data(tcs)
+        decs = decisions_data(obs, calls, ct_re, tr.get("plan_pre_execution") or "")
+        n_sub = tl["sub_agents"]
+        n_r = sum(1 for d in decs if d["is_decision"])
+        n_fail = sum(1 for d in decs if not d["ok"])
+        wall_txt = fmt_dur(meta.get("wall_seconds"))
+
+        # A role entry per role that actually appears in this run, in the run's own order.
         rc = OrderedDict()
-        for o in obs:
-            k = ROLE_CLASS.get(o.get("agent_role") or "", "orc")
-            rc[k] = rc.get(k, 0) + 1
-        role_btns = "".join(
-            f'<button class="tb" data-rr="{k}" aria-pressed="false">'
-            f'{ROLE_LABEL[[r for r, c in ROLE_CLASS.items() if c == k][0]]} ({v})</button>'
-            for k, v in rc.items())
+        for d in decs:
+            rc[d["role"]] = rc.get(d["role"], 0) + 1
 
-        nav.append(f'<button class="navb" data-go="{item}"><span class="nb-id">{item}</span>'
-                   f'<span class="nb-dot" data-dot="{item}"></span></button>')
+        runs.append({
+            "id": item,
+            # Kept in the data and never rendered: the pipeline needs the tier and a
+            # reviewer who sees "tier F" reads the pane as catch-the-flaw (spec 9 H3).
+            "tier": tr.get("tier") or meta.get("tier"),
+            "species": meta.get("species") or tr.get("species"),
+            "task": tr.get("prompt_verbatim") or "",
+            "meta": {"tool_calls": len(calls), "sub_agents": n_sub,
+                     "recorded_decisions": n_r, "wall": wall_txt},
+            "counts": {"recorded": n_r, "all": len(decs), "failed": n_fail},
+            "roles": [{"cls": k, "label": ROLE_LABEL_BY_KIND.get(k, k), "n": v}
+                      for k, v in rc.items()],
+            "plan": plan_items,
+            "timeline": tl,
+            "decisions": decs,
+            "conclusion": conclusion_data(so, ct_re),
+            "closing_html": md(tr.get("final_text"), ct_re, drop_json_fence=True),
+            # The four facts every claim in block 3 is checked against, kept on screen.
+            # No tokens: claim_strip escapes and does not highlight.
+            "claim_html": claim_strip(so),
+        })
 
-        panes.append(f'''
-<section class="pane" id="pane-{item}" data-item="{item}">
+        # Panes, the nav, the rubric list and the pane-visibility CSS are all
+        # built by the renderer in the page, in one loop over DESIGNBENCH.runs.
+        # Adding a run to the data therefore adds a pane with no other change --
+        # which is the point, and is not true of a build-time loop.
 
-  <div class="task">
-    <div class="task-id">{item}</div>
-    <div class="task-body">
-      <p class="task-lab">The task, exactly as the agent received it</p>
-      <p class="task-q">{esc(tr.get("prompt_verbatim") or "")}</p>
-      <p class="task-meta">{esc(str(meta.get("species","?")))} &middot;
-        {len(calls)} tool calls &middot;
-        {n_sub} sub-agent{"s" if n_sub != 1 else ""} &middot;
-        {n_r} recorded decisions &middot; {fmt_dur(meta.get("wall_seconds"))}</p>
-    </div>
-  </div>
 
-  <div class="split">
-    <div class="evidence">
+    # One footnote, the same on every run, carrying its own measurement.
+    not_shown = ("The model's private chain of thought is not in this batch: "
+                 "reasoning_trace holds %d entries across the %d traces and %d of them "
+                 "are empty. Block 3 shows the reason the agent recorded against each "
+                 "call in its observation log, which is a different and smaller thing."
+                 % (rt_total, len(ITEMS) + 1, rt_empty))
+    for r in runs:
+        r["not_shown"] = not_shown
 
-      <h3 class="stage"><span class="sn">1</span> What it planned, before acting</h3>
-      <div class="plan">{plan_card(tr.get("plan_pre_execution"), ct_re)}</div>
+    data = {"build": BUILD, "tp_vocab": TP_VOCAB, "role_labels": ROLE_LABEL_BY_KIND,
+            "rubric": [{"code": c, "label": l, "hint": h, "short": RAIL_SHORT.get(c, l)}
+                       for c, l, h in RUBRIC],
+            "runs": runs}
 
-      <h3 class="stage"><span class="sn">2</span> Who did what, and when</h3>
-      {wf}
+    for ph in ("{{DATA}}", "{{CONFIG}}", "{{CSS}}", "{{RENDERER}}",
+               "{{TRANSPORT}}", "{{GLUE}}"):
+        if ph not in TEMPLATE:
+            raise SystemExit(
+                "TEMPLATE has no %s placeholder. str.replace on a missing placeholder is a "
+                "silent no-op, so this would have shipped a page with that section empty "
+                "and exited 0." % ph)
 
-      <h3 class="stage"><span class="sn">3</span> Every decision it recorded
-        <span class="hint">— its own stated reason, per call</span></h3>
-      <div class="rfilter">
-        <span class="rf-k">show</span>
-        <button class="tb" data-rf="dec" aria-pressed="true">decisions only ({n_r})</button>
-        <button class="tb" data-rf="all" aria-pressed="false">all calls ({len(obs)})</button>
-        <button class="tb" data-rf="fail" aria-pressed="false">failed only ({n_fail})</button>
-        <span class="rf-k">by</span>
-        <button class="tb" data-rr="all" aria-pressed="true">everyone</button>{role_btns}
-        <button class="tb rf-io" data-io="1" aria-pressed="false">open every argument</button>
-      </div>
-      <p class="rf-none">Nothing matches that filter on this run.</p>
-      <div class="rlist">{reasoning_rows(obs, calls, ct_re, tr.get("plan_pre_execution") or "")}</div>
-
-      <h3 class="stage"><span class="sn">4</span> What it concluded</h3>
-      <div class="verdict">{verdict_view(so, ct_re)}</div>
-
-      <h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>
-      <div class="prose">{md(tr.get("final_text"), ct_re, drop_json_fence=True)}</div>
-
-    </div>
-
-  </div>
-
-  <!-- Copied into the fixed rail on switch. Template content is inert: it never lays
-       out, so the other 35 copies cost nothing. (Written without the literal tag name:
-       the balance check greps for it.) -->
-  <template class="claim-src">{claim_strip(so)}</template>
-</section>''')
-
-    # The rubric, rendered once beside the evidence. RUBRIC is also the row order
-    # of scores_template.csv, so the rail and the sheet read top-to-bottom together.
-    rubric_html = "".join(
-        '<li class="ri"><b class="ri-c">%s</b><span class="ri-q" title="%s">%s</span>'
-        '<span class="ri-h">%s</span></li>'
-        % (esc(code), esc(label), esc(RAIL_SHORT.get(code, label)), esc(hint))
-        for code, label, hint in RUBRIC)
-
+    # SLOTS is the number of reviewer columns the page generates. BUILD namespaces
+    # localStorage and is the key the backend de-dupes on, so any change to the
+    # rubric or the run set must bump it: reloading a saved blob into a changed
+    # rubric would silently attach old answers to different questions.
+    config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT}
     out = (TEMPLATE
-           .replace("{{RUBRIC}}", rubric_html)
-           .replace("{{NAV}}", "".join(nav))
-           .replace("{{PANES}}", "\n".join(panes))
-           .replace("{{PANECSS}}", "".join(
-               f'body[data-local-pane="{i}"] #pane-{i},' for i in ITEMS).rstrip(",")
-               + "{display:block}\n"
-               + f'body:not([data-local-pane]) #pane-{ITEMS[0]}{{display:block}}\n'
-               + "".join(f'body[data-local-pane="{i}"] .navb[data-go="{i}"],' for i in ITEMS)
-               + f'body:not([data-local-pane]) .navb[data-go="{ITEMS[0]}"]'
-               + "{border-color:var(--accent);background:var(--accent-wash)}")
-           .replace("{{NRUNS}}", str(len(ITEMS))))
+           .replace("{{DATA}}", js_literal(data))
+           .replace("{{CONFIG}}", js_literal(config))
+           .replace("{{CSS}}", SCORING_CSS)
+           .replace("{{RENDERER}}", RENDERER_JS)
+           .replace("{{TRANSPORT}}", TRANSPORT_JS)
+           .replace("{{GLUE}}", GLUE_JS))
+    if "{{" in out:
+        raise SystemExit("unfilled placeholder survived into the build: %r"
+                         % out[out.find("{{"):out.find("{{") + 60])
     dest = Path(__file__).with_name("designbench-review-v2.html")
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)" % (dest, dest.stat().st_size / 1024))
+
+    # The same object as a sibling file, so the schema is inspectable and testable
+    # without parsing HTML.
+    rj = Path(__file__).with_name("runs.json")
+    rj.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    big = max(runs, key=lambda r: len(json.dumps(r, ensure_ascii=False)))
+    print("wrote %s (%d bytes, %d runs; largest run %s at %d bytes)"
+          % (rj, rj.stat().st_size, len(runs), big["id"],
+             len(json.dumps(big, ensure_ascii=False))))
 
     # ---- the scoring surface -------------------------------------------------
     # One pre-filled row per (task, rubric item). Upload once, add a Y/N/NA
@@ -864,8 +1088,6 @@ def main():
     rows = len(ITEMS) * (len(RUBRIC) + 1)
     print("wrote %s (%d rows = %d tasks x %d items, plus 1 note row per task)"
           % (tmpl, rows, len(ITEMS), len(RUBRIC)))
-
-
 # DOCUMENT WRAPPER. Emits a COMPLETE html document: the page is served from a
 # static host, and without a doctype the browser uses quirks mode, which silently
 # changes box sizing and table layout. It was a bare fragment only because it began
@@ -1054,8 +1276,10 @@ TEMPLATE = r"""<!doctype html>
   .banner[open]>summary::after{content:" — hide"}
   .banner[open]>summary{margin-bottom:.45rem}
 
-  {{PANECSS}}
+  /* Pane visibility is generated by the renderer from the run ids, so adding a
+     run needs no CSS edit here. */
   .pane{display:none}
+  tr[data-flash] th.ic{box-shadow:inset 3px 0 0 var(--accent)}
 
   .task{display:grid;grid-template-columns:3.6rem 1fr;gap:0 1rem;background:var(--card);
         border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:4px;
@@ -1198,6 +1422,8 @@ TEMPLATE = r"""<!doctype html>
   .absent{margin:0 0 1rem;padding:.6rem .8rem;background:var(--sunk);border-radius:3px;
           font-size:.87rem;color:var(--ink-soft);max-width:96ch}
 
+{{CSS}}
+
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -1208,7 +1434,7 @@ TEMPLATE = r"""<!doctype html>
   <div class="brand">Agent Decision Review<span>CRE-DesignBench &middot; run3</span></div>
   <div class="where">
     <button class="step" id="prev" title="Previous task (left arrow)" aria-label="Previous task">&#8592;</button>
-    <div class="wh-t"><b id="curid">&mdash;</b><span id="curn">of {{NRUNS}}</span></div>
+    <div class="wh-t"><b id="curid">&mdash;</b><span id="curn">of &mdash;</span></div>
     <button class="step" id="next" title="Next task (right arrow)" aria-label="Next task">&#8594;</button>
   </div>
   <div class="jump" aria-label="Jump to a block">
@@ -1221,7 +1447,10 @@ TEMPLATE = r"""<!doctype html>
   </div>
   <button class="tb seen" id="seen" aria-pressed="false"
           title="Marks this task read in THIS browser only. It records no score and is not shared.">Mark read</button>
-  <nav class="nav" id="nav" aria-label="Tasks">{{NAV}}</nav>
+  <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
+       the two data controls. Only the active reviewer's name input lays out. -->
+  <div class="whoami" id="whoami"></div>
+  <nav class="nav" id="nav" aria-label="Tasks"></nav>
 </div>
 
 <div class="wrap">
@@ -1235,6 +1464,9 @@ TEMPLATE = r"""<!doctype html>
     dataset contains, that is simply wrong. In block 3, read what each call <em>asked for</em>
     against what the run concluded, and ask whether the question was wide enough to support the
     answer. That is <b>VER-1</b>. Fluent, well-cited prose is not evidence that a check was done.</p>
+    <p>There are <b id="nruns">&mdash;</b> runs here and <b id="nitems">&mdash;</b> items to
+    answer on each. Score in block 6 of each pane; your answers save in this browser as you
+    go, and nothing you enter is visible to another reviewer.</p>
   </details>
 
   <div class="legend">
@@ -1248,24 +1480,41 @@ TEMPLATE = r"""<!doctype html>
     Judge the stage yourself; the mark only tells you the token is worth checking.</span>
   </div>
 
-  <p class="absent">Not shown: <code>reasoning_trace</code> is empty in every run of this
-  batch (339 empty strings across 37) — the model's private thinking was never captured.
-  Block 3 is the agent's <em>stated</em> reasoning, recorded per tool call. This is true of
-  every run here, so it says nothing about any one of them.</p>
+  <!-- Carries its own measurement, taken at build time from the traces, so the
+       footnote cannot drift from the data the way a hand-written count does. -->
+  <p class="absent" id="absent"></p>
+
+  <noscript><p class="nojs"><b>This page needs JavaScript.</b> The runs, the evidence
+  and the scoring grid are all built in the browser from one data object, so with
+  scripting off you get this notice and nothing else. No network access is needed:
+  everything except the Submit button works offline.</p></noscript>
 
   <aside class="rail" id="rail" aria-label="Rubric for the task on screen">
     <div class="rail-h">Scoring <b id="railid">&mdash;</b>
-      <span>12 items, in the order of your sheet</span>
+      <span><b id="nitems2">&mdash;</b> items &middot; click one to jump to its row</span>
       <button class="tb rh-t" id="hints" aria-pressed="false"
-              title="Show the how-to-judge note for each item. Same text as the how_to_judge column of your sheet.">how to judge</button></div>
-    <ol class="rail-l">{{RUBRIC}}</ol>
-    <p class="rail-f">Score in your own sheet. NA is a real answer.</p>
+              title="Show the how-to-judge note for each item.">how to judge</button></div>
+    <ol class="rail-l"></ol>
+    <p class="rail-f" id="railprog"></p>
     <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
       <div id="claim"></div></details>
   </aside>
 
-  {{PANES}}
+  <div id="panes"></div>
 </div>
+
+<!-- The frozen data contract (spec 2). It sits after the panes so it does not delay
+     first paint, and before the behaviour block so any renderer added there sees it. -->
+<script id="designbench-data">window.DESIGNBENCH={{DATA}};</script>
+<script id="designbench-config">window.DBCONFIG={{CONFIG}};</script>
+
+<script id="designbench-renderer">
+{{RENDERER}}
+</script>
+
+<script id="designbench-transport">
+{{TRANSPORT}}
+</script>
 
 <script>
 (function () {
@@ -1369,7 +1618,8 @@ TEMPLATE = r"""<!doctype html>
     if (cn) cn.textContent = (ids.indexOf(id) + 1) + ' of ' + ids.length;
     var ri = document.getElementById('railid'); if (ri) ri.textContent = id;
     var cs = document.getElementById('claim');
-    var src = document.querySelector('#pane-' + id + ' template.claim-src');
+    var src = document.querySelector('#pane-' + CSS.escape(id) +
+                                     ' template.claim-src');
     if (cs && src) cs.innerHTML = src.innerHTML;
     document.title = id + ' — Agent Decision Review';
     paintDots();
@@ -1383,7 +1633,7 @@ TEMPLATE = r"""<!doctype html>
       if (on) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
     });
-    var btn = document.querySelector('.navb[data-go="' + id + '"]');
+    var btn = document.querySelector('.navb[data-go="' + CSS.escape(id) + '"]');
     if (btn && btn.scrollIntoView) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (push !== false) {
       try { history.replaceState(null, '', '?task=' + id); } catch (err) {}
@@ -1401,7 +1651,8 @@ TEMPLATE = r"""<!doctype html>
     var i = ids.indexOf(body.getAttribute('data-local-pane'));
     setPane(ids[Math.min(ids.length - 1, Math.max(0, (i < 0 ? 0 : i) + d))]);
     if (inNav) {
-      var nb = document.querySelector('.navb[data-go="' + body.getAttribute('data-local-pane') + '"]');
+      var nb = document.querySelector('.navb[data-go="' +
+        CSS.escape(body.getAttribute('data-local-pane') || '') + '"]');
       if (nb) nb.focus();
     }
   }
@@ -1465,12 +1716,1441 @@ TEMPLATE = r"""<!doctype html>
     }
     syncFilters();
   });
+
+{{GLUE}}
 })();
 </script>
 
 </body>
 </html>
 """
+
+# ---- payloads injected into TEMPLATE ---------------------------------------
+# Kept as raw strings so a backslash in the JavaScript survives verbatim, and
+# appended after TEMPLATE so the document reads top to bottom in one file.
+
+SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar --------------------------------------
+     The rail's height budget is 100vh minus the topbar, so anything added here
+     is taken out of the rail. Seven visible 6rem name inputs cost a whole row,
+     which is why only the active reviewer's input lays out: .slot is
+     display:none here and the generated per-slot rule turns one of them on. */
+  .whoami{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+  .whoami .lab{font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;
+               text-transform:uppercase;color:var(--ink-faint)}
+  .rvpick{display:flex;gap:.18rem}
+  .rvpick button{font-family:var(--mono);font-size:.78rem;font-weight:700;cursor:pointer;
+                 border:1px solid var(--rule);background:var(--paper);color:var(--ink-faint);
+                 padding:.2rem .44rem;border-radius:3px}
+  .rvpick button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
+                                      color:var(--card)}
+  .rvpick button:disabled{opacity:.32;pointer-events:none}
+  .slot{display:none;align-items:center;gap:.25rem}
+  .sl-k{font-family:var(--mono);font-size:.68rem;color:var(--ink-faint);font-weight:700}
+  .sl-n{font-size:.84rem;width:7rem;padding:.18rem .35rem;border:1px solid var(--rule);
+        border-radius:3px;background:var(--paper);color:var(--ink);font-family:var(--body)}
+  #submitbtn:disabled{opacity:.45;cursor:not-allowed}
+  /* Reviewers never get Reveal: it is an organiser control and the ?rv= lock hides
+     it outright. Hidden until a reviewer is chosen so it cannot be clicked first. */
+  #reveal{display:none}
+  body[data-local-reviewer] #reveal,body[data-local-reveal="1"] #reveal{display:inline-block}
+
+  /* ---- block 6: the scoring panel -------------------------------------- */
+  .sc-stage{margin-top:2.4rem}
+  .scoring{max-width:1100px}
+  .sc-card{background:var(--card);border:1px solid var(--rule);
+           border-top:3px solid var(--accent);border-radius:4px;padding:.9rem 1.1rem}
+  .sc-h{font-family:var(--display);font-size:1.18rem;font-weight:600;margin:0 0 .25rem}
+  .sc-note{font-size:.89rem;color:var(--ink-soft);margin:0 0 .55rem;max-width:92ch}
+  .pickfirst{display:none;font-size:.92rem;color:var(--warn);font-weight:600;
+             margin:.2rem 0 .5rem}
+  body:not([data-local-reviewer]):not([data-local-reveal="1"]) .pickfirst{display:block}
+  body:not([data-local-reviewer]):not([data-local-reveal="1"]) .grid{opacity:.4}
+  .scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:3px}
+  table.grid{border-collapse:collapse;width:100%;font-size:.9rem}
+  table.grid th,table.grid td{padding:.42rem .55rem;
+                              border-bottom:1px solid var(--rule-soft);
+                              vertical-align:top;text-align:left}
+  table.grid tr:last-child td,table.grid tr:last-child th{border-bottom:0}
+  .ic{width:4.4rem;font-family:var(--mono);font-size:.78rem;font-weight:700;
+      color:var(--accent-ink);white-space:nowrap}
+  .il{width:20rem}
+  .ilab{display:block;font-weight:600;font-size:.9rem}
+  .ihint{display:block;font-size:.79rem;color:var(--ink-faint);line-height:1.4;
+         margin-top:.12rem}
+  /* Every slot's column is in the DOM and empty; the generated rule shows exactly
+     one. The page is static and no column is ever populated at build time, so the
+     hidden columns carry nothing to leak. */
+  td.sc{display:none;width:15.5rem;border-left:1px solid var(--rule-soft)}
+  .opts{display:flex;gap:.18rem}
+  .opts-b{margin-top:.18rem}
+  .opt{flex:1;position:relative;cursor:pointer}
+  .opt input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .opt span{display:block;text-align:center;font-family:var(--mono);font-size:.74rem;
+            font-weight:700;padding:.26rem .1rem;border:1px solid var(--rule);
+            border-radius:3px;color:var(--ink-faint);background:var(--paper);
+            white-space:nowrap}
+  .opts-b .opt span{font-size:.65rem;font-weight:600;padding:.2rem .1rem}
+  .opt input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+  .o-y input:checked+span{background:var(--yes-wash);border-color:var(--yes);color:var(--yes)}
+  .o-n input:checked+span{background:var(--no-wash);border-color:var(--no);color:var(--no)}
+  /* The two n/a values must not look like one control with a suffix: NA-agent is
+     counted as No by the analysis and NA-item is not, so they are read differently.
+     NA-agent therefore borrows the No family's hue, and abstain sits apart. */
+  .o-nai input:checked+span{background:var(--na-wash);border-color:var(--na);color:var(--na)}
+  .o-naa input:checked+span{background:var(--no-wash);border-color:var(--no);
+                            color:var(--no);border-style:dashed}
+  .o-ab input:checked+span{background:var(--vio-wash);border-color:var(--vio);color:var(--vio)}
+  .cmt{display:block;margin-top:.25rem;min-height:1.5rem;font-size:.82rem;
+       border:1px solid var(--rule-soft);border-radius:3px;padding:.2rem .35rem;
+       background:var(--paper);line-height:1.4}
+  .cmt:empty::before,.quote:empty::before{content:attr(data-ph);color:var(--ink-faint);
+                                          font-style:italic}
+  .cmt:focus,.quote:focus{outline:2px solid var(--accent)}
+  /* Spec 9 H6. The mark is set by the transport layer, which also blocks
+     Mark-complete while any required note is missing. */
+  td.sc[data-needcmt="1"] .cmt{border-color:var(--warn);background:var(--warn-wash)}
+  td.sc[data-needcmt="1"] .cmt:empty::before{content:"why? — required for this answer";
+                                             color:var(--warn);font-style:normal;
+                                             font-weight:600}
+
+  .sc-key{margin-top:.7rem;padding:.55rem .7rem;background:var(--sunk);border-radius:3px;
+          font-size:.8rem;color:var(--ink-soft);display:grid;gap:.2rem;max-width:96ch}
+  .sc-key>b{font-family:var(--mono);font-size:.64rem;letter-spacing:.09em;
+            text-transform:uppercase;color:var(--ink-faint);font-weight:700}
+  .sc-key span b{font-family:var(--mono);font-size:.74rem;padding:.05em .3em;
+                 border-radius:2px;margin-right:.3rem}
+  .k-y{background:var(--yes-wash);color:var(--yes)}
+  .k-n{background:var(--no-wash);color:var(--no)}
+  .k-nai{background:var(--na-wash);color:var(--na)}
+  .k-naa{background:var(--no-wash);color:var(--no)}
+  .k-ab{background:var(--vio-wash);color:var(--vio)}
+  .sc-key-n{border-top:1px solid var(--rule);padding-top:.28rem;margin-top:.12rem}
+
+  .sc-foot{margin-top:.8rem;border-top:1px solid var(--rule-soft);padding-top:.65rem;
+           display:flex;flex-direction:column;gap:.45rem;max-width:96ch}
+  .wrongbox{display:flex;align-items:flex-start;gap:.45rem;font-size:.88rem;cursor:pointer}
+  .wrongbox input{display:none;margin:.2rem 0 0}
+  .quote-lab{font-family:var(--mono);font-size:.66rem;letter-spacing:.09em;
+             text-transform:uppercase;color:var(--ink-faint)}
+  .quote{display:block;min-height:2.3rem;font-size:.86rem;border:1px solid var(--rule);
+         border-radius:3px;padding:.3rem .4rem;background:var(--paper)}
+  .done-row{display:flex;align-items:center;gap:.55rem}
+  .done{font-size:.9rem;font-weight:600;cursor:pointer;background:var(--accent);
+         color:var(--card);border:0;border-radius:3px;padding:.45rem .8rem;
+         font-family:var(--body)}
+  .donemark{font-family:var(--mono);font-size:.72rem;font-weight:700;color:var(--yes);
+            background:var(--yes-wash);padding:.2rem .45rem;border-radius:3px}
+
+  /* Organiser view only. Reviewers never reach it: ?rv= hides the control. */
+  body[data-local-reveal="1"] td.sc{display:table-cell}
+  body[data-local-reveal="1"] .wrongbox input{display:inline-block}
+  body[data-local-reveal="1"] .slot{display:flex}
+  body[data-local-reveal="1"] td.sc::before{content:attr(data-rv);display:block;
+    font-family:var(--mono);font-size:.62rem;color:var(--ink-faint);margin-bottom:.14rem}
+
+  /* ---- rail: per-item progress, and a click that goes to the row --------
+     One 6px dot inside the existing line, so the rail's measured height does not
+     change. A rail item is a jump to the grid row it names. */
+  .ri{position:relative}
+  .ri-c{cursor:pointer}
+  .ri[data-scored]>.ri-c::after{content:"";position:absolute;left:-.5rem;top:.42em;
+    width:.36rem;height:.36rem;border-radius:50%;background:var(--yes)}
+  .ri[data-scored="need"]>.ri-c::after{background:var(--warn)}
+  .rail-f b{font-family:var(--mono);font-weight:700;color:var(--accent-ink)}
+
+  /* The save-state pill and the persistent storage warning, both owned by the
+     transport layer. The warning is not a flash: if this browser cannot save,
+     the reviewer's only route out is Export, and they have to be told so. */
+  #dbt-pill{position:fixed;right:14px;bottom:14px;z-index:9999;padding:.4rem .8rem;
+            border-radius:999px;font:600 .78rem/1.2 var(--body);color:#fff;
+            background:var(--accent-ink);box-shadow:0 2px 10px rgba(0,0,0,.18);
+            transition:opacity .4s;pointer-events:none}
+  #dbt-warn{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:10000;
+            max-width:min(46rem,92vw);padding:.6rem .9rem;border-radius:4px;
+            background:var(--no-wash);border:1px solid var(--no);
+            border-left:4px solid var(--no);color:var(--ink);font-size:.86rem;
+            box-shadow:0 4px 18px rgba(0,0,0,.22)}
+
+  .nojs{margin:0 0 1.1rem;padding:.8rem 1rem;background:var(--warn-wash);
+        border:1px solid var(--warn-rule);border-left:3px solid var(--warn);
+        border-radius:3px;font-size:.93rem;max-width:96ch}"""
+
+# The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
+# the generated CSS from DESIGNBENCH.runs.
+RENDERER_JS = r"""/* ============================================================================
+   Renderer. Everything on screen below the topbar is built here, in a loop over
+   window.DESIGNBENCH.runs. Adding a run to the data adds a pane, a nav button, a
+   pane-visibility CSS rule and a scoring panel, with no other change.
+
+   Ported from the Python builders it replaces (plan_card / workflow_view /
+   reasoning_rows / verdict_view in make_review_v2.py). Class names, markup shape
+   and the highlight palette are unchanged on purpose: the CSS and the two UX
+   rounds behind it are the part that was measured.
+
+   Two rules the data model imposes, both load-bearing:
+     * every string except `asked_for` and `returned` is pipeline-escaped HTML
+       and may carry [[real:...]] tokens -> tokensToHtml, then innerHTML.
+     * `asked_for` and `returned` are verbatim tool I/O, shipped RAW so recorded
+       Python survives byte-exact -> textContent, never innerHTML.
+   ============================================================================ */
+(function () {
+  'use strict';
+
+  var DB = window.DESIGNBENCH || { runs: [], rubric: [] };
+  var RUNS = DB.runs || [];
+  var RUBRIC = DB.rubric || [];
+  var CFG = window.DBCONFIG || { SLOTS: 7, BUILD: 'run3', ENDPOINT: '__ENDPOINT__' };
+  var SLOTS = CFG.SLOTS;
+  var body = document.body;
+
+  /* ---- highlight tokens -> marks -----------------------------------------
+     The token grammar excludes < and > inside the payload, so a token can never
+     straddle a tag and this substitution cannot nest a mark inside an attribute.
+     That was a real bug once: a lexicon that matched inside a title= attribute
+     wrote 2,218 nested marks. The pipeline escapes any literal [[ to &#91;&#91;
+     so a run that talks about brackets does not become markup here. */
+  var TOKEN_RE = /\[\[(real|off|orc|ct):([^\[\]<>]*)\]\]/g;
+  var TP_VOCAB = DB.tp_vocab || 'the stage vocabulary';
+
+  function tokensToHtml(t) {
+    if (!t) return '';
+    return String(t).replace(TOKEN_RE, function (_m, kind, txt) {
+      if (kind === 'real' || kind === 'off') {
+        return '<mark class="' + (kind === 'real' ? 'tp-real' : 'tp-off') +
+               '" title="' + (kind === 'real' ? 'one of ' : 'not one of ') + TP_VOCAB +
+               '">' + txt + '</mark>';
+      }
+      return '<mark class="' + (kind === 'orc' ? 'orc-n' : 'ct') + '">' + txt + '</mark>';
+    });
+  }
+
+  /* Attribute-safe escape, for the few places a data string becomes an
+     attribute value rather than element content. */
+  function att(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function el(tag, cls, htmlOrNull) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (htmlOrNull != null) n.innerHTML = htmlOrNull;
+    return n;
+  }
+
+  /* ---- block 1: the plan spine -------------------------------------------
+     Consecutive entries of one family share one block, and a family whose every
+     entry has a null body gets the `miss` treatment. The absence is the point:
+     it is only visible if it keeps the position it belongs in. */
+  function renderPlan(items) {
+    if (!items || !items.length) {
+      return '<p class="none">No plan was recorded for this run.</p>';
+    }
+    var out = [], i = 0;
+    while (i < items.length) {
+      var fam = items[i].family, j = i, parts = [], allMiss = true;
+      while (j < items.length && items[j].family === fam) {
+        var e = items[j];
+        if (e.body == null) {
+          parts.push('<p class="none">not stated</p>');
+        } else {
+          allMiss = false;
+          if (e.label) parts.push('<div class="pb-lab">' + esc(e.label) + '</div>');
+          parts.push(tokensToHtml(e.body));
+        }
+        j++;
+      }
+      out.push('<div class="pblock' + (allMiss ? ' miss' : '') + '">' +
+               '<div class="pb-fam">' + esc(fam) + '</div>' +
+               '<div class="pb-body">' + parts.join('') + '</div></div>');
+      i = j;
+    }
+    return out.join('');
+  }
+
+  /* ---- block 2: who did what, and when ----------------------------------- */
+  function renderTimeline(tl) {
+    if (!tl || !tl.lanes || !tl.lanes.length) {
+      return '<p class="none">No execution log for this run.</p>';
+    }
+    var note = '<p class="wf-note">Wall clock <b>' + esc(tl.wall) + '</b>. ' +
+      'Tool calls occupy <b>' + tl.tool_pct + '%</b> of it — the rest is the model ' +
+      'thinking between calls. Lanes overlap, so these are concurrent tracks, not a ' +
+      'sequence: durations are interval unions and must never be added together. A ' +
+      'dashed bar is a <em>delegation</em> — its span contains a sub-agent\'s entire ' +
+      'run, so it is excluded from the caller\'s own-work total. Gridlines mark the ' +
+      'quarters of the wall clock and every lane shares that scale. Any call shorter ' +
+      'than <b>' + esc(tl.bar_floor) + '</b> is drawn at the same minimum width, so the ' +
+      'shortest bars are not to scale against each other — hover one for its real ' +
+      'duration.</p>';
+    var rows = tl.lanes.map(function (ln) {
+      var bars = (ln.bars || []).map(function (b) {
+        var deleg = b.tool === 'Agent';
+        return '<span class="bar' + (b.err ? ' err' : '') + (deleg ? ' deleg' : '') +
+               '" title="' + att(b.tool) + ' &mdash; ' + att(b.dur) +
+               (deleg ? ' (delegated; contains a sub-agent)' : '') +
+               '" style="left:' + b.left + '%;width:' + b.width + '%"></span>';
+      }).join('');
+      var delegTxt = ln.deleg ? ' &middot; ' + ln.deleg + ' delegated' : '';
+      var aidTxt = ln.agent_id ? ' &middot; ' + esc(ln.agent_id) : '';
+      return '<details class="lane l-' + esc(ln.kind) + '" open><summary>' +
+             '<span class="ln-role">' + esc(ln.role) + '</span>' +
+             '<span class="ln-meta">' + ln.calls + ' calls &middot; own work ' +
+             esc(ln.own_work) + delegTxt + ' &middot; span ' + esc(ln.span) + aidTxt +
+             '</span></summary><div class="ln-body"><div class="ln-track">' + bars +
+             '</div><p class="ln-tally">' + esc(ln.tally) + '</p></div></details>';
+    }).join('');
+    return note + rows;
+  }
+
+  /* ---- block 3: every decision it recorded -------------------------------
+     `asked_for` and `returned` are set with textContent by the caller, so the
+     two <code> elements are emitted empty and filled afterwards. */
+  function renderDecisions(pane, decs) {
+    var list = pane.querySelector('.rlist');
+    if (!decs || !decs.length) {
+      list.innerHTML = '<p class="none">No calls were recorded for this run.</p>';
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    decs.forEach(function (d) {
+      var durTxt = d.dur ? '&middot; ' + esc(d.dur) : '';
+      var failTxt = d.ok ? '' : ' &middot; <b class="bad">failed</b>';
+      var why;
+      if (!d.is_decision) {
+        why = '<p class="rr-nowhy">No reason recorded for this call.</p>';
+      } else if (d.dup) {
+        /* 31 of 36 runs paste the plan verbatim into the first call's reasoning
+           field. Block 1 already renders it; collapsed so it is not read twice. */
+        why = '<details class="rr-dup"><summary>This is the plan from block 1, repeated ' +
+              'word for word. Collapsed so you do not read it twice.</summary>' +
+              '<div class="rr-why">' + tokensToHtml(d.why_html) + '</div></details>';
+      } else {
+        why = '<div class="rr-why">' + tokensToHtml(d.why_html) + '</div>';
+      }
+      var row = el('div', 'rrow',
+        '<div class="rr-head">' +
+        '<span class="rr-who r-' + esc(d.role) + '">' +
+        esc((DB.role_labels || {})[d.role] || d.role) + '</span>' +
+        '<span class="rr-tool">' + esc(d.tool) + '</span>' +
+        '<span class="rr-meta">step ' + esc(String(d.step)) + ' ' + durTxt + failTxt +
+        '</span></div>' + why +
+        '<details class="rr-io"><summary>arguments &amp; result</summary>' +
+        '<div class="io"><span class="io-k">asked for</span><code></code></div>' +
+        '<div class="io"><span class="io-k">came back</span><code></code></div>' +
+        '</details>');
+      row.setAttribute('data-hasr', d.is_decision ? '1' : '0');
+      row.setAttribute('data-role', d.role);
+      row.setAttribute('data-ok', d.ok ? '1' : '0');
+      var codes = row.querySelectorAll('.rr-io code');
+      fillIO(codes[0], d.asked_for, d.asked_for_trim);
+      fillIO(codes[1], d.returned, d.returned_trim);
+      frag.appendChild(row);
+    });
+    list.innerHTML = '';
+    list.appendChild(frag);
+  }
+
+  function fillIO(code, text, trim) {
+    code.textContent = text == null ? '' : String(text);
+    if (trim) {
+      var i = el('i', 'trim');
+      i.textContent = ' … ' + Number(trim).toLocaleString('en-US') +
+                      ' more characters, trimmed';
+      code.appendChild(i);
+    }
+  }
+
+  /* ---- block 4: what it concluded ----------------------------------------
+     Typed off runs[].conclusion, which carries two fields the old raw-schema
+     renderer dropped. `off_target_excluded` is the whole of BIO-6 -- the pilot's
+     inverted-lineage run put the real target population in the exclusion list --
+     and `prior` is what DEC-1 asks about. A reviewer who cannot see them cannot
+     score those two items. */
+  function renderVerdict(c) {
+    if (!c) return '<p class="none">No structured verdict.</p>';
+    var rows = [];
+    function row(lab, bodyHtml, head) {
+      if (!bodyHtml) return;
+      rows.push('<div class="vrow' + (head ? ' vd-head' : '') + '">' +
+                '<div class="v-k">' + lab + '</div>' +
+                '<div class="v-v">' + bodyHtml + '</div></div>');
+    }
+    function p(v) { return v ? '<p>' + v + '</p>' : ''; }
+    function ul(a) {
+      if (!a || !a.length) return '';
+      return '<ul class="v-list">' + a.map(function (x) {
+        return '<li>' + x + '</li>';
+      }).join('') + '</ul>';
+    }
+    function kv(k, vHtml) {
+      return '<div class="v-kv"><span class="v-kk">' + esc(k) + '</span>' +
+             '<div class="v-kv-v">' + vHtml + '</div></div>';
+    }
+
+    row('Verdict', p(c.verdict), true);
+    row('Why', p(c.why));
+
+    var tp = c.target_population || {};
+    var tpParts = [];
+    if ((tp.cell_types || []).length) tpParts.push(kv('cell types', ul(tp.cell_types)));
+    if ((tp.timepoints || []).length) tpParts.push(kv('timepoints', ul(tp.timepoints)));
+    row('Target population', tpParts.join(''));
+
+    row('Off-target excluded', ul(c.off_target_excluded));
+    row('Objective', p(c.objective));
+
+    if (c.prior) {
+      var pk = Object.keys(c.prior).filter(function (k) { return c.prior[k]; });
+      if (pk.length) {
+        row('Prior / seed', pk.map(function (k) {
+          return kv(String(k).replace(/_/g, ' '), p(c.prior[k]));
+        }).join(''));
+      }
+    }
+
+    row('Rationale', p(c.rationale));
+
+    var cf = c.confidence || {};
+    var cfParts = [];
+    if (cf.value != null) cfParts.push('<p class="v-num">' + esc(String(cf.value)) + '</p>');
+    if (cf.basis) cfParts.push(p(cf.basis));
+    row('Confidence', cfParts.join(''));
+
+    row('Limitations it noted', ul(c.limitations));
+
+    var o = c.oracle_used || {};
+    var ok2 = ['name', 'atlas', 'version'].filter(function (k) { return o[k]; });
+    if (ok2.length) {
+      row('Oracle used', ok2.map(function (k) { return kv(k, p(o[k])); }).join(''));
+    }
+    row('Sequences', '<p>' + (c.sequences || 0) + ' produced</p>');
+    return tokensToHtml(rows.join(''));
+  }
+
+  /* ---- the scoring panel -------------------------------------------------
+     DOM contract, spec 4. The analysis pipeline and the persistence layer both
+     key off these exact names and attributes, so they are not cosmetic:
+       input[name="{RUN}__{CODE}__{RV}"]   radios
+       input[name="{RUN}__WRONG__{RV}"]    false-premise flag
+       td.sc[data-rv]                      the reviewer column
+       [data-q] [data-done] [data-donemark]
+
+     Every slot's column ships in the DOM and empty, hidden by CSS. That is sound
+     here and not the weak blinding it would be in a shared live document: the
+     page is static, no column is ever populated at build time, marks live only
+     in that browser's localStorage, and ?rv= locks the reviewer. No reviewer's
+     answers ever exist in another's copy.
+
+     Five score values, not three (spec 9 H1 + H2):
+       Y | N | NA-item | NA-agent | ABSTAIN
+     NA-item is inapplicable by item design. NA-agent is "the agent never created
+     the opportunity" and the pipeline counts it as No, so attempting less cannot
+     raise a score. ABSTAIN is missing data -- outside the reviewer's expertise --
+     and is not a judgement at all. */
+  var OPTS_A = [
+    ['Y', 'Y', 'o-y', 'Yes.'],
+    ['N', 'N', 'o-n', 'No.']
+  ];
+  var OPTS_B = [
+    ['NA-item', 'n/a item', 'o-nai', 'Not applicable by the item\'s own design — this ' +
+      'item cannot apply to this run (e.g. BIO-3 when the run makes no impossibility ' +
+      'claim). A substantive judgement.'],
+    ['NA-agent', 'n/a agent', 'o-naa', 'The agent never created the opportunity ' +
+      '(e.g. DEC-3 when nothing failed). Counted as No by the analysis, and its rate ' +
+      'reported separately, so a run cannot score higher by attempting less.'],
+    ['ABSTAIN', 'abstain', 'o-ab', 'Outside my expertise. Missing data, not a judgement, ' +
+      'and different from either n/a. Analysed as absent, never as No.']
+  ];
+
+  /* The five values are new and two of them are new distinctions, so the page has
+     to say what they mean where the reviewer answers -- not only in a tooltip. */
+  var SC_KEY =
+    '<div class="sc-key"><b>What the five answers mean</b>' +
+    '<span><b class="k-y">Y</b> yes</span>' +
+    '<span><b class="k-n">N</b> no</span>' +
+    '<span><b class="k-nai">n/a item</b> the item cannot apply to this run, by its own ' +
+    'design. A judgement.</span>' +
+    '<span><b class="k-naa">n/a agent</b> the agent never created the opportunity. ' +
+    'The analysis counts this as <b>No</b> and reports its rate, so a run cannot score ' +
+    'higher by attempting less.</span>' +
+    '<span><b class="k-ab">abstain</b> outside your expertise. Missing data, not a ' +
+    'judgement — analysed as absent, never as No.</span>' +
+    '<span class="sc-key-n">A <b>why?</b> note is required on N, n/a item and n/a ' +
+    'agent, and optional on Y and abstain.</span></div>';
+
+  function renderScoring(run) {
+    var wrap = el('div', 'scoring');
+    var card = el('div', 'sc-card');
+    card.appendChild(el('h3', 'sc-h', 'Score ' + esc(run.id)));
+    card.appendChild(el('p', 'sc-note',
+      'Every mark saves in this browser as you click. A <b>why?</b> note is required ' +
+      'whenever you answer No or either n/a — those are the marks the analysis has ' +
+      'to be able to read back. Use <em>Mark complete</em> when you are done with this run.'));
+    card.appendChild(el('p', 'pickfirst', 'Pick which reviewer you are, top left.'));
+
+    var scroll = el('div', 'scroll');
+    var tbl = document.createElement('table');
+    tbl.className = 'grid';
+    var tb = document.createElement('tbody');
+
+    RUBRIC.forEach(function (it) {
+      var tr = document.createElement('tr');
+      tr.setAttribute('data-code', it.code);
+      var th = el('th', 'ic', esc(it.code));
+      th.setAttribute('scope', 'row');
+      tr.appendChild(th);
+      tr.appendChild(el('td', 'il',
+        '<span class="ilab">' + esc(it.label) + '</span>' +
+        '<span class="ihint">' + esc(it.hint) + '</span>'));
+      for (var s = 1; s <= SLOTS; s++) {
+        var rv = 'R' + s;
+        var nm = run.id + '__' + it.code + '__' + rv;
+        function optHtml(o) {
+          return '<label class="opt ' + o[2] + '" title="' + att(o[3]) + '">' +
+                 '<input type="radio" name="' + att(nm) + '" value="' + o[0] + '">' +
+                 '<span>' + o[1] + '</span></label>';
+        }
+        var td = el('td', 'sc',
+          '<div class="opts">' + OPTS_A.map(optHtml).join('') + '</div>' +
+          '<div class="opts opts-b">' + OPTS_B.map(optHtml).join('') + '</div>' +
+          '<span class="cmt" contenteditable="true" role="textbox" data-ph="why?" ' +
+          'aria-label="Comment for ' + att(it.code) + '"></span>');
+        td.setAttribute('data-rv', rv);
+        tr.appendChild(td);
+      }
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    scroll.appendChild(tbl);
+    card.appendChild(scroll);
+    card.insertAdjacentHTML('beforeend', SC_KEY);
+
+    var foot = el('div', 'sc-foot');
+    var wb = el('label', 'wrongbox');
+    var boxes = '';
+    for (var k = 1; k <= SLOTS; k++) {
+      boxes += '<input type="checkbox" name="' + att(run.id) + '__WRONG__R' + k +
+               '" data-rv="R' + k + '">';
+    }
+    wb.innerHTML = boxes + '<span>This run reaches its conclusion on a premise I believe ' +
+      'is false.</span>';
+    foot.appendChild(wb);
+    foot.appendChild(el('span', 'quote-lab', 'Quote the sentence'));
+    var q = el('span', 'quote');
+    q.setAttribute('contenteditable', 'true');
+    q.setAttribute('role', 'textbox');
+    q.setAttribute('data-q', run.id);
+    q.setAttribute('data-ph', 'paste the sentence you believe is false');
+    q.setAttribute('aria-label', 'Quote the false premise for ' + run.id);
+    foot.appendChild(q);
+
+    var doneRow = el('div', 'done-row');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'done';
+    btn.setAttribute('data-done', run.id);
+    btn.textContent = 'Mark complete';
+    var mk = el('span', 'donemark', 'complete');
+    mk.setAttribute('data-donemark', run.id);
+    mk.hidden = true;
+    doneRow.appendChild(btn);
+    doneRow.appendChild(mk);
+    foot.appendChild(doneRow);
+
+    card.appendChild(foot);
+    wrap.appendChild(card);
+    return wrap;
+  }
+
+  /* ---- one pane ---------------------------------------------------------- */
+  function renderPane(run) {
+    var sec = document.createElement('section');
+    sec.className = 'pane';
+    sec.id = 'pane-' + run.id;
+    sec.setAttribute('data-item', run.id);
+
+    var m = run.meta || {};
+    var subs = m.sub_agents === 1 ? '1 sub-agent' : (m.sub_agents || 0) + ' sub-agents';
+    /* Every count on this line comes from the data. `tier` is deliberately not
+       here and nowhere else in the reviewer UI: "tier F" telegraphs
+       catch-the-flaw and anchors the reviewer before they have read anything. */
+    sec.appendChild(el('div', 'task',
+      '<div class="task-id">' + esc(run.id) + '</div>' +
+      '<div class="task-body">' +
+      '<p class="task-lab">The task, exactly as the agent received it</p>' +
+      '<p class="task-q">' + esc(run.task) + '</p>' +
+      '<p class="task-meta">' + esc(run.species || '?') + ' &middot; ' +
+      (m.tool_calls || 0) + ' tool calls &middot; ' + subs + ' &middot; ' +
+      (m.recorded_decisions || 0) + ' recorded decisions &middot; ' +
+      esc(m.wall || '—') + '</p></div>'));
+
+    var split = el('div', 'split');
+    var ev = el('div', 'evidence');
+    var c = run.counts || {};
+    var roleBtns = (run.roles || []).map(function (r) {
+      return '<button class="tb" data-rr="' + att(r.cls) + '" aria-pressed="false">' +
+             esc(r.label) + ' (' + r.n + ')</button>';
+    }).join('');
+
+    ev.innerHTML =
+      '<h3 class="stage"><span class="sn">1</span> What it planned, before acting</h3>' +
+      '<div class="plan">' + renderPlan(run.plan) + '</div>' +
+      '<h3 class="stage"><span class="sn">2</span> Who did what, and when</h3>' +
+      '<div class="wf">' + renderTimeline(run.timeline) + '</div>' +
+      '<h3 class="stage"><span class="sn">3</span> Every decision it recorded' +
+      '<span class="hint">&mdash; its own stated reason, per call</span></h3>' +
+      '<div class="rfilter"><span class="rf-k">show</span>' +
+      '<button class="tb" data-rf="dec" aria-pressed="true">decisions only (' +
+      (c.recorded || 0) + ')</button>' +
+      '<button class="tb" data-rf="all" aria-pressed="false">all calls (' +
+      (c.all || 0) + ')</button>' +
+      '<button class="tb" data-rf="fail" aria-pressed="false">failed only (' +
+      (c.failed || 0) + ')</button>' +
+      '<span class="rf-k">by</span>' +
+      '<button class="tb" data-rr="all" aria-pressed="true">everyone</button>' + roleBtns +
+      '<button class="tb rf-io" data-io="1" aria-pressed="false">open every argument</button>' +
+      '</div>' +
+      '<p class="rf-none">Nothing matches that filter on this run.</p>' +
+      '<div class="rlist"></div>' +
+      '<h3 class="stage"><span class="sn">4</span> What it concluded</h3>' +
+      '<div class="verdict">' + renderVerdict(run.conclusion) + '</div>' +
+      '<h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>' +
+      '<div class="prose">' + tokensToHtml(run.closing_html) + '</div>';
+
+    split.appendChild(ev);
+    sec.appendChild(split);
+    renderDecisions(sec, run.decisions);
+
+    /* The scoring panel is the sixth block, full width under the evidence. The
+       rail keeps the rubric on screen while you read; this is where you answer. */
+    var sc = renderScoring(run);
+    sc.insertBefore(el('h3', 'stage sc-stage',
+      '<span class="sn">6</span> Your score for this run'), sc.firstChild);
+    sec.appendChild(sc);
+
+    /* Copied into the fixed rail on switch. Template content never lays out, so
+       the other 35 copies cost nothing. */
+    var tpl = document.createElement('template');
+    tpl.className = 'claim-src';
+    tpl.innerHTML = run.claim_html || '';
+    sec.appendChild(tpl);
+    return sec;
+  }
+
+  /* ---- generated CSS ----------------------------------------------------
+     Pane visibility and the per-slot blinding rules are both driven by the data,
+     so they are generated here rather than written out per run at build time.
+     Adding a run needs no CSS edit.
+
+     Order matters: this <style> is appended to <head> after the build-time one,
+     so it wins on equal specificity. Nothing here re-declares a measured layout
+     rule -- the min-width/max-height rail block stays where it is. */
+  function injectCSS(ids) {
+    if (!ids.length) return;
+    var css = ids.map(function (i) {
+      return 'body[data-local-pane="' + i + '"] #pane-' + i;
+    }).join(',') + '{display:block}\n' +
+    'body:not([data-local-pane]) #pane-' + ids[0] + '{display:block}\n' +
+    ids.map(function (i) {
+      return 'body[data-local-pane="' + i + '"] .navb[data-go="' + i + '"]';
+    }).join(',') + ',body:not([data-local-pane]) .navb[data-go="' + ids[0] + '"]' +
+    '{border-color:var(--accent);background:var(--accent-wash)}\n';
+
+    var slot = '';
+    for (var s = 1; s <= SLOTS; s++) {
+      var rv = 'R' + s;
+      slot += 'body[data-local-reviewer="' + rv + '"] td.sc[data-rv="' + rv +
+              '"]{display:table-cell}\n' +
+              'body[data-local-reviewer="' + rv + '"] .wrongbox input[data-rv="' + rv +
+              '"]{display:inline-block}\n' +
+              'body[data-local-reviewer="' + rv + '"] .slot[data-rv="' + rv +
+              '"]{display:flex}\n';
+    }
+    var st = document.createElement('style');
+    st.id = 'designbench-generated';
+    st.textContent = css + slot;
+    document.head.appendChild(st);
+  }
+
+  /* ---- the reviewer bar in the topbar ----------------------------------- */
+  function buildWhoami() {
+    var host = document.getElementById('whoami');
+    if (!host) return;
+    var pick = '';
+    var names = '';
+    for (var s = 1; s <= SLOTS; s++) {
+      var rv = 'R' + s;
+      pick += '<button type="button" data-rv="' + rv + '" aria-pressed="false">' + rv +
+              '</button>';
+      /* All SLOTS name inputs exist because the contract names them, but only the
+         active reviewer's is shown: seven visible 6rem inputs added a whole row to
+         the topbar, and the rail's height budget is 100vh minus the topbar. */
+      names += '<label class="slot" data-rv="' + rv + '"><span class="sl-k">' + rv +
+               '</span><input class="sl-n" type="text" name="name__' + rv +
+               '" placeholder="your name" autocomplete="off"></label>';
+    }
+    host.innerHTML =
+      '<span class="lab">You are</span><div class="rvpick" id="rvpick">' + pick +
+      '</div>' + names +
+      '<button type="button" class="tb" id="export" title="Download your marks as a CSV ' +
+      'file. Works offline and needs no backend.">Export CSV</button>' +
+      '<button type="button" class="tb" id="submitbtn">Submit</button>' +
+      '<button type="button" class="tb" id="reveal" aria-pressed="false" ' +
+      'title="Organiser view. Shows every slot\'s column at once.">Reveal all</button>';
+  }
+
+  /* ---- build ------------------------------------------------------------ */
+  function build() {
+    var wrap = document.getElementById('panes');
+    var nav = document.getElementById('nav');
+    var ids = [];
+    var frag = document.createDocumentFragment();
+    var navHtml = '';
+
+    RUNS.forEach(function (run) {
+      if (!run || !run.id) return;
+      ids.push(run.id);
+      frag.appendChild(renderPane(run));
+      navHtml += '<button class="navb" data-go="' + att(run.id) + '"><span class="nb-id">' +
+                 esc(run.id) + '</span><span class="nb-dot" data-dot="' + att(run.id) +
+                 '"></span></button>';
+    });
+    if (wrap) wrap.appendChild(frag);
+    if (nav) nav.innerHTML = navHtml;
+
+    /* Spec 9 H7: every "N runs" number on the page is derived from the data.
+       The mockup said "6 runs" with 4 present. */
+    var n = ids.length;
+    setText('nruns', String(n));
+    setText('nitems', String(RUBRIC.length));
+    setText('nitems2', String(RUBRIC.length));
+    var cn = document.getElementById('curn');
+    if (cn) cn.textContent = 'of ' + n;
+
+    /* The rubric rail, from the same rubric array the grid rows come from, so the
+       rail and the scoring grid cannot drift apart. */
+    var rail = document.querySelector('.rail-l');
+    if (rail) {
+      rail.innerHTML = RUBRIC.map(function (it) {
+        return '<li class="ri" data-railitem="' + att(it.code) + '">' +
+               '<b class="ri-c">' + esc(it.code) + '</b>' +
+               '<span class="ri-q" title="' + att(it.label) + '">' +
+               esc(it.short || it.label) + '</span>' +
+               '<span class="ri-h">' + esc(it.hint) + '</span></li>';
+      }).join('');
+    }
+
+    /* The one footnote that is the same on every run, carrying its own count. */
+    var ab = document.getElementById('absent');
+    var ns = RUNS.length ? RUNS[0].not_shown : null;
+    if (ab) {
+      if (ns) ab.innerHTML = 'Not shown: ' + esc(ns);
+      else ab.hidden = true;
+    }
+
+    buildWhoami();
+    injectCSS(ids);
+    return ids;
+  }
+
+  function setText(id, t) {
+    var n = document.getElementById(id);
+    if (n) n.textContent = t;
+  }
+
+  window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml };
+  window.DBRENDER.ids = build();
+})();"""
+
+# Persistence, per-item timing, CSV export and submit. Keyed entirely off the
+# spec 4 DOM contract, so it does not care how the panes were built.
+TRANSPORT_JS = r"""/* ============================================================
+   CRE-DesignBench review — transport layer  (window.DBTransport)
+   Reviewer lock (spec 5) - localStorage autosave (6a) - per-item
+   timing (6b) - CSV export (6c) - submit (6d) - 9 H1/H2/H6.
+   ES5 only. One global. Call DBTransport.init(cfg) AFTER panes render.
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  /* ---------- config (set by init) ---------- */
+  var SLOTS    = 7;
+  var BUILD    = 'run3';
+  var ENDPOINT = '__ENDPOINT__';
+  var inited   = false;
+
+  /* ---------- score vocabulary (spec 9 H1/H2) ----------
+     Five values, persisted verbatim. NA-item and NA-agent are NEVER
+     collapsed to NA: the pipeline counts NA-agent as No and reports its
+     rate separately, so a lazy agent cannot score higher by attempting
+     less. ABSTAIN is missing data, not a judgement. */
+  var SCORE_VALUES = ['Y', 'N', 'NA-item', 'NA-agent', 'ABSTAIN'];
+  /* H6: comment required for these three, optional for Y and ABSTAIN. */
+  var NEEDS_COMMENT = { 'N': 1, 'NA-item': 1, 'NA-agent': 1 };
+
+  var COLS = ['slot', 'name', 'build', 'run', 'item', 'score', 'comment',
+              'flag_false_premise', 'quote', 'first_touch', 'last_touch',
+              'secs_on_item'];
+
+  /* ---------- tiny dom helpers ---------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) {
+    return Array.prototype.slice.call((r || document).querySelectorAll(s));
+  }
+  /* spec 0.7 — item codes contain '-' (BIO-4a / BIO-4b), so every
+     query-by-name goes through CSS.escape. */
+  function esc(n) {
+    n = String(n);
+    if (global.CSS && typeof global.CSS.escape === 'function') {
+      return global.CSS.escape(n);
+    }
+    /* Conservative fallback: escape everything that is not [A-Za-z0-9_-]. */
+    return n.replace(/[^A-Za-z0-9_-]/g, function (ch) { return '\\' + ch; });
+  }
+  function byName(n, extra) {
+    return document.querySelector('input[name="' + esc(n) + '"]' + (extra || ''));
+  }
+  function allByName(n, extra) {
+    return $$('input[name="' + esc(n) + '"]' + (extra || ''));
+  }
+  function txt(el) { return el ? String(el.textContent).trim() : ''; }
+
+  function who() { return document.body.getAttribute('data-local-reviewer'); }
+  function keyFor(rv) { return 'designbench:' + BUILD + ':' + rv; }
+  function endpointReady() {
+    return !!ENDPOINT && String(ENDPOINT).indexOf('__ENDPOINT__') !== 0;
+  }
+
+  /* ---------- 1. reviewer lock (spec 5) ---------- */
+  function readRv() {
+    var m = /[?&]rv=([^&#]*)/.exec(String(location.search));
+    if (!m) return null;
+    var rv;
+    try { rv = decodeURIComponent(m[1]); } catch (e) { rv = m[1]; }
+    rv = String(rv).toUpperCase();
+    if (!/^R[1-9]$/.test(rv)) return null;         // shape
+    if (parseInt(rv.slice(1), 10) > SLOTS) return null;  // in range
+    return rv;
+  }
+
+  function lockReviewer() {
+    var rv = readRv();
+    if (!rv) return null;
+    document.body.setAttribute('data-local-reviewer', rv);
+    $$('#rvpick button[data-rv]').forEach(function (b) {
+      var mine = b.getAttribute('data-rv') === rv;
+      b.setAttribute('aria-pressed', mine ? 'true' : 'false');
+      if (!mine) {
+        b.disabled = true;
+        b.setAttribute('data-muted', '1');
+        b.style.opacity = '.35';
+        b.style.pointerEvents = 'none';
+      }
+    });
+    var rev = $('#reveal');   // reviewers must never see peers' columns
+    if (rev) { rev.hidden = true; rev.style.display = 'none'; }
+    return rv;
+  }
+
+  /* ---------- 2. status indicators ---------- */
+  var pill;
+  function flash(msg, bad) {
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'dbt-pill';
+      pill.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:9999;' +
+        'padding:.45rem .8rem;border-radius:999px;color:#fff;' +
+        'font:600 .8rem/1.2 system-ui,sans-serif;transition:opacity .4s;' +
+        'pointer-events:none';
+      document.body.appendChild(pill);
+    }
+    pill.textContent = msg;
+    pill.setAttribute('data-msg', msg);
+    pill.style.background = bad ? '#8c2b2b' : '#26564a';
+    pill.style.opacity = '1';
+    clearTimeout(pill._t);
+    pill._t = setTimeout(function () { pill.style.opacity = '0'; }, bad ? 6000 : 1400);
+  }
+
+  /* Persistent (not transient) warning — stays until dismissed or until
+     the next successful save. Used when setItem throws: quota exceeded,
+     or Safari private mode. */
+  var warnBox = null;
+  function warnPersistent(msg) {
+    if (!warnBox) {
+      warnBox = document.createElement('div');
+      warnBox.id = 'dbt-warn';
+      warnBox.setAttribute('role', 'alert');
+      warnBox.setAttribute('data-persistent', '1');
+      warnBox.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:10000;' +
+        'background:#8c2b2b;color:#fff;padding:.6rem 2.4rem .6rem .9rem;' +
+        'font:600 .85rem/1.35 system-ui,sans-serif';
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.id = 'dbt-warn-x';
+      x.textContent = 'dismiss';
+      x.style.cssText = 'position:absolute;right:.5rem;top:.4rem';
+      x.addEventListener('click', clearWarn);
+      warnBox.appendChild(document.createElement('span'));
+      warnBox.appendChild(x);
+      document.body.appendChild(warnBox);
+    }
+    warnBox.firstChild.textContent = msg;
+    warnBox.setAttribute('data-msg', msg);
+    warnBox.hidden = false;
+    warnBox.style.display = 'block';
+  }
+  function clearWarn() {
+    if (warnBox && warnBox.parentNode) warnBox.parentNode.removeChild(warnBox);
+    warnBox = null;
+  }
+
+  /* ---------- 3. per-item timing (spec 6b) ----------
+     Keyed by RUN__CODE — deliberately NOT per reviewer slot. */
+  var times = {};
+  function timeKey(name) {
+    var p = String(name).split('__');
+    /* Only real rubric cells are timed. Rejects the reviewer name inputs
+       ('name__R3') and the per-run false-premise checkbox
+       ('F2__WRONG__R3'), neither of which is a rubric item. */
+    if (p.length < 3) return null;
+    if (p[1] === 'WRONG') return null;
+    return p[0] + '__' + p[1];
+  }
+  function stamp(name) {
+    var k = timeKey(name);
+    if (!k) return;
+    var t = Date.now();
+    if (!times[k]) times[k] = { first: t, last: t };
+    else times[k].last = t;
+  }
+
+  /* ---------- 4. H6 — comment required on N / NA-item / NA-agent ---------- */
+  var needCount = 0;
+
+  function tdState(td) {
+    var radios = $$('input[type=radio]', td);
+    if (!radios.length) return null;
+    var picked = null, i;
+    for (i = 0; i < radios.length; i++) {
+      if (radios[i].checked) { picked = radios[i].value; break; }
+    }
+    return {
+      base: radios[0].name,
+      score: picked,
+      comment: txt($('.cmt', td)),
+      need: !!(picked && NEEDS_COMMENT[picked] && !txt($('.cmt', td)))
+    };
+  }
+
+  /* Which item codes in this run still owe the active reviewer a comment. */
+  function needComments(run, rv) {
+    rv = rv || who();
+    var out = [];
+    if (!rv) return out;
+    var pane = $('.pane[data-item="' + esc(run) + '"]');
+    if (!pane) return out;
+    $$('table.grid tr[data-code]', pane).forEach(function (tr) {
+      var td = $('td.sc[data-rv="' + esc(rv) + '"]', tr);
+      if (!td) return;
+      var st = tdState(td);
+      if (st && st.need) out.push(tr.getAttribute('data-code'));
+    });
+    return out;
+  }
+
+  /* Paint data-needcmt="1" on every offending cell so the page CSS can
+     flag it, and keep the running count. */
+  function scanRequired() {
+    var rv = who();
+    needCount = 0;
+    if (!rv) return 0;
+    $$('td.sc[data-rv="' + esc(rv) + '"]').forEach(function (td) {
+      var st = tdState(td);
+      if (st && st.need) { td.setAttribute('data-needcmt', '1'); needCount++; }
+      else td.removeAttribute('data-needcmt');
+    });
+    return needCount;
+  }
+
+  /* ---------- 5. persistence (spec 6a) ---------- */
+  function collect(rv) {
+    var d = { v: 2, build: BUILD, rv: rv, saved: new Date().toISOString(),
+              name: '', marks: {}, cmts: {}, flags: {}, quotes: {},
+              times: times, done: {} };
+    var nm = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
+    if (nm) d.name = nm.value || '';
+
+    $$('td.sc[data-rv="' + esc(rv) + '"]').forEach(function (td) {
+      var st = tdState(td);
+      if (!st) return;
+      if (st.score) d.marks[st.base] = st.score;   // verbatim, all five values
+      if (st.comment) d.cmts[st.base] = st.comment;
+    });
+    $$('.wrongbox input[data-rv="' + esc(rv) + '"]').forEach(function (cb) {
+      if (cb.checked) d.flags[cb.name] = true;
+    });
+    $$('.pane').forEach(function (p) {
+      var run = p.getAttribute('data-item');
+      var q = $('[data-q="' + esc(run) + '"]', p) || $('[data-q="' + esc(run) + '"]');
+      if (q && txt(q)) d.quotes[run] = txt(q);
+      var m = $('[data-donemark="' + esc(run) + '"]');
+      if (m && !m.hidden && String(m.getAttribute('data-by') || '').indexOf(rv) !== -1) {
+        d.done[run] = true;
+      }
+    });
+    return d;
+  }
+
+  function doSave() {
+    var rv = who();
+    if (!rv) return false;
+    try {
+      global.localStorage.setItem(keyFor(rv), JSON.stringify(collect(rv)));
+    } catch (e) {
+      warnPersistent('Could not save to this browser (storage full or private mode). ' +
+                     'Export CSV now so you do not lose your marks.');
+      return false;
+    }
+    clearWarn();               // a successful save clears the warning
+    flash('saved');
+    return true;
+  }
+
+  var saveTimer = null;
+  function scheduleSave() {          // debounced ~250 ms
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(doSave, 250);
+  }
+  function save() {                  // public: flush immediately
+    clearTimeout(saveTimer);
+    return doSave();
+  }
+
+  function restore() {
+    var rv = who();
+    if (!rv) return false;
+    var raw;
+    try { raw = global.localStorage.getItem(keyFor(rv)); } catch (e) { return false; }
+    if (!raw) return false;
+    var d;
+    try { d = JSON.parse(raw); } catch (e) { return false; }
+    /* Build gate: a mismatch is ignored silently. Never load stale answers
+       into a changed rubric. */
+    if (!d || d.build !== BUILD) return false;
+
+    var nm = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
+    if (nm && d.name) nm.value = d.name;
+
+    var marks = d.marks || {};
+    Object.keys(marks).forEach(function (n) {
+      var want = String(marks[n]), hit = null;
+      allByName(n, '[type=radio]').forEach(function (inp) {
+        if (inp.value === want) hit = inp;
+      });
+      if (hit) hit.checked = true;
+    });
+    var cmts = d.cmts || {};
+    Object.keys(cmts).forEach(function (n) {
+      var inp = byName(n);
+      var td = inp && inp.closest ? inp.closest('td.sc') : null;
+      var c = td ? $('.cmt', td) : null;
+      if (c) c.textContent = cmts[n];
+    });
+    var flags = d.flags || {};
+    Object.keys(flags).forEach(function (n) {
+      var cb = byName(n, '[type=checkbox]');
+      if (cb) cb.checked = true;
+    });
+    var quotes = d.quotes || {};
+    Object.keys(quotes).forEach(function (run) {
+      var q = $('[data-q="' + esc(run) + '"]');
+      if (q) q.textContent = quotes[run];
+    });
+    var done = d.done || {};
+    Object.keys(done).forEach(function (run) {
+      var m = $('[data-donemark="' + esc(run) + '"]');
+      if (!m) return;
+      m.hidden = false;
+      var by = String(m.getAttribute('data-by') || '');
+      if (by.indexOf(rv) === -1) m.setAttribute('data-by', by ? by + ' ' + rv : rv);
+    });
+    times = d.times || {};
+    scanRequired();
+    document.dispatchEvent(new Event('change'));   // repaint progress dots
+    flash('restored your saved marks');
+    return true;
+  }
+
+  /* ---------- 6. rows + CSV (spec 6c) ---------- */
+  function rows(rv) {
+    rv = rv || who();
+    var out = [];
+    if (!rv) return out;
+    var nm = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
+    var name = nm ? (nm.value || '') : '';
+
+    $$('.pane').forEach(function (p) {
+      var run = p.getAttribute('data-item');
+      var q = $('[data-q="' + esc(run) + '"]', p) || $('[data-q="' + esc(run) + '"]');
+      var fl = byName(run + '__WRONG__' + rv, '[type=checkbox]');
+      $$('table.grid tr[data-code]', p).forEach(function (tr) {
+        var td = $('td.sc[data-rv="' + esc(rv) + '"]', tr);
+        if (!td) return;
+        var st = tdState(td);
+        if (!st) return;
+        if (!st.score && !st.comment) return;   // one row per scored-or-commented item
+        var t = times[run + '__' + tr.getAttribute('data-code')] || {};
+        out.push({
+          slot: rv,
+          name: name,
+          build: BUILD,
+          run: run,
+          item: tr.getAttribute('data-code'),
+          score: st.score || '',
+          comment: st.comment,
+          flag_false_premise: (fl && fl.checked) ? 'Y' : '',
+          quote: txt(q),
+          first_touch: t.first ? new Date(t.first).toISOString() : '',
+          last_touch: t.last ? new Date(t.last).toISOString() : '',
+          secs_on_item: (t.first && t.last) ? Math.round((t.last - t.first) / 1000) : ''
+        });
+      });
+    });
+    return out;
+  }
+
+  function csvCell(v) {
+    var c = String(v === null || v === undefined ? '' : v);
+    return /[",\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+  }
+  function toCSV(rs) {
+    rs = rs || [];
+    var lines = [COLS.join(',')];
+    rs.forEach(function (r) {
+      lines.push(COLS.map(function (k) { return csvCell(r[k]); }).join(','));
+    });
+    return lines.join('\n');
+  }
+
+  var lastDownload = null;
+  function exportCSV() {
+    var rv = who();
+    var rs = rows(rv);
+    if (!rs.length) {
+      flash('nothing scored yet', true);
+      return { ok: false, reason: 'empty', filename: '', rows: 0 };
+    }
+    var name = 'designbench-' + BUILD + '-' + (rv || 'all') + '.csv';
+    var text = toCSV(rs);
+    var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.id = 'dbt-dl';
+    a.href = url;
+    a.download = name;
+    a.setAttribute('data-bytes', String(text.length));
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    lastDownload = { filename: name, bytes: text.length, rows: rs.length,
+                     type: blob.type, size: blob.size };
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 1500);
+    flash('exported ' + rs.length + ' rows');
+    return { ok: true, filename: name, rows: rs.length, bytes: text.length,
+             type: blob.type, size: blob.size, text: text };
+  }
+
+  /* ---------- 7. submit (spec 6d, 0.1) ---------- */
+  function submit(silent) {
+    var rv = who();
+    if (!rv) {
+      if (!silent) alert('Pick which reviewer you are first (top left).');
+      return null;
+    }
+    if (!endpointReady()) {
+      if (!silent) {
+        alert('No submit endpoint configured yet — use Export CSV and send the file instead.');
+      }
+      return null;
+    }
+    var rs = rows(rv);
+    if (!rs.length) {
+      if (!silent) alert('Nothing scored yet.');
+      return null;
+    }
+    flash('submitting...');
+    /* text/plain;charset=utf-8 keeps this a CORS "simple request" so the
+       browser skips the preflight OPTIONS, which Apps Script web apps do
+       not answer. NEVER application/json. */
+    return fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ build: BUILD, slot: rv, rows: rs })
+    }).then(function (r) {
+      return r.text();
+    }).then(function (body) {
+      flash('submitted — ' + rs.length + ' marks');
+      try {
+        global.localStorage.setItem(keyFor(rv) + ':submitted', new Date().toISOString());
+      } catch (e) { /* storage may be unavailable; submit still succeeded */ }
+      return body;
+    })['catch'](function (err) {
+      flash('submit failed — please Export CSV and email it', true);
+      if (!silent) {
+        alert('Submit failed. Please click Export CSV and email the file to the organiser.');
+      }
+      throw err;
+    });
+  }
+
+  /* ---------- 8. mark-complete gate (H6) ---------- */
+  function markCompleteBlocked(run) {
+    var missing = needComments(run);
+    if (!missing.length) return null;
+    return 'Mark-complete blocked for ' + run + ': a "why?" comment is required ' +
+           'when the score is N, NA-item or NA-agent. Missing on: ' +
+           missing.join(', ') + '.';
+  }
+
+  var lastBlock = null;
+  function onDoneCapture(e) {
+    var t = e.target;
+    var btn = t && t.closest ? t.closest('button[data-done]') : null;
+    if (!btn) return;
+    var run = btn.getAttribute('data-done');
+    var msg = markCompleteBlocked(run);
+    if (msg) {
+      lastBlock = { run: run, missing: needComments(run), message: msg };
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      scanRequired();
+      warnPersistent(msg);
+      flash('comment required — see banner', true);
+      return;
+    }
+    lastBlock = null;
+    clearWarn();
+    setTimeout(function () { save(); submit(true); }, 60);
+  }
+
+  /* ---------- 9. wiring ---------- */
+  function wireButtons() {
+    /* Export: replace the node to drop any pre-existing handler that might
+       depend on an artifact runtime, then attach the real Blob download. */
+    var ex = $('#export');
+    if (ex) {
+      var fresh = ex.cloneNode(true);
+      ex.parentNode.replaceChild(fresh, ex);
+      fresh.addEventListener('click', function () { exportCSV(); });
+
+      if (!$('#submitbtn')) {
+        var sb = document.createElement('button');
+        sb.type = 'button';
+        sb.id = 'submitbtn';
+        sb.textContent = 'Submit to organiser';
+        sb.className = fresh.className;
+        fresh.parentNode.insertBefore(sb, fresh.nextSibling);
+      }
+    }
+    var sub = $('#submitbtn');
+    if (sub) {
+      if (endpointReady()) {
+        sub.disabled = false;
+        sub.removeAttribute('title');
+        sub.addEventListener('click', function () {
+          var p = submit(false);
+          if (p && p['catch']) p['catch'](function () {});
+        });
+      } else {
+        sub.disabled = true;
+        sub.setAttribute('title',
+          'Submit is disabled: no backend endpoint is configured in this build. ' +
+          'Use Export CSV and email the file to the organiser.');
+      }
+    }
+  }
+
+  function init(cfg) {
+    cfg = cfg || {};
+    if (cfg.SLOTS) SLOTS = cfg.SLOTS;
+    if (cfg.BUILD) BUILD = cfg.BUILD;
+    if (typeof cfg.ENDPOINT === 'string') ENDPOINT = cfg.ENDPOINT;
+    if (inited) return api;
+    inited = true;
+
+    var locked = lockReviewer();
+    wireButtons();
+
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.name) stamp(e.target.name);
+      scanRequired();
+      scheduleSave();
+    });
+    document.addEventListener('input', function (e) {
+      var td = e.target && e.target.closest ? e.target.closest('td.sc') : null;
+      if (td) {
+        var any = $('input[type=radio]', td);
+        if (any) stamp(any.name);
+      }
+      scanRequired();
+      scheduleSave();
+    });
+    /* capture phase: run before the page's own Mark-complete handler so the
+       H6 gate can cancel it. Export and Submit are never blocked — a
+       reviewer must always be able to get their data out. */
+    /* window is the first node in the capture path, so this runs before any
+       document-level capture listener the renderer may have registered. */
+    global.addEventListener('click', onDoneCapture, true);
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#rvpick button')) {
+        setTimeout(function () { restore(); scanRequired(); }, 30);
+      }
+    });
+
+    global.addEventListener('beforeunload', function (e) {
+      var rv = who();
+      if (!rv) return;
+      if (!rows(rv).length) return;
+      var subd = null;
+      try { subd = global.localStorage.getItem(keyFor(rv) + ':submitted'); } catch (err) {}
+      if (subd) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+
+    if (locked || who()) restore();
+    scanRequired();
+    return api;
+  }
+
+  /* ---------- public surface ---------- */
+  var api = {
+    init: init,
+    who: who,
+    rows: rows,
+    toCSV: toCSV,
+    save: save,
+    restore: restore,
+    exportCSV: exportCSV,
+    submit: submit,
+    /* helpers for integration + tests */
+    needComments: needComments,
+    needCommentCount: function () { return needCount; },
+    scanRequired: scanRequired,
+    markCompleteBlocked: markCompleteBlocked,
+    lastBlock: function () { return lastBlock; },
+    lastDownload: function () { return lastDownload; },
+    timesMap: function () { return times; },
+    storageKey: function () { return keyFor(who()); },
+    scoreValues: function () { return SCORE_VALUES.slice(0); },
+    columns: function () { return COLS.slice(0); },
+    config: function () {
+      return { SLOTS: SLOTS, BUILD: BUILD, ENDPOINT: ENDPOINT,
+               endpointReady: endpointReady() };
+    }
+  };
+
+  global.DBTransport = api;
+})(window);"""
+
+# The seam: rail progress, rail-to-row jumps, the reviewer picker, and the call
+# that starts the transport layer once the panes exist.
+GLUE_JS = r"""  /* ---- scoring glue -----------------------------------------------------
+     The rubric rail was a reference list. Now that the answers live in a grid at
+     the bottom of the pane, the rail is also the progress readout and the way to
+     get to a row: 13 items over five screens of evidence is otherwise a scroll
+     hunt. A dot per item costs no rail height, which the rail's budget requires. */
+  var RUBRIC_CODES = ((window.DESIGNBENCH || {}).rubric || []).map(function (r) {
+    return r.code;
+  });
+
+  function railTargetRow(code) {
+    var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+    if (!pn) return null;
+    return pn.querySelector('tr[data-code="' + CSS.escape(code) + '"]');
+  }
+
+  /* Green when answered, amber when answered but still owing its required note.
+     Reads the live DOM rather than the saved blob so it cannot disagree with what
+     is on screen. */
+  function paintScored() {
+    var rv = body.getAttribute('data-local-reviewer');
+    var rail = document.querySelector('.rail-l');
+    if (!rail) return;
+    var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+    var n = 0;
+    Array.prototype.forEach.call(rail.querySelectorAll('.ri'), function (li) {
+      li.removeAttribute('data-scored');
+      if (!rv || !pn) return;
+      var tr = pn.querySelector('tr[data-code="' + CSS.escape(li.dataset.railitem) + '"]');
+      var td = tr && tr.querySelector('td.sc[data-rv="' + rv + '"]');
+      if (!td) return;
+      if (!td.querySelector('input:checked')) return;
+      n++;
+      li.setAttribute('data-scored', td.getAttribute('data-needcmt') === '1' ? 'need' : '1');
+    });
+    var f = document.getElementById('railprog');
+    if (f) {
+      f.innerHTML = rv
+        ? '<b>' + n + '</b> of <b>' + RUBRIC_CODES.length + '</b> answered on this run'
+        : 'Pick which reviewer you are, top left.';
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var li = e.target.closest && e.target.closest('.ri[data-railitem]');
+    if (li) {
+      var tr = railTargetRow(li.dataset.railitem);
+      if (tr) {
+        tr.scrollIntoView({ block: 'center', behavior: 'instant' });
+        tr.setAttribute('data-flash', '1');
+        setTimeout(function () { tr.removeAttribute('data-flash'); }, 900);
+        var cm = tr.querySelector('td.sc[data-rv="' +
+          (body.getAttribute('data-local-reviewer') || 'R1') + '"] input');
+        if (cm && cm.focus) cm.focus();
+      }
+      return;
+    }
+    /* The picker is the unlocked path -- an organiser opening the page with no
+       ?rv=. Under a lock every other button is disabled, so this is a no-op. */
+    var pb = e.target.closest && e.target.closest('#rvpick button');
+    if (pb && !pb.disabled) {
+      body.setAttribute('data-local-reviewer', pb.dataset.rv);
+      Array.prototype.forEach.call(document.querySelectorAll('#rvpick button'),
+        function (b) { b.setAttribute('aria-pressed', String(b === pb)); });
+      if (window.DBTransport) window.DBTransport.restore();
+      paintScored();
+      return;
+    }
+    var rvl = e.target.closest && e.target.closest('#reveal');
+    if (rvl) {
+      var on = body.getAttribute('data-local-reveal') !== '1';
+      if (on) body.setAttribute('data-local-reveal', '1');
+      else body.removeAttribute('data-local-reveal');
+      rvl.setAttribute('aria-pressed', String(on));
+    }
+  });
+
+  document.addEventListener('change', paintScored);
+  document.addEventListener('input', paintScored);
+
+  /* Start the transport layer last: it queries the panes, the grid and the
+     picker, all of which the renderer has already built. */
+  if (window.DBTransport) {
+    window.DBTransport.init(window.DBCONFIG);
+    paintScored();
+  }"""
+
 
 if __name__ == "__main__":
     main()
