@@ -123,6 +123,31 @@ var MAX_LOG_ROWS_FOR_AUTO_REBUILD =
  */
 var MAX_LOG_ROWS_FOR_CENSUS = 20000;
 
+/**
+ * Accepted values for `score`. A submission carrying anything else is rejected
+ * whole, and nothing is written.
+ *
+ * WHY REJECT RATHER THAN STORE VERBATIM. The analysis plan's rule that
+ * `NA-agent` counts as No, and that its rate gets reported, only works if the
+ * distinction survives the round trip. A client that emitted plain `NA` would
+ * produce a Sheet that looks perfectly healthy and silently cannot answer the
+ * question spec section 9 H1 exists to answer. Silent acceptance of a bad
+ * payload is this system's dominant failure mode, so this one fails loudly.
+ *
+ * THE COST, STATED. This couples the endpoint to the rubric. Add a seventh
+ * value to the UI without adding it here and every submission is refused with
+ * `bad_score` until someone edits this line. That is deliberate: a refused
+ * submission is visible and one line from fixed, and the reviewer's marks stay
+ * in their browser. A mis-stored one is neither.
+ *
+ * An empty string is allowed: a row exists for any item that was scored OR
+ * commented, so a comment-only row carries no score.
+ */
+var SCORE_VOCAB = ['', 'Y', 'N', 'NA', 'NA-item', 'NA-agent', 'ABSTAIN'];
+
+// How many offending values to name in the error before truncating.
+var MAX_BAD_SCORES_REPORTED = 5;
+
 // Script-property keys.
 var PROP_SEQ    = 'seq';
 var PROP_STALE  = 'latest_stale';
@@ -171,6 +196,18 @@ function doPost(e) {
       return _json({ ok: false, error: 'too_many_rows', detail: rows.length });
     }
 
+    var bad = _badScores(rows);
+    if (bad.length) {
+      return _json({
+        ok: false,
+        error: 'bad_score',
+        detail: 'unrecognised score value(s): ' + bad.join('; ') +
+                '. Allowed: ' + SCORE_VOCAB.map(function (v) {
+                  return v === '' ? '(empty)' : v;
+                }).join(', ') + '. Nothing was written.'
+      });
+    }
+
     var log = _logSheet();
     var hdr = _checkHeader(log, LOG_COLS);
     if (!hdr.ok) {
@@ -197,6 +234,9 @@ function doPost(e) {
         if (c === 'submission_id')    return submissionId;
         if (c === 'seq')              return seq;
         if (c === 'client_saved_at')  return clientSavedAt;
+        // Store the trimmed score. Validation already accepted it, and a
+        // trailing space would break an analyst's filter for no visible reason.
+        if (c === 'score')            return _normScore(r[c]);
         return r[c] == null ? '' : r[c];
       });
     });
@@ -436,6 +476,31 @@ function _rebuildLatest() {
 }
 
 /* ------------------------------------------------------------------ helpers */
+
+/** Trimmed string form of a score cell. */
+function _normScore(v) {
+  return v == null ? '' : String(v).trim();
+}
+
+/**
+ * Score values in `rows` that are not in SCORE_VOCAB, as
+ * "row <i> item <item>: <value>" strings. Empty array means the payload is fine.
+ */
+function _badScores(rows) {
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var v = _normScore(rows[i].score);
+    if (SCORE_VOCAB.indexOf(v) === -1) {
+      if (out.length < MAX_BAD_SCORES_REPORTED) {
+        out.push('row ' + i + ' item ' + String(rows[i].item) + ': "' + v + '"');
+      } else {
+        out.push('and ' + (rows.length - i) + ' more not checked');
+        return out;
+      }
+    }
+  }
+  return out;
+}
 
 function _submissionId(build, slot, iso) {
   return [build, slot, iso.replace(/[:.]/g, '-'),
