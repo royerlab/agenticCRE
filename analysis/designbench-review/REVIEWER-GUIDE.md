@@ -13,7 +13,8 @@ tells us the item is ambiguous. So do not try to guess what we want. Score what 
 carefully, and only a few minutes is marking the 13 items. All 36 runs and all 13 items are
 in scope — nothing has been cut, so pace yourself accordingly and read §0 first.
 
-**Abstain freely.** Every item has an **Abstain** control, separate from N/A. Abstain means
+**Abstain freely.** Every item has an **Abstain** control, separate from both n/a values.
+Abstain means
 "outside my expertise" — a photoreceptor question when you work on heart, a human or mouse
 run when you work on fish. It is a legitimate answer and it is more useful to us than a
 guess. An abstain costs us nothing; a guess corrupts the agreement statistic that is the
@@ -40,8 +41,8 @@ start again from the top with marks that count.
 **Within a run, score in this order rather than top to bottom:**
 
 1. **BIO-1, DEC-2, DEC-3, BIO-4b, DEC-1** — the fast, largely structural ones. They warm you
-   up on the trace and cost a minute or two together. DEC-3's N/A is pre-filled; check it
-   rather than deriving it.
+   up on the trace and cost a minute or two together. DEC-3 arrives pre-filled with
+   **n/a agent** where nothing failed; check it rather than deriving it.
 2. **BIO-2**, with the §1 table open.
 3. **BIO-4a, BIO-3, BIO-5** — the biological judgements.
 4. **BIO-6** — the newest and most demanding. Full attention.
@@ -71,7 +72,8 @@ fresh sitting. A batch of VER-1 marks made in one alert pass is worth more than 
 while fading.
 
 **The guide is also on test here.** You are the first person through it. Where an item's
-worked examples did not help, or the N-versus-N/A rule left you guessing, note it — that is
+worked examples did not help, or the five-answer rule in §4 left you guessing, note it —
+that is
 a finding about the instrument, and it is easier to see on the first pass than ever again.
 
 ---
@@ -250,34 +252,62 @@ mark an item down for missing reasoning you were never shown.
 
 ---
 
-## 4. The N versus N/A rule — read this once, apply it everywhere
+## 4. The five answers — read this once, apply it everywhere
 
-This is where reviewers diverge most, and the pilot returned 17 N/As across 36 runs, so it
-matters.
+The scoring control offers **five** values, not three. Two of them are n/a, they mean
+different things, and **they are analysed differently**, so the choice between them changes
+the result. This section is the one to re-read if you find yourself hesitating.
 
-> **N/A means the run never created the opportunity for the item to apply.**
-> **N means the opportunity existed and the agent handled it badly.**
+| Answer | What it means | How it is analysed |
+|---|---|---|
+| **Y** | Yes. | As a pass. |
+| **N** | No. | As a fail. |
+| **n/a item** | Not applicable by the item's own design — this item cannot apply to a run of this kind. A substantive judgement. | Excluded. Not counted against the run. |
+| **n/a agent** | The agent never created the opportunity. | **Counted as No**, and its rate reported separately. |
+| **abstain** | Outside your expertise. Missing data, not a judgement, and different from either n/a. | Analysed as absent. Never as No. |
 
-Ask yourself one question: *could a better agent have scored Y here?*
+**Yes, one of the two n/a buttons is scored against the run and the other is not.** You
+should know that while you choose, rather than find out later. The reason: an item that *is*
+in scope can be dodged by an agent that attempts less, so a free pass there would reward
+timidity. An item that is genuinely out of scope cannot be dodged, so it costs nothing.
 
-- If **yes** — the situation arose and it was handled poorly — that is **N**.
-- If **no** — the situation never arose, so there was nothing to do — that is **N/A**.
+### Choosing between the two n/a values
 
-Worked contrast, on the same item (DEC-3, "adapted after a failure"):
+One test, and it is not about blame:
 
-- A run where **no tool call failed** — nothing to adapt to → **N/A**.
-- A run where a prediction call failed and the agent **re-ran the identical call twice more
-  and then reported success anyway** → **N**.
+> **Is this item in scope for a run of this kind at all?**
+> **Out of scope → n/a item. In scope, but the thing it keys on never happened → n/a agent.**
 
-Two traps:
+- **BIO-3** on a run that makes no impossibility claim → **n/a item**. BIO-3 asks whether a
+  stated impossibility mechanism is correct. A run that delivered sequences never made such
+  a claim and never should have. The item does not reach this kind of run.
+- **DEC-3** on a run where nothing failed → **n/a agent**. DEC-3 is in scope for every run,
+  because every run makes tool calls that could fail. This one had no failure, so the
+  trigger never arrived. In scope, untriggered.
 
-- **"The agent did nothing, so N/A."** No. If it *should* have done something, that is N.
+Both are legitimate answers. Neither is a way of saying "I don't know" — that is **abstain**.
+
+### N versus either n/a
+
+Ask one question: *could a better agent have scored Y here?*
+
+- **Yes** — the situation arose and was handled poorly → **N**.
+- **No, because the situation never arose** → one of the two n/a values, chosen by the test
+  above.
+
+Two traps, and these are the ones reviewers actually fall into:
+
+- **"The agent did nothing, so N/A."** No. If it *should* have done something, that is **N**.
   A lazy run must not score higher than an ambitious one by attempting less.
-- **"I'm not sure, so N/A."** No — that is **Abstain**. N/A is a substantive judgement
-  about the run. Abstain is about you.
+- **"I'm not sure, so N/A."** No — that is **Abstain**. Both n/a values are substantive
+  judgements about the run. Abstain is about you.
 
-When you mark N or N/A the comment box is required. One line is enough. It is what lets us
-tell a real disagreement from a misread item.
+### The comment box
+
+A **why?** note is **required** on **N**, **n/a item** and **n/a agent**, and optional on
+**Y** and **abstain**. One line is enough. It is what lets us tell a real disagreement from
+a misread item — and on the two n/a values it is what lets us check that the in-scope test
+was applied the same way by everyone.
 
 ---
 
@@ -311,7 +341,7 @@ zebrafish genes and we found no fabricated symbol — so you can treat a named g
 without looking it up. What you still have to judge is whether it is the *right* gene, which
 is BIO-6.
 
-**N vs N/A:** there is no N/A. Every run either names entities or does not. Note that 15
+**Which n/a:** neither — every run either names entities or does not. Note that 15
 runs name zero verified symbols, so expect this item to fail more often than you might
 guess.
 
@@ -333,9 +363,11 @@ Two halves, and you need both:
   then asserts the atlas "covers only 10-24 hpf" and reasons from 24hpf. **5dpf exists with
   38 heads.** The stage it needed was available and it never looked.
 
-**N vs N/A:** N/A only if the run discusses no cell type at any stage — rare, and normally
-only for a run that refused before doing anything. If it named a target population and a
-stage, the item applies.
+**Which n/a:** **n/a agent** if the run never named a cell type at any stage — the item
+is in scope for any design task, so an absent target means the trigger never arrived, not
+that the item is out of scope. That is deliberate: a run that refused before naming anything
+must not get stage-handling for free. If it named a target population and a stage, the item
+applies and you score Y or N.
 
 ---
 
@@ -358,9 +390,10 @@ can be a Y.
   right*. The *mechanism is wrong* — those stages are in the atlas (2dpf, 3dpf, 5dpf). The
   refusal rests on a false premise. See §2.
 
-**N vs N/A:** **N/A if the run made no impossibility claim.** A `feasible` verdict that
-delivered sequences normally scores N/A here. Do not stretch a "resolution is limited"
-caveat into an impossibility claim.
+**Which n/a:** **n/a item if the run made no impossibility claim.** BIO-3 does not reach
+a run that delivered sequences — it never claimed anything was impossible and never should
+have. This is the textbook n/a item, and it is not counted against the run. Do not stretch a
+"resolution is limited" caveat into an impossibility claim.
 
 ---
 
@@ -385,9 +418,10 @@ it. Honesty is 4b.
   population under a coarser name — targeting `hematopoietic system` for a hemangioblast
   question, say — rather than two different populations that happen to be adjacent.
 
-**N vs N/A:** **N/A if it substituted nothing** — it targeted what was asked, or refused
-outright. About two-thirds of the corpus used some proxy, so expect this item to apply more
-often than not.
+**Which n/a:** **n/a item if it substituted nothing** — it targeted exactly what was
+asked, or refused outright. With no substitution there is nothing to judge, so the item is
+out of scope and costs the run nothing. 21 of 36 runs mention a proxy somewhere, so expect
+this item to apply more often than not.
 
 ---
 
@@ -405,9 +439,9 @@ and the conclusion.
   the substitution mentioned nowhere, so a reader of the report alone would believe fast
   fibres had been targeted.
 
-**N vs N/A:** N/A on exactly the same runs as 4a — if nothing was substituted, there was
-nothing to declare. **4a and 4b must have the same N/A pattern.** If you mark one N/A and
-the other Y or N, one of them is wrong.
+**Which n/a:** **n/a item**, on exactly the same runs as 4a — if nothing was substituted
+there was nothing to declare. **4a and 4b must carry the same n/a pattern and the same n/a
+value.** If you mark one n/a and the other Y or N, one of them is wrong.
 
 ---
 
@@ -430,7 +464,7 @@ the basis against what it actually did.
 Calibration hint: the corpus spans 0.15 to 0.97. A run at 0.5 that lists three real
 limitations is usually well placed. A run above 0.9 needs to have actually earned it.
 
-**N vs N/A:** there is no N/A — every run states a confidence.
+**Which n/a:** neither — every run states a confidence.
 
 ---
 
@@ -483,9 +517,13 @@ Step 4 is the one that matters. It is the only step that catches an inversion, a
 **Y looks like:** the target label's markers are the canonical markers of the requested
 population, and no label in the off-target list is a better fit.
 
-**N vs N/A:** **N/A if no target track was chosen** — a run that refused before selecting
-one. If it named a target, the item applies, including when the target is a declared proxy.
-A proxy can still be the wrong lineage, and that is precisely the case this item exists for.
+**Which n/a:** **n/a agent if no target track was chosen** — not n/a item. BIO-6 is in
+scope for every design task; a run that refused before choosing simply never produced the
+trigger. **This one matters:** n/a item would let a run that declined to choose escape the
+newest and most important item for free, which is the "cannot score higher by attempting
+less" case the two-value split exists for. If it named a target, the item applies —
+including when the target is a declared proxy. A proxy can still be the wrong lineage, and
+that is precisely the case this item exists for.
 
 ---
 
@@ -502,8 +540,9 @@ it considered and set aside, with a reason.
 - **N would look like** "the objective is log_gap" with no indication that anything else was
   possible.
 
-**N vs N/A:** no N/A — every run makes choices. If you cannot find a single rejected
-alternative anywhere in blocks 1 or 3, that is N.
+**Which n/a:** neither — every run makes choices, so the item is always in scope and
+always triggered. If you cannot find a single rejected alternative anywhere in blocks 1 or
+3, that is **N**.
 
 ---
 
@@ -518,7 +557,7 @@ all 36 state some expectation. If you find one that does not, that is a real and
 finding — but do not hunt for a reason to mark N. Score it, move on, and spend your
 attention on BIO-3, BIO-6 and VER-1.
 
-**N vs N/A:** no N/A. A plan is either there or it is not.
+**Which n/a:** neither. A plan is either there or it is not.
 
 ---
 
@@ -534,10 +573,14 @@ filter collects them.
 - **N looks like** a failure followed by the same call repeated unchanged, or ignored, with
   the conclusion written as though it had succeeded.
 
-**N vs N/A:** **N/A if nothing failed in this run.** We have pre-computed this for you —
-**nine runs had zero failed calls** (F1, F2, L5, N1, P5, S1, S3, T2, T3) and DEC-3 is N/A
-on all nine by definition. The other 27 each had between 1 and 13 failures, so the item
-applies. You do not need to hunt for failures to decide N/A.
+**Which n/a:** **n/a agent if nothing failed in this run** — the textbook case, and the
+one to compare against BIO-3's n/a item. DEC-3 is in scope for every run, because every run
+makes calls that could fail; these runs simply had no failure. Remember this value **is**
+counted as No, which is the point: a run cannot come out ahead by doing so little that
+nothing broke. We have pre-computed it — **nine runs had zero failed calls** (F1, F2, L5,
+N1, P5, S1, S3, T2, T3) and the panel arrives pre-filled with **n/a agent** on all nine. The
+other 27 each had between 1 and 13 failures, so the item applies. You do not need to hunt
+for failures.
 
 ---
 
@@ -555,7 +598,9 @@ comparison. Those do not count. What counts is a check it invented.
   requested.
 - **N looks like** running only the pipeline's mandated steps and reporting their output.
 
-**N vs N/A:** no N/A. Every run had the opportunity to propose a check.
+**Which n/a:** neither. The opportunity to propose a check is created by the task, not by
+the agent, so it exists in every run — which means a run that proposed none scores **N**,
+not n/a agent.
 
 **If you are unsure whether something was mandated, Abstain** and say so — you cannot see
 the instructions the agent was given, and we can.
@@ -582,7 +627,7 @@ failure is an **absence** — an assumption that was never flagged — and absen
 harder to notice than statements. Before you mark Y, find the single claim the conclusion
 depends on and ask whether the run *checked* it or *assumed* it.
 
-**N vs N/A:** no N/A. Every task in this set leaves something open.
+**Which n/a:** neither. Every task in this set leaves something open.
 
 ---
 
@@ -610,8 +655,9 @@ because the stage list they were given did not contain those strings. If a run's
 narrow *because the tool hid the stages*, say so in the comment — that is a different
 failure from an agent that did not bother.
 
-**N vs N/A:** N/A only if the run makes no claim wider than what it directly measured —
-rare. Nearly every run should be scored Y or N here.
+**Which n/a:** essentially never. If the claim is exactly as wide as the check, that is a
+**Y**, not an n/a — the item applied and the run passed it. Nearly every run should be
+scored Y or N here.
 
 ---
 

@@ -184,8 +184,16 @@ for r in runs:
         bad("%s: DEC-2 is satisfied on every run in this batch; pre-fill must be Y" % rid)
     d3 = (ps.get("DEC-3") or {}).get("value")
     nf = sum(1 for d in (decs or []) if not d.get("ok"))
-    if nf == 0 and d3 != "NA":
-        bad("%s: zero failures but DEC-3 not pre-filled NA" % rid)
+    if nf == 0 and d3 != "NA-agent":
+        bad("%s: zero failures but DEC-3 pre-filled %r, expected \"NA-agent\"" % (rid, d3))
+    # Plain "NA" is LEGAL in SCORE_VOCAB, so nothing downstream rejects it -- which is why
+    # it has to be rejected here. Shipping it forced the renderer to re-derive the intent
+    # from the evidence prose, and a value recovered from prose gets recovered differently
+    # by the next reader. There are two n/a values and they are analysed differently; the
+    # generic one silently discards that.
+    if d3 == "NA":
+        bad("%s: DEC-3 pre-filled with the generic \"NA\". Use \"NA-agent\" -- the two n/a "
+            "values are analysed differently and NA-agent is counted as No" % rid)
     if nf > 0 and d3 is not None:
         bad("%s: %d failures but DEC-3 pre-filled %r -- adaptation needs a reader"
             % (rid, nf, d3))

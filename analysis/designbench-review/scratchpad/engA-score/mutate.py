@@ -110,7 +110,7 @@ def override(rows):
         if r[col("run")] == "F1" and r[col("item")] == "DEC-3":
             r[col("score")] = "N"
 results.append(case("pre-fill override is surfaced", override,
-                    "pre-filled NA -> marked N"))
+                    "pre-filled NA-agent -> marked N"))
 
 # 8. two reviewers disagreeing -> counted and ranked
 save(load())

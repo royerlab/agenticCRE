@@ -36,7 +36,10 @@ def rows_for(slot, name, seed, incomplete=(), disagree_on=()):
             elif (r, it) in disagree_on:
                 sc = "N" if seed % 2 else "Y"          # planted disagreement
             else:
-                sc = rnd.choice(["Y", "Y", "N", "NA", "NA-item", "ABSTAIN"])
+                # NA-agent MUST be in here. Without it the --collapse flag has nothing to
+                # collapse, so the test that "collapse changes the kappa" passes whether or
+                # not the flag works -- a check that cannot fail.
+                sc = rnd.choice(["Y", "Y", "N", "NA-item", "NA-agent", "ABSTAIN"])
             out.append([slot, name, "run3", r, it, sc,
                         "because" if sc == "N" else "", "", "", "", "", "3"])
         out.append([slot, name, "run3", r, "NOTE", "",
