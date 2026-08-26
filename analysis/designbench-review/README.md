@@ -60,3 +60,37 @@ Join: `observation_log.step == trace.tool_calls[step-1].index + 1` (verified exa
 - P2 and P4 are the only runs with sub-agents. The current 4-run set therefore
   shows a single orchestrator lane everywhere; re-add either to `ITEMS` in
   `make_review_v2.py` to get the multi-agent view back.
+
+## Reading the scores back — `score_report.py`
+
+Nothing else reads the CSV the page exports. This does.
+
+```bash
+python3 score_report.py mine.csv                 # your own pass
+python3 score_report.py R1.csv R2.csv R3.csv     # the study, same invocation
+python3 score_report.py --meta runs.json R*.csv  # + caveat and pre-score context
+```
+
+`--meta runs.json` is picked up automatically when it sits beside the CSV. With it, the
+report tags the 10 `oracle_caveat` runs and separates marks a reviewer actually made from
+confirmations of a pre-filled DEC-2/DEC-3 value — a confirmation is not independent
+evidence, so lumping them together would inflate agreement.
+
+Sections, in this order: **completeness first** (a distribution over a quarter-empty sheet
+is misleading), per-item distribution, per-run summary, pre-filled versus reviewer-made,
+agreement, then free text and false-premise flags.
+
+It **refuses to print a kappa** for an item where every mark is the same value, and names
+the item instead. Agreement is undefined there — the chance correction divides by zero, and
+implementations variously return 0, NaN or 1, all meaningless. `ABSTAIN` is dropped from
+agreement rather than treated as a category, because the guide defines it as missing data.
+Every item without a kappa is listed with its reason.
+
+Stdlib only, python 3.6. Columns are resolved by name, so both CSV shapes in this repo work
+unchanged: the spec §6c client export (`slot,name,build,run,item,score,…`) and
+`scores_template.csv` (`task,rubric_item,…`). An unexpected score value is an error naming
+the row, never a silent skip. The assumptions are listed at the top of the file, to be
+reconciled when eng-frontend's export lands.
+
+Evidence: `scratchpad/engA-score/` — `make_synthetic.py` builds test CSVs with planted
+defects, `mutate.py` breaks one thing at a time and asserts the report says so (11/11).
