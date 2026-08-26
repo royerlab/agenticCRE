@@ -161,6 +161,17 @@ mode is reported in section 0 — because it changes what the marks *are*:
 - absent — reported as "mode not recorded"; nothing is inferred from the filename, and the
   conservative exclusion is applied and labelled as a choice rather than a fact.
 
+**Agreement is reported in two buckets and never pooled into one number.** The headline is
+computed over the **unanchored** cells; the **anchored** cells — those that carried a
+pre-filled value, DEC-2 and DEC-3 in this build — are reported separately and labelled. In
+`display` mode both get a figure, because every reviewer saw the same suggested answer
+before answering, so agreement there is partly measuring the shared suggestion rather than
+two independent judgements; the anchor is common to all reviewers, so it does not cancel and
+it pushes agreement up on exactly those items. In `mark` mode the anchored bucket prints as
+**excluded, not as a zero**. The split is per *cell*, not per item — DEC-3 is anchored on
+the nine zero-failure runs and unanchored on the other 27, so it appears in both buckets
+with different cells in each.
+
 **Passing files with different modes refuses agreement**, for the same reason a kappa is
 refused on zero variance: a `display` mark is a judgement and a `mark` mark may be an
 untouched default, so comparing them measures the build rather than the reviewers.
@@ -170,4 +181,4 @@ an unrecognised key is carried and reported so a later metadata row cannot break
 the way the first one did.
 
 Evidence: `scratchpad/engA-score/` — `make_synthetic.py` builds test CSVs with planted
-defects, `mutate.py` breaks one thing at a time and asserts the report says so (17/17).
+defects, `mutate.py` breaks one thing at a time and asserts the report says so (20/20).

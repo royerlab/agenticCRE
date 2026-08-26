@@ -296,16 +296,22 @@ def prescore_split(marks, meta, modes):
     """
     hr("4. PRE-FILLED VERSUS REVIEWER-MADE")
     seen = set(v for v in modes.values() if v)
-    if seen == set(["display"]):
+    kind = "display" if seen == set(["display"]) else ("mark" if seen == set(["mark"])
+                                                       else "unknown")
+    if kind == "display":
         print("  Every file is a `display` export: the pre-filled value was shown as")
         print("  guidance but never written into a mark, so all %d marks are the reviewer's"
               % len(marks))
-        print("  own. Nothing is excluded from the agreement statistics below.")
-        return set()
+        print("  own work and none is discarded.")
+        print("")
+        print("  They are still reported APART from the headline agreement below. A mark a")
+        print("  reviewer authored after being shown a suggested answer is real work, but")
+        print("  it is not independent evidence of agreement -- every reviewer saw the same")
+        print("  suggestion, so the anchoring does not cancel out between them.")
     if not meta:
         print("  No --meta runs.json given, so pre-filled marks cannot be separated.")
         print("  Agreement figures below therefore include DEC-2 and DEC-3 confirmations.")
-        return set()
+        return set(), kind
     pre_cells = set(meta["prefilled"].keys())
     touched = Counter()
     changed = []
@@ -329,18 +335,134 @@ def prescore_split(marks, meta, modes):
         print("")
         print("  No pre-filled value was overridden.")
     print("")
-    if seen == set(["mark"]):
-        print("  Mode is `mark`, so an untouched cell exported as a confirmation.")
-    elif not seen:
+    if kind == "mark":
+        print("  Mode is `mark`, so an untouched cell exported as a confirmation. These")
+        print("  cells are EXCLUDED from the agreement statistics below.")
+    elif kind == "display":
+        print("  Mode is `display`. These cells are reported as their own bucket below,")
+        print("  never pooled into the headline figure.")
+    else:
         print("  Mode is NOT RECORDED in any file, so this tool cannot tell a confirmation")
         print("  from a reviewer's own mark. Excluding is the conservative choice -- it can")
         print("  only lower the apparent agreement, never raise it -- but it is a choice,")
         print("  not a fact about the data.")
-    print("  These cells are EXCLUDED from the agreement statistics below.")
-    return pre_cells
+    return pre_cells, kind
 
 
-def agreement(marks, runs, items, meta, pre_cells, anchor, collapse, mode_conflict):
+def _agreement_block(label, cell, items, reviewers, anchor, meta, why_note):
+    """One agreement report over one bucket of cells. Called twice: unanchored, then
+    anchored. Kept separate rather than pooled -- see `agreement`."""
+    print("")
+    print("  " + "-" * 74)
+    print("  %s" % label)
+    if why_note:
+        for line in why_note:
+            print("  %s" % line)
+    print("  " + "-" * 74)
+    if not cell:
+        print("     no cells in this bucket")
+        return
+
+    disagree, n_cells = [], 0
+    for key in sorted(cell.keys()):
+        judged = dict((k, x) for k, x in cell[key].items() if x not in NOT_A_JUDGEMENT)
+        if len(judged) < 2:
+            continue
+        n_cells += 1
+        c = Counter(judged.values())
+        if len(c) > 1:
+            disagree.append((key, c, len(judged)))
+    print("     %d cells have 2+ judgements; %d of them disagree" % (n_cells, len(disagree)))
+    if disagree:
+        print("")
+        print("     Disagreements, worst first (an even split ranks above a lone dissenter):")
+
+        def spread(entry):
+            return (entry[1].most_common(1)[0][1] / float(entry[2]), -entry[2])
+
+        for key, c, n in sorted(disagree, key=spread)[:25]:
+            desc = ", ".join("%d %s" % (v, k) for k, v in
+                             sorted(c.items(), key=lambda kv: (-kv[1], kv[0])))
+            tag = ""
+            if meta and key[0] in meta["caveat"]:
+                tag = "  [caveat %s]" % meta["caveat"][key[0]]
+            print("        %-5s %-8s  %s%s" % (key[0], key[1], desc, tag))
+        if len(disagree) > 25:
+            print("        ... and %d more" % (len(disagree) - 25))
+
+    complete = [k for k in cell
+                if len([1 for x in cell[k].values() if x not in NOT_A_JUDGEMENT])
+                == len(reviewers)]
+    anchor_runs = sorted({k[0] for k in complete}) if anchor is None else sorted(anchor)
+    zero_var, eligible, excluded = [], [], []
+    present = sorted({k[1] for k in cell})
+    for it in [i for i in items if i in present]:
+        vals = set()
+        for k in cell:
+            if k[1] != it or k[0] not in anchor_runs:
+                continue
+            vals |= set(x for x in cell[k].values() if x not in NOT_A_JUDGEMENT)
+        if not vals:
+            excluded.append((it, "no cell had 2+ judgements on the anchor set"))
+        elif len(vals) == 1:
+            zero_var.append(it)
+            excluded.append((it, "zero variance: every mark is %s" % list(vals)[0]))
+        else:
+            eligible.append(it)
+
+    print("")
+    print("     Kappa scope: %d anchor run(s)%s" % (len(anchor_runs),
+          " (given via --anchor)" if anchor is not None else
+          " (derived: the runs with complete overlap)"))
+    if zero_var:
+        print("")
+        print("     REFUSING kappa for %d item(s) with ZERO VARIANCE: %s"
+              % (len(zero_var), ", ".join(zero_var)))
+        print("     Every reviewer gave the same value, so agreement is undefined: the")
+        print("     chance correction divides by zero. Implementations variously return 0,")
+        print("     NaN or 1, all meaningless. This is a fact about the ITEM.")
+    if excluded:
+        print("")
+        print("     Items with NO kappa, and why:")
+        for it, why in excluded:
+            print("        %-8s %s" % (it, why))
+    if not eligible:
+        print("")
+        print("     No item in this bucket has variance, so no kappa is computed.")
+        return
+    print("")
+    print("     Fleiss kappa, per item:")
+    for it in eligible:
+        subj = []
+        for k in sorted(cell):
+            if k[1] != it or k[0] not in anchor_runs:
+                continue
+            vs = [x for x in cell[k].values() if x not in NOT_A_JUDGEMENT]
+            if len(vs) == len(reviewers):
+                subj.append(Counter(vs))
+        k_val, why = fleiss(subj, len(reviewers))
+        if k_val is None:
+            print("        %-8s  not computed: %s" % (it, why))
+        else:
+            print("        %-8s  kappa %6.3f   (%d subjects x %d raters)"
+                  % (it, k_val, len(subj), len(reviewers)))
+
+
+def agreement(marks, runs, items, meta, pre_cells, anchor, collapse, mode_conflict,
+              mode_kind):
+    """Agreement, reported as two buckets that are never pooled into one number.
+
+    The distinction the split exists for: "the reviewer authored this mark" and "this mark
+    is independent evidence of agreement" are different claims, and kappa depends on the
+    second. In `display` mode every reviewer is shown the same suggested answer -- "counting
+    gives NA-agent" -- before answering. When two of them then write NA-agent, part of what
+    their agreement measures is the shared suggestion rather than two judgements arriving
+    independently at the same place. The anchor is common to every reviewer, so it does not
+    cancel out; it pushes agreement up systematically on exactly the items carrying it.
+
+    So the anchored items are neither discarded (the marks are real work) nor pooled into
+    the headline (they are not the same kind of evidence). They are reported apart.
+    """
     hr("5. AGREEMENT")
     if mode_conflict:
         print("  REFUSED. The files given were exported in different prescore modes (see")
@@ -354,135 +476,63 @@ def agreement(marks, runs, items, meta, pre_cells, anchor, collapse, mode_confli
     reviewers = sorted({m["reviewer"] for m in marks})
     if len(reviewers) < 2:
         print("  One reviewer (%s). Agreement needs at least two, so nothing to compute."
-              % reviewers[0] if reviewers else "  No reviewers found.")
+              % (reviewers[0] if reviewers else "none"))
         print("  Re-run with several exported files to get this section.")
         return
 
     def val(s):
-        if collapse and s == "NA-agent":
-            return "N"
-        return s
+        return "N" if (collapse and s == "NA-agent") else s
 
-    cell = {}
+    unanchored, anchored = {}, {}
     for m in marks:
         if not m["score"]:
             continue
-        if (m["run"], m["item"]) in pre_cells:
-            continue
-        cell.setdefault((m["run"], m["item"]), {})[m["reviewer"]] = val(m["score"])
+        key = (m["run"], m["item"])
+        bucket = anchored if key in pre_cells else unanchored
+        bucket.setdefault(key, {})[m["reviewer"]] = val(m["score"])
 
     print("  reviewers: %s" % ", ".join(reviewers))
-    print("")
-    print("  Per (run, item), only cells scored by 2 or more reviewers:")
-    disagree = []
-    n_cells = 0
-    for key in sorted(cell.keys()):
-        v = cell[key]
-        judged = dict((k, x) for k, x in v.items() if x not in NOT_A_JUDGEMENT)
-        if len(judged) < 2:
-            continue
-        n_cells += 1
-        c = Counter(judged.values())
-        if len(c) > 1:
-            disagree.append((key, c, len(judged)))
-    print("     %d cells have 2+ judgements; %d of them disagree" % (n_cells, len(disagree)))
-    if disagree:
-        print("")
-        print("  Disagreements, worst first (a split down the middle ranks above a lone"
-              " dissenter):")
-        def spread(entry):
-            c = entry[1]
-            top = c.most_common(1)[0][1]
-            return (top / float(entry[2]), -entry[2])
-        for key, c, n in sorted(disagree, key=spread)[:25]:
-            desc = ", ".join("%d %s" % (v, k) for k, v in
-                             sorted(c.items(), key=lambda kv: (-kv[1], kv[0])))
-            tag = ""
-            if meta and key[0] in meta["caveat"]:
-                tag = "  [caveat %s]" % meta["caveat"][key[0]]
-            print("     %-5s %-8s  %s%s" % (key[0], key[1], desc, tag))
-        if len(disagree) > 25:
-            print("     ... and %d more" % (len(disagree) - 25))
+    anchored_items = sorted({k[1] for k in pre_cells}) if pre_cells else []
 
-    # ---- kappa, on the anchor set and only where an item has variance -------------
-    print("")
-    complete = [k for k in cell
-                if len([1 for x in cell[k].values() if x not in NOT_A_JUDGEMENT])
-                == len(reviewers)]
-    anchor_runs = sorted({k[0] for k in complete}) if anchor is None else sorted(anchor)
-    # Reasons are tracked per item and all of them printed. An item silently missing from
-    # the kappa list is indistinguishable from one that scored badly.
-    zero_var, eligible, excluded = [], [], []
-    all_scored = {}
-    for m in marks:
-        if m["score"] and m["score"] not in NOT_A_JUDGEMENT:
-            all_scored.setdefault(m["item"], set()).add(m["score"])
-    for it in items:
-        vals = set()
-        for k in cell:
-            if k[1] != it or k[0] not in anchor_runs:
-                continue
-            vals |= set(x for x in cell[k].values() if x not in NOT_A_JUDGEMENT)
-        if not vals:
-            raw = all_scored.get(it, set())
-            if raw and len(raw) == 1:
-                # dropped before the variance test could see it, but the reviewer still
-                # needs to know the item cannot discriminate
-                zero_var.append(it)
-                excluded.append((it, "every mark is %s, and all its cells are pre-filled"
-                                 % list(raw)[0]))
-            elif not raw:
-                excluded.append((it, "no judgements at all (all blank or ABSTAIN)"))
-            else:
-                excluded.append((it, "no cell had 2+ judgements on the anchor set"))
-            continue
-        if len(vals) == 1:
-            zero_var.append(it)
-            excluded.append((it, "zero variance: every mark is %s" % list(vals)[0]))
-        else:
-            eligible.append(it)
+    _agreement_block("HEADLINE - unanchored items (no pre-filled value was shown)",
+                     unanchored, items, reviewers, anchor, meta, None)
 
-    print("  Kappa scope: %d anchor run(s) where every reviewer scored the same cells%s"
-          % (len(anchor_runs), " (given via --anchor)" if anchor is not None else
-             " (derived: the runs with complete overlap)"))
-    if zero_var:
+    # The split is per CELL, not per item: DEC-3 carries a pre-fill on the nine
+    # zero-failure runs and nothing on the other 27, so it legitimately appears in BOTH
+    # buckets with different cells in each. Say so, or the label reads as though the whole
+    # item were anchored.
+    label = "ANCHORED cells%s" % ((" - %d cells on %s" % (len(pre_cells),
+                                   ", ".join(anchored_items))) if anchored_items else "")
+    if anchored_items and mode_kind == "display":
+        label += " (an item can appear in both buckets: the anchor is per cell)"
+    if mode_kind == "display":
+        _agreement_block(
+            label, anchored, items, reviewers, anchor, meta,
+            ["Reported apart, never pooled into the headline: every reviewer was shown the",
+             "same suggested answer before answering, so agreement here is not independent",
+             "evidence. Expect it to run high for that reason alone."])
+    else:
         print("")
-        print("  REFUSING to compute kappa for %d item(s) with ZERO VARIANCE: %s"
-              % (len(zero_var), ", ".join(zero_var)))
-        print("  Every reviewer gave the same value, so agreement is undefined: the")
-        print("  correction for chance divides by zero. Implementations variously return 0,")
-        print("  NaN, or 1 for this, all of them meaningless. A number here would say")
-        print("  'the reviewers disagree completely' or 'perfectly' at random.")
-        print("  This is a fact about the ITEM, not about the reviewers.")
-    if excluded:
-        print("")
-        print("  Items with NO kappa, and why (%d of %d):" % (len(excluded), len(items)))
-        for it, why in excluded:
-            print("     %-8s %s" % (it, why))
-    if not eligible:
-        print("")
-        print("  No item has variance on the anchor set, so no kappa is computed at all.")
-        return
-    print("")
-    print("  Fleiss kappa, per item, on anchor runs with variance:")
-    for it in eligible:
-        subj = []
-        for k in sorted(cell):
-            if k[1] != it or k[0] not in anchor_runs:
-                continue
-            vs = [x for x in cell[k].values() if x not in NOT_A_JUDGEMENT]
-            if len(vs) == len(reviewers):
-                subj.append(Counter(vs))
-        k_val, why = fleiss(subj, len(reviewers))
-        if k_val is None:
-            print("     %-8s  not computed: %s" % (it, why))
+        print("  " + "-" * 74)
+        print("  %s" % label)
+        print("  " + "-" * 74)
+        if mode_kind == "mark":
+            print("     EXCLUDED, not empty. Mode is `mark`, so an untouched cell exported")
+            print("     as a confirmation of the pre-filled value rather than as a")
+            print("     judgement. %d cell(s) were set aside." % len(pre_cells))
         else:
-            print("     %-8s  kappa %6.3f   (%d subjects x %d raters)"
-                  % (it, k_val, len(subj), len(reviewers)))
+            print("     EXCLUDED, not empty. The prescore mode is not recorded, so a")
+            print("     confirmation cannot be told from a reviewer's own mark. %d cell(s)"
+                  % len(pre_cells))
+            print("     were set aside. That is the conservative direction -- it can only")
+            print("     lower apparent agreement, never raise it -- but it is a choice.")
+        print("     No number is printed here, because a number would imply these marks")
+        print("     were compared and they were not.")
+
     print("")
-    print("  Cells where a reviewer ABSTAINed are dropped, not counted as a category:")
-    print("  abstain is declared missing data, so scoring it would treat a non-answer as a")
-    print("  judgement.")
+    print("  Cells where a reviewer ABSTAINed are dropped throughout, not counted as a")
+    print("  category: abstain is declared missing data, so scoring it would treat a")
+    print("  non-answer as a judgement.")
 
 
 def fleiss(subjects, n_raters):
@@ -622,12 +672,12 @@ def main(argv=None):
     completeness(all_marks, runs, items)
     distribution(all_marks, items, meta)
     per_run(all_marks, runs, items, meta)
-    pre_cells = prescore_split(all_marks, meta, modes)
+    pre_cells, mode_kind = prescore_split(all_marks, meta, modes)
     anchor = None
     if a.anchor:
         anchor = [x.strip() for x in a.anchor.split(",") if x.strip()]
     agreement(all_marks, runs, items, meta, pre_cells, anchor, a.na_agent_as_no,
-              mode_conflict)
+              mode_conflict, mode_kind)
     notes_section(all_notes, all_marks)
     print("")
     return 0

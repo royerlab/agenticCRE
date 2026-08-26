@@ -223,14 +223,70 @@ print("  %-38s rc=%d found=%-5s %s" % ("unknown non-_META item still rc=2", rc, 
                                        "PASS" if hit else "** FAILED **"))
 results.append(hit)
 
-# 17. display mode must NOT exclude the pre-filled cells
+# 17. display mode must NOT discard the pre-filled cells -- they are the reviewer's own
+#     work. (Whether they are POOLED into the headline is case 18: they must not be.)
 rows = load()
 rows.insert(1, meta_row("display"))
 save(rows)
 out, rc = run(TMP)
-hit = "Nothing is excluded" in out and "EXCLUDED from the agreement" not in out
-print("  %-38s rc=%d found=%-5s %s" % ("display mode keeps pre-filled cells", rc, hit,
+hit = ("none is discarded" in out and "EXCLUDED, not empty" not in out
+       and "reported APART from the headline" in out)
+print("  %-38s rc=%d found=%-5s %s" % ("display keeps pre-filled cells", rc, hit,
                                        "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# ---- the anchored/unanchored split (team-lead ruling) ---------------------------
+def pair(mode, slot_a="R8", slot_b="R9", drop_item=None):
+    """Two files in the same mode, optionally with one item removed entirely."""
+    out = []
+    for p, slot in ((A, slot_a), (B, slot_b)):
+        r = load()
+        body = [row for row in r[1:]
+                if not (drop_item and len(row) > col("item")
+                        and row[col("item")] == drop_item)]
+        for row in body:
+            row[col("slot")] = slot
+        write_rows(p, [r[0], [slot, "T", "run3", "_META", "PRESCORE_MODE", "", mode,
+                              "", "", "", "", ""]] + body)
+        out.append(p)
+    return out
+
+
+def headline_kappas(out):
+    """Kappas from the HEADLINE bucket only."""
+    seg = out.split("HEADLINE")[1].split("ANCHORED")[0]
+    return dict(re.findall(r"(\S+)\s+kappa\s+(-?\d+\.\d+)", seg))
+
+
+import re
+# 18. display mode -> TWO figures, the anchored one named as anchored
+out, rc = run(*pair("display"))
+hit = ("HEADLINE - unanchored items" in out and "ANCHORED cells" in out
+       and "never pooled into the headline" in out and rc == 0)
+print("  %-38s rc=%d found=%-5s %s" % ("display -> two buckets, named", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 19. mark mode -> anchored bucket is EXCLUDED, not an empty zero
+out, rc = run(*pair("mark"))
+hit = ("EXCLUDED, not empty" in out and "exported" in out
+       and "ANCHORED cells" in out and rc == 0)
+print("  %-38s rc=%d found=%-5s %s" % ("mark -> anchored excluded not empty", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 20. THE load-bearing one: the headline must not move when an anchored item is
+#     added or removed. If it does, the buckets are not a real partition.
+base, _ = run(*pair("display"))
+gone, _ = run(*pair("display", drop_item="DEC-2"))
+kb, kg = headline_kappas(base), headline_kappas(gone)
+shared = set(kb) & set(kg)
+hit = bool(shared) and all(kb[k] == kg[k] for k in shared) and "DEC-2" not in kg
+print("  %-38s rc=0 found=%-5s %s" % ("headline unmoved by anchored item", hit,
+                                      "PASS" if hit else "** FAILED **"))
+if not hit:
+    print("     with DEC-2: %s" % sorted(kb.items())[:4])
+    print("     without   : %s" % sorted(kg.items())[:4])
 results.append(hit)
 
 for p in (A, B):
