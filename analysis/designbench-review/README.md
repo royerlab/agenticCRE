@@ -14,6 +14,65 @@ built from stay gitignored on HPC.
 
 Open any of them in a browser. Self-contained apart from Google Fonts.
 
+## Launching the viewers
+
+Four separate things. None needs a network, a server account, or a build step beyond
+`python3`. All paths are relative to this directory.
+
+### 1. The review page — what a reviewer actually uses
+
+```bash
+cd analysis/designbench-review
+python3 -m http.server 8903 --bind 127.0.0.1
+# open http://localhost:8903/designbench-review-v2.html
+```
+
+`python3 -m http.server` on this HPC login node is Python 3.6, which has **no `--directory`
+flag** — `cd` into the directory first or the server silently serves the wrong tree.
+
+Opening the file directly with `file://` also works and is fully supported; the page is
+self-contained and was verified rendering with every hostname blackholed. Serving it over
+a port is only more convenient for sharing a link with yourself across a tunnel.
+
+Deep links: `?task=P4` opens one run directly. `?rv=R3` locks the page to reviewer slot 3.
+
+Scoring is saved in that browser's `localStorage`, keyed by build and slot. **Export CSV
+is how marks leave the page.** Submit needs an Apps Script endpoint and is disabled until
+`ENDPOINT` is set — the solo path never needs it.
+
+### 2. Reading the marks back
+
+```bash
+python3 score_report.py path/to/exported.csv                 # one reviewer
+python3 score_report.py r1.csv r2.csv r3.csv                 # several
+python3 score_report.py --na-agent-as-no r*.csv              # apply spec 9 H1
+```
+
+Prints completeness first, then per-item distribution, per-run summary, pre-fill overrides
+and agreement. It refuses to compute a kappa for an item with zero variance rather than
+printing a number whose chance correction divides by zero. Stdlib only.
+
+### 3. Raw traces, by hand
+
+Everything is under `results/cre-designbench/run3/`. Read `RAW-ARTIFACT-MAP.md` first —
+it has the layout, the command for dumping one run's reasoning as prose, and the two traps:
+the file named `reasoning_trace` holds no reasoning, and 12 items have more than one
+`session_*` directory where only one is the real run.
+
+### 4. The Google Form path (alternative to the page)
+
+`make_scoring_form.gs` builds a Form with all 36 tasks. Paste it into a new Apps Script
+project bound to a Sheet and run `buildForm()`. It collects email addresses, so identity is
+enforced rather than assigned. Regenerate the Form if you created one before 2026-08-26 —
+earlier versions offered three answers where the rubric has five.
+
+### Before any of this goes to reviewers
+
+`REAL-SHEET-PREFLIGHT.md` is a nine-step, roughly twenty-minute protocol that closes the
+six things nobody could verify from HPC — real Apps Script latency, quota, the 6-minute
+limit, `getLastRow()` after `clearContents`, CORS on error responses, and lock contention.
+It runs on a throwaway Sheet, so production cannot be left altered.
+
 ## Rebuild
 
 ```bash
