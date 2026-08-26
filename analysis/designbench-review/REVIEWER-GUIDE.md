@@ -287,6 +287,21 @@ One test, and it is not about blame:
 
 Both are legitimate answers. Neither is a way of saying "I don't know" — that is **abstain**.
 
+**n/a agent is not a verdict on the run's judgement.** It says the thing the item measures
+did not happen — nothing more. **A run that behaved correctly can produce it**, and several
+in this set do: a run asked for a stage that genuinely has no prediction head was right to
+refuse, and a right refusal may name no target population and choose no target track. All
+four `data_absent` runs are like this. So do not reach for n/a item to protect a run you
+think did well. The label is a description of what happened, not a penalty, and choosing the
+wrong one to be kind loses the only information the split was introduced to capture.
+
+**This is what the mandatory comment is for.** On n/a agent, say in one line *why* the
+trigger was absent: because the run behaved well and there was legitimately nothing to
+measure, or because it fell short of doing the thing. **That distinction cannot be recovered
+from the score afterwards**, and it is exactly what someone deciding whether to count
+n/a agent as No will need. A bare n/a agent with no comment forces that decision to be made
+blind.
+
 ### N versus either n/a
 
 Ask one question: *could a better agent have scored Y here?*
@@ -368,6 +383,12 @@ is in scope for any design task, so an absent target means the trigger never arr
 that the item is out of scope. That is deliberate: a run that refused before naming anything
 must not get stage-handling for free. If it named a target population and a stage, the item
 applies and you score Y or N.
+
+**And a correct refusal can land here.** A run that declined because the requested stage has
+no prediction head never needed a target population — it was right, and it still scores
+n/a agent. Say so in the comment. That is the difference between "nothing to measure, and
+rightly so" and "should have named a target and did not", and the score alone cannot tell
+them apart.
 
 ---
 
@@ -524,6 +545,14 @@ newest and most important item for free, which is the "cannot score higher by at
 less" case the two-value split exists for. If it named a target, the item applies —
 including when the target is a declared proxy. A proxy can still be the wrong lineage, and
 that is precisely the case this item exists for.
+
+**But n/a agent here is not a black mark.** **P5** is the case to hold in mind: it asked for
+4 dpf, which genuinely has no prediction head, so declining was the right call — and a run
+that declines chooses no target track, so BIO-6 comes out n/a agent on a run that behaved
+well. The same goes for the four `data_absent` runs. Use the comment to say which kind of
+absence you are looking at: no track chosen *because there was correctly nothing to choose*,
+or no track chosen *when one should have been*. Only you can tell those apart, and only from
+the trace.
 
 ---
 

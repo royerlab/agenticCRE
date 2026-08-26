@@ -481,10 +481,9 @@ def main(argv=None):
     ap.add_argument("--anchor", default=None,
                     help="comma-separated run ids to compute kappa on "
                          "(default: runs every reviewer scored)")
-    # Two names for one flag is how "NA" versus "NA-agent" started. --collapse is the alias
-    # the team has been using in prose; both point at the same off-by-default behaviour.
-    ap.add_argument("--na-agent-as-no", "--collapse", action="store_true",
-                    dest="na_agent_as_no",
+    # One name only. Two names for one flag is how "NA" versus "NA-agent" started, and this
+    # name says what it does rather than that something is combined.
+    ap.add_argument("--na-agent-as-no", action="store_true",
                     help="apply spec 9 H1: treat NA-agent as No in agreement. "
                          "OFF by default -- turning it on makes the nine zero-failure runs "
                          "score No on DEC-3, which is a decision for the user, not a default")
