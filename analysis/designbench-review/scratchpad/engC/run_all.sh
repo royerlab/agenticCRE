@@ -54,6 +54,12 @@ step "node --check (copied to .js; node rejects the .gs extension)"
 cp "$GS" "$D/endpoint_check.js"
 node --check "$D/endpoint_check.js" && echo "PASS" || { echo FAIL; FAIL=1; }
 
+# node --check passes on an identifier that is used but declared nowhere,
+# because that is valid syntax failing at runtime. Commit 463b9dc shipped exactly
+# that (KEY_SEP), and _rebuildLatest threw on every submission behind ok:true.
+step "undeclared identifiers (node --check CANNOT catch these)"
+node check_globals.js "$GS" || { echo "FAIL"; FAIL=1; }
+
 step "duplicate function definitions (Python-style silent-override check)"
 dups=$(grep -n '^function ' "$GS" | awk '{print $2}' | sed 's/(.*//' | sort | uniq -d)
 if [ -n "$dups" ]; then echo "FAIL duplicates: $dups"; FAIL=1; else
@@ -62,10 +68,55 @@ if [ -n "$dups" ]; then echo "FAIL duplicates: $dups"; FAIL=1; else
 hr "1. Behaviour suite against the real endpoint (MEASURED)"
 node harness.js || FAIL=1
 
-hr "2. Mutation testing: every guard must go red when broken (MEASURED)"
-./mutate.sh || FAIL=1
+hr "2. Runbook vs code (the OPERATOR-RUNBOOK-DELTA class) (MEASURED)"
+node check_doc_sync.js || FAIL=1
 
-hr "3. The disputed _purge finding (MEASURED)"
+hr "2b. Reviewer-facing factual claims (MEASURED)"
+echo "Stage vocabulary, head/label totals, run set, rubric, legend, derived counts."
+echo "Stage constants were verified against the checkpoint h5ad by"
+echo "audit_stage_vocab.py; that script is NOT run here (20 GB, gReLu env)."
+python3 check_reviewer_claims.py || FAIL=1
+
+hr "2c. Per-run header figures recomputed from raw artifacts (MEASURED)"
+echo "tool_calls, sub_agents, recorded_decisions for all 36 runs, plus which"
+echo "duration definition each printed wall matches (union vs span vs SUM)."
+python3 audit_run_headers.py > "$D/.headers.log" 2>&1
+hrc=$?
+grep -E 'mismatches:|naive SUM|sums are not being printed|differ by more than 2x|exceeds the timeline' "$D/.headers.log"
+[ $hrc -eq 0 ] || FAIL=1
+rm -f "$D/.headers.log"
+
+hr "3. Mutation testing: every guard must go red when broken (MEASURED)"
+echo "--- endpoint behaviour ---"
+./mutate.sh || FAIL=1
+echo
+echo "--- doc/code sync ---"
+./mutate_docs.sh || FAIL=1
+echo
+echo "--- reviewer-facing claims ---"
+./mutate_reviewer.sh || FAIL=1
+
+hr "4. Gate regression: the 463b9dc failure must stay caught (MEASURED)"
+echo "Commit 463b9dc shipped with KEY_SEP undeclared. It passed node --check."
+if git -C "$D" cat-file -e 463b9dc 2>/dev/null; then
+  git -C "$D" show 463b9dc:analysis/designbench-review/designbench-prototype/apps-script-endpoint.gs \
+    > "$D/.broken463.js" 2>/dev/null
+  if [ -s "$D/.broken463.js" ]; then
+    node --check "$D/.broken463.js" && echo "  node --check : PASS  <- why it shipped"
+    if node check_globals.js "$D/.broken463.js" >/dev/null 2>&1; then
+      echo "  check_globals: PASS  <- REGRESSION, it should fail"; FAIL=1
+    else
+      echo "  check_globals: FAIL  <- correct, the gate still catches it"
+    fi
+    rm -f "$D/.broken463.js"
+  else
+    echo "  SKIP: could not extract the file from 463b9dc"
+  fi
+else
+  echo "  SKIP: commit 463b9dc not present in this checkout"
+fi
+
+hr "5. The disputed _purge finding (MEASURED)"
 echo "Runs the ORIGINAL reference _purge, transcribed verbatim, against a"
 echo "3,276-row sheet. NOTE: designbench-prototype/ is untracked in git and the"
 echo "original file was overwritten in place, so this transcription is the only"
@@ -73,10 +124,10 @@ echo "surviving copy of that loop and cannot be diffed against a committed"
 echo "baseline. Treat it as such."
 node orig_purge_test.js || FAIL=1
 
-hr "4. Purge readings and API-call counts (MEASURED)"
+hr "6. Purge readings and API-call counts (MEASURED)"
 python3 sim_purge.py || FAIL=1
 
-hr "5. Fragmentation and lock contention (fragmentation MEASURED, lock MODELLED)"
+hr "7. Fragmentation and lock contention (fragmentation MEASURED, lock MODELLED)"
 python3 sim_lock.py || FAIL=1
 
 rm -f "$D/endpoint_check.js"

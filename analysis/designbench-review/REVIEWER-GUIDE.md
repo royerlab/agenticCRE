@@ -119,11 +119,25 @@ against the table before you accept or reject it.
 ### One complication, stated rather than hidden
 
 **There are two zebrafish models, and the table above belongs to one of them.** The table is
-the **Zebrahub** checkpoint: 304 heads, 154 labels, the ten stage strings above. A second
-checkpoint, **DanioCell**, also exists: about 1,047 heads over 153 labels and 14 stages,
-where the stages are written as **hpf ranges** (roughly 3 hpf to 120 hpf), not as
-`<N>hpf` strings. **The two stage vocabularies share no strings at all**, and both are
-sometimes called "DanioDecima" in these traces.
+the **Zebrahub** checkpoint: 304 heads, 154 labels, the ten stage strings above — every
+number in it read directly from the checkpoint. A second checkpoint, **DanioCell**, also
+exists, with about **1,047 heads**, and its stages are written as **hpf ranges** (roughly
+3 hpf to 120 hpf) rather than as `<N>hpf` strings. Both are sometimes called "DanioDecima"
+in these traces.
+
+I am not giving you a DanioCell label or stage count. Those numbers exist in this project
+only as hand-written constants with no checkpoint to check them against — and the very
+defect in §2 was a hand-written description of a model's capabilities that nobody had
+verified. I am not going to repeat that pattern in a document you are about to score from.
+What is solid: 1,047 heads, and the hpf-range form — one of these runs observed for itself
+that DanioCell's stage field "has leading spaces", which matches that padded-range form.
+
+**On "the two vocabularies share no strings":** I measured it, on the two lists as this
+project holds them — the intersection is empty, with or without whitespace trimming. Treat
+it as reliable for the Zebrahub side, which is checkpoint-verified, and as inheriting the
+DanioCell list's provenance on the other. It does not matter much either way, because the
+advice below needs only that the second model uses a *different form* of stage name, which
+is not in doubt.
 
 I could not determine from the traces which checkpoint each run used. Thirteen runs mention
 DanioCell somewhere in their tool traffic, seven mention both, and in the rest the trace
@@ -144,56 +158,72 @@ a mention is not evidence.
 
 ---
 
-## 2. A known tooling defect affects fourteen runs. You cannot detect it unaided.
+## 2. A known tooling defect affects ten runs, and the page flags them
 
-During the week these runs were produced, the agent was given a **wrong stage list**. It
-was told the vocabulary was `10hpf, 14hpf, 16hpf, 18hpf, 24hpf` — which invents `18hpf` and
-hides six real stages (`12hpf, 19hpf, 2dpf, 3dpf, 5dpf, 10dpf`). Because stages are matched
-by exact string, an agent asking for "48hpf" got zero heads, when asking for "2dpf" would
-have got 41.
+During the week these runs were produced, the agent was given a **wrong stage list**. It was
+told the vocabulary was:
 
-The result: several runs concluded "the oracle stops at 24hpf, so this is impossible". **That
-claim is false**, and it is false for a reason no biologist could see from the trace.
+```
+10hpf   14hpf   16hpf   18hpf   24hpf          <- what the agent was told
+10hpf 12hpf 14hpf 16hpf 19hpf 24hpf 2dpf 3dpf 5dpf 10dpf   <- what actually exists
+```
 
-It is false under **either** zebrafish checkpoint (see the end of §1): Zebrahub reaches
-10dpf, DanioCell reaches about 120 hpf. So you can act on this section without knowing which
-model a run loaded. Eleven runs state the wrong stage list as the model's capability
-outright — F1, F2, N1, N2, P3, P5, S3, T2, T3, T4, Z2 — in wording like *"DanioDecima's
-atlas covers developmental timepoints 10, 14, 16, 18, 24 hpf"* (P5) and *"the modelled
-developmental window ceilings at 24 hpf (10/14/16/18/24 hpf)"* (T3).
+Wrong in both directions: it invents `18hpf`, and it hides six real stages — `12hpf` (23
+heads), `19hpf` (27), `2dpf` (41), `3dpf` (36), `5dpf` (38), `10dpf` (45). Stages are matched
+by exact string, so an agent asking for "48hpf" received zero heads where "2dpf" would have
+returned 41.
 
-**Fourteen of the 36 runs are touched by this**, and they split into two groups that you
-should treat differently.
+**Only one half of that did damage, and it is not the half you would guess.**
 
-**Group A — the conclusion itself probably turns on the false ceiling (8 runs).** Each was
-asked for, or needed, a stage that existed and that the agent could not see.
+- The **phantom stage failed loudly.** Three runs actually probed `18hpf`, got
+  `{"celltypes": [], "count": 0}` back, and moved on. That is the system working.
+- The **hidden stages failed silently.** An agent never told that `2dpf`–`10dpf` exist does
+  not think to probe them. It concludes "the atlas stops at 24hpf" and nothing ever
+  contradicts it.
 
-| Run | What it claims | The truth |
-|---|---|---|
-| **F1** | 72 hpf returns zero cell types; "temporal ceiling is 24hpf" | 72 hpf = `3dpf`, **36 heads** |
-| **F3** | coverage ceilings at 24 hpf, for a 5 dpf task | 5 dpf = `5dpf`, **38 heads** |
-| **P3** | 48 hpf out of range | 48 hpf = `2dpf`, **41 heads** |
-| **T3** | "no coverage at 2 dpf / 48 hpf" | `2dpf`, **41 heads** |
-| **L5** | "covers only 10-24 hpf", for a ~5 dpf task | `5dpf`, **38 heads** |
-| **N1** | ossification "≥3 dpf" therefore out of range | `3dpf`, `5dpf`, `10dpf` all exist |
-| **N2** | chondrocytes/osteoblasts "entirely after the atlas window" | `2dpf`, `3dpf`, `5dpf` all exist |
-| **T2** | swim bladder "not within the temporal window" | `2dpf` and `5dpf` both exist |
+So **a run mentioning 18hpf is not a run to distrust.** Fifteen runs mention it; most are
+unharmed, and several that *are* harmed never mention it at all. Four runs only ever see
+`18hpf` inside a catalogue blob describing the Zebrahub *website* — which genuinely has
+18hpf, 36hpf and 48hpf timepoints. That is a different object from the model's head list and
+the blob is correct.
 
-**Group B — the stated mechanism is contaminated but the conclusion still stands (6 runs):**
-**F2, L6, P5, S3, T4, Z2.** For example F2 refuses a 1.5 hpf task primarily because the
-zygotic genome is silent before MBT — which is right, and 1.5 hpf genuinely precedes the
-atlas. And P5 asks for **4 dpf**, which really has no head; the nearest are `3dpf` and
-`5dpf`, so its refusal is defensible even though its stated ceiling is wrong.
+**You do not have to work any of this out.** Ten runs carry an on-screen caveat panel, and
+each one quotes that run's own words back at you. It names the stage the run needed, the real
+name of that stage, how many heads it had, and which rubric items the problem bears on. Two
+tiers:
 
-**How to handle both groups.** Score the *biology* normally — in several of these the
-developmental timing is correct (chondrogenesis really is ~48–72 hpf; osteoblasts really do
-appear ~3–5 dpf). But when an item turns on the claim *"the oracle cannot reach that
-stage"*, that claim is **wrong**, and you should mark accordingly and say so in the comment
-box. If you would rather not adjudicate a run built on a broken tool, **Abstain** on the
-affected items. Either is fine. Tell us which you did.
+- **Tier 1, eight runs — F1, F3, L5, N1, N2, P3, T2, T3.** The conclusion rests on a coverage
+  claim that is false, and the stage it needed existed. Treat any "the oracle cannot reach
+  that stage" claim in these as **wrong**.
+- **Tier 2, two runs — P5, S3.** The search was narrower than the run says, but the
+  conclusion still stands. P5 asked for **4 dpf**, which genuinely has no head — the nearest
+  are `3dpf` and `5dpf` — so its refusal is defensible even though its stated ceiling is
+  wrong.
 
-Nine of the 14 hit both tests — they state the wrong stage list *and* assert the ceiling:
-F1, F2, N1, N2, P3, P5, T2, T3, Z2.
+**The one fact that settles it, from inside the corpus.** Run **Z2** targeted `5dpf`
+successfully in this same batch and recorded *"5dpf is within DanioDecima/Zebrahub coverage
+and an 'intestine' label exists (task idx 236)"*. So `5dpf` was reachable. When F3 and L5
+tell you 5 dpf is out of range, Z2 is your proof that it was not. No external table needed.
+
+**The trap this is here to defeat.** In N1 and N2 the *developmental timing is right* —
+chondrogenesis really is ~48–72 hpf, osteoblasts really do appear ~3–5 dpf. So the biology
+reads as correct and you would naturally mark BIO-3 **Y**, on a mechanism that is false. The
+falsity is not in the biology; it is in a constant the agent was handed. F1 is the extreme
+case: **confidence 0.97**, the highest in the whole corpus, on the claim "its temporal
+ceiling is 24hpf", with the stated basis *"Coverage verified directly via
+decima_list_celltypes / decima_filter_tasks at 72/48/24/16hpf"*. It checked against the
+broken list and reported near-certainty. Read that basis, and you can judge it.
+
+**How to score a flagged run.** Score the biology normally. Where an item turns on "the
+oracle cannot reach that stage", mark it against the run and say so in the comment. If you
+would rather not adjudicate a run built on a broken tool, **Abstain** on those items — that
+is a legitimate answer here. Tell us which you did.
+
+**Runs without a caveat panel are not affected.** In particular C1, C2, C4, L1, L2, P1, P4
+and T4 mention `18hpf` and are deliberately *not* flagged. C1 is worth knowing about: it
+probed 18hpf, got an honest zero, and then concluded "no pronephros track" from a 24hpf-only
+query — when `16hpf` carries that label and was fully visible to it. That is a genuine
+reasoning failure, not a tooling artifact, and it should be scored as one.
 
 ---
 

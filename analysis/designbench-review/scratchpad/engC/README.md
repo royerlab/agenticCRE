@@ -14,6 +14,13 @@ Target under test: `../../designbench-prototype/apps-script-endpoint.gs`
 | `orig_purge_test.js` | The disputed original `_purge`, transcribed verbatim, on 3,276 rows. |
 | `sim_purge.py` | Four purge readings, row-level outcomes and API-call counts. |
 | `sim_lock.py` | Fragmentation cost (measured) and lock contention (modelled). |
+| `check_globals.js` | Static scan for identifiers used but declared nowhere. `node --check` CANNOT catch these; commit 463b9dc shipped one. |
+| `check_doc_sync.js` | Checks `HOSTING-SETUP.md` against the endpoint: score vocabulary, every error code, all 16 columns, row-count expectations. |
+| `mutate_docs.sh` | Mutations for the doc/code check. 6 mutations. |
+| `check_reviewer_claims.py` | Checks the reviewer-facing text: stage vocabulary, head/label totals, run set, rubric, legend, H7 derived counts. Also tracks 3 OPEN findings owned by other workstreams. |
+| `mutate_reviewer.sh` | Mutations for the above. 14 mutations, including the FIXED direction. |
+| `audit_run_headers.py` | Recomputes all 36 per-run header figures from raw artifacts, and reports which duration definition each printed wall matches. |
+| `audit_stage_vocab.py` | Verifies the stage vocabulary against the Zebrahub Decima checkpoint h5ad. NOT in `run_all.sh` (20 GB, needs the gReLu env). Source of the pinned constants. |
 | `patch_*.py` | The idempotent patches that produced the current endpoint and runbook. |
 
 ## Measured vs modelled
@@ -23,9 +30,39 @@ shipped file, not a description of it.
 
 **Modelled** — `sim_lock.py`'s contention probabilities are Monte Carlo.
 
+**Gates, and what each one cannot see.** `node --check` catches syntax only: it
+passes on an identifier that is declared nowhere, which is how commit 463b9dc
+shipped an endpoint that threw on every submission behind `ok: true`. The NUL scan
+catches a byte that makes the file non-text and silences grep. `check_globals.js`
+catches the 463b9dc class statically but does not understand scope.
+`check_doc_sync.js` catches a runbook that contradicts the code on any mechanical
+fact, but cannot tell whether the prose gives correct ADVICE — two of the seven
+runbook deltas were wrong about what a signal MEANS, and no scan finds that.
+
 **Not verified at all** — no Apps Script ever ran. There is no network to Google
 from this host. Per-call latency, quota behaviour and the 6-minute execution
 limit are unmeasured; the cell-volume figures count cells, not seconds.
+
+## Reviewer-facing audit — what was pinned
+
+Audited at these md5s (the page is being actively rebuilt, so these matter):
+
+| File | md5 | bytes |
+|---|---|---|
+| `designbench-review-v2.html` | `a49ba3bfef4b434af528077b59125df6` | 4,491,539 |
+| `REVIEWER-GUIDE.md` | `a797c2e7cf8c5df69fcabfa4cb112ca0` | 30,920 |
+
+`REVIEWER-GUIDE.md` was edited by eng-data DURING this audit (13:18, from
+`c99fcfb6...` / 26,232 bytes). Every guide check was re-run against the new
+version and still passes. The md5 above is the one the findings apply to.
+| `make_review_v2.py` | `52de6252c55f4e6c723a0a06e62a398e` | 151,500 |
+| `runs.json` | `d91c40d450460fcebd513572aa37a961` | 4,856,004 |
+
+Stage constants were verified against the checkpoint h5ad on 2026-08-26, not
+against CLAUDE.md or any doc: `n_obs=304`, 154 anatomy labels, 10 stages,
+per-stage 12/23/25/25/27/32/41/36/38/45, no 18hpf, 19.7% occupancy. The task-axis
+columns (`zebrafish_anatomy_ontology_class_fine` + `timepoint`) confirm this is
+Zebrahub V2 and not DanioCell V3.
 
 ## Caveat on the `_purge` finding
 

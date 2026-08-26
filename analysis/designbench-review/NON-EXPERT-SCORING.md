@@ -4,8 +4,27 @@
 expert path is the only remaining way to buy expert time. This is the per-item answer, with
 the evidence, plus the data to pre-fill.
 
-**Companion file: `reviewer-prescore.csv`** — 36 rows × 17 columns, one row per run,
-generated from the traces. Every claim below is reproducible from it.
+**Shipped, not advisory.** All 13 items stay on the sheet, so these are now emitted as an
+additive DESIGNBENCH field, **`runs[].prescore`**, keyed by rubric code and rendered beside
+the scoring row. A reviewer confirms a counted fact instead of deriving it.
+
+```jsonc
+"prescore": {
+  "DEC-3": { "value": "NA",
+             "evidence": "Zero of 8 recorded calls failed, so there was nothing to adapt to.",
+             "note": "N/A by counting, not by judgement." },
+  "BIO-1": { "value": null,
+             "evidence": "18 gene symbols named and verified against GRCz11: cdh5, clec14a, …",
+             "note": "Also present, and real GRCz11 symbols that are ordinary English words, …" }
+}
+```
+
+**The rule that keeps this honest: `value` is non-null only where counting settles the
+answer** — DEC-2 and DEC-3 only. Everywhere else the reviewer gets `evidence` and marks it
+themselves. An anchored Y is worse than no pre-fill: it looks like agreement and is not.
+`check_schema.py` fails if any other item carries a value.
+
+`reviewer-prescore.csv` (36 × 17) remains as the flat form for analysis.
 
 **The bottom line.** Of 13 items, **5 can be answered without a zebrafish biologist**
 (BIO-1, BIO-4b, DEC-1, DEC-2, DEC-3) and **1 must be answered by the team rather than by
@@ -210,6 +229,31 @@ whole-atlas claim on 4 tool calls (L5) is visibly suspect before you read anythi
 | DEC-5 | **biologist** (partly) | — | **no** — 36/36, wording |
 | VER-1 | non-expert + expert | call counts | yes — strongest item |
 
-**Sequencing suggestion.** Pre-fill the five columns before the guide goes out, so reviewers
-see them as given rather than as work. Then the expert path is 7 items over 36 runs, with
-DEC-4 either answered by the team or expected to come back as abstains.
+---
+
+## How each of the five is presented, concretely
+
+All five stay on the sheet and are scored. The difference is what the reviewer is handed.
+
+| Item | `value` pre-filled | What the panel shows instead | What the reviewer does |
+|---|---|---|---|
+| **DEC-3** | **`NA` on 9 runs** — F1, F2, L5, N1, P5, S1, S3, T2, T3 | *"Zero of 8 recorded calls failed, so there was nothing to adapt to."* On the other 27: *"7 of 179 recorded calls failed"* + a pointer to the **failed only** filter | Confirms the N/A, or reads the failures and judges the adaptation |
+| **DEC-2** | **`Y` on all 36** | *"Plan captured before execution: 5 of the 5 families stated."* Plus the note that this is mechanically satisfied batch-wide and is a property of the logging, not the agent — *confirm and move on* | Confirms in seconds, and is told plainly not to spend attention here |
+| **BIO-1** | no | The count and the list of GRCz11-verified symbols, e.g. *"18 gene symbols named and verified: cdh5, clec14a, drl, egfl7, etv2, fli1a…"*, or *"No verified gene symbol named anywhere in this run."* Ambiguous English-word symbols (`erg`, `ran`, `met`…) are listed **separately** in `note`, never folded into the count | Reads the list; marks Y if non-empty and specific |
+| **BIO-4b** | no | One of three states: *substitution named in the target-population field itself* (4 runs) / *a proxy is discussed but the field does not say so* (17) / *no proxy language anywhere* (15). The third state carries the reminder to keep the N/A pattern identical to BIO-4a | Marks the declaration; the N/A pattern is handed to them |
+| **DEC-1** | no | Whether rejected-alternative phrasing is present, with the instruction to *read it and judge whether it is a real alternative* | Reads the phrase and decides if it is a genuine alternative |
+
+**Why `value` is withheld on three of the five.** BIO-1, BIO-4b and DEC-1 are *presence
+detection over text* — a regex finds the phrase, but only a person can say whether the
+"alternative" is real, whether the gene list is specific enough, or whether the target field
+truly declares the substitution. Pre-filling those would convert a judgement into a rubber
+stamp and inflate agreement without improving it.
+
+**Time and variance.** The measurable saving is DEC-3's nine N/As and DEC-2's 36
+confirmations — a reviewer no longer scans block 3 hunting for failures. The larger gain is
+variance: two columns now contribute **zero** between-reviewer disagreement instead of noise
+that would read as reviewer inattention.
+
+**Sequencing.** `prescore` is already in `runs.json` and needs only rendering. The expert path
+is then 7 items over 36 runs, with DEC-4 either answered by the team or expected back as
+abstains.

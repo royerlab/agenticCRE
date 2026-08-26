@@ -27,6 +27,11 @@ PYEOF
   if ! node --check "$f" 2>/dev/null; then
     echo "  ERR  $name: mutant is not valid JS"; MISS=$((MISS+1)); rm -f "$f"; return
   fi
+  # A mutant may be caught by the static scan rather than the behaviour suite.
+  if ! node check_globals.js "$f" >/dev/null 2>&1; then
+    echo "  OK   $name -> caught by check_globals.js (undeclared identifier)"
+    PASS=$((PASS+1)); rm -f "$f"; return
+  fi
   local out rc
   out=$(node harness.js "$f" 2>&1); rc=$?
   if [ $rc -eq 0 ]; then
@@ -149,6 +154,32 @@ mutate stale_marker 'doGet now reports stale' <<'PY'
 src = src.replace("""        _markStale('rebuild threw: ' + String(lerr));
 """, "")
 PY
+
+echo "=== review round 2 (D4) + gate regressions ==="
+
+# D4: accept any score verbatim, with no vocabulary check.
+mutate d4_novalidate 'bad_score' <<'MUT'
+old = """    var bad = _badScores(rows);
+    if (bad.length) {"""
+assert src.count(old) == 1
+src = src.replace(old, """    var bad = [];
+    if (false) {""")
+MUT
+
+# D4: store the score untrimmed, so an analyst filter silently misses it.
+mutate d4_notrim 'stored trimmed' <<'MUT'
+old = "        if (c === 'score')            return _normScore(r[c]);\n"
+assert src.count(old) == 1
+src = src.replace(old, "")
+MUT
+
+# The 463b9dc class: an identifier used but declared nowhere. node --check passes
+# on this, so the warnings backstop and check_globals.js have to be what catch it.
+mutate undeclared_ident 'happy path emits NO warnings' <<'MUT'
+old = "var KEY_SEP = String.fromCharCode(0);"
+assert src.count(old) == 1
+src = src.replace(old, "// declaration removed, reproducing commit 463b9dc")
+MUT
 
 rm -f "$D/.mut.log"
 echo

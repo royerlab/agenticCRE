@@ -168,6 +168,65 @@ for r in runs:
     if not isinstance(r.get("claim_html"), str) or not r["claim_html"].strip():
         bad("%s: claim_html missing" % rid)
 
+    # prescore -- additive. A pre-fill is only allowed where counting settles the answer.
+    ps = r.get("prescore") or {}
+    for code in ("BIO-1", "BIO-4b", "DEC-1", "DEC-2", "DEC-3"):
+        e = ps.get(code)
+        if not isinstance(e, dict):
+            bad("%s: prescore.%s missing" % (rid, code)); continue
+        if not isinstance(e.get("evidence"), str) or not e["evidence"].strip():
+            bad("%s: prescore.%s has no evidence" % (rid, code))
+        if e.get("value") is not None and code not in ("DEC-2", "DEC-3"):
+            bad("%s: prescore.%s pre-fills a value, but only DEC-2 and DEC-3 are "
+                "mechanically determined -- anchoring a reviewer on a guess is worse than "
+                "no pre-fill" % (rid, code))
+    if (ps.get("DEC-2") or {}).get("value") != "Y":
+        bad("%s: DEC-2 is satisfied on every run in this batch; pre-fill must be Y" % rid)
+    d3 = (ps.get("DEC-3") or {}).get("value")
+    nf = sum(1 for d in (decs or []) if not d.get("ok"))
+    if nf == 0 and d3 != "NA":
+        bad("%s: zero failures but DEC-3 not pre-filled NA" % rid)
+    if nf > 0 and d3 is not None:
+        bad("%s: %d failures but DEC-3 pre-filled %r -- adaptation needs a reader"
+            % (rid, nf, d3))
+
+    # oracle_caveat -- additive, and the flag must never fire everywhere
+    oc = r.get("oracle_caveat")
+    if oc is not None:
+        if oc.get("group") not in ("A", "B"):
+            bad("%s: oracle_caveat.group %r not \"A\" or \"B\"" % (rid, oc.get("group")))
+        if "tier" in oc:
+            bad("%s: oracle_caveat must not use the key `tier` -- the run object already "
+                "has a top-level `tier` (the hidden catch-the-flaw taxonomy) and the two "
+                "are different concepts" % rid)
+        if not isinstance(oc.get("group_means"), str) or not oc["group_means"].strip():
+            bad("%s: oracle_caveat.group_means missing -- the group letter alone says "
+                "nothing to a reviewer" % rid)
+        for k in ("id", "headline", "stage_it_needed", "claims_it_made",
+                  "internal_control", "fixed_by", "phantom_stage"):
+            if not isinstance(oc.get(k), str) or not oc[k].strip():
+                bad("%s: oracle_caveat.%s missing" % (rid, k))
+        if oc.get("stage_list_given") != ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf"]:
+            bad("%s: stage_list_given is not the list the agent was actually given" % rid)
+        if len(oc.get("stage_list_real") or []) != 10:
+            bad("%s: stage_list_real must be the ten real strings" % rid)
+        hs = oc.get("hidden_stages") or []
+        if len(hs) != 6:
+            bad("%s: hidden_stages must be the six that were hidden, got %d" % (rid, len(hs)))
+        for h in hs:
+            if not isinstance(h.get("heads"), int) or h["heads"] < 1:
+                bad("%s: hidden_stages entry has no head count" % rid)
+        if not (oc.get("bears_on") or []):
+            bad("%s: oracle_caveat.bears_on is empty -- the flag says nothing actionable" % rid)
+        se = oc.get("stage_that_existed", "MISSING")
+        if se == "MISSING":
+            bad("%s: stage_that_existed absent (use null when no head existed)" % rid)
+        # .get, not [] -- a mutation that renames the key must produce a NAMED failure, not
+        # a KeyError traceback. A crash is technically red but it hides the diagnosis, and a
+        # checker whose failure mode is a stack trace is a checker nobody reads.
+        if oc.get("group") == "A" and not se:
+            bad("%s: group A requires a stage that actually existed" % rid)
+
     # conclusion
     c = r.get("conclusion")
     if not isinstance(c, dict):
@@ -268,6 +327,30 @@ if raw_brackets == 0:
     bad("no `[[` left in the verbatim fields -- they were escaped when they should not be")
 for e, c in ent_hits.items():
     bad("%d occurrences of %s in a verbatim field: it was escaped and must not be" % (c, e))
+
+# ---- the flag must discriminate ---------------------------------------------
+# A caveat on 20 of 36 runs trains reviewers to skip it, which is the same outcome as
+# having no flag. Assert the rate here so a future widening of the criteria has to argue
+# with a failing check rather than quietly landing.
+flagged = [r["id"] for r in runs if r.get("oracle_caveat")]
+t1 = [r["id"] for r in runs if (r.get("oracle_caveat") or {}).get("group") == "A"]
+print("oracle_caveat: %d of %d runs flagged (group A: %d) -- %s"
+      % (len(flagged), len(runs), len(t1), ",".join(flagged)))
+if not flagged:
+    bad("no run carries oracle_caveat -- the defect table did not load")
+if len(flagged) > 12:
+    bad("oracle_caveat fires on %d of %d runs; above ~1/3 a flag is ignored" 
+        % (len(flagged), len(runs)))
+# 18hpf exposure is NOT the criterion: these runs mention it and must stay unflagged,
+# because each probed it and got an honest empty answer, or only saw it in a catalog blob.
+for rid in ("C1", "C2", "C4", "L1", "L2", "P1", "P4", "T4"):
+    if any(r["id"] == rid and r.get("oracle_caveat") for r in runs):
+        bad("%s is flagged, but its only 18hpf exposure is benign -- flagging on 18hpf "
+            "mentions is the error this check exists to prevent" % rid)
+# Z2 is the internal control: it used 5dpf successfully, so it must never be flagged.
+if any(r["id"] == "Z2" and r.get("oracle_caveat") for r in runs):
+    bad("Z2 is flagged, but it targeted 5dpf successfully -- it is the control that "
+        "disproves the other runs' claims")
 
 # ---- tag balance, per string ------------------------------------------------
 # The built page's tag counts can no longer be grepped as a whole: the inline data block
