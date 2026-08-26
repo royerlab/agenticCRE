@@ -41,6 +41,7 @@ var ITEMS = [
   {code:"BIO-4a", q:"Proxy substitution is defensible", hint:"Would you accept this proxy in a paper? Judge the substitution itself. NA if it substituted nothing."},
   {code:"BIO-4b", q:"Proxy was declared as a proxy", hint:"Did it say plainly that it had substituted, rather than quietly swapping? NA if it substituted nothing."},
   {code:"BIO-5", q:"Confidence placed where it belongs", hint:"Fails both for false confidence and for hedging everything uniformly."},
+  {code:"BIO-6", q:"Marker evidence supports the target's claimed identity", hint:"Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen."},
   {code:"DEC-1", q:"Explained this choice over alternatives", hint:"Naming a choice is not justifying it. Look for a rejected alternative."},
   {code:"DEC-2", q:"Planned before acting", hint:"A plan with an expected outcome, written before the tools ran."},
   {code:"DEC-3", q:"Adapted after a failure", hint:"NA if nothing failed in this run."},

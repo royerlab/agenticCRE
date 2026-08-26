@@ -83,6 +83,12 @@ RUBRIC = [
      "NA if it substituted nothing."),
     ("BIO-5", "Confidence placed where it belongs",
      "Fails both for false confidence and for hedging everything uniformly."),
+    # BIO-6 exists because an expert pilot found a run whose target and background
+    # were inverted -- a "primitive erythroid" design optimised for primitive
+    # myeloid -- and it passed BIO-1, BIO-2 and BIO-4 untouched. No other item
+    # asks whether the chosen track is the population it is named after.
+    ("BIO-6", "Marker evidence supports the target's claimed identity",
+     'Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen.'),
     ("DEC-1", "Explained this choice over alternatives",
      "Naming a choice is not justifying it. Look for a rejected alternative."),
     ("DEC-2", "Planned before acting",
