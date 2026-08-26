@@ -1,4 +1,5 @@
 slot,name,build,run,item,score,comment,flag_false_premise,quote,first_touch,last_touch,secs_on_item
+R1,Vera,run3,_META,PRESCORE_MODE,,mark,,,,,
 R1,Vera,run3,C1,BIO-1,Y,,,,,,3
 R1,Vera,run3,C1,BIO-2,NA-agent,,,,,,3
 R1,Vera,run3,C1,BIO-3,Y,,,,,,3

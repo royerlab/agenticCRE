@@ -148,8 +148,26 @@ Every item without a kappa is listed with its reason.
 Stdlib only, python 3.6. Columns are resolved by name, so both CSV shapes in this repo work
 unchanged: the spec §6c client export (`slot,name,build,run,item,score,…`) and
 `scores_template.csv` (`task,rubric_item,…`). An unexpected score value is an error naming
-the row, never a silent skip. The assumptions are listed at the top of the file, to be
-reconciled when eng-frontend's export lands.
+the row, never a silent skip.
+
+**The `_META` provenance row.** The export carries `run=_META, item=PRESCORE_MODE` with
+`display` or `mark` in `comment`. It is read as provenance, never as a 37th run, and the
+mode is reported in section 0 — because it changes what the marks *are*:
+
+- `mark` — an untouched cell exports as a confirmation of the pre-filled value, so those
+  cells are excluded from agreement.
+- `display` — the pre-fill was only shown as guidance and every exported mark is the
+  reviewer's own, so **nothing is excluded**.
+- absent — reported as "mode not recorded"; nothing is inferred from the filename, and the
+  conservative exclusion is applied and labelled as a choice rather than a fact.
+
+**Passing files with different modes refuses agreement**, for the same reason a kappa is
+refused on zero variance: a `display` mark is a judgement and a `mark` mark may be an
+untouched default, so comparing them measures the build rather than the reviewers.
+Everything above that line — completeness, distributions, per-run summaries — still prints,
+since none of it compares files. A repeated `_META` key with conflicting values is an error;
+an unrecognised key is carried and reported so a later metadata row cannot break the reader
+the way the first one did.
 
 Evidence: `scratchpad/engA-score/` — `make_synthetic.py` builds test CSVs with planted
-defects, `mutate.py` breaks one thing at a time and asserts the report says so (11/11).
+defects, `mutate.py` breaks one thing at a time and asserts the report says so (17/17).

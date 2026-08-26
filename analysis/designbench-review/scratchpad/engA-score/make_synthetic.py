@@ -22,9 +22,14 @@ HEADER = ["slot", "name", "build", "run", "item", "score", "comment",
           "flag_false_premise", "quote", "first_touch", "last_touch", "secs_on_item"]
 
 
-def rows_for(slot, name, seed, incomplete=(), disagree_on=()):
+def rows_for(slot, name, seed, incomplete=(), disagree_on=(), mode="mark"):
     rnd = random.Random(seed)
     out = []
+    # The provenance row the real export carries (eng-frontend, 156c791). It uses the
+    # frozen columns: run=_META, item=PRESCORE_MODE, the value in `comment`, score empty.
+    if mode:
+        out.append([slot, name, "run3", "_META", "PRESCORE_MODE", "", mode,
+                    "", "", "", "", ""])
     for r in RUNS:
         for it in ITEMS:
             if (r, it) in incomplete:

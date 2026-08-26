@@ -52,6 +52,14 @@ NOT_A_JUDGEMENT = ("ABSTAIN",)
 RUBRIC_ORDER = ["BIO-1", "BIO-2", "BIO-3", "BIO-4a", "BIO-4b", "BIO-5", "BIO-6",
                 "DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5", "VER-1"]
 
+# eng-frontend's export carries provenance on a reserved pseudo-run. It uses the frozen
+# columns rather than adding any, so it survives a header that grows. The row that matters
+# today is PRESCORE_MODE; any other _META item is carried and reported rather than rejected,
+# so a second metadata row later does not break this reader the way the first one did.
+META_RUN = "_META"
+MODE_PRESCORE = "PRESCORE_MODE"
+KNOWN_MODES = ("display", "mark")
+
 ALIASES = {"run": ("run", "task"), "item": ("item", "rubric_item"),
            "score": ("score",), "comment": ("comment",), "slot": ("slot",),
            "name": ("name",), "build": ("build",),
@@ -81,13 +89,18 @@ def resolve(header, path):
 
 
 def read_file(path):
-    """-> (reviewer_id, [mark dicts], [note dicts]). Raises Bad with the row number."""
+    """-> (reviewer_id, [mark dicts], [note dicts], {meta key: value}).
+
+    Raises Bad with the row number. `_META` rows are provenance, not runs: they are pulled
+    out here so they can never reach the run set, the completeness count or the agreement
+    computation, which is the same treatment NOTE rows get.
+    """
     with io.open(path, "r", encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     if not rows:
         raise Bad("%s: file is empty" % path)
     col = resolve(rows[0], path)
-    marks, notes, slots = [], [], Counter()
+    marks, notes, slots, meta_rows = [], [], Counter(), {}
     for n, row in enumerate(rows[1:], start=2):
         if not any((c or "").strip() for c in row):
             continue
@@ -101,6 +114,18 @@ def read_file(path):
         run, item, score = get("run"), get("item"), get("score")
         if not run:
             raise Bad("%s row %d: no run/task id" % (path, n))
+        if run == META_RUN:
+            if not item:
+                raise Bad("%s row %d: a %s row with no key" % (path, n, META_RUN))
+            val = get("comment")
+            # Last-wins on a repeated key would silently pick one provenance over another,
+            # and provenance is the whole point of the row. Two rows agreeing is harmless;
+            # two disagreeing is a broken export and has to say so.
+            if item in meta_rows and meta_rows[item] != val:
+                raise Bad("%s row %d: %s/%s given twice with different values (%r then %r)"
+                          % (path, n, META_RUN, item, meta_rows[item], val))
+            meta_rows[item] = val
+            continue
         if item.upper() == "NOTE":
             notes.append({"run": run, "text": get("comment"), "row": n})
             continue
@@ -121,7 +146,7 @@ def read_file(path):
         rid = "%s(+%d more in file)" % (slots.most_common(1)[0][0], len(slots) - 1)
     for m in marks:
         m["reviewer"] = m["who"] or rid
-    return rid, marks, notes
+    return rid, marks, notes, meta_rows
 
 
 def load_meta(path):
@@ -254,10 +279,29 @@ def per_run(marks, runs, items, meta):
         print("  BIO-2/BIO-3/BIO-5/VER-1 there may be the tooling, not the agent.")
 
 
-def prescore_split(marks, meta):
+def prescore_split(marks, meta, modes):
     """A reviewer confirming a pre-filled value is not independent evidence. Lumping those
-    in with marks a reviewer actually made would inflate any agreement figure."""
+    in with marks a reviewer actually made would inflate any agreement figure.
+
+    Whether that applies at all depends on the export's PRESCORE_MODE, which is why the
+    row eng-frontend added is load-bearing rather than decorative:
+
+      * `mark`    -- the pre-filled value is written into the mark, so an untouched cell
+                     exports as a confirmation. Exclude it.
+      * `display` -- the value is only shown as guidance and the exported score is whatever
+                     the reviewer chose. Every mark is theirs. Excluding would discard real
+                     evidence and shrink the agreement base for no reason.
+      * unknown   -- exclude, which is the conservative direction (it can only lower the
+                     apparent agreement), and say so rather than let it pass as fact.
+    """
     hr("4. PRE-FILLED VERSUS REVIEWER-MADE")
+    seen = set(v for v in modes.values() if v)
+    if seen == set(["display"]):
+        print("  Every file is a `display` export: the pre-filled value was shown as")
+        print("  guidance but never written into a mark, so all %d marks are the reviewer's"
+              % len(marks))
+        print("  own. Nothing is excluded from the agreement statistics below.")
+        return set()
     if not meta:
         print("  No --meta runs.json given, so pre-filled marks cannot be separated.")
         print("  Agreement figures below therefore include DEC-2 and DEC-3 confirmations.")
@@ -285,12 +329,28 @@ def prescore_split(marks, meta):
         print("")
         print("  No pre-filled value was overridden.")
     print("")
+    if seen == set(["mark"]):
+        print("  Mode is `mark`, so an untouched cell exported as a confirmation.")
+    elif not seen:
+        print("  Mode is NOT RECORDED in any file, so this tool cannot tell a confirmation")
+        print("  from a reviewer's own mark. Excluding is the conservative choice -- it can")
+        print("  only lower the apparent agreement, never raise it -- but it is a choice,")
+        print("  not a fact about the data.")
     print("  These cells are EXCLUDED from the agreement statistics below.")
     return pre_cells
 
 
-def agreement(marks, runs, items, meta, pre_cells, anchor, collapse):
+def agreement(marks, runs, items, meta, pre_cells, anchor, collapse, mode_conflict):
     hr("5. AGREEMENT")
+    if mode_conflict:
+        print("  REFUSED. The files given were exported in different prescore modes (see")
+        print("  section 0). A `display` mark is a reviewer's judgement; a `mark` mark may")
+        print("  be an untouched pre-fill. Comparing them measures the build, not the")
+        print("  reviewers, and the resulting number would be well-formed and wrong.")
+        print("")
+        print("  Re-run with one mode at a time. Everything above this line is unaffected:")
+        print("  completeness, distributions and per-run summaries do not compare files.")
+        return
     reviewers = sorted({m["reviewer"] for m in marks})
     if len(reviewers) < 2:
         print("  One reviewer (%s). Agreement needs at least two, so nothing to compute."
@@ -498,8 +558,8 @@ def main(argv=None):
         meta = load_meta(meta_path)
         all_marks, all_notes, per_file = [], [], []
         for p in a.csv:
-            rid, marks, notes = read_file(p)
-            per_file.append((p, rid, len(marks), len(notes)))
+            rid, marks, notes, mrows = read_file(p)
+            per_file.append((p, rid, len(marks), len(notes), mrows))
             all_marks.extend(marks)
             all_notes.extend(notes)
     except Bad as e:
@@ -508,6 +568,9 @@ def main(argv=None):
 
     runs = meta["runs"] if meta else sorted({m["run"] for m in all_marks})
     items = [i for i in (meta["rubric"] if meta else RUBRIC_ORDER)] or RUBRIC_ORDER
+    # _META never reaches here -- it is filtered during parsing -- so the strict check
+    # below still fires on any genuinely unknown item. That strictness is what caught the
+    # PRESCORE_MODE row in the first place, so it stays.
     extra = sorted({m["item"] for m in all_marks} - set(items))
     if extra:
         print("ERROR: items present in the CSV but not in the rubric: %s"
@@ -515,20 +578,56 @@ def main(argv=None):
         return 2
 
     hr("0. INPUT")
-    for p, rid, nm, nn in per_file:
-        print("  %-40s reviewer %-6s %4d marks, %d notes"
-              % (os.path.basename(p), rid, nm, nn))
+    modes = {}
+    other_meta = {}
+    for p, rid, nm, nn, mrows in per_file:
+        mode = (mrows.get(MODE_PRESCORE) or "").strip()
+        modes[p] = mode or None
+        shown = mode if mode else "mode not recorded"
+        if mode and mode not in KNOWN_MODES:
+            shown = "%s (UNRECOGNISED -- expected %s)" % (mode, " or ".join(KNOWN_MODES))
+        print("  %-34s reviewer %-6s %4d marks, %d notes | prescore: %s"
+              % (os.path.basename(p), rid, nm, nn, shown))
+        for k, v in mrows.items():
+            if k != MODE_PRESCORE:
+                other_meta[k] = v
+    if other_meta:
+        print("  other %s keys carried but not interpreted: %s"
+              % (META_RUN, ", ".join("%s=%s" % kv for kv in sorted(other_meta.items()))))
+    distinct = set(v for v in modes.values() if v)
+    unrecorded = [p for p, v in modes.items() if not v]
+    mode_conflict = len(distinct) > 1
+    if unrecorded:
+        print("")
+        print("  %d file(s) carry no %s row, so their provenance is unknown. Nothing is"
+              % (len(unrecorded), META_RUN))
+        print("  assumed from the filename: they are treated as \"mode not recorded\".")
     print("  rubric: %d items | run set: %d runs | metadata: %s"
           % (len(items), len(runs), meta_path if meta else "none"))
+    if mode_conflict:
+        print("")
+        print("  " + "!" * 74)
+        print("  PRESCORE MODE CONFLICT across the files given: %s"
+              % ", ".join(sorted(distinct)))
+        for p, v in sorted(modes.items()):
+            print("     %-40s %s" % (os.path.basename(p), v or "not recorded"))
+        print("  A `display` export contains only the reviewer's own marks. A `mark` export")
+        print("  contains up to 45 confirmations of a pre-filled value. Those are not the")
+        print("  same kind of evidence, so agreement across them would compare a judgement")
+        print("  against a default. Agreement is REFUSED below, for the same reason a kappa")
+        print("  is refused on zero variance: the number would be well-formed and wrong.")
+        print("  Re-run with one mode at a time.")
+        print("  " + "!" * 74)
 
     completeness(all_marks, runs, items)
     distribution(all_marks, items, meta)
     per_run(all_marks, runs, items, meta)
-    pre_cells = prescore_split(all_marks, meta)
+    pre_cells = prescore_split(all_marks, meta, modes)
     anchor = None
     if a.anchor:
         anchor = [x.strip() for x in a.anchor.split(",") if x.strip()]
-    agreement(all_marks, runs, items, meta, pre_cells, anchor, a.na_agent_as_no)
+    agreement(all_marks, runs, items, meta, pre_cells, anchor, a.na_agent_as_no,
+              mode_conflict)
     notes_section(all_notes, all_marks)
     print("")
     return 0

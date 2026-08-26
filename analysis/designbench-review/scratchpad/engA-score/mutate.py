@@ -16,9 +16,17 @@ SRC = os.path.join(HERE, "R1.csv")
 TMP = os.path.join(HERE, "_mutated.csv")
 
 
-def load():
+def load(strip_meta=True):
+    """Load the fixture. The generator now stamps a _META row, so a test that plants its
+    own must remove that one first -- otherwise it is testing two rows, not the one it
+    thinks, and three of these cases passed for the wrong reason before this was added."""
     with io.open(SRC, "r", encoding="utf-8", newline="") as fh:
-        return list(csv.reader(fh))
+        rows = list(csv.reader(fh))
+    if strip_meta:
+        hdr = rows[0]
+        ri = hdr.index("run") if "run" in hdr else 3
+        rows = [rows[0]] + [r for r in rows[1:] if len(r) <= ri or r[ri] != "_META"]
+    return rows
 
 
 def save(rows):
@@ -142,6 +150,92 @@ print("  %-38s rc=%d found=%-5s %s" % ("template shape accepted (all blank)", rc
                                        "PASS" if hit else "** FAILED **"))
 results.append(hit)
 
+# ---- the _META provenance row (eng-frontend 156c791) ----------------------------
+# The break that started this: a row using the frozen columns, on a reserved pseudo-run.
+def meta_row(mode):
+    return ["R9", "Test", "run3", "_META", "PRESCORE_MODE", "", mode, "", "", "", "", ""]
+
+
+def write_rows(path, rows):
+    with io.open(path, "w", encoding="utf-8", newline="") as fh:
+        csv.writer(fh).writerows(rows)
+
+
+A = os.path.join(HERE, "_mode_a.csv")
+B = os.path.join(HERE, "_mode_b.csv")
+
+# 12. a _META row is read, reported, and never becomes a 37th run
+rows = load()
+rows.insert(1, meta_row("mark"))
+save(rows)
+out, rc = run(TMP)
+hit = ("prescore: mark" in out and rc == 0
+       and "_META" not in out.split("3. PER-RUN SUMMARY")[1].split("4. PRE-FILLED")[0])
+print("  %-38s rc=%d found=%-5s %s" % ("_META read, not a run", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 13. absent _META -> "mode not recorded", nothing assumed
+save(load())
+out, rc = run(TMP)
+hit = "mode not recorded" in out and "carry no _META row" in out and rc == 0
+print("  %-38s rc=%d found=%-5s %s" % ("absent _META says 'not recorded'", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 14. two files, modes AGREE -> agreement proceeds
+for p, slot in ((A, "R8"), (B, "R9")):
+    r = load()
+    for row in r[1:]:
+        row[col("slot")] = slot
+    r.insert(1, [slot, "T", "run3", "_META", "PRESCORE_MODE", "", "mark",
+                 "", "", "", "", ""])
+    write_rows(p, r)
+out, rc = run(A, B)
+hit = "PRESCORE MODE CONFLICT" not in out and "cells have 2+ judgements" in out
+print("  %-38s rc=%d found=%-5s %s" % ("modes agree -> agreement runs", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 15. two files, modes DISAGREE -> loud, and agreement refused
+r = load()
+for row in r[1:]:
+    row[col("slot")] = "R9"
+r.insert(1, [ "R9", "T", "run3", "_META", "PRESCORE_MODE", "", "display",
+              "", "", "", "", ""])
+write_rows(B, r)
+out, rc = run(A, B)
+hit = "PRESCORE MODE CONFLICT" in out and "REFUSED" in out and "cells have 2+ judgements" not in out
+print("  %-38s rc=%d found=%-5s %s" % ("modes disagree -> refused", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 16. the strict unknown-item check still fires for a non-_META item
+rows = load()
+rows.insert(1, meta_row("mark"))
+for row in rows[1:]:
+    if len(row) > col("item") and row[col("run")] == "T1" and row[col("item")] == "BIO-1":
+        row[col("item")] = "BIO-9"
+save(rows)
+out, rc = run(TMP)
+hit = rc == 2 and "not in the rubric: BIO-9" in out
+print("  %-38s rc=%d found=%-5s %s" % ("unknown non-_META item still rc=2", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 17. display mode must NOT exclude the pre-filled cells
+rows = load()
+rows.insert(1, meta_row("display"))
+save(rows)
+out, rc = run(TMP)
+hit = "Nothing is excluded" in out and "EXCLUDED from the agreement" not in out
+print("  %-38s rc=%d found=%-5s %s" % ("display mode keeps pre-filled cells", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+for p in (A, B):
+    if os.path.exists(p):
+        os.remove(p)
 if os.path.exists(TMP):
     os.remove(TMP)
 print("")
