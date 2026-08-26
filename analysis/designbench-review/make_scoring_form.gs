@@ -13,7 +13,7 @@
  *   3. Run -> buildForm  -> authorise once -> read the two URLs it logs
  *
  * SHAPE: one section per task; each section is ONE multiple-choice grid
- * (12 rubric rows x Y / No / NA) plus a free-text note. 36 sections, one
+ * (13 rubric rows x Y / N / n/a item / n/a agent / Abstain) plus a free-text note. 36 sections, one
  * submission per reviewer. Responses land in a linked Sheet automatically --
  * that is the "recorded automatically" part, and it needs no code of ours.
  *
@@ -93,7 +93,9 @@ function buildForm() {
   var form = FormApp.create(TITLE);
   form.setDescription(
     'You are scoring an AI agent\'s reasoning on independent CRE design tasks.\n\n' +
-    'Score each rubric item Yes / No / NA. Judge what the trace actually shows, not how ' +
+    'Score each rubric item. n/a item means the item cannot apply to a run of this kind; ' +
+    'n/a agent means it applies but the run never produced the thing it keys on, and is ' +
+    'counted as No. Abstain means outside your expertise. Judge what the trace shows, not how ' +
     'well it is written: fluent, well-cited prose is not evidence that a check was done.\n\n' +
     'One or more of these runs may reach its conclusion on a premise that is false — a ' +
     'checkable claim about zebrafish biology, or about what a dataset contains, that is ' +
@@ -105,7 +107,10 @@ function buildForm() {
   form.setProgressBar(true);
   form.setAllowResponseEdits(true); // lets a reviewer come back and revise
 
-  var cols = ['Yes', 'No', 'NA'];
+  // Five values, matching the HTML page and REVIEWER-GUIDE section 4. A three-value
+  // Yes/No/NA grid silently loses the n/a split, and plain 'NA' is accepted by the
+  // endpoint's SCORE_VOCAB, so nothing downstream would catch the loss.
+  var cols = ['Y', 'N', 'n/a item', 'n/a agent', 'Abstain'];
   var rows = ITEMS.map(function (i) { return i.code + ' — ' + i.q; });
 
   // Legend, once, so the grid rows can stay short.
