@@ -166,6 +166,26 @@ SLOTS = 7
 # leaves Export CSV working, so the instrument is usable before a backend exists.
 ENDPOINT = "__ENDPOINT__"
 
+# What `prescore` does to the reviewer's answers. Named for its effect on the DATA
+# rather than for the audience, because a flag called "solo" would be wrong the
+# first time someone runs a study build for a single person.
+#
+#   "display"  Pre-fills are EVIDENCE ONLY. The value counting arrived at is shown
+#              beside the item, no radio is set, and nothing enters localStorage or
+#              the CSV. The reviewer answers all 13 items themselves.
+#   "mark"     Pre-fills are saved marks: entered, labelled as pre-filled,
+#              overridable, and counted separately from the reviewer's own answers.
+#
+# Default "display", because the first pass is an audit OF THE INSTRUMENT and not
+# merely a scoring run. Forty-five marks the reviewer did not make would pollute
+# their read of whether the rubric works, and their export would contain answers
+# that are not theirs. For a panel of biologists later, "mark" saves each of them
+# ~45 mechanical judgements on items that counting already settles.
+PRESCORE_MODE = "display"
+if PRESCORE_MODE not in ("display", "mark"):
+    raise SystemExit("PRESCORE_MODE must be 'display' or 'mark', not %r"
+                     % PRESCORE_MODE)
+
 
 def js_literal(obj):
     """A JSON object safe to inline in a <script>.
@@ -1340,7 +1360,8 @@ def main():
     # localStorage and is the key the backend de-dupes on, so any change to the
     # rubric or the run set must bump it: reloading a saved blob into a changed
     # rubric would silently attach old answers to different questions.
-    config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT}
+    config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT,
+              "PRESCORE_MODE": PRESCORE_MODE}
     out = (TEMPLATE
            .replace("{{DATA}}", js_literal(data))
            .replace("{{CONFIG}}", js_literal(config))
@@ -1353,7 +1374,12 @@ def main():
                          % out[out.find("{{"):out.find("{{") + 60])
     dest = Path(__file__).with_name("designbench-review-v2.html")
     dest.write_text(out, encoding="utf-8")
-    print("wrote %s (%.0f KB)" % (dest, dest.stat().st_size / 1024))
+    print("wrote %s (%.0f KB)  prescore_mode=%s"
+          % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
+    if PRESCORE_MODE == "display":
+        print("  pre-fills are EVIDENCE ONLY: not entered, not saved, not exported.")
+    else:
+        print("  pre-fills are SAVED MARKS: entered, labelled, overridable.")
 
     # The same object as a sibling file, so the schema is inspectable and testable
     # without parsing HTML.
@@ -1779,6 +1805,10 @@ TEMPLATE = r"""<!doctype html>
     <p>There are <b id="nruns">&mdash;</b> runs here and <b id="nitems">&mdash;</b> items to
     answer on each. Score in block 6 of each pane; your answers save in this browser as you
     go, and nothing you enter is visible to another reviewer.</p>
+    <!-- Filled by the renderer from PRESCORE_MODE. Stated rather than inferable,
+         because "are any of these already answered?" is not a question a reviewer
+         should have to settle by looking at the radios. -->
+    <p class="modeline" id="modeline"></p>
   </details>
 
   <div class="legend">
@@ -2279,7 +2309,18 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
     box-shadow:inset 0 0 0 1.5px var(--accent)}
   .rp-pre{color:var(--accent-ink)}
 
-  .nbox{min-height:3rem}"""
+  .nbox{min-height:3rem}
+
+  /* The mode line. Stated, not inferable from whether radios are pre-selected. */
+  .modeline{margin:.45rem 0 0;padding:.4rem .6rem;border-radius:3px;font-size:.9rem;
+            max-width:96ch;background:var(--card);border:1px solid var(--rule)}
+  .modeline[data-mode="mark"]{border-left:3px solid var(--accent);
+                              background:var(--accent-wash)}
+  .modeline[data-mode="display"]{border-left:3px solid var(--yes);
+                                 background:var(--yes-wash)}
+  /* Display mode: counting's answer is information beside the item, and must not
+     look like a mark. No dashed radio, no "pre-filled" tag -- neither exists. */
+  .il-pre-d{background:var(--sunk);border-left:2px solid var(--yes)}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -2307,6 +2348,10 @@ RENDERER_JS = r"""/* ===========================================================
   var RUBRIC = DB.rubric || [];
   var CFG = window.DBCONFIG || { SLOTS: 7, BUILD: 'run3', ENDPOINT: '__ENDPOINT__' };
   var SLOTS = CFG.SLOTS;
+  /* 'display' (default) or 'mark'. See PRESCORE_MODE in make_review_v2.py. In
+     display mode a prescore value is EVIDENCE -- shown, never entered -- so nothing
+     the reviewer did not answer can reach localStorage or the CSV. */
+  var PRESCORE_MODE = CFG.PRESCORE_MODE === 'mark' ? 'mark' : 'display';
   var body = document.body;
 
   /* ---- highlight tokens -> marks -----------------------------------------
@@ -2748,7 +2793,11 @@ RENDERER_JS = r"""/* ===========================================================
     card.appendChild(el('p', 'sc-note',
       'Every mark saves in this browser as you click. A <b>why?</b> note is required ' +
       'whenever you answer No or either n/a — those are the marks the analysis has ' +
-      'to be able to read back. Use <em>Mark complete</em> when you are done with this run.'));
+      'to be able to read back. Use <em>Mark complete</em> when you are done with this run.' +
+      (PRESCORE_MODE === 'display'
+        ? ' <b>Nothing here is pre-answered</b> — all ' + RUBRIC.length +
+          ' are yours.'
+        : '')));
     card.appendChild(el('p', 'pickfirst', 'Pick which reviewer you are, top left.'));
 
     var scroll = el('div', 'scroll');
@@ -2790,12 +2839,22 @@ RENDERER_JS = r"""/* ===========================================================
          null, which turns the row into evidence-only. */
       var pv = p ? uiValue(p.value) : null;
       if (p && (p.evidence || p.note)) {
-        extra += '<span class="il-pre' + (pv ? ' il-pre-v' : '') + '">' +
-                 (pv
-                   ? '<b>Pre-filled ' + esc(pv) +
-                     '</b> &mdash; confirm or change it. '
-                   : '<b>Evidence, not an answer.</b> ') +
-                 esc(p.evidence || '') +
+        /* The evidence shows in BOTH modes -- that is its whole value: a reviewer
+           reads "zero of 8 calls failed" and answers in two seconds instead of
+           deriving it. Only whether the VALUE becomes a mark differs. */
+        var lead;
+        if (!pv) {
+          lead = '<b>Evidence, not an answer.</b> ';
+        } else if (PRESCORE_MODE === 'mark') {
+          lead = '<b>Pre-filled ' + esc(pv) + '</b> &mdash; confirm or change it. ';
+        } else {
+          lead = '<b>Counting gives ' + esc(pv) + '</b> &mdash; your answer is still ' +
+                 'yours to enter. ';
+        }
+        extra += '<span class="il-pre' +
+                 (pv && PRESCORE_MODE === 'mark' ? ' il-pre-v' : '') +
+                 (pv && PRESCORE_MODE === 'display' ? ' il-pre-d' : '') + '">' +
+                 lead + esc(p.evidence || '') +
                  (p.note ? '<i class="il-pre-n">' + esc(p.note) + '</i>' : '') +
                  '</span>';
       }
@@ -2818,7 +2877,10 @@ RENDERER_JS = r"""/* ===========================================================
         td.setAttribute('data-rv', rv);
         /* Read by the glue after restore: applied only where the reviewer has no
            saved mark, so a pre-fill never overwrites an answer. */
-        if (pv) td.setAttribute('data-prefill', pv);
+        /* Only in mark mode. data-prefill is what the glue reads to enter a
+           mark, so withholding it is what makes display mode display-only --
+           rather than entering a mark and trying to filter it out later. */
+        if (pv && PRESCORE_MODE === 'mark') td.setAttribute('data-prefill', pv);
         tr.appendChild(td);
       }
       tb.appendChild(tr);
@@ -3065,6 +3127,22 @@ RENDERER_JS = r"""/* ===========================================================
     }
 
     /* The one footnote that is the same on every run, carrying its own count. */
+    /* Requirement: the mode is stated visibly, so nobody has to infer it from
+       whether radios are pre-selected. */
+    var mb = document.getElementById('modeline');
+    if (mb) {
+      mb.innerHTML = PRESCORE_MODE === 'mark'
+        ? 'This build <b>pre-fills</b> DEC-2 and DEC-3 where counting settles them. ' +
+          'Pre-filled marks are shown dashed, are counted separately from your own, ' +
+          'and are yours to change &mdash; whatever stands is what your export ' +
+          'contains.'
+        : 'This build is <b>evidence-only</b>: where counting already settles an ' +
+          'item the page tells you so, but enters nothing. Every one of the ' +
+          '<b id="nitems3">&mdash;</b> answers in your export is one you made.';
+      mb.setAttribute('data-mode', PRESCORE_MODE);
+    }
+    setText('nitems3', String(RUBRIC.length));
+
     var ab = document.getElementById('absent');
     var ns = RUNS.length ? RUNS[0].not_shown : null;
     if (ab) {
@@ -3115,6 +3193,11 @@ TRANSPORT_JS = r"""/* ==========================================================
   var COLS = ['slot', 'name', 'build', 'run', 'item', 'score', 'comment',
               'flag_false_premise', 'quote', 'first_touch', 'last_touch',
               'secs_on_item'];
+
+  /* 'display' or 'mark'. Recorded in every export, because "how many rows are in
+     this file" is not a safe way to tell the two apart and an analyst should not
+     have to guess. */
+  var PRESCORE_MODE = 'display';
 
   /* ---------- tiny dom helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -3448,6 +3531,7 @@ TRANSPORT_JS = r"""/* ==========================================================
     var nm = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
     var name = nm ? (nm.value || '') : '';
 
+
     $$('.pane').forEach(function (p) {
       var run = p.getAttribute('data-item');
       var q = $('[data-q="' + esc(run) + '"]', p) || $('[data-q="' + esc(run) + '"]');
@@ -3489,6 +3573,26 @@ TRANSPORT_JS = r"""/* ==========================================================
         });
       });
     });
+
+    /* Which build produced this file, in the file. Prepended only when there is
+       something to describe: emitting it unconditionally would make rows() never
+       empty, and the "nothing scored yet" guard on Export and Submit reads
+       rows().length -- so a reviewer who had answered nothing would silently export
+       a one-row file instead of being told.
+
+       It uses the frozen 12 columns rather than a 13th: the endpoint's LOG_COLS is
+       fixed at 16 with columns 1-13 frozen, so a new column would trip
+       `header_mismatch` on every submission. `run` and `item` are both non-empty so
+       the client-side shape check passes, and the derived view de-dupes it to
+       exactly one row per (build, slot). An analyst filters `run == '_META'`. */
+    if (out.length) {
+      out.unshift({
+        slot: rv, name: name, build: BUILD, run: '_META', item: 'PRESCORE_MODE',
+        score: '', comment: PRESCORE_MODE,
+        flag_false_premise: '', quote: '',
+        first_touch: '', last_touch: '', secs_on_item: ''
+      });
+    }
     return out;
   }
 
@@ -3513,7 +3617,10 @@ TRANSPORT_JS = r"""/* ==========================================================
       flash('nothing scored yet', true);
       return { ok: false, reason: 'empty', filename: '', rows: 0 };
     }
-    var name = 'designbench-' + BUILD + '-' + (rv || 'all') + '.csv';
+    /* The mode is in the filename as well as in the _META row, so it survives
+       a glance at a download folder. */
+    var name = 'designbench-' + BUILD + '-' + PRESCORE_MODE + '-' +
+               (rv || 'all') + '.csv';
     var text = toCSV(rs);
     var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
     var url = URL.createObjectURL(blob);
@@ -3865,6 +3972,9 @@ TRANSPORT_JS = r"""/* ==========================================================
     if (cfg.SLOTS) SLOTS = cfg.SLOTS;
     if (cfg.BUILD) BUILD = cfg.BUILD;
     if (typeof cfg.ENDPOINT === 'string') ENDPOINT = cfg.ENDPOINT;
+    if (cfg.PRESCORE_MODE === 'mark' || cfg.PRESCORE_MODE === 'display') {
+      PRESCORE_MODE = cfg.PRESCORE_MODE;
+    }
     if (inited) return api;
     inited = true;
 
@@ -3973,9 +4083,16 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
      counting, so a pre-fill transcribes a fact rather than making a judgement. The
      cell keeps data-prefilled until the reviewer changes it, which is what makes
      "pre-filled" visible and the count honest. */
+  var PRESCORE_MODE = (window.DBCONFIG || {}).PRESCORE_MODE === 'mark'
+    ? 'mark' : 'display';
+
   function applyPrescore() {
     var rv = body.getAttribute('data-local-reviewer');
     if (!rv) return 0;
+    /* Display mode enters nothing. The renderer withholds data-prefill there, so
+       this loop would find nothing anyway -- the early return says so plainly
+       rather than relying on an empty query. */
+    if (PRESCORE_MODE !== 'mark') return 0;
     var n = 0, wrote = false;
     Array.prototype.forEach.call(
       document.querySelectorAll('td.sc[data-rv="' + rv + '"][data-prefill]'),
@@ -4028,10 +4145,15 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
       /* Pre-filled marks are counted separately and never folded into the
          reviewer's own progress, or the page would tell them they had answered two
          items before they had read anything. */
+      /* The pre-fill counter exists only in mark mode. In display mode there are
+         no pre-fills to distinguish, so the reviewer's progress is simply out of
+         the rubric length and the extra clause would be noise. */
       f.innerHTML = rv
         ? '<b>' + mine + '</b> of <b>' + RUBRIC_CODES.length + '</b> answered by you' +
-          (filled ? ' &middot; <span class="rp-pre">' + filled +
-                    ' pre-filled, confirm or change</span>' : '')
+          (PRESCORE_MODE === 'mark' && filled
+            ? ' &middot; <span class="rp-pre">' + filled +
+              ' pre-filled, confirm or change</span>'
+            : '')
         : 'Pick which reviewer you are, top left.';
     }
   }
