@@ -44,9 +44,22 @@
  *   remember. If that rebuild ever fails, the log is still intact.
  *
  * COLUMNS. Columns 1-13 are the spec §7 block, in exactly the spec's order, so
- * anything reading those 13 by name or by position is unaffected. `scores` adds
- * two audit columns AFTER that frozen block (14: submission_id, 15: seq).
- * `latest` carries the 13 spec columns only.
+ * anything reading those 13 by name or by position is unaffected. Three audit
+ * columns follow that frozen block on BOTH sheets:
+ * 14 submission_id, 15 seq, 16 client_saved_at.
+ *
+ * RESIDUAL RISKS, stated plainly rather than claimed away:
+ *
+ *   - Removing the delete call did not remove the delete-window bug class from
+ *     the system. It RELOCATED it to `_rebuildLatest`, where the affected sheet
+ *     is derived and rebuildable, so the worst case is a stale view rather than
+ *     lost marks. `_rebuildLatest` writes before it trims for that reason.
+ *   - `latest` staleness is recorded in script properties and reported by doGet.
+ *     A submission's `warnings` array alone is not enough, because the analyst
+ *     never sees a submission response.
+ *   - `client_saved_at` trusts the reviewer's browser clock. Within one browser
+ *     it is monotonic, which is the case that matters (a stale second tab).
+ *     Across machines it is not, which is why reviewers are told to use one.
  */
 
 var LOG_SHEET    = 'scores';
@@ -71,6 +84,17 @@ var LOG_COLS   = COLS.concat(AUDIT_COLS);
 
 // Identity of a single mark, for the de-dupe rule.
 var KEY_COLS = ['build', 'slot', 'run', 'item'];
+
+/**
+ * Separator for the composite de-dupe key. Must be a character that cannot occur
+ * inside an id: a space would let run="A B"/item="C" and run="A"/item="B C"
+ * collapse into one key. Built with fromCharCode rather than written as a literal
+ * so no raw control byte ever enters this source file.
+ *
+ * Every key therefore contains NUL, so no key can collide with an
+ * Object.prototype member name such as "toString" or "constructor".
+ */
+var KEY_SEP = String.fromCharCode(0);
 
 var MAX_ROWS_PER_SUBMIT = 20000;   // guard against a runaway client
 
@@ -156,7 +180,12 @@ function doPost(e) {
 
     var now = new Date().toISOString();
     var submissionId = _submissionId(build, slot, now);
-    var seq = _nextSeq();
+    var seq = _nextSeq(log);
+
+    // Optional, and the only thing that can distinguish a genuine revision from
+    // a stale tab resending an old answer set. See _isNewer. Absent is fine.
+    var clientSavedAt = payload.client_saved_at == null
+      ? '' : String(payload.client_saved_at);
 
     // Stamp server-side fields; never trust the client for these. The row's
     // build/slot come from the envelope so a row cannot claim another reviewer.
@@ -165,8 +194,9 @@ function doPost(e) {
         if (c === 'received_at')   return now;
         if (c === 'build')         return build;
         if (c === 'slot')          return slot;
-        if (c === 'submission_id') return submissionId;
-        if (c === 'seq')           return seq;
+        if (c === 'submission_id')    return submissionId;
+        if (c === 'seq')              return seq;
+        if (c === 'client_saved_at')  return clientSavedAt;
         return r[c] == null ? '' : r[c];
       });
     });
@@ -185,13 +215,17 @@ function doPost(e) {
     // log is still complete, so this is a warning and not a failed submission.
     var latestRows = null;
     if (logRows > MAX_LOG_ROWS_FOR_AUTO_REBUILD) {
+      _markStale('log has ' + logRows + ' rows, over the ' +
+                 MAX_LOG_ROWS_FOR_AUTO_REBUILD + ' row rebuild budget');
       warnings.push('latest_rebuild_skipped: log has ' + logRows + ' rows (limit ' +
                     MAX_LOG_ROWS_FOR_AUTO_REBUILD + '). Run rebuildLatestNow() ' +
                     'from the Apps Script editor. The log is complete.');
     } else {
       try {
         latestRows = _rebuildLatest();
+        _clearStale();
       } catch (lerr) {
+        _markStale('rebuild threw: ' + String(lerr));
         warnings.push('latest_rebuild_failed: ' + String(lerr) +
                       ' — the log is complete; run rebuildLatestNow().');
       }
@@ -246,7 +280,9 @@ function doGet() {
       latest_exists: !!lat,
       log_rows: log ? Math.max(0, log.getLastRow() - 1) : 0,
       latest_rows: lat ? Math.max(0, lat.getLastRow() - 1) : 0,
-      expected_columns: LOG_COLS
+      expected_columns: LOG_COLS,
+      // Non-null means `latest` is behind the log. Check this before analysing.
+      latest_stale: _staleNote()
     };
 
     if (log) {
@@ -257,7 +293,13 @@ function doGet() {
         info.error = 'header_mismatch';
         info.header_detail = hdr.detail;
       }
-      info.submissions_by_slot = _submissionCensus(log);
+      if (info.log_rows > MAX_LOG_ROWS_FOR_CENSUS) {
+        info.submissions_by_slot = null;
+        info.census_skipped = 'log has ' + info.log_rows + ' rows, over the ' +
+                              MAX_LOG_ROWS_FOR_CENSUS + ' row census budget';
+      } else {
+        info.submissions_by_slot = _submissionCensus(log);
+      }
     } else {
       info.header_ok = null;
       info.note = 'No ' + LOG_SHEET + ' sheet yet. It is created on the first POST.';
@@ -401,13 +443,58 @@ function _submissionId(build, slot, iso) {
 }
 
 /** Monotonic submission counter. Cheap, and independent of clock resolution. */
-function _nextSeq() {
+/**
+ * Monotonic submission counter.
+ *
+ * Re-seeds from the log when the stored property is missing or unparseable.
+ * Script properties can be cleared, and a fresh deployment over an existing
+ * Sheet starts with none, in which case a naive counter restarts at 1 and the
+ * sequence reads 1, 2, 1 — after which max-seq and log order disagree about
+ * which mark is current. Re-seeding costs one extra read of one column, and only
+ * on the submission that finds the property missing.
+ */
+function _nextSeq(log) {
   var props = PropertiesService.getScriptProperties();
-  var n = parseInt(props.getProperty('seq') || '0', 10);
-  if (isNaN(n)) n = 0;
+  var raw = props.getProperty(PROP_SEQ);
+  var n = parseInt(raw, 10);
+  if (raw === null || raw === '' || isNaN(n)) {
+    n = _maxSeqInLog(log);
+  }
   n += 1;
-  props.setProperty('seq', String(n));
+  props.setProperty(PROP_SEQ, String(n));
   return n;
+}
+
+/** Highest seq already recorded in the log, or 0. Reads one column. */
+function _maxSeqInLog(log) {
+  if (!log || log.getLastRow() < 2) return 0;
+  var col = LOG_COLS.indexOf('seq') + 1;
+  var vals = log.getRange(2, col, log.getLastRow() - 1, 1).getValues();
+  var m = 0;
+  for (var i = 0; i < vals.length; i++) {
+    var v = Number(vals[i][0]);
+    if (!isNaN(v) && v > m) m = v;
+  }
+  return m;
+}
+
+/**
+ * Staleness of `latest`, recorded in script properties so it survives the
+ * response. A warning on one submission's JSON is invisible to any client that
+ * does not read warnings, and the person harmed by a stale view is the analyst,
+ * who never sees that response. doGet reports this.
+ */
+function _markStale(reason) {
+  PropertiesService.getScriptProperties()
+    .setProperty(PROP_STALE, new Date().toISOString() + ' ' + reason);
+}
+
+function _clearStale() {
+  PropertiesService.getScriptProperties().deleteProperty(PROP_STALE);
+}
+
+function _staleNote() {
+  return PropertiesService.getScriptProperties().getProperty(PROP_STALE);
 }
 
 /** For doGet: how many submissions and rows each slot has in the log. */
@@ -444,6 +531,7 @@ function rebuildLatestNow() {
   if (!lock.tryLock(30000)) throw new Error('busy');
   try {
     var n = _rebuildLatest();
+    _clearStale();
     SpreadsheetApp.flush();
     Logger.log('latest rebuilt: %s rows', n);
     return n;

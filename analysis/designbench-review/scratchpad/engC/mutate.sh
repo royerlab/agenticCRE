@@ -1,68 +1,73 @@
 #!/bin/bash
-# Mutation test: break the backend on purpose, confirm the harness goes red.
-# A check that cannot fail is not evidence.
+# Mutation test: break the backend on purpose, one defect at a time, and confirm
+# the suite goes red on the expected check. A check that cannot fail is not
+# evidence, so every guard in the endpoint has a mutation here.
+#
+# Usage: ./mutate.sh          (run all)
+#        ./mutate.sh f4       (run one, by name)
 set -u
 D=$(cd "$(dirname "$0")" && pwd)
 SRC="$D/../../designbench-prototype/apps-script-endpoint.gs"
 cd "$D" || exit 1
+ONLY="${1:-}"
+PASS=0; MISS=0; INERT=0
 
-run() {  # name, expected-to-fail check substring
+mutate() {  # name, expected-failing-check-substring, python-patch-on-stdin
   local name="$1" want="$2" f="$D/mut_$1.js"
+  if [ -n "$ONLY" ] && [ "$ONLY" != "$name" ]; then cat > /dev/null; return 0; fi
+  python3 - "$SRC" "$f" > "$D/.mut.log" 2>&1 <<PYEOF
+import io, sys
+src = io.open(sys.argv[1], encoding='utf-8').read()
+$(cat)
+io.open(sys.argv[2], 'w', encoding='utf-8').write(src)
+PYEOF
+  if [ $? -ne 0 ]; then
+    echo "  ERR  $name: patch failed"; sed 's/^/       /' "$D/.mut.log"; MISS=$((MISS+1)); return
+  fi
+  if ! node --check "$f" 2>/dev/null; then
+    echo "  ERR  $name: mutant is not valid JS"; MISS=$((MISS+1)); rm -f "$f"; return
+  fi
   local out rc
   out=$(node harness.js "$f" 2>&1); rc=$?
   if [ $rc -eq 0 ]; then
-    echo "  !! $name: harness PASSED against broken code — the check is inert"
-    return 1
-  fi
-  if echo "$out" | grep -q "FAIL.*$want"; then
-    echo "  OK $name -> caught by: $(echo "$out" | grep -m1 "FAIL.*$want" | sed 's/^ *//' | cut -c1-88)"
+    echo "  INERT $name: suite PASSED against broken code -- the guard is untested"
+    INERT=$((INERT+1))
+  elif echo "$out" | grep -q "FAIL.*$want"; then
+    echo "  OK   $name -> $(echo "$out" | grep -m1 "FAIL.*$want" | sed 's/^ *//' | cut -c1-84)"
+    PASS=$((PASS+1))
   else
-    echo "  ?? $name: failed, but not on the expected check ($want)"
+    echo "  ??   $name: went red, but not on '$want'"
     echo "$out" | grep -m3 FAIL | sed 's/^/       /'
+    MISS=$((MISS+1))
   fi
-  return 0
+  rm -f "$f"
 }
 
-echo "=== Mutation 1: drop the header check ==="
-python3 - "$SRC" "$D/mut_noheader.js" <<'PY'
-import io,sys
-s=io.open(sys.argv[1],encoding='utf-8').read()
-s=s.replace("""    var hdr = _checkHeader(log, LOG_COLS);
-    if (!hdr.ok) {""","""    var hdr = { ok: true, detail: '' };
-    if (false) {""")
-io.open(sys.argv[2],'w',encoding='utf-8').write(s)
-PY
-run noheader 'header_mismatch refused'
+echo "=== original findings (storage model) ==="
 
-echo "=== Mutation 2: trust the client's build/slot on each row ==="
-python3 - "$SRC" "$D/mut_trustclient.js" <<'PY'
-import io,sys
-s=io.open(sys.argv[1],encoding='utf-8').read()
-s=s.replace("""        if (c === 'build')         return build;
-        if (c === 'slot')          return slot;""","")
-io.open(sys.argv[2],'w',encoding='utf-8').write(s)
+mutate noheader 'header_mismatch refused' <<'PY'
+src = src.replace("""    var hdr = _checkHeader(log, LOG_COLS);
+    if (!hdr.ok) {""", """    var hdr = { ok: True_, detail: '' };
+    if (False_) {""").replace('True_', 'true').replace('False_', 'false')
 PY
-run trustclient 'forged slot ignored'
 
-echo "=== Mutation 3: de-dupe keeps the FIRST occurrence, not the last ==="
-python3 - "$SRC" "$D/mut_firstwins.js" <<'PY'
-import io,sys
-s=io.open(sys.argv[1],encoding='utf-8').read()
-s=s.replace("""    if (!(k in byKey)) order.push(k);
-    byKey[k] = row.slice(0, nSpec);""","""    if (!(k in byKey)) { order.push(k); byKey[k] = row.slice(0, nSpec); }""")
-io.open(sys.argv[2],'w',encoding='utf-8').write(s)
+mutate trustclient 'forged slot ignored' <<'PY'
+src = src.replace("""        if (c === 'build')         return build;
+        if (c === 'slot')          return slot;
+""", "")
 PY
-run firstwins 'NEWEST score only'
 
-echo "=== Mutation 4: reinstate the forward cached-snapshot purge, drop append-only ==="
-python3 - "$SRC" "$D/mut_forwardpurge.js" <<'PY'
-import io,sys
-s=io.open(sys.argv[1],encoding='utf-8').read()
-# Insert the classic broken purge and call it before the append.
-s=s.replace("""    var firstRow = log.getLastRow() + 1;""",
+mutate firstwins 'NEWEST score only' <<'PY'
+src = src.replace("""    if (!(k in best)) { order.push(k); best[k] = cand; }
+    else if (_isNewer(cand, best[k])) { best[k] = cand; }""",
+"""    if (!(k in best)) { order.push(k); best[k] = cand; }""")
+PY
+
+mutate forwardpurge 'other reviewers untouched' <<'PY'
+src = src.replace("""    var firstRow = log.getLastRow() + 1;""",
 """    _purgeForward(log, build, slot);
     var firstRow = log.getLastRow() + 1;""")
-s=s.replace("""function _logSheet() {""",
+src = src.replace("""function _logSheet() {""",
 """function _purgeForward(sh, build, slot) {
   var last = sh.getLastRow();
   if (last < 2) return;
@@ -76,10 +81,76 @@ s=s.replace("""function _logSheet() {""",
 }
 
 function _logSheet() {""")
-io.open(sys.argv[2],'w',encoding='utf-8').write(s)
 PY
-run forwardpurge 'other reviewers untouched'
 
+echo "=== review findings F3-F8 ==="
+
+# F4: resolve last-wins by position only, ignoring seq.
+mutate f4_positional 'newest N STILL wins' <<'PY'
+src = src.replace("""  if (a.csa && b.csa && a.csa !== b.csa) return a.csa > b.csa;
+  if (a.seq !== b.seq) return a.seq > b.seq;
+  return a.pos > b.pos;""", """  return a.pos > b.pos;""")
+PY
+
+# F5: clear the body before writing survivors (the non-atomic window).
+mutate f5_clearfirst 'latest is NOT empty' <<'PY'
+old = """  // 1. Header. Idempotent, and self-healing if someone edited it.
+  lat.getRange(1, 1, 1, nCols).setValues([LOG_COLS]);"""
+new = """  if (oldLast > 1) {
+    lat.getRange(2, 1, oldLast - 1, Math.max(lat.getLastColumn(), nCols))
+       .clearContents();
+  }
+  lat.getRange(1, 1, 1, nCols).setValues([LOG_COLS]);"""
+assert src.count(old) == 1
+src = src.replace(old, new)
+PY
+
+# F6: do not re-seed seq from the log after a properties reset.
+mutate f6_seqreset 'seq strictly increases' <<'PY'
+old = """  if (raw === null || raw === '' || isNaN(n)) {
+    n = _maxSeqInLog(log);
+  }"""
+assert src.count(old) == 1
+src = src.replace(old, """  if (raw === null || raw === '' || isNaN(n)) {
+    n = 0;
+  }""")
+PY
+
+# F7: read the whole log on the health check, with no guard.
+mutate f7_census 'census skipped' <<'PY'
+old = """      if (info.log_rows > MAX_LOG_ROWS_FOR_CENSUS) {
+        info.submissions_by_slot = null;
+        info.census_skipped = 'log has ' + info.log_rows + ' rows, over the ' +
+                              MAX_LOG_ROWS_FOR_CENSUS + ' row census budget';
+      } else {
+        info.submissions_by_slot = _submissionCensus(log);
+      }"""
+assert src.count(old) == 1
+src = src.replace(old, """      info.submissions_by_slot = _submissionCensus(log);""")
+PY
+
+# F8: ignore client_saved_at, so a stale tab's resend wins on arrival order.
+mutate f8_staletab 'stale resend does NOT win' <<'PY'
+old = """  if (a.csa && b.csa && a.csa !== b.csa) return a.csa > b.csa;
+"""
+assert src.count(old) == 1
+src = src.replace(old, "")
+PY
+
+# F3: size the rebuild budget so one full study pass does not fit.
+mutate f3_budget 'one full pass fits' <<'PY'
+old = "var MAX_REBUILD_CELLS = 1500000;"
+assert src.count(old) == 1
+src = src.replace(old, "var MAX_REBUILD_CELLS = 960000;")
+PY
+
+# Staleness must outlive the response.
+mutate stale_marker 'doGet now reports stale' <<'PY'
+src = src.replace("""        _markStale('rebuild threw: ' + String(lerr));
+""", "")
+PY
+
+rm -f "$D/.mut.log"
 echo
-echo "Cleaning up mutants."
-rm -f "$D"/mut_*.js
+echo "caught $PASS · missed $MISS · inert $INERT"
+[ $MISS -eq 0 ] && [ $INERT -eq 0 ]

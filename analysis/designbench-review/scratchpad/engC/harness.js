@@ -129,10 +129,11 @@ const sandbox = {
   PropertiesService: {
     _p: {},
     getScriptProperties() {
-      const p = this._p;
+      const self = this;
       return {
-        getProperty: k => (k in p ? p[k] : null),
-        setProperty: (k, v) => { p[k] = v; },
+        getProperty: k => (k in self._p ? self._p[k] : null),
+        setProperty: (k, v) => { self._p[k] = String(v); },
+        deleteProperty: (k) => { delete self._p[k]; },
       };
     },
   },
@@ -183,6 +184,9 @@ function post(build, slot, rows) {
   res._api_calls = API_CALLS;
   return res;
 }
+
+function wipeProps() { sandbox.PropertiesService._p = {}; }
+function props() { return sandbox.PropertiesService._p; }
 
 function log() { return SS.getSheetByName('scores'); }
 function latest() { return SS.getSheetByName('latest'); }
@@ -317,12 +321,16 @@ check('cols 1-13 are the frozen spec block', LOG_COLS.slice(0, 13), COLS);
 check('spec block order exact', COLS, ['received_at', 'build', 'slot', 'name', 'run',
   'item', 'score', 'comment', 'flag_false_premise', 'quote', 'first_touch',
   'last_touch', 'secs_on_item']);
-check('audit cols appended after', LOG_COLS.slice(13), ['submission_id', 'seq']);
-check('latest carries spec cols only', latest() ? null : null, null);
+check('audit cols appended after', LOG_COLS.slice(13),
+  ['submission_id', 'seq', 'client_saved_at']);
 SS = new Spreadsheet();
 post('run3', 'R1', marks('R1'));
 check('latest header == spec cols', latest()._rows[0].slice(0, 13), COLS);
-check('latest has no 14th column', latest().getLastColumn(), 13);
+// latest deliberately carries the audit columns too (F6): an analyst must be
+// able to see that a mark was revised. Cols 1-13 stay the spec block.
+check('latest width is spec block + audit', latest().getLastColumn(),
+  LOG_COLS.length);
+check('latest cols 1-13 unchanged', latest()._rows[0].slice(0, 13), COLS);
 
 hr('T9. New score vocabulary passes through unvalidated');
 SS = new Spreadsheet();
@@ -369,6 +377,130 @@ console.log('  warning: %s', warned.warnings[0]);
 sandbox._rebuildLatest = goodRebuild;
 const healed = sandbox.rebuildLatestNow();
 check('rebuildLatestNow() heals the view', healed, PER * 2);
+
+hr('T14. F4: sorting the log must not invert a revision');
+SS = new Spreadsheet(); wipeProps();
+post('run3', 'R1', [{ name: 'r', run: 'RUN00', item: 'BIO-1', score: 'Y' }]);
+post('run3', 'R1', [{ name: 'r', run: 'RUN00', item: 'BIO-1', score: 'N' }]);
+check('before sort: newest N wins',
+  latest().data()[0][COLS.indexOf('score')], 'N');
+// A reviewer clicks the score column header. Log row order is now Y, N -> N, Y.
+const SC = LOG_COLS.indexOf('score');
+log()._rows = [log()._rows[0]].concat(
+  log().data().slice().sort((a, b) => String(a[SC]).localeCompare(String(b[SC]))));
+check('log really was reordered',
+  log().data().map(r => r[SC]), ['N', 'Y']);
+sandbox.rebuildLatestNow();
+check('after sort: newest N STILL wins (seq, not position)',
+  latest().data()[0][COLS.indexOf('score')], 'N');
+
+hr('T15. F5: a throw during the survivors write must not empty latest');
+SS = new Spreadsheet(); wipeProps();
+for (const s of ['R1', 'R2']) post('run3', s, marks(s));
+check('latest full before', latest().data().length, PER * 2);
+// Throw on the bulk write of survivors into `latest` (row 2, many rows).
+// Under write-then-trim nothing has been cleared yet, so the old rows survive.
+// Under the old clear-then-write order the body is already gone -> empty sheet.
+const realSet = Range.prototype.setValues;
+Range.prototype.setValues = function (v) {
+  if (this.sheet._name === 'latest' && this.row === 2 && v.length > 1) {
+    throw new Error('survivors write failed');
+  }
+  return realSet.call(this, v);
+};
+let threw = false;
+try { sandbox.rebuildLatestNow(); } catch (e) { threw = true; }
+Range.prototype.setValues = realSet;
+check('the write did throw', threw, true);
+check('latest is NOT empty', latest().data().length > 0, true);
+check('R1 rows still all present',
+  countIn(latest(), 'run3', 'R1', LOG_COLS), PER);
+check('R2 rows still all present',
+  countIn(latest(), 'run3', 'R2', LOG_COLS), PER);
+
+hr('T16. F6: seq must not restart after a script-properties reset');
+SS = new Spreadsheet(); wipeProps();
+const s1 = post('run3', 'R1', marks('R1')).seq;
+const s2 = post('run3', 'R2', marks('R2')).seq;
+wipeProps();                       // properties cleared; log intact
+const s3 = post('run3', 'R3', marks('R3')).seq;
+check('seq strictly increases across a reset', [s1, s2, s3], [1, 2, 3]);
+check('not the 1,2,1 pattern', s3 > s2, true);
+
+hr('T17. F6: latest carries submission_id and seq');
+SS = new Spreadsheet(); wipeProps();
+post('run3', 'R1', marks('R1'));
+check('latest header includes audit cols', latest()._rows[0], LOG_COLS);
+check('latest width', latest().getLastColumn(), LOG_COLS.length);
+const li = LOG_COLS.indexOf('submission_id'), ls = LOG_COLS.indexOf('seq');
+check('submission_id populated in latest',
+  latest().data()[0][li].length > 0, true);
+check('seq populated in latest', Number(latest().data()[0][ls]), 1);
+
+hr('T18. F7: doGet skips the census above budget');
+SS = new Spreadsheet(); wipeProps();
+post('run3', 'R1', marks('R1'));
+const gSmall = JSON.parse(sandbox.doGet().getContent());
+check('small log: census present', typeof gSmall.submissions_by_slot, 'object');
+check('small log: not skipped', gSmall.census_skipped, undefined);
+// Force the row count over budget without writing 20k rows.
+const realLastRow = Sheet.prototype.getLastRow;
+Sheet.prototype.getLastRow = function () {
+  return this._name === 'scores' ? 25001 : realLastRow.call(this);
+};
+const gBig = JSON.parse(sandbox.doGet().getContent());
+Sheet.prototype.getLastRow = realLastRow;
+check('big log: census skipped', gBig.submissions_by_slot, null);
+check('big log: reason given', typeof gBig.census_skipped, 'string');
+
+hr('T19. F8: a stale tab resending an old set must lose');
+SS = new Spreadsheet(); wipeProps();
+// Reviewer answers N in the live tab (saved later).
+sandbox.doPost({ postData: { contents: JSON.stringify({
+  build: 'run3', slot: 'R1', client_saved_at: '2026-08-26T12:00:00.000Z',
+  rows: [{ name: 'r', run: 'RUN00', item: 'BIO-1', score: 'N' }] }) } });
+// A stale tab, open since the morning, autosaves its OLD answer set afterwards.
+sandbox.doPost({ postData: { contents: JSON.stringify({
+  build: 'run3', slot: 'R1', client_saved_at: '2026-08-26T09:00:00.000Z',
+  rows: [{ name: 'r', run: 'RUN00', item: 'BIO-1', score: 'Y' }] }) } });
+check('log kept both', log().data().length, 2);
+check('stale resend does NOT win',
+  latest().data()[0][COLS.indexOf('score')], 'N');
+// Without client_saved_at the server cannot tell, and falls back to seq.
+SS = new Spreadsheet(); wipeProps();
+post('run3', 'R1', [{ name: 'r', run: 'RUN00', item: 'BIO-1', score: 'N' }]);
+post('run3', 'R1', [{ name: 'r', run: 'RUN00', item: 'BIO-1', score: 'Y' }]);
+check('no client_saved_at: later submission wins (documented fallback)',
+  latest().data()[0][COLS.indexOf('score')], 'Y');
+
+hr('T20. F3: the rebuild budget must clear one full study pass');
+// Client submits once per run and resends the whole set: 13 * sum(1..36) rows.
+const perReviewer = 13 * (36 * 37 / 2);
+const sevenReviewers = perReviewer * 7;
+console.log('  worst-case log rows for 7 reviewers: ' + sevenReviewers);
+console.log('  MAX_LOG_ROWS_FOR_AUTO_REBUILD       : ' +
+            sandbox.MAX_LOG_ROWS_FOR_AUTO_REBUILD);
+check('one full pass fits under the budget',
+  sandbox.MAX_LOG_ROWS_FOR_AUTO_REBUILD > sevenReviewers, true);
+check('budget derived from cells, not rounds',
+  sandbox.MAX_LOG_ROWS_FOR_AUTO_REBUILD,
+  Math.floor(sandbox.MAX_REBUILD_CELLS / sandbox.LOG_COLS.length));
+
+hr('T21. Staleness is durable and doGet reports it');
+SS = new Spreadsheet(); wipeProps();
+post('run3', 'R1', marks('R1'));
+check('not stale after a clean submit',
+  JSON.parse(sandbox.doGet().getContent()).latest_stale, null);
+const good = sandbox._rebuildLatest;
+sandbox._rebuildLatest = function () { throw new Error('boom'); };
+const w = post('run3', 'R2', marks('R2'));
+sandbox._rebuildLatest = good;
+check('submit still ok', w.ok, true);
+check('doGet now reports stale',
+  typeof JSON.parse(sandbox.doGet().getContent()).latest_stale, 'string');
+sandbox.rebuildLatestNow();
+check('rebuildLatestNow clears it',
+  JSON.parse(sandbox.doGet().getContent()).latest_stale, null);
 
 hr('RESULT');
 console.log(FAILS === 0 ? 'ALL CHECKS PASSED' : FAILS + ' CHECK(S) FAILED');

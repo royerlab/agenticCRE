@@ -161,13 +161,34 @@ The endpoint writes two tabs, and they answer different questions.
 submission. An edit to `scores` corrupts the audit trail and propagates into
 `latest`. To correct a mark, have the reviewer re-submit.
 
-`scores` carries two audit columns after the thirteen standard ones:
-`submission_id` and `seq`. `latest` carries the thirteen standard columns only:
+**Never sort either tab.** Clicking a column header to sort is not what most
+people would call editing, and it does not change a single cell, so it is worth
+naming separately. Sorting `scores` reorders the log. The de-dupe resolves which
+mark is current from the `seq` column rather than from row position, so a sort no
+longer changes the result, but two things still argue against it: it destroys the
+submission grouping that makes the log readable, and it removes the property that
+made the old positional rule debuggable. Read with a filter view instead, which
+leaves the underlying order alone.
+
+Both tabs carry the same sixteen columns: the thirteen standard ones, then three
+audit columns.
 
 ```
 received_at, build, slot, name, run, item, score, comment,
-flag_false_premise, quote, first_touch, last_touch, secs_on_item
+flag_false_premise, quote, first_touch, last_touch, secs_on_item,
+submission_id, seq, client_saved_at
 ```
+
+`latest` carries the audit columns too, so you can see from the analysis tab
+alone that a mark was revised and which submission it came from. Columns 1 to 13
+are unchanged and in the documented order, so anything reading those by name or
+position is unaffected.
+
+| Audit column | Meaning |
+|---|---|
+| `submission_id` | Identifies one submission. Every row from the same click shares it. |
+| `seq` | Server-side monotonic counter. Higher means later. Decides which mark is current. |
+| `client_saved_at` | When the reviewer's browser saved that answer set. Empty if the page does not send it. Takes precedence over `seq`, so a stale second tab resending an old set does not overwrite a newer answer. |
 
 `score` holds `Y`, `N`, `NA-item`, `NA-agent`, `ABSTAIN`, or empty. A row exists
 only for an item that was answered or commented, so **a missing row is an
@@ -183,13 +204,31 @@ that window leaves the reviewer with no rows at all, and the Sheet cannot recove
 what it deleted. Appending has no such window. The worst case is a duplicate row,
 which `latest` collapses and a human can see.
 
+### Before you analyse, check that `latest` is current
+
+Open the `/exec` URL and look at one field:
+
+```json
+"latest_stale": null
+```
+
+`null` means `latest` matches the log. A string means it does not, and the string
+says when and why. The marks are still safe in `scores`; only the derived view is
+behind.
+
+To fix it, open the Apps Script editor, choose `rebuildLatestNow` from the
+function dropdown, and run it. Then re-check `doGet`.
+
+This check exists because a submission that fails to rebuild `latest` still
+returns `ok: true` with a warning, and the person harmed by a stale view is the
+analyst, who never sees that response. So the staleness is recorded on the server
+and reported here, rather than only in one submission's reply.
+
 ### If a submission reports a warning
 
 A response can carry `warnings` and still say `ok: true`. That combination means
 the log write succeeded and the `latest` rebuild did not. The marks are safe.
-
-Open the Apps Script editor, select `rebuildLatestNow` from the function
-dropdown, and run it. That regenerates `latest` from the log.
+Run `rebuildLatestNow` as above.
 
 ---
 
@@ -245,7 +284,8 @@ lost, and the CSV columns match the Sheet.
 | `"error": "busy"` | Two reviewers submitted at the same moment. Nothing was written. | Retry. It is safe to retry, because the log appends. |
 | `"error": "header_mismatch"` | A `scores` tab from an older column layout | Rename that tab. The script recreates a correct one. |
 | `"error": "missing_build"` or `"missing_slot"` | The page posted without a reviewer slot | The reviewer opened the page without `?rv=` and did not pick a slot |
-| `latest` looks stale | A rebuild failed earlier | Run `rebuildLatestNow()` from the editor |
+| `latest` looks stale | A rebuild failed or was skipped | Check `latest_stale` in `doGet`, then run `rebuildLatestNow()` |
+| A reviewer's older answer overwrote a newer one | Two tabs open, and the page does not send `client_saved_at` | Check for two `submission_id`s close together in `scores`; the log holds both answers |
 | Accented characters render as `Ã¢â‚¬â€œ` | The page lost `<meta charset="utf-8">` | Restore the meta tag |
 
 To see what the server sees, open the Apps Script editor and run `selfTest()`.

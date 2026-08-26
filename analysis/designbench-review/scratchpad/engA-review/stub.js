@@ -55,7 +55,8 @@ function makeEnv(opts) {
     PropertiesService: { getScriptProperties: function () { return {
       getProperty: function (k) { return props[k] === undefined ? null : props[k]; },
       setProperty: function (k, v) { if (opts.propsReadonly) throw new Error('props locked');
-                                     props[k] = v; } }; } },
+                                     props[k] = v; },
+      deleteProperty: function (k) { delete props[k]; } }; } },
     Utilities: { getUuid: function () { return 'uuuuuuuu-1111-2222-3333-444444444444'; } },
     ContentService: { MimeType: { JSON: 'json' },
       createTextOutput: function (s) { return { _s: s, getContent: function(){return s;},
