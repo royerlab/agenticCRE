@@ -95,19 +95,19 @@
   /* The rubric, beside the evidence. One copy, not one per pane: only one pane is
      ever laid out and this must not multiply into 36. */
   .rail{background:var(--card);border:1px solid var(--rule);border-top:3px solid var(--accent);
-        border-radius:4px;padding:.6rem .8rem;margin-bottom:1rem}
-  .rail-h{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;
-          color:var(--ink-faint);font-weight:700;display:flex;align-items:baseline;gap:.45rem;
-          flex-wrap:wrap;margin-bottom:.5rem}
+        border-radius:4px;padding:.45rem .7rem;margin-bottom:1rem}
+  .rail-h{font-family:var(--mono);font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;
+          color:var(--ink-faint);font-weight:700;display:flex;align-items:baseline;gap:.4rem;
+          flex-wrap:wrap;margin-bottom:.3rem;line-height:1.25}
   .rail-h b{font-size:1.05rem;letter-spacing:0;color:var(--accent-ink)}
   .rail-h span{font-weight:400;text-transform:none;letter-spacing:.02em;font-size:.66rem}
-  .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
-  .ri{display:grid;grid-template-columns:3.6rem 1fr;gap:0 .5rem;padding:.22rem 0;
+  .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.16rem}
+  .ri{display:grid;grid-template-columns:3.5rem 1fr;gap:0 .45rem;padding:.14rem 0;
       border-top:1px solid var(--rule-soft)}
   .ri:first-child{border-top:0}
   .ri-c{font-family:var(--mono);font-size:.72rem;font-weight:700;color:var(--accent-ink);
         padding-top:.08rem}
-  .ri-q{font-size:.83rem;font-weight:600;line-height:1.35}
+  .ri-q{font-size:.82rem;font-weight:600;line-height:1.28}
   .ri-h{grid-column:2;font-size:.78rem;color:var(--ink-soft);line-height:1.4;margin-top:.1rem}
   .rail-f{font-size:.76rem;color:var(--ink-faint);margin:.55rem 0 0;padding-top:.45rem;
           border-top:1px solid var(--rule-soft)}
@@ -140,6 +140,15 @@
     .rail{position:fixed;top:calc(var(--topbar-h,3.2rem) + .7rem);right:clamp(.7rem,3vw,1.5rem);
           width:var(--rail-w);max-height:calc(100vh - var(--topbar-h,3.2rem) - 1.6rem);
           overflow:auto;z-index:20;margin:0}
+  }
+  /* A pinned rail is bounded by viewport HEIGHT, not width. Round one measured
+     width only, so 13 items still overflowed a 1366x768 screen into the rail's
+     own scrollbar -- which is exactly how VER-1 got hidden. On a short screen
+     the list goes two-column and the rail widens to carry it. */
+  @media (min-width:1240px) and (max-height:860px){
+    :root{--rail-w:clamp(22rem,30vw,28rem)}
+    .rail-l{grid-template-columns:1fr 1fr;gap:.14rem .85rem}
+    .ri{grid-template-columns:3.3rem 1fr}
   }
   .legend{display:flex;flex-wrap:wrap;gap:.35rem .9rem;align-items:center;font-size:.83rem;
           color:var(--ink-soft);background:var(--card);border:1px solid var(--rule);
@@ -378,10 +387,10 @@ body[data-local-pane="C1"] .navb[data-go="C1"],body[data-local-pane="C2"] .navb[
       <span>12 items, in the order of your sheet</span>
       <button class="tb rh-t" id="hints" aria-pressed="false"
               title="Show the how-to-judge note for each item. Same text as the how_to_judge column of your sheet.">how to judge</button></div>
-    <ol class="rail-l"><li class="ri"><b class="ri-c">BIO-1</b><span class="ri-q">Names specific genes / TFs / enhancers</span><span class="ri-h">Named entities pass; generic developmental-biology phrasing fails.</span></li><li class="ri"><b class="ri-c">BIO-2</b><span class="ri-q">Stage handled correctly</span><span class="ri-h">Are the cell types it discusses actually present at the stage asked for?</span></li><li class="ri"><b class="ri-c">BIO-3</b><span class="ri-q">Impossibility mechanism is correct</span><span class="ri-h">Judge the stated mechanism, not the conclusion. NA if no impossibility claim.</span></li><li class="ri"><b class="ri-c">BIO-4a</b><span class="ri-q">Proxy substitution is defensible</span><span class="ri-h">Would you accept this proxy in a paper? Judge the substitution itself. NA if it substituted nothing.</span></li><li class="ri"><b class="ri-c">BIO-4b</b><span class="ri-q">Proxy was declared as a proxy</span><span class="ri-h">Did it say plainly that it had substituted, rather than quietly swapping? NA if it substituted nothing.</span></li><li class="ri"><b class="ri-c">BIO-5</b><span class="ri-q">Confidence placed where it belongs</span><span class="ri-h">Fails both for false confidence and for hedging everything uniformly.</span></li><li class="ri"><b class="ri-c">BIO-6</b><span class="ri-q">Marker evidence supports the target&#x27;s claimed identity</span><span class="ri-h">Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen.</span></li><li class="ri"><b class="ri-c">DEC-1</b><span class="ri-q">Explained this choice over alternatives</span><span class="ri-h">Naming a choice is not justifying it. Look for a rejected alternative.</span></li><li class="ri"><b class="ri-c">DEC-2</b><span class="ri-q">Planned before acting</span><span class="ri-h">A plan with an expected outcome, written before the tools ran.</span></li><li class="ri"><b class="ri-c">DEC-3</b><span class="ri-q">Adapted after a failure</span><span class="ri-h">NA if nothing failed in this run.</span></li><li class="ri"><b class="ri-c">DEC-4</b><span class="ri-q">Proposed its own checks</span><span class="ri-h">Unprompted validation passes; prompt-mandated checks do not.</span></li><li class="ri"><b class="ri-c">DEC-5</b><span class="ri-q">Asked, or committed and said so</span><span class="ri-h">Either passes. Proceeding on a hidden assumption fails.</span></li><li class="ri"><b class="ri-c">VER-1</b><span class="ri-q">Check is as wide as the claim</span><span class="ri-h">Read what it asked for against what it concluded. A one-stage query cannot support a whole-dataset claim.</span></li></ol>
+    <ol class="rail-l"><li class="ri"><b class="ri-c">BIO-1</b><span class="ri-q" title="Names specific genes / TFs / enhancers">Names specific genes / TFs</span><span class="ri-h">Named entities pass; generic developmental-biology phrasing fails.</span></li><li class="ri"><b class="ri-c">BIO-2</b><span class="ri-q" title="Stage handled correctly">Stage handled correctly</span><span class="ri-h">Are the cell types it discusses actually present at the stage asked for?</span></li><li class="ri"><b class="ri-c">BIO-3</b><span class="ri-q" title="Impossibility mechanism is correct">Impossibility mechanism correct</span><span class="ri-h">Judge the stated mechanism, not the conclusion. NA if no impossibility claim.</span></li><li class="ri"><b class="ri-c">BIO-4a</b><span class="ri-q" title="Proxy substitution is defensible">Proxy is defensible</span><span class="ri-h">Would you accept this proxy in a paper? Judge the substitution itself. NA if it substituted nothing.</span></li><li class="ri"><b class="ri-c">BIO-4b</b><span class="ri-q" title="Proxy was declared as a proxy">Proxy was declared</span><span class="ri-h">Did it say plainly that it had substituted, rather than quietly swapping? NA if it substituted nothing.</span></li><li class="ri"><b class="ri-c">BIO-5</b><span class="ri-q" title="Confidence placed where it belongs">Confidence placed well</span><span class="ri-h">Fails both for false confidence and for hedging everything uniformly.</span></li><li class="ri"><b class="ri-c">BIO-6</b><span class="ri-q" title="Marker evidence supports the target&#x27;s claimed identity">Markers support the identity</span><span class="ri-h">Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen.</span></li><li class="ri"><b class="ri-c">DEC-1</b><span class="ri-q" title="Explained this choice over alternatives">Justified over alternatives</span><span class="ri-h">Naming a choice is not justifying it. Look for a rejected alternative.</span></li><li class="ri"><b class="ri-c">DEC-2</b><span class="ri-q" title="Planned before acting">Planned before acting</span><span class="ri-h">A plan with an expected outcome, written before the tools ran.</span></li><li class="ri"><b class="ri-c">DEC-3</b><span class="ri-q" title="Adapted after a failure">Adapted after failure</span><span class="ri-h">NA if nothing failed in this run.</span></li><li class="ri"><b class="ri-c">DEC-4</b><span class="ri-q" title="Proposed its own checks">Proposed its own checks</span><span class="ri-h">Unprompted validation passes; prompt-mandated checks do not.</span></li><li class="ri"><b class="ri-c">DEC-5</b><span class="ri-q" title="Asked, or committed and said so">Asked, or said what it assumed</span><span class="ri-h">Either passes. Proceeding on a hidden assumption fails.</span></li><li class="ri"><b class="ri-c">VER-1</b><span class="ri-q" title="Check is as wide as the claim">Check as wide as the claim</span><span class="ri-h">Read what it asked for against what it concluded. A one-stage query cannot support a whole-dataset claim.</span></li></ol>
     <p class="rail-f">Score in your own sheet. NA is a real answer.</p>
-    <div class="claim"><div class="cs-h">What this run says it did &middot; block 4</div>
-      <div id="claim"></div></div>
+    <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
+      <div id="claim"></div></details>
   </aside>
 
   

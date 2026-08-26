@@ -104,6 +104,26 @@ RUBRIC = [
      "cannot support a whole-dataset claim."),
 ]
 
+# Rail labels. One line each at 21rem, so all 13 items fit on a 1440x800 laptop --
+# measured: the full questions overflowed by 276 px there and hid VER-1 and BIO-6,
+# the two the instrument most depends on. The CSV and the Form keep the full
+# wording; the rail only has to say which item you are looking at.
+RAIL_SHORT = {
+    "BIO-1":  "Names specific genes / TFs",
+    "BIO-2":  "Stage handled correctly",
+    "BIO-3":  "Impossibility mechanism correct",
+    "BIO-4a": "Proxy is defensible",
+    "BIO-4b": "Proxy was declared",
+    "BIO-5":  "Confidence placed well",
+    "BIO-6":  "Markers support the identity",
+    "DEC-1":  "Justified over alternatives",
+    "DEC-2":  "Planned before acting",
+    "DEC-3":  "Adapted after failure",
+    "DEC-4":  "Proposed its own checks",
+    "DEC-5":  "Asked, or said what it assumed",
+    "VER-1":  "Check as wide as the claim",
+}
+
 # ---- highlight lexicons -----------------------------------------------------
 # The ten task heads of the Zebrahub Decima checkpoint, and nothing else. There is a second
 # zebrafish checkpoint (DanioCell) with a different stage vocabulary, so "not a stage this
@@ -795,8 +815,9 @@ def main():
     # The rubric, rendered once beside the evidence. RUBRIC is also the row order
     # of scores_template.csv, so the rail and the sheet read top-to-bottom together.
     rubric_html = "".join(
-        '<li class="ri"><b class="ri-c">%s</b><span class="ri-q">%s</span>'
-        '<span class="ri-h">%s</span></li>' % (esc(code), esc(label), esc(hint))
+        '<li class="ri"><b class="ri-c">%s</b><span class="ri-q" title="%s">%s</span>'
+        '<span class="ri-h">%s</span></li>'
+        % (esc(code), esc(label), esc(RAIL_SHORT.get(code, label)), esc(hint))
         for code, label, hint in RUBRIC)
 
     out = (TEMPLATE
@@ -947,19 +968,19 @@ TEMPLATE = r"""<!doctype html>
   /* The rubric, beside the evidence. One copy, not one per pane: only one pane is
      ever laid out and this must not multiply into 36. */
   .rail{background:var(--card);border:1px solid var(--rule);border-top:3px solid var(--accent);
-        border-radius:4px;padding:.6rem .8rem;margin-bottom:1rem}
-  .rail-h{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;
-          color:var(--ink-faint);font-weight:700;display:flex;align-items:baseline;gap:.45rem;
-          flex-wrap:wrap;margin-bottom:.5rem}
+        border-radius:4px;padding:.45rem .7rem;margin-bottom:1rem}
+  .rail-h{font-family:var(--mono);font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;
+          color:var(--ink-faint);font-weight:700;display:flex;align-items:baseline;gap:.4rem;
+          flex-wrap:wrap;margin-bottom:.3rem;line-height:1.25}
   .rail-h b{font-size:1.05rem;letter-spacing:0;color:var(--accent-ink)}
   .rail-h span{font-weight:400;text-transform:none;letter-spacing:.02em;font-size:.66rem}
-  .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
-  .ri{display:grid;grid-template-columns:3.6rem 1fr;gap:0 .5rem;padding:.22rem 0;
+  .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.16rem}
+  .ri{display:grid;grid-template-columns:3.5rem 1fr;gap:0 .45rem;padding:.14rem 0;
       border-top:1px solid var(--rule-soft)}
   .ri:first-child{border-top:0}
   .ri-c{font-family:var(--mono);font-size:.72rem;font-weight:700;color:var(--accent-ink);
         padding-top:.08rem}
-  .ri-q{font-size:.83rem;font-weight:600;line-height:1.35}
+  .ri-q{font-size:.82rem;font-weight:600;line-height:1.28}
   .ri-h{grid-column:2;font-size:.78rem;color:var(--ink-soft);line-height:1.4;margin-top:.1rem}
   .rail-f{font-size:.76rem;color:var(--ink-faint);margin:.55rem 0 0;padding-top:.45rem;
           border-top:1px solid var(--rule-soft)}
@@ -992,6 +1013,15 @@ TEMPLATE = r"""<!doctype html>
     .rail{position:fixed;top:calc(var(--topbar-h,3.2rem) + .7rem);right:clamp(.7rem,3vw,1.5rem);
           width:var(--rail-w);max-height:calc(100vh - var(--topbar-h,3.2rem) - 1.6rem);
           overflow:auto;z-index:20;margin:0}
+  }
+  /* A pinned rail is bounded by viewport HEIGHT, not width. Round one measured
+     width only, so 13 items still overflowed a 1366x768 screen into the rail's
+     own scrollbar -- which is exactly how VER-1 got hidden. On a short screen
+     the list goes two-column and the rail widens to carry it. */
+  @media (min-width:1240px) and (max-height:860px){
+    :root{--rail-w:clamp(22rem,30vw,28rem)}
+    .rail-l{grid-template-columns:1fr 1fr;gap:.14rem .85rem}
+    .ri{grid-template-columns:3.3rem 1fr}
   }
   .legend{display:flex;flex-wrap:wrap;gap:.35rem .9rem;align-items:center;font-size:.83rem;
           color:var(--ink-soft);background:var(--card);border:1px solid var(--rule);
@@ -1230,8 +1260,8 @@ TEMPLATE = r"""<!doctype html>
               title="Show the how-to-judge note for each item. Same text as the how_to_judge column of your sheet.">how to judge</button></div>
     <ol class="rail-l">{{RUBRIC}}</ol>
     <p class="rail-f">Score in your own sheet. NA is a real answer.</p>
-    <div class="claim"><div class="cs-h">What this run says it did &middot; block 4</div>
-      <div id="claim"></div></div>
+    <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
+      <div id="claim"></div></details>
   </aside>
 
   {{PANES}}
