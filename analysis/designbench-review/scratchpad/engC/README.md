@@ -18,7 +18,7 @@ Target under test: `../../designbench-prototype/apps-script-endpoint.gs`
 | `check_doc_sync.js` | Checks `HOSTING-SETUP.md` against the endpoint: score vocabulary, every error code, all 16 columns, row-count expectations. |
 | `mutate_docs.sh` | Mutations for the doc/code check. 6 mutations. |
 | `check_reviewer_claims.py` | Checks the reviewer-facing text: stage vocabulary, head/label totals, run set, rubric, legend, H7 derived counts. Also tracks 3 OPEN findings owned by other workstreams. |
-| `mutate_reviewer.sh` | Mutations for the above. 14 mutations, including the FIXED direction. |
+| `mutate_reviewer.sh` | Mutations for the above. 18 mutations, including footnote regression guards and a self-test that the STALE path names itself. |
 | `audit_run_headers.py` | Recomputes all 36 per-run header figures from raw artifacts, and reports which duration definition each printed wall matches. |
 | `audit_stage_vocab.py` | Verifies the stage vocabulary against the Zebrahub Decima checkpoint h5ad. NOT in `run_all.sh` (20 GB, needs the gReLu env). Source of the pinned constants. |
 | `patch_*.py` | The idempotent patches that produced the current endpoint and runbook. |
@@ -42,6 +42,24 @@ runbook deltas were wrong about what a signal MEANS, and no scan finds that.
 **Not verified at all** — no Apps Script ever ran. There is no network to Google
 from this host. Per-call latency, quota behaviour and the 6-minute execution
 limit are unmeasured; the cell-volume figures count cells, not seconds.
+
+## Stale mutations report as STALE, not as a traceback
+
+All three mutation harnesses use a `need(pattern)` helper instead of a bare
+`assert`. When a patch target has been edited away the harness prints
+
+    STALE <name>: the patch target no longer exists in the file
+    STALE_TARGET found 0 occurrence(s), expected 1, of: '...'
+    This mutation cannot be applied, so the guard it covers is UNTESTED.
+
+and fails the run, because an un-appliable mutation means an untested guard.
+`mutate_reviewer.sh` carries a self-test that PASSES only when that path exits 3,
+names the missing pattern, and throws no traceback.
+
+This exists because `footnote_fixed` went stale when eng-frontend corrected the
+reasoning_trace footnote: the harness was correctly red and the diagnosis was an
+AssertionError stack trace. Same shape as a KeyError standing in for a real
+failure — right answer, useless message.
 
 ## Reviewer-facing audit — what was pinned
 

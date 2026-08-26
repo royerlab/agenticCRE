@@ -6,7 +6,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 GS="$D/../../designbench-prototype/apps-script-endpoint.gs"
 MD="$D/../../designbench-prototype/HOSTING-SETUP.md"
 cd "$D" || exit 1
-PASS=0; MISS=0; INERT=0
+PASS=0; MISS=0; INERT=0; STALE=0
 
 # Baseline must be clean, or nothing below means anything.
 if ! node check_doc_sync.js "$GS" "$MD" >/dev/null 2>&1; then
@@ -24,12 +24,29 @@ run() {  # name, which-file(gs|md), expected-failing-substring, python on stdin
 import io, sys
 p = sys.argv[1]
 src = io.open(p, encoding='utf-8').read()
+
+def need(pat, n=1):
+    """Assert a patch target exists, and say so usefully when it does not."""
+    c = src.count(pat)
+    if c != n:
+        sys.stderr.write('STALE_TARGET found %d occurrence(s), expected %d, of: %r\n'
+                         % (c, n, pat[:110]))
+        sys.exit(3)
 $(cat)
 io.open(p, 'w', encoding='utf-8').write(src)
 PYEOF
-  if [ $? -ne 0 ]; then
-    echo "  ERR  $name: patch failed"; sed 's/^/       /' "$D/.d.log"
-    MISS=$((MISS+1)); rm -f "$mgs" "$mmd"; return
+  rc=$?
+  if [ $rc -eq 3 ]; then
+    echo "  STALE $name: the patch target no longer exists in the file"
+    grep -h "STALE_TARGET" "$D/.d.log" 2>/dev/null | sed 's/^/         /'
+    echo "         This mutation cannot be applied, so the guard it covers is UNTESTED."
+    echo "         Re-point it at the current text."
+    STALE=$((STALE+1)); rm -f "$mgs" "$mmd" 2>/dev/null || true; return
+  fi
+  if [ $rc -ne 0 ]; then
+    echo "  ERR  $name: patch failed"
+    sed 's/^/       /' "$D/.d.log"
+    MISS=$((MISS+1)); rm -f "$mgs" "$mmd" 2>/dev/null || true; return
   fi
   local out
   out=$(node check_doc_sync.js "$mgs" "$mmd" 2>&1)
@@ -55,7 +72,7 @@ MUT
 # The code gains a score value nobody documented.
 run undocumented_score gs 'score value MAYBE' <<'MUT'
 old = "var SCORE_VOCAB = ['', 'Y', 'N', 'NA', 'NA-item', 'NA-agent', 'ABSTAIN'];"
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, "var SCORE_VOCAB = ['', 'Y', 'N', 'NA', 'NA-item', 'NA-agent', 'ABSTAIN', 'MAYBE'];")
 MUT
 
@@ -72,7 +89,7 @@ MUT
 # The rebuild ceiling is shrunk below the study's floor case (the original F3).
 run shrunk_ceiling gs 'clears the 60,606 floor case' <<'MUT'
 old = "var MAX_REBUILD_CELLS = 1500000;"
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, "var MAX_REBUILD_CELLS = 500000;")
 MUT
 
@@ -83,5 +100,5 @@ MUT
 
 rm -f "$D/.d.log"
 echo
-echo "caught $PASS · missed $MISS · inert $INERT"
-[ $MISS -eq 0 ] && [ $INERT -eq 0 ]
+echo "caught $PASS · missed $MISS · inert $INERT · stale $STALE"
+[ $MISS -eq 0 ] && [ $INERT -eq 0 ] && [ $STALE -eq 0 ]

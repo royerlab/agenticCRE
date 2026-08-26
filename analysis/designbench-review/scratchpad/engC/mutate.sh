@@ -10,7 +10,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 SRC="$D/../../designbench-prototype/apps-script-endpoint.gs"
 cd "$D" || exit 1
 ONLY="${1:-}"
-PASS=0; MISS=0; INERT=0
+PASS=0; MISS=0; INERT=0; STALE=0
 
 mutate() {  # name, expected-failing-check-substring, python-patch-on-stdin
   local name="$1" want="$2" f="$D/mut_$1.js"
@@ -18,14 +18,29 @@ mutate() {  # name, expected-failing-check-substring, python-patch-on-stdin
   python3 - "$SRC" "$f" > "$D/.mut.log" 2>&1 <<PYEOF
 import io, sys
 src = io.open(sys.argv[1], encoding='utf-8').read()
+
+def need(pat, n=1):
+    """Assert a patch target exists, and say so usefully when it does not."""
+    c = src.count(pat)
+    if c != n:
+        sys.stderr.write('STALE_TARGET found %d occurrence(s), expected %d, of: %r\n'
+                         % (c, n, pat[:110]))
+        sys.exit(3)
 $(cat)
 io.open(sys.argv[2], 'w', encoding='utf-8').write(src)
 PYEOF
-  if [ $? -ne 0 ]; then
-    echo "  ERR  $name: patch failed"; sed 's/^/       /' "$D/.mut.log"; MISS=$((MISS+1)); return
+  rc=$?
+  if [ $rc -eq 3 ]; then
+    echo "  STALE $name: the patch target no longer exists in the file"
+    grep -h "STALE_TARGET" "$D/.mut.log" 2>/dev/null | sed 's/^/         /'
+    echo "         This mutation cannot be applied, so the guard it covers is UNTESTED."
+    echo "         Re-point it at the current text."
+    STALE=$((STALE+1)); rm -f "$f" 2>/dev/null || true; return
   fi
-  if ! node --check "$f" 2>/dev/null; then
-    echo "  ERR  $name: mutant is not valid JS"; MISS=$((MISS+1)); rm -f "$f"; return
+  if [ $rc -ne 0 ]; then
+    echo "  ERR  $name: patch failed"
+    sed 's/^/       /' "$D/.mut.log"
+    MISS=$((MISS+1)); rm -f "$f" 2>/dev/null || true; return
   fi
   # A mutant may be caught by the static scan rather than the behaviour suite.
   if ! node check_globals.js "$f" >/dev/null 2>&1; then
@@ -106,7 +121,7 @@ new = """  if (oldLast > 1) {
        .clearContents();
   }
   lat.getRange(1, 1, 1, nCols).setValues([LOG_COLS]);"""
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, new)
 PY
 
@@ -115,7 +130,7 @@ mutate f6_seqreset 'seq strictly increases' <<'PY'
 old = """  if (raw === null || raw === '' || isNaN(n)) {
     n = _maxSeqInLog(log);
   }"""
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, """  if (raw === null || raw === '' || isNaN(n)) {
     n = 0;
   }""")
@@ -130,7 +145,7 @@ old = """      if (info.log_rows > MAX_LOG_ROWS_FOR_CENSUS) {
       } else {
         info.submissions_by_slot = _submissionCensus(log);
       }"""
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, """      info.submissions_by_slot = _submissionCensus(log);""")
 PY
 
@@ -138,14 +153,14 @@ PY
 mutate f8_staletab 'stale resend does NOT win' <<'PY'
 old = """  if (a.csa && b.csa && a.csa !== b.csa) return a.csa > b.csa;
 """
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, "")
 PY
 
 # F3: size the rebuild budget so one full study pass does not fit.
 mutate f3_budget 'one full pass fits' <<'PY'
 old = "var MAX_REBUILD_CELLS = 1500000;"
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, "var MAX_REBUILD_CELLS = 960000;")
 PY
 
@@ -161,7 +176,7 @@ echo "=== review round 2 (D4) + gate regressions ==="
 mutate d4_novalidate 'bad_score' <<'MUT'
 old = """    var bad = _badScores(rows);
     if (bad.length) {"""
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, """    var bad = [];
     if (false) {""")
 MUT
@@ -169,7 +184,7 @@ MUT
 # D4: store the score untrimmed, so an analyst filter silently misses it.
 mutate d4_notrim 'stored trimmed' <<'MUT'
 old = "        if (c === 'score')            return _normScore(r[c]);\n"
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, "")
 MUT
 
@@ -177,11 +192,11 @@ MUT
 # on this, so the warnings backstop and check_globals.js have to be what catch it.
 mutate undeclared_ident 'happy path emits NO warnings' <<'MUT'
 old = "var KEY_SEP = String.fromCharCode(0);"
-assert src.count(old) == 1
+need(old)
 src = src.replace(old, "// declaration removed, reproducing commit 463b9dc")
 MUT
 
 rm -f "$D/.mut.log"
 echo
-echo "caught $PASS · missed $MISS · inert $INERT"
-[ $MISS -eq 0 ] && [ $INERT -eq 0 ]
+echo "caught $PASS · missed $MISS · inert $INERT · stale $STALE"
+[ $MISS -eq 0 ] && [ $INERT -eq 0 ] && [ $STALE -eq 0 ]

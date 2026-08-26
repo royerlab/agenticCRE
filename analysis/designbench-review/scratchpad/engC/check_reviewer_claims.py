@@ -207,30 +207,50 @@ ok("setText('nitems', String(RUBRIC.length))" in gen,
    'the item count is derived from the rubric array')
 
 # ------------------------------------------------------- open findings ------
-section('OPEN findings (owned by eng-data / eng-frontend)')
+section('reasoning_trace footnote (was 3 open findings; fixed 2026-08-26)')
 
-# The footnote's denominator is len(ITEMS) + 1, which adds Z5 back into a
-# reviewer-facing count while the numerator excludes it.
-finding('len(ITEMS) + 1' in gen,
-        'reasoning_trace footnote counts 37 traces but measures 36',
-        'make_review_v2.py builds the denominator as `len(ITEMS) + 1`. The '
-        'numerator (338) is summed over the 36 scoreable traces; the printed '
-        'denominator (37) counts the trace files including Z5, which no '
-        'reviewer sees. Over 36 traces it is 338/338; over all 37 files it is '
-        '339/339. Both numbers are right for their own denominator and the '
-        'sentence mixes them.')
+# Recompute the footnote's own numbers from the traces, then read the three
+# integers back out of the rendered sentence and compare. This is measured, not
+# a match on the wording: the phrasing can change, the arithmetic cannot.
+import json as _json
+import os as _os
+
+_rt_total = _rt_empty = 0
+for _item in G.ITEMS:
+    _p = _os.path.join(str(G.RUN3), 'traces', 'armA_%s_rep00.json' % _item)
+    _tr = _json.loads(io.open(_p, encoding='utf-8').read())
+    _rt = _tr.get('reasoning_trace')
+    _rt = _rt if isinstance(_rt, list) else ([] if _rt in (None, '') else [_rt])
+    _rt_total += len(_rt)
+    _rt_empty += sum(1 for _x in _rt if not str(_x or '').strip())
+_n_traces = len(G.ITEMS)
 
 note = runs[0].get('not_shown', '') if runs else ''
-finding('the 37 traces' in note,
-        'the built page still carries the mixed footnote',
-        'Rendered text: "reasoning_trace holds 338 entries across the 37 '
-        'traces and 338 of them are empty."')
+_nums = [int(x) for x in re.findall(r'\b(\d+)\b', note)]
+ok(len(_nums) >= 3, 'the rendered footnote carries three numbers', _nums)
+if len(_nums) >= 3:
+    _tot, _den, _emp = _nums[0], _nums[1], _nums[2]
+    ok(_tot == _rt_total,
+       'footnote numerator matches the traces it is measured over (%d)' % _rt_total,
+       _tot)
+    ok(_den == _n_traces,
+       'footnote denominator is the scoreable trace count (%d), not the file '
+       'count' % _n_traces, _den)
+    ok(_emp == _rt_empty,
+       'footnote empty count matches (%d)' % _rt_empty, _emp)
 
-finding(bool(re.search(r'339 empty strings', gen)),
-        'generator comments say 339/37 while the emitted string says 338/37',
-        'make_review_v2.py lines 15 and 729 describe 339 empty strings across '
-        '37 traces. That is self-consistent for the all-files denominator but '
-        'disagrees with what the code measures (338 over 36).')
+# The `+ 1` was the defect: it reintroduced Z5 into a reviewer-facing count while
+# the numerator excluded it. Guard the mechanism, not only the output.
+ok('len(ITEMS) + 1' not in gen,
+   'the generator does not pad the footnote denominator with `+ 1`')
+
+# 339 and 37 are the correct pair for the all-files denominator, so the comments
+# may use them. What must never happen is 339 stated without its 37.
+for _m in re.finditer(r'[^\n]*\b339\b[^\n]*', gen):
+    _line = _m.group(0)
+    ok('37' in _line or '37' in gen[max(0, _m.start() - 200):_m.end() + 200],
+       'every mention of 339 names its 37-file denominator nearby',
+       _line.strip()[:90])
 
 # ------------------------------------------------------- DanioCell claim ----
 section('DanioCell comparison claim (added to the guide 2026-08-26 13:18)')
