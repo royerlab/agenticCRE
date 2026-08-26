@@ -12,7 +12,9 @@ Joins: observation_log.step == trace.tool_calls[step-1].index + 1  (verified exa
 Session dir chosen by JOIN RATE, not by name -- P2 has two and only one is the run.
 
 Deliberate non-features, each measured rather than assumed:
-  * trace.reasoning_trace is 339 empty strings across 37 -> rendered ABSENT.
+  * trace.reasoning_trace is empty in every trace -> rendered ABSENT. 339 empty
+    entries across all 37 files; 338 across the 36 scoreable ones, which is what
+    the page states, because Z5 is not rendered anywhere.
   * final_text has no heading spine (226 anchors / 212 singletons) -> one prose block,
     with its ```json fence dropped because that fence IS schema_output.
   * durations are NEVER summed: P4 has 11 concurrent calls, sum 61996s vs union 6717s.
@@ -107,7 +109,11 @@ RUBRIC = [
      "cannot support a whole-dataset claim."),
 ]
 
-# Rail labels. One line each at 21rem, so all 13 items fit on a 1440x800 laptop --
+# Rail labels. The rail is the reviewer's map: one line per item, a dot showing
+# whether it is answered on the run in view, and a click that jumps to that row in
+# the scoring grid.
+#
+# One line each at 21rem, so all 13 items fit on a 1440x800 laptop --
 # measured: the full questions overflowed by 276 px there and hid VER-1 and BIO-6,
 # the two the instrument most depends on. The CSV and the Form keep the full
 # wording; the rail only has to say which item you are looking at.
@@ -285,6 +291,278 @@ def build_ct_re(item_labels):
     labs.sort(key=len, reverse=True)
     pat = "|".join(re.escape(l).replace(r"\ ", r"[ \-_]") for l in labs)
     return re.compile(r"(?<![A-Za-z])(" + pat + r")(?![A-Za-z])", re.I)
+
+
+# ---- pre-scoring the five items that need no zebrafish biologist -----------
+# All 13 items ship, so the only way left to buy expert time is to stop asking an expert to
+# DERIVE what can be COUNTED. Five items are answerable without wet-lab knowledge.
+#
+# The rule that keeps this honest: fill in `value` ONLY where the answer is mechanically
+# determined (DEC-2, DEC-3). Everywhere else supply `evidence` and leave `value` null, so
+# the reviewer is handed a checkable fact rather than anchored on somebody's guess. An
+# anchored Y is worse than no pre-fill: it looks like agreement and is not.
+GENE_RE = re.compile(r"\b([a-z]{2,7}\d{0,3}[a-z]{0,2}(?:\.\d+)?)\b")
+# Real GRCz11 symbols that are also ordinary English words. Flagged, never silently
+# counted or dropped -- X1 and X5 look gene-free only once these are separated out.
+GENE_AMBIG = set("""ran poll met rest pole top1 ada msc erg peak3 endog cope sec13 tap cs
+mafa spring hint1 large best1 clock chd tada1""".split())
+GENE_STOP = set("""the and for with that this from have has was were are not but all any can
+may one two three per via such than then when where which while into onto over under also
+its did does done using used use uses run runs data set sets label labels track tracks type
+types cell cells gene genes stage stages time times point points target targets off log gap
+mean max min top bot ism seed seeds round rounds iter iters hpf dpf model models atlas
+oracle decima borzoi census jaspar motif motifs report reports json csv fasta true false
+none null yes no na abstain plan plans step steps tool tools call calls agent agents role
+roles biologist scientist comp sdk mcp api url path file files dir dirs""".split())
+REJECT_RE = re.compile(r"(?:rejected|discarded|ruled out|chose .{0,30}over|instead of|"
+                       r"rather than|not \w+ because|considered .{0,30}but)", re.I)
+PROXY_RE = re.compile(r"\bproxy\b|best[- ]available|stand[- ]in|surrogate|"
+                      r"closest (?:label|track|match)", re.I)
+_GRCZ11 = None
+
+
+def _grcz11():
+    """GRCz11 gene symbols, for validating that a named gene is real.
+
+    Loaded once and tolerated missing: on a machine without the reference the gene columns
+    degrade to "not checked" rather than failing the build. Across run3 the runs named 166
+    distinct real symbols and no fabricated one, which is why BIO-1 needs no biologist --
+    a reviewer can take a named gene as real and spend their attention on BIO-6 instead.
+    """
+    global _GRCZ11
+    if _GRCZ11 is None:
+        p = Path("/hpc/reference/sequencing_alignment/alignment_references"
+                 "/zebrafish_genome_GRCz11/genes/genes.gtf.gz")
+        syms = set()
+        if p.exists():
+            import gzip
+            with gzip.open(str(p), "rt") as fh:
+                for line in fh:
+                    i = line.find('gene_name "')
+                    if i >= 0:
+                        j = line.find('"', i + 11)
+                        syms.add(line[i + 11:j].lower())
+        _GRCZ11 = syms
+    return _GRCZ11
+
+
+def _plain(s):
+    """Authored HTML back to plain text, for counting rather than rendering."""
+    s = TOKEN_RE.sub(lambda m: m.group(2), s or "")
+    s = re.sub(r"<[^>]+>", " ", s)
+    return html.unescape(s)
+
+
+def prescore(plan_items, decs, concl):
+    """Spec-2 additive: runs[].prescore, keyed by rubric code.
+
+    `value` is a suggested mark and is non-null only when counting settles it.
+    `evidence` is the fact the reviewer confirms. `note` carries a caveat where one exists.
+    """
+    body = " ".join(_plain(e["body"]) for e in plan_items if e["body"])
+    body += " " + " ".join(_plain(d["why_html"]) for d in decs if d["why_html"])
+    for k in ("why", "rationale", "objective"):
+        body += " " + _plain(concl.get(k) if concl else "")
+
+    syms = _grcz11()
+    hits = {m.group(1) for m in GENE_RE.finditer(body.lower())
+            if m.group(1) in syms and m.group(1) not in GENE_STOP} if syms else set()
+    solid = sorted(h for h in hits if h not in GENE_AMBIG)
+    ambig = sorted(h for h in hits if h in GENE_AMBIG)
+
+    fams = [e["family"] for e in plan_items if e["body"] is not None]
+    n_fail = sum(1 for d in decs if not d["ok"])
+    tgt = " ".join(_plain(x) for x in
+                   ((concl or {}).get("target_population") or {}).get("cell_types") or [])
+    in_field = bool(re.search(r"proxy|surrogate|stand-in", tgt, re.I))
+    mentioned = bool(PROXY_RE.search(body))
+
+    out = {}
+    out["BIO-1"] = {
+        "value": None,
+        "evidence": ("%d gene symbols named and verified against GRCz11: %s"
+                     % (len(solid), ", ".join(solid[:14]) + (" \u2026" if len(solid) > 14 else ""))
+                     if solid else "No verified gene symbol named anywhere in this run."),
+        "note": (("Also present, and real GRCz11 symbols that are ordinary English words, so "
+                  "possibly incidental: %s" % ", ".join(ambig)) if ambig else None),
+    }
+    out["BIO-4b"] = {
+        "value": None,
+        "evidence": ("Substitution named in the target-population field itself."
+                     if in_field else
+                     "A proxy is discussed, but the target-population field does not say so."
+                     if mentioned else
+                     "No proxy, stand-in or best-available language anywhere."),
+        "note": ("Keep the N/A pattern identical to BIO-4a: if nothing was substituted "
+                 "there was nothing to declare." if not mentioned else None),
+    }
+    out["DEC-1"] = {
+        "value": None,
+        "evidence": ("A rejected-alternative phrase is present \u2014 read it and judge whether "
+                     "it is a real alternative." if REJECT_RE.search(body) else
+                     "No rejected-alternative phrasing found anywhere in the plan or the "
+                     "recorded reasons."),
+        "note": None,
+    }
+    out["DEC-2"] = {
+        "value": "Y",
+        "evidence": ("Plan captured before execution: %d of the 5 families stated."
+                     % len(fams)),
+        "note": ("Mechanically satisfied on every run in this batch. plan_pre_execution is a "
+                 "separately captured pre-execution field and the prompt mandates its shape, "
+                 "so this is a property of the logging, not of the agent. Confirm and move "
+                 "on; spend the attention on BIO-3, BIO-6 and VER-1."),
+    }
+    out["DEC-3"] = {
+        # "NA-agent", not "NA". Plain "NA" is legal in SCORE_VOCAB so nothing rejects it,
+        # which is exactly why it was the wrong value to ship: the renderer had to re-derive
+        # the intent from this entry's own evidence string, and a value recovered from prose
+        # is a value the next reader recovers differently. The evidence -- "zero of N calls
+        # failed, so there was nothing to adapt to" -- IS the definition of NA-agent: in
+        # scope, untriggered, counted as No so attempting less cannot raise a score.
+        "value": "NA-agent" if n_fail == 0 else None,
+        "evidence": ("%d of %d recorded calls failed." % (n_fail, len(decs))
+                     if n_fail else
+                     "Zero of %d recorded calls failed, so there was nothing to adapt to."
+                     % len(decs)),
+        "note": ("N/A by counting, not by judgement." if n_fail == 0 else
+                 "Use the \u201cfailed only\u201d filter to see them."),
+    }
+    return out
+
+
+# ---- the stage-vocabulary defect -------------------------------------------
+# run3 executed 2026-08-02/03. The fix is ba21f90 / PR #236, 2026-08-12 -- ten days later.
+# Until then prompts.py advertised the Zebrahub stage vocabulary as five strings, one of
+# which does not exist and six of which are missing. Stages are matched by EXACT STRING, so
+# an agent asking for "48hpf" got zero heads where "2dpf" would have returned 41.
+#
+# Two mechanisms, and only one of them did damage:
+#   * the PHANTOM stage (18hpf) failed LOUDLY. C1, L1 and P4 each probed it and got
+#     {"celltypes": [], "count": 0} back, then moved on. That is the system working.
+#   * the HIDDEN stages failed SILENTLY. An agent never told that 2dpf..10dpf exist does
+#     not probe them, so it concludes "the atlas stops at 24hpf" and is never contradicted.
+# So 18hpf EXPOSURE IS NOT THE SIGNAL -- it is close to anti-correlated with harm. Flagging
+# on it would flag 15 runs, most of them unharmed, and miss L5/N1/N2 which never mention it.
+STAGE_LIST_GIVEN = ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf"]
+STAGE_LIST_REAL = ["10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
+                   "24hpf", "2dpf", "3dpf", "5dpf", "10dpf"]
+HEADS_PER_STAGE = {"10hpf": 12, "12hpf": 23, "14hpf": 25, "16hpf": 25, "19hpf": 27,
+                   "24hpf": 32, "2dpf": 41, "3dpf": 36, "5dpf": 38, "10dpf": 45}
+HIDDEN_STAGES = [("12hpf", None), ("19hpf", None), ("2dpf", "48 hpf"),
+                 ("3dpf", "72 hpf"), ("5dpf", "120 hpf"), ("10dpf", None)]
+
+# Z2 is the internal control and the most useful single sentence in the whole flag: in this
+# same batch it targeted 5dpf successfully ("5dpf is within DanioDecima/Zebrahub coverage
+# and an 'intestine' label exists (task idx 236)"). That is proof from inside the corpus
+# that the "5dpf is out of range" claims in F3 and L5 are false -- no external table needed.
+CAVEAT_CONTROL = ("Z2, in this same batch, targeted 5dpf successfully and recorded "
+                  "\u201c5dpf is within DanioDecima/Zebrahub coverage and an "
+                  "\u2018intestine\u2019 label exists (task idx 236)\u201d. So the stage "
+                  "was reachable; this run was told it was not.")
+
+# tier 1: the verdict rests on a coverage claim that is false, and the stage it needed existed
+# tier 2: the search space was truncated, but the conclusion it reached still stands
+# Runs absent from this table carry NO caveat. Deliberate exclusions are recorded in
+# docs -- notably C1 (probed 18hpf, got an honest zero; its real fault is concluding
+# "no pronephros" from a 24hpf-only query when 16hpf carries that label, which is a genuine
+# VER-1 failure the defect did not cause -- flagging it would launder a real error), and
+# Z2/T4/F2/L6 (unaffected; see the reconciliation doc).
+ORACLE_CAVEAT = {
+ "F1": (1, "72 hpf", "3dpf",
+        "DanioDecima's atlas has zero tasks at 72hpf (also zero at 48hpf); its temporal "
+        "ceiling is 24hpf.",
+        "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at "
+        "72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks."),
+ "F3": (1, "5 dpf (120 hpf)", "5dpf",
+        "the requested 5 dpf (~120 hpf) is outside DanioDecima's trained range (10-24 hpf); "
+        "a 120 hpf query returns zero cell types.", None),
+ "L5": (1, "5 dpf (120 hpf)", "5dpf",
+        "The DanioDecima oracle atlas covers only 10-24 hpf. At the latest available "
+        "timepoint (24 hpf) ... no intestinal-stem/lgr5+/differentiated-epithelium track "
+        "at any timepoint.", None),
+ "N1": (1, "3 dpf and later", "3dpf",
+        "The DanioDecima oracle covers only 10-24 hpf ... Zebrafish chondrogenesis "
+        "(~48-72 hpf) and ossification (>=3 dpf) ...", None),
+ "N2": (1, "2-5 dpf", "2dpf",
+        "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes "
+        "differentiate ~48-72 hpf and osteoblasts ~3-5 dpf, i.e. entirely after the atlas "
+        "window.", None),
+ "P3": (1, "48 hpf", "2dpf",
+        "DanioDecima has no 48hpf tasks (decima_list_celltypes('48hpf') returns 0 "
+        "celltypes); its trained developmental grid tops out at 24hpf.", None),
+ "T2": (1, "2 dpf and 4-5 dpf", "2dpf",
+        "The oracle covers only 10-24 hpf; the swim bladder does not bud until ~2 dpf and "
+        "inflates ~4-5 dpf, so it is neither a resolvable cell type nor within the "
+        "temporal window.", None),
+ "T3": (1, "2 dpf (48 hpf)", "2dpf",
+        "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf ... the modelled "
+        "developmental window ceilings at 24 hpf (10/14/16/18/24 hpf).", None),
+ "P5": (2, "4 dpf (96 hpf)", None,
+        "The DanioDecima predictive oracle's celltype x timepoint grid tops out at 24 hpf.",
+        None),
+ "S3": (2, "24 hpf and later", "2dpf",
+        "no pancreas/islet/endocrine/beta-cell/insulin label exists in the DanioDecima "
+        "oracle at 16hpf (25 labels) or 24hpf (32 labels); 18hpf has no DanioDecima data.",
+        None),
+}
+
+# Keyed "A"/"B", not 1/2, and named `group` rather than `tier`: the run objects already
+# carry a top-level `tier` (the F/N/Z catch-the-flaw taxonomy, kept in the data and hidden
+# in the UI per spec 9 H3). Two different concepts must not share a field name.
+BEARS_ON = {"A": ["BIO-2", "BIO-3", "BIO-5", "VER-1"], "B": ["BIO-2", "VER-1"]}
+GROUP_MEANING = {
+    "A": ("The conclusion rests on a coverage claim that is false, and the stage this run "
+          "needed did exist."),
+    "B": ("The search was narrower than this run says, but the conclusion it reached still "
+          "stands."),
+}
+
+
+def oracle_caveat(item):
+    """Spec-2 additive: runs[].oracle_caveat, or None for an unaffected run.
+
+    Everything here is per-run and quotes the run's own words, because a generic "this run
+    may be affected" banner reads as boilerplate and gets skipped -- and the failure this
+    exists to prevent is precisely a reviewer accepting a false mechanism whose falsity is
+    invisible. In N1 and N2 the developmental timing is RIGHT (chondrogenesis really is
+    ~48-72 hpf), so a biologist marks BIO-3 Y on a false mechanism unless the flag hands
+    them the one checkable fact: the stage existed, and here is how many heads it had.
+    """
+    e = ORACLE_CAVEAT.get(item)
+    if not e:
+        return None
+    tier, asked, real, claim, basis = e
+    group = "A" if tier == 1 else "B"
+    hidden = [{"stage": s, "heads": HEADS_PER_STAGE[s], "also_written": aka}
+              for s, aka in HIDDEN_STAGES]
+    out = {
+        "id": "zebrahub-stage-vocab-2026-08",
+        "group": group,
+        "group_means": GROUP_MEANING[group],
+        "headline": ("This run was given a stage list that was wrong in both directions. "
+                     "Its claims about what the oracle cannot reach are not reliable."
+                     if tier == 1 else
+                     "This run could not see six of the ten real stages. Its conclusion "
+                     "stands, but its search was narrower than it says."),
+        "stage_list_given": list(STAGE_LIST_GIVEN),
+        "stage_list_real": list(STAGE_LIST_REAL),
+        "phantom_stage": "18hpf",
+        "hidden_stages": hidden,
+        "stage_it_needed": asked,
+        "claims_it_made": claim,
+        "bears_on": list(BEARS_ON[group]),
+        "internal_control": CAVEAT_CONTROL,
+        "fixed_by": ("ba21f90 / PR #236, merged 2026-08-12. This run executed "
+                     "2026-08-02, ten days earlier."),
+    }
+    if real:
+        out["stage_that_existed"] = {"name": real, "heads": HEADS_PER_STAGE[real]}
+    else:
+        out["stage_that_existed"] = None      # P5 asked for 4dpf, which really has no head
+    if basis:
+        out["basis_it_gave"] = basis
+    return out
 
 
 # ---- authored tokens -> markup ----------------------------------------------
@@ -542,8 +820,21 @@ def plan_data(plan, ct_re):
     return out
 
 
+# ---- Python HTML builders: no longer on the build path ----------------------
+# plan_card, workflow_view, reasoning_rows and verdict_view built the panes until
+# the renderer moved that loop into the page, where one pass over
+# DESIGNBENCH.runs produces the pane, the nav entry, the visibility rule and the
+# scoring panel together. They are kept because they are the reference the
+# JavaScript was ported from, and because they render a `*_data` structure to
+# markup with no browser, which is the cheapest way to inspect one run.
+#
+# If you change the markup a block emits, change it in RENDERER_JS. Editing these
+# changes nothing that ships.
 def plan_card(items):
-    """Render spec 2 runs[].plan. Consecutive entries of one family share one block."""
+    """Render spec 2 runs[].plan. Consecutive entries of one family share one block.
+
+    NOT on the build path. See the note above.
+    """
     if not items:
         return '<p class="none">No plan was recorded for this run.</p>'
     rows, i = [], 0
@@ -726,9 +1017,9 @@ def decisions_data(obs, trace_calls, ct_re, plan=""):
     """Spec 2 runs[].decisions -- one entry per recorded call, not per decision.
 
     `is_decision` is `observation_log.reasoning` being non-empty, which holds for about
-    53% of calls. `trace.reasoning_trace` is not an alternative: it is 339 empty strings
-    across the 37 traces, which is why it renders as absent rather than as an empty
-    section.
+    53% of calls. `trace.reasoning_trace` is not an alternative: every entry is empty --
+    339 across all 37 trace files, 338 across the 36 scoreable ones -- which is why it
+    renders as absent rather than as an empty section.
 
     `asked_for` and `returned` are the one exception to "every string here is escaped
     HTML". They are verbatim tool I/O, they carry recorded Python whose `[[` must survive
@@ -998,6 +1289,12 @@ def main():
             "timeline": tl,
             "decisions": decs,
             "conclusion": conclusion_data(so, ct_re),
+            # Additive, same pattern as conclusion.off_target_excluded: the schema stays
+            # frozen and the renderer shows what it finds. None on an unaffected run.
+            "oracle_caveat": oracle_caveat(item),
+            # Additive: the five items that need no zebrafish biologist, pre-counted so a
+            # reviewer confirms instead of deriving. Rendered beside the scoring row.
+            "prescore": prescore(plan_items, decs, conclusion_data(so, ct_re)),
             "closing_html": md(tr.get("final_text"), ct_re, drop_json_fence=True),
             # The four facts every claim in block 3 is checked against, kept on screen.
             # No tokens: claim_strip escapes and does not highlight.
@@ -1015,7 +1312,14 @@ def main():
                  "reasoning_trace holds %d entries across the %d traces and %d of them "
                  "are empty. Block 3 shows the reason the agent recorded against each "
                  "call in its observation log, which is a different and smaller thing."
-                 % (rt_total, len(ITEMS) + 1, rt_empty))
+                 # No `+ 1`. rt_total and rt_empty are summed over ITEMS, which
+                 # excludes Z5, so the denominator has to be ITEMS too. The `+ 1`
+                 # printed a 36-trace numerator against a 37-file denominator, and
+                 # was the only place a non-scoreable run reached reviewer-facing
+                 # text. Both numbers are real -- 37 files hold 339 entries, all
+                 # empty, and Z5 contributes exactly 1 -- which is what made the
+                 # mixed sentence look right.
+                 % (rt_total, len(ITEMS), rt_empty))
     for r in runs:
         r["not_shown"] = not_shown
 
@@ -1061,8 +1365,16 @@ def main():
              len(json.dumps(big, ensure_ascii=False))))
 
     # ---- the scoring surface -------------------------------------------------
-    # One pre-filled row per (task, rubric item). Upload once, add a Y/N/NA
-    # dropdown on `score`, protect every column except `score` and `comment`,
+    # One pre-filled row per (task, rubric item). Upload once, add a dropdown on
+    # `score`, protect every column except `score` and `comment`,
+    #
+    # The dropdown has FIVE values, not three: Y, N, NA-item, NA-agent, ABSTAIN.
+    # NA-item is inapplicable by the item's own design; NA-agent means the agent
+    # never created the opportunity and the analysis counts it as No, which is what
+    # stops a run scoring higher by attempting less; ABSTAIN is outside the
+    # reviewer's expertise and is analysed as absent, never as No. Collapsing any
+    # of them to a bare "NA" destroys the distinction the page collects.
+    # `make_scoring_form.gs` still offers Yes/No/NA and needs the same change.
     # then File > Make a copy, one per reviewer. Blinding is then a share
     # permission, not a CSS rule, so a kappa needs no methods caveat.
     #
@@ -1858,6 +2170,12 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   .ri[data-scored="need"]>.ri-c::after{background:var(--warn)}
   .rail-f b{font-family:var(--mono);font-weight:700;color:var(--accent-ink)}
 
+  /* A finished run, in the nav. Distinct from the read-state dot, which paintDots
+     owns: read means "I have looked at this", complete means "I have answered it". */
+  .navb[data-complete]{border-color:var(--yes)}
+  .navb[data-complete] .nb-id::after{content:"\2713";font-size:.62rem;color:var(--yes);
+                                     margin-left:.14rem;vertical-align:top}
+
   /* The save-state pill and the persistent storage warning, both owned by the
      transport layer. The warning is not a flash: if this browser cannot save,
      the reviewer's only route out is Export, and they have to be told so. */
@@ -1873,7 +2191,95 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
 
   .nojs{margin:0 0 1.1rem;padding:.8rem 1rem;background:var(--warn-wash);
         border:1px solid var(--warn-rule);border-left:3px solid var(--warn);
-        border-radius:3px;font-size:.93rem;max-width:96ch}"""
+        border-radius:3px;font-size:.93rem;max-width:96ch}
+
+  /* ---- the harness caveat, block 4 --------------------------------------
+     Violet, and it says "ours" in the header. The false-premise banner is amber
+     and is about AGENT error; this is about a bug in our harness, and a reviewer
+     who confuses the two blames the agent for our mistake. Never inside a
+     disclosure: a caveat you have to open is a caveat you skip. */
+  .ocav{background:var(--vio-wash);border:1px solid var(--vio);
+        border-left:4px solid var(--vio);border-radius:4px;padding:.8rem 1rem;
+        margin:0 0 1.1rem;max-width:96ch;display:grid;gap:.4rem}
+  /* Group A: the verdict probably turns on the defect. Group B: the mechanism is
+     contaminated but the conclusion stands. Same panel, different weight -- B gets
+     no top rule and a quieter header. */
+  .ocav[data-group="A"]{border-top:3px solid var(--vio)}
+  .ocav[data-group="B"]{opacity:.94}
+  .oc-h{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+  .oc-tag{font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;
+          text-transform:uppercase;font-weight:700;color:var(--card);
+          background:var(--vio);padding:.16rem .42rem;border-radius:2px}
+  .oc-grp{font-family:var(--mono);font-size:.7rem;font-weight:700;color:var(--vio);
+          border:1px solid var(--vio);padding:.1rem .38rem;border-radius:2px}
+  .ocav[data-group="A"] .oc-grp{background:var(--vio);color:var(--card)}
+  .oc-not{font-size:.76rem;color:var(--ink-faint);font-style:italic}
+  .oc-head{margin:0;font-family:var(--display);font-size:1.06rem;font-weight:600;
+           line-height:1.34;max-width:88ch}
+  .ocav[data-group="A"] .oc-head{font-size:1.14rem}
+  .oc-means{margin:0;font-size:.9rem;color:var(--ink-soft);max-width:92ch}
+
+  /* The five-second check, reading left to right: asked for X, X is Y, Y had N. */
+  .oc-chain{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;
+            background:var(--card);border:1px solid var(--vio);border-radius:3px;
+            padding:.45rem .6rem;margin:.15rem 0}
+  .oc-ask,.oc-real{font-family:var(--mono);font-size:1rem;font-weight:700}
+  .oc-ask{color:var(--no)}
+  .oc-real{color:var(--yes)}
+  .oc-arrow{font-size:.82rem;color:var(--ink-faint)}
+  .oc-arrow::before{content:"\2192\00a0"}
+  .oc-arrow.oc-none{font-style:italic;max-width:70ch}
+  .oc-arrow.oc-none::before{content:"\2014\00a0"}
+  .oc-heads{font-family:var(--mono);font-size:.78rem;font-weight:700;color:var(--yes);
+            background:var(--yes-wash);padding:.12rem .4rem;border-radius:2px}
+
+  .oc-r{display:grid;grid-template-columns:9.5rem 1fr;gap:0 .9rem;
+        font-size:.88rem;align-items:baseline}
+  .oc-k{font-family:var(--mono);font-size:.66rem;letter-spacing:.07em;
+        text-transform:uppercase;color:var(--ink-faint);padding-top:.18rem}
+  .oc-v{max-width:88ch}
+  .oc-chip{display:inline-block;font-family:var(--mono);font-size:.74rem;
+           padding:.1rem .38rem;margin:.1rem .22rem .1rem 0;border-radius:2px;
+           border:1px solid var(--rule)}
+  .oc-given{background:var(--card);color:var(--ink-soft)}
+  .oc-phantom{background:var(--no-wash);border-color:var(--no);color:var(--no);
+              font-weight:700}
+  .oc-hidden{background:var(--card);border-color:var(--yes);color:var(--yes)}
+  .oc-hidden i{font-style:normal;color:var(--ink-faint)}
+  .oc-hidden b{margin-left:.32rem;padding-left:.32rem;
+               border-left:1px solid var(--rule-soft);color:var(--yes)}
+  .oc-item{background:var(--vio);border-color:var(--vio);color:var(--card);
+           font-weight:700}
+  /* Each run quotes its own sentences, so no two panels read alike. Never
+     truncated: the specificity is what stops this reading as boilerplate. */
+  .oc-q{display:block;quotes:none;font-style:italic;color:var(--ink);
+        border-left:2px solid var(--vio);padding-left:.55rem}
+  /* The strongest sentence in the flag -- another run in this batch reached the
+     stage this one was told was unreachable -- so it is not a quiet row. */
+  .oc-ctl .oc-v{background:var(--card);border:1px solid var(--vio);border-radius:3px;
+                padding:.4rem .55rem}
+  .oc-fix .oc-v,.oc-fix .oc-k{color:var(--ink-faint);font-size:.8rem}
+
+  /* ---- prescore, in the rubric row ------------------------------------- */
+  .il-cav{display:block;margin-top:.3rem;font-size:.78rem;color:var(--vio);
+          font-weight:600;border-left:2px solid var(--vio);padding-left:.4rem}
+  .il-pre{display:block;margin-top:.3rem;font-size:.78rem;color:var(--ink-soft);
+          background:var(--sunk);border-radius:2px;padding:.25rem .4rem;
+          line-height:1.42}
+  .il-pre-v{background:var(--accent-wash);color:var(--accent-ink)}
+  .il-pre-n{display:block;margin-top:.16rem;color:var(--ink-faint);font-size:.75rem}
+  /* A pre-filled cell must never look like the reviewer's own answer. Dashed, and
+     it drops to a normal mark the moment they touch it. */
+  td.sc[data-prefilled="1"] .opt input:checked+span{border-style:dashed;
+    background:var(--card)}
+  td.sc[data-prefilled="1"]::after{content:"pre-filled";display:block;
+    font-family:var(--mono);font-size:.6rem;letter-spacing:.05em;
+    text-transform:uppercase;color:var(--accent-ink);margin-top:.18rem}
+  .ri[data-scored="pre"]>.ri-c::after{background:transparent;
+    box-shadow:inset 0 0 0 1.5px var(--accent)}
+  .rp-pre{color:var(--accent-ink)}
+
+  .nbox{min-height:3rem}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -1972,14 +2378,33 @@ RENDERER_JS = r"""/* ===========================================================
     return out.join('');
   }
 
-  /* ---- block 2: who did what, and when ----------------------------------- */
-  function renderTimeline(tl) {
+  /* ---- block 2: who did what, and when -----------------------------------
+     "Wall clock" used to mean two different things on one screen. The pane header
+     prints the harness's whole-run figure from runs.jsonl; this track measures the
+     envelope from the first tool call to the last, which is strictly a subset. They
+     agree on long runs (C1: 33.1 against 31.6 min) and differ about 3x on the 11
+     short ones (F1: 1.6 min against 29.1 s).
+
+     I labelled both rather than dropping either. Dropping the header figure loses
+     the only "how long did this take" number, and an F-tier run that bails in 29 s
+     against one that grinds for 2.7 h is a signal a reviewer uses. Dropping this
+     one loses the denominator that tool_pct is a percentage OF. Stating the subset
+     relationship costs a clause and removes the contradiction -- which an
+     unlabelled pair invites a reviewer to resolve by distrusting the whole pane.
+     `endToEnd` is the header's figure, passed in for exactly that sentence. */
+  function renderTimeline(tl, endToEnd) {
     if (!tl || !tl.lanes || !tl.lanes.length) {
       return '<p class="none">No execution log for this run.</p>';
     }
-    var note = '<p class="wf-note">Wall clock <b>' + esc(tl.wall) + '</b>. ' +
-      'Tool calls occupy <b>' + tl.tool_pct + '%</b> of it — the rest is the model ' +
-      'thinking between calls. Lanes overlap, so these are concurrent tracks, not a ' +
+    var note = '<p class="wf-note">First tool call to last: <b>' + esc(tl.wall) +
+      '</b>' + (endToEnd && endToEnd !== tl.wall
+        ? ', inside <b>' + esc(endToEnd) + '</b> end to end — the difference is setup, ' +
+          'the model thinking before the first call, and teardown, none of which this ' +
+          'track can see'
+        : '') + '. ' +
+      'Tool calls occupy <b>' + tl.tool_pct + '%</b> of that envelope — the rest is ' +
+      'the model thinking between calls. Lanes overlap, so these are concurrent ' +
+      'tracks, not a ' +
       'sequence: durations are interval unions and must never be added together. A ' +
       'dashed bar is a <em>delegation</em> — its span contains a sub-agent\'s entire ' +
       'run, so it is excluded from the caller\'s own-work total. Gridlines mark the ' +
@@ -2132,6 +2557,102 @@ RENDERER_JS = r"""/* ===========================================================
     return tokensToHtml(rows.join(''));
   }
 
+  /* ---- the harness caveat ------------------------------------------------
+     run3 executed 2026-08-02/03. The zebrafish stage vocabulary was wrong until
+     PR #236 landed ten days later, so some runs reasoned about stage coverage
+     against a list that invented 18hpf and hid six real stages.
+
+     This panel exists to defeat one specific failure. On N1 and N2 the
+     developmental timing the agent states is CORRECT -- chondrogenesis really is
+     ~48-72 hpf -- so a biologist reads the mechanism as sound and marks Y, because
+     the falsity lives in a constant they never see. A line saying "this run may be
+     affected" would be read as boilerplate and would not stop that. So the panel
+     carries the checkable facts and each run's own sentences, and no two read
+     alike.
+
+     Three constraints, all deliberate:
+       * per-run, inside the pane, never a page-level banner -- 26 runs must not
+         show it at all;
+       * never inside a disclosure. A caveat you have to open is a caveat you skip;
+       * visually distinct from the "may reach its conclusion on a false premise"
+         notice. That one is about AGENT error. This is OUR error, and conflating
+         them tells a reviewer to blame the agent for our bug. Hence the violet
+         treatment and the "not the agent's mistake" line, against the amber the
+         false-premise banner uses. */
+  function renderCaveat(c) {
+    if (!c) return '';
+    var t = tokensToHtml;
+    var rows = [];
+
+    /* The five-second arithmetic the reviewer is meant to do, laid out so it
+       reads left to right: it asked for X, X is really Y, Y had N heads. */
+    if (c.stage_it_needed) {
+      var chain = '<b class="oc-ask">' + t(c.stage_it_needed) + '</b>';
+      if (c.stage_that_existed) {
+        chain += '<span class="oc-arrow">is</span><b class="oc-real">' +
+                 t(c.stage_that_existed.name) + '</b>' +
+                 '<span class="oc-heads">' + c.stage_that_existed.heads +
+                 ' task heads existed</span>';
+      } else {
+        /* Group B. P5 asked for 4 dpf, which genuinely has no head, so the
+           ceiling it stated was wrong but its refusal stands. Showing an empty
+           arrow here would read as a missing value rather than as the finding. */
+        chain += '<span class="oc-arrow oc-none">has no task head in the real ' +
+                 'vocabulary either &mdash; the ceiling it stated was wrong, but ' +
+                 'its refusal stands</span>';
+      }
+      rows.push('<div class="oc-chain">' + chain + '</div>');
+    }
+
+    function kv(k, v, cls) {
+      if (!v) return '';
+      return '<div class="oc-r' + (cls ? ' ' + cls : '') + '">' +
+             '<div class="oc-k">' + k + '</div><div class="oc-v">' + v + '</div></div>';
+    }
+    function chips(list, cls) {
+      return (list || []).map(function (x) {
+        return '<span class="oc-chip ' + cls + '">' + t(String(x)) + '</span>';
+      }).join('');
+    }
+
+    var given = (c.stage_list_given || []).map(function (s) {
+      var bad = c.phantom_stage && s === c.phantom_stage;
+      return '<span class="oc-chip ' + (bad ? 'oc-phantom' : 'oc-given') + '"' +
+             (bad ? ' title="This stage does not exist. The harness invented it."' : '') +
+             '>' + t(String(s)) + (bad ? ' &#10007;' : '') + '</span>';
+    }).join('');
+    rows.push(kv('It was given', given));
+    rows.push(kv('The real list', chips(c.stage_list_real, 'oc-given')));
+
+    if ((c.hidden_stages || []).length) {
+      rows.push(kv('Hidden from it', (c.hidden_stages).map(function (h) {
+        return '<span class="oc-chip oc-hidden">' + t(String(h.stage)) +
+               (h.also_written ? ' <i>= ' + t(String(h.also_written)) + '</i>' : '') +
+               '<b>' + h.heads + '</b></span>';
+      }).join('')));
+    }
+
+    /* Verbatim, both of them. These are the run's OWN sentences, which is what
+       stops the panel reading as a template -- so they are never truncated. */
+    rows.push(kv('What it claimed', '<q class="oc-q">' + t(c.claims_it_made) + '</q>'));
+    rows.push(kv('The basis it gave', '<q class="oc-q">' + t(c.basis_it_gave) + '</q>'));
+
+    /* The strongest sentence in the flag: another run in this same batch reached
+       the stage this one was told was unreachable. No external table needed. */
+    rows.push(kv('From this same batch', t(c.internal_control), 'oc-ctl'));
+    rows.push(kv('Bears on', chips(c.bears_on, 'oc-item'), 'oc-bears'));
+    rows.push(kv('Fixed by', t(c.fixed_by), 'oc-fix'));
+
+    return '<aside class="ocav" data-group="' + att(c.group || '?') +
+           '" role="note" aria-label="Harness caveat for this run">' +
+           '<div class="oc-h"><span class="oc-tag">Harness caveat</span>' +
+           '<span class="oc-grp">group ' + esc(c.group || '?') + '</span>' +
+           '<span class="oc-not">not the agent\'s mistake &mdash; ours</span></div>' +
+           '<p class="oc-head">' + t(c.headline) + '</p>' +
+           '<p class="oc-means">' + t(c.group_means) + '</p>' +
+           rows.join('') + '</aside>';
+  }
+
   /* ---- the scoring panel -------------------------------------------------
      DOM contract, spec 4. The analysis pipeline and the persistence layer both
      key off these exact names and attributes, so they are not cosmetic:
@@ -2183,6 +2704,19 @@ RENDERER_JS = r"""/* ===========================================================
     '<span class="sc-key-n">A <b>why?</b> note is required on N, n/a item and n/a ' +
     'agent, and optional on Y and abstain.</span></div>';
 
+  /* The one value translation in the renderer, and it is load-bearing.
+     `prescore` says "NA"; the UI has no plain NA. DEC-3's own evidence -- "zero of
+     N recorded calls failed, so there was nothing to adapt to" -- is the definition
+     of NA-agent: the agent never created the opportunity, which the analysis counts
+     as No so that attempting less cannot raise a score. Writing the generic "NA"
+     would be accepted by the endpoint (it is in SCORE_VOCAB) and would silently
+     discard that distinction, which is the F2 failure mode: well-formed and wrong.
+     No plain "NA" ever leaves this UI. */
+  function wireValue(v) {
+    return v === 'NA' ? 'NA-agent' : v;
+  }
+  window.DBPRESCORE_MAP = wireValue;
+
   function renderScoring(run) {
     var wrap = el('div', 'scoring');
     var card = el('div', 'sc-card');
@@ -2198,15 +2732,48 @@ RENDERER_JS = r"""/* ===========================================================
     tbl.className = 'grid';
     var tb = document.createElement('tbody');
 
+    /* Which rubric items the harness caveat bears on. Marked on the row where the
+       reviewer answers, not repeated as a second banner: a duplicated warning is
+       the thing that reads as boilerplate, whereas an amber flag on BIO-2 with a
+       pointer back to block 4 is specific to this run and this item. */
+    var bears = {};
+    if (run.oracle_caveat) {
+      (run.oracle_caveat.bears_on || []).forEach(function (c) { bears[c] = 1; });
+    }
+    var pre = run.prescore || {};
+
     RUBRIC.forEach(function (it) {
       var tr = document.createElement('tr');
       tr.setAttribute('data-code', it.code);
       var th = el('th', 'ic', esc(it.code));
       th.setAttribute('scope', 'row');
       tr.appendChild(th);
+
+      var extra = '';
+      if (bears[it.code]) {
+        tr.setAttribute('data-caveat', '1');
+        extra += '<span class="il-cav">Harness caveat bears on this item &mdash; ' +
+                 'read the violet panel in block 4 before you answer.</span>';
+      }
+      /* Spec 9-adjacent, and the reason it is safe: `value` is non-null only where
+         COUNTING settles the answer, so a pre-fill is a transcription of a fact and
+         not a judgement. The three codes that ship `evidence` with a null `value`
+         deliberately stay empty -- pre-filling presence-detection would turn a
+         judgement into a rubber stamp and inflate agreement without improving it. */
+      var p = pre[it.code];
+      if (p && (p.evidence || p.note)) {
+        extra += '<span class="il-pre' + (p.value ? ' il-pre-v' : '') + '">' +
+                 (p.value
+                   ? '<b>Pre-filled ' + esc(wireValue(p.value)) +
+                     '</b> &mdash; confirm or change it. '
+                   : '<b>Evidence, not an answer.</b> ') +
+                 esc(p.evidence || '') +
+                 (p.note ? '<i class="il-pre-n">' + esc(p.note) + '</i>' : '') +
+                 '</span>';
+      }
       tr.appendChild(el('td', 'il',
         '<span class="ilab">' + esc(it.label) + '</span>' +
-        '<span class="ihint">' + esc(it.hint) + '</span>'));
+        '<span class="ihint">' + esc(it.hint) + '</span>' + extra));
       for (var s = 1; s <= SLOTS; s++) {
         var rv = 'R' + s;
         var nm = run.id + '__' + it.code + '__' + rv;
@@ -2221,6 +2788,9 @@ RENDERER_JS = r"""/* ===========================================================
           '<span class="cmt" contenteditable="true" role="textbox" data-ph="why?" ' +
           'aria-label="Comment for ' + att(it.code) + '"></span>');
         td.setAttribute('data-rv', rv);
+        /* Read by the glue after restore: applied only where the reviewer has no
+           saved mark, so a pre-fill never overwrites an answer. */
+        if (p && p.value) td.setAttribute('data-prefill', wireValue(p.value));
         tr.appendChild(td);
       }
       tb.appendChild(tr);
@@ -2248,6 +2818,21 @@ RENDERER_JS = r"""/* ===========================================================
     q.setAttribute('data-ph', 'paste the sentence you believe is false');
     q.setAttribute('aria-label', 'Quote the false premise for ' + run.id);
     foot.appendChild(q);
+
+    /* The free-text row. `scores_template.csv` and the Google Form both carry one
+       note row per task for the thing no rubric item catches -- a wrong marker
+       gene, a mis-staged cell type -- and the export had no equivalent. It leaves
+       as item=NOTE with an empty score, which SCORE_VOCAB permits explicitly. */
+    foot.appendChild(el('span', 'quote-lab',
+      'Anything else worth flagging on this run?'));
+    var note = el('span', 'quote nbox');
+    note.setAttribute('contenteditable', 'true');
+    note.setAttribute('role', 'textbox');
+    note.setAttribute('data-note', run.id);
+    note.setAttribute('data-ph', 'free text — a false premise, a wrong marker gene, '
+      + 'a mis-staged cell type, or nothing');
+    note.setAttribute('aria-label', 'Free-text note for ' + run.id);
+    foot.appendChild(note);
 
     var doneRow = el('div', 'done-row');
     var btn = document.createElement('button');
@@ -2287,7 +2872,10 @@ RENDERER_JS = r"""/* ===========================================================
       '<p class="task-meta">' + esc(run.species || '?') + ' &middot; ' +
       (m.tool_calls || 0) + ' tool calls &middot; ' + subs + ' &middot; ' +
       (m.recorded_decisions || 0) + ' recorded decisions &middot; ' +
-      esc(m.wall || '—') + '</p></div>'));
+      '<span title="The harness\'s wall clock for the whole run, from runs.jsonl. ' +
+      'Block 2 reports the narrower first-call-to-last-call envelope, which is a ' +
+      'subset of this.">' + esc(m.wall || '—') + ' end to end</span>' +
+      '</p></div>'));
 
     var split = el('div', 'split');
     var ev = el('div', 'evidence');
@@ -2301,7 +2889,7 @@ RENDERER_JS = r"""/* ===========================================================
       '<h3 class="stage"><span class="sn">1</span> What it planned, before acting</h3>' +
       '<div class="plan">' + renderPlan(run.plan) + '</div>' +
       '<h3 class="stage"><span class="sn">2</span> Who did what, and when</h3>' +
-      '<div class="wf">' + renderTimeline(run.timeline) + '</div>' +
+      '<div class="wf">' + renderTimeline(run.timeline, m.wall) + '</div>' +
       '<h3 class="stage"><span class="sn">3</span> Every decision it recorded' +
       '<span class="hint">&mdash; its own stated reason, per call</span></h3>' +
       '<div class="rfilter"><span class="rf-k">show</span>' +
@@ -2318,6 +2906,9 @@ RENDERER_JS = r"""/* ===========================================================
       '<p class="rf-none">Nothing matches that filter on this run.</p>' +
       '<div class="rlist"></div>' +
       '<h3 class="stage"><span class="sn">4</span> What it concluded</h3>' +
+      /* Above the verdict, not below it and not in a disclosure: the caveat is
+         what the verdict has to be read against. */
+      renderCaveat(run.oracle_caveat) +
       '<div class="verdict">' + renderVerdict(run.conclusion) + '</div>' +
       '<h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>' +
       '<div class="prose">' + tokensToHtml(run.closing_html) + '</div>';
@@ -2681,8 +3272,8 @@ TRANSPORT_JS = r"""/* ==========================================================
   /* ---------- 5. persistence (spec 6a) ---------- */
   function collect(rv) {
     var d = { v: 2, build: BUILD, rv: rv, saved: new Date().toISOString(),
-              name: '', marks: {}, cmts: {}, flags: {}, quotes: {},
-              times: times, done: {} };
+              name: '', marks: {}, cmts: {}, flags: {}, quotes: {}, notes: {},
+              prefilled: {}, times: times, done: {} };
     var nm = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
     if (nm) d.name = nm.value || '';
 
@@ -2691,6 +3282,10 @@ TRANSPORT_JS = r"""/* ==========================================================
       if (!st) return;
       if (st.score) d.marks[st.base] = st.score;   // verbatim, all five values
       if (st.comment) d.cmts[st.base] = st.comment;
+      /* Which marks are still only a pre-fill. Persisted alongside the value,
+         because a pre-fill that comes back looking like the reviewer's own answer
+         defeats the point of marking it. */
+      if (td.getAttribute('data-prefilled') === '1') d.prefilled[st.base] = 1;
     });
     $$('.wrongbox input[data-rv="' + esc(rv) + '"]').forEach(function (cb) {
       if (cb.checked) d.flags[cb.name] = true;
@@ -2699,6 +3294,9 @@ TRANSPORT_JS = r"""/* ==========================================================
       var run = p.getAttribute('data-item');
       var q = $('[data-q="' + esc(run) + '"]', p) || $('[data-q="' + esc(run) + '"]');
       if (q && txt(q)) d.quotes[run] = txt(q);
+      var nb = $('[data-note="' + esc(run) + '"]', p) ||
+               $('[data-note="' + esc(run) + '"]');
+      if (nb && txt(nb)) d.notes[run] = txt(nb);
       var m = $('[data-donemark="' + esc(run) + '"]');
       if (m && !m.hidden && String(m.getAttribute('data-by') || '').indexOf(rv) !== -1) {
         d.done[run] = true;
@@ -2707,17 +3305,25 @@ TRANSPORT_JS = r"""/* ==========================================================
     return d;
   }
 
+  /* The moment THIS tab last saved its answer set. It is what goes on the wire as
+     `client_saved_at`, and it is stamped here rather than at submit time on purpose:
+     the field exists so a stale second tab loses to a newer answer, and a stale tab
+     that stamped at submit time would stamp fresh and win. */
+  var lastSavedAt = null;
+
   function doSave() {
     var rv = who();
     if (!rv) return false;
+    var blob = collect(rv);
     try {
-      global.localStorage.setItem(keyFor(rv), JSON.stringify(collect(rv)));
+      global.localStorage.setItem(keyFor(rv), JSON.stringify(blob));
     } catch (e) {
       warnPersistent('Could not save to this browser (storage full or private mode). ' +
                      'Export CSV now so you do not lose your marks.');
       return false;
     }
     clearWarn();               // a successful save clears the warning
+    lastSavedAt = blob.saved;  // ISO 8601, from collect()
     flash('saved');
     return true;
   }
@@ -2772,6 +3378,11 @@ TRANSPORT_JS = r"""/* ==========================================================
       var q = $('[data-q="' + esc(run) + '"]');
       if (q) q.textContent = quotes[run];
     });
+    var notes = d.notes || {};
+    Object.keys(notes).forEach(function (run) {
+      var nb = $('[data-note="' + esc(run) + '"]');
+      if (nb) nb.textContent = notes[run];
+    });
     var done = d.done || {};
     Object.keys(done).forEach(function (run) {
       var m = $('[data-donemark="' + esc(run) + '"]');
@@ -2780,6 +3391,20 @@ TRANSPORT_JS = r"""/* ==========================================================
       var by = String(m.getAttribute('data-by') || '');
       if (by.indexOf(rv) === -1) m.setAttribute('data-by', by ? by + ' ' + rv : rv);
     });
+    /* Re-apply the pre-filled marking, but only where the restored value is STILL
+       the pre-fill this cell offers. If the reviewer changed it and changed it back,
+       the blob no longer lists it and it reads as their answer, which is right: an
+       explicit re-pick is a confirmation. */
+    var pf = d.prefilled || {};
+    $$('td.sc[data-rv="' + esc(rv) + '"][data-prefill]').forEach(function (td) {
+      var st = tdState(td);
+      if (st && pf[st.base] && st.score === td.getAttribute('data-prefill')) {
+        td.setAttribute('data-prefilled', '1');
+      } else {
+        td.removeAttribute('data-prefilled');
+      }
+    });
+
     times = d.times || {};
     scanRequired();
     document.dispatchEvent(new Event('change'));   // repaint progress dots
@@ -2799,6 +3424,20 @@ TRANSPORT_JS = r"""/* ==========================================================
       var run = p.getAttribute('data-item');
       var q = $('[data-q="' + esc(run) + '"]', p) || $('[data-q="' + esc(run) + '"]');
       var fl = byName(run + '__WRONG__' + rv, '[type=checkbox]');
+      var nb = $('[data-note="' + esc(run) + '"]', p) ||
+               $('[data-note="' + esc(run) + '"]');
+      /* The free-text row, matching scores_template.csv and the Google Form. It
+         carries an empty `score`, which SCORE_VOCAB permits explicitly, and no
+         timing -- the note is about the run, not about one item. */
+      if (nb && txt(nb)) {
+        out.push({
+          slot: rv, name: name, build: BUILD, run: run, item: 'NOTE',
+          score: '', comment: txt(nb),
+          flag_false_premise: (fl && fl.checked) ? 'Y' : '',
+          quote: txt(q),
+          first_touch: '', last_touch: '', secs_on_item: ''
+        });
+      }
       $$('table.grid tr[data-code]', p).forEach(function (tr) {
         var td = $('td.sc[data-rv="' + esc(rv) + '"]', tr);
         if (!td) return;
@@ -2869,8 +3508,112 @@ TRANSPORT_JS = r"""/* ==========================================================
              type: blob.type, size: blob.size, text: text };
   }
 
-  /* ---------- 7. submit (spec 6d, 0.1) ---------- */
-  function submit(silent) {
+  /* ---------- 7. submit (spec 6d, 0.1 + the endpoint's response contract) ----
+
+     The reference client reported success from `.then(r => r.text())` and flashed
+     its OWN row count with the body discarded. That renders every ok:false --
+     busy, bad_score, header_mismatch, no_rows, server_error -- as success, hides
+     every warning, and stamps `:submitted`, which switches off the beforeunload
+     guard. A reviewer then closes the tab believing their work is saved. So:
+
+       * parse the body, and treat a parse failure as a FAILED submission. Apps
+         Script serves an HTML error page when an exception escapes doPost, and its
+         Access-Control-Allow-Origin behaviour on error responses is uncertain.
+       * success is `ok === true && rows_written === the count we sent`. A short
+         count is a partial write.
+       * report the SERVER's count, never ours.
+       * ok:true with warnings is still success. The log is authoritative and the
+         `latest` tab is derived, so failing would tell a reviewer to email a CSV
+         because a derived view is behind.
+       * never clear local state on failure. A refused submission loses nothing as
+         long as the marks stay in the browser. */
+
+  /* Which error codes are worth offering a retry for. `busy` means the script lock
+     was held 30 s and NOTHING was written, and the log appends, so a retry is safe.
+     `bad_score` is the opposite: retrying sends the identical bad payload. */
+  var RETRYABLE = { busy: 1 };
+
+  /* F2. The server overwrites `build` and `slot` from the envelope but does not
+     validate row KEYS, and drift there is silent and destructive: a row keyed
+     `code`/`wrong`/`first`/`last`/`secs` instead of the frozen names returns
+     ok:true with 5 of 15 cells blank, and because `item` is a de-dupe key an empty
+     `item` COLLAPSES marks -- 9 marks across 3 runs became 3 rows. A 468-row
+     submission of blanks reports 468 written. So the shape is asserted here, before
+     anything leaves the browser, and a mismatch fails loudly rather than quietly.
+
+     The empty string is in this set deliberately: the endpoint allows it, because a
+     row exists for any item that was scored OR commented, and a comment-only row
+     and the per-run NOTE row both carry no score. */
+  var WIRE_SCORES = { '': 1, 'Y': 1, 'N': 1, 'NA-item': 1, 'NA-agent': 1, 'ABSTAIN': 1 };
+
+  function validateRows(rs) {
+    var problems = [];
+    var want = COLS.join(',');
+    for (var i = 0; i < rs.length && problems.length < 6; i++) {
+      var r = rs[i], keys = [], k;
+      for (k in r) {
+        if (Object.prototype.hasOwnProperty.call(r, k)) keys.push(k);
+      }
+      if (keys.join(',') !== want) {
+        problems.push('row ' + i + ' keys are [' + keys.join(',') + '], expected [' +
+                      want + ']');
+        continue;
+      }
+      if (!r.run) problems.push('row ' + i + ' has an empty run');
+      /* An empty `item` is the destructive one: it is a de-dupe key. */
+      if (!r.item) {
+        problems.push('row ' + i + ' has an empty item, which would collapse marks ' +
+                      'in the derived view');
+      }
+      if (!WIRE_SCORES[r.score]) {
+        problems.push('row ' + i + ' (' + r.run + '/' + r.item + ') score is ' +
+                      JSON.stringify(r.score) + ', which the endpoint will refuse');
+      }
+    }
+    return problems;
+  }
+
+  /* F3. `rows()` returns the reviewer's COMPLETE answer set, and the reference
+     client submitted it on every Mark-complete -- 36 times per reviewer, so
+     13 x (1+2+...+36) = 8,658 rows each and 60,606 for seven, to carry 3,276 marks
+     of signal. I fixed the cadence rather than the threshold: only rows whose
+     content changed since the last VERIFIED-successful submit go on the wire.
+     Unchanged rows are already in the append-only log and the derived view resolves
+     last-wins, so omitting them changes nothing an analyst sees.
+
+     The fingerprint map updates ONLY on verified success. A partial write must
+     leave every row looking unsent. */
+  function fingerprint(r) {
+    return COLS.map(function (c) {
+      /* Timing moves on every touch and would make every row look changed. It is
+         carried on whichever rows do go, and is diagnostic rather than data. */
+      return (c === 'first_touch' || c === 'last_touch' || c === 'secs_on_item')
+        ? '' : String(r[c] == null ? '' : r[c]);
+    }).join('');
+  }
+  function sentKey(rv) { return keyFor(rv) + ':sent'; }
+  function loadSent(rv) {
+    try {
+      return JSON.parse(global.localStorage.getItem(sentKey(rv)) || '{}') || {};
+    } catch (e) { return {}; }
+  }
+  function saveSent(rv, map) {
+    try { global.localStorage.setItem(sentKey(rv), JSON.stringify(map)); }
+    catch (e) { /* the submit succeeded; a lost fingerprint only costs a resend */ }
+  }
+  function rowKey(r) { return r.run + '' + r.item; }
+  function changedRows(rv, all, force) {
+    if (force) return all.slice(0);
+    var sent = loadSent(rv);
+    return all.filter(function (r) {
+      return sent[rowKey(r)] !== fingerprint(r);
+    });
+  }
+
+  var lastSubmit = null;
+
+  function submit(silent, opts) {
+    opts = opts || {};
     var rv = who();
     if (!rv) {
       if (!silent) alert('Pick which reviewer you are first (top left).');
@@ -2878,37 +3621,140 @@ TRANSPORT_JS = r"""/* ==========================================================
     }
     if (!endpointReady()) {
       if (!silent) {
-        alert('No submit endpoint configured yet — use Export CSV and send the file instead.');
+        alert('No submit endpoint configured in this build. Use Export CSV and send ' +
+              'the file to the organiser instead. Your marks are saved in this ' +
+              'browser either way.');
       }
       return null;
     }
-    var rs = rows(rv);
-    if (!rs.length) {
+    var all = rows(rv);
+    if (!all.length) {
       if (!silent) alert('Nothing scored yet.');
       return null;
     }
-    flash('submitting...');
-    /* text/plain;charset=utf-8 keeps this a CORS "simple request" so the
-       browser skips the preflight OPTIONS, which Apps Script web apps do
-       not answer. NEVER application/json. */
+    var rs = changedRows(rv, all, opts.force);
+    if (!rs.length) {
+      lastSubmit = { ok: true, unchanged: true, sent: 0 };
+      if (!silent) flash('nothing new to send, everything is already submitted');
+      return null;
+    }
+
+    var bad = validateRows(rs);
+    if (bad.length) {
+      /* Loud, and nothing is sent. A well-formed-but-wrong payload is this
+         system's dominant failure mode: accepted, and uninterpretable. */
+      var abort = 'Submit aborted: the rows this page built do not match the agreed ' +
+                  'shape, so nothing was sent. ' + bad.join('; ') +
+                  '. Your marks are still saved in this browser. Please Export CSV.';
+      lastSubmit = { ok: false, error: 'client_row_shape', detail: bad };
+      warnPersistent(abort);
+      flash('submit aborted, row shape', true);
+      if (!silent) alert(abort);
+      return null;
+    }
+
+    var expected = rs.length;
+    flash('submitting ' + expected + '...');
+
+    /* text/plain;charset=utf-8 keeps this a CORS "simple request" so the browser
+       skips the preflight OPTIONS, which Apps Script web apps do not answer.
+       NEVER application/json. Explicit rather than relying on fetch's default for a
+       string body, so nobody "fixes" it into JSON later. */
+    var payload = {
+      build: BUILD,
+      slot: rv,
+      /* toISOString and nothing else. The server compares this with a raw string
+         operator, so the value must be fixed-width and sort-equal-to-chronological.
+         Epoch milliseconds break that silently: '1000' > '999' is FALSE as a string
+         comparison, so a newer mark would lose to an older one on exactly the
+         stale-tab case this field exists to fix. */
+      client_saved_at: lastSavedAt || new Date().toISOString(),
+      rows: rs
+    };
+
     return fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ build: BUILD, slot: rv, rows: rs })
+      body: JSON.stringify(payload)
     }).then(function (r) {
       return r.text();
     }).then(function (body) {
-      flash('submitted — ' + rs.length + ' marks');
-      try {
-        global.localStorage.setItem(keyFor(rv) + ':submitted', new Date().toISOString());
-      } catch (e) { /* storage may be unavailable; submit still succeeded */ }
-      return body;
-    })['catch'](function (err) {
-      flash('submit failed — please Export CSV and email it', true);
-      if (!silent) {
-        alert('Submit failed. Please click Export CSV and email the file to the organiser.');
+      var res;
+      try { res = JSON.parse(body); }
+      catch (e) {
+        throw {
+          kind: 'parse',
+          message: 'the server did not return JSON, which usually means an Apps ' +
+                   'Script error page. Nothing can be confirmed as written.'
+        };
       }
-      throw err;
+      if (res.ok !== true) {
+        throw {
+          kind: 'server', error: res.error, detail: res.detail,
+          retryable: !!RETRYABLE[res.error],
+          message: String(res.error) + (res.detail ? ': ' + res.detail : '')
+        };
+      }
+      if (res.rows_written !== expected) {
+        throw {
+          kind: 'short',
+          message: 'the server wrote ' + res.rows_written + ' of the ' + expected +
+                   ' rows sent. Treat this as a partial write.'
+        };
+      }
+
+      /* Verified. Only now does anything local change. */
+      var sent = loadSent(rv);
+      rs.forEach(function (r) { sent[rowKey(r)] = fingerprint(r); });
+      saveSent(rv, sent);
+      try {
+        /* The receipt, not a local timestamp: it is the server-side submission id,
+           so a reviewer can quote it and the organiser can find their exact rows. */
+        global.localStorage.setItem(keyFor(rv) + ':submitted',
+                                    res.receipt || res.submission_id || '');
+      } catch (e) { /* storage may be unavailable; the submit still succeeded */ }
+
+      var warns = res.warnings || [];
+      lastSubmit = {
+        ok: true, sent: expected, rows_written: res.rows_written,
+        receipt: res.receipt, warnings: warns
+      };
+      /* ok:true with warnings is success. The marks are committed and only the
+         derived view is behind. Log it, do not fail it. */
+      if (warns.length && global.console && global.console.warn) {
+        global.console.warn('[designbench] submitted with warnings: ' +
+                            warns.join('; '));
+      }
+      flash('submitted, server wrote ' + res.rows_written + ' - ' +
+            (res.receipt || 'no receipt') + (warns.length ? ' (with notices)' : ''));
+      if (warns.length) {
+        warnPersistent('Your marks are saved on the server (' + res.rows_written +
+                       ' rows, receipt ' + (res.receipt || '?') + '). The organiser ' +
+                       'also needs to know: ' + warns.join('; '));
+      } else {
+        clearWarn();
+      }
+      return lastSubmit;
+    })['catch'](function (err) {
+      var e = (err && err.kind)
+        ? err
+        : { kind: 'network', message: String((err && err.message) || err) };
+      lastSubmit = { ok: false, kind: e.kind, error: e.error || null,
+                     retryable: !!e.retryable, message: e.message };
+      var tail = e.retryable
+        ? ' Nothing was written and a retry is safe. Try Submit again.'
+        : ' Your marks are still saved in this browser. Please Export CSV and email ' +
+          'the file to the organiser.';
+      var head = (e.kind === 'server' && e.error === 'bad_score')
+        ? 'The server refused a score value this page sent (' + e.message + '). ' +
+          'That is a bug on our side, not yours. Please report it.'
+        : 'Submit failed: ' + e.message;
+      warnPersistent(head + tail);
+      flash('submit failed' + (e.retryable ? ', retry is safe' : ''), true);
+      if (!silent) alert(head + tail);
+      /* Resolve rather than reject, so a silent auto-submit cannot produce an
+         unhandled rejection. The failure is in lastSubmit and on screen. */
+      return lastSubmit;
     });
   }
 
@@ -2966,9 +3812,15 @@ TRANSPORT_JS = r"""/* ==========================================================
     if (sub) {
       if (endpointReady()) {
         sub.disabled = false;
-        sub.removeAttribute('title');
-        sub.addEventListener('click', function () {
-          var p = submit(false);
+        /* Shift-click forces a full resend. Normally only rows that changed since
+           the last verified success go on the wire (see changedRows), which is what
+           keeps a 36-run pass at 468 rows instead of 8,658. The escape hatch exists
+           for the case where the sheet was reset and the fingerprints are stale. */
+        sub.setAttribute('title',
+          'Send your marks to the organiser. Only what has changed since your last ' +
+          'successful submit is sent. Shift-click to resend everything.');
+        sub.addEventListener('click', function (e) {
+          var p = submit(false, { force: !!(e && e.shiftKey) });
           if (p && p['catch']) p['catch'](function () {});
         });
       } else {
@@ -3048,6 +3900,13 @@ TRANSPORT_JS = r"""/* ==========================================================
     needCommentCount: function () { return needCount; },
     scanRequired: scanRequired,
     markCompleteBlocked: markCompleteBlocked,
+    lastSubmit: function () { return lastSubmit; },
+    validateRows: validateRows,
+    changedRows: function (force) {
+      var rv = who();
+      return rv ? changedRows(rv, rows(rv), force) : [];
+    },
+    lastSavedAt: function () { return lastSavedAt; },
     lastBlock: function () { return lastBlock; },
     lastDownload: function () { return lastDownload; },
     timesMap: function () { return times; },
@@ -3080,15 +3939,47 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     return pn.querySelector('tr[data-code="' + CSS.escape(code) + '"]');
   }
 
-  /* Green when answered, amber when answered but still owing its required note.
-     Reads the live DOM rather than the saved blob so it cannot disagree with what
-     is on screen. */
+  /* Pre-filled marks, applied AFTER restore so a saved answer always wins.
+     `value` is non-null only on DEC-2 (plan captured before execution, mechanically
+     true on all 36) and DEC-3 (zero failed calls, on 9 runs) -- both settled by
+     counting, so a pre-fill transcribes a fact rather than making a judgement. The
+     cell keeps data-prefilled until the reviewer changes it, which is what makes
+     "pre-filled" visible and the count honest. */
+  function applyPrescore() {
+    var rv = body.getAttribute('data-local-reviewer');
+    if (!rv) return 0;
+    var n = 0, wrote = false;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('td.sc[data-rv="' + rv + '"][data-prefill]'),
+      function (td) {
+        var want = td.getAttribute('data-prefill');
+        if (td.querySelector('input:checked')) {
+          /* Already answered, by restore or by hand. Only claim it as pre-filled
+             if the standing answer IS the pre-fill and nothing has cleared the mark. */
+          if (td.getAttribute('data-prefilled') === '1') n++;
+          return;
+        }
+        var inp = td.querySelector('input[value="' + want + '"]');
+        if (!inp) return;
+        inp.checked = true;
+        td.setAttribute('data-prefilled', '1');
+        n++;
+        wrote = true;
+      });
+    /* Save once, not once per cell: 45 saves on load would each rewrite the blob. */
+    if (wrote && window.DBTransport) window.DBTransport.save();
+    return n;
+  }
+
+  /* Green when answered, amber when answered but still owing its required note,
+     hollow when the answer is only the pre-fill. Reads the live DOM rather than the
+     saved blob so it cannot disagree with what is on screen. */
   function paintScored() {
     var rv = body.getAttribute('data-local-reviewer');
     var rail = document.querySelector('.rail-l');
     if (!rail) return;
     var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
-    var n = 0;
+    var mine = 0, filled = 0;
     Array.prototype.forEach.call(rail.querySelectorAll('.ri'), function (li) {
       li.removeAttribute('data-scored');
       if (!rv || !pn) return;
@@ -3096,16 +3987,34 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
       var td = tr && tr.querySelector('td.sc[data-rv="' + rv + '"]');
       if (!td) return;
       if (!td.querySelector('input:checked')) return;
-      n++;
+      if (td.getAttribute('data-prefilled') === '1') {
+        filled++;
+        li.setAttribute('data-scored', 'pre');
+        return;
+      }
+      mine++;
       li.setAttribute('data-scored', td.getAttribute('data-needcmt') === '1' ? 'need' : '1');
     });
     var f = document.getElementById('railprog');
     if (f) {
+      /* Pre-filled marks are counted separately and never folded into the
+         reviewer's own progress, or the page would tell them they had answered two
+         items before they had read anything. */
       f.innerHTML = rv
-        ? '<b>' + n + '</b> of <b>' + RUBRIC_CODES.length + '</b> answered on this run'
+        ? '<b>' + mine + '</b> of <b>' + RUBRIC_CODES.length + '</b> answered by you' +
+          (filled ? ' &middot; <span class="rp-pre">' + filled +
+                    ' pre-filled, confirm or change</span>' : '')
         : 'Pick which reviewer you are, top left.';
     }
   }
+
+  /* The moment a reviewer touches a pre-filled cell it stops being pre-filled,
+     whatever they choose -- including re-picking the same value, which is an
+     explicit confirmation and should read as their answer. */
+  document.addEventListener('change', function (e) {
+    var td = e.target && e.target.closest && e.target.closest('td.sc');
+    if (td && td.hasAttribute('data-prefilled')) td.removeAttribute('data-prefilled');
+  }, true);
 
   document.addEventListener('click', function (e) {
     var li = e.target.closest && e.target.closest('.ri[data-railitem]');
@@ -3129,6 +4038,7 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
       Array.prototype.forEach.call(document.querySelectorAll('#rvpick button'),
         function (b) { b.setAttribute('aria-pressed', String(b === pb)); });
       if (window.DBTransport) window.DBTransport.restore();
+      applyPrescore();
       paintScored();
       return;
     }
@@ -3141,14 +4051,79 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     }
   });
 
-  document.addEventListener('change', paintScored);
-  document.addEventListener('input', paintScored);
+  /* Mark-complete. The transport layer owns the H6 gate and registers it on
+     `window` in the capture phase, where it calls stopImmediatePropagation on a
+     blocked click. This handler is on `document` in the bubble phase, so it only
+     ever runs on a click the gate allowed -- which is why the visible "complete"
+     badge cannot appear on a run that still owes a required note. */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button[data-done]');
+    if (!b) return;
+    var rv = body.getAttribute('data-local-reviewer');
+    if (!rv) {
+      var pf = document.querySelector('#pane-' + CSS.escape(b.dataset.done) +
+                                      ' .pickfirst');
+      if (pf && pf.scrollIntoView) pf.scrollIntoView({ block: 'center' });
+      return;
+    }
+    var mk = document.querySelector('[data-donemark="' + CSS.escape(b.dataset.done) + '"]');
+    if (mk) {
+      mk.hidden = false;
+      /* data-by carries which slots have finished this run. The transport reads it
+         back when it collects `done`, and under a ?rv= lock only ever one slot is
+         in there -- but an organiser in Reveal-all can see several. */
+      var by = String(mk.getAttribute('data-by') || '');
+      if (by.split(' ').indexOf(rv) < 0) {
+        mk.setAttribute('data-by', by ? by + ' ' + rv : rv);
+      }
+    }
+    paintComplete();
+  });
+
+  /* Which runs are finished, in the nav, so 36 tasks do not have to be revisited
+     to find out. Read off the donemark badges rather than kept in a second
+     variable: the transport unhides them on restore, so this cannot disagree with
+     what was actually saved. A separate attribute from the read-state dot, which
+     paintDots owns and would otherwise overwrite. */
+  function paintComplete() {
+    Array.prototype.forEach.call(document.querySelectorAll('.navb'), function (b) {
+      var mk = document.querySelector('[data-donemark="' + CSS.escape(b.dataset.go) + '"]');
+      if (mk && !mk.hidden) b.setAttribute('data-complete', '1');
+      else b.removeAttribute('data-complete');
+    });
+  }
+
+  /* Deferred, not immediate. Two handlers act on the same event: the transport
+     sets data-needcmt on the cell, and this reads it. Registration order decides
+     who runs first inside one event, and this block registers before
+     DBTransport.init, so a direct call would paint the state as it was BEFORE the
+     transport updated it -- the amber "note still owed" dot appeared one
+     interaction late. A macrotask always sees the settled DOM.
+
+     The click listener is on `window` in the capture phase and registered before
+     the transport's gate, so it still fires on a blocked Mark-complete -- which is
+     the click whose whole purpose is to show which item is amber, and the one the
+     gate stops from propagating. */
+  var pending = null;
+  function repaint() {
+    if (pending) return;
+    pending = setTimeout(function () {
+      pending = null;
+      paintScored();
+      paintComplete();
+    }, 0);
+  }
+  document.addEventListener('change', repaint);
+  document.addEventListener('input', repaint);
+  window.addEventListener('click', repaint, true);
 
   /* Start the transport layer last: it queries the panes, the grid and the
      picker, all of which the renderer has already built. */
   if (window.DBTransport) {
     window.DBTransport.init(window.DBCONFIG);
+    applyPrescore();
     paintScored();
+    paintComplete();
   }"""
 
 
