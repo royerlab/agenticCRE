@@ -50,6 +50,21 @@ def load(runs_dir: Path, arms_tsv: Path) -> tuple[pd.DataFrame, list[dict]]:
         s = json.loads(f.read_text())
         s["block"] = r.block
         s["arm_idx"] = int(r.idx)
+        # Robustness readout. min_T above is measured on the run's PEAK-score
+        # element, and the peak is selected by the arm's OWN soft-min score --
+        # a different selection rule at each beta. That is the right primary
+        # readout (the arm is the whole procedure, and the procedure returns its
+        # peak), but the conclusion should not depend on the choice. The
+        # final-round element is selected identically for every arm, so
+        # min_T_final_round is the check on that.
+        pr = d / "per_round_targets.csv"
+        if pr.exists():
+            t = pd.read_csv(pr)
+            last = t.iloc[-1]
+            s["min_T_final_round"] = float(last["min_T"])
+            s["balance_final_round"] = float(last["balance"])
+            s["max_B_final_round"] = float(last["max_B"])
+            s["n_rounds_in_trajectory"] = int(len(t) - 1)
         rows.append(s)
     return pd.DataFrame(rows), missing
 
@@ -63,7 +78,8 @@ def tidy(df: pd.DataFrame) -> pd.DataFrame:
         "trailing_flat_rounds", "n_improving_rounds", "score_total_delta",
         "oracle_calls_design", "oracle_calls_expected", "wall_s", "s_per_round",
         "weak_target", "gpu", "peak_gpu_gb", "shipped_vs_rescore_max_abs_diff",
-        "slurm_job_id",
+        "slurm_job_id", "min_T_final_round", "balance_final_round",
+        "max_B_final_round", "n_rounds_in_trajectory",
     ]
     out = df[[c for c in keep if c in df.columns]].copy()
     out["per_target_T"] = df["per_target_T"].apply(json.dumps)
@@ -81,18 +97,24 @@ def _grid(df: pd.DataFrame, level: str) -> pd.DataFrame:
     )
 
 
-def plateau(df: pd.DataFrame) -> dict:
+def plateau(df: pd.DataFrame, col: str = "min_T") -> dict:
     """PLAN.md 4.1. Smallest beta within tau of the best min_T, with no later
-    arm exceeding it by more than tau."""
-    out: dict = {"per_level": {}, "beta_star": None, "tolerance_frac": PLATEAU_TOL_FRAC}
+    arm exceeding it by more than tau.
+
+    ``col`` is the readout. The pre-registered rule uses ``min_T`` (peak
+    element); ``min_T_final_round`` re-runs the same rule on an element selected
+    identically for every arm, as a robustness check on the peak selection.
+    """
+    out: dict = {"per_level": {}, "beta_star": None,
+                 "tolerance_frac": PLATEAU_TOL_FRAC, "readout": col}
     stars = []
     for level in GRID_LEVELS:
         g = _grid(df, level)
-        if g.empty or g["min_T"].isna().any():
+        if g.empty or col not in g.columns or g[col].isna().any():
             out["per_level"][level] = {"beta_star": None,
                                        "reason": "incomplete ladder"}
             continue
-        M = g["min_T"].to_dict()
+        M = g[col].to_dict()
         order = list(g.index)
         M_star = max(M.values())
         tau = PLATEAU_TOL_FRAC * M_star
@@ -108,7 +130,7 @@ def plateau(df: pd.DataFrame) -> dict:
             "beta_star": chosen,
             "M_star": M_star,
             "tau": tau,
-            "min_T_by_beta": M,
+            "readout_by_beta": M,
             "range_min_T": max(M.values()) - min(M.values()),
         }
         if chosen is not None:
@@ -319,6 +341,10 @@ def main(argv=None) -> int:
             "gpus_used": sorted(set(str(x) for x in t["gpu"].dropna())),
         },
         "plateau": plateau_res,
+        # Same rule, on an element selected identically for every arm. If this
+        # disagrees with `plateau`, the recommendation depends on the peak
+        # selection and the write-up must say so.
+        "plateau_final_round_robustness": plateau(t, col="min_T_final_round"),
         "mechanism_gate": mechanism_gate(t),
         "cost_gate": cost_gate(t),
         "stall_gate": stall_gate(t),
