@@ -176,6 +176,46 @@ stalling to ask the user which cell type they meant. Here the vocabulary answer 
 known, so there is nothing to ask: dropping and reporting is a commitment, and refusing
 under rules 2 or 4 reports a determinate finding.
 
+### 3.3.1 Near-miss handling: orthographic only
+
+An unresolved name gets a ranked near-miss list (`difflib` string similarity against the
+timepoint vocabulary). The harness applies an automatic rename only when the top candidate
+scores at least 0.85 **and** leads the runner-up by at least 0.10. Those renames appear in
+`targets_substituted`, never inside `targets_optimized` alone: a substitution is a
+different experiment from the one requested.
+
+Everything else is returned as `needs_biological_judgement` with its candidates, for a
+caller with domain knowledge to decide.
+
+**The threshold is set where it is because string similarity does not track biology.**
+Measured against the real 16hpf vocabulary on 2026-08-27:
+
+| Requested | Top string match | Score | Correct label | Verdict |
+|---|---|---|---|---|
+| `notocord` | `notochord` | 0.941 | `notochord` | typo, safe to apply |
+| `neural tubes` | `neural tube` | 0.957 | `neural tube` | safe |
+| `somites` | `somite` | 0.923 | `somite` | safe |
+| `midbrain-hindbrain boundary` | `midbrain hindbrain boundary` | 0.963 | same | safe |
+| `cardiomyocyte` | `myotome` | 0.500 | `heart` | heart vs skeletal muscle |
+| `cardiac muscle cell` | `adaxial cell` | 0.645 | `heart` | adaxial is slow-muscle precursor |
+| `pancreas` | `neural crest` | 0.500 | none exists | must drop |
+| `kidney` | `periderm` | 0.429 | `pronephros` | correct label does not rank |
+| `eye` | — | 0.286 | `optic vesicle` | not found by similarity |
+| `blood` | — | — | `hematopoietic system` | not found by similarity |
+| `MHB` | `heart` | 0.250 | `midbrain hindbrain boundary` | abbreviation, scores near zero |
+
+A threshold low enough to catch the synonyms (0.5–0.65) would silently substitute skeletal
+muscle for heart. Do not lower `AUTO_SUBSTITUTE_MIN_SCORE` to cover synonyms. Synonym
+resolution needs biological knowledge or an ontology crosswalk, not string distance. The
+zebrafish checkpoint uses ZFA-style anatomy labels rather than CL terms, so the existing
+mammalian cell-type crosswalk does not apply to it.
+
+Agent-facing behavior is specified in `MULTITARGET_RESOLUTION_PROTOCOL`
+(`src/agenticcre/sdk/prompts.py`): headless runs commit to a decision and record the
+reasoning (requested name, whether an equivalent label exists, substitute-or-drop, and what
+the design can no longer claim); interactive runs may fire one `AskUserQuestion` with the
+real candidate labels as options, but only for genuine ambiguity.
+
 ### 3.4 The activity gate
 
 `rank_pareto` applies a hard floor on target activity before ranking. The floor is

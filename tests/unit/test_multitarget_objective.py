@@ -313,3 +313,142 @@ def test_target_slug_is_bounded_and_never_empty():
     from agenticcre.mcp.optimization_server import _target_slug
     assert len(_target_slug(["x" * 200, "y" * 200])) <= 60
     assert _target_slug(["///"]) == "target"
+
+
+# ---------------------------------------------------------------------------
+# near-miss suggestions and orthographic auto-substitution
+# ---------------------------------------------------------------------------
+
+# The real 16hpf vocabulary (measured 2026-08-27), so the synonym traps below
+# are the ones the agent will actually meet.
+MENU_16HPF = [
+    'adaxial cell', 'brain', 'common myeloid progenitor', 'ectodermal cell',
+    'floor plate', 'hatching gland cell', 'head mesenchyme', 'heart',
+    'hematopoietic system', 'lateral mesoderm', 'lens placode',
+    'midbrain hindbrain boundary', 'myotome', 'neural crest', 'neural tube',
+    'notochord', 'optic vesicle', 'otic placode', 'paraxial mesoderm',
+    'periderm', 'pronephros', 'somite', 'spinal cord neural tube',
+    'telencephalon', 'trigeminal placode',
+]
+
+
+def _menu_tools():
+    d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
+    d.task_df = pd.DataFrame({
+        "zebrafish_anatomy_ontology_class_fine": MENU_16HPF,
+        "timepoint": ["16hpf"] * len(MENU_16HPF),
+    })
+    d._load_model = lambda: None
+    return d
+
+
+def test_typo_is_auto_substituted():
+    res = _menu_tools().resolve_targets(["notocord"], "16hpf")
+    assert res["n_resolved"] == 1
+    sub = res["targets_substituted"][0]
+    assert sub["requested"] == "notocord"
+    assert sub["substituted"] == "notochord"
+    assert sub["match_type"] == "orthographic"
+    assert res["unresolved"] == []
+
+
+def test_plural_typo_is_auto_substituted():
+    res = _menu_tools().resolve_targets(["somites", "neural tubes"], "16hpf")
+    got = {s["requested"]: s["substituted"] for s in res["targets_substituted"]}
+    assert got == {"somites": "somite", "neural tubes": "neural tube"}
+
+
+def test_hyphenation_variant_is_auto_substituted():
+    res = _menu_tools().resolve_targets(["midbrain-hindbrain boundary"], "16hpf")
+    assert res["targets_substituted"][0]["substituted"] == "midbrain hindbrain boundary"
+
+
+def test_cardiomyocyte_is_NOT_auto_substituted_to_myotome():
+    """The load-bearing safety test.
+
+    'cardiomyocyte' scores highest against 'myotome' (0.50) — heart against
+    skeletal muscle. A similarity-threshold low enough to catch synonyms would
+    silently swap the tissue. It must be left for biological judgement.
+    """
+    res = _menu_tools().resolve_targets(["cardiomyocyte"], "16hpf")
+    assert res["n_resolved"] == 0
+    assert "targets_substituted" not in res
+    assert res["unresolved"] == ["cardiomyocyte"]
+
+    judged = res["needs_biological_judgement"]
+    assert judged[0]["requested"] == "cardiomyocyte"
+    # myotome may be SUGGESTED, but never applied.
+    assert "myotome" in [c["candidate"] for c in judged[0]["candidates"]]
+
+
+@pytest.mark.parametrize("name", ["cardiomyocyte", "pancreas", "cardiac muscle cell"])
+def test_synonyms_and_absent_tissues_are_never_auto_substituted(name):
+    res = _menu_tools().resolve_targets([name], "16hpf")
+    assert "targets_substituted" not in res
+    assert res["n_resolved"] == 0
+
+
+def test_needs_judgement_carries_the_full_vocabulary_for_the_agent():
+    res = _menu_tools().resolve_targets(["cardiomyocyte"], "16hpf")
+    # The biologically correct answer ('heart') must be reachable even though
+    # string similarity does not rank it.
+    assert "heart" in res["available_celltypes"]
+
+
+def test_auto_substitute_can_be_disabled():
+    res = _menu_tools().resolve_targets(
+        ["notocord"], "16hpf", auto_substitute=False
+    )
+    assert res["n_resolved"] == 0
+    assert "targets_substituted" not in res
+
+
+def test_substitution_does_not_duplicate_an_already_requested_target():
+    """Asking for 'notochord' and 'notocord' must not add notochord twice."""
+    res = _menu_tools().resolve_targets(["notochord", "notocord"], "16hpf")
+    assert res["resolved"] == ["notochord"]
+    assert len(res["target_indices"]) == 1
+
+
+def test_mixed_request_reports_each_category_separately():
+    res = _menu_tools().resolve_targets(
+        ["neural tube", "notocord", "cardiomyocyte", "zzzqqq"], "16hpf"
+    )
+    assert set(res["resolved"]) == {"neural tube", "notochord"}
+    assert [s["requested"] for s in res["targets_substituted"]] == ["notocord"]
+    assert "cardiomyocyte" in res["unresolved"]
+    assert "zzzqqq" in res["unresolved"]
+    # A name with no similar-looking candidate at all needs no judgement call.
+    judged = [j["requested"] for j in res["needs_biological_judgement"]]
+    assert "cardiomyocyte" in judged
+    assert "zzzqqq" not in judged
+
+
+def test_substituted_targets_are_counted_but_flagged():
+    res = _menu_tools().resolve_targets(["notocord", "neural tube"], "16hpf")
+    assert res["n_resolved"] == 2
+    assert res["n_targets_substituted"] == 1
+    # The substitution is visible, so a report cannot call it an exact match.
+    assert res["targets_substituted"][0]["requested"] == "notocord"
+
+
+def test_near_misses_are_reported_for_every_unresolved_name():
+    res = _menu_tools().resolve_targets(["cardiomyocyte"], "16hpf")
+    assert "cardiomyocyte" in res["near_misses"]
+    scores = [c["score"] for c in res["near_misses"]["cardiomyocyte"]]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_auto_substitution_requires_a_margin_over_the_runner_up():
+    """An ambiguous top-2 must not be guessed."""
+    d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
+    tied = [{"candidate": "a", "score": 0.90}, {"candidate": "b", "score": 0.88}]
+    assert d._auto_substitution(tied) is None
+    clear = [{"candidate": "a", "score": 0.95}, {"candidate": "b", "score": 0.60}]
+    assert d._auto_substitution(clear)["substituted"] == "a"
+
+
+def test_auto_substitution_requires_a_high_absolute_score():
+    d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
+    weak = [{"candidate": "myotome", "score": 0.50}]
+    assert d._auto_substitution(weak) is None

@@ -575,11 +575,18 @@ def decima_optimize(
             ),
             "targets_requested": resolution["requested"],
             "targets_dropped": resolution["unresolved"],
+            "near_misses": resolution.get("near_misses"),
+            "needs_biological_judgement": resolution.get(
+                "needs_biological_judgement"
+            ),
             "available_celltypes": resolution.get("available_celltypes", []),
             "hint": (
                 "Cell type names must match the checkpoint vocabulary exactly. "
-                "Call decima_list_celltypes(timepoint) for the valid list; note "
-                "most (celltype, timepoint) pairs have no head."
+                "See near_misses for similar-LOOKING names, but note the score "
+                "is string similarity, not biological relatedness: at 16hpf "
+                "'cardiomyocyte' scores highest against 'myotome' (heart vs "
+                "skeletal muscle). Pick the biologically correct label from "
+                "available_celltypes, then retry."
             ),
             "best_sequence": start_sequence,
             "best_score": 0.0,
@@ -693,6 +700,12 @@ def decima_optimize(
         "targets_optimized": result.get("targets_optimized"),
         "targets_dropped": result.get("targets_dropped"),
         "targets_dropped_reason": result.get("targets_dropped_reason"),
+        # A substitution is a DIFFERENT experiment from the one requested; it is
+        # reported separately so it can never be read as an exact match.
+        "targets_substituted": result.get("targets_substituted"),
+        "n_targets_substituted": result.get("n_targets_substituted"),
+        "needs_biological_judgement": result.get("needs_biological_judgement"),
+        "near_misses": result.get("near_misses"),
         "multitarget": result.get("multitarget"),
         "softmin_beta": result.get("softmin_beta"),
         "per_target_T": result.get("per_target_T"),

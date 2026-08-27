@@ -504,10 +504,76 @@ class ZebrafishDecimaTools:
         timepoint_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
         return celltype_col, timepoint_col
 
+    # Near-miss thresholds. Measured against the real 16hpf vocabulary on
+    # 2026-08-27: string similarity resolves TYPOS reliably (notocord ->
+    # notochord 0.941, somites -> somite 0.923, neural tubes -> neural tube
+    # 0.957) and SYNONYMS catastrophically (cardiomyocyte -> myotome 0.500,
+    # i.e. heart -> skeletal muscle; pancreas -> neural crest 0.500; kidney ->
+    # periderm 0.429 while the correct pronephros does not even rank).
+    #
+    # So auto-substitution is restricted to orthographic matches, and anything
+    # below that is surfaced as a suggestion for a caller with biological
+    # knowledge to judge. Never raise AUTO_SUBSTITUTE_MIN_SCORE's job to
+    # synonym resolution by lowering it.
+    NEAR_MISS_SUGGEST_CUTOFF = 0.45
+    AUTO_SUBSTITUTE_MIN_SCORE = 0.85
+    AUTO_SUBSTITUTE_MIN_MARGIN = 0.10
+
+    def near_misses(
+        self,
+        name: str,
+        vocabulary: List[str],
+        n: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """Rank vocabulary entries by string similarity to `name`.
+
+        Orthographic only. A high score means the strings look alike, NOT that
+        the cell types are related — see the class-level note.
+        """
+        import difflib
+
+        scored = [
+            {
+                "candidate": c,
+                "score": round(
+                    difflib.SequenceMatcher(None, name.lower(), c.lower()).ratio(), 3
+                ),
+            }
+            for c in vocabulary
+        ]
+        scored.sort(key=lambda d: -d["score"])
+        return [d for d in scored[:n] if d["score"] >= self.NEAR_MISS_SUGGEST_CUTOFF]
+
+    def _auto_substitution(
+        self, candidates: List[Dict[str, Any]]
+    ) -> Optional[Dict[str, Any]]:
+        """Decide whether a near-miss list justifies an automatic rename.
+
+        Requires a high absolute score AND a clear margin over the runner-up,
+        so an ambiguous pair is left for the caller instead of being guessed.
+        """
+        if not candidates:
+            return None
+        top = candidates[0]
+        if top["score"] < self.AUTO_SUBSTITUTE_MIN_SCORE:
+            return None
+        runner_up = candidates[1]["score"] if len(candidates) > 1 else 0.0
+        margin = round(top["score"] - runner_up, 3)
+        if margin < self.AUTO_SUBSTITUTE_MIN_MARGIN:
+            return None
+        return {
+            "substituted": top["candidate"],
+            "score": top["score"],
+            "runner_up_score": runner_up,
+            "margin": margin,
+            "match_type": "orthographic",
+        }
+
     def resolve_targets(
         self,
         target_celltypes: Union[str, List[str]],
         timepoint: str = '16hpf',
+        auto_substitute: bool = True,
     ) -> Dict[str, Any]:
         """Resolve K target cell types to head indices, reporting coverage.
 
@@ -562,6 +628,7 @@ class ZebrafishDecimaTools:
                 ordered.append(name)
 
         at_tp = self.task_df[self.task_df[timepoint_col] == timepoint]
+        vocabulary = sorted(str(c) for c in at_tp[celltype_col].unique())
 
         target_groups: Dict[str, List[int]] = {}
         unresolved: List[str] = []
@@ -571,6 +638,33 @@ class ZebrafishDecimaTools:
                 target_groups[name] = [int(i) for i in idx]
             else:
                 unresolved.append(name)
+
+        # Near-miss suggestions for every unresolved name, and an orthographic
+        # auto-substitution where one is unambiguous. A substitution is a
+        # DIFFERENT experiment from the one requested, so it is recorded
+        # separately and never folded silently into the resolved list.
+        near: Dict[str, List[Dict[str, Any]]] = {}
+        substituted: List[Dict[str, Any]] = []
+        needs_judgement: List[Dict[str, Any]] = []
+        still_unresolved: List[str] = []
+
+        for name in unresolved:
+            candidates = self.near_misses(name, vocabulary)
+            near[name] = candidates
+            sub = self._auto_substitution(candidates) if auto_substitute else None
+
+            if sub and sub["substituted"] not in target_groups:
+                idx = at_tp.index[at_tp[celltype_col] == sub["substituted"]].tolist()
+                target_groups[sub["substituted"]] = [int(i) for i in idx]
+                substituted.append({"requested": name, **sub})
+            elif candidates:
+                # Similar-looking names exist but none is safe to apply
+                # automatically. String similarity does not imply biological
+                # relatedness, so this needs a caller with domain knowledge.
+                needs_judgement.append({"requested": name, "candidates": candidates})
+                still_unresolved.append(name)
+            else:
+                still_unresolved.append(name)
 
         target_indices = sorted({i for g in target_groups.values() for i in g})
         background_indices = sorted(
@@ -583,15 +677,22 @@ class ZebrafishDecimaTools:
             "background_indices": background_indices,
             "requested": ordered,
             "resolved": list(target_groups.keys()),
-            "unresolved": unresolved,
+            "unresolved": still_unresolved,
             "n_requested": len(ordered),
             "n_resolved": len(target_groups),
             "timepoint": timepoint,
         }
-        if unresolved:
-            out["available_celltypes"] = sorted(
-                str(c) for c in at_tp[celltype_col].unique()
-            )
+        if substituted:
+            out["targets_substituted"] = substituted
+            out["n_targets_substituted"] = len(substituted)
+        if needs_judgement:
+            # The field name is the instruction: a caller must decide, using
+            # biology rather than string distance.
+            out["needs_biological_judgement"] = needs_judgement
+        if near:
+            out["near_misses"] = near
+        if still_unresolved or needs_judgement:
+            out["available_celltypes"] = vocabulary
         return out
 
     def filter_celltypes(
@@ -1423,6 +1524,15 @@ class ZebrafishDecimaTools:
             result['targets_requested'] = resolution['requested']
             result['targets_optimized'] = resolution['resolved']
             result['targets_dropped'] = resolution['unresolved']
+            if resolution.get('targets_substituted'):
+                result['targets_substituted'] = resolution['targets_substituted']
+                result['n_targets_substituted'] = resolution['n_targets_substituted']
+            if resolution.get('needs_biological_judgement'):
+                result['needs_biological_judgement'] = (
+                    resolution['needs_biological_judgement']
+                )
+            if resolution.get('near_misses'):
+                result['near_misses'] = resolution['near_misses']
             if resolution['unresolved']:
                 result['targets_dropped_reason'] = (
                     f"no head for this cell type at {timepoint} on the loaded "
