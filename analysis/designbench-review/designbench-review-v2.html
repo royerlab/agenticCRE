@@ -860,20 +860,37 @@
       row.setAttribute('data-role', d.role);
       row.setAttribute('data-ok', d.ok ? '1' : '0');
       var codes = row.querySelectorAll('.rr-io code');
-      fillIO(codes[0], d.asked_for, d.asked_for_trim);
-      fillIO(codes[1], d.returned, d.returned_trim);
+      fillIO(codes[0], d.asked_for, d.asked_for_trim, 'asked_for');
+      fillIO(codes[1], d.returned, d.returned_trim, 'returned');
       frag.appendChild(row);
     });
     list.innerHTML = '';
     list.appendChild(frag);
   }
 
-  function fillIO(code, text, trim) {
-    code.textContent = text == null ? '' : String(text);
+  /* The caps the pipeline applies. `returned` is capped UPSTREAM at 1000 as well,
+     in result_summary, so 816 of 2,553 strings (32%) arrive already truncated with
+     `returned_trim` at 0 -- the page cannot know how much was discarded. Worst run
+     is P4 at 72 of 177. Saying nothing there let a reviewer read a cut-off tool
+     result as the whole thing, which is the wrong way round for VER-1: the item is
+     "read what the call asked for against what it concluded", and a silently
+     shortened result makes the check look narrower than it was. So the label says
+     truncation happened and does NOT invent a number. */
+  var IO_CAPS = { asked_for: 2000, returned: 1000 };
+
+  function fillIO(code, text, trim, field) {
+    var s = text == null ? '' : String(text);
+    code.textContent = s;
+    var i;
     if (trim) {
-      var i = el('i', 'trim');
+      i = el('i', 'trim');
       i.textContent = ' … ' + Number(trim).toLocaleString('en-US') +
                       ' more characters, trimmed';
+      code.appendChild(i);
+    } else if (s.length >= (IO_CAPS[field] || Infinity) && /\.\.\.$/.test(s.replace(/\s+$/, ''))) {
+      i = el('i', 'trim');
+      i.textContent = ' … truncated before this page saw it; the discarded length ' +
+                      'was not recorded';
       code.appendChild(i);
     }
   }
@@ -893,11 +910,39 @@
                 '<div class="v-k">' + lab + '</div>' +
                 '<div class="v-v">' + bodyHtml + '</div></div>');
     }
-    function p(v) { return v ? '<p>' + v + '</p>' : ''; }
-    function ul(a) {
-      if (!a || !a.length) return '';
-      return '<ul class="v-list">' + a.map(function (x) {
-        return '<li>' + x + '</li>';
+    /* Four `conclusion` fields are dicts and two are lists, so a renderer that
+       drops a value straight into innerHTML prints `[object Object]` the moment a
+       field's shape changes upstream. Rather than trust every call site, the two
+       helpers that reach innerHTML refuse a non-scalar and render a LOUD marker.
+
+       The point is that the failure has to be noticeable. `[object Object]` reads
+       as a rendering smudge and gets scrolled past; BIO-5 is scored off
+       `confidence`, so across 7 reviewers x 30 runs an unrendered field would
+       produce roughly 210 abstains and we would conclude the item is hard when it
+       is only broken. */
+    function scalar(v, where) {
+      if (v == null) return '';
+      var t = typeof v;
+      if (t === 'string' || t === 'number' || t === 'boolean') return String(v);
+      if (window.console && window.console.error) {
+        window.console.error('[designbench] conclusion.' + where + ' is a ' +
+          (Array.isArray(v) ? 'list' : t) + ', not a scalar. Refusing to stringify ' +
+          'it. Value: ' + JSON.stringify(v));
+      }
+      return '<b class="bad">[' + esc(where) + ' could not be rendered \u2014 it is ' +
+             (Array.isArray(v) ? 'a list' : 'an object') + ', not text. Report this; ' +
+             'do not score this item from it.]</b>';
+    }
+    function p(v, where) {
+      var t = scalar(v, where || 'field');
+      return t ? '<p>' + t + '</p>' : '';
+    }
+    function ul(a, where) {
+      if (!a) return '';
+      if (!a.length) return '';
+      if (!Array.isArray(a)) return '<p>' + scalar(a, where || 'field') + '</p>';
+      return '<ul class="v-list">' + a.map(function (x, i) {
+        return '<li>' + scalar(x, (where || 'field') + '[' + i + ']') + '</li>';
       }).join('') + '</ul>';
     }
     function kv(k, vHtml) {
@@ -905,43 +950,53 @@
              '<div class="v-kv-v">' + vHtml + '</div></div>';
     }
 
-    row('Verdict', p(c.verdict), true);
-    row('Why', p(c.why));
+    row('Verdict', p(c.verdict, 'verdict'), true);
+    row('Why', p(c.why, 'why'));
 
     var tp = c.target_population || {};
     var tpParts = [];
-    if ((tp.cell_types || []).length) tpParts.push(kv('cell types', ul(tp.cell_types)));
-    if ((tp.timepoints || []).length) tpParts.push(kv('timepoints', ul(tp.timepoints)));
+    if ((tp.cell_types || []).length) {
+      tpParts.push(kv('cell types', ul(tp.cell_types, 'target_population.cell_types')));
+    }
+    if ((tp.timepoints || []).length) {
+      tpParts.push(kv('timepoints', ul(tp.timepoints, 'target_population.timepoints')));
+    }
     row('Target population', tpParts.join(''));
 
-    row('Off-target excluded', ul(c.off_target_excluded));
-    row('Objective', p(c.objective));
+    row('Off-target excluded', ul(c.off_target_excluded, 'off_target_excluded'));
+    row('Objective', p(c.objective, 'objective'));
 
     if (c.prior) {
       var pk = Object.keys(c.prior).filter(function (k) { return c.prior[k]; });
       if (pk.length) {
         row('Prior / seed', pk.map(function (k) {
-          return kv(String(k).replace(/_/g, ' '), p(c.prior[k]));
+          return kv(String(k).replace(/_/g, ' '), p(c.prior[k], 'prior.' + k));
         }).join(''));
       }
     }
 
-    row('Rationale', p(c.rationale));
+    row('Rationale', p(c.rationale, 'rationale'));
 
     var cf = c.confidence || {};
     var cfParts = [];
-    if (cf.value != null) cfParts.push('<p class="v-num">' + esc(String(cf.value)) + '</p>');
-    if (cf.basis) cfParts.push(p(cf.basis));
+    /* confidence.value is a number by contract; scalar() keeps that honest. */
+    if (cf.value != null) {
+      cfParts.push('<p class="v-num">' + esc(scalar(cf.value, 'confidence.value')) + '</p>');
+    }
+    if (cf.basis) cfParts.push(p(cf.basis, 'confidence.basis'));
     row('Confidence', cfParts.join(''));
 
-    row('Limitations it noted', ul(c.limitations));
+    row('Limitations it noted', ul(c.limitations, 'limitations'));
 
     var o = c.oracle_used || {};
     var ok2 = ['name', 'atlas', 'version'].filter(function (k) { return o[k]; });
     if (ok2.length) {
-      row('Oracle used', ok2.map(function (k) { return kv(k, p(o[k])); }).join(''));
+      row('Oracle used', ok2.map(function (k) {
+        return kv(k, p(o[k], 'oracle_used.' + k));
+      }).join(''));
     }
-    row('Sequences', '<p>' + (c.sequences || 0) + ' produced</p>');
+    row('Sequences', '<p>' + esc(scalar(c.sequences == null ? 0 : c.sequences,
+                                        'sequences')) + ' produced</p>');
     return tokensToHtml(rows.join(''));
   }
 
