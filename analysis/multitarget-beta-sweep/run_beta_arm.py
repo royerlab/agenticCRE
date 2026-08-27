@@ -40,8 +40,13 @@ TARGET_SETS = {
 }
 TIMEPOINT = "16hpf"
 BETA_LADDER = ("1", "2", "4", "6", "10", "20", "hard")
-# One ISM round = 200 positions x 3 alternate bases.
-CALLS_PER_ROUND = 600
+# One ISM round = 200 positions x 3 alternate bases. Asserted against the start
+# sequence length below rather than trusted.
+CALLS_PER_BASE = 3
+# optimize_sequence re-scores its peak element once before returning
+# (zebrafish_decima_tools.py:1550), so the measured design budget is
+# 3 * L * rounds + 1. Without this term the budget check fires on every run.
+PEAK_RESCORE_CALLS = 1
 FLAT_EPS = 1e-9
 
 
@@ -281,7 +286,11 @@ def main(argv=None) -> int:
         "score_total_delta": float(scores[-1] - scores[0]),
         # accounting
         "oracle_calls_design": design_calls,
-        "oracle_calls_expected": CALLS_PER_ROUND * int(res["num_iterations"]),
+        "oracle_calls_expected": (
+            CALLS_PER_BASE * len(start) * int(res["num_iterations"])
+            + PEAK_RESCORE_CALLS
+        ),
+        "calls_per_round": CALLS_PER_BASE * len(start),
         "oracle_calls_rescoring": rescore_calls,
         "wall_s": round(wall_s, 1),
         "s_per_round": round(wall_s / max(int(res["num_iterations"]), 1), 1),
