@@ -263,6 +263,52 @@ def inconclusiveness(df: pd.DataFrame, plateau_res: dict) -> dict:
     return out
 
 
+def difficulty_axis_check(runs_dir: Path, arms_tsv: Path) -> dict:
+    """Validate the difficulty axis from the trajectories, not from one point.
+
+    The design calls EASY "co-expressing" and HARD "unrelated germ layers" on
+    biological grounds, and the start sequence agrees (balance 0.939 / 0.667 /
+    0.542). That is one sequence. Every run also produced 41 sequences with a T
+    for each target, so the across-sequence correlation between the two targets
+    is available for free: strongly positive means the oracle cannot separate
+    them (a design that raises one raises the other), near zero or negative
+    means raising one costs the other. That is what "difficulty" has to mean for
+    beta to matter at all.
+
+    Pooled over every arm at a level, so it is not a property of one beta.
+    """
+    arms = pd.read_csv(arms_tsv, sep="\t")
+    out: dict = {}
+    for level in ["easy", "moderate", "hard"]:
+        pairs: list[tuple[float, float]] = []
+        n_runs = 0
+        names: list[str] = []
+        for r in arms[arms.level == level].itertuples():
+            f = runs_dir / f"{level}_beta{r.beta}_s{r.start_index}" / \
+                "per_round_targets.csv"
+            if not f.exists():
+                continue
+            t = pd.read_csv(f)
+            cols = [c for c in t.columns if c.startswith("T[")]
+            if len(cols) != 2:
+                continue
+            names = cols
+            pairs.extend(zip(t[cols[0]].tolist(), t[cols[1]].tolist()))
+            n_runs += 1
+        if len(pairs) < 3:
+            out[level] = {"n_runs": n_runs, "reason": "too few points"}
+            continue
+        a = np.array([p[0] for p in pairs])
+        b = np.array([p[1] for p in pairs])
+        out[level] = {
+            "n_runs_pooled": n_runs,
+            "n_points": int(len(a)),
+            "targets": names,
+            "pearson_r": float(np.corrcoef(a, b)[0, 1]),
+        }
+    return out
+
+
 def score_ordering_contrast(df: pd.DataFrame) -> dict:
     """What ranking on the swept score WOULD have said, per level.
 
@@ -349,6 +395,8 @@ def main(argv=None) -> int:
         "cost_gate": cost_gate(t),
         "stall_gate": stall_gate(t),
         "inconclusiveness": inconclusiveness(t, plateau_res),
+        "difficulty_axis_check": difficulty_axis_check(Path(args.runs),
+                                                       Path(args.arms)),
         "score_ordering_contrast": score_ordering_contrast(t),
     }
     (outdir / "verdict.json").write_text(json.dumps(verdict, indent=2, default=str))
