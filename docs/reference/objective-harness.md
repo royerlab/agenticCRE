@@ -169,7 +169,14 @@ Resolution runs once, before the first forward pass:
 5. Stamp the payload so a downstream summary cannot claim more than happened:
    `n_targets_requested`, `n_targets_optimized`, `targets_requested`, `targets_optimized`,
    `targets_dropped`, `targets_dropped_reason`, `per_target_T`, `multitarget`,
-   `softmin_beta`.
+   `softmin_beta`, and where applicable `targets_substituted`, `targets_duplicate`,
+   `needs_biological_judgement`, `near_misses`.
+
+Per-target activity is obtained by re-scoring the peak sequence in one extra forward pass
+after the optimization finishes. That pass is guarded: if it fails, `best_sequence` and
+`best_score` are still returned and `per_target_error` records why per-target activity and
+the dark-target check are unavailable. A completed run is never discarded for a reporting
+failure.
 
 This is consistent with the repository's commit-never-defer rule. That rule forbids
 stalling to ask the user which cell type they meant. Here the vocabulary answer is already
@@ -184,8 +191,16 @@ scores at least 0.85 **and** leads the runner-up by at least 0.10. Those renames
 `targets_substituted`, never inside `targets_optimized` alone: a substitution is a
 different experiment from the one requested.
 
-Everything else is returned as `needs_biological_judgement` with its candidates, for a
-caller with domain knowledge to decide.
+Every other unresolved name is returned in `needs_biological_judgement`, for a caller with
+domain knowledge to decide. Names appear there **whether or not they have a similar-looking
+candidate**, and `candidates` may be an empty list. Gating that field on the suggestion
+cutoff would use string distance to decide which names deserve biological attention, which
+is the one thing string distance cannot do: in the table below `kidney`, `eye` and `blood`
+all score below the cutoff while `cardiomyocyte` scores above it and points at the wrong
+tissue.
+
+A second spelling of a label already in the target set is reported in `targets_duplicate`,
+not `needs_biological_judgement`. It is a duplicate, not a biology question.
 
 **The threshold is set where it is because string similarity does not track biology.**
 Measured against the real 16hpf vocabulary on 2026-08-27:
@@ -258,6 +273,15 @@ were scored by a different objective, and the two scales are not comparable.
 
 `start_score` uses the same objective as the run. Where the objective does not support the
 mode, `start_score` and `improvement` are `None` rather than a number that mixes scales.
+
+`optimize_sequence` dispatches to two backends whose keyword sets differ. Neither accepts
+`**kwargs`, so a forwarded stray key would raise an unexpected-keyword `TypeError` that the
+tool registry turns into a soft `{"error": ...}` dict — a partial-looking result rather than
+a rejected call. The dispatcher therefore drops the other backend's keys and reports them in
+`ignored_args`. Decima-only keys include `softmin_beta`, `timepoint` and the scaffold and
+temporal parameters; gReLU-only keys include `seed`, `organism`, `off_target_celltypes`,
+`element_window` and `batch_size`. Notably `seed` passed to Decima is dropped and reported,
+because Decima has no RNG seed (see item 5 below).
 
 **Scores are not comparable across:** objectives, reporter scaffolds, or checkpoints.
 `decima_optimize_seeds_wait` enforces the first case: when its arms used different

@@ -999,6 +999,22 @@ _GRELU_OPTIMIZE_MODELS = {
 }
 
 
+# Keys that belong to exactly one backend. The dispatcher forwards its payload
+# verbatim, and neither decima_optimize nor grelu_optimize accepts **kwargs, so
+# an unrecognised key becomes an unexpected-keyword TypeError that the tool
+# registry converts into a soft {"error": ...} dict — a partial-looking result
+# rather than a rejected call. Drop the other backend's keys instead.
+_DECIMA_ONLY_KEYS = frozenset({
+    "timepoint", "cargo_seq", "fp_name", "insertion_site", "include_utr",
+    "legacy_scaffold", "softmin_beta", "temporal_pattern", "timepoints",
+    "lambda_offtarget", "lambda_pattern", "lambda_smooth", "lambda_magnitude",
+    "peak_timepoint",
+})
+_GRELU_ONLY_KEYS = frozenset({
+    "organism", "off_target_celltypes", "element_window", "batch_size", "seed",
+})
+
+
 @tool(
     "optimize_sequence",
     enrich_description(
@@ -1111,6 +1127,15 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     model = args.get("model", "decima")
     payload = {k: v for k, v in args.items() if k != "model"}
 
+    # Report what was dropped rather than discarding it silently: a caller who
+    # passed seed= to Decima should learn that Decima has no seed.
+    if model in ("decima", "daniodecima"):
+        dropped = sorted(k for k in payload if k in _GRELU_ONLY_KEYS)
+    else:
+        dropped = sorted(k for k in payload if k in _DECIMA_ONLY_KEYS)
+    for k in dropped:
+        payload.pop(k)
+
     if model in ("decima", "daniodecima"):
         # decima_optimize uses ``objective_mode``; rename ``objective`` ->
         # ``objective_mode`` if the caller used the dispatcher kwarg.
@@ -1124,6 +1149,13 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(
             f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
             f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+        )
+
+    if dropped and isinstance(result, dict):
+        result["ignored_args"] = dropped
+        result["ignored_args_reason"] = (
+            f"not supported by model={model!r} and dropped before the call; "
+            "passing them had no effect"
         )
 
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}

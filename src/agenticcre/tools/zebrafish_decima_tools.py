@@ -648,23 +648,37 @@ class ZebrafishDecimaTools:
         needs_judgement: List[Dict[str, Any]] = []
         still_unresolved: List[str] = []
 
+        duplicates: List[Dict[str, Any]] = []
+
         for name in unresolved:
             candidates = self.near_misses(name, vocabulary)
-            near[name] = candidates
+            if candidates:
+                near[name] = candidates
             sub = self._auto_substitution(candidates) if auto_substitute else None
 
-            if sub and sub["substituted"] not in target_groups:
+            if sub and sub["substituted"] in target_groups:
+                # A second spelling of a label already in the target set. This
+                # needs no biological judgement — it is a duplicate.
+                duplicates.append({"requested": name, "duplicate_of": sub["substituted"]})
+                continue
+
+            if sub:
                 idx = at_tp.index[at_tp[celltype_col] == sub["substituted"]].tolist()
                 target_groups[sub["substituted"]] = [int(i) for i in idx]
                 substituted.append({"requested": name, **sub})
-            elif candidates:
-                # Similar-looking names exist but none is safe to apply
-                # automatically. String similarity does not imply biological
-                # relatedness, so this needs a caller with domain knowledge.
-                needs_judgement.append({"requested": name, "candidates": candidates})
-                still_unresolved.append(name)
-            else:
-                still_unresolved.append(name)
+                continue
+
+            # EVERY remaining unresolved name needs biological judgement,
+            # whether or not it has a similar-LOOKING candidate. Gating this on
+            # the similarity cutoff would use string distance to decide which
+            # names deserve biological attention, which is exactly what string
+            # distance cannot do: measured on the 16hpf vocabulary, kidney
+            # (-> pronephros), eye (-> optic vesicle) and blood
+            # (-> hematopoietic system) all score below the suggestion cutoff,
+            # while cardiomyocyte scores above it and points at the wrong
+            # tissue. `candidates` may therefore be empty.
+            needs_judgement.append({"requested": name, "candidates": candidates})
+            still_unresolved.append(name)
 
         target_indices = sorted({i for g in target_groups.values() for i in g})
         background_indices = sorted(
@@ -685,6 +699,8 @@ class ZebrafishDecimaTools:
         if substituted:
             out["targets_substituted"] = substituted
             out["n_targets_substituted"] = len(substituted)
+        if duplicates:
+            out["targets_duplicate"] = duplicates
         if needs_judgement:
             # The field name is the instruction: a caller must decide, using
             # biology rather than string distance.
@@ -1545,19 +1561,35 @@ class ZebrafishDecimaTools:
             result['softmin_beta'] = softmin_beta if use_multitarget else None
             result['multitarget'] = use_multitarget
 
-            # Re-score the peak sequence to report per-target T honestly.
+            # Re-score the peak sequence to report per-target T honestly. This
+            # is one extra forward pass AFTER the optimization has finished, so
+            # a failure here must not discard a completed run: report the
+            # reason and keep best_sequence / best_score.
+            per_target = None
             if use_multitarget and peak['element'] is not None:
-                peak_pred = self.predict_activity(
-                    element_sequence=peak['element'], cargo_seq=cargo_seq
-                )
-                _s, _t, _b, per_target = self._compute_multitarget_objective(
-                    peak_pred,
-                    target_groups,
-                    background_indices,
-                    objective_mode=objective_mode,
-                    ratio_epsilon=ratio_epsilon,
-                    softmin_beta=softmin_beta,
-                )
+                try:
+                    peak_pred = self.predict_activity(
+                        element_sequence=peak['element'], cargo_seq=cargo_seq
+                    )
+                    _s, _t, _b, per_target = self._compute_multitarget_objective(
+                        peak_pred,
+                        target_groups,
+                        background_indices,
+                        objective_mode=objective_mode,
+                        ratio_epsilon=ratio_epsilon,
+                        softmin_beta=softmin_beta,
+                    )
+                except Exception as exc:  # noqa: BLE001 - never lose the run
+                    result['per_target_error'] = (
+                        f"peak re-scoring failed ({type(exc).__name__}: {exc}); "
+                        "best_sequence and best_score are unaffected, but "
+                        "per-target activity is unavailable and the dark-target "
+                        "check could not run"
+                    )
+                    if verbose:
+                        print(f"⚠ {result['per_target_error']}")
+
+            if per_target is not None:
                 result['per_target'] = per_target
                 result['per_target_T'] = {
                     k: v['target_mean'] for k, v in per_target.items()

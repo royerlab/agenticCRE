@@ -418,10 +418,14 @@ def test_mixed_request_reports_each_category_separately():
     assert [s["requested"] for s in res["targets_substituted"]] == ["notocord"]
     assert "cardiomyocyte" in res["unresolved"]
     assert "zzzqqq" in res["unresolved"]
-    # A name with no similar-looking candidate at all needs no judgement call.
+    # EVERY unresolved name needs a judgement entry, with or without
+    # candidates: whether a name has a similar-LOOKING label says nothing about
+    # whether an equivalent cell type exists.
     judged = [j["requested"] for j in res["needs_biological_judgement"]]
-    assert "cardiomyocyte" in judged
-    assert "zzzqqq" not in judged
+    assert judged == ["cardiomyocyte", "zzzqqq"]
+    by_name = {j["requested"]: j["candidates"] for j in res["needs_biological_judgement"]}
+    assert by_name["cardiomyocyte"]  # has near-misses (none safe to apply)
+    assert by_name["zzzqqq"] == []   # has none, still surfaced
 
 
 def test_substituted_targets_are_counted_but_flagged():
@@ -452,3 +456,135 @@ def test_auto_substitution_requires_a_high_absolute_score():
     d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
     weak = [{"candidate": "myotome", "score": 0.50}]
     assert d._auto_substitution(weak) is None
+
+
+# ---------------------------------------------------------------------------
+# Review fixes (PR #282 self-review)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name,correct", [
+    ("cardiomyocyte", "heart"),            # top string match is myotome (0.500)
+    ("kidney", "pronephros"),              # top string match periderm (0.429)
+    ("eye", "optic vesicle"),              # correct label does not rank at all
+    ("blood", "hematopoietic system"),     # correct label does not rank at all
+])
+def test_every_unresolved_name_needs_biological_judgement(name, correct):
+    """Fix 1: the field must not be gated on the string-similarity cutoff.
+
+    kidney/eye/blood all score BELOW NEAR_MISS_SUGGEST_CUTOFF, so they used to
+    be omitted from needs_biological_judgement while cardiomyocyte (0.500) was
+    included. All four need identical biological judgement, and using string
+    distance to choose which ones get flagged is the very thing string distance
+    cannot do.
+    """
+    res = _menu_tools().resolve_targets([name], "16hpf")
+    judged = {j["requested"] for j in res["needs_biological_judgement"]}
+    assert name in judged
+    # The biologically correct label is always reachable from the payload.
+    assert correct in res["available_celltypes"]
+
+
+def test_needs_judgement_entry_may_carry_no_candidates():
+    """A name with no similar-looking label still gets an entry, with []."""
+    res = _menu_tools().resolve_targets(["eye"], "16hpf")
+    entry = [j for j in res["needs_biological_judgement"] if j["requested"] == "eye"][0]
+    assert entry["candidates"] == []
+
+
+def test_near_misses_omits_names_that_have_none():
+    res = _menu_tools().resolve_targets(["eye"], "16hpf")
+    assert "eye" not in res.get("near_misses", {})
+
+
+def test_second_typo_of_a_resolved_label_is_a_duplicate_not_a_biology_question():
+    """Fix 3: notochrd after notocord->notochord is a duplicate, not judgement."""
+    res = _menu_tools().resolve_targets(["notocord", "notochrd"], "16hpf")
+    assert res["resolved"] == ["notochord"]
+    assert len(res["target_indices"]) == 1
+    dupes = {d["requested"]: d["duplicate_of"] for d in res["targets_duplicate"]}
+    assert dupes == {"notochrd": "notochord"}
+    judged = {j["requested"] for j in res.get("needs_biological_judgement", [])}
+    assert "notochrd" not in judged
+    assert "notochrd" not in res["unresolved"]
+
+
+def test_typo_of_an_explicitly_requested_label_is_a_duplicate():
+    res = _menu_tools().resolve_targets(["notochord", "notocord"], "16hpf")
+    assert res["resolved"] == ["notochord"]
+    assert res["targets_duplicate"][0]["requested"] == "notocord"
+
+
+def test_no_duplicate_field_when_there_are_none():
+    res = _menu_tools().resolve_targets(["notochord", "neural tube"], "16hpf")
+    assert "targets_duplicate" not in res
+
+
+# --- Fix 2: dispatcher must not forward the other backend's kwargs ----------
+
+def test_decima_only_and_grelu_only_key_sets_are_disjoint():
+    from agenticcre.mcp.optimization_server import (
+        _DECIMA_ONLY_KEYS, _GRELU_ONLY_KEYS,
+    )
+    assert not (_DECIMA_ONLY_KEYS & _GRELU_ONLY_KEYS)
+
+
+def test_grelu_optimize_does_not_accept_softmin_beta():
+    """The premise of fix 2: forwarding it would be a TypeError."""
+    import inspect
+    from agenticcre.sdk.tools import grelu_tools as sg
+    params = inspect.signature(sg.grelu_optimize).parameters
+    assert "softmin_beta" not in params
+    assert not any(p.kind == p.VAR_KEYWORD for p in params.values())
+
+
+def _dispatch(args):
+    """Run the dispatcher with execute_with_slurm stubbed to echo its payload."""
+    import asyncio, json
+    from agenticcre.mcp import optimization_server as srv
+
+    seen = {}
+
+    async def _fake(tool_name, payload):
+        seen["tool"] = tool_name
+        seen["payload"] = dict(payload)
+        return {"ok": True}
+
+    orig = srv.execute_with_slurm
+    srv.execute_with_slurm = _fake
+    try:
+        raw = asyncio.run(srv.optimize_sequence_mcp.handler(args))
+    finally:
+        srv.execute_with_slurm = orig
+    return seen, json.loads(raw["content"][0]["text"])
+
+
+def test_softmin_beta_is_dropped_on_the_grelu_branch():
+    seen, out = _dispatch({
+        "target_celltype": "K562", "model": "grelu-mpra-gosai", "softmin_beta": 6.0,
+    })
+    assert seen["tool"] == "grelu_optimize"
+    assert "softmin_beta" not in seen["payload"]
+    assert out["ignored_args"] == ["softmin_beta"]
+
+
+def test_seed_and_off_targets_are_dropped_on_the_decima_branch():
+    seen, out = _dispatch({
+        "target_celltype": "notochord", "model": "decima",
+        "seed": 7, "off_target_celltypes": ["heart"],
+    })
+    assert seen["tool"] == "decima_optimize"
+    assert "seed" not in seen["payload"]
+    assert "off_target_celltypes" not in seen["payload"]
+    assert out["ignored_args"] == ["off_target_celltypes", "seed"]
+    assert "no effect" in out["ignored_args_reason"]
+
+
+def test_supported_args_survive_dispatch():
+    seen, out = _dispatch({
+        "target_celltype": ["notochord", "neural tube"], "model": "decima",
+        "softmin_beta": 8.0, "timepoint": "16hpf", "objective": "log_gap",
+    })
+    assert seen["payload"]["softmin_beta"] == 8.0
+    assert seen["payload"]["timepoint"] == "16hpf"
+    assert seen["payload"]["objective_mode"] == "log_gap"
+    assert "ignored_args" not in out
