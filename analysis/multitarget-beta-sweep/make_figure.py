@@ -122,6 +122,24 @@ def main(argv=None) -> int:
                 v = float(g.iloc[0][start_col])
                 ax.axhline(v, color=color[level], lw=0.7, ls=(0, (3, 3)),
                            alpha=0.55, zorder=1)
+        # Replication points on the primary panel. Without them the reader sees
+        # a jagged single-start ladder and reads its argmax as a result; the
+        # across-start spread at the three replicated betas is what says how much
+        # of that jaggedness is start-to-start noise.
+        if tag == "a":
+            rep = df[df.level == "hard"]
+            first = True
+            for i, b in enumerate(LADDER):
+                vals = rep[rep.beta_label == b]["min_T"].tolist()
+                if len(vals) < 2:
+                    continue
+                lo, hi = min(vals), max(vals)
+                ax.plot([i, i], [lo, hi], lw=1.1, color=color["hard"],
+                        alpha=0.9, zorder=2, solid_capstyle="butt",
+                        label="HARD, range over starts s0/s1/s2" if first else None)
+                ax.plot([i] * len(vals), vals, marker="_", ms=7, lw=0, mew=1.1,
+                        color=color["hard"], alpha=0.9, zorder=4)
+                first = False
         ax.set_xticks(range(len(LADDER)))
         ax.set_xticklabels(LADDER)
         ax.set_xlabel(r"soft-min sharpness $\beta$")
@@ -144,16 +162,16 @@ def main(argv=None) -> int:
         + (f"    solid: measured $\\beta^*$={beta_star}" if beta_star else "")
         + "    dashed horizontals: shared start sequence"
     )
-    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False,
-               fontsize=6, bbox_to_anchor=(0.5, -0.005))
-    fig.text(0.5, 0.055, extra_note, ha="center", fontsize=5.5, color="0.35")
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False,
+               fontsize=6, bbox_to_anchor=(0.5, 0.005))
+    fig.text(0.5, 0.085, extra_note, ha="center", fontsize=5.5, color="0.35")
     fig.suptitle(
         "Multi-target soft-min $\\beta$ against outcomes it does not optimize\n"
         "Zebrahub Decima, 16 hpf, log_gap, real reporter scaffold "
         "(pIGLET14a + beta-globin minP + mNeonGreen), shared 200 bp start",
         fontsize=7.5, y=0.995,
     )
-    fig.subplots_adjust(left=0.095, right=0.985, top=0.86, bottom=0.175,
+    fig.subplots_adjust(left=0.095, right=0.985, top=0.86, bottom=0.205,
                         hspace=0.42, wspace=0.30)
 
     out = Path(args.out)

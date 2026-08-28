@@ -313,8 +313,45 @@ State these in the Methods section.
    that 52% of labels exist at one timepoint only, most multi-timepoint requests will be
    refused. That is refuse-all, not proceed-on-survivors: a deliberate difference from the
    multi-target rule in 3.3, because a trajectory with holes has no defined shape.
-7. **Soft-min `β = 6.0` is a default, not a fitted value.** It was chosen to sit between a
-   mean and a hard minimum. It has not been swept against design outcomes.
+7. **Soft-min `β = 6.0` was chosen, then swept, and the sweep supports it.** It was
+   originally set to sit between a mean and a hard minimum, without measurement. It has
+   since been swept against design outcomes: 31 ISM runs, `β ∈ {1, 2, 4, 6, 10, 20, exact
+   minimum}` × three target-pair conflict regimes at 16hpf, `log_gap`, real reporter
+   scaffold, 40 rounds each at an identical 24,001 oracle calls
+   (`analysis/multitarget-beta-sweep/`).
+
+   Arms were scored on `min_k T_k`, never on the soft-min value itself: at fixed
+   predictions that value falls monotonically with `β`, and on two of three levels it
+   ordered the arms *exactly* by `β`. Ranking on it reproduces the `best_seed` error in
+   section 4.
+
+   What the sweep measured. Raising `β` from 1 to 6 raises the weak target's own activity
+   and rebalances the design: paired over three start sequences on the hardest pair,
+   `min_k T_k` rises **+0.085, 95% CI [0.053, 0.117]**, the same sign on 3 of 3 starts,
+   while the strong target gives ground (1.062 → 0.885). Balance `min T / max T` is close
+   to monotone in `β` on all four target sets, 0.51–0.68 at `β=1` to 0.96–1.00 at the exact
+   minimum. A pre-registered plateau rule returns `β* =` 4 / 6 / 4 on the three levels,
+   6 overall, unchanged when re-run on the final-round element. There is **no measurable
+   off-target cost**: `max(B)` rises with `β` on 1 of 3 levels only.
+
+   What it does not establish. **6 is not shown to be the smallest adequate value** —
+   `β=4` matched or beat it on two levels but was not replicated, and 4-vs-6 sits inside
+   the noise. **Nothing above 6 is resolved either**: the exact minimum minus `β=6` is
+   +0.108 [−0.172, 0.388], sign-unstable across starts, and separating them would need
+   **18 start sequences per arm** against the 3 that were run. The exact-minimum arm is
+   also the least reproducible (across-start SD 0.085 against 0.013 at `β=6`), and it is
+   the only arm that stalled — 5 non-improving rounds at K=3, peaking at round 30 of 40,
+   the flat-gradient-on-a-tie case (`soft_min([0.7,0.7], β=6)` = 0.584 against an exact
+   minimum of 0.700).
+
+   **All of this was measured at 40 ISM rounds, which is not convergence** — 40% of the
+   SI-3 matched budget, about 90% of the round-100 `log_gap` on a single-target reference
+   that is still improving at round 50. An effect that only appears later was not measured.
+   One objective, one timepoint, one scaffold, Zebrahub only.
+
+   Keep `β = 6.0`: it is inside the measured plateau, its gain over a near-mean is real and
+   replicated, and raising it costs gradient signal for a benefit this sweep cannot
+   demonstrate.
 8. **The `dark_target` cutoff is a heuristic**, not a calibrated detection threshold.
 
 ---
