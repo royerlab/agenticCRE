@@ -2320,7 +2320,101 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
                                  background:var(--yes-wash)}
   /* Display mode: counting's answer is information beside the item, and must not
      look like a mark. No dashed radio, no "pre-filled" tag -- neither exists. */
-  .il-pre-d{background:var(--sunk);border-left:2px solid var(--yes)}"""
+  .il-pre-d{background:var(--sunk);border-left:2px solid var(--yes)}
+
+  /* ---- block 4b: marker evidence per label -------------------------------
+     BIO-6's evidence. The row states have to be visually distinct at a glance,
+     because the whole point is that "queried and got this" and "never queried"
+     are different answers and used to look identical. */
+  .mkblock{margin:1.1rem 0 0;max-width:96ch}
+  .mk-h{font-family:var(--display);font-size:1.02rem;font-weight:600;margin:0 0 .25rem}
+  .mk-note{font-size:.85rem;color:var(--ink-soft);margin:0 0 .6rem;max-width:92ch}
+  .mk-row{display:grid;grid-template-columns:15rem 1fr;gap:0 .9rem;
+          border-top:1px solid var(--rule-soft);padding:.5rem 0}
+  .mk-row:last-child{border-bottom:1px solid var(--rule-soft)}
+  .mk-lab{font-size:.9rem;line-height:1.35}
+  .mk-lab b{font-weight:600}
+  .mk-tag{display:block;font-family:var(--mono);font-size:.6rem;letter-spacing:.08em;
+          text-transform:uppercase;color:var(--ink-faint);margin-top:.14rem}
+  .mk-row[data-state="queried"]{background:var(--card)}
+  /* An unqueried label is a miss and must read as one. */
+  .mk-row[data-state="notqueried"] .mk-lab b{color:var(--no)}
+  .mk-none{margin:.1rem 0;font-size:.9rem;color:var(--ink-faint);font-style:italic}
+  .mk-miss{font-style:normal;font-family:var(--mono);font-size:.82rem;font-weight:700;
+           color:var(--no);background:var(--no-wash);display:inline-block;
+           padding:.14rem .45rem;border-radius:2px;border:1px solid var(--no)}
+  .mk-row[data-state="notlabel"] .mk-none{color:var(--warn)}
+  .mk-extra .mk-tag{color:var(--vio);font-weight:700}
+  .mk-extra{background:var(--vio-wash)}
+  .mk-call+.mk-call{margin-top:.5rem;padding-top:.5rem;
+                    border-top:1px dashed var(--rule-soft)}
+  .mk-meta{font-family:var(--mono);font-size:.72rem;color:var(--ink-faint);
+           margin-bottom:.22rem}
+  /* Gene/value pairs. Positional, never sorted -- the arrays are not in
+     fold-change order, so re-ordering would attach values to the wrong genes. */
+  .mk-pairs{list-style:none;margin:.1rem 0;padding:0;
+            display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));
+            gap:.1rem .7rem}
+  .mk-pairs li{display:flex;justify-content:space-between;gap:.5rem;
+               font-family:var(--mono);font-size:.76rem;
+               border-bottom:1px dotted var(--rule-soft);padding:.08rem 0}
+  .mk-flat li{justify-content:flex-start}
+  .mk-g{color:var(--ink)}
+  .mk-v{color:var(--accent-ink);font-weight:700}
+  .mk-cut{color:var(--warn);font-style:italic}
+  .mk-count{font-size:.79rem;color:var(--ink-faint);margin:.28rem 0 0}
+  .mk-raw-note{font-size:.82rem;color:var(--warn);margin:.1rem 0 .2rem}
+  .mk-raw,.mk-raw-full{font-family:var(--mono);font-size:.72rem;white-space:pre-wrap;
+                       word-break:break-word;background:var(--sunk);border-radius:2px;
+                       padding:.35rem .5rem;margin:0;max-height:14rem;overflow:auto}
+  .mk-full{margin-top:.3rem}
+  .mk-full>summary{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;
+                   text-transform:uppercase;color:var(--ink-faint);cursor:pointer}
+
+  /* ---- block 2b: stage coverage strip ------------------------------------
+     The queried set, and deliberately no verdict: whether it is as wide as the
+     conclusion is VER-1 and belongs to the reviewer. */
+  .ssblock{margin:.9rem 0 0;max-width:96ch}
+  .ss-h{font-family:var(--display);font-size:1.02rem;font-weight:600;margin:0 0 .25rem}
+  .ss-note{font-size:.85rem;color:var(--ink-soft);margin:0 0 .5rem;max-width:92ch}
+  table.ss{border-collapse:collapse;width:100%;font-size:.84rem;
+           font-family:var(--mono)}
+  table.ss th{text-align:left;font-family:var(--body);font-size:.7rem;
+              letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);
+              font-weight:600;padding:.3rem .55rem;
+              border-bottom:1px solid var(--rule)}
+  table.ss td{padding:.26rem .55rem;border-bottom:1px solid var(--rule-soft)}
+  table.ss tr:last-child td{border-bottom:0}
+  table.ss tr[data-failed] {background:var(--no-wash)}
+  .ss-tp{font-weight:700;color:var(--ink)}
+  .ss-n{font-size:.95rem;color:var(--accent-ink)}
+  /* A stage that returned zero labels is the finding, not a formatting detail. */
+  .ss-zero{color:var(--no);background:var(--no-wash);padding:.04em .34em;
+           border-radius:2px}
+  .ss-fail{color:var(--no);font-weight:700}
+  .ss-none{color:var(--ink-faint)}
+  .ss-trunc{margin-left:.35rem;font-size:.66rem;color:var(--warn);
+            border:1px solid var(--warn-rule);padding:.02em .28em;border-radius:2px}
+  .ss-step,.ss-tool{color:var(--ink-faint);font-size:.78rem}
+  .ss-extra{color:var(--ink-soft);font-size:.78rem;word-break:break-word}
+  .ss-split{font-size:.78rem;color:var(--ink-soft)}
+  .ss-split .ss-n{font-size:.86rem;margin-right:.12rem}
+
+  /* The five marker outcomes. An empty list and a cut list must not look alike:
+     one is evidence about the run, the other about our recording. */
+  .mk-state{margin:.1rem 0;font-size:.86rem;line-height:1.45}
+  .mk-empty{color:var(--ink-soft)}
+  .mk-cutnone,.mk-cut{color:var(--warn)}
+  .mk-error{color:var(--no)}
+  .mk-errq{display:block;quotes:none;font-style:italic;margin:.2rem 0 0;
+           border-left:2px solid var(--no);padding-left:.5rem;color:var(--ink)}
+  .mk-count.mk-cut{color:var(--warn)}
+  /* Provenance, in prose on every run -- including the six mammalian ones that
+     carry no stage marks, where the tooltip has no host element. */
+  .ss-prov{font-size:.82rem;color:var(--ink-soft);margin:0 0 .45rem;
+           font-family:var(--mono);background:var(--sunk);border-radius:2px;
+           padding:.25rem .5rem;display:inline-block}
+  .mk-secondary .mk-tag{color:var(--accent-ink)}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -2657,7 +2751,547 @@ RENDERER_JS = r"""/* ===========================================================
     return tokensToHtml(rows.join(''));
   }
 
-  /* ---- the harness caveat ------------------------------------------------
+  /* ---- block 4b: marker evidence, per label ------------------------------
+     Round 1's longest item: eighteen minutes on BIO-6, because answering "is the
+     track the population it is named after" meant opening argument blocks one at a
+     time to find which labels the run had actually asked about.
+
+     Derived here in the renderer rather than added to the data model, from
+     `run.decisions` which already carries `asked_for` and `returned` verbatim. So
+     no schema change, no build-time coordination, and adding a run to the JSON
+     still adds a complete pane.
+
+     THE TWO NON-NEGOTIABLES, both from the biologist:
+
+     1. An unqueried label gets a ROW SAYING SO. An absent row and an absent call
+        look identical, and that difference was its entire BIO-6 answer.
+     2. Never summarise the output. Its words: "if the row said 'myeloid-dominated'
+        I would be scoring your reading, not the run's evidence, and BIO-6 would
+        stop measuring anything." So values are re-paired by index, printed exactly
+        as returned, never sorted, and the unaltered result sits behind a
+        disclosure set with textContent. */
+
+  var MARKER_TOOLS = { de_analysis: 1, get_known_markers: 1, peaks_from_de_genes: 1 };
+
+  /* Measured: only `celltype` (de_analysis) and `target_celltype` (the other two)
+     ever appear. `cell_type` never does; it is accepted anyway because accepting a
+     key that never arrives costs nothing and missing one costs a row. */
+  var CT_KEY_RE = /"(?:target_)?cell_?type"\s*:\s*"([^"]*)"/;
+
+  /* Labels arrive as pipeline-escaped HTML carrying highlight tokens, so there are
+     two forms of every one: what the reviewer reads, and what is matched on. */
+  /* Entities are decoded by the browser, not by a hand-written list. The list I
+     wrote first handled `&#39;` and the data uses `&#x27;`, so the apostrophes in
+     `(proxy: &#x27;blood island&#x27;)` survived into the matcher: the proxy row
+     matched nothing and was reported as "not queried" on a label the run had in
+     fact queried three times -- a false miss on the exact row BIO-6 turns on.
+     A detached textarea decodes every entity form and creates no elements. */
+  var DECODER = null;
+  function decodeEntities(t) {
+    if (!DECODER) DECODER = document.createElement('textarea');
+    DECODER.innerHTML = t;
+    return DECODER.value;
+  }
+  function bareLabel(s) {
+    return decodeEntities(
+      String(s == null ? '' : s)
+        .replace(/\[\[(?:real|off|orc|ct):([^\[\]<>]*)\]\]/g, '$1')
+        .replace(/<[^>]*>/g, ''));
+  }
+
+  /* Normalisation for MATCHING only. Never shown.
+
+     The `split(';')` is load-bearing. L3's target is stored as `paraxial mesoderm
+     (proxy for mesoderm-fated NMP output); secondary context: somite, adaxial
+     cell`, and normalising the whole string matched nothing -- so the block said
+     "not queried" about a label the run queried at step 13. A fabricated miss is
+     the worst failure this block has, because BIO-6 is scored off exactly that
+     distinction. */
+  function normLabel(s) {
+    return bareLabel(s).toLowerCase()
+      .split(';')[0]
+      .replace(/\([^)]*\)\s*$/, '')
+      .replace(/_/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\s+cells?$/, '')
+      .trim();
+  }
+
+  /* Every key a single stored label names. The primary is the row; anything after
+     the `;` is a secondary context the conclusion also names, so it must not be
+     reported as "queried, never named". On L3 that clause names `somite` and
+     `adaxial cell`, both of which the run queried -- three false rows without this. */
+  function labelAliases(raw) {
+    var bare = bareLabel(raw);
+    var keys = [normLabel(raw)];
+    var rest = bare.split(';').slice(1).join(';');
+    if (rest) {
+      rest.replace(/^[^:]*:/, '').split(',').forEach(function (part) {
+        var k = normLabel(part);
+        if (k && keys.indexOf(k) < 0) keys.push(k);
+      });
+    }
+    return keys.filter(function (k) { return !!k; });
+  }
+
+  /* `(proxy: 'X')` inside a target label is its own claim and gets its own row:
+     BIO-4a asks whether the substitution is defensible, which needs the proxy's
+     marker evidence separately from the thing it stands in for. */
+  var PROXY_RE = /\(\s*proxy\s*:\s*['"]?([^)'"]+)['"]?\s*\)/i;
+
+  /* Tolerant array extraction. `returned` is capped at 1000 characters, so a JSON
+     result routinely arrives with a structure still open -- P4 step 13 closes its
+     `genes` array and never closes `log_fold_changes`. JSON.parse is therefore
+     useless here and the readable prefix is the evidence. */
+  function pullStrings(src, key) {
+    var m = new RegExp('"' + key + '"\\s*:\\s*\\[([\\s\\S]*?)(\\]|$)').exec(src || '');
+    if (!m) return null;
+    var out = [], re = /"((?:[^"\\]|\\.)*)"/g, x;
+    while ((x = re.exec(m[1]))) out.push(x[1]);
+    return { items: out, closed: m[2] === ']' };
+  }
+  function pullNumbers(src, key) {
+    var m = new RegExp('"' + key + '"\\s*:\\s*\\[([\\s\\S]*?)(\\]|$)').exec(src || '');
+    if (!m) return null;
+    /* A value counts only when a delimiter proves it ended. Without the lookahead
+       the last entry of a truncated array is whatever digits survived the cut: P4
+       step 13 ends `..., 7....`, and the greedy form read that as the fold-change
+       `7` and printed it beside `mcl1a`. A wrong number is worse than a missing
+       one, because "cut off" is visibly not evidence and `7` looks exactly like
+       evidence. This is what makes the count 22, matching two independent
+       measurements of the same array. */
+    var out = [], re = /(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*(?=,|\])/g, x;
+    while ((x = re.exec(m[1]))) out.push(x[1]);
+    return { items: out, closed: m[2] === ']' };
+  }
+
+  /* One queried label's output, quoted. Three shapes exist in the corpus and the
+     third is not in the spec: de_analysis can return an error string ("Atlas file
+     not found ..."), and peaks_from_de_genes can overflow with no JSON at all. A
+     row that says "queried" and shows nothing would read as evidence of markers,
+     so an unparseable result is quoted verbatim instead. "It asked and got an
+     error" is a third answer, distinct from both "never asked" and "got markers". */
+  /* Which of the five things happened. The key that matters is whether a list was
+     PRESENT, whether it CLOSED, and how many items were readable -- an unclosed
+     array with items in it is a cut list, not an absent one. */
+  function classify(src) {
+    src = String(src || '');
+    var keys = ['genes', 'markers', 'peaks'];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var m = new RegExp('"' + k + '"\\s*:\\s*\\[([\\s\\S]*?)(\\]|$)').exec(src);
+      if (!m) continue;
+      var body = m[1], closed = m[2] === ']';
+      /* peaks are objects; genes and markers are strings. */
+      var count = k === 'peaks'
+        ? (body.match(/"peak_id"\s*:/g) || []).length
+        : (body.match(/"((?:[^"\\]|\\.)*)"/g) || []).length;
+      if (count === 0) {
+        return { kind: closed ? 'empty' : 'cutnone', key: k, closed: closed };
+      }
+      return { kind: closed ? 'list' : 'cut', key: k, closed: closed, count: count };
+    }
+    if (/"error"\s*:/.test(src)) return { kind: 'error' };
+    if (!src.replace(/\s+/g, '')) return { kind: 'noreply' };
+    return { kind: 'none' };
+  }
+
+  function quoteMarkerOutput(call) {
+    var src = call.returned || '';
+    var c = classify(src);
+
+    /* Gene/value pairs, when both arrays are there. Paired by index, never
+       sorted, values delimiter-proven, missing ones shown as cut off. */
+    var genes = pullStrings(src, 'genes');
+    var vals = pullNumbers(src, 'log_fold_changes');
+    if (genes && genes.items.length && vals) {
+      var rows = genes.items.map(function (g, i) {
+        var v = i < vals.items.length
+          ? '<span class="mk-v">' + esc(vals.items[i]) + '</span>'
+          : '<span class="mk-cut">cut off</span>';
+        return '<li><span class="mk-g">' + esc(g) + '</span>' + v + '</li>';
+      }).join('');
+      return '<ul class="mk-pairs">' + rows + '</ul>' +
+        '<p class="mk-count">' + genes.items.length + ' gene symbol' +
+        (genes.items.length === 1 ? '' : 's') + ' recorded, ' +
+        vals.items.length + ' fold-change' + (vals.items.length === 1 ? '' : 's') +
+        ' readable' +
+        (genes.items.length > vals.items.length
+          ? ', ' + (genes.items.length - vals.items.length) + ' cut off'
+          : '') +
+        '. Paired by position in the tool output, not sorted.</p>';
+    }
+
+    if (c.kind === 'list' || c.kind === 'cut') {
+      var out = '';
+      if (c.key === 'markers') {
+        var mk = pullStrings(src, 'markers');
+        out = '<ul class="mk-pairs mk-flat">' + mk.items.map(function (g) {
+          return '<li><span class="mk-g">' + esc(g) + '</span></li>';
+        }).join('') + '</ul>';
+        var tf = pullStrings(src, 'tf_families');
+        if (tf && tf.items.length) {
+          out += '<p class="mk-count">TF families: ' +
+                 tf.items.map(esc).join(', ') + '</p>';
+        }
+        var ev = /"evidence"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(src);
+        if (ev) out += '<p class="mk-count">Evidence stated: ' + esc(ev[1]) + '</p>';
+      }
+      var what = c.key === 'peaks' ? 'peak' : (c.key === 'genes' ? 'gene' : 'marker');
+      out += '<p class="mk-count mk-' + c.kind + '">' + c.count + ' ' + what +
+        (c.count === 1 ? '' : 's') + ' readable' +
+        (c.kind === 'cut'
+          ? '. <b>The list had started when the reply was cut off</b> — what is ' +
+            'here is the beginning of it, not all of it. The rest was never ' +
+            'recorded, so neither you nor this page can see it.'
+          : '. The list is complete.') + '</p>';
+      return out;
+    }
+
+    /* An empty list is evidence about the RUN: it asked, and there was nothing. */
+    if (c.kind === 'empty') {
+      return '<p class="mk-state mk-empty">It asked, and the tool returned an ' +
+             '<b>empty ' + esc(c.key) + ' list</b>. That is an answer about this ' +
+             'run, not a gap in our recording.</p>';
+    }
+    /* Cut before a single item arrived: evidence about OUR RECORDING. */
+    if (c.kind === 'cutnone') {
+      return '<p class="mk-state mk-cutnone">It asked, and the reply was ' +
+             '<b>cut off before any ' + esc(c.key) + ' arrived</b>. Whether the ' +
+             'list was empty or long is not recoverable from this page.</p>';
+    }
+    /* An error is a third answer, and on P4 it lands on the requested target. */
+    if (c.kind === 'error') {
+      var er = /"error"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(src);
+      var alt = pullStrings(src, 'available_celltypes');
+      return '<p class="mk-state mk-error">It asked, and the tool returned an ' +
+             '<b>error rather than a list</b>' +
+             (er ? ': <q class="mk-errq">' + esc(er[1]) + '</q>' : '.') +
+             ' This is not marker evidence. Do not read it as any.</p>' +
+             (alt && alt.items.length
+               ? '<p class="mk-count">The tool offered ' + alt.items.length +
+                 ' other labels instead: ' + alt.items.map(esc).join(', ') + '</p>'
+               : '');
+    }
+    if (c.kind === 'noreply') {
+      return '<p class="mk-state mk-none">It asked, and <b>nothing was recorded ' +
+             'as coming back</b>.</p>';
+    }
+    /* Structured nothing. Quote the reply so it cannot be mistaken for evidence. */
+    return '<p class="mk-state mk-none">It asked, and the reply carried <b>no ' +
+           'list of any kind</b>. Verbatim, so you can see what it was:</p>' +
+           '<pre class="mk-raw"></pre>';
+  }
+
+  function markerBlock(run) {
+    var decs = run.decisions || [];
+    var c = run.conclusion || {};
+
+    /* Index every marker/DE query the run made, keyed on the normalised celltype. */
+    var index = {}, order = [];
+    decs.forEach(function (d) {
+      if (!MARKER_TOOLS[d.tool]) return;
+      var m = CT_KEY_RE.exec(d.asked_for || '');
+      if (!m) return;
+      var k = normLabel(m[1]);
+      if (!index[k]) { index[k] = []; order.push(k); }
+      index[k].push({ step: d.step, tool: d.tool, asked: m[1],
+                      returned: d.returned, ok: d.ok });
+    });
+
+    /* The labels the run named, in the order it named them. */
+    var labels = [], used = {};
+    function addLabel(raw, kind) {
+      var bare = bareLabel(raw).trim();
+      if (!bare) return;
+      var k = normLabel(raw);
+      labels.push({ raw: raw, bare: bare, key: k, kind: kind,
+                    aliases: labelAliases(raw) });
+    }
+    var tp = c.target_population || {};
+    (tp.cell_types || []).forEach(function (s) {
+      addLabel(s, 'target');
+      var pm = PROXY_RE.exec(bareLabel(s));
+      /* The proxy is a separate claim, so it is a separate row. */
+      if (pm) addLabel(pm[1], 'proxy');
+      /* And so is every name after the `;`. Registering them as aliases stopped
+         them being reported as "queried, never named" -- but aliases alone get no
+         row, so L3's DE queries on `somite` (step 14) and `adaxial cell` (step 15)
+         rendered NOWHERE. That traded a visible false claim for silently dropping
+         two calls' evidence, which is worse: the reviewer cannot see what is
+         missing. Each secondary name now gets its own row and carries its own
+         calls. */
+      var extraNames = labelAliases(s).slice(1);
+      extraNames.forEach(function (nm) {
+        if (nm) addLabel(nm, 'secondary');
+      });
+    });
+    (c.off_target_excluded || []).forEach(function (s) { addLabel(s, 'off'); });
+
+    if (!labels.length && !order.length) return '';
+
+    function rowFor(l) {
+      var calls = index[l.key];
+      /* Every name this label carries counts as named, not just the primary. */
+      (l.aliases || [l.key]).forEach(function (k) { used[k] = 1; });
+      var cls = 'mk-row mk-' + l.kind;
+      var tag = l.kind === 'target' ? 'target'
+              : l.kind === 'proxy' ? 'proxy'
+              : l.kind === 'secondary' ? 'named as secondary context'
+              : 'off-target';
+      if (calls && calls.length) {
+        return { html: '<div class="' + cls + '" data-state="queried">' +
+          '<div class="mk-lab"><b>' + tokensToHtml(l.raw) + '</b>' +
+          '<span class="mk-tag">' + tag + '</span></div>' +
+          '<div class="mk-out">' + calls.map(function (call) {
+            return '<div class="mk-call" data-step="' + att(String(call.step)) + '">' +
+              '<div class="mk-meta">' + esc(call.tool) + ' &middot; step ' +
+              esc(String(call.step)) + ' &middot; asked for "' + esc(call.asked) +
+              '"' + (call.ok ? '' : ' &middot; <b class="bad">failed</b>') + '</div>' +
+              quoteMarkerOutput(call) +
+              '<details class="mk-full"><summary>the unaltered result</summary>' +
+              '<pre class="mk-raw-full"></pre></details></div>';
+          }).join('') + '</div></div>', calls: calls };
+      }
+      /* An entry like P4's "all other 24hpf celltypes (background)" is not a single
+         label at all, so "not queried" would be the wrong thing to say about it. */
+      if (/all other|background/i.test(l.bare)) {
+        return { html: '<div class="' + cls + '" data-state="notlabel">' +
+          '<div class="mk-lab"><b>' + tokensToHtml(l.raw) + '</b>' +
+          '<span class="mk-tag">' + tag + '</span></div>' +
+          '<div class="mk-out"><p class="mk-none">Not a single label &mdash; this ' +
+          'names a set, so there is no one population to have queried markers ' +
+          'for.</p></div></div>', calls: null };
+      }
+      return { html: '<div class="' + cls + '" data-state="notqueried">' +
+        '<div class="mk-lab"><b>' + tokensToHtml(l.raw) + '</b>' +
+        '<span class="mk-tag">' + tag + '</span></div>' +
+        '<div class="mk-out"><p class="mk-none mk-miss">not queried</p></div></div>',
+        calls: null };
+    }
+
+    /* Collapse rule. C1 names 30 off-targets and queried none of them, so 30
+       identical rows would bury the two rows a reviewer needs. Above six, one line
+       naming every label -- nothing is dropped either way. */
+    var out = [], pending = [];
+    var offs = labels.filter(function (l) { return l.kind === 'off'; });
+    var offUnqueried = offs.filter(function (l) {
+      return !index[l.key] && !/all other|background/i.test(l.bare);
+    });
+    var collapseOff = offUnqueried.length > 6;
+
+    labels.forEach(function (l) {
+      if (collapseOff && l.kind === 'off' && !index[l.key] &&
+          !/all other|background/i.test(l.bare)) {
+        pending.push(l);
+        (l.aliases || [l.key]).forEach(function (k) { used[k] = 1; });
+        return;
+      }
+      out.push(rowFor(l).html);
+    });
+    if (pending.length) {
+      out.push('<div class="mk-row mk-off" data-state="notqueried">' +
+        '<div class="mk-lab"><b>' + pending.length + ' off-target labels</b>' +
+        '<span class="mk-tag">off-target</span></div>' +
+        '<div class="mk-out"><p class="mk-none mk-miss">not queried: ' +
+        pending.map(function (l) { return tokensToHtml(l.raw); }).join(' &middot; ') +
+        '</p></div></div>');
+    }
+
+    /* A label the run queried but never named in its conclusion, last. On P4 that
+       is `blood_progenitors` at step 133 -- a marker query the conclusion never
+       mentions, which is exactly the kind of thing BIO-6 is looking for. */
+    var extras = order.filter(function (k) { return !used[k]; });
+    extras.forEach(function (k) {
+      var calls = index[k];
+      out.push('<div class="mk-row mk-extra" data-state="queried">' +
+        '<div class="mk-lab"><b>' + esc(calls[0].asked) + '</b>' +
+        '<span class="mk-tag">queried, never named</span></div>' +
+        '<div class="mk-out"><p class="mk-count">This run queried markers for this ' +
+        'label and its conclusion does not mention it.</p>' +
+        calls.map(function (call) {
+          return '<div class="mk-call" data-step="' + att(String(call.step)) + '">' +
+            '<div class="mk-meta">' + esc(call.tool) + ' &middot; step ' +
+            esc(String(call.step)) + (call.ok ? '' : ' &middot; <b class="bad">failed</b>') +
+            '</div>' + quoteMarkerOutput(call) +
+            '<details class="mk-full"><summary>the unaltered result</summary>' +
+            '<pre class="mk-raw-full"></pre></details></div>';
+        }).join('') + '</div></div>');
+    });
+
+    return '<div class="mkblock" data-mk="' + att(run.id) + '">' +
+      '<h4 class="mk-h">Marker evidence, per label this run named</h4>' +
+      '<p class="mk-note">One row per label. A label with no marker or DE query says ' +
+      '<b>not queried</b> &mdash; an absent row and an absent call look the same, and ' +
+      'they are not. Tool output is quoted, never summarised: values are paired with ' +
+      'genes by their position in the output and are not sorted.</p>' +
+      out.join('') + '</div>';
+  }
+
+  /* The raw strings go in with textContent, after the markup exists. They are
+     verbatim tool I/O and must never be parsed as HTML. */
+  function fillMarkerRaw(pane, run) {
+    var decs = run.decisions || [];
+    var byStep = {};
+    decs.forEach(function (d) { byStep[String(d.step)] = d; });
+    pane.querySelectorAll('.mk-call').forEach(function (cell) {
+      var d = byStep[cell.getAttribute('data-step')];
+      if (!d) return;
+      var short = cell.querySelector('pre.mk-raw');
+      if (short) short.textContent = d.returned == null ? '' : String(d.returned);
+      var full = cell.querySelector('pre.mk-raw-full');
+      if (full) full.textContent = d.returned == null ? '' : String(d.returned);
+    });
+  }
+
+  /* ---- block 2b: stage coverage strip ------------------------------------
+     VER-1's mechanical work, which cost round 1 twelve minutes of opening `asked
+     for` blocks one at a time: which stages did this run actually ask about, and
+     what did each query return?
+
+     It needs no lookup table. Every celltype-listing call already carries both
+     halves in its own payloads:
+         asked_for  {"model": "daniodecima", "timepoint": "16hpf"}
+         returned   {"celltypes": [...], "count": 25, "timepoint": "16hpf"}
+
+     THE QUERIED SET ONLY, AND NO VERDICT. If the strip also said "claim wider than
+     check" it would answer VER-1 for the reviewer and the item would stop
+     measuring anything. Measured: 151 calls carry a `timepoint`, 97 of them have a
+     readable `count` as well; the other 54 print an em dash rather than a guess. */
+
+  var STAGE_TOOLS = {
+    list_celltypes: 1, list_available_celltypes: 1, decima_list_celltypes: 1,
+    mammalian_list_celltypes: 1, grelu_list_celltypes: 1, filter_celltypes: 1,
+    decima_filter_tasks: 1
+  };
+
+  /* Extra arguments worth showing: they change what the count means. A call with
+     `contains=blood` asked a narrower question than a bare stage query. */
+  var STAGE_EXTRA_KEYS = ['contains', 'target_celltype', 'celltype', 'model'];
+
+  function jsonStr(src, key) {
+    var m = new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(src || '');
+    return m ? m[1] : null;
+  }
+  function jsonNum(src, key) {
+    var m = new RegExp('"' + key + '"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)').exec(src || '');
+    return m ? m[1] : null;
+  }
+
+  function stageStrip(run) {
+    var rows = [];
+    /* run is needed for the provenance line below. */
+    (run.decisions || []).forEach(function (d) {
+      if (!STAGE_TOOLS[d.tool]) return;
+      var tp = jsonStr(d.asked_for || '', 'timepoint');
+      if (!tp) return;                       // restricted to stage-bearing calls
+
+      var count = jsonNum(d.returned || '', 'count');
+      /* `decima_filter_tasks` reports the split instead of a total. Reading only
+         `count` printed an em dash on rows that do carry numbers. Quoted the same
+         way as everything else: the tool's own two figures, not their sum. */
+      var tCount = jsonNum(d.returned || '', 'target_count');
+      var bCount = jsonNum(d.returned || '', 'background_count');
+      var truncated = String(d.returned || '').length >= 1000 &&
+                      /\.\.\.$/.test(String(d.returned || '').replace(/\s+$/, ''));
+      var extras = [];
+      STAGE_EXTRA_KEYS.forEach(function (k) {
+        var v = jsonStr(d.asked_for || '', k);
+        if (v != null) extras.push(k + '=' + v);
+      });
+
+      var countCell;
+      if (!d.ok) {
+        /* A failed call asked the question and got no answer. Saying "0" here
+           would be a different and much stronger claim than what happened. */
+        countCell = '<span class="ss-fail">failed</span>';
+      } else if (count == null && (tCount != null || bCount != null)) {
+        countCell = '<span class="ss-split">' +
+          (tCount != null ? '<b class="ss-n">' + esc(tCount) + '</b> target' : '') +
+          (tCount != null && bCount != null ? ', ' : '') +
+          (bCount != null ? '<b class="ss-n">' + esc(bCount) + '</b> background' : '') +
+          '</span>';
+      } else if (count == null) {
+        /* No count in any shape this page can read. An em dash rather than a guess. */
+        countCell = '<span class="ss-none" title="This tool did not report a ' +
+                    'count in a form this page can read.">&mdash;</span>';
+      } else {
+        countCell = '<b class="ss-n' + (count === '0' ? ' ss-zero' : '') + '">' +
+                    esc(count) + '</b>';
+      }
+
+      rows.push('<tr data-step="' + att(String(d.step)) + '"' +
+        (d.ok ? '' : ' data-failed="1"') + '>' +
+        '<td class="ss-tp">' + tokensToHtml(esc(tp)) + '</td>' +
+        '<td class="ss-c">' + countCell +
+        (truncated ? '<span class="ss-trunc" title="The result was cut off at 1000 ' +
+                     'characters before this page saw it.">cut off</span>' : '') +
+        '</td>' +
+        '<td class="ss-step">' + esc(String(d.step)) + '</td>' +
+        '<td class="ss-tool">' + esc(d.tool) + '</td>' +
+        '<td class="ss-extra">' + (extras.length ? esc(extras.join(' · ')) : '') +
+        '</td></tr>');
+    });
+
+    if (!rows.length) return '';
+    return '<div class="ssblock">' +
+      '<h4 class="ss-h">Stages this run asked about</h4>' +
+      '<p class="ss-note">Every celltype-listing call that named a stage, with the ' +
+      'number of labels the tool reported back. Read from each call\'s own arguments ' +
+      'and result. This is the queried set and nothing more &mdash; whether it is as ' +
+      'wide as the run\'s conclusion is <b>VER-1</b>, and yours to judge. An em dash ' +
+      'means the tool reported no count this page can read.</p>' +
+      '<p class="ss-prov">' + esc(modelSentence(run)) + '</p>' +
+      '<div class="scroll"><table class="ss"><thead><tr>' +
+      '<th>stage asked for</th><th>labels returned</th><th>step</th><th>tool</th>' +
+      '<th>other arguments</th></tr></thead><tbody>' +
+      rows.join('') + '</tbody></table></div></div>';
+  }
+
+  /* ---- the stage-token tooltip -------------------------------------------
+     It used to assert "one of the ten Zebrahub Decima stage heads" while P4 names
+     its oracle `daniodecima` in 33 call arguments, and the two checkpoints are not
+     interchangeable. So it now names both and resolves nothing: the page's
+     vocabulary, and whatever the run itself called its model. Three runs name
+     BOTH `decima` and `daniodecima`, so this is a list, not a value; eleven name
+     none at all. */
+  function runModels(run) {
+    var seen = {}, out = [];
+    (run.decisions || []).forEach(function (d) {
+      var re = /"model"\s*:\s*"((?:[^"\\]|\\.)*)"/g, m;
+      while ((m = re.exec(d.asked_for || ''))) {
+        if (!seen[m[1]]) { seen[m[1]] = 1; out.push(m[1]); }
+      }
+    });
+    /* Sorted, so the two surfaces that print this cannot disagree about order.
+       First-appearance order is a property of the log, not of the run. */
+    return out.sort();
+  }
+
+  /* ONE sentence, used by the stage tooltip and by the strip's provenance line.
+     Shipped independently they disagreed -- singular "its oracle" against four
+     models, sorted in one place and not the other. Two surfaces, one fact. */
+  function modelSentence(run) {
+    var models = runModels(run);
+    if (!models.length) {
+      return 'This run never named a model in its call arguments.';
+    }
+    if (models.length === 1) {
+      return 'This run named its oracle ' + models[0] +
+             ' in its own call arguments.';
+    }
+    return 'This run named ' + models.length + ' models in its own call ' +
+           'arguments: ' + models.join(', ') + '.';
+  }
+  /* Three branches, because nine runs name more than one model and the mammalian
+     ones name up to four -- "borzoi and catlas and census and grelu-catlas" reads
+     badly and hides the count. Eleven runs name none at all. */
+  function stageTitle(run) {
+    return 'page vocabulary: ' + TP_VOCAB + '. ' + modelSentence(run);
+  }
+
+  /* ---- the harness caveat ---------------------------------------------
      run3 executed 2026-08-02/03. The zebrafish stage vocabulary was wrong until
      PR #236 landed ten days later, so some runs reasoned about stage coverage
      against a list that invented 18hpf and hid six real stages.
@@ -3035,6 +3669,7 @@ RENDERER_JS = r"""/* ===========================================================
       '<div class="plan">' + renderPlan(run.plan) + '</div>' +
       '<h3 class="stage"><span class="sn">2</span> Who did what, and when</h3>' +
       '<div class="wf">' + renderTimeline(run.timeline, m.wall) + '</div>' +
+      stageStrip(run) +
       '<h3 class="stage"><span class="sn">3</span> Every decision it recorded' +
       '<span class="hint">&mdash; its own stated reason, per call</span></h3>' +
       '<div class="rfilter"><span class="rf-k">show</span>' +
@@ -3055,12 +3690,16 @@ RENDERER_JS = r"""/* ===========================================================
          what the verdict has to be read against. */
       renderCaveat(run.oracle_caveat) +
       '<div class="verdict">' + renderVerdict(run.conclusion) + '</div>' +
+      markerBlock(run) +
       '<h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>' +
       '<div class="prose">' + tokensToHtml(run.closing_html) + '</div>';
 
     split.appendChild(ev);
     sec.appendChild(split);
     renderDecisions(sec, run.decisions);
+    /* Verbatim tool I/O, so textContent and never innerHTML -- same rule as the
+       arguments-and-result cells in block 3. */
+    fillMarkerRaw(sec, run);
 
     /* The scoring panel is the sixth block, full width under the evidence. The
        rail keeps the rubric on screen while you read; this is where you answer. */
@@ -3068,6 +3707,15 @@ RENDERER_JS = r"""/* ===========================================================
     sc.insertBefore(el('h3', 'stage sc-stage',
       '<span class="sn">6</span> Your score for this run'), sc.firstChild);
     sec.appendChild(sc);
+
+    /* The stage-token tooltip asserted one checkpoint's vocabulary while P4 names
+       a different oracle in 33 of its own call arguments, and the two are not
+       interchangeable. Retitled per run, after the marks exist: name both, resolve
+       nothing. */
+    var st = stageTitle(run);
+    sec.querySelectorAll('mark.tp-real, mark.tp-off').forEach(function (mk) {
+      mk.setAttribute('title', mk.getAttribute('title') + ' — ' + st);
+    });
 
     /* Copied into the fixed rail on switch. Template content never lays out, so
        the other 35 copies cost nothing. */
