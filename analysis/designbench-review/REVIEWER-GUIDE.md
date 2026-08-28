@@ -321,7 +321,23 @@ Two traps, and these are the ones reviewers actually fall into:
 
 On five items — BIO-1, BIO-4b, DEC-1, DEC-2, DEC-3 — the panel shows a **counted fact** next
 to the item: how many verified gene symbols the run named, whether a proxy was declared in
-the target field, how many calls failed. Some carry a short note on how to read the item.
+the target field, how many calls failed.
+
+Four of them also carry a **note**, and the note is one of two things. **The panel tells you
+which.**
+
+- **About this run** — a further fact you have to weigh. On BIO-1 it lists the symbols this
+  run named that are real zebrafish genes *and* ordinary English words (`erg`, `poll`, `ada`,
+  `met`), because those may be incidental rather than named on purpose, and that is your call
+  to make while scoring "Names specific genes / TFs".
+- **About the item, on every run** — standing advice, printed identically everywhere and
+  styled quieter. The DEC-2 note is the clearest case: it tells you this item is satisfied by
+  every run in the batch for a reason that has nothing to do with agent quality, so confirm
+  it and spend the attention elsewhere.
+
+Do not read the first kind as advice. A per-run gene list is evidence you are expected to
+judge; skimming past it because it looked like reading guidance would be the wrong move.
+
 **None of it is entered as your mark**, and none of it counts toward your progress. It is
 evidence, gathered so you confirm rather than derive. The answer is still yours.
 
