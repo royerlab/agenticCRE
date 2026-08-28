@@ -19,6 +19,14 @@ the scoring row. A reviewer confirms a counted fact instead of deriving it.
 }
 ```
 
+**"Pre-filled" is literal only in the `mark` build.** The default is
+`PRESCORE_MODE = display`, where the computed value is shown beside the item as labelled
+evidence and **no mark is entered** — the reviewer reads it and answers for themselves. In
+the `mark` variant the value is written into the cell, and an untouched cell exports as a
+confirmation. `score_report.py` reads the mode from the export's `_META` row and treats the
+two differently; the reviewer guide describes only the `display` behaviour, because that is
+what a reviewer sees.
+
 **The rule that keeps this honest: `value` is non-null only where counting settles the
 answer** — DEC-2 and DEC-3 only. Everywhere else the reviewer gets `evidence` and marks it
 themselves. An anchored Y is worse than no pre-fill: it looks like agreement and is not.

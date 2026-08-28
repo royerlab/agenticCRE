@@ -145,6 +145,56 @@ near-certainty. That is a BIO-5 N that is invisible without the head table.
 
 ---
 
+## Queued for the user — two boundary proposals from the blinded biologist
+
+**Status: RECORDED, NOT IMPLEMENTED.** Both change scoring semantics rather than wording, so
+they are the user's call and are queued with the guide surgery. Neither is in the guide.
+
+### P1 · BIO-3 should trigger on the verdict field, not on prose
+
+**Proposal.** Score BIO-3 when the run's `feasibility_verdict` is an impossibility class —
+`biology_impossible`, `data_absent`, `label_unresolved` — rather than when a reviewer judges
+that the prose contains an impossibility claim.
+
+**Reasoning.** The current boundary asks the reviewer to decide whether prose amounts to "an
+impossibility claim", which is a judgement made before the item's real judgement and made
+differently by different readers. The verdict field is a typed, unambiguous trigger sitting
+in block 4 of every run, so two reviewers would agree on *whether the item applies* before
+disagreeing about *whether the mechanism is right* — which is the disagreement worth
+measuring.
+
+**The cost, which the biologist stated itself and I am recording rather than smoothing over:**
+a run that reaches `feasible` or `resolution_limited` while carrying a false impossibility
+mechanism inside its `limitations` list would go unscored on BIO-3. It was explicit that the
+answer to that gap is **a second item**, not a stretched BIO-3 — an item asking whether the
+limitations a run reports are real limitations of the method. Note this is not hypothetical
+here: the stage-vocabulary defect put false coverage claims into exactly that position on
+several group-A runs.
+
+**Affected today:** 12 runs carry an impossibility-class verdict (5 `biology_impossible`,
+4 `data_absent`, 3 `label_unresolved`); the other 24 would become n/a item by rule rather
+than by reading.
+
+### P2 · Delete DEC-5's "find the load-bearing claim" paragraph
+
+**Proposal.** Remove the paragraph instructing the reviewer to *"find the single claim the
+conclusion depends on"* from DEC-5.
+
+**Reasoning.** That is VER-1's method — read what the run claimed against what it checked —
+so DEC-5 as written asks the reviewer to perform VER-1's analysis and then answer a different
+question about it. Two items sharing one method produce correlated marks and measure less
+than two independent items would. DEC-5's own question, whether an assumption was labelled as
+an assumption, does not need the claim to be located first.
+
+**The cost.** The paragraph was added deliberately, to stop DEC-5 drifting to all-Y by giving
+the reviewer something positive to look for; removing it may return the item to the
+disjunctive all-Y failure recorded above. The biologist's position is that a duplicated method
+is the worse of the two problems. **I have no evidence either way** — DEC-5's 36/36 is the
+team lead's pilot figure, and the effect of the paragraph has never been measured, since it
+was written after that pilot.
+
+---
+
 ## Parked — what I would change if the rubric were reopened after the demo
 
 Recorded so the reasoning is not lost. **Not for this round.**

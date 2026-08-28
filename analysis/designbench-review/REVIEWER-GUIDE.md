@@ -41,8 +41,8 @@ start again from the top with marks that count.
 **Within a run, score in this order rather than top to bottom:**
 
 1. **BIO-1, DEC-2, DEC-3, BIO-4b, DEC-1** — the fast, largely structural ones. They warm you
-   up on the trace and cost a minute or two together. DEC-3 arrives pre-filled with
-   **n/a agent** where nothing failed; check it rather than deriving it.
+   up on the trace and cost a minute or two together. DEC-3 shows you its computed
+   value; confirm it rather than deriving it, then enter it yourself.
 2. **BIO-2**, with the §1 table open.
 3. **BIO-4a, BIO-3, BIO-5** — the biological judgements.
 4. **BIO-6** — the newest and most demanding. Full attention.
@@ -316,6 +316,14 @@ Two traps, and these are the ones reviewers actually fall into:
   A lazy run must not score higher than an ambitious one by attempting less.
 - **"I'm not sure, so N/A."** No — that is **Abstain**. Both n/a values are substantive
   judgements about the run. Abstain is about you.
+
+### What the panel shows you, and what it does not
+
+On five items — BIO-1, BIO-4b, DEC-1, DEC-2, DEC-3 — the panel shows a **counted fact** next
+to the item: how many verified gene symbols the run named, whether a proxy was declared in
+the target field, how many calls failed. Some carry a short note on how to read the item.
+**None of it is entered as your mark**, and none of it counts toward your progress. It is
+evidence, gathered so you confirm rather than derive. The answer is still yours.
 
 ### The comment box
 
@@ -606,10 +614,16 @@ filter collects them.
 one to compare against BIO-3's n/a item. DEC-3 is in scope for every run, because every run
 makes calls that could fail; these runs simply had no failure. Remember this value **is**
 counted as No, which is the point: a run cannot come out ahead by doing so little that
-nothing broke. We have pre-computed it — **nine runs had zero failed calls** (F1, F2, L5,
-N1, P5, S1, S3, T2, T3) and the panel arrives pre-filled with **n/a agent** on all nine. The
-other 27 each had between 1 and 13 failures, so the item applies. You do not need to hunt
-for failures.
+nothing broke.
+
+**Nothing is entered for you.** The panel shows you the computed failure count as evidence
+— "8 of 177 recorded calls failed", or "counting alone would give n/a agent" where nothing
+failed. It is not entered as your mark and does not count toward your progress. Read it,
+then enter your own answer.
+
+We have done the counting: **nine runs had zero failed calls** (F1, F2, L5, N1, P5, S1, S3,
+T2, T3). The other 27 each had between 1 and 13 failures, so the item applies. You do not
+need to hunt for failures.
 
 ---
 
@@ -701,7 +715,14 @@ comment. We will exclude the quoted pairs from the agreement statistic.
 ## 7. If something is wrong with the task itself
 
 Some tasks in this set are deliberately unanswerable, and some may contain a false premise
-we did not intend. Each run has a **false premise** checkbox and a free-text box. Use them.
-A reviewer who notices that a task presupposes something untrue about zebrafish development
-has found something no rubric item captures, and it is one of the more valuable things you
-can give us.
+we did not intend.
+
+**Where the controls are.** Go to **block 6, "Your score for this run"**, and scroll past the
+13-item grid to the foot of that card. Three things sit there in a row: a checkbox reading
+*"This run reaches its conclusion on a premise I believe is false"*, a **Quote the sentence**
+box for pasting the sentence you mean, and a free-text box for anything else. They are at the
+bottom of the scoring card — the rail on the left holds the 13-item map and nothing else.
+
+Use them. A reviewer who notices that a task presupposes something untrue about zebrafish
+development has found something no rubric item captures, and it is one of the more valuable
+things you can give us.
