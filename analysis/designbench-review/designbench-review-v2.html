@@ -679,6 +679,25 @@
       border:1px solid var(--accent);border-radius:3px;padding:.2rem .5rem}
   .ev:hover{background:var(--accent);color:var(--card)}
 
+  /* prescore.note, a register apart from `evidence`. Evidence is a counted fact
+     about THIS run; a standing note is advice about the item, identical on all 36.
+     Neither may read as a mark or as progress -- both sit in the item's label
+     cell, never in a scoring cell, and nothing here is ever entered. */
+  .il-note{display:block;margin-top:.28rem;font-size:.76rem;line-height:1.45;
+           padding:.22rem .45rem;border-radius:2px}
+  .il-note-k{display:block;font-family:var(--mono);font-size:.58rem;
+             letter-spacing:.08em;text-transform:uppercase;font-weight:700;
+             margin-bottom:.1rem}
+  .il-note-t{display:block;color:var(--ink-soft)}
+  /* A note that varies run to run is a finding to weigh. */
+  .il-note[data-scope="run"]{background:var(--card);border-left:2px solid var(--accent)}
+  .il-note[data-scope="run"] .il-note-k{color:var(--accent-ink)}
+  /* Standing advice is deliberately quieter: the DEC-2 note tells the reviewer
+     not to spend attention there, so it must not compete with the evidence. */
+  .il-note[data-scope="item"]{background:transparent;border-left:2px solid var(--rule)}
+  .il-note[data-scope="item"] .il-note-k{color:var(--ink-faint)}
+  .il-note[data-scope="item"] .il-note-t{font-style:italic}
+
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -804,6 +823,29 @@
      That was a real bug once: a lexicon that matched inside a title= attribute
      wrote 2,218 nested marks. The pipeline escapes any literal [[ to &#91;&#91;
      so a run that talks about brackets does not become markup here. */
+  /* Is a prescore note a fact about THIS RUN, or standing advice about the item?
+     Derived by counting distinct values across the corpus rather than assumed:
+     BIO-1 has 13 distinct notes over 16 runs (it lists this run's ambiguous gene
+     symbols) and DEC-3 has 2, while BIO-4b and DEC-2 have exactly 1 each. Styling
+     every note as standing advice would tell a reviewer to discount BIO-1's
+     per-run gene list, which is a finding they are meant to weigh. */
+  var NOTE_SCOPE = (function () {
+    var seen = {}, scope = {};
+    ((window.DESIGNBENCH || {}).runs || []).forEach(function (r) {
+      var ps = r.prescore || {};
+      Object.keys(ps).forEach(function (code) {
+        var nt = ps[code] && ps[code].note;
+        if (!nt) return;
+        if (!seen[code]) seen[code] = {};
+        seen[code][nt] = 1;
+      });
+    });
+    Object.keys(seen).forEach(function (code) {
+      scope[code] = Object.keys(seen[code]).length > 1 ? 'run' : 'item';
+    });
+    return scope;
+  })();
+
   var TOKEN_RE = /\[\[(real|off|orc|ct):([^\[\]<>]*)\]\]/g;
   var TP_VOCAB = DB.tp_vocab || 'the stage vocabulary';
 
@@ -1893,9 +1935,26 @@
         extra += '<span class="il-pre' +
                  (pv && PRESCORE_MODE === 'mark' ? ' il-pre-v' : '') +
                  (pv && PRESCORE_MODE === 'display' ? ' il-pre-d' : '') + '">' +
-                 lead + esc(p.evidence || '') +
-                 (p.note ? '<i class="il-pre-n">' + esc(p.note) + '</i>' : '') +
-                 '</span>';
+                 lead + esc(p.evidence || '') + '</span>';
+        /* The note is a SEPARATE element, not a tail on the evidence line.
+           `evidence` is a counted fact about this run; a standing note is advice
+           about the item and is identical on all 36. Rendering them as one blob
+           makes standing advice read as a finding about the run in front of you --
+           and the DEC-2 note tells the reviewer NOT to spend attention there,
+           which is the opposite of what a per-run fact does.
+
+           Left EMPTY here and filled with textContent below: `note` is the one
+           prescore field that never went through esc() or the token converter, so
+           it is plain text and is set as plain text. */
+        if (p.note) {
+          extra += '<span class="il-note" data-note-for="' + att(it.code) +
+                   '" data-scope="' + att(NOTE_SCOPE[it.code] || 'item') + '">' +
+                   '<b class="il-note-k">' +
+                   (NOTE_SCOPE[it.code] === 'run'
+                     ? 'about this run'
+                     : 'about this item, on every run') +
+                   '</b><span class="il-note-t"></span></span>';
+        }
       }
       /* The evidence button. It puts the log into the state this item needs
          rather than naming a location -- which is why the state must be complete;
@@ -1992,6 +2051,19 @@
     return wrap;
   }
 
+  /* prescore.note is plain text, authored in the generator, and never escaped or
+     tokenised. textContent is therefore the correct mechanism, not a precaution:
+     it cannot be wrong even if the field later gains a character that matters. */
+  function fillPrescoreNotes(pane, run) {
+    var ps = run.prescore || {};
+    pane.querySelectorAll('.il-note').forEach(function (el2) {
+      var code = el2.getAttribute('data-note-for');
+      var t = el2.querySelector('.il-note-t');
+      var nt = ps[code] && ps[code].note;
+      if (t) t.textContent = nt == null ? '' : String(nt);
+    });
+  }
+
   /* ---- one pane ---------------------------------------------------------- */
   function renderPane(run) {
     var sec = document.createElement('section');
@@ -2061,6 +2133,7 @@
     /* Verbatim tool I/O, so textContent and never innerHTML -- same rule as the
        arguments-and-result cells in block 3. */
     fillMarkerRaw(sec, run);
+    fillPrescoreNotes(sec, run);
 
     /* The scoring panel is the sixth block, full width under the evidence. The
        rail keeps the rubric on screen while you read; this is where you answer. */
