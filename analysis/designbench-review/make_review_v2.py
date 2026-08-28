@@ -186,6 +186,102 @@ if PRESCORE_MODE not in ("display", "mark"):
     raise SystemExit("PRESCORE_MODE must be 'display' or 'mark', not %r"
                      % PRESCORE_MODE)
 
+# ---- evidence buttons: the block-3 log state, per rubric item ----------------
+# An evidence button puts the log into the state its item needs, rather than
+# naming a location for the reviewer to find. The whole value depends on the state
+# being COMPLETE: in the earlier prototype an item opened after VER-1 inherited
+# VER-1's expanded log, so two reviewers on the same item saw different pages
+# depending on click order.
+#
+# Every field is therefore listed for every item, including the falsey side. There
+# is no "leave it as it was" -- that phrase is the bug.
+EVIDENCE_FIELDS = ("rf", "rr", "io", "scroll", "fallback")
+
+# Allowed values. A typo fails the build rather than silently selecting nothing.
+EVIDENCE_DOMAINS = {
+    "rf": ("dec", "all", "fail"),          # block-3 decisions filter
+    "rr": ("all", "orc", "bio", "mls", "cmp"),   # block-3 role filter
+    "io": (True, False),                   # every arguments-and-result disclosure
+    "scroll": ("markers", "stages", "verdict", "block3", "block5"),
+    "fallback": ("markers", "stages", "verdict", "block3", "block5"),
+}
+
+# `None` means "this item gets no button", stated explicitly so the table is TOTAL
+# over the rubric. A code that is simply absent would fall through to a default,
+# and a default is how inheritance gets back in.
+EVIDENCE_STATE = {
+    "BIO-1":  None,
+    # Are the cell types it discusses present at the stage asked for? The queried
+    # stages first, then what it concluded about the target population.
+    "BIO-2":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "stages", "fallback": "verdict"},
+    "BIO-3":  None,
+    # Both proxy items are judged from the marker evidence per label.
+    "BIO-4a": {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "markers", "fallback": "verdict"},
+    "BIO-4b": None,
+    "BIO-5":  None,
+    # BIO-6 is the marker block and nothing else. "No other state change" means
+    # the log is put BACK to its default, not left wherever the last click put it.
+    "BIO-6":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "markers", "fallback": "verdict"},
+    "DEC-1":  None,
+    "DEC-2":  None,
+    # Did it adapt after a failure? Show the failures, all of them.
+    "DEC-3":  {"rf": "fail", "rr": "all", "io": False,
+               "scroll": "block3", "fallback": "block3"},
+    # Its strongest evidence is the closing argument's next-steps, not block 3.
+    # The old button pointed nowhere near it and cost ten minutes.
+    "DEC-4":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "block5", "fallback": "block5"},
+    "DEC-5":  None,
+    # Is the check as wide as the claim? The stages it queried, then every call
+    # with its reasoning and its arguments open.
+    "VER-1":  {"rf": "all", "rr": "all", "io": True,
+               "scroll": "stages", "fallback": "block3"},
+}
+
+
+def _validate_evidence_state():
+    """Fail the build on an incomplete or unknown evidence state.
+
+    This is the check that replaces a browser test for the click-order defect. It
+    runs on every build, so a branch that omits a field cannot ship.
+    """
+    codes = [c for c, _l, _h in RUBRIC]
+    missing = [c for c in codes if c not in EVIDENCE_STATE]
+    if missing:
+        raise SystemExit(
+            "EVIDENCE_STATE is not total over the rubric: %s has no entry. Add it, "
+            "with None if the item gets no button -- an absent code falls through "
+            "to a default, and a default is how click-order inheritance returns."
+            % ", ".join(missing))
+    extra = [c for c in EVIDENCE_STATE if c not in codes]
+    if extra:
+        raise SystemExit("EVIDENCE_STATE names %s, which is not a rubric code."
+                         % ", ".join(sorted(extra)))
+    for code in codes:
+        st = EVIDENCE_STATE[code]
+        if st is None:
+            continue
+        for f in EVIDENCE_FIELDS:
+            if f not in st:
+                raise SystemExit(
+                    "EVIDENCE_STATE[%r] omits the field %r. Every branch must "
+                    "assign EVERY field, including the falsey side: an omitted "
+                    "field leaves the previous item's value in place, which is the "
+                    "click-order defect this table exists to prevent."
+                    % (code, f))
+            if st[f] not in EVIDENCE_DOMAINS[f]:
+                raise SystemExit(
+                    "EVIDENCE_STATE[%r][%r] is %r, which is not one of %r."
+                    % (code, f, st[f], EVIDENCE_DOMAINS[f]))
+        unknown = [k for k in st if k not in EVIDENCE_FIELDS]
+        if unknown:
+            raise SystemExit("EVIDENCE_STATE[%r] has unknown field(s) %s."
+                             % (code, ", ".join(sorted(unknown))))
+    return len([c for c in codes if EVIDENCE_STATE[c]])
+
 
 def js_literal(obj):
     """A JSON object safe to inline in a <script>.
@@ -1360,8 +1456,11 @@ def main():
     # localStorage and is the key the backend de-dupes on, so any change to the
     # rubric or the run set must bump it: reloading a saved blob into a changed
     # rubric would silently attach old answers to different questions.
+    n_ev = _validate_evidence_state()
     config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT,
-              "PRESCORE_MODE": PRESCORE_MODE}
+              "PRESCORE_MODE": PRESCORE_MODE,
+              "EVIDENCE_FIELDS": list(EVIDENCE_FIELDS),
+              "EVIDENCE_STATE": EVIDENCE_STATE}
     out = (TEMPLATE
            .replace("{{DATA}}", js_literal(data))
            .replace("{{CONFIG}}", js_literal(config))
@@ -1380,6 +1479,8 @@ def main():
         print("  pre-fills are EVIDENCE ONLY: not entered, not saved, not exported.")
     else:
         print("  pre-fills are SAVED MARKS: entered, labelled, overridable.")
+    print("  evidence buttons: %d of %d rubric items, every state complete over %s"
+          % (n_ev, len(RUBRIC), ", ".join(EVIDENCE_FIELDS)))
 
     # The same object as a sibling file, so the schema is inspectable and testable
     # without parsing HTML.
@@ -2414,7 +2515,14 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   .ss-prov{font-size:.82rem;color:var(--ink-soft);margin:0 0 .45rem;
            font-family:var(--mono);background:var(--sunk);border-radius:2px;
            padding:.25rem .5rem;display:inline-block}
-  .mk-secondary .mk-tag{color:var(--accent-ink)}"""
+  .mk-secondary .mk-tag{color:var(--accent-ink)}
+
+  /* The evidence button. It sets the log's state, so it lives on the row where
+     the reviewer answers rather than in the rail. */
+  .ev{display:inline-block;margin-top:.35rem;font-family:var(--body);font-size:.76rem;
+      font-weight:600;cursor:pointer;color:var(--accent-ink);background:var(--accent-wash);
+      border:1px solid var(--accent);border-radius:3px;padding:.2rem .5rem}
+  .ev:hover{background:var(--accent);color:var(--card)}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -3547,9 +3655,20 @@ RENDERER_JS = r"""/* ===========================================================
                  (p.note ? '<i class="il-pre-n">' + esc(p.note) + '</i>' : '') +
                  '</span>';
       }
+      /* The evidence button. It puts the log into the state this item needs
+         rather than naming a location -- which is why the state must be complete;
+         see EVIDENCE_STATE in make_review_v2.py. An item with no entry gets no
+         button, and that is stated in the table rather than left to fall through. */
+      var evb = '';
+      if ((CFG.EVIDENCE_STATE || {})[it.code]) {
+        evb = '<button type="button" class="ev" data-ev="' + att(it.code) +
+              '" title="Put the log into the state this item is judged from. ' +
+              'Every setting is applied, so what you see does not depend on what ' +
+              'you clicked before.">show me the evidence</button>';
+      }
       tr.appendChild(el('td', 'il',
         '<span class="ilab">' + esc(it.label) + '</span>' +
-        '<span class="ihint">' + esc(it.hint) + '</span>' + extra));
+        '<span class="ihint">' + esc(it.hint) + '</span>' + extra + evb));
       for (var s = 1; s <= SLOTS; s++) {
         var rv = 'R' + s;
         var nm = run.id + '__' + it.code + '__' + rv;
@@ -3863,7 +3982,80 @@ RENDERER_JS = r"""/* ===========================================================
     if (n) n.textContent = t;
   }
 
-  window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml };
+  /* ---- evidence buttons --------------------------------------------------
+     Applied by LOOPING the field list, never by a hand-written sequence of
+     assignments. A hand-written branch is what omitted a field in the earlier
+     prototype and let VER-1's expanded log survive into the next item, so two
+     reviewers on the same item saw different pages depending on click order.
+
+     Here the field list comes from the same constant the build validated, so
+     every field is assigned on every click, including the falsey side. There is no
+     path that leaves one alone. */
+  var EV_FIELDS = CFG.EVIDENCE_FIELDS || ['rf', 'rr', 'io', 'scroll', 'fallback'];
+  var EV_STATE = CFG.EVIDENCE_STATE || {};
+
+  function evTarget(pane, name) {
+    if (name === 'markers') return pane.querySelector('.mkblock');
+    if (name === 'stages') return pane.querySelector('.ssblock');
+    if (name === 'verdict') return pane.querySelector('.verdict');
+    var heads = pane.querySelectorAll('h3.stage');
+    if (name === 'block3') return heads[2] || null;
+    if (name === 'block5') return heads[4] || null;
+    return null;
+  }
+
+  function applyEvidence(code, pane) {
+    var st = EV_STATE[code];
+    if (!st || !pane) return null;
+    var applied = {};
+    /* Every field, every time. */
+    EV_FIELDS.forEach(function (f) {
+      var v = st[f];
+      applied[f] = v;
+      if (f === 'rf') {
+        /* 'dec' is the default and is expressed by the attribute's ABSENCE, so
+           the default has to be written as an explicit removal. Leaving the
+           attribute alone here is exactly the inheritance bug. */
+        if (v === 'dec') body.removeAttribute('data-local-rf');
+        else body.setAttribute('data-local-rf', v);
+      } else if (f === 'rr') {
+        if (v === 'all') body.removeAttribute('data-local-rr');
+        else body.setAttribute('data-local-rr', v);
+      } else if (f === 'io') {
+        var open = v === true;
+        Array.prototype.forEach.call(pane.querySelectorAll('details.rr-io'),
+          function (d) { d.open = open; });
+        var iob = pane.querySelector('button[data-io]');
+        if (iob) {
+          iob.setAttribute('aria-pressed', String(open));
+          iob.textContent = open ? 'close every argument' : 'open every argument';
+        }
+      }
+    });
+    /* The stage strip is absent on the six mammalian runs, which make no
+       timepoint-bearing call at all -- so the primary target can genuinely not
+       exist, and the fallback is a declared field rather than a silent no-op. */
+    var el2 = evTarget(pane, st.scroll);
+    applied.usedFallback = !el2;
+    if (!el2) el2 = evTarget(pane, st.fallback);
+    if (el2 && el2.scrollIntoView) {
+      el2.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    applied.scrolledTo = el2 ? (el2.className || el2.nodeName) : null;
+    return applied;
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button[data-ev]');
+    if (!b) return;
+    var pane = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+    var applied = applyEvidence(b.getAttribute('data-ev'), pane);
+    if (applied && window.DBRENDER) window.DBRENDER.lastEvidence = applied;
+  });
+
+  window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml,
+                      applyEvidence: applyEvidence, evFields: EV_FIELDS,
+                      evState: EV_STATE, lastEvidence: null };
   window.DBRENDER.ids = build();
 })();"""
 
