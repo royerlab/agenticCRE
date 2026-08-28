@@ -1,6 +1,31 @@
 #!/usr/bin/env python3
 """Render SI-3: specificity by optimizer, after independent re-derivation from run artifacts.
 
+RETIRED 2026-08-24. SUPERSEDED BY si3_replication.
+
+This figure is n=1 per arm on the LEGACY chr4 + EBFP scaffold. SI-3 is now
+make_si3_replication_figure.py: five optimizers from five shared start sequences,
+n=5 per arm, on the REAL reporter scaffold (pIGLET14a + beta-globin minP +
+mNeonGreen). Cite that one.
+
+The three figures order the arms differently, and that is a property of the
+experiments, not a plotting error:
+
+  this figure / si3_specificity (legacy, n=1)
+    SA-1prop 1.232 > AdaLead 1.193 > ISM 0.989 > Ledidi 0.981 > FSP-STE 0.977
+  si3_replication (real reporter, n=5)
+    AdaLead 1.131 > ISM 1.118 > SA 1.075 > Ledidi 1.068 > FSP-STE 1.015
+
+Do NOT reconcile the legacy figures with each other -- they agree already, and
+both differ from the replication because of scaffold and n. Do NOT print any
+ordering from either: in the replication the top two are separated by 0.0133
+against a standard error of 0.0124 (t = 1.07). The resolvable claim is the family
+split, 0.067 / SE 0.014 / t = 4.70.
+
+This module is kept runnable because it is the audit record of how the original
+numbers were corrected. It is not a source of current results.
+
+
 Primary axis is specificity (log_gap). Secondary axis is absolute target activity T, which
 matters because a lightsheet reporter measures brightness.
 
@@ -459,4 +484,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    import sys as _sys
+    print(
+        "WARNING: this figure is RETIRED and superseded by si3_replication "
+        "(make_si3_replication_figure.py). It is n=1 on the legacy chr4/EBFP "
+        "scaffold. Do not cite its ordering. See the module docstring.",
+        file=_sys.stderr,
+    )
     main()

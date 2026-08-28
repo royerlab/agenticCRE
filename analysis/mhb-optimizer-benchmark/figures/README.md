@@ -136,6 +136,11 @@ agenticCRE-ledidi-fix/analysis/mhb-optimizer-benchmark/outputs    Ledidi post-en
 `--check-committed` asserts that PR #244's committed JSON copies under `../sequences/` still match
 the raw runs. They did at 2026-08-12, byte for byte.
 
+> **RETIRED 2026-08-24 — `si3_replication` IS SI-3.** `si3_optimizer_choice` and
+> `si3_specificity` are both n=1 on the legacy chr4/EBFP scaffold, kept as the audit
+> record only. Their rendered images on disk predate the Ledidi correction; regenerating
+> them would not make them current, because the gap is scaffold and n, not rendering.
+>
 > **SUPERSEDED FOR RANKING (2026-08-20).** Everything in this section describes the n=1
 > legacy-scaffold figure. `si3_replication.{png,pdf}` now measures the same five methods from
 > five shared starts on the real reporter scaffold, n=5 per arm: AdaLead 1.131, ISM 1.118,

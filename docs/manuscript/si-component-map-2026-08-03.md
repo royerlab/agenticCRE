@@ -136,7 +136,14 @@ Claim: aggregate metrics mislead; mandatory per-celltype reporting
 
 ---
 
-### SI-3 — Why greedy ISM is the default optimizer · `rendered + REPLICATED` ✓
+### SI-3 — Optimizer choice · `rendered + REPLICATED` ✓
+
+> **THE SI-3 FIGURE IS `si3_replication`.** Retired 2026-08-24: `si3_optimizer_choice`
+> and `si3_specificity` are both n=1 on the legacy chr4/EBFP scaffold and are kept only
+> as the audit record of how the original numbers were corrected. Their generators carry
+> a retirement banner and warn when run. Cite neither, and do not reconcile them with
+> each other — they already agree, and both differ from the replication because of
+> scaffold and n, not because one is mis-plotted.
 Claim: greedy ISM as default — justified on **three legs** (iso-compute quality, tuning-free
 robustness, oracle portability), **not** on "ISM dominates". At ≤8k oracle calls ISM is the *worst*
 of the three discrete methods; the figure says so.
