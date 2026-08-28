@@ -31,6 +31,27 @@ from collections import deque
 
 from agenticcre.data import paths
 
+# Objective modes the ISM cascade in optimize_sequence() actually implements.
+# Derived from the `use_*` assignments in optimize_sequence(); "simple" has no
+# `use_*` flag because it is the cascade's final else-branch. Validated once
+# before the loop so an unrecognised name raises instead of silently scoring
+# as `simple` (which mislabels the run in every downstream report).
+ISM_OBJECTIVE_MODES = frozenset({
+    "simple",
+    "log_gap",
+    "target_only",
+    "similarity_weighted",
+    "min_gap",
+    "hybrid_ratio",
+    "hybrid_weighted_ratio",
+    "two_phase",
+    "bent_min_gap",
+    "bent_mean_gap",
+    "bent_offtarget_gap",
+    "temporal_log_gap",
+    "baseline_temporal_log_gap",
+})
+
 # Import temporal objective (lazy to avoid circular imports)
 _TemporalSpecificityObjective = None
 
@@ -464,24 +485,13 @@ class ZebrafishDecimaTools:
 
         return np.concatenate(all_predictions, axis=0).squeeze()
 
-    def filter_celltypes(
-        self,
-        target_celltype: str,
-        timepoint: str = '16hpf'
-    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    def _task_columns(self) -> Tuple[str, str]:
+        """Resolve the (celltype, timepoint) column names for this checkpoint.
+
+        Supports V1 (cell_type), V2/Zebrahub
+        (zebrafish_anatomy_ontology_class_fine + timepoint) and V3/DanioCell
+        (identity.super + stage.group) schemas.
         """
-        Filter tasks by cell type and timepoint.
-
-        Args:
-            target_celltype: Target cell type name (e.g., 'myotome')
-            timepoint: Developmental timepoint (e.g., '16hpf')
-
-        Returns:
-            Tuple of (target_tasks, background_tasks) DataFrames
-        """
-        self._load_model()
-
-        # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
         if 'zebrafish_anatomy_ontology_class_fine' in self.task_df.columns:
             celltype_col = 'zebrafish_anatomy_ontology_class_fine'
         elif 'identity.super' in self.task_df.columns:
@@ -491,8 +501,249 @@ class ZebrafishDecimaTools:
         else:
             raise ValueError(f"No cell type column found. Available: {list(self.task_df.columns)}")
 
-        # Support both 'timepoint' (Zebrahub) and 'stage.group' (DanioCell) column names
         timepoint_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+        return celltype_col, timepoint_col
+
+    # Near-miss thresholds. Measured against the real 16hpf vocabulary on
+    # 2026-08-27: string similarity resolves TYPOS reliably (notocord ->
+    # notochord 0.941, somites -> somite 0.923, neural tubes -> neural tube
+    # 0.957) and SYNONYMS catastrophically (cardiomyocyte -> myotome 0.500,
+    # i.e. heart -> skeletal muscle; pancreas -> neural crest 0.500; kidney ->
+    # periderm 0.429 while the correct pronephros does not even rank).
+    #
+    # So auto-substitution is restricted to orthographic matches, and anything
+    # below that is surfaced as a suggestion for a caller with biological
+    # knowledge to judge. Never raise AUTO_SUBSTITUTE_MIN_SCORE's job to
+    # synonym resolution by lowering it.
+    NEAR_MISS_SUGGEST_CUTOFF = 0.45
+    AUTO_SUBSTITUTE_MIN_SCORE = 0.85
+    AUTO_SUBSTITUTE_MIN_MARGIN = 0.10
+
+    def near_misses(
+        self,
+        name: str,
+        vocabulary: List[str],
+        n: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """Rank vocabulary entries by string similarity to `name`.
+
+        Orthographic only. A high score means the strings look alike, NOT that
+        the cell types are related — see the class-level note.
+        """
+        import difflib
+
+        scored = [
+            {
+                "candidate": c,
+                "score": round(
+                    difflib.SequenceMatcher(None, name.lower(), c.lower()).ratio(), 3
+                ),
+            }
+            for c in vocabulary
+        ]
+        scored.sort(key=lambda d: -d["score"])
+        return [d for d in scored[:n] if d["score"] >= self.NEAR_MISS_SUGGEST_CUTOFF]
+
+    def _auto_substitution(
+        self, candidates: List[Dict[str, Any]]
+    ) -> Optional[Dict[str, Any]]:
+        """Decide whether a near-miss list justifies an automatic rename.
+
+        Requires a high absolute score AND a clear margin over the runner-up,
+        so an ambiguous pair is left for the caller instead of being guessed.
+        """
+        if not candidates:
+            return None
+        top = candidates[0]
+        if top["score"] < self.AUTO_SUBSTITUTE_MIN_SCORE:
+            return None
+        runner_up = candidates[1]["score"] if len(candidates) > 1 else 0.0
+        margin = round(top["score"] - runner_up, 3)
+        if margin < self.AUTO_SUBSTITUTE_MIN_MARGIN:
+            return None
+        return {
+            "substituted": top["candidate"],
+            "score": top["score"],
+            "runner_up_score": runner_up,
+            "margin": margin,
+            "match_type": "orthographic",
+        }
+
+    def resolve_targets(
+        self,
+        target_celltypes: Union[str, List[str]],
+        timepoint: str = '16hpf',
+        auto_substitute: bool = True,
+    ) -> Dict[str, Any]:
+        """Resolve K target cell types to head indices, reporting coverage.
+
+        This is the multi-target entry point. It NEVER silently drops a
+        requested cell type: every unresolved name is reported back so a caller
+        (or a downstream summarising agent) cannot claim all K targets were
+        optimized. Absent targets are dropped from the objective rather than
+        substituted with a zero, because an absent head is missing data, not a
+        measurement of zero expression.
+
+        Background excludes EVERY target. With the single-target rule
+        ("all cell types except the one target") the other K-1 targets would sit
+        in the background set and the objective would push them up and down at
+        once; with an off-target max-aggregation the background maximum would be
+        one of the targets, pinning the score at or below zero regardless of
+        sequence quality.
+
+        Args:
+            target_celltypes: One cell type name, or a list of them.
+            timepoint: Developmental timepoint (exact match).
+
+        Returns:
+            Dict with:
+                - target_groups: {name: [head indices]} for resolved targets,
+                  in the caller's requested order.
+                - target_indices: flat sorted list of all target head indices.
+                - background_indices: heads at this timepoint that are in no
+                  target group.
+                - requested / resolved / unresolved: name lists.
+                - n_requested / n_resolved
+                - available_celltypes: the timepoint's full vocabulary, present
+                  only when something failed to resolve (so the error is
+                  actionable without a second tool call).
+        """
+        self._load_model()
+        celltype_col, timepoint_col = self._task_columns()
+
+        if isinstance(target_celltypes, str):
+            requested = [target_celltypes]
+        else:
+            requested = list(target_celltypes)
+
+        if not requested:
+            raise ValueError("target_celltypes must name at least one cell type")
+
+        # Preserve caller order but drop duplicates.
+        seen = set()
+        ordered: List[str] = []
+        for name in requested:
+            if name not in seen:
+                seen.add(name)
+                ordered.append(name)
+
+        at_tp = self.task_df[self.task_df[timepoint_col] == timepoint]
+        vocabulary = sorted(str(c) for c in at_tp[celltype_col].unique())
+
+        target_groups: Dict[str, List[int]] = {}
+        unresolved: List[str] = []
+        for name in ordered:
+            idx = at_tp.index[at_tp[celltype_col] == name].tolist()
+            if idx:
+                target_groups[name] = [int(i) for i in idx]
+            else:
+                unresolved.append(name)
+
+        # Near-miss suggestions for every unresolved name, and an orthographic
+        # auto-substitution where one is unambiguous. A substitution is a
+        # DIFFERENT experiment from the one requested, so it is recorded
+        # separately and never folded silently into the resolved list.
+        near: Dict[str, List[Dict[str, Any]]] = {}
+        substituted: List[Dict[str, Any]] = []
+        needs_judgement: List[Dict[str, Any]] = []
+        still_unresolved: List[str] = []
+
+        duplicates: List[Dict[str, Any]] = []
+
+        for name in unresolved:
+            candidates = self.near_misses(name, vocabulary)
+            if candidates:
+                near[name] = candidates
+            sub = self._auto_substitution(candidates) if auto_substitute else None
+
+            if sub and sub["substituted"] in target_groups:
+                # A second spelling of a label already in the target set. This
+                # needs no biological judgement — it is a duplicate.
+                duplicates.append({"requested": name, "duplicate_of": sub["substituted"]})
+                continue
+
+            if sub:
+                idx = at_tp.index[at_tp[celltype_col] == sub["substituted"]].tolist()
+                target_groups[sub["substituted"]] = [int(i) for i in idx]
+                substituted.append({"requested": name, **sub})
+                continue
+
+            # EVERY remaining unresolved name needs biological judgement,
+            # whether or not it has a similar-LOOKING candidate. Gating this on
+            # the similarity cutoff would use string distance to decide which
+            # names deserve biological attention, which is exactly what string
+            # distance cannot do: measured on the 16hpf vocabulary, kidney
+            # (-> pronephros), eye (-> optic vesicle) and blood
+            # (-> hematopoietic system) all score below the suggestion cutoff,
+            # while cardiomyocyte scores above it and points at the wrong
+            # tissue. `candidates` may therefore be empty.
+            needs_judgement.append({"requested": name, "candidates": candidates})
+            still_unresolved.append(name)
+
+        target_indices = sorted({i for g in target_groups.values() for i in g})
+        background_indices = sorted(
+            int(i) for i in at_tp.index if int(i) not in set(target_indices)
+        )
+
+        out: Dict[str, Any] = {
+            "target_groups": target_groups,
+            "target_indices": target_indices,
+            "background_indices": background_indices,
+            "requested": ordered,
+            "resolved": list(target_groups.keys()),
+            "unresolved": still_unresolved,
+            "n_requested": len(ordered),
+            "n_resolved": len(target_groups),
+            "timepoint": timepoint,
+        }
+        if substituted:
+            out["targets_substituted"] = substituted
+            out["n_targets_substituted"] = len(substituted)
+        if duplicates:
+            out["targets_duplicate"] = duplicates
+        if needs_judgement:
+            # The field name is the instruction: a caller must decide, using
+            # biology rather than string distance.
+            out["needs_biological_judgement"] = needs_judgement
+        if near:
+            out["near_misses"] = near
+        if still_unresolved or needs_judgement:
+            out["available_celltypes"] = vocabulary
+        return out
+
+    def filter_celltypes(
+        self,
+        target_celltype: Union[str, List[str]],
+        timepoint: str = '16hpf'
+    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        Filter tasks by cell type and timepoint.
+
+        Args:
+            target_celltype: Target cell type name (e.g., 'myotome'), or a list
+                             of names for a multi-target design. With a list,
+                             background excludes ALL of them.
+            timepoint: Developmental timepoint (e.g., '16hpf')
+
+        Returns:
+            Tuple of (target_tasks, background_tasks) DataFrames
+        """
+        self._load_model()
+        celltype_col, timepoint_col = self._task_columns()
+
+        if not isinstance(target_celltype, str):
+            res = self.resolve_targets(target_celltype, timepoint)
+            target_tasks = self.task_df.loc[res["target_indices"]]
+            background_tasks = self.task_df.loc[res["background_indices"]]
+            print(
+                f"✓ Filtered tasks for {res['n_resolved']}/{res['n_requested']} "
+                f"targets at {timepoint}"
+            )
+            if res["unresolved"]:
+                print(f"  ⚠ unresolved: {res['unresolved']}")
+            print(f"  Target tasks: {len(target_tasks)}")
+            print(f"  Background tasks: {len(background_tasks)}")
+            return target_tasks, background_tasks
 
         # Filter for target
         target_mask = (
@@ -518,7 +769,7 @@ class ZebrafishDecimaTools:
     def optimize_sequence(
         self,
         start_sequence: str,
-        target_celltype: str,
+        target_celltype: Union[str, List[str]],
         timepoint: str = '16hpf',
         cargo_seq: str = '',
         max_iterations: int = 100,
@@ -536,6 +787,9 @@ class ZebrafishDecimaTools:
         peak_timepoint: Optional[str] = None,
         # Similarity-weighted objective parameters (optional)
         objective_mode: str = "log_gap",
+        # Multi-target: soft-min sharpness over per-target gaps. Ignored for a
+        # single target (soft_min of one value is that value).
+        softmin_beta: float = 6.0,
         similarity_power: float = 2.0,
         # Min-gap objective parameters (Schema 3)
         min_gap_top_k: int = 1,
@@ -630,11 +884,22 @@ class ZebrafishDecimaTools:
                 - num_iterations: Number of iterations run
                 - temporal_diagnostics: (if temporal_pattern set) Detailed temporal breakdown
         """
-        self._load_model()
-        from grelu.sequence.mutate import mutate
-
         # Determine if using temporal objective
         use_temporal = temporal_pattern is not None
+
+        # Fail loud on an unrecognised objective_mode, BEFORE loading the model
+        # or touching a GPU. The scoring cascade below ends in an else-branch
+        # that computes T - B (the `simple` objective), so without this check a
+        # typo'd or drifted mode name silently produces a `simple` run labelled
+        # as the requested one.
+        if not use_temporal and objective_mode not in ISM_OBJECTIVE_MODES:
+            raise ValueError(
+                f"unknown objective_mode {objective_mode!r}; supported: "
+                f"{sorted(ISM_OBJECTIVE_MODES)}"
+            )
+
+        self._load_model()
+        from grelu.sequence.mutate import mutate
 
         if use_temporal:
             # Validate temporal parameters
@@ -672,23 +937,58 @@ class ZebrafishDecimaTools:
             # For temporal mode, we don't use single-timepoint filtering
             target_indices = None
             background_indices = None
+            resolution = None
+            target_groups = None
+            use_multitarget = False
         else:
             # Standard single-timepoint mode
             temporal_objective = None
 
-            # Get task filters
-            target_tasks, background_tasks = self.filter_celltypes(
-                target_celltype, timepoint
-            )
+            # Resolve targets up front, before any scoring, so a dropped target
+            # is reported rather than discovered mid-run.
+            resolution = self.resolve_targets(target_celltype, timepoint)
 
-            if len(target_tasks) == 0:
+            if resolution["n_resolved"] == 0:
                 raise ValueError(
-                    f"No tasks found for {target_celltype} at {timepoint}"
+                    f"No tasks found for {resolution['requested']} at "
+                    f"{timepoint}. Available cell types at {timepoint}: "
+                    f"{resolution.get('available_celltypes', [])}"
                 )
 
-            # Get indices
-            target_indices = target_tasks.index.values
-            background_indices = background_tasks.index.values
+            target_groups = resolution["target_groups"]
+            target_indices = np.array(resolution["target_indices"])
+            background_indices = np.array(resolution["background_indices"])
+
+            if len(background_indices) == 0:
+                raise ValueError(
+                    f"No background heads left at {timepoint} after excluding "
+                    f"{resolution['n_resolved']} target(s). A specificity "
+                    "objective needs at least one off-target head."
+                )
+
+            # K>1 routes through the soft-min path; K==1 keeps the existing
+            # single-target cascade untouched (soft_min of one value is exact).
+            use_multitarget = len(target_groups) > 1
+
+            if use_multitarget and objective_mode not in self.MULTITARGET_OBJECTIVES:
+                raise ValueError(
+                    f"objective_mode {objective_mode!r} does not support "
+                    f"{len(target_groups)} targets; supported: "
+                    f"{sorted(self.MULTITARGET_OBJECTIVES)}."
+                )
+
+            if verbose and resolution["unresolved"]:
+                print(
+                    f"⚠ {len(resolution['unresolved'])} of "
+                    f"{resolution['n_requested']} requested targets have no "
+                    f"head at {timepoint} and were DROPPED (not scored as "
+                    f"zero): {resolution['unresolved']}"
+                )
+            if verbose and use_multitarget:
+                print(
+                    f"Multi-target soft-min over {len(target_groups)} targets "
+                    f"(beta={softmin_beta}): {list(target_groups)}"
+                )
 
         # Determine if using similarity-weighted objective
         use_similarity_weighted = (objective_mode == "similarity_weighted") and not use_temporal
@@ -722,7 +1022,12 @@ class ZebrafishDecimaTools:
                 print(f"  Optimizing against top-{min_gap_top_k} worst off-targets")
 
         # Determine if using hybrid weighted ratio (Schema 5) or two-phase
-        use_hybrid_ratio = (objective_mode == "hybrid_weighted_ratio") and not use_temporal
+        # Accept both spellings: the canonical docs and _compute_objective use
+        # "hybrid_ratio", the MCP enum used "hybrid_weighted_ratio". Matching
+        # only the latter sent "hybrid_ratio" to the simple-objective else.
+        use_hybrid_ratio = (
+            objective_mode in ("hybrid_ratio", "hybrid_weighted_ratio")
+        ) and not use_temporal
         use_two_phase = (objective_mode == "two_phase") and not use_temporal
         hybrid_weights = None
 
@@ -909,6 +1214,19 @@ class ZebrafishDecimaTools:
         results = []
         start_time = time.time()
 
+        # Track the trajectory PEAK, not just the final round. The loop applies
+        # its best per-round mutation unconditionally, so a run that plateaus or
+        # drifts after peaking would otherwise return a worse sequence than it
+        # found. For two_phase the peak is only tracked after the phase switch,
+        # because pre- and post-switch scores are on different scales.
+        peak = {
+            'score': float('-inf'),
+            'element': None,
+            'target_mean': None,
+            'background_mean': None,
+            'round': None,
+        }
+
         if verbose:
             print(f"Starting optimization:")
             print(f"  Element length: {element_length} bp")
@@ -954,7 +1272,20 @@ class ZebrafishDecimaTools:
                         )
 
                     # Calculate score based on objective type
-                    if use_temporal:
+                    if use_multitarget:
+                        # Soft-min over per-target gaps: the worst target
+                        # dominates, so an easy target cannot carry the score.
+                        (
+                            score, target_mean, background_mean, _per_target
+                        ) = self._compute_multitarget_objective(
+                            predictions,
+                            target_groups,
+                            background_indices,
+                            objective_mode=objective_mode,
+                            ratio_epsilon=ratio_epsilon,
+                            softmin_beta=softmin_beta,
+                        )
+                    elif use_temporal:
                         # Use temporal objective
                         score = temporal_objective(predictions)
                         diag = temporal_objective.get_diagnostics(predictions)
@@ -1089,6 +1420,19 @@ class ZebrafishDecimaTools:
             # Track specificity
             specificity_history.append(best_mutation['specificity'])
 
+            # Track the trajectory peak. For two_phase, only rounds at or after
+            # the switch are eligible: earlier rounds were scored by `simple`,
+            # whose values are not comparable with the post-switch objective.
+            peak_eligible = (not use_two_phase) or (round_num >= phase_switch_round)
+            if peak_eligible and best_mutation['specificity'] > peak['score']:
+                peak = {
+                    'score': best_mutation['specificity'],
+                    'element': current_element,
+                    'target_mean': best_mutation['target_mean'],
+                    'background_mean': best_mutation['background_mean'],
+                    'round': round_num + 1,
+                }
+
             # Check convergence
             converged = False
             if len(specificity_history) >= early_stopping_patience:
@@ -1155,15 +1499,112 @@ class ZebrafishDecimaTools:
             print(f"  Final score: {best_mutation['specificity']:.4f}")
             print(f"  Iterations: {len(results)}")
 
-        # Build result dict
+        # Build result dict. `best_*` is the trajectory PEAK; `final_round_*`
+        # preserves what this function returned before the peak fix, so a run
+        # that drifts after peaking no longer reports the drifted sequence as
+        # its best. If no round was peak-eligible (a two_phase run that stopped
+        # before its switch), fall back to the final round and say so.
+        if peak['element'] is None:
+            peak = {
+                'score': best_mutation['specificity'],
+                'element': current_element,
+                'target_mean': best_mutation['target_mean'],
+                'background_mean': best_mutation['background_mean'],
+                'round': len(results),
+            }
+            peak_is_final_round_fallback = True
+        else:
+            peak_is_final_round_fallback = False
+
         result = {
-            'best_sequence': current_element,
-            'best_score': best_mutation['specificity'],
+            'best_sequence': peak['element'],
+            'best_score': peak['score'],
+            'best_round': peak['round'],
             'history': history_df,
             'num_iterations': len(results),
-            'target_mean': best_mutation['target_mean'],
-            'background_mean': best_mutation['background_mean']
+            'target_mean': peak['target_mean'],
+            'background_mean': peak['background_mean'],
+            'final_round_sequence': current_element,
+            'final_round_score': best_mutation['specificity'],
+            'final_round_target_mean': best_mutation['target_mean'],
+            'final_round_background_mean': best_mutation['background_mean'],
+            'peak_is_final_round_fallback': peak_is_final_round_fallback,
         }
+
+        # Multi-target coverage + per-target activity at the PEAK sequence.
+        # These fields exist so a downstream summariser cannot report "optimized
+        # for all K cell types" without contradicting a field it can see.
+        if resolution is not None:
+            result['n_targets_requested'] = resolution['n_requested']
+            result['n_targets_optimized'] = resolution['n_resolved']
+            result['targets_requested'] = resolution['requested']
+            result['targets_optimized'] = resolution['resolved']
+            result['targets_dropped'] = resolution['unresolved']
+            if resolution.get('targets_substituted'):
+                result['targets_substituted'] = resolution['targets_substituted']
+                result['n_targets_substituted'] = resolution['n_targets_substituted']
+            if resolution.get('needs_biological_judgement'):
+                result['needs_biological_judgement'] = (
+                    resolution['needs_biological_judgement']
+                )
+            if resolution.get('near_misses'):
+                result['near_misses'] = resolution['near_misses']
+            if resolution['unresolved']:
+                result['targets_dropped_reason'] = (
+                    f"no head for this cell type at {timepoint} on the loaded "
+                    "checkpoint; dropped from the objective rather than scored "
+                    "as zero"
+                )
+                result['available_celltypes'] = resolution.get(
+                    'available_celltypes', []
+                )
+            result['softmin_beta'] = softmin_beta if use_multitarget else None
+            result['multitarget'] = use_multitarget
+
+            # Re-score the peak sequence to report per-target T honestly. This
+            # is one extra forward pass AFTER the optimization has finished, so
+            # a failure here must not discard a completed run: report the
+            # reason and keep best_sequence / best_score.
+            per_target = None
+            if use_multitarget and peak['element'] is not None:
+                try:
+                    peak_pred = self.predict_activity(
+                        element_sequence=peak['element'], cargo_seq=cargo_seq
+                    )
+                    _s, _t, _b, per_target = self._compute_multitarget_objective(
+                        peak_pred,
+                        target_groups,
+                        background_indices,
+                        objective_mode=objective_mode,
+                        ratio_epsilon=ratio_epsilon,
+                        softmin_beta=softmin_beta,
+                    )
+                except Exception as exc:  # noqa: BLE001 - never lose the run
+                    result['per_target_error'] = (
+                        f"peak re-scoring failed ({type(exc).__name__}: {exc}); "
+                        "best_sequence and best_score are unaffected, but "
+                        "per-target activity is unavailable and the dark-target "
+                        "check could not run"
+                    )
+                    if verbose:
+                        print(f"⚠ {result['per_target_error']}")
+
+            if per_target is not None:
+                result['per_target'] = per_target
+                result['per_target_T'] = {
+                    k: v['target_mean'] for k, v in per_target.items()
+                }
+                t_values = [v['target_mean'] for v in per_target.values()]
+                result['min_target_mean'] = min(t_values)
+                result['max_target_mean'] = max(t_values)
+                # Non-blocking flag: the aggregate floor is the gate (a mean
+                # over similar cell types is the intended use), but a target
+                # far below the group must not pass unnoticed.
+                mean_t = float(np.mean(t_values))
+                result['dark_targets'] = [
+                    k for k, v in per_target.items()
+                    if v['target_mean'] < max(0.5 * mean_t, 0.2)
+                ]
 
         # Add temporal diagnostics if using temporal objective
         if use_temporal:
@@ -1221,6 +1662,15 @@ class ZebrafishDecimaTools:
         elif use_log_gap:
             result['objective_mode'] = 'log_gap'
             result['ratio_epsilon'] = ratio_epsilon
+        elif use_target_only:
+            result['objective_mode'] = 'target_only'
+        else:
+            # Reached by objective_mode == "simple" (the cascade's else-branch)
+            # and by temporal_log_gap / baseline_temporal_log_gap, which have
+            # use_* flags but were never represented in this chain. Stamping
+            # here means every return path carries objective_mode, so a missing
+            # key can no longer hide which objective actually scored the run.
+            result['objective_mode'] = objective_mode
 
         return result
 
@@ -1264,6 +1714,91 @@ class ZebrafishDecimaTools:
             )
 
         return score, target_mean, background_mean
+
+    # ========================================================================
+    # Multi-target objective (soft-min over per-target gaps)
+    # ========================================================================
+
+    # Objectives for which a K-target soft-min is defined. The remaining modes
+    # (min_gap, similarity_weighted, two_phase, bent_*) fold the off-target set
+    # in ways that are not per-target separable, so multi-target is refused for
+    # them rather than approximated.
+    MULTITARGET_OBJECTIVES = frozenset({"log_gap", "simple", "target_only"})
+
+    @staticmethod
+    def soft_min(values: 'np.ndarray', beta: float) -> float:
+        """Differentiable minimum: -(1/beta) * log(sum(exp(-beta * v))).
+
+        beta -> 0 approaches the mean; beta -> inf approaches a hard min.
+        Exact for a single value (returns it unchanged), which is what keeps
+        K=1 runs numerically identical to the single-target path.
+        Computed in a shifted form so exp() cannot overflow.
+        """
+        v = np.asarray(values, dtype=float)
+        if v.size == 1:
+            return float(v[0])
+        if beta <= 0:
+            raise ValueError(f"soft_min beta must be > 0; got {beta}")
+        # logsumexp(-beta*v) computed around its max for numerical stability
+        z = -beta * v
+        zmax = float(np.max(z))
+        lse = zmax + float(np.log(np.sum(np.exp(z - zmax))))
+        return float(-lse / beta)
+
+    def _compute_multitarget_objective(
+        self,
+        predictions: 'np.ndarray',
+        target_groups: Dict[str, List[int]],
+        background_indices: 'np.ndarray',
+        objective_mode: str = "log_gap",
+        ratio_epsilon: float = 0.1,
+        softmin_beta: float = 6.0,
+    ) -> tuple:
+        """Aggregate K per-target gaps with a soft-min.
+
+        Each target's gap is computed against the SAME background mean, so the
+        per-target terms are directly comparable. The soft-min then makes the
+        WORST target dominate the score, which is what stops the optimizer from
+        abandoning a hard target and going tall in an easy one — the failure a
+        mean over targets permits.
+
+        Returns:
+            (score, target_mean, background_mean, per_target)
+            where per_target maps each name to {"target_mean", "gap"} and
+            target_mean is the mean over all target heads (reported for
+            continuity with the single-target path and for the Pareto floor).
+        """
+        if objective_mode not in self.MULTITARGET_OBJECTIVES:
+            raise ValueError(
+                f"objective_mode {objective_mode!r} does not support multiple "
+                f"targets; supported: {sorted(self.MULTITARGET_OBJECTIVES)}. "
+                "Use a single target_celltype for the other modes."
+            )
+        if not target_groups:
+            raise ValueError("target_groups is empty; nothing to optimize")
+
+        background_mean = float(predictions[background_indices].mean())
+
+        per_target: Dict[str, Dict[str, float]] = {}
+        gaps: List[float] = []
+        for name, idx in target_groups.items():
+            t = float(predictions[idx].mean())
+            if objective_mode == "log_gap":
+                gap = float(
+                    np.log(t + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                )
+            elif objective_mode == "simple":
+                gap = t - background_mean
+            else:  # target_only
+                gap = t
+            per_target[name] = {"target_mean": t, "gap": gap}
+            gaps.append(gap)
+
+        score = self.soft_min(np.array(gaps), beta=softmin_beta)
+        all_target_idx = sorted({i for g in target_groups.values() for i in g})
+        target_mean = float(predictions[all_target_idx].mean())
+
+        return score, target_mean, background_mean, per_target
 
     # ========================================================================
     # Simulated Annealing optimizer

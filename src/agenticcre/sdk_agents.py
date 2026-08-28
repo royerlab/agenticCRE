@@ -40,6 +40,7 @@ from agenticcre.sdk.prompts import (
     AMBIGUITY_TRIGGERS,
     CLARIFICATION_AT_START,
     EXPERIMENT_OBJECTIVE_TABLE,
+    MULTITARGET_RESOLUTION_PROTOCOL,
     DESIGN_PLAN_CONFIRMATION,
     MASTER_REPORT_ASSEMBLY,  # PR-F (D-4 + D-5, 2026-05-07)
     REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
@@ -600,6 +601,11 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
         skill_body = load_skill(skill_name)
         if skill_body:
             prompt = prompt + "\n\n" + skill_body
+
+    # Multi-target: how to ground a K-celltype list, and how to decide when a
+    # requested name does not resolve (headless commits + records reasoning;
+    # interactive may ask once).
+    prompt = prompt + "\n\n" + MULTITARGET_RESOLUTION_PROTOCOL
 
     # PR #134 Option 1: mandate per-tool reasoning capture.
     prompt = prompt + "\n\n" + _step_log_protocol("ai-ml-scientist")

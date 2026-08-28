@@ -31,7 +31,7 @@ import json
 import os
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from agenticcre.data import paths
@@ -405,7 +405,7 @@ def decima_filter_tasks(
 
 
 def decima_optimize(
-    target_celltype: str,
+    target_celltype: Union[str, List[str]],
     start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
     element_length: int = 200,
@@ -428,6 +428,8 @@ def decima_optimize(
     peak_timepoint: Optional[str] = None,
     # Objective function mode
     objective_mode: str = "log_gap",
+    # Multi-target soft-min sharpness (ignored for a single target)
+    softmin_beta: float = 6.0,
     # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
     # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
     legacy_scaffold: bool = False,
@@ -560,21 +562,70 @@ def decima_optimize(
 
     # Get initial score for comparison
     initial_pred = tools.predict_activity(start_sequence, cargo_seq)
-    target_tasks, background_tasks = tools.filter_celltypes(target_celltype, timepoint)
 
-    if len(target_tasks) == 0:
+    # Resolve targets up front. Reports which requested cell types have no head
+    # instead of failing with a bare "not found", so the caller can correct the
+    # name without a second tool call.
+    resolution = tools.resolve_targets(target_celltype, timepoint)
+
+    if resolution["n_resolved"] == 0:
         return {
-            "error": f"No tasks found for {target_celltype} at {timepoint}",
+            "error": (
+                f"No tasks found for {resolution['requested']} at {timepoint}"
+            ),
+            "targets_requested": resolution["requested"],
+            "targets_dropped": resolution["unresolved"],
+            "near_misses": resolution.get("near_misses"),
+            "needs_biological_judgement": resolution.get(
+                "needs_biological_judgement"
+            ),
+            "available_celltypes": resolution.get("available_celltypes", []),
+            "hint": (
+                "Cell type names must match the checkpoint vocabulary exactly. "
+                "See near_misses for similar-LOOKING names, but note the score "
+                "is string similarity, not biological relatedness: at 16hpf "
+                "'cardiomyocyte' scores highest against 'myotome' (heart vs "
+                "skeletal muscle). Pick the biologically correct label from "
+                "available_celltypes, then retry."
+            ),
             "best_sequence": start_sequence,
             "best_score": 0.0,
         }
 
-    target_indices = target_tasks.index.values
-    background_indices = background_tasks.index.values
+    target_indices = np.array(resolution["target_indices"])
+    background_indices = np.array(resolution["background_indices"])
+    _multitarget = resolution["n_resolved"] > 1
 
     start_target_mean = float(initial_pred[target_indices].mean())
     start_background_mean = float(initial_pred[background_indices].mean())
-    start_score = start_target_mean - start_background_mean
+
+    # Score the starting sequence with the SAME objective the run will use.
+    # This was previously hardcoded to the `simple` formula (T - B), so for a
+    # log_gap run `improvement` subtracted a raw difference from a log ratio.
+    # Where the objective does not support the mode, report None rather than a
+    # number that mixes scales.
+    try:
+        if _multitarget:
+            start_score = float(
+                tools._compute_multitarget_objective(
+                    initial_pred,
+                    resolution["target_groups"],
+                    background_indices,
+                    objective_mode=objective_mode,
+                    softmin_beta=softmin_beta,
+                )[0]
+            )
+        else:
+            start_score = float(
+                tools._compute_objective(
+                    initial_pred,
+                    target_indices,
+                    background_indices,
+                    objective_mode=objective_mode,
+                )[0]
+            )
+    except (ValueError, AttributeError):
+        start_score = None
 
     # Auto-generate output_csv path if not provided. Prefix with the
     # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
@@ -617,6 +668,7 @@ def decima_optimize(
         peak_timepoint=peak_timepoint,
         # Objective function mode
         objective_mode=objective_mode,
+        softmin_beta=softmin_beta,
     )
 
     # Check if converged early
@@ -631,11 +683,41 @@ def decima_optimize(
     output = {
         "best_sequence": result["best_sequence"],
         "best_score": float(result["best_score"]),
+        "best_round": result.get("best_round"),
         "start_score": start_score,
-        "improvement": float(result["best_score"]) - start_score,
+        "start_target_mean": start_target_mean,
+        "start_background_mean": start_background_mean,
+        "improvement": (
+            None if start_score is None
+            else float(result["best_score"]) - start_score
+        ),
+        "objective_mode": result.get("objective_mode", objective_mode),
+        # Multi-target coverage. Present for every run so a summariser cannot
+        # claim all K targets were optimized without contradicting these.
+        "n_targets_requested": result.get("n_targets_requested"),
+        "n_targets_optimized": result.get("n_targets_optimized"),
+        "targets_requested": result.get("targets_requested"),
+        "targets_optimized": result.get("targets_optimized"),
+        "targets_dropped": result.get("targets_dropped"),
+        "targets_dropped_reason": result.get("targets_dropped_reason"),
+        # A substitution is a DIFFERENT experiment from the one requested; it is
+        # reported separately so it can never be read as an exact match.
+        "targets_substituted": result.get("targets_substituted"),
+        "n_targets_substituted": result.get("n_targets_substituted"),
+        "needs_biological_judgement": result.get("needs_biological_judgement"),
+        "near_misses": result.get("near_misses"),
+        "multitarget": result.get("multitarget"),
+        "softmin_beta": result.get("softmin_beta"),
+        "per_target_T": result.get("per_target_T"),
+        "per_target": result.get("per_target"),
+        "min_target_mean": result.get("min_target_mean"),
+        "max_target_mean": result.get("max_target_mean"),
+        "dark_targets": result.get("dark_targets"),
         "num_iterations": result["num_iterations"],
         "target_mean": float(result["target_mean"]),
         "background_mean": float(result["background_mean"]),
+        "final_round_score": result.get("final_round_score"),
+        "final_round_sequence": result.get("final_round_sequence"),
         "converged": converged,
         "target_celltype": target_celltype,
         "timepoint": timepoint,
