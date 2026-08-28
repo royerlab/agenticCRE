@@ -326,6 +326,12 @@ the target field, how many calls failed.
 Four of them also carry a **note**, and the note is one of two things. **The panel tells you
 which.**
 
+**A note appears only where there is something to say, and its absence means something.**
+BIO-1 carries one on 16 of the 36 runs, BIO-4b on 15; DEC-2 and DEC-3 carry one on all 36. So
+a note appearing on one run and not the next is not a gap in the panel — on BIO-1 it means
+this run named no ambiguous symbols, and on BIO-4b it means a proxy *was* mentioned, so the
+item applies to this run rather than being a candidate for n/a.
+
 - **About this run** — a further fact you have to weigh. On BIO-1 it lists the symbols this
   run named that are real zebrafish genes *and* ordinary English words (`erg`, `poll`, `ada`,
   `met`), because those may be incidental rather than named on purpose, and that is your call
