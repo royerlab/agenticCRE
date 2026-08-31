@@ -737,6 +737,38 @@
   table.tk tr[data-failed]{background:var(--no-wash)}
   .tk-none{color:var(--ink-faint);font-style:italic}
 
+  /* ---- the instrument-feedback channel -----------------------------------
+     THE ONE THING THIS MUST GET RIGHT: a reviewer must never wonder which box
+     they are in. The `why?` comment justifies a MARK and is about the run; the
+     flag says the INSTRUMENT is at fault and is about us. They sit next to each
+     other, so the difference is carried by colour, by label and by the flag
+     staying shut until it is wanted -- not by the reviewer remembering. */
+  .flag{display:flex;align-items:baseline;gap:.3rem;margin-top:.3rem;cursor:pointer}
+  .flag input{margin:0;flex:none}
+  .flag-k{font-size:.68rem;color:var(--vio);font-weight:600;line-height:1.3}
+  /* Closed until wanted. A permanently visible second box beside the comment is
+     the confusion this is designed to avoid. */
+  .flagtext{display:none;margin-top:.22rem;min-height:1.6rem;font-size:.8rem;
+            border:1px solid var(--vio);border-left:3px solid var(--vio);
+            border-radius:3px;padding:.2rem .35rem;background:var(--vio-wash);
+            line-height:1.4}
+  .flag input:checked ~ .flagtext,
+  .flag:has(input:checked) + .flagtext{display:block}
+  .flagtext:empty::before{content:attr(data-ph);color:var(--vio);font-style:italic;
+                          opacity:.75}
+  .flagtext:focus{outline:2px solid var(--vio)}
+  /* A ticked flag marks its whole cell, so it is visible while scrolling past. */
+  td.sc:has(.flagbox:checked){box-shadow:inset 3px 0 0 var(--vio)}
+
+  .flagrun-wrap{margin-top:.55rem;border-top:1px solid var(--rule-soft);
+                padding-top:.5rem}
+  .flag-note{font-size:.8rem;color:var(--ink-soft);margin:.15rem 0 .4rem;
+             max-width:92ch}
+  /* One slot's control at a time, same blinding rule as the scoring column. */
+  .flagrun{display:none}
+  body[data-local-reveal="1"] .flagrun{display:block}
+  .flagrun .flagtext{min-height:2.2rem}
+
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -2183,11 +2215,26 @@
                  '<input type="radio" name="' + att(nm) + '" value="' + o[0] + '">' +
                  '<span>' + o[1] + '</span></label>';
         }
+        /* The instrument-feedback flag sits INSIDE the reviewer's own cell, which
+           is what keeps it blinded: the per-slot CSS that hides other reviewers'
+           columns hides their flags with them. It is safe next to the comment
+           because tdState() reads `.cmt` by class, so nothing here can be mistaken
+           for the scoring comment or affect the H6 required-note gate.
+
+           The two boxes must never be confusable. The comment justifies a MARK;
+           the flag says the INSTRUMENT is at fault. They are labelled that way,
+           coloured differently, and the flag stays closed until it is wanted. */
         var td = el('td', 'sc',
           '<div class="opts">' + OPTS_A.map(optHtml).join('') + '</div>' +
           '<div class="opts opts-b">' + OPTS_B.map(optHtml).join('') + '</div>' +
           '<span class="cmt" contenteditable="true" role="textbox" data-ph="why?" ' +
-          'aria-label="Comment for ' + att(it.code) + '"></span>');
+          'aria-label="Comment for ' + att(it.code) + '"></span>' +
+          '<label class="flag"><input type="checkbox" class="flagbox" ' +
+          'data-flag="item" aria-label="Flag a problem with item ' + att(it.code) +
+          '"><span class="flag-k">something wrong with this question</span></label>' +
+          '<span class="flagtext" contenteditable="true" role="textbox" ' +
+          'data-ph="what is wrong with the question, or with the evidence for it?" ' +
+          'aria-label="Instrument feedback for ' + att(it.code) + '"></span>');
         td.setAttribute('data-rv', rv);
         /* Read by the glue after restore: applied only where the reviewer has no
            saved mark, so a pre-fill never overwrites an answer. */
@@ -2237,6 +2284,29 @@
       + 'a mis-staged cell type, or nothing');
     note.setAttribute('aria-label', 'Free-text note for ' + run.id);
     foot.appendChild(note);
+
+    /* The same channel at run level, for something wrong with how the run is
+       PRESENTED rather than with one item. Per-slot for the same blinding
+       reason as the per-item flag. */
+    var frWrap = el('div', 'flagrun-wrap');
+    var fr = '';
+    for (var q = 1; q <= SLOTS; q++) {
+      fr += '<div class="flagrun" data-rv="R' + q + '">' +
+        '<label class="flag"><input type="checkbox" class="flagbox" ' +
+        'data-flag="run" data-rv="R' + q + '"><span class="flag-k">something ' +
+        'wrong with how this run is presented</span></label>' +
+        '<span class="flagtext" data-flag-run="1" data-rv="R' + q + '" ' +
+        'contenteditable="true" role="textbox" data-ph="what is confusing or ' +
+        'misleading about this page, for this run?" ' +
+        'aria-label="Instrument feedback for ' + att(run.id) + '"></span></div>';
+    }
+    frWrap.innerHTML = '<span class="quote-lab">Is the instrument at fault?</span>' +
+      '<p class="flag-note">These two channels are for <b>us</b>, not for the run. ' +
+      'Use them when a question is unclear, the evidence does not let you answer ' +
+      'it, or the page shows something misleading. They are never required, they ' +
+      'do not count toward your progress, and they never block <em>Mark ' +
+      'complete</em>.</p>' + fr;
+    foot.appendChild(frWrap);
 
     var doneRow = el('div', 'done-row');
     var btn = document.createElement('button');
@@ -2398,7 +2468,9 @@
               'body[data-local-reviewer="' + rv + '"] .wrongbox input[data-rv="' + rv +
               '"]{display:inline-block}\n' +
               'body[data-local-reviewer="' + rv + '"] .slot[data-rv="' + rv +
-              '"]{display:flex}\n';
+              '"]{display:flex}\n' +
+              'body[data-local-reviewer="' + rv + '"] .flagrun[data-rv="' + rv +
+              '"]{display:block}\n';
     }
     var st = document.createElement('style');
     st.id = 'designbench-generated';
@@ -2805,6 +2877,12 @@
   function collect(rv) {
     var d = { v: 2, build: BUILD, rv: rv, saved: new Date().toISOString(),
               name: '', marks: {}, cmts: {}, flags: {}, quotes: {}, notes: {},
+              /* Instrument feedback, a third channel: `flags` above is the
+                 false-premise claim ABOUT THE RUN; these two say the INSTRUMENT is
+                 at fault. Kept apart in storage as well as on screen, because
+                 merging them would make a complaint about a question read as a
+                 judgement about the agent. */
+              iflags: {}, rflags: {},
               prefilled: {}, times: times, done: {} };
     var nm = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
     if (nm) d.name = nm.value || '';
@@ -2818,6 +2896,13 @@
          because a pre-fill that comes back looking like the reviewer's own answer
          defeats the point of marking it. */
       if (td.getAttribute('data-prefilled') === '1') d.prefilled[st.base] = 1;
+      /* The per-item instrument flag, keyed the same way as the mark so both
+         survive a reload together. An empty flag is legal and still recorded:
+         a reviewer ticking the box and moving on is signal about the item. */
+      var fb = $('.flagbox', td), ft = $('.flagtext', td);
+      if (fb && fb.checked) {
+        d.iflags[st.base] = { on: 1, text: ft ? txt(ft) : '' };
+      }
     });
     $$('.wrongbox input[data-rv="' + esc(rv) + '"]').forEach(function (cb) {
       if (cb.checked) d.flags[cb.name] = true;
@@ -2829,6 +2914,9 @@
       var nb = $('[data-note="' + esc(run) + '"]', p) ||
                $('[data-note="' + esc(run) + '"]');
       if (nb && txt(nb)) d.notes[run] = txt(nb);
+      var rb = $('.flagrun[data-rv="' + esc(rv) + '"] .flagbox', p);
+      var rt = $('.flagrun[data-rv="' + esc(rv) + '"] .flagtext', p);
+      if (rb && rb.checked) d.rflags[run] = { on: 1, text: rt ? txt(rt) : '' };
       var m = $('[data-donemark="' + esc(run) + '"]');
       if (m && !m.hidden && String(m.getAttribute('data-by') || '').indexOf(rv) !== -1) {
         d.done[run] = true;
@@ -2915,6 +3003,24 @@
       var nb = $('[data-note="' + esc(run) + '"]');
       if (nb) nb.textContent = notes[run];
     });
+    var ifl = d.iflags || {};
+    Object.keys(ifl).forEach(function (base) {
+      var inp = byName(base, '[type=radio]');
+      var td = inp && inp.closest ? inp.closest('td.sc') : null;
+      if (!td) return;
+      var fb = $('.flagbox', td), ft = $('.flagtext', td);
+      if (fb) fb.checked = !!ifl[base].on;
+      if (ft) ft.textContent = ifl[base].text || '';
+    });
+    var rfl = d.rflags || {};
+    Object.keys(rfl).forEach(function (run) {
+      var p = $('.pane[data-item="' + esc(run) + '"]');
+      if (!p) return;
+      var rb = $('.flagrun[data-rv="' + esc(rv) + '"] .flagbox', p);
+      var rt = $('.flagrun[data-rv="' + esc(rv) + '"] .flagtext', p);
+      if (rb) rb.checked = !!rfl[run].on;
+      if (rt) rt.textContent = rfl[run].text || '';
+    });
     var done = d.done || {};
     Object.keys(done).forEach(function (run) {
       var m = $('[data-donemark="' + esc(run) + '"]');
@@ -2971,6 +3077,34 @@
           first_touch: '', last_touch: '', secs_on_item: ''
         });
       }
+      /* Instrument feedback, in the shape agreed with the reader before either
+         side was written: `item="FLAG"` per run and `item="FLAG:<CODE>"` per item,
+         `score` empty, real run id. The reader dispatches on `item` alone at one
+         point and `continue`s, so these never reach `marks` and cannot be counted
+         as a score on the item they name -- which was the whole risk. */
+      var rb = $('.flagrun[data-rv="' + esc(rv) + '"] .flagbox', p);
+      var rt = $('.flagrun[data-rv="' + esc(rv) + '"] .flagtext', p);
+      if (rb && rb.checked) {
+        out.push({
+          slot: rv, name: name, build: BUILD, run: run, item: 'FLAG',
+          score: '', comment: rt ? txt(rt) : '',
+          flag_false_premise: '', quote: '',
+          first_touch: '', last_touch: '', secs_on_item: ''
+        });
+      }
+      $$('table.grid tr[data-code]', p).forEach(function (tr) {
+        var ftd = $('td.sc[data-rv="' + esc(rv) + '"]', tr);
+        var fb = ftd ? $('.flagbox', ftd) : null;
+        if (fb && fb.checked) {
+          out.push({
+            slot: rv, name: name, build: BUILD, run: run,
+            item: 'FLAG:' + tr.getAttribute('data-code'),
+            score: '', comment: txt($('.flagtext', ftd)),
+            flag_false_premise: '', quote: '',
+            first_touch: '', last_touch: '', secs_on_item: ''
+          });
+        }
+      });
       $$('table.grid tr[data-code]', p).forEach(function (tr) {
         var td = $('td.sc[data-rv="' + esc(rv) + '"]', tr);
         if (!td) return;
@@ -3458,7 +3592,33 @@
     needComments: needComments,
     needCommentCount: function () { return needCount; },
     scanRequired: scanRequired,
+    /* Exposed so the page can prompt without inventing its own notifier --
+       two notification mechanisms would drift and the reviewer would learn
+       to ignore one of them. */
+    flash: flash,
     markCompleteBlocked: markCompleteBlocked,
+    /* Flags that are on with no text. Reported, never blocking: an empty
+       flag is legal and the reader records it as '(filed, no text)'. */
+    emptyFlags: function (run) {
+      var rv = who(); if (!rv) return [];
+      var out = [];
+      var panes = run ? [$('.pane[data-item="' + esc(run) + '"]')] : $$('.pane');
+      panes.forEach(function (p) {
+        if (!p) return;
+        var rid = p.getAttribute('data-item');
+        var rb = $('.flagrun[data-rv="' + esc(rv) + '"] .flagbox', p);
+        var rt = $('.flagrun[data-rv="' + esc(rv) + '"] .flagtext', p);
+        if (rb && rb.checked && !txt(rt)) out.push(rid + ' (whole run)');
+        $$('table.grid tr[data-code]', p).forEach(function (tr) {
+          var td = $('td.sc[data-rv="' + esc(rv) + '"]', tr);
+          var fb = td ? $('.flagbox', td) : null;
+          if (fb && fb.checked && !txt($('.flagtext', td))) {
+            out.push(rid + ' ' + tr.getAttribute('data-code'));
+          }
+        });
+      });
+      return out;
+    },
     lastSubmit: function () { return lastSubmit; },
     validateRows: validateRows,
     changedRows: function (force) {
@@ -3866,6 +4026,20 @@
       }
     }
     paintComplete();
+
+    /* Prompt, never block. The lead's rule and eng-data's reader agree: an empty
+       flag is legal and is recorded as "(filed, no text)", because ticking the box
+       and moving on is still signal about the item. So this asks for a line and
+       lets the completion stand. */
+    if (window.DBTransport && window.DBTransport.emptyFlags) {
+      var empty = window.DBTransport.emptyFlags(b.dataset.done);
+      if (empty.length) {
+        window.DBTransport.flash('marked complete \u2014 ' + empty.length +
+          ' flag' + (empty.length === 1 ? '' : 's') + ' with no text (' +
+          empty.slice(0, 3).join(', ') + '). A line saying what is wrong makes ' +
+          'them actionable; they are kept either way.');
+      }
+    }
   });
 
   /* Which runs are finished, in the nav, so 36 tasks do not have to be revisited
