@@ -1060,6 +1060,11 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 - polygraph_score: Biological naturalness vs a real CRE catalog (ref
   zebrafish_cre_catalog; fails closed if the asset is missing). Run
   alongside quick_ood_score — both are legitimate OOD checks
+- ZEBRAFISH DESIGNS ONLY for the two checks above. This repo holds
+  no mammalian naturalness reference, so a human or mouse design must
+  declare organism and both checks then refuse to score. That is a known
+  coverage gap, not a reporting gap; every reference set is zebrafish, so
+  switching reference_set does not help
 - compare_naturalness: Compare naturalness of designed vs natural sequences
 - motif_scan: [Placeholder] Motif scanning
 - motif_interpret: [Placeholder] Motif interpretation
