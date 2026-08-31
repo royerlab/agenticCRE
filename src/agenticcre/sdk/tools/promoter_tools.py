@@ -146,13 +146,135 @@ def _get_genome_paths(species: str) -> Dict[str, str]:
     return paths
 
 
+# Transcript biotypes whose 5' end is NOT a transcription start site. Ensembl
+# and GENCODE build these isoforms from fragmentary evidence, so their 5'
+# boundary routinely sits deep inside the gene body, often inside a coding exon.
+#
+# A future release adding another 5'-truncated biotype falls into tier 2 and
+# could win on the most-5' rule. Review this list when a reference is bumped.
+UNRELIABLE_TSS_BIOTYPES = frozenset({
+    'retained_intron',
+    'processed_transcript',
+    'nonsense_mediated_decay',
+    'non_stop_decay',
+    'protein_coding_CDS_not_defined',
+})
+
+
+def _biotype(attributes: Dict[str, str], kind: str) -> str:
+    """Read a gene or transcript biotype under either GTF spelling.
+
+    Ensembl writes ``gene_biotype`` / ``transcript_biotype``; GENCODE writes
+    ``gene_type`` / ``transcript_type``. Both are staged here and the split runs
+    along the species line: GRCz11 is Ensembl (1,121,727 ``transcript_biotype``
+    occurrences, 0 ``transcript_type``), while GENCODE v47 human and vM31 mouse
+    are the mirror image (0 and 0 against 4,038,715 and 1,848,455). Reading one
+    spelling only puts every mammalian isoform in a single tier and leaves the
+    biotype provenance empty for all 77,307 human and 56,832 mouse genes.
+    """
+    return attributes.get(f'{kind}_biotype') or attributes.get(f'{kind}_type', '')
+
+
+def _tss_rank(
+    feature_type: str,
+    attribute_column: str,
+    attributes: Dict[str, str],
+    strand: str,
+    tss: int,
+    start: int,
+    end: int,
+) -> Tuple[int, int, int, str]:
+    """Sort key deciding which GTF row supplies a gene's TSS. Lower wins.
+
+    Tiers, best first: an Ensembl-canonical transcript; a transcript whose
+    biotype matches the gene's; any other transcript that is not a known
+    5'-truncated biotype; the gene row; a 5'-truncated transcript. The gene row
+    outranks a truncated transcript because its 5' boundary is the outermost
+    boundary of the locus, so a window anchored there cannot land in an exon.
+
+    WHAT WENT WRONG BEFORE. The previous code used GTF file order: it overwrote
+    the stored TSS on every transcript row, so whichever isoform the GTF listed
+    last won. Any 5'-truncated isoform listed after a full-length one took the
+    TSS, whatever its biotype -- biotype was never the mechanism. Of the 4,879
+    GRCz11 genes this repairs, the old pick was an ordinary ``protein_coding``
+    transcript for 3,002 (62%), ``retained_intron`` for 1,183,
+    ``processed_transcript`` for 604 and ``nonsense_mediated_decay`` for 90. On
+    the armA_Z2 seeds it handed krt92, fabp2 and tm4sf4 a 5' end 384-657 bp
+    into the gene body. krt92's 200 bp "promoter" then translated as a
+    53-residue keratin rod-domain reading frame
+    (YLEKVRTLERANADLELKIRQFLDSKTAPSARDYSAYYATISDLQVKVLYVTC). fabp2's window
+    straddled the start codon rather than being coding throughout: 133 bp
+    non-coding plus 68 bp coding, with the FABP2 initiator ATG and
+    MTFNGTWKVDRNENYE inside it (first CDS base 25,848,648).
+
+    THE MOST-5' TERM DOES MOST OF THE WORK. ``-tss if strand == '-' else tss``
+    is not a determinism detail. Remove it, leaving tier + longest span +
+    transcript id, and 490 GRCz11 genes get a TSS inside their own first CDS
+    instead of 6, while every one of the four armA_Z2 expectations still holds.
+    Do not replace it with another deterministic tie-break.
+    (Measured: coro7 chr3, four protein_coding isoforms, longest-span pick
+    11,922,713 against an outermost 5' end of 12,381,272.)
+
+    POLICY, and it is a scientific choice, not a repair. Where a locus has
+    several equally annotated protein-coding first exons, this returns the
+    OUTERMOST annotated 5' end, which is what a genome browser shows for the
+    symbol. It cannot pick the isoform dominant in the target cell type;
+    nothing in this tool sees expression. That case is common, not marginal:
+    7,394 of the 10,928 GRCz11 names whose TSS moves had a ``protein_coding``
+    old pick, so for those the tool is choosing between two legitimate
+    promoters. grid1b (chr12) has protein_coding starts at 12,112,384 and
+    12,789,853; ctnna2 (chr1) has nine transcripts across seven distinct
+    starts, spanning 42,224,769 to 42,874,410.
+
+    Tier 0 is dormant on GRCz11 (``grep -c Ensembl_canonical`` returns 0) and
+    fires for every gene on GENCODE v47 and vM31, which is why the tier
+    ordering below is the only defence if a reference without canonical tags is
+    ever configured for human or mouse.
+    """
+    transcript_biotype = _biotype(attributes, 'transcript')
+    gene_biotype = _biotype(attributes, 'gene')
+
+    if feature_type == 'gene':
+        tier = 3
+    elif 'Ensembl_canonical' in attribute_column:
+        tier = 0
+    elif transcript_biotype and transcript_biotype == gene_biotype:
+        tier = 1
+    elif transcript_biotype not in UNRELIABLE_TSS_BIOTYPES:
+        tier = 2
+    else:
+        tier = 4
+
+    return (
+        tier,
+        -tss if strand == '-' else tss,
+        start - end,
+        attributes.get('transcript_id', ''),
+    )
+
+
 def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
     """
     Load gene annotations from GTF file.
 
-    Returns dict mapping gene_name -> {chrom, strand, tss, gene_id}
+    Returns dict mapping gene_name -> {chrom, strand, tss, gene_id,
+    transcript_id, transcript_biotype, tss_feature}.
+
+    The TSS comes from the best-ranked annotation row for the gene, chosen by
+    ``_tss_rank``, never from whichever row the GTF happens to list last.
+
+    ``tss_feature`` is the GTF feature the TSS came from, 'transcript' or
+    'gene'. The name avoids a collision, and the collision would have been
+    with the AGENT rather than with Python: annotations/__init__.py:31,166
+    already exports a TSS provenance column whose value is the annotation
+    PROVIDER ("NCBI"), and mammalian_tools.py:427 tells the agent in prose not
+    to mix that provider's TSS with the GENCODE TSS this function returns.
+    Both tools are on the biologist allowlist and land in one context, so
+    giving that column's name a second meaning here would mislead the reader
+    of the trace even though every caller keeps working.
     """
     gene_annotations = {}
+    best_rank: Dict[str, Tuple[int, int, int, str]] = {}
 
     if not gtf_path or not Path(gtf_path).exists():
         raise FileNotFoundError(
@@ -203,9 +325,41 @@ def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
             # Determine TSS based on strand
             tss = start if strand == '+' else end
 
-            # Store annotation (prefer transcript for more accurate TSS)
-            if gene_name.lower() not in gene_annotations or feature_type == 'transcript':
-                gene_annotations[gene_name.lower()] = {
+            # Store annotation, keeping the best-ranked row for this locus.
+            #
+            # DUPLICATE GENE NAMES ARE FROZEN, DELIBERATELY. One gene NAME can
+            # belong to distinct loci: 371 names on GRCz11, mostly mir-430
+            # clusters and si: clones (phtf2 has two gene_ids on chr4, at
+            # 31,259-45,642 and 38,344-45,396). Ranking those against each
+            # other would compare coordinates across chromosomes, which means
+            # nothing, so a new gene_id replaces the entry outright and keeps
+            # the pre-existing last-locus-wins behaviour. That is a separate
+            # defect in this function, left unfixed on purpose, and it is what
+            # inflates the naive post-fix residual from 6 genes to 328. The
+            # rank decides only between isoforms of ONE locus.
+            #
+            # RESIDUAL, measured per gene_id over single-locus names:
+            # 4,883 GRCz11 genes returned a TSS downstream of their own first
+            # CDS base before this change and 6 do after (GENCODE v47 human
+            # 9,092 -> 1,163; vM31 mouse 7,862 -> 665). Every residual gene has
+            # a gene row and none is truncated-only. On all three references 0
+            # residual genes put the TSS downstream of the SELECTED
+            # transcript's own first CDS base, so what remains is the metric
+            # comparing one isoform's 5' end against a different isoform's
+            # more-5' CDS, not a promoter window inside coding sequence. The 6
+            # GRCz11 cases are 3 TR_J_gene loci and 2 si: clones whose
+            # annotated CDS starts 1-40 bp before the gene record, plus
+            # cr387932.1, whose first CDS sits 14,377 bp outside its own gene
+            # interval. The tool still emits no warning for them.
+            key = gene_name.lower()
+            rank = _tss_rank(
+                feature_type, fields[8], attributes, strand, tss, start, end
+            )
+            stored = gene_annotations.get(key)
+            same_locus = stored is not None and stored['gene_id'] == gene_id
+            if not same_locus or rank < best_rank[key]:
+                best_rank[key] = rank
+                gene_annotations[key] = {
                     'gene_name': gene_name,
                     'gene_id': gene_id,
                     'chrom': chrom,
@@ -213,6 +367,9 @@ def _load_gene_annotations(gtf_path: str) -> Dict[str, Dict[str, Any]]:
                     'end': end,
                     'strand': strand,
                     'tss': tss,
+                    'transcript_id': attributes.get('transcript_id', ''),
+                    'transcript_biotype': _biotype(attributes, 'transcript'),
+                    'tss_feature': feature_type,
                 }
 
     return gene_annotations
@@ -281,10 +438,21 @@ def get_tss_coordinates(
 
     Returns:
         Dict with:
-            - tss_coords: List of {gene, chrom, tss, strand, gene_id}
+            - tss_coords: List of {gene, chrom, tss, strand, gene_id,
+              transcript_id, transcript_biotype, tss_feature}
             - found: Number of genes found
             - missing: List of genes not found
             - species: Species queried
+
+    Which isoform supplies the TSS: where a locus has several equally
+    annotated protein-coding first exons, this returns the OUTERMOST annotated
+    5' end, which is what a genome browser shows for the symbol. It cannot pick
+    the isoform dominant in the target cell type; nothing in this tool sees
+    expression. Read ``transcript_id`` and ``transcript_biotype`` to see which
+    isoform was used. ``tss_feature`` is the GTF feature ('transcript' or
+    'gene'); it is not the NCBI provenance column that mammalian_known_cres
+    returns (annotations/__init__.py:166), and the two TSSs must not be mixed
+    in one calculation.
     """
     # Get paths
     if gtf_path is None:
@@ -323,6 +491,9 @@ def get_tss_coordinates(
                 'chrom': ann['chrom'],
                 'tss': ann['tss'],
                 'strand': ann['strand'],
+                'transcript_id': ann.get('transcript_id', ''),
+                'transcript_biotype': ann.get('transcript_biotype', ''),
+                'tss_feature': ann.get('tss_feature', ''),
             })
         else:
             missing.append(gene)
@@ -371,11 +542,27 @@ def extract_promoters(
                 - end: End coordinate
                 - strand: Strand (+/-)
                 - tss: TSS coordinate
+                - transcript_id: Isoform whose 5' end supplied the TSS
+                - transcript_biotype: Biotype of that isoform
+                - tss_feature: GTF feature the TSS came from
+                  ('transcript'/'gene'). Not the NCBI provenance column
+                  mammalian_known_cres returns (annotations/__init__.py:166).
                 - length: Sequence length
             - genome: Genome assembly used
             - n_found: Number of genes with promoters extracted
             - n_missing: Number of genes not found
             - missing_genes: List of genes not found in annotation
+
+    Which isoform supplies the TSS: where a locus has several equally
+    annotated protein-coding first exons, this returns the OUTERMOST annotated
+    5' end, which is what a genome browser shows for the symbol. It cannot pick
+    the isoform dominant in the target cell type; nothing in this tool sees
+    expression. A window from an earlier release of this tool is a different
+    molecule and must be re-derived, not relabelled: on GRCz11, 10,928 of
+    31,192 gene names move (35.0%, median 1,503 bp, max 677,469 bp, 343 above
+    100 kb); on GENCODE v47, 29,684 of 77,307 human names (38.4%, 1,934 above
+    100 kb, max 2,297,947 bp); on vM31, 18,170 of 56,832 mouse names (32.0%,
+    789 above 100 kb, max 2,229,033 bp). No gene_id and no chromosome changes.
 
     Example:
         >>> result = extract_promoters(["myod1", "myog"], species="zebrafish")
@@ -473,6 +660,9 @@ def extract_promoters(
                 'end': end,
                 'strand': strand,
                 'tss': tss,
+                'transcript_id': ann.get('transcript_id', ''),
+                'transcript_biotype': ann.get('transcript_biotype', ''),
+                'tss_feature': ann.get('tss_feature', ''),
                 'length': len(sequence),
             })
 
