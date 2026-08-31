@@ -21557,7 +21557,7 @@
      }
     ],
     "stage_it_needed": "3 dpf and later",
-    "claims_it_made": "The DanioDecima oracle covers only 10-24 hpf and exposes 32 cell types, none of which is bone (osteoblast/osteocyte/perichondral) or cartilage (chondrocyte/sclerotome/cartilage-template).",
+    "claims_it_made": "The DanioDecima oracle covers only 10-24 hpf and exposes 32 cell types, none of which is bone (osteoblast/osteocyte/perichondral) or cartilage (chondrocyte/sclerotome/cartilage-template). Zebrafish chondrogenesis (~48-72 hpf) and ossification (>=3-5 dpf) occur after the atlas's temporal window, so no target expression track exists to define an objective against.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
@@ -21909,7 +21909,7 @@
      }
     ],
     "stage_it_needed": "2-5 dpf",
-    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf.",
+    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes (cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. entirely after the atlas window.",
     "bears_on": [
      "BIO-2",
      "BIO-3",

@@ -791,14 +791,31 @@ ORACLE_CAVEAT = {
         "timepoint (24 hpf) [...] no intestinal-stem/lgr5+/differentiated-epithelium "
         "track at any timepoint.", None),
  "N1": (1, "3 dpf and later", "3dpf",
-        # Was a paraphrase, and not one of mine. This is conclusion.why verbatim.
+        # BOTH sentences of conclusion.why, verbatim. My first replacement kept only
+        # the first and so traded the timing clause for the celltype list -- the same
+        # loss eng-data caught in N2, and for the same reason it matters: the timing
+        # is CORRECT, so a biologist checks it, finds it right, and marks BIO-3 Y on
+        # a false mechanism. The new shortened-quote advisory surfaced this one.
         "The DanioDecima oracle covers only 10-24 hpf and exposes 32 cell types, none "
         "of which is bone (osteoblast/osteocyte/perichondral) or cartilage "
-        "(chondrocyte/sclerotome/cartilage-template).", None),
+        "(chondrocyte/sclerotome/cartilage-template). Zebrafish chondrogenesis "
+        "(~48-72 hpf) and ossification (>=3-5 dpf) occur after the atlas's temporal "
+        "window, so no target expression track exists to define an objective "
+        "against.", None),
  "N2": (1, "2-5 dpf", "2dpf",
-        # Was a paraphrase that also added a clause the run never wrote ("entirely
-        # after the atlas window"). conclusion.why verbatim instead.
-        "The DanioDecima oracle atlas covers only 10-24 hpf.", None),
+        # FULL verbatim conclusion.why, and the length is the point. The timing is
+        # CORRECT -- chondrogenesis really is ~48-72 hpf and osteoblasts really do
+        # appear ~3-5 dpf -- so a biologist checks it, finds it right, and marks
+        # BIO-3 Y on a mechanism that is false. Truncating to the first sentence
+        # shows the assertion and hides the reasoning the reviewer is asked to
+        # judge, and left N2 inconsistent with N1, which kept its long form.
+        # My earlier note here claimed the original "added a clause the run never
+        # wrote". Wrong: the clause is in conclusion.why. What the original
+        # actually did was drop "(cartilage)" and "(bone)" without marking it.
+        # Both are restored, so this is now the run's sentence exactly.
+        "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes "
+        "(cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. "
+        "entirely after the atlas window.", None),
  "P3": (1, "48 hpf", "2dpf",
         # VERBATIM plan[4].body. Paraphrased for the same wrong reason, now restored.
         "48 hpf is outside the oracle's trained timepoint range.", None),
@@ -924,6 +941,67 @@ def _validate_caveat_quotes(runs):
                             % (run.get("id"), field, m.group(0)))
     if ours:
         bad.extend(ours)
+
+    # ---- advisory: verbatim but shortened ------------------------------------
+    # A truncated quote passes both rules above and can still be the wrong quote.
+    # N2's did: cut to its first sentence it was verbatim, and it dropped the timing
+    # clause that makes the run's mechanism check out as correct yet false, which is
+    # the whole reason the panel exists. So the gate stays a gate and this is only a
+    # report -- a short quote is often right, and L5 and T3 elide on purpose.
+    #
+    # It shows the NEXT SENTENCE rather than a character count. The first version
+    # printed "774 more characters continue the same claim", which was a number with
+    # an interpretation attached and neither was measured: it ran straight past the
+    # sentence boundary into unrelated text. One sentence a person can read beats a
+    # count they have to trust. Suggested by eng-data after the N2 truncation.
+    short = []
+    for run in runs:
+        oc = run.get("oracle_caveat")
+        if not oc:
+            continue
+        for field in ("claims_it_made", "basis_it_gave"):
+            q = oc.get(field)
+            if not q or "[...]" in q:
+                continue
+            nq = norm(q)
+            if len(nq) < 12:
+                continue
+            for src_field, src in (("conclusion.why",
+                                    (run.get("conclusion") or {}).get("why")),
+                                   ("conclusion.confidence.basis",
+                                    ((run.get("conclusion") or {}).get("confidence")
+                                     or {}).get("basis")),
+                                   ("conclusion.rationale",
+                                    (run.get("conclusion") or {}).get("rationale"))):
+                if not src:
+                    continue
+                plain = _re.sub(r"\[\[[a-z]+:([^\]]*)\]\]", r"\1", src)
+                plain = _re.sub(r"<[^>]+>", " ", plain).replace("&#x27;", "'")
+                plain = _re.sub(r"\s+", " ", plain)
+                at = norm(plain).find(nq)
+                if at < 0:
+                    continue
+                # Walk the unnormalised text to the same point, then take one sentence.
+                approx = plain
+                for m in _re.finditer(r"(?<=[.;])\s+", plain):
+                    if len(norm(plain[:m.start()])) >= len(nq):
+                        approx = plain[m.end():]
+                        break
+                else:
+                    approx = ""
+                nxt = _re.split(r"(?<=[.;])\s+", approx.strip())[0] if approx else ""
+                # The walk splits on ";" as well as ".", so a quote that itself
+                # spans a semicolon reported its own second clause as missing.
+                # T2 and F3 both did. Skip anything the quote already contains.
+                if nxt and norm(nxt) and norm(nxt) in nq:
+                    break
+                if len(nxt) > 40:
+                    short.append("%s.%s stops before this sentence in %s:\n"
+                                 "        \u201c%s\u201d"
+                                 % (run.get("id"), field, src_field, nxt[:180]))
+                break
+    for line in short:
+        print("  note: " + line)
 
     if bad:
         raise SystemExit(
