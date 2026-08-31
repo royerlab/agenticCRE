@@ -1027,6 +1027,26 @@ class AgenticCREAgent:
                         "reasoning": reasoning,
                         "agent_role": msg_role,
                         "agent_id": msg_agent_id,
+                        # Outcome fields, declared here and filled by
+                        # _record_call_outcome() when the matching
+                        # ToolResultBlock arrives. This mirrors the sibling
+                        # observation record, which _finalize_observation
+                        # already completes with success = not is_error.
+                        # The call record never got it, so is_error reached
+                        # only _direct_log and the bench consumer's
+                        # assume-success default
+                        # (scripts/cre-designbench/bench_schema.py:347,
+                        # ok = bool(tc.get("success", True)) and not
+                        # tc.get("error")) graded a 1800 s MCP abort or a
+                        # Python traceback as a clean call.
+                        #
+                        # success starts as None, not True, so a call that
+                        # never receives a result stays visibly unfinished
+                        # rather than defaulting to ok.
+                        "timestamp": datetime.now().isoformat(),
+                        "success": None,
+                        "error": None,
+                        "duration_ms": None,
                     })
                     self._direct_log({
                         "event": "tool_start",
@@ -1072,10 +1092,7 @@ class AgenticCREAgent:
                     tool_use_id = getattr(block, "tool_use_id", None)
                     content = getattr(block, "content", None)
                     is_error = getattr(block, "is_error", False)
-                    for call in self._result.tool_calls:
-                        if call.get("tool_use_id") == tool_use_id:
-                            call["tool_output"] = content
-                            break
+                    self._record_call_outcome(tool_use_id, content, is_error)
                     self._direct_log({
                         "event": "tool_end",
                         "timestamp": datetime.now().isoformat(),
@@ -1089,10 +1106,7 @@ class AgenticCREAgent:
             tool_use_id = getattr(msg, "tool_use_id", None)
             content = getattr(msg, "content", None)
             is_error = getattr(msg, "is_error", False)
-            for call in self._result.tool_calls:
-                if call.get("tool_use_id") == tool_use_id:
-                    call["tool_output"] = content
-                    break
+            self._record_call_outcome(tool_use_id, content, is_error)
             self._direct_log({
                 "event": "tool_end",
                 "timestamp": datetime.now().isoformat(),
@@ -1109,10 +1123,7 @@ class AgenticCREAgent:
                     tool_use_id = getattr(block, "tool_use_id", None)
                     content = getattr(block, "content", None)
                     is_error = getattr(block, "is_error", False)
-                    for call in self._result.tool_calls:
-                        if call.get("tool_use_id") == tool_use_id:
-                            call["tool_output"] = content
-                            break
+                    self._record_call_outcome(tool_use_id, content, is_error)
                     self._direct_log({
                         "event": "tool_end",
                         "timestamp": datetime.now().isoformat(),
@@ -1127,12 +1138,11 @@ class AgenticCREAgent:
                 tool_use_id = result_data.get("tool_use_id")
                 content = result_data.get("content")
                 is_error = result_data.get("is_error", False)
-                for call in self._result.tool_calls:
-                    if call.get("tool_use_id") == tool_use_id:
-                        # Don't overwrite if already captured via content blocks above
-                        if "tool_output" not in call:
-                            call["tool_output"] = content
-                        break
+                # Don't overwrite a payload or an outcome already
+                # captured via the content blocks above.
+                self._record_call_outcome(
+                    tool_use_id, content, is_error, overwrite=False
+                )
                 self._direct_log({
                     "event": "tool_end",
                     "timestamp": datetime.now().isoformat(),
@@ -1153,6 +1163,54 @@ class AgenticCREAgent:
                               "cache_creation_input_tokens", "cache_read_input_tokens")
                              if hasattr(usage, k)}
                 self._result.metadata["usage"] = dict(usage)
+
+    def _record_call_outcome(
+        self,
+        tool_use_id: Any,
+        content: Any,
+        is_error: Any,
+        *,
+        overwrite: bool = True,
+    ) -> None:
+        """Bind a tool result back onto its ``tool_calls`` record.
+
+        Stores the payload AND the outcome: success, error text and the
+        elapsed wall time. ``is_error`` is bound at all four result handlers
+        but used to reach only ``_direct_log``, so a consumer computing ok
+        from ``success``/``error`` saw an unbroken run of successes.
+
+        A tool_use_id can receive more than one delivery: the primary
+        ``UserMessage.content`` block and the legacy ``tool_use_result``
+        dict come from the same payload, and the second one carries
+        ``is_error=None``. ``not None`` is True, so the outcome must sit
+        inside the same guard that protects the payload. Otherwise the
+        second bind flips a recorded failure back to success.
+        """
+        if tool_use_id is None:
+            return
+        for call in self._result.tool_calls:
+            if call.get("tool_use_id") != tool_use_id:
+                continue
+            if overwrite or "tool_output" not in call:
+                call["tool_output"] = content
+                call["success"] = not is_error
+                # Keep error text truthy whenever the tool reported a
+                # failure, so a consumer reading only ``error`` still sees it.
+                call["error"] = (
+                    (_summarize_result(content)
+                     or "tool reported is_error with no result content")
+                    if is_error else None
+                )
+                started = call.get("timestamp")
+                if started:
+                    try:
+                        elapsed = datetime.now() - datetime.fromisoformat(started)
+                        call["duration_ms"] = round(
+                            elapsed.total_seconds() * 1000, 3
+                        )
+                    except (TypeError, ValueError):
+                        pass
+            return
 
     def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
         """Parse raw tool output into a dict.
