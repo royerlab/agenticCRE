@@ -1,8 +1,8 @@
 """One log_gap definition for the Decima tool layer.
 
 This repo already carried the natural-log form, epsilon 0.1, in three places:
-the optimizer's objective cascade (``zebrafish_decima_tools.py:975`` and its
-``_compute_objective`` at ``:1169``), the Pareto ranker
+the optimizer's objective cascade (``zebrafish_decima_tools.py:1386`` and its
+``_compute_objective`` at ``:1702``), the Pareto ranker
 (``pareto_tools.py:80``) and the interpretation report
 (``sdk/result.py:1183``). ``decima_predict`` published a fourth number under
 the same key name -- ``log2(T/B)`` with epsilon 1e-8 -- so a predict result
@@ -20,7 +20,7 @@ from typing import Union
 
 import numpy as np
 
-# The optimizer's ratio_epsilon default (zebrafish_decima_tools.py:460, :1153).
+# The optimizer's ratio_epsilon default (zebrafish_decima_tools.py:798, :1687).
 LOG_GAP_EPSILON = 0.1
 
 Number = Union[float, int, "np.floating"]

@@ -15,12 +15,21 @@ Three holes, all of which returned an ok/success shape in Run3:
    ratio. The ceiling behind ``converged`` never appeared in the return.
 
 The fake below reproduces the PRODUCTION keying of the objective cascade in
-``zebrafish_decima_tools.optimize_sequence`` (:874-985), not the sibling
-``_compute_objective`` (:1147-1182) that the ISM loop never calls. That
-fidelity is load-bearing: ``use_hybrid_ratio`` is keyed on the literal
-``"hybrid_weighted_ratio"`` (:641), so ``"hybrid_ratio"`` falls all the way
-through to the linear final ``else`` (:981-985). A fake that scored
-``hybrid_ratio`` as a ratio would let check B pass for the wrong reason.
+``zebrafish_decima_tools.optimize_sequence`` (:769-1400), not the sibling
+``_compute_objective`` (:1681-1716) that the ISM loop never calls for one
+target. That fidelity is load-bearing, and what it has to track moved: main's
+PR #282 sent BOTH ``"hybrid_ratio"`` and ``"hybrid_weighted_ratio"`` to the
+weighted-background ratio branch (:1028-1030), where before only the second
+spelling went there and the first fell to the linear final ``else``. The
+cascade still divides by a similarity-floor-weighted background while
+``_compute_objective`` divides by the plain mean, so the two still disagree and
+the sibling is still the wrong authority. Whenever that keying changes again,
+change the fake with it -- a fake that scores those strings differently from
+production lets check B pass for a reason production does not have.
+
+For MORE than one target the sibling ``_compute_multitarget_objective``
+(:1748-1801) IS the authority: the cascade calls it (:1275-1288). The fake
+borrows the real method there rather than copying it.
 
 All fakes here. No checkpoint, no GPU.
 """
@@ -93,7 +102,7 @@ _MHB_16HPF_ROW = int(
 _BEST_T, _BEST_B = 9.0, 0.5
 # Weighted background for the hybrid_weighted_ratio branch. Production clamps
 # similarity weights to a floor and divides by the weighted mean
-# (zebrafish_decima_tools.py:899-903), which is NOT the plain background mean;
+# (zebrafish_decima_tools.py:1311-1318), which is NOT the plain background mean;
 # a distinct value here is what makes that branch's score unreadable against a
 # linear start_score.
 _BEST_WEIGHTED_B = 0.30
@@ -145,7 +154,13 @@ class _FakeTools:
         offer it or the tool layer under test never reaches its own code. Same
         contract as ZebrafishDecimaTools.resolve_targets: background excludes
         EVERY target head at the timepoint, and available_celltypes appears
-        only when something failed to resolve.
+        only when something failed to resolve (:735, conditional there too).
+
+        Same bare-string equality on the stage column as production, which is
+        why the tool layer must validate the stage BEFORE calling this. No
+        near-miss scoring and no auto-substitution here: these tests assert
+        stage guards and start-score parity, never resolution's own suggestion
+        policy.
         """
         names = (
             [target_celltypes] if isinstance(target_celltypes, str)
@@ -187,11 +202,13 @@ class _FakeTools:
                            objective_mode="log_gap", ratio_epsilon=0.1):
         """The WRONG authority, present so a test can prove it is not consulted.
 
-        Mirrors zebrafish_decima_tools._compute_objective (:1147-1182), which
+        Mirrors zebrafish_decima_tools._compute_objective (:1681-1716), which
         the ISM loop never calls and which disagrees with the cascade: it scores
-        BOTH 'hybrid_ratio' and 'hybrid_weighted_ratio' as T/(B+eps), where the
-        cascade sends the first to the linear else and the second to a
-        weighted-background ratio.
+        BOTH 'hybrid_ratio' and 'hybrid_weighted_ratio' as T/(B+eps) over the
+        PLAIN background mean, where the cascade divides by a
+        similarity-floor-weighted background (:1311-1318). Same disagreement
+        after main's PR #282 aligned which strings take that branch; only the
+        set of affected strings grew.
         """
         self.compute_objective_calls += 1
         t = float(predictions[target_indices].mean())
@@ -206,6 +223,22 @@ class _FakeTools:
             return t / (b + ratio_epsilon), t, b
         raise ValueError(f"unknown objective_mode {objective_mode!r}")
 
+    def _compute_multitarget_objective(self, *a, **kw):
+        """The REAL implementation, borrowed rather than reimplemented.
+
+        For K>1 the cascade calls this same method
+        (zebrafish_decima_tools.py:1275-1288), so it IS the authority for
+        best_score there -- unlike the single-target case, where the cascade
+        scores inline and _compute_objective disagrees. Delegating keeps the
+        parity assertion a check on production arithmetic rather than on a
+        second copy of it. A bare __new__ instance is enough: the method reads
+        only MULTITARGET_OBJECTIVES (a class attribute) and soft_min (a
+        staticmethod).
+        """
+        from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
+        real = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
+        return ZebrafishDecimaTools._compute_multitarget_objective(real, *a, **kw)
+
     def optimize_sequence(self, start_sequence, target_celltype,
                           timepoint="16hpf", max_iterations=100,
                           objective_mode="log_gap", ratio_epsilon=0.1,
@@ -214,8 +247,15 @@ class _FakeTools:
                           **kw):
         use_temporal = temporal_pattern is not None
         # Production keying, verbatim in structure: zebrafish_decima_tools.py
-        # :641 (hybrid), :729 (log_gap), :736 (target_only), :981 (else).
-        use_hybrid_ratio = (objective_mode == "hybrid_weighted_ratio") and not use_temporal
+        # :1028 (hybrid), :1386 (log_gap), :1391 (target_only), :1397 (else).
+        # BOTH hybrid spellings reach the ratio branch since main's PR #282
+        # (:1028-1030); before it, "hybrid_ratio" fell through to the linear
+        # else. This line must keep tracking that keying: if the fake and
+        # production disagree, the comparability assertions below pass for a
+        # reason production does not have.
+        use_hybrid_ratio = (
+            objective_mode in ("hybrid_ratio", "hybrid_weighted_ratio")
+        ) and not use_temporal
         use_log_gap = (objective_mode == "log_gap") and not use_temporal
         use_target_only = (objective_mode == "target_only") and not use_temporal
 
@@ -249,6 +289,25 @@ class _FakeTools:
             # 'min_gap', the bent_* family and any unrecognised string all
             # report the formula they were actually scored with.
             effective = "simple"
+        # For K>1 production does NOT use the single-target formula for round
+        # 0: _score_predictions takes the multi-target branch FIRST
+        # (zebrafish_decima_tools.py:1343-1355) and baseline_score is fed from
+        # it (:1550). The fake has to do the same or the layer would look
+        # correct while republishing an MHB-alone gap for a two-target run. The
+        # real method is borrowed, not reimplemented, for the reason given on
+        # _compute_multitarget_objective above.
+        _res = self.resolve_targets(target_celltype, timepoint)
+        if len(_res["target_groups"]) > 1 and not use_temporal:
+            _seed_score = float(self._compute_multitarget_objective(
+                self.predict_activity(),
+                _res["target_groups"],
+                np.array(_res["background_indices"]),
+                objective_mode=objective_mode,
+                softmin_beta=kw.get("softmin_beta", 6.0),
+            )[0])
+        else:
+            _seed_score = float(_score(_SEED_T, _SEED_B, _SEED_WEIGHTED_B))
+
         return {
             "best_sequence": start_sequence,
             "best_score": float(_score(_BEST_T, _BEST_B, _BEST_WEIGHTED_B)),
@@ -257,7 +316,7 @@ class _FakeTools:
             "target_mean": _BEST_T,
             "background_mean": _BEST_B,
             "objective_mode": effective,
-            "start_score": float(_score(_SEED_T, _SEED_B, _SEED_WEIGHTED_B)),
+            "start_score": _seed_score,
             "start_score_objective": effective,
             # two_phase is the one mode where start and best can be two
             # formulas; this fake never crosses phase_switch_round.
@@ -360,34 +419,54 @@ def test_a_stage_with_no_equivalent_raises_without_a_suggestion(fake_tools):
 # optimize_sequence score round 0 with the SAME local scorer that scores the
 # in-loop rounds, and A1 makes this layer republish that value. Start and best
 # are therefore one formula for every mode the optimizer runs, and the modes
-# below flip from improvement_comparable False to True. The scores and the
-# objective labels are unchanged; only the flag moved, and only because the two
-# numbers now come from one place instead of two.
+# below flip from improvement_comparable False to True.
 
 def test_hybrid_ratio_start_score_comes_from_the_optimizer_not_a_second_formula(
     fake_tools,
 ):
-    """hybrid_ratio was CORRECT before D06's fix and a draft patch broke it.
+    """The tool layer must not derive start_score from _compute_objective.
 
-    zebrafish_decima_tools.py keys use_hybrid_ratio on the literal
-    "hybrid_weighted_ratio", so "hybrid_ratio" falls to the linear final else
-    and best_score is T-B. Deriving start_score from _compute_objective, which
-    scores that same string as T/(B+eps), would introduce the very unit mix
-    this defect is about.
+    That sibling divides by the PLAIN background mean; the cascade divides by a
+    similarity-floor-weighted background (zebrafish_decima_tools.py:1311-1318),
+    so deriving start_score from it would introduce the very unit mix this
+    defect is about while flagging the result readable.
+
+    WHICH BRANCH 'hybrid_ratio' TAKES CHANGED UNDER THIS TEST, and the merge is
+    where it changed. Before main's PR #282 the cascade keyed the ratio branch
+    on the literal 'hybrid_weighted_ratio' alone, so 'hybrid_ratio' fell to the
+    linear final else and both ends of the subtraction happened to be linear --
+    which is what this test asserted on both sides of the merge. Main now sends
+    BOTH spellings to the weighted ratio (:1145-1147) and the fake tracks that
+    keying, so the seed is scored as a ratio here too. The D12 property under
+    test is unchanged: start_score is whatever the optimizer itself reported,
+    in the objective the optimizer itself named.
     """
     out = _optimize(objective_mode="hybrid_ratio")
     # The tool layer must not consult _compute_objective at all. It is the
-    # sibling the ISM loop never calls, and for this exact string it returns
-    # T/(B+eps) = 13.33 where the cascade returns T-B.
+    # sibling the ISM loop never calls, and for this string it returns
+    # T/(B_plain+eps) = 13.33 where the cascade divides by the weighted mean.
     assert fake_tools.compute_objective_calls == 0
-    assert out["start_score"] == pytest.approx(4.0 - 0.2, abs=1e-9)
-    assert out["start_score_objective"] == "simple"
-    # CHANGED by D12 (was False). Both sides are the linear gap and both now
-    # come from the optimizer's own scorer, so the subtraction is readable.
+    # Both sides asserted the linear gap and 'simple' here, for reasons that
+    # no longer hold on either side: D06 because this layer computed a linear
+    # stand-in for an off-allowlist mode, D12 because its fake still keyed the
+    # ratio branch on the 'hybrid_weighted_ratio' spelling alone. Post-#282
+    # production scores this string as the weighted ratio, and the seed with it.
+    assert out["start_score"] == pytest.approx(
+        _SEED_T / (_SEED_WEIGHTED_B + 0.1), abs=1e-9
+    )
+    assert out["start_score_objective"] == "hybrid_weighted_ratio"
+    # CHANGED by this merge, not by either side alone: both spellings now take
+    # the weighted-ratio branch, so start and best are that one ratio and the
+    # subtraction is readable. D06 asserted False here because ITS start_score
+    # was a linear stand-in computed at this layer, which D12 removed.
     assert out["improvement_comparable"] is True
-    assert out["improvement"] == pytest.approx(_BEST_T - _BEST_B - 3.8, abs=1e-9)
-    # D12 also reports the formula that ran next to the string asked for.
-    assert out["objective_mode"] == "simple"
+    assert out["improvement"] == pytest.approx(
+        _BEST_T / (_BEST_WEIGHTED_B + 0.1) - _SEED_T / (_SEED_WEIGHTED_B + 0.1),
+        abs=1e-9,
+    )
+    # D12 also reports the formula that ran next to the string asked for, which
+    # is what makes this aliasing readable from the return alone.
+    assert out["objective_mode"] == "hybrid_weighted_ratio"
     assert out["objective_mode_requested"] == "hybrid_ratio"
 
 
@@ -485,6 +564,44 @@ def test_target_only_start_score_matches_the_cascade_formula(fake_tools):
     assert out["start_score_objective"] == "target_only"
     assert out["improvement_comparable"] is True
     assert out["improvement"] > 0
+
+
+def test_multitarget_start_score_is_the_soft_min_the_cascade_uses(fake_tools):
+    """K>1 start_score is the soft-min, not the best target's own gap.
+
+    D06 got this by calling _compute_multitarget_objective at the tool layer.
+    D12 removed that call, so the number now arrives from the optimizer: for
+    K>1 production's shared scorer takes the multi-target branch first
+    (zebrafish_decima_tools.py:1343-1355) and feeds baseline_score from it
+    (:1550), which is the same arithmetic by construction.
+
+    What this asserts after the merge: the layer SURFACES that number instead
+    of substituting a local single-target formula. The `< mhb_alone` guard at
+    the bottom is what makes it bite -- a start_score equal to the MHB-alone
+    gap is exactly the regression D06's call used to prevent. What it no longer
+    asserts is that production routes round 0 through that branch; that is read
+    at the two line references above and has no test at the library layer.
+    """
+    targets = ["midbrain hindbrain boundary", "notochord"]
+    out = _optimize(target_celltype=targets, objective_mode="log_gap")
+
+    resolution = fake_tools.resolve_targets(targets, "16hpf")
+    expected = fake_tools._compute_multitarget_objective(
+        fake_tools.predict_activity(),
+        resolution["target_groups"],
+        np.array(resolution["background_indices"]),
+        objective_mode="log_gap",
+        softmin_beta=6.0,
+    )[0]
+
+    assert out["start_score"] == pytest.approx(expected, abs=1e-12)
+    assert out["start_score_objective"] == "log_gap"
+    assert out["improvement_comparable"] is True
+    # The soft-min is dragged down by the dark target (notochord sits at
+    # background), so it must be BELOW the single-target MHB gap. A start_score
+    # equal to the MHB-alone gap would mean the second target was ignored.
+    mhb_alone = math.log(4.0 + 0.1) - math.log(0.2 + 0.1)
+    assert out["start_score"] < mhb_alone
 
 
 def test_converged_false_reports_the_ceiling_that_caused_it(fake_tools, monkeypatch):

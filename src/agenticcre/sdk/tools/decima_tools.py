@@ -427,9 +427,13 @@ def _spelling_hints(
 
 
 def _zero_target_warning(
-    target_celltype: str, timepoint: str, n_available: int
+    target_celltype: Any, timepoint: str, n_available: int
 ) -> str:
-    """The message for a celltype that matched no head at this stage.
+    """The message for celltypes that matched no head at this stage.
+
+    Accepts one label or a list of them, because decima_optimize now resolves K
+    targets at once (main / PR #282) while decima_filter_tasks still resolves
+    exactly one.
 
     Says only what is checkable. An earlier draft asserted the label "is not
     spelled this way here - which is not the same as the cell type being
@@ -437,8 +441,12 @@ def _zero_target_warning(
     'chondrocyte' and 'osteoblast' on the Zebrahub vocabulary, and it pushes an
     agent off a correct abstention.
     """
+    if isinstance(target_celltype, (list, tuple, set)):
+        names = ", ".join(repr(str(n)) for n in target_celltype)
+    else:
+        names = repr(str(target_celltype))
     return (
-        f"target_celltype {target_celltype!r} was not found among the "
+        f"target_celltype {names} was not found among the "
         f"{n_available} labels present at {timepoint}. The cell type may "
         "genuinely be absent at this stage. Read available_celltypes before "
         "concluding it is unavailable, and read label_timepoints: it names the "
@@ -467,15 +475,17 @@ def _zero_target_warning(
 # and the bent_* family). Do not extend this table: adding a fourth formula
 # here would re-create the second definition D12 removed.
 #
-# Line numbers are on this branch, in src/agenticcre/tools/zebrafish_decima_tools.py.
+# Line numbers are post-merge, in src/agenticcre/tools/zebrafish_decima_tools.py.
+# The same three modes are exactly MULTITARGET_OBJECTIVES (:1726), so the
+# multi-target branch of decima_optimize needs no second table.
 _START_SCORE_ALLOWLIST = {
-    # cascade :971-975 (ln, ratio_epsilon 0.1)  ==  _compute_objective :1168-1169
+    # cascade :1386-1390 (ln, ratio_epsilon 0.1) == _compute_objective :1702-1703
     # decima_optimize never passes ratio_epsilon, so both sides use the 0.1
-    # default at :460 and :1153, which is the shared helper's default too.
+    # default at :798 and :1687, which is the shared helper's default too.
     "log_gap": lambda t, b: log_gap(t, b),
-    # cascade :981-985 (the final else)         ==  _compute_objective :1170-1171
+    # cascade :1397-1400 (the final else)        == _compute_objective :1704-1705
     "simple": lambda t, b: t - b,
-    # cascade :976-980                          ==  _compute_objective :1172-1173
+    # cascade :1391-1396                         == _compute_objective :1706-1707
     "target_only": lambda t, b: t,
 }
 
@@ -757,7 +767,11 @@ def decima_optimize(
     for specificity to the target cell type while minimizing background activity.
 
     Args:
-        target_celltype: Target cell type (e.g., 'myotome')
+        target_celltype: Target cell type (e.g., 'myotome'), or a list of them.
+                        With more than one, the objective is a soft-min over
+                        the per-target gaps, so the worst target dominates. A
+                        requested cell type with no head at this stage is
+                        DROPPED and reported, never scored as zero.
         start_sequence: Starting DNA sequence. If not provided, generates
                        random sequence of element_length bp.
         timepoint: Developmental timepoint (e.g., '16hpf') - used when
@@ -801,6 +815,8 @@ def decima_optimize(
                    score against a cross-timepoint background.
         background_celltypes: Restrict the off-target panel to these cell types.
                    None (default) = every cell type except the target.
+        softmin_beta: Soft-min sharpness for a multi-target run. Ignored for a
+                     single target, where soft_min of one value is exact.
 
     Returns:
         Dict with:
@@ -809,20 +825,28 @@ def decima_optimize(
             - start_score: The optimizer's own forward inference on the
               unmutated seed, scored by the same cascade that produced
               best_score (history row 0 carries the identical number)
-            - start_score_objective: The objective start_score is measured in
-            - start_target_mean / start_background_mean: the seed's measured
-              means, which used to be published as start_score
-            - improvement: best_score - start_score
+            - start_score_objective: The objective start_score is measured in,
+              as the optimizer itself declared it
+            - start_target_mean / start_background_mean: T and B of the
+              starting sequence, in raw prediction units. Published either way,
+              so the starting point stays visible even when the subtraction
+              below is not readable.
+            - improvement: best_score - start_score. Read it only when
+              improvement_comparable is True.
             - improvement_comparable: False when the objective changed during
               the run (two_phase crossing phase_switch_round), or when the
               optimizer reported no seed score and this layer had to fall back
               to a linear gap, so improvement mixes two formulas
             - objective_mode: the objective the optimizer actually scored
             - objective_mode_requested: what the caller asked for; differs from
-              objective_mode when the requested string is not a branch of the
-              cascade (e.g. 'hybrid_ratio' is scored as 'simple')
+              objective_mode when the requested string is not the branch the
+              cascade takes (e.g. 'hybrid_ratio' is scored, and reported back,
+              as 'hybrid_weighted_ratio')
             - background_timepoints / background_celltypes /
               background_n_tasks: the off-target panel actually scored against
+            - n_targets_requested / n_targets_optimized / targets_dropped /
+              targets_substituted: multi-target coverage, present on every run
+              so a summariser cannot claim K targets were optimized
             - num_iterations: Number of iterations run
             - max_iterations: Ceiling actually applied, after the
               AGENTICCRE_MAX_OPT_ITERS clamp
@@ -922,16 +946,26 @@ def decima_optimize(
 
     # Resolve targets up front. Reports which requested cell types have no head
     # instead of failing with a bare "not found", so the caller can correct the
-    # name without a second tool call.
+    # name without a second tool call. This replaces the single-target
+    # filter_celltypes call: resolve_targets subsumes it (K=1 is one group) and
+    # is the only path that reports per-target coverage, so the earlier call is
+    # genuinely superseded. The stage it matches on has already been validated
+    # by resolve_timepoint above, which is what keeps its own bare-string
+    # equality (zebrafish_decima_tools.py:630) from selecting zero heads.
     resolution = tools.resolve_targets(target_celltype, timepoint)
 
     if resolution["n_resolved"] == 0:
-        available = resolution.get("available_celltypes", [])
+        available = resolution.get("available_celltypes", []) or []
+        # Which names to describe: the ones that survived resolution's own
+        # near-miss and substitution passes, else everything requested.
+        unmatched = resolution.get("unresolved") or resolution["requested"]
         return {
             "error": (
                 f"No tasks found for {resolution['requested']} at {timepoint}. "
                 + _zero_target_warning(target_celltype, timepoint, len(available))
             ),
+            # Says only what is checkable, and points at the two fields below.
+            "warning": _zero_target_warning(unmatched, timepoint, len(available)),
             "targets_requested": resolution["requested"],
             "targets_dropped": resolution["unresolved"],
             "near_misses": resolution.get("near_misses"),
@@ -939,11 +973,23 @@ def decima_optimize(
                 "needs_biological_judgement"
             ),
             "available_celltypes": available,
-            # The stages where this EXACT label does exist, and orthographic
-            # hints -- a wrong TIMEPOINT looks identical to a wrong LABEL
-            # without them (D06).
-            "label_timepoints": _label_timepoints(tools, target_celltype),
-            "spelling_hints": _spelling_hints(tools, target_celltype, available),
+            # The stages where each unmatched label DOES exist, or [] when it
+            # exists nowhere in this checkpoint. A zero count alone cannot tell
+            # those two apart, and that is what blocked three Run3 runs: L2
+            # never queried 12hpf or 14hpf, where 'primordial germ cell'
+            # exists, and N1/N2 never queried 5dpf, where 'dermal bone' and
+            # 'cartilage element' exist.
+            "label_timepoints": {
+                str(name): _label_timepoints(tools, name) for name in unmatched
+            },
+            # A spelling hint only, never a recommendation. Distinct from
+            # near_misses above, which scores string similarity: each hint
+            # carries the stages where that label exists, so a hint the caller
+            # follows is checkable before it costs a tool call.
+            "spelling_hints": {
+                str(name): _spelling_hints(tools, name, available)
+                for name in unmatched
+            },
             "timepoint_validated": timepoint_validated,
             "hint": (
                 "Cell type names must match the checkpoint vocabulary exactly. "
@@ -1097,15 +1143,18 @@ def decima_optimize(
         "best_score": float(result["best_score"]),
         "best_round": result.get("best_round"),
         "start_score": start_score,
+        # The objective start_score is expressed in, and whether the
+        # subtraction below is therefore readable as a gain.
         "start_score_objective": start_score_objective,
+        "improvement_comparable": improvement_comparable,
         "start_target_mean": start_target_mean,
         "start_background_mean": start_background_mean,
-        # The objective the optimizer actually scored, which is not always the
-        # string the caller passed.
+        "improvement": float(result["best_score"]) - start_score,
+        # What the cascade actually ran, which is not always what was asked:
+        # 'hybrid_ratio' is reported back as 'hybrid_weighted_ratio'. The
+        # requested string is the one start_score_objective was decided from.
         "objective_mode": result.get("objective_mode", objective_mode),
         "objective_mode_requested": objective_mode,
-        "improvement": float(result["best_score"]) - start_score,
-        "improvement_comparable": improvement_comparable,
         # The off-target panel that produced background_mean. Reporting a
         # same-timepoint panel with no scope is how armA_L6 came to describe 31
         # heads as "aggregate over all non-target tasks" (303).

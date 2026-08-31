@@ -65,8 +65,11 @@ from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
 def _seed_score(entry: Dict[str, Any]) -> float:
     """Rank key for best-seed selection WITHIN one objective.
 
-    decima_optimize returns ``best_score`` (decima_tools.py:582);
-    multi_init_tools returns ``final_score``. The pre-fix ranking read only
+    decima_optimize returns ``best_score`` (decima_tools.py:582) and has never
+    returned ``final_score``; multi_init_tools returns ``final_score``, set from
+    the same number (multi_init_tools.py:98). ``best_score`` is read FIRST
+    because every seed on this path comes from decima_optimize.
+    The pre-fix ranking read only
     ``final_score``, which is absent from every decima seed body -- 0 of the 29
     Run3 wait returns that carried one -- so ``.get("final_score", 0)`` scored
     every seed 0 and ``max`` returned seed 0 by position. Z2 idx 74 picked
@@ -76,7 +79,7 @@ def _seed_score(entry: Dict[str, Any]) -> float:
     scoreless seed. This function is only a valid comparator across seeds that
     share one objective_mode -- see ``_rank_best_seed``.
     """
-    for key in ("final_score", "best_score"):
+    for key in ("best_score", "final_score"):
         value = entry.get(key)
         if value is not None:
             try:
@@ -99,34 +102,36 @@ def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
     Mixed: return ``best_seed: None`` plus the winner of each objective and a
     note saying the scores are not comparable. No silent max.
 
-    The per-objective winners and the note are each published under TWO key
-    names. ``main`` grew the same refusal independently (PR #282) and named the
-    keys ``best_seed_per_objective`` and ``ranking_note``; this branch named
-    them ``best_by_objective`` and ``best_seed_note``. Both are asserted by
-    tests that arrived from different branches
-    (tests/unit/test_objective_strictness.py:282,285 and
-    tests/unit/test_seeds_wait_contract.py:266,269), and an agent reading
-    either name must find the same object, so both are emitted and point at the
-    same dicts. Homogeneous returns carry NEITHER, which
-    test_objective_strictness.py:271 asserts.
+    TWO KEY NAMES FOR ONE FACT. ``main`` reached the same conclusion
+    independently (PR #282, in this base via 67ebb3e) and named the keys
+    ``best_seed_per_objective`` and ``ranking_note``; this branch named them
+    ``best_by_objective`` and ``best_seed_note``. Both spellings are
+    agent-facing contracts asserted by tests that arrived from different
+    branches (tests/unit/test_objective_strictness.py:282,285 and
+    tests/unit/test_seeds_wait_contract.py:266,269), and an agent reading either
+    name must find the same object, so the mixed-objective return emits both
+    spellings over the same seed entries rather than breaking either caller.
+    They are aliases, never independent values. Homogeneous returns carry
+    NEITHER, which test_objective_strictness.py:271 asserts.
     """
-    modes = sorted({r.get("objective_mode") for r in successful})
+    modes = sorted({r.get("objective_mode") for r in successful}, key=str)
     if len(modes) == 1:
         return {
             "best_seed": max(successful, key=_seed_score),
             "best_seed_objective_mode": modes[0],
         }
     best_by_objective = {
-        mode: max((r for r in successful if r.get("objective_mode") == mode),
-                  key=_seed_score)
+        str(mode): max((r for r in successful
+                        if r.get("objective_mode") == mode),
+                       key=_seed_score)
         for mode in modes
     }
     note = (
         "best_seed is null because these seeds ran different objectives ("
         + ", ".join(str(m) for m in modes)
         + "). best_score is expressed in each seed's own objective units, so "
-        "the values are not comparable across objectives and no single winner "
-        "exists. best_by_objective (also published as "
+        "the values are on different scales, are not comparable across "
+        "objectives, and no single winner exists. best_by_objective (alias: "
         "best_seed_per_objective) names the top seed within each objective; "
         "target_mean and background_mean on every seed are comparable and are "
         "the basis for a cross-objective comparison."
@@ -134,10 +139,11 @@ def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "best_seed": None,
         "best_by_objective": best_by_objective,
-        # Alias of best_by_objective, same dicts (see docstring).
+        # Alias of best_by_objective, same dicts. main's spelling; see the
+        # docstring.
         "best_seed_per_objective": best_by_objective,
         "best_seed_note": note,
-        # Alias of best_seed_note (see docstring).
+        # Alias of best_seed_note. main's spelling; see the docstring.
         "ranking_note": note,
     }
 
@@ -161,9 +167,10 @@ def _cache_completed_payload(run_id: str, payload: Dict[str, Any]) -> None:
         lean_seeds.append(lean)
     lean = dict(payload)
     lean["seeds"] = lean_seeds
-    # best_seed and the per-objective winners referenced the fat dicts; re-point
-    # them. Both key spellings _rank_best_seed emits are re-pointed, or the
-    # alias would keep the retained copy holding the history it strips.
+    # best_seed and the per-objective dicts referenced the fat dicts; re-point
+    # them. BOTH alias spellings are re-pointed: miss one and the retained copy
+    # holds a lean view under one name and a fat one under the other, the fat
+    # one still carrying the history this function strips.
     by_index = {s.get("seed"): s for s in lean_seeds}
     if isinstance(lean.get("best_seed"), dict):
         lean["best_seed"] = by_index.get(lean["best_seed"].get("seed"))
@@ -432,12 +439,19 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
 
     successful = [r for r in seed_results if "error" not in r]
 
-    # Ranking lives in _rank_best_seed. Both sides of this merge added the
-    # same refusal -- no scalar winner across mixed objectives -- and the
-    # helper is kept because _cache_completed_payload has to re-point the keys
-    # it emits into the lean seed copies; an inline block would leave the
-    # cached payload holding the fat dicts. The helper emits BOTH key spellings
-    # the two sides introduced (see its docstring).
+    # Both sides of this merge fixed the same ranking bug: the pre-fix key was
+    # "final_score", which decima_optimize never returns, so every seed scored 0
+    # and max() returned seed 0 by position. main's in-handler version (PR #282)
+    # and this branch's _seed_score / _rank_best_seed agreed on the mechanism and
+    # on withholding a winner across objectives, and differed only in where the
+    # code sits and what the keys are called. The module-level pair is kept for
+    # three reasons: it reads the objective resolved at SUBMIT time
+    # (meta["seed_objectives"], tagged onto every seed above) instead of trusting
+    # the seed body to echo objective_mode back; it is reachable from a test
+    # without driving the whole handler; and _cache_completed_payload has to
+    # re-point the keys it emits into the lean seed copies, which an inline block
+    # would leave holding the fat dicts. Both key spellings are emitted -- see
+    # _rank_best_seed.
     payload: Dict[str, Any] = {
         "run_id": run_id,
         "n_seeds": n_seeds,
@@ -447,9 +461,10 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "csv_paths": csv_paths,
         "seeds": seed_results,
     }
-    # _rank_best_seed publishes best_seed plus, when the objectives are mixed,
-    # the per-objective winners and the note explaining the refusal -- under
-    # both key spellings, so neither side's contract is dropped.
+    # best_seed is always present. best_by_objective / best_seed_per_objective /
+    # best_seed_note / ranking_note appear only on a mixed-objective run, which
+    # is what main's `if ... is not None` guards did. Both spellings of each are
+    # emitted, so neither side's contract is dropped.
     payload.update(
         _rank_best_seed(successful) if successful
         else {"best_seed": None}
@@ -479,9 +494,11 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "one SLURM GPU job per seed simultaneously. All seeds share the same target "
         "cell type and timepoint; each seed may override objective_mode. Seeds are "
         "ranked on best_score, but ONLY within one objective: if the arms use "
-        "different objectives, best_seed is null and best_seed_per_objective "
-        "carries the winner for each, because scores from different objectives "
-        "are not comparable. Note every random start is the same sequence "
+        "different objectives, best_seed is null and best_by_objective (alias "
+        "best_seed_per_objective) carries the winner for each, because scores "
+        "from different objectives are not comparable. The return also reports "
+        "n_seeds_requested and n_seeds_dropped, so a seed cap is visible rather "
+        "than silent. Note every random start is the same sequence "
         "(generate_random_sequence is seeded at 42), so arms differ by objective "
         "or by start_sequence, not by random draw",
         "decima_optimize_seeds",
