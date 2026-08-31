@@ -431,6 +431,96 @@ def _load_glossary():
     return {"sci": sci, "plumbing": plumb}
 
 
+def _validate_rendered_content(out, run_ids, rubric_codes):
+    """Assert the built HTML actually CONTAINS the instrument. Aborts, writing nothing.
+
+    Every other check in this file validates the DATA or a string in the generator. The data
+    was never the problem: runs.json parses with 36 runs and 13 rubric items, and the four
+    existing validators pass on a page that renders completely blank. The loss is between the
+    data and the markup, and nothing looked there.
+
+    The static gate was DOCUMENTED as treating "panes: 0" as correct, because panes were
+    built in the browser. That is a coverage statement that describes a hole rather than
+    closing it: with panes client-side, no build-time check could see a blank page, and none
+    did. A reviewer opened an empty instrument.
+
+    So this counts in the built HTML STRING, after the inlined data block is removed -- the
+    data block carries agent prose containing markup, and counting it would let the JSON
+    vouch for the page. Every number below is derived from ITEMS and RUBRIC, never hardcoded,
+    so adding a run or an item moves the expectation with it.
+    """
+    body = out
+    i = body.find('<script id="designbench-data">')
+    if i != -1:
+        j = body.find("</script>", i)
+        body = body[:i] + body[j + 9:]
+    n_runs, n_items = len(run_ids), len(rubric_codes)
+
+    panes = re.findall(r'<section[^>]*\bclass="[^"]*\bpane\b[^"]*"[^>]*\bdata-item="([^"]+)"',
+                       body)
+    rail = re.findall(r'<li[^>]*\bclass="[^"]*\bri\b[^"]*"', body)
+    rows = re.findall(r'<tr[^>]*\bdata-code="([^"]+)"', body)
+    grids = re.findall(r'<table[^>]*\bclass="[^"]*\bgrid\b', body)
+
+    problems = []
+    if len(panes) != n_runs:
+        problems.append("panes: %d, expected %d (one per run)" % (len(panes), n_runs))
+    if len(rail) != n_items:
+        problems.append("rail rows: %d, expected %d (one per rubric item)"
+                        % (len(rail), n_items))
+    if len(rows) != n_runs * n_items:
+        problems.append("answer rows (tr[data-code]): %d, expected %d = %d runs x %d items"
+                        % (len(rows), n_runs * n_items, n_runs, n_items))
+    if len(grids) != n_runs:
+        problems.append("table.grid: %d, expected %d (one scoring grid per run)"
+                        % (len(grids), n_runs))
+
+    seen = Counter(panes)
+    dupes = sorted(r for r, c in seen.items() if c > 1)
+    missing = [r for r in run_ids if seen.get(r, 0) == 0]
+    if dupes:
+        problems.append("run ids with more than one pane: %s" % ", ".join(dupes))
+    if missing:
+        problems.append("runs with no pane at all (%d): %s"
+                        % (len(missing), ", ".join(missing[:12])))
+    unknown = sorted(set(panes) - set(run_ids))
+    if unknown:
+        problems.append("panes for unknown run ids: %s" % ", ".join(unknown))
+
+    # A pane that exists but is empty is not a pane. Two ways that happens and both are
+    # checked, because the counts above pass on either: an empty <section> shell, and a
+    # shell containing only the scoring grid. The second is the nastier one -- the reviewer
+    # gets a scoring form with no trace to score it against, which looks populated.
+    #
+    # The grid is subtracted before measuring, so "has content" means content BESIDES the
+    # form. Deliberately no assertion about what that content is: section 4 of the spec
+    # fixes the DOM contract at pane / grid / tr[data-code] / td.sc, and dictating the
+    # evidence markup beyond that would constrain the renderer's internals.
+    MIN_EVIDENCE = 400
+    thin = []
+    for m in re.finditer(r'<section[^>]*\bdata-item="([^"]+)"[^>]*>', body):
+        nxt = body.find("<section", m.end())
+        inner = body[m.end():nxt if nxt != -1 else len(body)]
+        stripped = re.sub(r'<table[^>]*\bclass="[^"]*\bgrid\b.*?</table>', "", inner,
+                          flags=re.S)
+        n = len(re.sub(r"<[^>]+>", "", stripped).strip())
+        if n < MIN_EVIDENCE:
+            thin.append("%s(%d chars of evidence)" % (m.group(1), n))
+    if thin:
+        problems.append("panes with a scoring grid but no trace to score (%d): %s"
+                        % (len(thin), ", ".join(thin[:8])))
+
+    if problems:
+        raise SystemExit(
+            "BUILT PAGE IS MISSING ITS CONTENT. Nothing was written.\n"
+            + "".join("    - %s\n" % p for p in problems)
+            + "  Counted in the built HTML with the inlined data block removed. The data is\n"
+              "  not the question: runs.json holds %d runs and %d rubric items. These numbers\n"
+              "  describe the MARKUP a browser would receive with scripting unavailable or\n"
+              "  before it runs.\n" % (n_runs, n_items))
+    return len(panes), len(rail), len(rows)
+
+
 def _validate_evidence_state():
     """Fail the build on an incomplete or unknown evidence state.
 
@@ -1874,10 +1964,14 @@ def main():
     if "{{" in out:
         raise SystemExit("unfilled placeholder survived into the build: %r"
                          % out[out.find("{{"):out.find("{{") + 60])
+    n_pane, n_rail, n_row = _validate_rendered_content(
+        out, list(ITEMS), [c for c, _l, _h in RUBRIC])
     dest = Path(__file__).with_name("designbench-review-v2.html")
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
+    print("  rendered content: %d panes, %d rail rows, %d answer rows in the MARKUP"
+          % (n_pane, n_rail, n_row))
     print("  caveat quotes: %d fragments checked against the runs' own text" % n_q)
     print("  internal terms: %d defined, %d of them bounded tightly enough to "
           "substitute; the rest are defined and left in place"
