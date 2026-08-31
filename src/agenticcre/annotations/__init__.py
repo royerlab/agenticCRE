@@ -56,6 +56,24 @@ def _short_text(value: object, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "\u2026"
 
 
+def _failure_reason(exc: BaseException, limit: int) -> str:
+    """One bounded line that always names the exception type.
+
+    ``str(exc)`` alone is unactionable for the exceptions this broad
+    ``except`` can now catch: ``KeyError("chrom")`` stringifies to
+    ``"'chrom'"``, so the note read ``ncbi_rfe: 'chrom'`` and told the caller
+    neither what failed nor whether it was a network fault or a bug in the
+    parser. ``encode_screen._classify_failure`` already names the type on its
+    generic path; this keeps the two consistent. Skipped when the message
+    already opens with the type name, so a wrapped error is not double-labelled.
+    """
+    name = type(exc).__name__
+    text = _short_text(exc, limit)
+    if text == name or text.startswith(f"{name}:"):
+        return text
+    return _short_text(f"{name}: {text}", limit)
+
+
 # What the tool layer prints above the records when a source failed. It has to
 # explain itself where it is read, the way ``tss_note`` does, because no skill,
 # prompt or tool description mentions this field.
@@ -126,7 +144,7 @@ def fetch_known_cres(
                 )
             )
         except Exception as exc:  # noqa: BLE001 - re-reported per source below
-            failures.append((source_key, _short_text(exc, 700)))
+            failures.append((source_key, _failure_reason(exc, 700)))
 
     if not frames:
         if failures:

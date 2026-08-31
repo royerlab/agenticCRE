@@ -704,3 +704,47 @@ def test_bound_bites_on_the_deferred_body_read(monkeypatch: pytest.MonkeyPatch) 
             _within(5.0, handle.read)
 
     assert attempts["count"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# E. principal-review addendum: the reason must name the exception type
+# --------------------------------------------------------------------------- #
+def test_failure_reason_names_the_exception_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A bare ``str(exc)`` is unactionable for what this broad except catches.
+
+    ``fetch_known_cres`` now wraps each source in ``except Exception``, so a bug
+    in a parser arrives on the same path as a network fault.
+    ``KeyError("chrom")`` stringifies to ``"'chrom'"``, which named neither the
+    fault nor its kind: the note read ``ncbi_rfe: 'chrom'``. The run4 triage
+    asks for a loud, actionable failure, and a message the agent cannot act on
+    fails that whether or not it is loud.
+    """
+    from agenticcre import annotations
+    from agenticcre.annotations import encode_screen, gene_coords, ncbi_rfe
+
+    monkeypatch.setattr(
+        encode_screen,
+        "fetch_encode_screen_cres",
+        lambda **k: (_ for _ in ()).throw(KeyError("chrom")),
+    )
+    monkeypatch.setattr(ncbi_rfe, "fetch_ncbi_rfe_cres", lambda **k: _one_row_ncbi_frame())
+    monkeypatch.setattr(gene_coords, "resolve_gene_window", lambda *a, **k: _window())
+
+    df = annotations.fetch_known_cres("TNNT2", "human")
+
+    reason = str(df.attrs["source_errors"])
+    assert "KeyError" in reason, f"the exception type is not named: {reason!r}"
+    assert "chrom" in reason
+
+
+def test_failure_reason_does_not_double_label_a_named_type() -> None:
+    """It must not turn 'RuntimeError: x' into 'RuntimeError: RuntimeError: x'."""
+    from agenticcre.annotations import _failure_reason
+
+    assert _failure_reason(RuntimeError("RuntimeError: already named"), 700) == (
+        "RuntimeError: already named"
+    )
+    # A bare exception with no message keeps just the type, not "X: X".
+    assert _failure_reason(RuntimeError(), 700) == "RuntimeError"
