@@ -102,6 +102,24 @@ def test_decima_optimize_default_applies_scaffold(monkeypatch):
         def filter_celltypes(self, ct, tp):
             return pd.DataFrame(), pd.DataFrame()  # empty target => early return
 
+        def resolve_targets(self, ct, tp="16hpf"):
+            # Zero resolved targets => decima_optimize returns early, which is
+            # what this test wants: it asserts on the scaffold applied before
+            # resolution, not on the optimization itself.
+            requested = [ct] if isinstance(ct, str) else list(ct)
+            return {
+                "target_groups": {},
+                "target_indices": [],
+                "background_indices": [],
+                "requested": requested,
+                "resolved": [],
+                "unresolved": requested,
+                "n_requested": len(requested),
+                "n_resolved": 0,
+                "timepoint": tp,
+                "available_celltypes": [],
+            }
+
     fake = _FakeTools()
     monkeypatch.setattr(dt, "get_tools_instance", lambda **kw: fake)
 

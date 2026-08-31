@@ -44,8 +44,15 @@ import json
 import os
 import sys
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING, Union
 import numpy as np
+
+if TYPE_CHECKING:
+    # `torch` is imported lazily inside each function so the module stays
+    # importable without a torch install. The forward-ref annotations
+    # `'torch.Tensor'` on the helpers below still need the name to resolve for
+    # flake8 (F821) and type checkers. Same pattern as coda_tools (PR #174).
+    import torch
 
 from agenticcre.data import paths
 
@@ -55,6 +62,34 @@ LEDIDI_PATH = paths.resolve("ledidi_repo")
 # Lazy imports to avoid loading heavy dependencies at module import
 _ledidi_available: Optional[bool] = None
 _decima_model: Optional[Any] = None
+
+
+# ---------------------------------------------------------------------------
+# One-hot channel order
+# ---------------------------------------------------------------------------
+# The order comes from gReLU, which encodes every tensor this module optimizes.
+# It is never restated as a literal here: a local copy is what allowed the
+# decode to drift to A,T,C,G while the oracle read A,C,G,T, corrupting 155 of
+# 200 positions on every round trip.
+#
+# gReLU is imported lazily (it pulls in torch), so `_BASES` and `_BASE_TO_INDEX`
+# resolve through the module __getattr__ below rather than at import time.
+
+def _base_order() -> Tuple[List[str], Dict[str, int]]:
+    """gReLU's standard base order and its base-to-channel map."""
+    from grelu.sequence.format import BASE_TO_INDEX_HASH, STANDARD_BASES
+
+    bases = list(STANDARD_BASES)
+    return bases, {b: int(BASE_TO_INDEX_HASH[b]) for b in bases}
+
+
+def __getattr__(name: str) -> Any:
+    """Resolve the gReLU-derived channel-order constants on first access."""
+    if name == "_BASES":
+        return _base_order()[0]
+    if name == "_BASE_TO_INDEX":
+        return _base_order()[1]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _check_ledidi_available() -> bool:
@@ -110,23 +145,26 @@ def _get_decima_model():
 
 def _sequence_to_onehot(sequence: str) -> "np.ndarray":
     """
-    Convert DNA sequence to one-hot encoding.
+    Convert DNA sequence to one-hot encoding in gReLU's channel order.
+
+    Matches ``grelu.sequence.format.strings_to_one_hot`` channel for channel, so
+    a tensor built here can be compared against one built there.
 
     Args:
-        sequence: DNA sequence string (A, T, C, G)
+        sequence: DNA sequence string (A, C, G, T; anything else is ambiguous)
 
     Returns:
         One-hot encoded array of shape (1, 4, len(sequence))
     """
     import numpy as np
 
-    mapping = {'A': 0, 'T': 1, 'C': 2, 'G': 3}
+    _, base_to_index = _base_order()
     seq_len = len(sequence)
     onehot = np.zeros((1, 4, seq_len), dtype=np.float32)
 
     for i, base in enumerate(sequence.upper()):
-        if base in mapping:
-            onehot[0, mapping[base], i] = 1.0
+        if base in base_to_index:
+            onehot[0, base_to_index[base], i] = 1.0
         else:
             # For ambiguous bases (N), use uniform distribution
             onehot[0, :, i] = 0.25
@@ -136,7 +174,11 @@ def _sequence_to_onehot(sequence: str) -> "np.ndarray":
 
 def _onehot_to_sequence(onehot: "np.ndarray") -> str:
     """
-    Convert one-hot encoding back to DNA sequence.
+    Convert one-hot encoding back to DNA sequence, in gReLU's channel order.
+
+    Inverse of both ``_sequence_to_onehot`` and gReLU's
+    ``strings_to_one_hot``. The channel order is read from gReLU rather than
+    restated, so decode cannot drift away from the order the oracle expects.
 
     Args:
         onehot: One-hot encoded array of shape (1, 4, seq_len) or (4, seq_len)
@@ -146,7 +188,7 @@ def _onehot_to_sequence(onehot: "np.ndarray") -> str:
     """
     import numpy as np
 
-    bases = ['A', 'T', 'C', 'G']
+    bases, _ = _base_order()
 
     # Handle different input shapes
     if len(onehot.shape) == 3:
@@ -155,6 +197,105 @@ def _onehot_to_sequence(onehot: "np.ndarray") -> str:
     # Get argmax at each position
     indices = np.argmax(onehot, axis=0)
     return ''.join(bases[i] for i in indices)
+
+
+def _build_model_mask(
+    window_size: int,
+    tss_offset: int,
+    element_length: int,
+    cargo_length: int = 0,
+    minimal_promoter_length: int = 0,
+) -> "torch.Tensor":
+    """Mask channel marking the whole insert, at the scaffold's own placement.
+
+    READ OUT of ``assemble_scaffolded_window`` (via ``scaffold_layout``), which
+    is what the scoring path uses, rather than recomputed here. Two earlier
+    versions of this arithmetic disagreed with the scorer in turn: marking only
+    the element left 717 positions of the EBFP cargo unmasked, and marking from
+    ``tss_offset`` put the whole insert 129 bp downstream of where a
+    promoter-anchored scaffold places it.
+
+    Only lengths matter for a mask, so the promoter and cargo are supplied as
+    lengths and stood in for by placeholder bases.
+
+    Returns:
+        (1, window_size) float tensor, 1.0 across the insert and 0.0 elsewhere.
+    """
+    import torch
+
+    from agenticcre.tools.zebrafish_decima_tools import scaffold_layout
+
+    _, _, mask = scaffold_layout(
+        element_length,
+        "C" * minimal_promoter_length,
+        "G" * cargo_length,
+        tss_offset,
+        window_size,
+    )
+    return torch.as_tensor(mask, dtype=torch.float32).reshape(1, window_size)
+
+
+def _build_position_lock(
+    x: "torch.Tensor",
+    lock_value: float = -1000.0,
+    editable: Optional[Tuple[int, int]] = None,
+) -> "torch.Tensor":
+    """Additive logit weights that pin every position outside ``editable``.
+
+    Ledidi samples ``softmax((log(X + eps) + W) / tau)`` over the base axis.
+    Softmax is shift-invariant, so adding the same constant to all four bases at
+    a position changes nothing: the previous ``initial_weights[:, :, :offset] =
+    -1000`` was inert, measured at ``max|delta p| = 2.4e-07``. A lock has to
+    penalize only the bases the position does NOT currently hold.
+
+    Args:
+        x: (batch, 4, length) one-hot tensor giving each position's original base.
+        lock_value: Additive penalty for non-original bases. Large and finite;
+            ``-inf`` produces NaN during backprop.
+        editable: Half-open ``(start, end)`` span left free. ``None`` locks all.
+
+    Returns:
+        Additive weight tensor shaped like ``x``.
+    """
+    import torch
+
+    # Penalize every base that is not the position's original base.
+    weights = torch.where(
+        x > 0.5, torch.zeros_like(x), torch.full_like(x, float(lock_value))
+    )
+    if editable is not None:
+        start, end = editable
+        weights[:, :, start:end] = 0.0
+    return weights
+
+
+def _score(
+    target_mean: float,
+    background_mean: float,
+    objective_mode: str = "simple",
+    ratio_epsilon: float = 0.1,
+) -> float:
+    """Specificity score under the ACTIVE objective, for reporting.
+
+    Previously ``start_score`` and ``final_score`` were hardcoded to ``T - B``
+    even when ``log_gap`` drove the optimization, so the returned
+    ``improvement`` described a different quantity than the one being maximized.
+
+    Deliberately matches ``ZebrafishDecimaTools._compute_objective`` — natural
+    log, epsilon added inside each log — because that is what every other
+    optimizer arm is scored with. Three functions named ``log_gap`` disagreed by
+    up to 4.07x; this is not a fourth.
+    """
+    if objective_mode == "log_gap":
+        return float(
+            np.log(target_mean + ratio_epsilon)
+            - np.log(background_mean + ratio_epsilon)
+        )
+    if objective_mode == "simple":
+        return float(target_mean - background_mean)
+    raise ValueError(
+        f"unknown objective_mode: {objective_mode!r} (use 'simple' or 'log_gap')"
+    )
 
 
 def _count_edits(original: str, edited: str) -> int:
@@ -181,6 +322,10 @@ def ledidi_edit(
     eps: float = 0.01,  # Higher eps=0.01 reduces base flip difficulty (4.6 vs 9.2 logits)
     objective_mode: str = "simple",  # "simple" (T-B) or "log_gap" (log(T+e)-log(B+e))
     ratio_epsilon: float = 0.1,  # epsilon used by the log_gap objective
+    target_specificity: float = 5.0,  # setpoint Ledidi drives toward; see y_bar below
+    cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
+    insertion_site: Optional[str] = None,  # registry site name; None = registry default
+    minimal_promoter_seq: Optional[str] = None,  # None = whatever the instance carries
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -209,6 +354,12 @@ def ledidi_edit(
             base flipping easier by reducing the initial logit bias.
         batch_size: Number of sequences to sample per iteration (default: 16)
         early_stopping_iter: Stop if no improvement for this many iterations (default: 100)
+        minimal_promoter_seq: Minimal promoter placed between the element and the
+            +1. Non-empty selects promoter-anchored placement, matching
+            ``assemble_scaffolded_window``; '' selects the legacy element-at-TSS
+            layout. ``None`` keeps whatever the resolved tools instance carries.
+            Set on the instance, so the start and final scores below are taken in
+            the same construct the optimization ran in.
         verbose: Print progress during optimization
         output_csv: Optional path to save optimization history
 
@@ -249,9 +400,34 @@ def ledidi_edit(
     from ledidi import ledidi, Ledidi
 
     # Get Decima model and task info
-    from agenticcre.sdk.tools.decima_tools import get_tools_instance
-    tools = get_tools_instance()
+    # Resolve the locus explicitly. Callers that score the result with their own
+    # ZebrafishDecimaTools must pin the same site here, or the sequence is
+    # optimized at one locus and scored at another: get_tools_instance() with no
+    # argument resolves to the registry default (pIGLET14a, chr14) since 0826546
+    # / PR #218, while the benchmark harness scores at the legacy chr4 MHB locus.
+    from agenticcre.sdk.tools import decima_tools as _decima_tools
+    tools = _decima_tools.get_tools_instance(insertion_site=insertion_site)
     tools._load_model()
+
+    # Resolve the scaffold, then SET IT ON THE INSTANCE. get_tools_instance()
+    # resets minimal_promoter_seq to '' on entry so state cannot leak between
+    # tools, which means a caller running on the real reporter has to pass it in.
+    # Setting it here makes the two predict_activity calls below score the same
+    # construct the optimization edits.
+    if minimal_promoter_seq is not None:
+        tools.minimal_promoter_seq = minimal_promoter_seq
+    mp_seq = tools.minimal_promoter_seq or ""
+
+    # Where the element sits in the window. Promoter-anchored when mp_seq is
+    # non-empty, element-at-TSS when it is empty -- read out of
+    # assemble_scaffolded_window, the function the scoring path uses.
+    from agenticcre.tools.zebrafish_decima_tools import (
+        assemble_scaffolded_window,
+        scaffold_layout,
+    )
+    element_start, _frozen_tail, _layout_mask = scaffold_layout(
+        len(sequence), mp_seq, cargo_seq, tools.tss_offset, tools.window_size,
+    )
 
     # Filter tasks for target and background
     target_tasks, background_tasks = tools.filter_celltypes(
@@ -276,12 +452,15 @@ def ledidi_edit(
     X = _sequence_to_onehot(sequence)
     X_tensor = torch.tensor(X, dtype=torch.float32).to(device)
 
-    # Get initial predictions
+    # Get initial predictions. Scored in the same element+cargo construct, and
+    # under the same objective, as the final score below.
     with torch.no_grad():
-        initial_pred = tools.predict_activity(sequence)
+        initial_pred = tools.predict_activity(sequence, cargo_seq=cargo_seq)
         start_target = float(initial_pred[target_indices].mean())
         start_background = float(initial_pred[background_indices].mean())
-        start_score = start_target - start_background
+        start_score = _score(
+            start_target, start_background, objective_mode, ratio_epsilon
+        )
 
     if verbose:
         print(f"Initial score: {start_score:.4f} (target: {start_target:.4f}, bg: {start_background:.4f})")
@@ -302,7 +481,8 @@ def ledidi_edit(
         Ledidi's internal input_loss counts ALL positions.
         """
         def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot, edit_lambda,
-                     objective_mode="simple", ratio_epsilon=0.1):
+                     objective_mode="simple", ratio_epsilon=0.1, cargo_length=0,
+                     minimal_promoter_length=0, element_start=None):
             super().__init__()
             self.objective_mode = objective_mode
             self.ratio_epsilon = ratio_epsilon
@@ -310,12 +490,25 @@ def ledidi_edit(
             self.tss_offset = tools_instance.tss_offset
             self.window_size = tools_instance.window_size
             self.element_length = original_element_onehot.shape[-1]
+            self.cargo_length = cargo_length
+            self.minimal_promoter_length = minimal_promoter_length
+            # Where the element begins. NOT tss_offset in general: a
+            # promoter-anchored scaffold puts it at
+            # tss_offset - len(element + minP). The edit penalty below reads this
+            # span, so a stale tss_offset would penalise genomic background
+            # instead of the element.
+            self.element_start = (
+                self.tss_offset if element_start is None else int(element_start)
+            )
             self.edit_lambda = edit_lambda
 
-            # Get the mask template (indicates element location)
-            mask = torch.zeros(1, self.window_size)
-            mask[0, self.tss_offset:self.tss_offset + self.element_length] = 1.0
-            self.register_buffer('model_mask', mask)
+            # Mask the whole insert, matching the span assemble_scaffolded_window
+            # marks on the scoring path.
+            self.register_buffer('model_mask', _build_model_mask(
+                self.window_size, self.tss_offset,
+                self.element_length, self.cargo_length,
+                self.minimal_promoter_length,
+            ))
 
             self.register_buffer('target_idx', torch.tensor(target_idx, dtype=torch.long))
             self.register_buffer('bg_idx', torch.tensor(bg_idx, dtype=torch.long))
@@ -324,9 +517,15 @@ def ledidi_edit(
             # Shape: (1, 4, element_length)
             self.register_buffer('original_element', original_element_onehot)
 
-            # Store model reference
+            # Store model reference. The oracle stays in eval() throughout:
+            # train() activates dropout and makes BatchNorm use batch statistics
+            # while mutating its running buffers, which requires_grad=False does
+            # not prevent. The gradient would then be taken through a different
+            # function than the one used for scoring. Measured cost of the old
+            # train() call in the published run: the same sequence scored
+            # T=0.0578 in train mode against T=0.0452 in eval, a 27.9% overstatement.
             self._model = tools_instance.model
-            self._model.train()
+            self._model.eval()
 
         def forward(self, x):
             """
@@ -353,7 +552,9 @@ def ledidi_edit(
 
             # Compute element-region-only edit penalty
             # Extract element region from current sequence
-            element_region = x[:, :, self.tss_offset:self.tss_offset + self.element_length]
+            element_region = x[
+                :, :, self.element_start:self.element_start + self.element_length
+            ]
 
             # Edit penalty: sum of position-wise differences in element region only
             # Using soft edit count: sum(1 - cosine_similarity) or sum(|x - original|)
@@ -378,38 +579,66 @@ def ledidi_edit(
         edit_lambda=l,  # Pass our lambda to the wrapper
         objective_mode=objective_mode,
         ratio_epsilon=ratio_epsilon,
+        cargo_length=len(cargo_seq),
+        minimal_promoter_length=len(mp_seq),
+        element_start=element_start,
     ).to(device)
 
-    # Prepare full-length input sequence (element embedded in genomic context)
+    # Prepare full-length input sequence (element embedded in genomic context).
+    # Built by assemble_scaffolded_window itself, so the starting construct is
+    # byte-identical to the one predict_activity scores. Hand-splicing the insert
+    # at tss_offset is what put the Ledidi arm 129 bp downstream of its own
+    # scoring on the real reporter. Edits stay element-only: everything outside
+    # the element window is pinned by initial_weights below.
     from grelu.sequence.format import strings_to_one_hot
-    full_seq = tools._get_full_sequence()
-    full_seq_list = list(full_seq)
-    # Insert element sequence at TSS offset
-    for i, base in enumerate(sequence):
-        full_seq_list[tools.tss_offset + i] = base
-    full_seq_with_element = ''.join(full_seq_list)
+    full_seq_with_element, _ = assemble_scaffolded_window(
+        tools._get_full_sequence(), sequence, mp_seq, cargo_seq,
+        tools.tss_offset, tools.window_size,
+    )
     X_full = strings_to_one_hot(full_seq_with_element, add_batch_axis=True).float().to(device)
 
-    # Create initial_weights to strongly discourage edits outside element region
-    # Using large negative values instead of -inf to avoid NaN during backprop
-    # -1000 is needed because optimizer can overcome -100 after many iterations
-    initial_weights = torch.zeros(1, 4, tools.window_size, dtype=torch.float32, device=device)
-    # Set non-element positions to very negative (effectively locked)
-    initial_weights[:, :, :tools.tss_offset] = -1000.0
-    initial_weights[:, :, tools.tss_offset + len(sequence):] = -1000.0
+    # Pin every position outside the element window to its original base.
+    # A per-position constant applied to all four bases cancels in Ledidi's
+    # softmax, so the previous all-base -1000 was inert and left the whole
+    # 524 kb window editable. _build_position_lock penalizes only the bases a
+    # position does not currently hold. -1000 rather than -inf avoids NaN in
+    # backprop.
+    element_window = (element_start, element_start + len(sequence))
+    initial_weights = _build_position_lock(
+        X_full, lock_value=-1000.0, editable=element_window,
+    ).to(device)
 
     if verbose:
         print(f"[DEBUG] Full sequence input shape: {X_full.shape}")
-        print(f"[DEBUG] Editable region: {tools.tss_offset} to {tools.tss_offset + len(sequence)}")
+        print(f"[DEBUG] Editable region: {element_window[0]} to {element_window[1]}")
+        print(f"[DEBUG] Minimal promoter: {len(mp_seq)} bp "
+              f"({'promoter-anchored' if mp_seq else 'legacy element-at-TSS'} placement)")
         print(f"[DEBUG] Element length: {len(sequence)} bp (edit penalty computed only here)")
+        print(f"[DEBUG] Cargo length: {len(cargo_seq)} bp (inserted, masked, locked)")
         print(f"[DEBUG] Edit lambda: {l} (applied to element region only, not full {tools.window_size} bp)")
-        print(f"[DEBUG] Using initial_weights with -1000 outside element (avoids -inf NaN issue)")
+        print(f"[DEBUG] Position lock: per-base -1000 outside the element window")
 
-    # Target: we want output to be as negative as possible (high specificity)
-    # The wrapper returns -(target - bg), so we want this to be negative (i.e., specificity positive)
-    # Setting y_bar to -1.0 as a reasonable target (~1.0 specificity)
-    # Using -10 causes loss to be ~100 which may have vanishing gradients
-    y_bar = torch.tensor([[-1.0]], dtype=torch.float32).to(device)
+    # Ledidi minimises (model_output - y_bar)^2, and this wrapper's "output" IS
+    # the loss: -specificity + l * edit_penalty. So y_bar is literally the
+    # specificity Ledidi aims at, and the objective is a SETPOINT, not a maximum.
+    #
+    # This was hardcoded to -1.0 ("a reasonable target (~1.0 specificity)"), which
+    # capped the arm: the gradient vanishes exactly at log_gap 1.0 and any
+    # overshoot is pushed back down. Five MHB runs landed at 0.9737-1.0028 with
+    # output_loss driven to 4e-6 -- the objective satisfied, not exhausted -- and
+    # the same ceiling showed up independently on notochord. The arm was measuring
+    # "can Ledidi hit 1.0", not "how specific can Ledidi get".
+    #
+    # Setting the default beyond anything reachable on this oracle (the best
+    # measured arm is ~1.13) makes the squared error monotone decreasing in
+    # specificity across the whole reachable range, i.e. maximisation.
+    #
+    # The old comment claimed -10 "may have vanishing gradients". That is
+    # backwards for a squared error: d/dx (x - y)^2 = 2(x - y), so a LARGER
+    # residual gives a LARGER gradient, and it is y_bar = -1 that zeroes the
+    # gradient once specificity reaches 1. Kept configurable so the value can be
+    # swept rather than argued about.
+    y_bar = torch.tensor([[-float(target_specificity)]], dtype=torch.float32).to(device)
 
     # Run Ledidi optimization on full sequence with input_mask
     history = None
@@ -422,7 +651,7 @@ def ledidi_edit(
             test_loss = (test_out - y_bar).pow(2).mean()
             test_loss.backward()
             if test_x.grad is not None:
-                grad_in_region = test_x.grad[:, :, tools.tss_offset:tools.tss_offset + len(sequence)]
+                grad_in_region = test_x.grad[:, :, element_start:element_start + len(sequence)]
                 print(f"[DEBUG] Gradient test PASSED - element region grad norm: {grad_in_region.norm().item():.6f}")
             else:
                 print("[DEBUG] Gradient test FAILED - no gradient computed")
@@ -472,8 +701,9 @@ def ledidi_edit(
     if len(X_edited_np.shape) == 3:
         X_edited_np = X_edited_np[0]  # Take first from batch
 
-    # Extract only the element region (not the full 524kb sequence)
-    element_onehot = X_edited_np[:, tools.tss_offset:tools.tss_offset + len(sequence)]
+    # Extract only the element region (not the full 524kb sequence). Read at
+    # element_start, the same offset the element was written to.
+    element_onehot = X_edited_np[:, element_start:element_start + len(sequence)]
     edited_sequence = _onehot_to_sequence(element_onehot)
 
     # Count and identify edits
@@ -501,10 +731,12 @@ def ledidi_edit(
 
     # Get final predictions
     with torch.no_grad():
-        final_pred = tools.predict_activity(edited_sequence)
+        final_pred = tools.predict_activity(edited_sequence, cargo_seq=cargo_seq)
         final_target = float(final_pred[target_indices].mean())
         final_background = float(final_pred[background_indices].mean())
-        final_score = final_target - final_background
+        final_score = _score(
+            final_target, final_background, objective_mode, ratio_epsilon
+        )
 
     if verbose:
         print(f"Final score: {final_score:.4f} (target: {final_target:.4f}, bg: {final_background:.4f})")
@@ -526,11 +758,30 @@ def ledidi_edit(
         if verbose:
             print(f"Saved optimization history to: {output_csv}")
 
+    # Report the construct that was actually optimized, so a caller can check it
+    # against the construct IT scores instead of taking the placement on trust.
+    # The hash covers the whole window, so a locus mismatch shows up here too.
+    import hashlib
+    placement = {
+        "element_start": int(element_start),
+        "element_bp": len(sequence),
+        "minimal_promoter_bp": len(mp_seq),
+        "cargo_bp": len(cargo_seq),
+        "tss_offset": int(tools.tss_offset),
+        "window_size": int(tools.window_size),
+        "locus": f"chr{tools.chrom}:{tools.tss_start}",
+        "promoter_anchored": bool(mp_seq),
+        "start_construct_sha256": hashlib.sha256(
+            full_seq_with_element.encode()
+        ).hexdigest(),
+    }
+
     return {
         "edited_sequence": edited_sequence,
         "original_sequence": sequence,
         "num_edits": num_edits,
         "edit_positions": edit_positions,
+        "placement": placement,
         "start_score": start_score,
         "final_score": final_score,
         "improvement": final_score - start_score,
@@ -539,6 +790,10 @@ def ledidi_edit(
         "target_celltype": target_celltype,
         "timepoint": timepoint,
         "max_iter": max_iter,
+        # Recorded so a result always states the setpoint it aimed at. A run that
+        # stops near this value has hit its target rather than its ceiling.
+        "target_specificity": float(target_specificity),
+        "objective_mode": objective_mode,
         "history": history_records,
         "output_csv": output_csv,
     }

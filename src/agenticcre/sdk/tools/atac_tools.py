@@ -98,6 +98,31 @@ def atac_check_availability(
             "available_atlases": list(DEFAULT_ATAC_PATHS.keys()),
         }
 
+    # The stage vocabulary is checked BEFORE data availability, deliberately.
+    # "16hpf" is not an ATAC stage whether or not the files are configured, and
+    # answering "not configured" to a malformed stage hides the real error --
+    # the format-mismatch-wearing-a-coverage-limit-costume failure this gate
+    # exists to prevent. Order matters only when BOTH are wrong; no successful
+    # call changes. Covered by test_stage_vocabularies.py, which fails if the
+    # two checks are swapped back.
+    #
+    # For Zebrahub, stages with ATAC (somite stages; see ZEBRAHUB_ATAC_STAGES)
+    atac_timepoints = list(ZEBRAHUB_ATAC_STAGES) if atlas_id == "zebrahub" else []
+
+    if timepoint and timepoint not in atac_timepoints:
+        return {
+            "available": False,
+            "atlas_id": atlas_id,
+            "timepoint": timepoint,
+            "note": (
+                f"ATAC data not available for timepoint '{timepoint}'. "
+                f"Zebrahub ATAC is staged in SOMITES, not hpf — valid values "
+                f"are {atac_timepoints}. This is a different vocabulary from "
+                f"the Decima RNA timepoints (10hpf...10dpf)."
+            ),
+            "available_timepoints": atac_timepoints,
+        }
+
     atac_paths = DEFAULT_ATAC_PATHS[atlas_id]
 
     # If no ATAC paths are configured (env / configs/paths.yaml unset), the
@@ -125,26 +150,6 @@ def atac_check_availability(
         }
         if exists:
             any_available = True
-
-    # For Zebrahub, stages with ATAC (somite stages; see ZEBRAHUB_ATAC_STAGES)
-    atac_timepoints = list(ZEBRAHUB_ATAC_STAGES) if atlas_id == "zebrahub" else []
-
-    if timepoint and timepoint not in atac_timepoints:
-        return {
-            "available": False,
-            "atlas_id": atlas_id,
-            "timepoint": timepoint,
-            # Name the vocabulary in the message. A bare "not available" reads
-            # as a coverage limit when the real cause is usually a format
-            # mismatch: Zebrahub ATAC is staged in somites, not hpf.
-            "note": (
-                f"ATAC data not available for timepoint '{timepoint}'. "
-                f"Zebrahub ATAC is staged in SOMITES, not hpf — valid values "
-                f"are {atac_timepoints}. This is a different vocabulary from "
-                f"the Decima RNA timepoints (10hpf...10dpf)."
-            ),
-            "available_timepoints": atac_timepoints,
-        }
 
     return {
         "available": any_available,

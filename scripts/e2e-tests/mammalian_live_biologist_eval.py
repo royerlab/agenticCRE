@@ -1,4 +1,7 @@
-"""Live human/mouse agent runs: orchestrator + biologist only, no ISM.
+"""Live human/mouse agent runs: biologist role registered, optimizer tools denied.
+
+Note on the name: the recorded runs measured the ORCHESTRATOR, because it never
+delegated to the biologist. See "Where the earlier 9 sessions stand" below.
 
 Purpose
 -------
@@ -18,13 +21,50 @@ predict/optimize calls. They proved celltype resolution and nothing downstream.
 This harness deliberately asks the agent to execute the retrieval and scoring
 steps for real.
 
-How "no ISM" is guaranteed
---------------------------
-Structurally, not by prompt compliance: only ``biologist-agent`` is registered,
-and its tool list contains no optimizer (verified -- 26 tools, zero matching
-optimi*/evolve/ism). ``ai-ml-scientist-agent`` (which owns optimization) and
-``comp-biologist-agent`` are not passed to the SDK at all, so the agent cannot
-delegate to them.
+How "no ISM" is enforced, and how far the enforcement is verified
+----------------------------------------------------------------
+Two separate mechanisms, with different strengths of evidence. Read the
+distinction before citing either one.
+
+1. No delegation to an optimizing role. Only ``biologist-agent`` is registered.
+   Its 26 tools contain no optimizer (verified: zero matching
+   optimi*/evolve/ism). ``ai-ml-scientist-agent``, which owns optimization, and
+   ``comp-biologist-agent`` are not passed to the SDK, so the orchestrator cannot
+   delegate optimization to a sub-agent.
+
+2. The optimizer tools are denied to the orchestrator itself, via
+   ``disallowed_tools`` on ``ClaudeAgentOptions`` (see
+   ``DENIED_OPTIMIZER_TOOLS`` and ``_restrict_to_biologist``). Dropping the other
+   role agents does NOT achieve this: ``agent.py`` grants the orchestrator
+   ``mcp__optimization__*`` through ``HARNESS_TOOLS``, independently of which
+   sub-agents exist.
+
+Filtering ``allowed_tools`` cannot carry point 2 on its own. ``agent.py`` sets
+``permission_mode="bypassPermissions"``, under which the allowlist does not
+deny. The recorded runs show this directly: the orchestrator called ``Bash``
+(17 times) and ``ToolSearch`` (14 times), and neither appears in
+``HARNESS_TOOLS``. So ``allowed_tools`` states an intent, and
+``disallowed_tools`` is the lever that refuses.
+
+What is established: the deny list reaches the SDK boundary. The option is set
+on ``ClaudeAgentOptions``, and the SDK forwards it to the CLI as
+``--disallowedTools`` when non-empty (``subprocess_cli.py:204-205``). Pinned by
+``tests/unit/test_eval_harness_restriction.py``.
+
+What is NOT established: that the CLI then refuses an optimizer call at runtime.
+No live session has been run against this deny list. Do not describe the
+enforcement as an observed runtime block.
+
+Where the earlier 9 sessions stand
+----------------------------------
+The runs recorded under ``logs/mammalian_live_biologist/run{1..5}/`` predate
+point 2. They contain zero ``Task`` calls -- per session: 14, 21, 18, 15, 22,
+14, 15, 16, 8 tool calls with ``Task = 0`` in every one -- and all 143
+``tool_start`` events carry an empty ``agent_role``. The biologist sub-agent
+never ran. The orchestrator made every call, with the optimizer still on its
+list, and it called ``census_de_genes`` 15 times, a tool absent from the
+biologist's 26. Those sessions therefore measure orchestrator prompt obedience,
+not a restricted biologist.
 
 Run:
     source scripts/activate_grelu.sh .
@@ -93,6 +133,35 @@ PREDICT_TOOLS = ("mammalian_predict", "predict_activity")
 ANNOTATION_TOOLS = ("known_cres",)
 FORBIDDEN_TOOLS = ("optimize", "evolve", "decima_optimize", "grelu_optimize")
 
+# Tools that constitute doing the actual task, as opposed to preparing to.
+# ToolSearch loads schemas; Agent dispatches a sub-agent; Bash is scaffolding.
+# A run that touches none of these did not do the work, whatever it reports.
+SUBSTANTIVE_TOOLS = CENSUS_TOOLS + PREDICT_TOOLS + ANNOTATION_TOOLS + (
+    "extract_genomic_sequences", "extract_promoters", "get_tss_coordinates",
+)
+
+# Denied to the orchestrator through ClaudeAgentOptions.disallowed_tools. The
+# server wildcard depends on CLI glob support, so every optimizer entry point is
+# also named in full.
+#
+# mammalian_optimize is the one that a server wildcard cannot reach: it lives on
+# the mammalian server, and the harness needs mammalian_predict,
+# mammalian_list_celltypes and mammalian_known_cres from that same server.
+DENIED_OPTIMIZER_TOOLS = [
+    "mcp__optimization__*",
+    "mcp__optimization__optimize_sequence",
+    "mcp__optimization__decima_optimize",
+    "mcp__optimization__decima_optimize_seeds",
+    "mcp__optimization__decima_optimize_seeds_wait",
+    "mcp__optimization__grelu_optimize",
+    "mcp__optimization__ledidi_optimize",
+    "mcp__optimization__ledidi_edit",
+    "mcp__optimization__ledidi_compare_to_ism",
+    "mcp__optimization__multi_init_optimize",
+    "mcp__optimization__similarity_optimize",
+    "mcp__mammalian__mammalian_optimize",
+]
+
 
 def _goal(task: dict) -> str:
     site = "AAVS1_human" if task["organism"] == "human" else "Rosa26_mouse"
@@ -117,12 +186,24 @@ def _goal(task: dict) -> str:
 
 
 def _restrict_to_biologist() -> None:
-    """Register ONLY the biologist role agent.
+    """Register ONLY the biologist role agent, and deny the optimizer tools.
 
-    agent.py imports get_all_agents at module scope and calls it when building
-    ClaudeAgentOptions, so patching the name on the agent module is what takes
-    effect. Dropping the other two roles is what makes "no ISM" structural: the
-    optimizer tools live on ai-ml-scientist-agent.
+    Two edits, because dropping the role agents does not restrict the
+    orchestrator:
+
+    1. ``get_all_agents`` -> biologist only. agent.py imports the name at module
+       scope and calls it when building ClaudeAgentOptions, so patching it on the
+       agent module is what takes effect. This removes the delegation path,
+       because the optimizer tools live on ai-ml-scientist-agent.
+    2. ``_build_options`` -> set ``disallowed_tools``. The orchestrator's own
+       grant comes from ``HARNESS_TOOLS``, which carries
+       ``mcp__optimization__*`` whatever the sub-agent set is. Under
+       ``permission_mode="bypassPermissions"`` the allowlist does not deny, so
+       the deny list is the lever. The optimizer wildcard is also dropped from
+       ``allowed_tools`` so the grant stops advertising what the deny refuses.
+
+    See the module docstring for what this does and does not establish: the deny
+    reaches the SDK boundary, and no live run has confirmed a CLI-level refusal.
     """
     import agenticcre.agent as agent_mod
     from agenticcre.sdk_agents import get_biologist_agent
@@ -131,6 +212,25 @@ def _restrict_to_biologist() -> None:
         return {"biologist-agent": get_biologist_agent(organism)}
 
     agent_mod.get_all_agents = only_biologist
+
+    # Idempotent: a second call must not wrap the wrapper.
+    if getattr(agent_mod.AgenticCREAgent._build_options, "_denies_optimizer", False):
+        return
+
+    original_build_options = agent_mod.AgenticCREAgent._build_options
+
+    def build_options_with_denies(self, goal: str = ""):
+        options = original_build_options(self, goal)
+        # ClaudeAgentOptions is a plain mutable dataclass (frozen=False), and
+        # agent.py already mutates its fields after construction.
+        options.disallowed_tools = list(DENIED_OPTIMIZER_TOOLS)
+        options.allowed_tools = [
+            tool for tool in options.allowed_tools if tool != "mcp__optimization__*"
+        ]
+        return options
+
+    build_options_with_denies._denies_optimizer = True
+    agent_mod.AgenticCREAgent._build_options = build_options_with_denies
 
 
 def _as_list(value) -> list:
@@ -161,6 +261,39 @@ def _read_final_text(result, session_dir) -> str:
     return getattr(result, "reasoning", "") or ""
 
 
+def _detect_noop(names: list, final_text: str) -> str | None:
+    """Return a reason if the run did no substantive work, else None.
+
+    A run can report status="completed" with exit 0 having accomplished nothing.
+    Observed live: the orchestrator dispatched the biologist via the Agent tool,
+    ended its turn saying "I\'ll wait for its completion notification", and the
+    session terminated -- there is no later turn in headless run_once mode for a
+    notification to arrive on. 90 s, 2 tool calls, 0 Census, 0 predictions, and
+    every status field green.
+
+    Every check the harness had -- status, exit code, forbidden-optimizer list --
+    passed. Only the MAGNITUDE of the tool counts betrayed it, which is the same
+    shape as a suite going green because tests silently turned into skips. So the
+    absence of work is now asserted directly rather than inferred by a reader
+    comparing numbers across runs.
+    """
+    substantive = [n for n in names if any(t in n for t in SUBSTANTIVE_TOOLS)]
+    if substantive:
+        return None
+    dispatched = [n for n in names if "Agent" in n or "Task" in n]
+    if dispatched:
+        return (
+            f"NO-OP: dispatched a sub-agent ({len(dispatched)} call(s)) but no "
+            "substantive tool ever ran. In headless mode there is no later turn "
+            "for a sub-agent completion notification to arrive on, so the "
+            "orchestrator must await results within its own turn."
+        )
+    return (
+        f"NO-OP: {len(names)} tool call(s), none substantive "
+        f"({sorted(set(names))}). The task was not attempted."
+    )
+
+
 def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
     calls = list(getattr(result, "tool_calls", []) or [])
     names = [c.get("tool_name") or "" for c in calls]
@@ -173,10 +306,16 @@ def _summarize(result, task: dict, seconds: float, session_dir) -> dict:
     predict_hits = hits(PREDICT_TOOLS)
     forbidden = hits(FORBIDDEN_TOOLS)
 
+    noop_reason = _detect_noop(names, final_text)
     return {
         "task": task["id"],
         "organism": task["organism"],
-        "status": str(getattr(result, "status", "unknown")),
+        # A no-op OVERRIDES the agent's own status. The agent reported
+        # "completed" for a run that did nothing; trusting that is how the
+        # failure stayed invisible.
+        "status": "no_op" if noop_reason else str(getattr(result, "status", "unknown")),
+        "agent_reported_status": str(getattr(result, "status", "unknown")),
+        "noop_reason": noop_reason,
         "seconds": round(seconds, 1),
         "n_tool_calls": len(calls),
         "tool_sequence": names,
@@ -274,6 +413,16 @@ async def main() -> int:
     print(f"registered role agents: {registered}")
     assert registered == ["biologist-agent"], f"expected biologist only, got {registered}"
 
+    # Registering one agent does not restrict the orchestrator, so check the deny
+    # separately. Without this the run reports a restriction it never applied.
+    probe = agent_mod.AgenticCREAgent(organism="human")._build_options("probe")
+    denied = list(probe.disallowed_tools or [])
+    print(f"denied tool patterns: {len(denied)} (optimizer + mammalian_optimize)")
+    print(f"optimizer wildcard in grant: {'mcp__optimization__*' in probe.allowed_tools}")
+    assert "mcp__optimization__*" in denied, "optimizer server not denied"
+    assert "mcp__mammalian__mammalian_optimize" in denied, "mammalian_optimize not denied"
+    assert "mcp__optimization__*" not in probe.allowed_tools
+
     Path(args.log_dir).mkdir(parents=True, exist_ok=True)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
 
@@ -291,7 +440,16 @@ async def main() -> int:
             f"forbidden={len(rec.get('forbidden_optimizer_calls', []))} "
             f"label_ok={rec.get('expected_label_in_output')}"
         )
+        if rec.get("noop_reason"):
+            print(f"      {rec['noop_reason']}")
     print(f"\nwrote {args.out}")
+
+    # Exit non-zero on a no-op so SLURM and any wrapper see a failure. Reporting
+    # exit 0 for a run that did nothing is what made this invisible.
+    noops = [r for r in records if r.get("noop_reason")]
+    if noops:
+        print(f"\nFAILED: {len(noops)}/{len(records)} task(s) did no substantive work.")
+        return 3
     return 0
 
 
