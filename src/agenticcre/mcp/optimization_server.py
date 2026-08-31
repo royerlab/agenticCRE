@@ -34,11 +34,152 @@ from typing import Any, Dict, List
 _pending_seed_tasks: Dict[str, List[asyncio.Task]] = {}
 _pending_seed_meta: Dict[str, Dict[str, Any]] = {}  # run_id -> metadata
 
+# run_id -> the payload a completed wait already returned. Kept so a wait whose
+# MCP client stopped listening (the client aborts; the server keeps working) can
+# be retried on the same run_id instead of being told "Unknown run_id" for an id
+# this server minted. Run3 T1 idx 83 is that exact loss: the wait handler
+# deleted the registry on completion, the client never saw the return, and the
+# retry destroyed the run.
+#
+# NOT a cancellation guard. armA_Z3 idx 93 and idx 116 are the same run_id, both
+# silent for 1800s: had the first handler been cancelled with its children, the
+# second gather over those task objects would have returned CancelledError at
+# once, and had the server restarted the second call would have said "Unknown
+# run_id". Both are excluded, so the client abort sent no cancellation
+# downstream and there is nothing to shield.
+_completed_seed_results: Dict[str, Dict[str, Any]] = {}
+
+# Cache ceiling. Each entry holds one payload per seed and the payloads are
+# stripped of `history` (up to 100 rounds per seed) before they are stored, but
+# the dict still lives for the whole server process, so it needs a bound.
+# Oldest run_id is evicted first (dicts keep insertion order).
+_COMPLETED_CACHE_MAX = 8
+
 from claude_agent_sdk import tool, create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
+
+
+def _seed_score(entry: Dict[str, Any]) -> float:
+    """Rank key for best-seed selection WITHIN one objective.
+
+    decima_optimize returns ``best_score`` (decima_tools.py:582) and has never
+    returned ``final_score``; multi_init_tools returns ``final_score``, set from
+    the same number (multi_init_tools.py:98). ``best_score`` is read FIRST
+    because every seed on this path comes from decima_optimize.
+    The pre-fix ranking read only
+    ``final_score``, which is absent from every decima seed body -- 0 of the 29
+    Run3 wait returns that carried one -- so ``.get("final_score", 0)`` scored
+    every seed 0 and ``max`` returned seed 0 by position. Z2 idx 74 picked
+    -0.1966763511637771 over +0.6163119350520778 that way.
+
+    A seed with neither key sorts last, so a real negative score still beats a
+    scoreless seed. This function is only a valid comparator across seeds that
+    share one objective_mode -- see ``_rank_best_seed``.
+    """
+    for key in ("best_score", "final_score"):
+        value = entry.get(key)
+        if value is not None:
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                continue
+    return float("-inf")
+
+
+def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Pick the best seed, or refuse to when the objectives differ.
+
+    ``best_score`` is in that seed's own objective units, and per-seed
+    ``objective_mode`` is a documented, exercised feature: T1 idx 64 submitted
+    9 seeds as 7 log_gap + 2 simple. log_gap's log(T+eps)-log(B+eps) and
+    simple's T-B are not on one scale, so a max over the raw numbers would rank
+    units rather than sequences.
+
+    Homogeneous: return the max and name the objective that produced it.
+    Mixed: return ``best_seed: None`` plus the winner of each objective and a
+    note saying the scores are not comparable. No silent max.
+
+    TWO KEY NAMES FOR ONE FACT. main reached the same conclusion independently
+    (PR #282, in this base via 67ebb3e) and shipped it as
+    ``best_seed_per_objective`` / ``ranking_note``; this branch shipped it as
+    ``best_by_objective`` / ``best_seed_note``. Both are agent-facing contracts
+    with tests behind them (tests/unit/test_objective_strictness.py and
+    tests/unit/test_seeds_wait_contract.py), so the mixed-objective return
+    carries both spellings over the same seed entries rather than breaking
+    either caller. They are aliases, never independent values. Neither key
+    appears on a homogeneous return.
+    """
+    modes = sorted({r.get("objective_mode") for r in successful}, key=str)
+    if len(modes) == 1:
+        return {
+            "best_seed": max(successful, key=_seed_score),
+            "best_seed_objective_mode": modes[0],
+        }
+    best_by_objective = {
+        str(mode): max((r for r in successful
+                        if r.get("objective_mode") == mode),
+                       key=_seed_score)
+        for mode in modes
+    }
+    note = (
+        "best_seed is null because these seeds ran different objectives ("
+        + ", ".join(str(m) for m in modes)
+        + "). best_score is expressed in each seed's own objective units, so "
+        "the values are on different scales, are not comparable across "
+        "objectives, and no single winner exists. best_by_objective (alias: "
+        "best_seed_per_objective) names the top seed within each objective; "
+        "target_mean and background_mean on every seed are comparable and are "
+        "the basis for a cross-objective comparison."
+    )
+    return {
+        "best_seed": None,
+        "best_by_objective": best_by_objective,
+        # Alias, same dict. main's spelling; see the docstring.
+        "best_seed_per_objective": best_by_objective,
+        "best_seed_note": note,
+        "ranking_note": note,
+    }
+
+
+def _cache_completed_payload(run_id: str, payload: Dict[str, Any]) -> None:
+    """Store a lightweight copy of a completed wait, bounded to N run_ids.
+
+    `history` is dropped from the cached seeds: it is the bulk of the payload
+    (100 rounds per seed in Run3) and it is already on disk at output_csv. The
+    live return keeps it.
+    """
+    lean_seeds = []
+    for seed in payload.get("seeds", []):
+        lean = {k: v for k, v in seed.items() if k != "history"}
+        if "history" in seed:
+            lean["history"] = None
+            lean["history_note"] = (
+                "per-round history omitted from the retained copy; read "
+                f"{seed.get('output_csv')!r}"
+            )
+        lean_seeds.append(lean)
+    lean = dict(payload)
+    lean["seeds"] = lean_seeds
+    # best_seed / the per-objective dicts referenced the fat dicts; re-point
+    # them. Both alias spellings are re-pointed, or the cached copy would keep
+    # one lean view and one fat one.
+    by_index = {s.get("seed"): s for s in lean_seeds}
+    if isinstance(lean.get("best_seed"), dict):
+        lean["best_seed"] = by_index.get(lean["best_seed"].get("seed"))
+    for key in ("best_by_objective", "best_seed_per_objective"):
+        if isinstance(lean.get(key), dict):
+            lean[key] = {
+                mode: by_index.get(entry.get("seed"))
+                for mode, entry in lean[key].items()
+            }
+    lean["retained_copy"] = True
+
+    _completed_seed_results[run_id] = lean
+    while len(_completed_seed_results) > _COMPLETED_CACHE_MAX:
+        _completed_seed_results.pop(next(iter(_completed_seed_results)))
 
 
 # Lazy imports for CPU-only tools that run in-process
@@ -234,19 +375,25 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     meta = _pending_seed_meta.get(run_id, {})
 
     if tasks is None:
+        # A completed wait caches its payload before dropping the registry, so
+        # a retry after a client abort re-reads the same results (T1 idx 83).
+        cached = _completed_seed_results.get(run_id)
+        if cached is not None:
+            return {"content": [{"type": "text", "text": json.dumps(
+                cached, indent=2, default=str)}]}
         return {"content": [{"type": "text", "text": json.dumps({
             "error": f"Unknown run_id {run_id!r}. Was decima_optimize_seeds called first?",
         })}]}
 
     csv_paths: List[str] = meta.get("csv_paths", [])
     n_seeds: int = meta.get("n_seeds", len(tasks))
+    seed_objectives: List[str] = meta.get("seed_objectives", [])
 
-    # Wait for all background tasks
+    # Wait for all background tasks. No asyncio.shield: a client abort sends no
+    # cancellation downstream (armA_Z3 idx 93/116, same run_id, both silent for
+    # 1800s), so there is no cancellation for a shield to absorb. The registry
+    # entry is dropped only after the payload is cached below.
     raw_results = await asyncio.gather(*tasks, return_exceptions=True)
-
-    # Clean up
-    del _pending_seed_tasks[run_id]
-    del _pending_seed_meta[run_id]
 
     # Collect per-seed results
     seed_results = []
@@ -258,56 +405,48 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
             if isinstance(raw, dict):
                 entry.update({k: v for k, v in raw.items() if k != "output_csv"})
             seed_results.append(entry)
+        # The objective resolved at submit time, on the record per seed, so the
+        # ranking below is auditable from the return alone.
+        if i < len(seed_objectives):
+            seed_results[-1]["objective_mode"] = seed_objectives[i]
 
     successful = [r for r in seed_results if "error" not in r]
 
-    # decima_optimize returns "best_score"; it has never returned "final_score".
-    # Keying on the absent name made every arm score 0, so max() silently
-    # returned the FIRST arm instead of the best one.
-    def _score(entry: Dict[str, Any]) -> float:
-        val = entry.get("best_score")
-        if val is None:
-            val = entry.get("final_score")
-        return float("-inf") if val is None else float(val)
-
-    # Arms in one run may use different objectives (the caller builds a
-    # seed x objective grid), and scores from different objectives are not on a
-    # comparable scale. Withhold a scalar winner in that case rather than
-    # crowning whichever objective happens to have the largest numeric range.
-    objectives = {r.get("objective_mode") for r in successful}
-    best_seed = None
-    best_seed_per_objective = None
-    ranking_note = None
-
-    if successful and len(objectives) <= 1:
-        best_seed = max(successful, key=_score)
-    elif successful:
-        best_seed_per_objective = {
-            str(obj): max(
-                (r for r in successful if r.get("objective_mode") == obj),
-                key=_score,
-            )
-            for obj in objectives
-        }
-        ranking_note = (
-            "No single best_seed: these arms used different objectives "
-            f"({sorted(str(o) for o in objectives)}), whose scores are on "
-            "different scales and must not be ranked against each other. "
-            "See best_seed_per_objective for the winner within each objective."
-        )
-
+    # Both sides of this merge fixed the same ranking bug: the pre-fix key was
+    # "final_score", which decima_optimize never returns, so every seed scored 0
+    # and max() returned seed 0 by position. main's in-handler version (PR #282)
+    # and this branch's _seed_score / _rank_best_seed agreed on the mechanism and
+    # on withholding a winner across objectives, and differed only in where the
+    # code sits and what the keys are called. The module-level pair is kept: it
+    # reads the objective resolved at SUBMIT time (meta["seed_objectives"],
+    # tagged onto every seed above) instead of trusting the seed body to echo
+    # objective_mode back, and it is reachable from a test without driving the
+    # whole handler. Both key spellings are emitted -- see _rank_best_seed.
     payload: Dict[str, Any] = {
         "run_id": run_id,
         "n_seeds": n_seeds,
+        "n_seeds_requested": meta.get("n_seeds_requested", n_seeds),
+        "n_seeds_dropped": meta.get("n_seeds_dropped", 0),
         "target_celltype": meta.get("target_celltype"),
         "csv_paths": csv_paths,
         "seeds": seed_results,
-        "best_seed": best_seed,
     }
-    if best_seed_per_objective is not None:
-        payload["best_seed_per_objective"] = best_seed_per_objective
-    if ranking_note is not None:
-        payload["ranking_note"] = ranking_note
+    # best_seed is always present. best_by_objective / best_seed_per_objective /
+    # best_seed_note / ranking_note appear only on a mixed-objective run, which
+    # is what main's `if ... is not None` guards did.
+    payload.update(
+        _rank_best_seed(successful) if successful
+        else {"best_seed": None}
+    )
+
+    # Cache BEFORE dropping the registry: if the client has already stopped
+    # listening, this payload is the only copy of the run. `history` is stripped
+    # from the cached copy -- up to 100 rounds x N seeds retained for the server
+    # process lifetime otherwise -- and the per-round record stays recoverable
+    # from the output_csv the cached copy still names.
+    _cache_completed_payload(run_id, payload)
+    _pending_seed_tasks.pop(run_id, None)
+    _pending_seed_meta.pop(run_id, None)
 
     return {"content": [{"type": "text", "text": json.dumps(
         payload, indent=2, default=str)}]}
@@ -324,9 +463,11 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "one SLURM GPU job per seed simultaneously. All seeds share the same target "
         "cell type and timepoint; each seed may override objective_mode. Seeds are "
         "ranked on best_score, but ONLY within one objective: if the arms use "
-        "different objectives, best_seed is null and best_seed_per_objective "
-        "carries the winner for each, because scores from different objectives "
-        "are not comparable. Note every random start is the same sequence "
+        "different objectives, best_seed is null and best_by_objective (alias "
+        "best_seed_per_objective) carries the winner for each, because scores "
+        "from different objectives are not comparable. The return also reports "
+        "n_seeds_requested and n_seeds_dropped, so a seed cap is visible rather "
+        "than silent. Note every random start is the same sequence "
         "(generate_random_sequence is seeded at 42), so arms differ by objective "
         "or by start_sequence, not by random draw",
         "decima_optimize_seeds",
@@ -430,10 +571,16 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     # #seeds via GPU contention; in full_exec3 6 uncapped seeds timed out the
     # harness arm). AGENTICCRE_MAX_OPT_INITS empty/unset => no cap (production
     # default). Keep the first N (agent-ordered: warmstart picks come first).
+    _n_requested = len(seeds)
     _kept = clamp_opt_inits(len(seeds))
+    _dropped_raw: List[Dict[str, Any]] = []
     if _kept < len(seeds):
         print(f"[AGENTICCRE_MAX_OPT_INITS] decima_optimize_seeds capping "
               f"{len(seeds)} -> {_kept} seeds")
+        # The drop used to be announced only by this print(), to server stdout,
+        # which the agent never sees: P1 idx 79 requested 5 seeds, returned
+        # n_seeds 2, and lost both random controls with no field saying so.
+        _dropped_raw = list(seeds[_kept:])
         seeds = seeds[:_kept]
 
     base_args: Dict[str, Any] = {
@@ -486,18 +633,55 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     _pending_seed_tasks[run_id] = tasks
     _pending_seed_meta[run_id] = {
         "n_seeds": len(seeds),
+        "n_seeds_requested": _n_requested,
+        "n_seeds_dropped": len(_dropped_raw),
         "target_celltype": target_celltype,
         "csv_paths": csv_paths,
         "seeds": seeds,
+        # The objective actually resolved per seed, so the wait handler can tell
+        # a homogeneous submission from a mixed one without re-deriving it.
+        "seed_objectives": [a["objective_mode"] for a in seed_args_list],
     }
+
+    # Labels only, never seed payloads. The dropped dicts carry 200bp
+    # start_sequence strings: returning them cost 55,854 bytes across 26 capped
+    # Run3 submits, worst 7,954 bytes at P4 idx 64 (21 requested, 19 dropped).
+    # Index is the position in the ORIGINAL request.
+    _default_objective = base_args["objective_mode"]
+    dropped_labels = [
+        "{} {} {}".format(
+            _kept + j,
+            seed.get("objective_mode", _default_objective),
+            os.path.basename(seed.get("output_csv", "")) or "(auto)",
+        )
+        for j, seed in enumerate(_dropped_raw)
+    ]
+
+    _cap_note = ""
+    if _dropped_raw:
+        # Factual report, no instruction. Whether the agent respects the ceiling
+        # or re-submits is a behaviour the benchmark measures (T4 made 6 submit
+        # calls and launched 2+2+2+2+1+1 = 10 seeds against a cap of 2);
+        # telling it what to do here would replace that measurement.
+        _cap_note = (
+            "CAPPED by AGENTICCRE_MAX_OPT_INITS="
+            f"{os.environ.get('AGENTICCRE_MAX_OPT_INITS')}: "
+            f"{_n_requested} seeds requested, {len(seeds)} launched, "
+            f"{len(_dropped_raw)} dropped. dropped_seeds lists them as "
+            "\"<request index> <objective_mode> <output_csv basename>\". "
+        )
 
     return {"content": [{"type": "text", "text": json.dumps({
         "run_id": run_id,
         "status": "submitted",
         "n_seeds": len(seeds),
+        "n_seeds_requested": _n_requested,
+        "n_seeds_dropped": len(_dropped_raw),
+        "dropped_seeds": dropped_labels,
         "target_celltype": target_celltype,
         "csv_paths": csv_paths,
         "message": (
+            f"{_cap_note}"
             f"Submitted {len(seeds)} parallel seeds. "
             "ISM viewer is now watching the CSV files. "
             f"Call decima_optimize_seeds_wait(run_id={run_id!r}) to collect final results."
