@@ -457,17 +457,23 @@ def _zero_target_warning(
 
 
 # =============================================================================
-# START-SCORE PARITY ALLOWLIST
+# START-SCORE PARITY ALLOWLIST — FALLBACK ONLY SINCE D12
 # =============================================================================
-# decima_optimize reports `improvement` as best_score - start_score. best_score
-# comes from the objective cascade inside
-# zebrafish_decima_tools.optimize_sequence; start_score is computed here. The
-# subtraction is only meaningful where the two use the SAME formula, so this
-# table lists exactly the modes where the tool layer can reproduce the cascade,
-# each proven against the cascade branch AND against the sibling
-# _compute_objective (which the ISM loop never calls, and which disagrees with
-# the cascade on hybrid_ratio, hybrid_weighted_ratio, min_gap, two_phase,
-# similarity_weighted and the bent_* family).
+# decima_optimize reports `improvement` as best_score - start_score, and both
+# now come from one place: optimize_sequence scores round 0 (the unmutated seed)
+# with the SAME local scorer it uses for every in-loop round and returns that
+# value, so decima_optimize republishes it rather than re-deriving one here.
+# THE LIBRARY IS THE AUTHORITY. This table is reached only when a producer
+# reports no seed score at all — nothing in this repo is such a producer, and it
+# is kept so a stubbed or older optimizer degrades to a linear start_score that
+# declares itself unreadable instead of raising a KeyError.
+#
+# The three modes below are the ones this layer can reproduce, each proven
+# against the cascade branch AND against the sibling _compute_objective (which
+# the ISM loop never calls, and which disagrees with the cascade on
+# hybrid_ratio, hybrid_weighted_ratio, min_gap, two_phase, similarity_weighted
+# and the bent_* family). Do not extend this table: adding a fourth formula
+# here would re-create the second definition D12 removed.
 #
 # Line numbers are post-merge, in src/agenticcre/tools/zebrafish_decima_tools.py.
 # The same three modes are exactly MULTITARGET_OBJECTIVES (:1726), so the
@@ -745,6 +751,9 @@ def decima_optimize(
     peak_timepoint: Optional[str] = None,
     # Objective function mode
     objective_mode: str = "log_gap",
+    # Background (off-target) panel scope
+    background_timepoints: Optional[List[str]] = None,
+    background_celltypes: Optional[List[str]] = None,
     # Multi-target soft-min sharpness (ignored for a single target)
     softmin_beta: float = 6.0,
     # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
@@ -800,6 +809,12 @@ def decima_optimize(
         lambda_smooth: Temporal smoothness penalty (default: 0.1)
         lambda_magnitude: Expression magnitude bonus (default: 0.1)
         peak_timepoint: For "pulse" pattern, the timepoint at which expression peaks
+        background_timepoints: Timepoints the off-target panel is drawn from.
+                   None (default) = the target timepoint only, which is NOT
+                   "all non-target tasks". Pass e.g. ['16hpf', '24hpf'] to
+                   score against a cross-timepoint background.
+        background_celltypes: Restrict the off-target panel to these cell types.
+                   None (default) = every cell type except the target.
         softmin_beta: Soft-min sharpness for a multi-target run. Ignored for a
                      single target, where soft_min of one value is exact.
 
@@ -807,19 +822,28 @@ def decima_optimize(
         Dict with:
             - best_sequence: Optimized DNA sequence
             - best_score: Final objective score, in objective_mode's units
-            - start_score: Initial score, in start_score_objective's units
-            - start_score_objective: The objective start_score is measured in.
-              Equals objective_mode only for the modes where the tool layer can
-              reproduce the optimizer's own formula; otherwise 'simple'.
+            - start_score: The optimizer's own forward inference on the
+              unmutated seed, scored by the same cascade that produced
+              best_score (history row 0 carries the identical number)
+            - start_score_objective: The objective start_score is measured in,
+              as the optimizer itself declared it
+            - start_target_mean / start_background_mean: T and B of the
+              starting sequence, in raw prediction units. Published either way,
+              so the starting point stays visible even when the subtraction
+              below is not readable.
             - improvement: best_score - start_score. Read it only when
               improvement_comparable is True.
-            - improvement_comparable: False when start_score could not be
-              expressed in objective_mode's units, so improvement mixes two
-              formulas and is not readable as a gain. start_target_mean and
-              start_background_mean are published either way, so the starting
-              point stays visible.
-            - start_target_mean / start_background_mean: T and B of the
-              starting sequence, in raw prediction units
+            - improvement_comparable: False when the objective changed during
+              the run (two_phase crossing phase_switch_round), or when the
+              optimizer reported no seed score and this layer had to fall back
+              to a linear gap, so improvement mixes two formulas
+            - objective_mode: the objective the optimizer actually scored
+            - objective_mode_requested: what the caller asked for; differs from
+              objective_mode when the requested string is not the branch the
+              cascade takes (e.g. 'hybrid_ratio' is scored, and reported back,
+              as 'hybrid_weighted_ratio')
+            - background_timepoints / background_celltypes /
+              background_n_tasks: the off-target panel actually scored against
             - n_targets_requested / n_targets_optimized / targets_dropped /
               targets_substituted: multi-target coverage, present on every run
               so a summariser cannot claim K targets were optimized
@@ -910,6 +934,15 @@ def decima_optimize(
 
     # Get initial score for comparison
     initial_pred = tools.predict_activity(start_sequence, cargo_seq)
+    # The off-target panel the optimizer will score against, or the means
+    # below would describe a narrower background than the run actually used.
+    # Passed only when the caller asked for a panel, so the default call stays
+    # exactly the call every pre-D12 run made.
+    _panel_kwargs = {}
+    if background_timepoints is not None:
+        _panel_kwargs["background_timepoints"] = background_timepoints
+    if background_celltypes is not None:
+        _panel_kwargs["background_celltypes"] = background_celltypes
 
     # Resolve targets up front. Reports which requested cell types have no head
     # instead of failing with a bare "not found", so the caller can correct the
@@ -928,7 +961,8 @@ def decima_optimize(
         unmatched = resolution.get("unresolved") or resolution["requested"]
         return {
             "error": (
-                f"No tasks found for {resolution['requested']} at {timepoint}"
+                f"No tasks found for {resolution['requested']} at {timepoint}. "
+                + _zero_target_warning(target_celltype, timepoint, len(available))
             ),
             # Says only what is checkable, and points at the two fields below.
             "warning": _zero_target_warning(unmatched, timepoint, len(available)),
@@ -973,65 +1007,30 @@ def decima_optimize(
     background_indices = np.array(resolution["background_indices"])
     _multitarget = resolution["n_resolved"] > 1
 
+    # resolve_targets scopes the background to the TARGET timepoint only. When
+    # the caller asked for a panel, re-derive it the same way optimize_sequence
+    # will, or the seed means reported here would describe a narrower
+    # background than the run actually scored against.
+    if _panel_kwargs:
+        _, _panel_tasks = tools.filter_celltypes(
+            target_celltype, timepoint, **_panel_kwargs
+        )
+        background_indices = np.array([int(i) for i in _panel_tasks.index])
+
     start_target_mean = float(initial_pred[target_indices].mean())
     start_background_mean = float(initial_pred[background_indices].mean())
-    # start_score must be in the SAME units as best_score. Computing a raw T-B
-    # difference here regardless of objective_mode made `improvement` subtract a
-    # linear gap from a log ratio: six of sixteen armA_P4 seeds reported a
-    # negative improvement on a monotone single-round trajectory.
-    #
-    # For ONE target the authority for best_score is the objective cascade
-    # INSIDE zebrafish_decima_tools.optimize_sequence, not the sibling
-    # _compute_objective the ISM loop never calls. The two still disagree after
-    # this merge: the cascade divides the hybrid ratio by a similarity-floor
-    # weighted background (:1311-1318) where _compute_objective divides by the
-    # plain mean (:1708-1709). So the single-target path reproduces only the
-    # allowlisted formulas locally, and never calls the sibling.
-    #
-    # For MORE THAN ONE target the sibling IS the authority: the cascade's own
-    # multi-target branch calls _compute_multitarget_objective (:1275-1288), so
-    # calling it here is exact by construction. Its supported set
-    # (MULTITARGET_OBJECTIVES) is the same three modes as the allowlist, so a
-    # multi-target run off the allowlist has already been refused upstream at
-    # :973-978 and cannot reach this branch.
-    _start_on_allowlist = (
-        temporal_pattern is None and objective_mode in _START_SCORE_ALLOWLIST
-    )
-    if not _start_on_allowlist:
-        # Off the allowlist: hybrid_ratio and hybrid_weighted_ratio (both now
-        # take the weighted-background ratio branch at :1028-1030, which no
-        # linear start score can be subtracted from), min_gap, two_phase,
-        # similarity_weighted, the three bent_* modes, the temporal family, and
-        # any unrecognised string. Those all have closed-form single-point
-        # scores inside optimize_sequence; what they lack is a formula the tool
-        # layer can reproduce without re-deriving similarity weights, top-k
-        # off-targets or a round counter. Report the linear gap and say so,
-        # rather than reporting no number at all: start_target_mean and
-        # start_background_mean are published beside it, so a reader can still
-        # see where the run began.
-        start_score = start_target_mean - start_background_mean
-        start_score_objective = "simple"
-        improvement_comparable = False
-    elif _multitarget:
-        start_score = float(
-            tools._compute_multitarget_objective(
-                initial_pred,
-                resolution["target_groups"],
-                background_indices,
-                objective_mode=objective_mode,
-                softmin_beta=softmin_beta,
-            )[0]
-        )
-        start_score_objective = objective_mode
-        improvement_comparable = True
-    else:
-        start_score = float(
-            _START_SCORE_ALLOWLIST[objective_mode](
-                start_target_mean, start_background_mean
-            )
-        )
-        start_score_objective = objective_mode
-        improvement_comparable = True
+
+    # NOTE ON A DROPPED BLOCK: main computed start_score here by calling
+    # tools._compute_objective / _compute_multitarget_objective. D12 makes
+    # optimize_sequence score round 0 with the SAME local scorer it uses for
+    # every in-loop round and RETURN that value, so re-deriving it here would
+    # reinstate a second formula for one name -- and _compute_objective is not
+    # the formula the ISM loop runs (it disagrees with the cascade on
+    # hybrid_ratio, min_gap, two_phase, similarity_weighted and the bent_*
+    # family). Main's intent is kept, not dropped: the multi-target soft-min it
+    # wanted the seed scored with now runs inside that same scorer, so the
+    # republished value below already carries it for K>1. See the start_score
+    # block after the optimize_sequence call.
 
     # Auto-generate output_csv path if not provided. Prefix with the
     # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
@@ -1075,7 +1074,52 @@ def decima_optimize(
         # Objective function mode
         objective_mode=objective_mode,
         softmin_beta=softmin_beta,
+        # Off-target panel scope (absent = the target timepoint only)
+        **_panel_kwargs,
     )
+
+    # start_score must be in the SAME units as best_score, and the authority is
+    # the objective cascade INSIDE zebrafish_decima_tools.optimize_sequence.
+    # Since D12 that cascade scores round 0 with the SAME local scorer it uses
+    # for every in-loop round, so this layer republishes the optimizer's own
+    # seed score instead of re-deriving one. Re-deriving is what made
+    # `improvement` subtract a linear gap from a log ratio: six of sixteen
+    # armA_P4 seeds reported a negative improvement on a monotone single-round
+    # trajectory. It also left one response carrying two disagreeing seed
+    # scores, because the value published here shadowed the inner one.
+    #
+    # _START_SCORE_ALLOWLIST is now the FALLBACK ONLY, for a producer that
+    # reports no seed score at all. No producer in this repo is one; it is kept
+    # so a stubbed or older optimizer degrades to the D06 behaviour -- a linear
+    # start_score that declares itself unreadable -- rather than a KeyError.
+    _lib_start = result.get("start_score")
+    if _lib_start is not None and np.isfinite(float(_lib_start)):
+        start_score = float(_lib_start)
+        start_score_objective = str(
+            result.get("start_score_objective")
+            or result.get("objective_mode")
+            or objective_mode
+        )
+        # Comparability is the LIBRARY's declaration, not a table here: only it
+        # knows whether the objective changed during the run (two_phase does,
+        # at phase_switch_round).
+        improvement_comparable = bool(result.get("start_score_comparable", True))
+        start_target_mean = float(result.get("start_target_mean", start_target_mean))
+        start_background_mean = float(
+            result.get("start_background_mean", start_background_mean)
+        )
+    elif temporal_pattern is not None or objective_mode not in _START_SCORE_ALLOWLIST:
+        start_score = start_target_mean - start_background_mean
+        start_score_objective = "simple"
+        improvement_comparable = False
+    else:
+        start_score = float(
+            _START_SCORE_ALLOWLIST[objective_mode](
+                start_target_mean, start_background_mean
+            )
+        )
+        start_score_objective = objective_mode
+        improvement_comparable = True
 
     # Check if converged early. max_iterations here is the POST-clamp ceiling,
     # and Run3 shows that ceiling is invisible from the return: 68 paired
@@ -1111,6 +1155,12 @@ def decima_optimize(
         # requested string is the one start_score_objective was decided from.
         "objective_mode": result.get("objective_mode", objective_mode),
         "objective_mode_requested": objective_mode,
+        # The off-target panel that produced background_mean. Reporting a
+        # same-timepoint panel with no scope is how armA_L6 came to describe 31
+        # heads as "aggregate over all non-target tasks" (303).
+        "background_timepoints": result.get("background_timepoints"),
+        "background_celltypes": result.get("background_celltypes"),
+        "background_n_tasks": result.get("background_n_tasks"),
         # Multi-target coverage. Present for every run so a summariser cannot
         # claim all K targets were optimized without contradicting these.
         "n_targets_requested": result.get("n_targets_requested"),
@@ -1147,6 +1197,9 @@ def decima_optimize(
         "history": history_records,  # Per-round optimization history
         "output_csv": output_csv,  # Path where history was saved
     }
+
+    if "objective_mode_note" in result:
+        output["objective_mode_note"] = result["objective_mode_note"]
 
     # Add temporal fields if using temporal objective
     if temporal_pattern is not None:

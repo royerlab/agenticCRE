@@ -180,9 +180,15 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
     calls = {"n": 0}
 
     def fake_predict(element_sequence=None, cargo_seq=None, *a, **kw):
-        i = min(calls["n"], len(target_scores) - 1)
-        # Every mutation inside a round sees the same value, so the round's
-        # score is deterministic; advance only once per element-length sweep.
+        # Call 0 is the round-0 forward pass on the UNMUTATED seed, which D12
+        # added so the trajectory's first row is not already a one-base mutant.
+        # target_scores describes the MUTATION sweeps, so the seed reads the
+        # first value without consuming it; otherwise every round would read
+        # one value early and the peak would land in the wrong round.
+        if calls["n"] == 0:
+            calls["n"] += 1
+            return np.array([target_scores[0], 0.0, 0.0])
+        i = min(calls["n"] - 1, len(target_scores) - 1)
         val = target_scores[i]
         calls["n"] += 1
         return np.array([val, 0.0, 0.0])

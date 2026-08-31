@@ -29,9 +29,35 @@ COLMAP = {
 }
 
 
-def tidy_trajectory(df: pd.DataFrame, method: str, kind: str) -> pd.DataFrame:
-    """Map a raw trajectory frame to the tidy schema."""
+# The ISM producer writes a round-0 row holding the UNMUTATED seed
+# (zebrafish_decima_tools.optimize_sequence, D12). SA, stochastic hill-climbing
+# and AdaLead still start at round 1, so counting rows would give the ISM arm one
+# extra step, and an argmax over log_gap could report the seed as the method's
+# result on a declining trajectory. The filter is keyed on the step column being
+# `round`: FastSeqProp owns its `step` column and its step 0 is a real
+# optimization step, not a seed row.
+SEED_STEP_COLUMN = "round"
+
+
+def _drop_seed_rows(df: pd.DataFrame, step_col: str) -> pd.DataFrame:
+    """Drop the producer's seed row (round == 0), if it wrote one."""
+    if step_col != SEED_STEP_COLUMN or step_col not in df.columns:
+        return df
+    steps = pd.to_numeric(df[step_col], errors="coerce")
+    return df[steps != 0]
+
+
+def tidy_trajectory(df: pd.DataFrame, method: str, kind: str,
+                    keep_seed_row: bool = False) -> pd.DataFrame:
+    """Map a raw trajectory frame to the tidy schema.
+
+    keep_seed_row=True retains the ISM seed row for plotting a trajectory from
+    its true starting point; the default drops it so n_steps counts mutation
+    rounds and final_row cannot return the seed.
+    """
     c = COLMAP[kind]
+    if not keep_seed_row:
+        df = _drop_seed_rows(df, c["step"])
     return pd.DataFrame({
         "method": method,
         "step": df[c["step"]].to_numpy(),
@@ -43,14 +69,28 @@ def tidy_trajectory(df: pd.DataFrame, method: str, kind: str) -> pd.DataFrame:
 
 
 def final_row(tidy: pd.DataFrame) -> dict:
-    """Best (max log_gap) point of a tidy trajectory = the method's final score."""
-    i = tidy["log_gap"].astype(float).idxmax()
+    """Best (max log_gap) point of a tidy trajectory = the method's final score.
+
+    Step 0 is a starting point, not a result: the ISM seed row, or FastSeqProp's
+    initialization. On a declining trajectory an unguarded idxmax reports it as
+    the method's final score, so it is excluded here as well as in
+    tidy_trajectory. A trajectory that holds nothing but a starting point has no
+    final score, and saying so is the only honest answer.
+    """
+    candidates = tidy[pd.to_numeric(tidy["step"], errors="coerce") != 0]
+    if candidates.empty:
+        raise ValueError(
+            f"trajectory for {tidy['method'].iloc[0]!r} holds only step 0 "
+            "(the starting point), so it has no final score. Re-run the method "
+            "for at least one step, or drop it from the comparison."
+        )
+    i = candidates["log_gap"].astype(float).idxmax()
     return {
         "method": tidy["method"].iloc[0],
-        "final_log_gap": float(tidy.loc[i, "log_gap"]),
-        "target_mean": float(tidy.loc[i, "target_mean"]),
-        "background_mean": float(tidy.loc[i, "background_mean"]),
-        "n_steps": int(len(tidy)),
+        "final_log_gap": float(candidates.loc[i, "log_gap"]),
+        "target_mean": float(candidates.loc[i, "target_mean"]),
+        "background_mean": float(candidates.loc[i, "background_mean"]),
+        "n_steps": int(len(candidates)),
         "wall_s": float(pd.to_numeric(tidy["time_s"], errors="coerce").max()),
         "has_trajectory": True,
     }
@@ -127,7 +167,10 @@ def main(argv=None) -> int:
             continue
         tidy = tidy_trajectory(pd.read_csv(path), name, kind)
         tidy_frames.append(tidy)
-        finals.append(final_row(tidy))
+        try:
+            finals.append(final_row(tidy))
+        except ValueError as exc:
+            print(f"  WARN: {exc}")
 
     # Ledidi: endpoint from summary.json
     ledidi_summary = new / "ledidi" / "summary.json"
