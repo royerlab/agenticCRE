@@ -570,3 +570,113 @@ def test_ism_viewer_still_parses_the_trajectory_csv(tmp_path):
     assert len(rounds) == 2
     assert rounds[0].target_mean == pytest.approx(2.5, rel=1e-5)
     assert rounds[0].background_mean == pytest.approx(5.0, rel=1e-5)
+
+
+# ===========================================================================
+# (7) Each disclosure key explains itself in the payload, and the wrapper
+#     docstring -- which is the MCP tool description an agent reads -- names it
+# ===========================================================================
+
+def test_truncation_note_travels_with_the_truncated_payload():
+    """`truncated: true` alone was already missed once.
+
+    armA_X6 step 16 received filtered_count 330 with 200 rows and concluded
+    "no RNA skeletal-muscle tracks".  A boolean nobody is told to read does not
+    prevent that; a sentence sitting next to the rows does.  Nothing in
+    sdk/prompts.py or any SKILL.md mentions `truncated`.
+    """
+    tasks = pd.DataFrame({"name": [f"skeletal muscle track {i}" for i in range(330)]})
+    tools = _tools_with(tasks, np.ones((1, 330, 1), dtype=np.float32))
+
+    out = tools.list_celltypes(contains="muscle", max_rows=200)
+
+    note = out["truncation_note"]
+    assert "returned_count" in note and "filtered_count" in note
+    assert "max_rows" in note
+    # It must say what NOT to conclude, which is the actual Run3 error.
+    assert "absent" in note.lower()
+
+
+def test_no_truncation_note_when_nothing_was_cut():
+    """Negative case: the note may not be unconditional, or it means nothing."""
+    tools = _tools_with(_catlas_tasks(204), np.ones((1, 204, 1), dtype=np.float32))
+
+    out = tools.list_celltypes(max_rows=220)
+
+    assert out["truncated"] is False
+    assert "truncation_note" not in out
+
+
+def test_partial_panel_note_travels_with_the_partial_result():
+    """The bound the VP set on the partial-resolution change was that a caller
+    ignoring `unresolved_celltypes` reports specificity over a panel missing
+    cell types it believes it checked.  A bare list of strings does not carry
+    that instruction; this note does, in the payload, where it is read.
+    """
+    tasks = _x6_tasks()
+    per_track = (np.arange(len(tasks), dtype=np.float32) + 1.0) / 10.0
+    tools = _tools_with(tasks, per_track.reshape(1, len(tasks), 1))
+
+    result = tools.predict_activity("A" * 200, celltypes=list(_X6_LABELS))
+
+    note = result["celltype_coverage_note"]
+    assert "unresolved_celltypes" in note
+    assert "specificity" in note.lower()
+    assert "list_celltypes" in note
+
+
+def test_no_partial_panel_note_when_every_label_resolves():
+    """Negative case, so the note cannot be attached unconditionally."""
+    tasks = _x6_tasks()
+    per_track = (np.arange(len(tasks), dtype=np.float32) + 1.0) / 10.0
+    tools = _tools_with(tasks, per_track.reshape(1, len(tasks), 1))
+
+    result = tools.predict_activity("A" * 200, celltypes=list(_X6_LABELS[:-1]))
+
+    assert "unresolved_celltypes" not in result
+    assert "celltype_coverage_note" not in result
+
+
+def test_wrapper_docstrings_name_the_disclosure_keys():
+    """The docstring IS the tool description the agent sees.
+
+    `grelu_predict` / `grelu_list_celltypes` are what the MCP prediction server
+    exposes, and their `Returns:` blocks listed neither the truncation keys nor
+    the partial-panel keys.  A disclosure the tool contract never mentions is
+    one the agent has no documented reason to read.
+    """
+    from agenticcre.sdk.tools.grelu_tools import grelu_list_celltypes, grelu_predict
+
+    predict_doc = grelu_predict.__doc__ or ""
+    assert "unresolved_celltypes" in predict_doc
+    assert "celltype_coverage_note" in predict_doc
+    assert "provenance" in predict_doc
+
+    list_doc = grelu_list_celltypes.__doc__ or ""
+    for key in ("returned_count", "max_rows", "truncated", "truncation_note"):
+        assert key in list_doc, key
+
+
+def test_aggregate_length_error_names_every_value_it_accepts():
+    """An error message may not reject a value the code accepts.
+
+    ``_AGGFUNCS`` carries "min" as well, so the hand-written
+    "'sum', 'mean', 'max'" message told a caller that a working value was
+    invalid.  The message is derived from the table now.
+    """
+    from agenticcre.tools.grelu_tools import _AGGFUNCS
+
+    tasks = _catlas_tasks()
+    per_track = np.linspace(0.01, 0.99, len(tasks), dtype=np.float32)
+    tools = _tools_with(tasks, per_track.reshape(1, len(tasks), 1))
+
+    # Every name in the table works...
+    for name in _AGGFUNCS:
+        assert tools.predict_activity("A" * 200, aggregate_length=name)["total_tracks"] == 204
+
+    # ...and the rejection message names all of them, not a stale subset.
+    with pytest.raises(ValueError) as excinfo:
+        tools.predict_activity("A" * 200, aggregate_length="median")
+    msg = str(excinfo.value)
+    for name in _AGGFUNCS:
+        assert repr(name) in msg or name in msg, name

@@ -66,6 +66,33 @@ _AGGFUNCS: Dict[str, Any] = {
     "min": np.min,
 }
 
+# Two disclosure keys carry a boolean or a list and nothing that says what to
+# do about it. Both mark a payload that LOOKS complete, so each ships a note
+# that explains itself where it is read -- the same shape as
+# ``annotations.PARTIAL_COVERAGE_PREFIX`` and ``mammalian_known_cres``'s
+# ``tss_note``. Neither the MCP tool description nor any skill or prompt tells
+# an agent to read ``truncated`` or ``unresolved_celltypes``, and Run3 shows
+# both being missed: armA_X6 step 16 read a 200-row payload of 330 matches as
+# the complete set of skeletal-muscle tracks and concluded "no RNA tracks",
+# and the whole point of returning partial scores is that the caller must not
+# report them as the panel it asked for.
+TRUNCATION_NOTE = (
+    "TRUNCATED LIST. `tracks` holds returned_count of filtered_count matching "
+    "tracks -- the rest were cut by max_rows and are NOT in this payload. Do "
+    "not conclude that a track type is absent from this model from these rows: "
+    "raise max_rows, or narrow `contains` / `assay`, before making any claim "
+    "about what the model does or does not cover."
+)
+
+PARTIAL_PANEL_NOTE = (
+    "PARTIAL PANEL. `filtered` covers ONLY the celltype queries that matched a "
+    "track. The queries in unresolved_celltypes matched nothing and were never "
+    "scored, so this result does not describe the panel you asked for: do not "
+    "report specificity, off-target activity or 'checked N cell types' over it. "
+    "Find each missing label's real name with list_celltypes(contains=...) and "
+    "re-run, or state in the report which cell types went unscored."
+)
+
 
 # Model registry: (model_short_name, organism) -> config
 # seq_len is filled in at load time from model.data_params when None.
@@ -211,7 +238,8 @@ class GReLUTools:
             ]
 
         tracks = df.head(max_rows)
-        return {
+        truncated = bool(len(df) > len(tracks))
+        out: Dict[str, Any] = {
             "model": self.model_name,
             "organism": self.organism,
             "description": self.config["description"],
@@ -220,11 +248,16 @@ class GReLUTools:
             "filtered_count": int(len(df)),
             "returned_count": int(len(tracks)),
             "max_rows": int(max_rows),
-            "truncated": bool(len(df) > len(tracks)),
+            "truncated": truncated,
             "tracks": tracks.reset_index().rename(
                 columns={"index": "track_idx"}
             ).to_dict(orient="records"),
         }
+        # A bare ``truncated: true`` was missed once already; say what it means
+        # for a conclusion, in the payload, only when it is true.
+        if truncated:
+            out["truncation_note"] = TRUNCATION_NOTE
+        return out
 
     def _resolve_celltypes_partial(
         self, names_or_idx: List[Union[str, int]]
@@ -323,8 +356,11 @@ class GReLUTools:
         is read as ``(N, Tasks, Length)``, gReLU's documented order.
         """
         if aggregate_length not in _AGGFUNCS:
+            # Derived from the table, never restated: _AGGFUNCS carries "min"
+            # too, and a hand-written list drifts into claiming a value is
+            # rejected when it is accepted.
             raise ValueError(
-                f"aggregate_length must be one of 'sum', 'mean', 'max'; "
+                f"aggregate_length must be one of {sorted(_AGGFUNCS)}; "
                 f"got {aggregate_length!r}"
             )
         aggfunc = _AGGFUNCS[aggregate_length]
@@ -435,6 +471,9 @@ class GReLUTools:
             result["filtered_indices"] = indices
             if unresolved:
                 result["unresolved_celltypes"] = unresolved
+                # The scores that came back are real; the PANEL is not the one
+                # the caller asked for. Say so next to the data.
+                result["celltype_coverage_note"] = PARTIAL_PANEL_NOTE
 
         return result
 
