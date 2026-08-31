@@ -75,3 +75,41 @@ pattern and neither was ever tested against a failure it had not been written to
 - Empty `reasoning_trace` is documented in `scripts/cre-designbench/README.md`: the SDK discards
   `thinking.display` and Opus 4.8 defaults it to `omitted`. It is a Run4 configuration question.
 - Run3 ran at effort `high`, inherited, not `xhigh`. Do not pool Run3 and Run4 across that change.
+
+## Retry: when it is the fix, and when it hides the fix
+
+A generic retry wrapper would repair almost none of the 154 failed calls in Run3, and on the
+largest class it would cause harm. Classify the failure before reaching for a retry.
+
+**Retry is only correct for a failure that carries no information.** `api_overload` and
+`node_fail` qualify: nothing about the call was wrong, so repeating it is the whole fix. Retry for
+those already exists at the cell level in `scripts/cre-designbench/monitor_bench.py`, which
+requeues `oom`, `timeout`, `api_overload`, `node_fail` and stalled cells up to three attempts.
+
+Every other class in this corpus carries information about what went wrong, and repeating the call
+discards it.
+
+| failure | calls | why retry is the wrong tool |
+|---|---|---|
+| MCP idle-timeout abort | 36 | The tool did not fail. The client stopped waiting while the server kept working. `decima_optimize_seeds` manages its own SLURM submission, so a retry double-submits GPU work and turns one stalled run into two. Fix the heartbeat, or return a handle and poll. |
+| Oversized return | 12 | Deterministic. The same arguments produce the same payload. Needs a cap and pagination. |
+| Empty result for an out-of-vocabulary stage | see the vocabulary section | Retry returns the same empty list and *reinforces* the false conclusion, because the agent now has three observations instead of one. The tool must raise on an unknown vocabulary value rather than return `count: 0`. |
+| CUDA OOM | 7 | Guaranteed to fail again unchanged. Retrying with a smaller batch is a different call, which is a fallback, not a retry. |
+| Missing module | 2 | An environment defect. No number of retries installs a package. |
+| `Atlas file not found` | 5 | One retry with backoff is defensible *after* path resolution is fixed. Before that it retries the same wrong path. |
+
+A retry loop already shipped in this repo and does nothing. `_load_atlas` in
+`src/agenticcre/sdk/tools/de_tools.py` falls back to a "try alternative path" that resolves to the
+identical path, so the second attempt fails for the same reason as the first. The failure looks
+handled and is not. Any retry added here needs a test proving the second attempt differs from the
+first in some observable way.
+
+**Prefer a loud, actionable failure over a silent repeat.** Two reasons. A reviewer reading a trace
+should see one failure, not three identical ones. And a message the agent can act on prevents the
+wrong decision, where a retry only delays it. The pattern already exists in this codebase — see
+`5b2641d feat(objective): near-miss suggestions for unresolved target cell types` — and extending
+it to the stage vocabulary is the smaller change: answer `48hpf is not in the vocabulary; did you
+mean 2dpf?` instead of returning an empty list.
+
+The choice of mechanism per defect belongs to the principal who owns it. This section is the
+evidence to decide against, not a decision.
