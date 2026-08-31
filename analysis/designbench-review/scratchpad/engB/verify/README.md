@@ -74,7 +74,19 @@ Two traps these suites have already caught, both in the checks rather than the p
 
 - **An assertion that accepts a prefix of the truth accepts a lie.** `"dbrv2.minw" in src` is satisfied by `dbrv2.minwidth`. Quoting the full literal was not enough either, because the `setItem` call still carried it — the property was that the read and the write name *one* key.
 - **An anchor pinned to layout instead of to the property.** An adjacency regex requiring two calls on consecutive lines went red when an unrelated line was inserted between them. Three anchors have drifted this way; anchor on the property.
-- **A normaliser narrower than the text it normalises manufactures a difference.** A verbatim check that decoded `&#x27;` and nothing else reported `>=` against `&gt;=` as a rewrite, and nearly became a false accusation against a quote that was correct. A hand-listed set of entities is luck, not coverage — use `html.unescape`. This one is worse than the prefix trap above, because it fails *toward* accusing whoever was right.
+- **A normaliser narrower than the text it normalises manufactures a difference.** A verbatim check that decoded `&#x27;` and nothing else reported `>=` against `&gt;=` as a rewrite, and nearly became a false accusation against a quote that was correct. A hand-listed set of entities is luck, not coverage — use `html.unescape`.
+- **A probe must establish its subject exists before reporting on its behaviour.** A probe searched a module for a function, found none, fell back to the string `'?'`, and printed six confident DIFFERS rows — including for a case where the code under test was already correct. A fallback that yields a *comparable* value turns "I could not measure this" into "I measured a difference".
+
+Those last two are distinct, and the remedies do not substitute for each other:
+
+| | what happened | fails toward | remedy |
+|---|---|---|---|
+| mis-measurement | the instrument ran but was narrower than its input | **blocking work that was fine** | make the instrument at least as wide as what it reads |
+| non-measurement | the subject was absent and a fallback produced output anyway | **reporting on work you never looked at** | assert the subject exists, then abort |
+
+A third class accounts for most sightings on this branch and is not a check defect at all: **a fact established in one snapshot, reported as if snapshot-free** — "verified" without "committed as X", a `grep -c` hit treated as a finding before its provenance was established, a cause announced without going to look. Remedy: name the frame in the output. Every check here does: the quote validator names the run it compared against, the advisory names the source field, the mutation suites name the md5 they restored to, and this file names what each check does not cover.
+
+The habit that actually caught the worst of them is not automatable. Twice on this branch someone got a red result and went looking for the divergence instead of announcing it, and both times the announcement would have been wrong.
 
 ## Build-time validators — in the generator, not here
 
