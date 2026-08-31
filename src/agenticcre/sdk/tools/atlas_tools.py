@@ -13,10 +13,12 @@ Key functions:
 Usage:
     from agenticcre.sdk.tools.atlas_tools import atlas_search, atlas_info
 
-    # Search for zebrafish atlases
+    # Search for zebrafish atlases. Timepoint FORMAT is atlas-specific — read
+    # an atlas's own `timepoint_format` field before querying it. Zebrahub
+    # uses "16hpf"; DanioCell uses padded stage.group ranges like " 24-34".
     result = atlas_search(species="zebrafish", timepoint="16hpf")
     for atlas in result["atlases"]:
-        print(f"{atlas['name']}: {atlas['timepoints']}")
+        print(f"{atlas['name']}: {atlas['timepoints']} ({atlas['timepoint_format']})")
 """
 
 import json
@@ -37,7 +39,7 @@ DEFAULT_REGISTRY_PATH = str(paths.repo_path("data", "atlases", "atlas_registry.j
 # Read from the checkpoint, not authored: identical across three independent
 # DanioCell checkpoints (pretrained rep0/rep1 and a random init) at
 # 1047 heads / 14 stages / 153 labels. Asserted by
-# tests/unit/test_zebrahub_timepoints.py.
+# tests/unit/test_stage_vocabularies.py.
 #
 # These are hpf RANGES (3 hpf -> 120 hpf = 5 dpf), NOT "<N>hpf" strings, and the
 # LEADING WHITESPACE IS PART OF THE VALUE (right-aligned in the source atlas).
@@ -82,11 +84,22 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "data_url": "https://zebrahub.ds.czbiohub.org/download",
                 # Zebrahub Decima head space — keep in sync with
                 # prompts.ZEBRAHUB_DECIMA_TIMEPOINTS (single source of truth,
-                # asserted by tests/unit/test_zebrahub_timepoints.py). The old
+                # asserted by tests/unit/test_stage_vocabularies.py). The old
                 # literal had a phantom 18hpf, used "48hpf" where the vocabulary
                 # says "2dpf", and omitted 12hpf/19hpf/3dpf/10dpf entirely.
+                #
+                # THIS BRANCH IS THE FALLBACK, NOT THE DEFAULT RUNTIME PATH.
+                # _load_registry above returns the parsed
+                # data/atlases/atlas_registry.json whenever that tracked file
+                # exists, which it always does in a checkout, so correcting
+                # this literal alone changes nothing an agent receives. Fix
+                # both copies. The test asserts both.
                 "timepoints": ["10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
                                "24hpf", "2dpf", "3dpf", "5dpf", "10dpf"],
+                "timepoint_format": (
+                    "Zebrahub Decima (V2 checkpoint) hpf/dpf labels, e.g. "
+                    "'16hpf', '2dpf'. Matches sdk.prompts.ZEBRAHUB_DECIMA_TIMEPOINTS."
+                ),
                 "modalities": ["RNA", "ATAC"],
                 "species": "Danio rerio",
                 "n_cells": 500000,
@@ -103,6 +116,12 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "data_url": "https://www.ebi.ac.uk/arrayexpress/",
                 # Verbatim stage.group values; see DANIOCELL_STAGE_GROUPS.
                 "timepoints": list(DANIOCELL_STAGE_GROUPS),
+                "timepoint_format": (
+                    "DanioCell-Decima (V3 checkpoint) stage.group bins, written as "
+                    "hpf RANGES (e.g. ' 24-34'), NOT '<N>hpf' strings. Leading "
+                    "whitespace is part of the value and is load-bearing for the "
+                    "exact-string-equality query filter; do not strip it."
+                ),
                 "modalities": ["RNA"],
                 "species": "Danio rerio",
                 # UNVERIFIED placeholders: n_cells, reference, description and
@@ -209,6 +228,14 @@ def atlas_search(
             "description": atlas_info.get("description", ""),
             "url": atlas_info.get("url", ""),
             "timepoints": atlas_info.get("timepoints", []),
+            # What format the "timepoints" strings above are in. Format is
+            # atlas-specific — Zebrahub uses "16hpf"-style labels, DanioCell
+            # uses padded stage.group ranges like " 24-34" (see the field on
+            # each registry entry). Read this before building a timepoint
+            # query; a hardcoded "16hpf" example does not generalize.
+            "timepoint_format": atlas_info.get(
+                "timepoint_format", "Not documented for this atlas."
+            ),
             "modalities": atlas_info.get("modalities", []),
             "n_cells": atlas_info.get("n_cells", 0),
             "reference": atlas_info.get("reference", ""),
@@ -277,6 +304,10 @@ def atlas_info(
         "url": atlas.get("url", ""),
         "data_url": atlas.get("data_url", ""),
         "timepoints": atlas.get("timepoints", []),
+        # See the matching comment in atlas_search: format is atlas-specific.
+        "timepoint_format": atlas.get(
+            "timepoint_format", "Not documented for this atlas."
+        ),
         "modalities": atlas.get("modalities", []),
         "n_cells": atlas.get("n_cells", 0),
         "reference": atlas.get("reference", ""),
@@ -440,7 +471,13 @@ ATLAS_TOOL_SCHEMAS = [
                 },
                 "timepoint": {
                     "type": "string",
-                    "description": "Optional specific timepoint (e.g., '16hpf')"
+                    "description": (
+                        "Optional specific timepoint, matched by exact string "
+                        "equality. Format varies by atlas — check each result's "
+                        "`timepoint_format` field before querying it. Zebrahub "
+                        "uses hpf/dpf labels (e.g., '16hpf'); DanioCell uses "
+                        "padded stage.group ranges (e.g., ' 24-34')."
+                    )
                 },
                 "modality": {
                     "type": "string",
