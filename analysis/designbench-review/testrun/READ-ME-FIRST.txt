@@ -1,0 +1,46 @@
+CRE-DesignBench — reviewing 36 agent design runs
+================================================
+
+WHAT YOU HAVE
+  designbench-review-v2.html   the whole thing, one file, works offline
+
+HOW TO OPEN IT
+  Download it first, then open it from your own machine.
+  Google Drive's preview will NOT display it — it is too large to preview.
+  Double-click the downloaded file. Any modern browser is fine.
+
+WHAT YOU ARE DOING
+  36 runs. For each one, 13 yes/no questions on the right-hand panel.
+  Read the evidence on the left, answer on the right as you go.
+  Roughly 45 minutes per run once you have the hang of it.
+
+THE FIVE ANSWERS
+  Y           yes
+  N           no
+  n/a item    the question does not apply to this run
+  n/a agent   it applies, but the agent never reached the point of doing it
+  abstain     you cannot tell from what is shown
+
+  The difference between the two n/a values matters. "n/a item" means the
+  question was out of scope. "n/a agent" means it was in scope and nothing
+  triggered it. Only you can tell those apart.
+
+COMMENTS ARE OPTIONAL
+  Every answer goes through with the box empty, including N. Write a line
+  when you want to; nothing forces you to and nothing is blocked if you don't.
+
+YOUR MARKS SAVE AS YOU GO
+  They live in your browser. Closing the tab is safe. Coming back is safe.
+  They do NOT follow you to another machine, another browser, or a private
+  window, and clearing site data loses them.
+
+  IF YOU SEE A WARNING SAYING THIS BROWSER CANNOT SAVE — it means exactly
+  that. Press Export before you close the tab or you will lose the session.
+
+WHEN YOU ARE DONE, OR AT THE END OF EACH DAY
+  Press Export. You get one .csv file. Send it back.
+  Exporting early is free and costs nothing — do it whenever you like.
+
+IF SOMETHING LOOKS WRONG
+  There is a flag on every item for anything questionable or confusing.
+  Use it. A flagged item is more useful than a guessed answer.
