@@ -358,3 +358,7 @@ analysis/manuscript-history-bundles/*.bundle
 # Regenerate with scratchpad/engB/verify/make_nc.py -- never commit them.
 analysis/designbench-review/scratchpad/engB/verify/fixtures/
 analysis/designbench-review/scratchpad/engB/verify/__pycache__/
+
+# Generated beside the page by testrun/build_bundle.sh so the topbar link resolves.
+# Source of truth is testrun/REVIEWER-INSTRUCTIONS.html.
+analysis/designbench-review/INSTRUCTIONS.html

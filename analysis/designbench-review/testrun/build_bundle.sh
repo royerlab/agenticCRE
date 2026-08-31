@@ -12,11 +12,16 @@ frag = io.open('testrun/REVIEWER-INSTRUCTIONS.html', encoding='utf-8').read()
 # The tracked source is artifact-shaped (no document wrapper). A file someone
 # downloads should be a real document, so wrap it here rather than keeping two copies.
 head, body = frag.split('<div class="wrap">', 1)
-io.open('testrun/dist/INSTRUCTIONS.html', 'w', encoding='utf-8').write(
+doc = (
     '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
     '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
     + head.rstrip() + '\n</head>\n<body>\n<div class="wrap">' + body.rstrip()
     + '\n</body>\n</html>\n')
+# The topbar link is relative to the PAGE, so the file has to sit beside the page
+# as well as in the bundle -- otherwise the link is dead everywhere the page is
+# served from the review directory, which is where it is tested.
+for _p in ('INSTRUCTIONS.html', 'testrun/dist/INSTRUCTIONS.html'):
+    io.open(_p, 'w', encoding='utf-8').write(doc)
 PY
 echo "Bundle ready — send this folder to reviewers:"
 ls -la testrun/dist/*.html | awk '{printf "  %10s  %s\n", $5, $9}'
