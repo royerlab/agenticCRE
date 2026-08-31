@@ -1,6 +1,6 @@
 {
-  "n_arms_expected": 31,
-  "n_arms_found": 31,
+  "n_arms_expected": 33,
+  "n_arms_found": 33,
   "missing_arms": [],
   "budget_integrity": {
     "all_arms_hit_expected_oracle_calls": true,
@@ -339,13 +339,13 @@
       "pearson_r": 0.6739898777583123
     },
     "hard": {
-      "n_runs_pooled": 13,
-      "n_points": 533,
+      "n_runs_pooled": 15,
+      "n_points": 615,
       "targets": [
         "T[notochord]",
         "T[heart]"
       ],
-      "pearson_r": 0.8618746765837844
+      "pearson_r": 0.8769688691151599
     }
   },
   "score_ordering_contrast": {
