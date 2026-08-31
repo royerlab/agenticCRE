@@ -1,0 +1,49 @@
+# Run4 triage — what was already fixed before you touch anything
+
+Run3 ran on **2026-08-02**. Several defects visible in its traces were fixed on `main` *after*
+that date and are already present on `cre-designbench`. A trace can therefore show a real defect
+that no longer exists in the code. Confirm against the current file before writing a patch.
+
+## Verified timeline
+
+| Fact | Verified how |
+|---|---|
+| Run3 traces written 2026-08-02 05:17 | mtime of `results/cre-designbench/run3/traces/armA_C2_rep00.json` |
+| `runs.jsonl` finalised 2026-08-03 11:47 | mtime |
+| PR #236 (`ba21f90`, `6d71fa6`) landed 2026-08-12 | `git log -1 --format=%ad --date=short` |
+| PR #236 is an ancestor of `cre-designbench` | `git merge-base --is-ancestor ba21f90 cre-designbench` |
+
+## The timepoint vocabulary, split into a fixed half and a live half
+
+PR #236 corrected the Decima stage vocabularies. On this branch the correct ten timepoints
+(`10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf, 2dpf, 3dpf, 5dpf, 10dpf`) are in place in
+`src/agenticcre/sdk/prompts.py:860` and `src/agenticcre/sdk/tools/atlas_tools.py:88`. The
+remaining `18hpf` strings in those two files are comments that explain the fix, not live data.
+
+**Already fixed — do not re-fix.** The Run3 system prompt served a wrong vocabulary with a
+phantom `18hpf` and a false `24hpf` ceiling. Every Run3 verdict that quotes that ceiling rests on
+a defect that is now repaired in the prompt. The correct action is to note the invalidated verdict
+for re-running, not to patch `prompts.py` again.
+
+**Still live — a genuine fix.** `data/atlases/atlas_registry.json` still carries the old list:
+it contains the phantom `18hpf` and omits `12hpf` and `19hpf`. PR #236 did not reach this data
+file. Verify with:
+
+    jq -r '..|objects|select(has("timepoints"))|.timepoints' data/atlases/atlas_registry.json
+
+## Trace telemetry cannot be trusted on failure
+
+Across all 37 Run3 traces there are 3474 tool calls. Every one carries `ok: true` and
+`error: null`, while 58 of them return error text in `full_return`. Any failure count taken from
+the `ok` or `error` field is zero by construction. `infra_failure_ratio` is 0.0 in 34 of 37
+traces for the same reason, including every trace that hit an oversized return and every run
+killed by the 1 MB SDK buffer. Judge a call by its return text, never by `ok`.
+
+## Deliberate, not defects
+
+- `AGENTICCRE_MAX_OPT_ITERS=20` and `AGENTICCRE_MAX_OPT_INITS=2` are cost ceilings.
+- Endogenous zebrafish enhancer activity near T 0.2 on Decima is the biological floor.
+- `distance_to_tss` in the Zebrahub-Multiome V3 peak cache is unsigned by design.
+- Empty `reasoning_trace` is documented in `scripts/cre-designbench/README.md`: the SDK discards
+  `thinking.display` and Opus 4.8 defaults it to `omitted`. It is a Run4 configuration question.
+- Run3 ran at effort `high`, inherited, not `xhigh`. Do not pool Run3 and Run4 across that change.
