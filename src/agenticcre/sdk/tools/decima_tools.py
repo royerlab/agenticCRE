@@ -1108,7 +1108,20 @@ def decima_optimize(
         start_background_mean = float(
             result.get("start_background_mean", start_background_mean)
         )
-    elif temporal_pattern is not None or objective_mode not in _START_SCORE_ALLOWLIST:
+    # _multitarget belongs in this guard. The allowlist entries are SCALAR (t, b)
+    # functions, but for K>1 start_target_mean is a mean ACROSS targets, so the
+    # scalar formula is not the soft-min the optimizer actually scores with. Without
+    # this term a multi-target run whose objective_mode is in the allowlist takes the
+    # else-branch, computes a scalar start_score, and declares
+    # improvement_comparable=True for a number derived by the wrong formula -- the
+    # success-shaped wrong answer D06 exists to remove. Lost when the stacked decima
+    # PRs merged; present on integration/run4, which is the composition that was
+    # verified at 2212 passed.
+    elif (
+        temporal_pattern is not None
+        or _multitarget
+        or objective_mode not in _START_SCORE_ALLOWLIST
+    ):
         start_score = start_target_mean - start_background_mean
         start_score_objective = "simple"
         improvement_comparable = False
