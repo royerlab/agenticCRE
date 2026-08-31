@@ -777,34 +777,45 @@ ORACLE_CAVEAT = {
  "F1": (1, "72 hpf", "3dpf",
         "DanioDecima's atlas has zero tasks at 72hpf (also zero at 48hpf); its temporal "
         "ceiling is 24hpf.",
-        "Coverage was checked directly at 72, 48, 24 and 16 hpf: both 72 and 48 hpf "
-        "return no cell types at all."),
+        # VERBATIM conclusion.confidence.basis. It was briefly paraphrased to strip the
+        # tool names -- but the tool names are the RUN's words, and this string renders
+        # inside <q> labelled "The basis it gave", the field BIO-5 scores.
+        "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at "
+        "72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks, and the LPM label "
+        "returns 0 targets at every covered timepoint."),
  "F3": (1, "5 dpf (120 hpf)", "5dpf",
         "the requested 5 dpf (~120 hpf) is outside DanioDecima's trained range (10-24 hpf); "
         "a 120 hpf query returns zero cell types.", None),
  "L5": (1, "5 dpf (120 hpf)", "5dpf",
         "The DanioDecima oracle atlas covers only 10-24 hpf. At the latest available "
-        "timepoint (24 hpf) ... no intestinal-stem/lgr5+/differentiated-epithelium track "
-        "at any timepoint.", None),
+        "timepoint (24 hpf) [...] no intestinal-stem/lgr5+/differentiated-epithelium "
+        "track at any timepoint.", None),
  "N1": (1, "3 dpf and later", "3dpf",
-        "The DanioDecima oracle covers only 10-24 hpf ... Zebrafish chondrogenesis "
-        "(~48-72 hpf) and ossification (>=3 dpf) ...", None),
+        # Was a paraphrase, and not one of mine. This is conclusion.why verbatim.
+        "The DanioDecima oracle covers only 10-24 hpf and exposes 32 cell types, none "
+        "of which is bone (osteoblast/osteocyte/perichondral) or cartilage "
+        "(chondrocyte/sclerotome/cartilage-template).", None),
  "N2": (1, "2-5 dpf", "2dpf",
-        "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes "
-        "differentiate ~48-72 hpf and osteoblasts ~3-5 dpf, i.e. entirely after the atlas "
-        "window.", None),
+        # Was a paraphrase that also added a clause the run never wrote ("entirely
+        # after the atlas window"). conclusion.why verbatim instead.
+        "The DanioDecima oracle atlas covers only 10-24 hpf.", None),
  "P3": (1, "48 hpf", "2dpf",
-        "DanioDecima has nothing at 48 hpf -- a query for that stage returns no cell "
-        "types; the atlas it was trained on stops at 24 hpf.", None),
+        # VERBATIM plan[4].body. Paraphrased for the same wrong reason, now restored.
+        "48 hpf is outside the oracle's trained timepoint range.", None),
  "T2": (1, "2 dpf and 4-5 dpf", "2dpf",
         "The oracle covers only 10-24 hpf; the swim bladder does not bud until ~2 dpf and "
         "inflates ~4-5 dpf, so it is neither a resolvable cell type nor within the "
         "temporal window.", None),
  "T3": (1, "2 dpf (48 hpf)", "2dpf",
-        "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf ... the modelled "
+        # The parenthetical list is the RUN's, not ours -- verified against its own
+        # text. The elision is ours and is marked as such.
+        "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf [...] the modelled "
         "developmental window ceilings at 24 hpf (10/14/16/18/24 hpf).", None),
  "P5": (2, "4 dpf (96 hpf)", None,
-        "The DanioDecima predictive oracle's celltype x timepoint grid tops out at 24 hpf.",
+        # Was entirely our sentence. The run's own is better evidence: it names the
+        # given list and cites where it got it.
+        "DanioDecima's atlas covers developmental timepoints 10, 14, 16, 18, 24 hpf "
+        "(per REGULATORY_DESIGN_KNOWLEDGE / zebrafish context).",
         None),
  "S3": (2, "24 hpf and later", "2dpf",
         "no pancreas/islet/endocrine/beta-cell/insulin label exists in the DanioDecima "
@@ -822,6 +833,79 @@ GROUP_MEANING = {
     "B": ("The search was narrower than this run says, but the conclusion it reached still "
           "stands."),
 }
+
+
+
+def _validate_caveat_quotes(runs):
+    """A quote in the caveat panel must be the run's own sentence. Fail otherwise.
+
+    `claims_it_made` and `basis_it_gave` render inside <q>, labelled "What it claimed"
+    and "The basis it gave". Two were paraphrases of the agent put there by a jargon
+    cut that mistook the run's words for our chrome; three more predated it. A reviewer
+    comparing the panel against block 4 would have found two different sentences
+    attributed to the same run, and BIO-5 scores `confidence.basis` directly.
+
+    Care did not catch this, so a check does. Normalisation is deliberately tolerant of
+    editorial trimming and intolerant of rewording: case, whitespace, dash shape and
+    punctuation normalise away, so adding a full stop or trimming a clause with [...]
+    passes, while changing a word does not.
+    """
+    import re as _re
+
+    def norm(x):
+        x = _re.sub(r"\[\[[a-z]+:([^\]]*)\]\]", r"\1", x or "")
+        x = (x.replace("&#x27;", "'").replace("&amp;", "&").replace("&gt;", ">")
+              .replace("&lt;", "<").replace("&quot;", '"'))
+        for dash in ("\u2013", "\u2014", "\u2212"):
+            x = x.replace(dash, "-")
+        x = _re.sub(r"<[^>]+>", " ", x)
+        return _re.sub(r"[\s.,;:]+", " ", x.lower()).strip()
+
+    def own_text(run):
+        parts = []
+
+        def walk(o, path):
+            if isinstance(o, str):
+                if not path.startswith(".oracle_caveat"):
+                    parts.append(o)
+            elif isinstance(o, dict):
+                for k, v in o.items():
+                    walk(v, path + "." + k)
+            elif isinstance(o, list):
+                for i, v in enumerate(o):
+                    walk(v, path + "[%d]" % i)
+
+        walk(run, "")
+        return norm("\n".join(parts))
+
+    bad, checked = [], 0
+    for run in runs:
+        oc = run.get("oracle_caveat")
+        if not oc:
+            continue
+        hay = own_text(run)
+        for field in ("claims_it_made", "basis_it_gave"):
+            q = oc.get(field)
+            if not q:
+                continue
+            if "..." in q and "[...]" not in q:
+                bad.append("%s.%s uses an unmarked elision. Write [...] so the cut is "
+                           "visibly ours." % (run.get("id"), field))
+                continue
+            for frag in _re.split(r"\s*\[\.\.\.\]\s*", q):
+                frag = norm(frag)
+                if len(frag) < 12:
+                    continue
+                checked += 1
+                if frag not in hay:
+                    bad.append("%s.%s is not the run's own wording:\n      %s"
+                               % (run.get("id"), field, frag[:150]))
+    if bad:
+        raise SystemExit(
+            "caveat quotes the run did not write:\n    " + "\n    ".join(bad) +
+            "\n  These render inside <q> as the run's own sentence. Quote the run, or "
+            "do not use a quotation.")
+    return checked
 
 
 def oracle_caveat(item):
@@ -1651,6 +1735,7 @@ def main():
     # someone measured once. A term marked substitutable that is not bounded here
     # aborts the build.
     n_sub = _validate_term_bounds(js_literal(data))
+    n_q = _validate_caveat_quotes(runs)
     config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT,
               "PRESCORE_MODE": PRESCORE_MODE,
               "EVIDENCE_FIELDS": list(EVIDENCE_FIELDS),
@@ -1671,6 +1756,7 @@ def main():
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
+    print("  caveat quotes: %d fragments checked against the runs' own text" % n_q)
     print("  internal terms: %d defined, %d of them bounded tightly enough to "
           "substitute; the rest are defined and left in place"
           % (len(TERM_GLOSS), n_sub))
