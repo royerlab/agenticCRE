@@ -36,6 +36,15 @@ streams** (per revised D-13, 2026-05-07):
 2. ``ism_designs`` — 1–3 random-seed ISM runs (no biological anchor;
    pure design-space exploration).
 
+Every entry in BOTH streams carries a ``sequence`` field holding the
+window that was scored. Scan motifs on that field. If it is absent or
+empty, say so in ``notes`` and record the candidate as unscanned — do
+NOT report the resulting empty motif list as negative motif evidence,
+and do not try to recover the bases from ``candidate_index``, which
+indexes a different file. Carry ``sequence`` forward into your own
+``per_sequence`` entries: ``final_sequences.fasta`` is written from
+them.
+
 Audits BOTH streams: scans motifs, classifies detected TFs,
 re-predicts activity for off-target detection, runs Polygraph for OOD
 validation, and emits the revise-loop signal (``has_blocking_issues``)

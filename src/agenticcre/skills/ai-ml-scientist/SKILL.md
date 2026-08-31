@@ -144,7 +144,14 @@ Required fields:
 - ``model_used`` — the model identifier ("decima", "grelu-borzoi", etc.)
 - ``objective_function`` — "log_gap" / "simple" / "min_gap" / etc.
 - ``candidate_predictions`` — per-candidate forward inference results
-  (target_mean, background_mean, log_gap, top-5 off-targets)
+  (sequence, target_mean, background_mean, log_gap, top-5 off-targets).
+  ``sequence`` is REQUIRED on every entry and must hold the exact
+  window you scored. ``candidate_index`` alone does not carry the
+  bases — it indexes ``biologist_report.json``, a different file — and
+  the comp-biologist scans motifs on the bases in THIS report, so an
+  entry with no ``sequence`` is reported with an empty motif list.
+  ``MLPredictionReport.__post_init__`` emits a ``RuntimeWarning``
+  naming the offending entry indices.
 - ``ism_designs`` — one entry per (seed, objective) from the same-seed
   objective sweep (6 for the default 2 seeds × 3 objectives grid). Each
   entry records its ``objective`` ({``log_gap``, ``simple``,
