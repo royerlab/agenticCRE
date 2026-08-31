@@ -349,10 +349,22 @@ evidence, gathered so you confirm rather than derive. The answer is still yours.
 
 ### The comment box
 
-A **why?** note is **required** on **N**, **n/a item** and **n/a agent**, and optional on
-**Y** and **abstain**. One line is enough. It is what lets us tell a real disagreement from
-a misread item — and on the two n/a values it is what lets us check that the in-scope test
-was applied the same way by everyone.
+**Nothing forces you to write one.** The page will not stop you marking a run complete with
+every box empty. Y, N and both n/a values all go through.
+
+**Where a line is worth writing anyway**, and why — these are reasons, not rules:
+
+- **On n/a agent.** The comment is the only record of whether the trigger was absent
+  *because the run behaved well* or *because it fell short*. That distinction is not
+  recoverable from the score afterwards, and it is exactly what someone deciding whether to
+  count n/a agent as No will need. A bare n/a agent forces that decision to be made blind.
+- **On N.** It is what separates a real disagreement from a misread item. Two reviewers
+  marking N for opposite reasons looks like agreement in the data.
+- **On either n/a.** It lets us check that the in-scope test in this section was applied the
+  same way by everyone, rather than assuming it was.
+
+One line is enough — "no failures, so nothing to adapt to" does the job. On Y and abstain it
+is genuinely optional.
 
 ---
 

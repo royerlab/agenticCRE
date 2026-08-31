@@ -677,7 +677,12 @@ def uncommented_section(marks):
     print("  bare by item: %s"
           % ", ".join("%s %d" % (k, v) for k, v in
                       sorted(per_item.items(), key=lambda kv: (-kv[1], kv[0]))[:8]))
-    print("  (not a reprimand: use it to decide which cells are worth going back to)")
+    print("")
+    print("  This section COUNTS and does not enforce. The page does not require a comment")
+    print("  and neither does this tool -- a reviewer's mark is theirs. The number is here")
+    print("  so the cost of that choice is visible now rather than at analysis time, and it")
+    print("  is NOT a quality score for the reviewer: use it to decide which cells are")
+    print("  worth going back to.")
 
 
 def flags_section(flags, runs, items):
