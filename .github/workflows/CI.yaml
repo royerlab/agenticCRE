@@ -4,7 +4,11 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
+    # cre-designbench is a long-lived integration branch that receives PRs, so it
+    # needs the same gate as main. Without it a PR targeting cre-designbench runs
+    # no tests at all: 22 Run4 fix PRs opened with claude-review as their only
+    # check, and the suite never ran on any of them.
+    branches: [ main, cre-designbench ]
 
 jobs:
   test:
