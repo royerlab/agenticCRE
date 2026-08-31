@@ -1273,16 +1273,35 @@ class InterpretationReport:
             sequence (sequence_id → float).
         has_blocking_issues: Single bool the orchestrator reads to
             decide whether to revise. True iff at least one entry in
-            ``blocking_issues`` is severity HIGH.
+            ``blocking_issues`` is severity HIGH AND ``redesign_can_fix``
+            is true on that entry. Both conjuncts are required: this
+            docstring previously stated the severity half alone, which
+            contradicted the deterministic-gate rule in
+            ``COMP_BIOLOGIST_AGENT_PROMPT`` that the same sub-agent is
+            told to follow. Neither field comes from a tool return —
+            ``severity`` is derived from the Step 3 per-celltype
+            re-score against the run's declared specificity tolerance,
+            ``redesign_can_fix`` from the four-reason rule in Step 5.
         blocking_issues: Structured list when ``has_blocking_issues``
             is True. Each entry has shape::
 
                 {
-                    "type": str,         # e.g. "off_target", "missing_tf", "naturalness"
+                    "type": str,         # the vocabulary below
                     "sequence_id": str,
                     "description": str,
                     "severity": str,     # "HIGH" | "MEDIUM" | "LOW"
+                    "redesign_can_fix": bool,          # default True
+                    "redesign_can_fix_reason": str,    # only when False
                 }
+
+            ``type`` is one of ``expression_too_weak``,
+            ``off_target_dominant``, ``ood_outlier``,
+            ``missing_driver_motifs``, ``synthesis_constraint``,
+            ``model_resolution_uniform`` — the vocabulary the
+            comp-biologist prompt enumerates. ``redesign_can_fix_reason``
+            is one of ``model_resolution_uniform``,
+            ``adjacent_lineage_ceiling``, ``revise_cap_reached``,
+            ``objective_does_not_require_it``.
 
         notes: Free-form caveats.
 
