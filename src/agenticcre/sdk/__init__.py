@@ -22,11 +22,14 @@ from agenticcre.sdk.prompts import (
     get_orchestrator_prompt,
 )
 
-from agenticcre.sdk.tools import (
-    get_all_tool_schemas,
-    handle_tool_call,
-    get_available_tools as get_available_tool_names,
-)
+# NOT safe to import eagerly: agenticcre.sdk.tools pulls in decima_tools,
+# which imports numpy at module scope. An interpreter that has agenticcre
+# on its path but not numpy (e.g. armA_T4_rep00's fallback shell, which
+# loaded no conda env) reached this line and failed the whole import,
+# including the stdlib-only symbols below. Exposed lazily via __getattr__
+# so `from agenticcre.sdk.result import ...` works without numpy installed.
+# This does not fix interpreter selection — it removes the amplifier that
+# turned a partially-usable interpreter into a total failure.
 
 
 def __getattr__(name):
@@ -55,6 +58,17 @@ def __getattr__(name):
     elif name == "get_available_tools":
         from agenticcre.sdk.agent_definitions import get_available_tools
         return get_available_tools
+    elif name in ("get_all_tool_schemas", "handle_tool_call"):
+        import agenticcre.sdk.tools as t
+        return getattr(t, name)
+    elif name == "get_available_tool_names":
+        from agenticcre.sdk.tools import get_available_tools
+        return get_available_tools
+    elif name == "tools":
+        # The removed eager import used to set this attribute as a side
+        # effect; restore plain `agenticcre.sdk.tools` attribute access.
+        import agenticcre.sdk.tools as t
+        return t
     raise AttributeError(f"module 'agenticcre.sdk' has no attribute {name!r}")
 
 
