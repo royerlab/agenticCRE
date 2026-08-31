@@ -76,19 +76,151 @@ def test_panel_is_documented_as_sparse_not_a_cross_product():
     )
 
 
-def test_atlas_tools_vocabulary_matches():
-    """A second stale copy lived here and could contradict the prompt.
+def test_atlas_tools_vocabulary_matches(monkeypatch):
+    """Both copies of the vocabulary, including the one agents actually get.
 
     Asserts the PARSED registry value, not the source text — a grep also
     matches explanatory comments that legitimately name the wrong strings,
     which made the first version of this test fail on its own documentation.
-    """
-    from agenticcre.sdk.tools.atlas_tools import _get_builtin_registry
 
-    tps = _get_builtin_registry()["zebrafish"]["zebrahub"]["timepoints"]
+    There are TWO copies and the committed file wins. `_load_registry` reads
+    data/atlases/atlas_registry.json first and calls `_get_builtin_registry()`
+    only when that file is missing; the file is tracked, so on the default
+    path the builtin literal never runs. This test once asserted the builtin
+    alone, so it stayed green while `atlas_search` and `atlas_info` handed
+    agents a phantom 18hpf/36hpf/48hpf vocabulary. The JSON, not the builtin,
+    was the copy `atlas_search` actually read at run3 — the JSON-only
+    "Farnsworth et al., eLife 2020" block for DanioCell came back verbatim in
+    a run3 trace, which is what proves the JSON was served, not the builtin.
+    (The old registry's marginal effect on the run3 *vocabulary itself* was
+    smaller than that: at the commit those traces record, the builtin
+    fallback already carried 18hpf and 48hpf itself, and its DanioCell list
+    was byte-identical to the JSON's — the JSON-only delta was one string,
+    36hpf. Both `sdk/prompts.py` and `atac_tools.py` are corrected on this
+    branch, so the registry JSON is now the only remaining live source of
+    the phantom stages — that is the case this test makes, in the present
+    tense, and it needs no historical trace to stand on.)
+    """
+    import json as jsonlib
+
+    from agenticcre.sdk.tools.atlas_tools import (
+        DANIOCELL_STAGE_GROUPS,
+        DEFAULT_REGISTRY_PATH,
+        _get_builtin_registry,
+        atlas_search,
+    )
+
+    # An emptied vocabulary would make every loop below pass with no work.
+    assert len(ZEBRAHUB_DECIMA_TIMEPOINTS) == 10
+
+    builtin = _get_builtin_registry()["zebrafish"]
+    tps = builtin["zebrahub"]["timepoints"]
     assert tps == ZEBRAHUB_DECIMA_TIMEPOINTS, (
-        f"atlas_tools zebrahub timepoints {tps} diverge from the single source "
+        f"builtin zebrahub timepoints {tps} diverge from the single source "
         f"of truth {ZEBRAHUB_DECIMA_TIMEPOINTS}"
+    )
+    assert builtin["daniocell"]["timepoints"] == DANIOCELL_STAGE_GROUPS
+
+    # The committed registry, which shadows the builtin. Require it: were it
+    # absent, every assertion below would silently re-check the fallback —
+    # the exact way the original version of this test became vacuous.
+    assert Path(DEFAULT_REGISTRY_PATH).exists(), (
+        f"{DEFAULT_REGISTRY_PATH} is tracked and must exist"
+    )
+    with open(DEFAULT_REGISTRY_PATH) as fh:
+        on_disk = jsonlib.load(fh)["zebrafish"]
+    assert on_disk["zebrahub"]["timepoints"] == ZEBRAHUB_DECIMA_TIMEPOINTS, (
+        f"atlas_registry.json zebrahub timepoints "
+        f"{on_disk['zebrahub']['timepoints']} diverge from the single source "
+        f"of truth {ZEBRAHUB_DECIMA_TIMEPOINTS}. The JSON shadows the builtin "
+        f"literal, so this list is what agents receive"
+    )
+    assert on_disk["daniocell"]["timepoints"] == DANIOCELL_STAGE_GROUPS, (
+        f"atlas_registry.json daniocell timepoints "
+        f"{on_disk['daniocell']['timepoints']} are not the verbatim V3 "
+        f"stage.group values {DANIOCELL_STAGE_GROUPS}"
+    )
+
+    # What the agent-facing tool returns, which is the only copy that matters.
+    monkeypatch.delenv("ATLAS_REGISTRY_PATH", raising=False)
+    result = atlas_search("zebrafish")
+    served = {a["id"]: a["timepoints"] for a in result["atlases"]}
+    assert served["zebrahub"] == ZEBRAHUB_DECIMA_TIMEPOINTS
+    assert served["daniocell"] == DANIOCELL_STAGE_GROUPS
+    for phantom in ("18hpf", "36hpf", "48hpf"):
+        assert phantom not in served["zebrahub"], (
+            f"atlas_search still advertises the phantom {phantom} for Zebrahub"
+        )
+        assert phantom not in served["daniocell"]
+
+    # Every real Zebrahub timepoint must match the filter (exact string
+    # equality, atlas_tools.py:196-198). Before the fix, 12hpf, 19hpf, 2dpf,
+    # 3dpf and 10dpf each returned n_atlases=0, which reads as a hard
+    # coverage limit rather than a stale literal. `served["zebrahub"] ==
+    # ZEBRAHUB_DECIMA_TIMEPOINTS` above already implies this under exact-match
+    # filtering, so this loop is redundant on purpose — it pins the FAILURE
+    # MODE (a missing timepoint reads as "no coverage"), not new information.
+    # It intentionally passes no `modality` and asserts nothing about ATAC
+    # coverage; the Zebrahub multiome ATAC vocabulary is a third, disjoint
+    # set of somite strings guarded separately below.
+    for tp in ZEBRAHUB_DECIMA_TIMEPOINTS:
+        ids = [a["id"] for a in atlas_search("zebrafish", timepoint=tp)["atlases"]]
+        assert "zebrahub" in ids, f"atlas_search finds no Zebrahub atlas at {tp}"
+
+
+def test_daniocell_stays_reachable_through_a_documented_timepoint_format(monkeypatch):
+    """DanioCell must answer to a query an agent can actually build.
+
+    A first pass at this fix corrected the served vocabulary but left
+    DanioCell's entry answering only to padded stage.group ranges that no
+    schema or docstring named — `atlas_search("zebrafish", timepoint="24hpf")`
+    stopped returning daniocell, and nothing told the agent what format would
+    work instead. The `atlas_search` input schema still documented only
+    "e.g., '16hpf'", so a re-run had no documented way to reach DanioCell's
+    24 hpf coverage at all.
+
+    The fix adds a per-atlas `timepoint_format` field to the payload and
+    updates the schema description to say formats vary by atlas. This test
+    asserts the CLAIM the field must support (a documented format that
+    actually resolves to a match), not a decorative token — the schema
+    assertion below would fail just as hard if the description still read
+    "(e.g., '16hpf')" with unrelated words added around it.
+    """
+    from agenticcre.sdk.tools.atlas_tools import (
+        ATLAS_TOOL_SCHEMAS,
+        DANIOCELL_STAGE_GROUPS,
+        atlas_search,
+    )
+
+    monkeypatch.delenv("ATLAS_REGISTRY_PATH", raising=False)
+    result = atlas_search("zebrafish")
+    daniocell_result = next(a for a in result["atlases"] if a["id"] == "daniocell")
+    assert daniocell_result["timepoint_format"], (
+        "atlas_search must tell the agent what format daniocell's "
+        "timepoints are in, or the values it returns are unqueryable"
+    )
+
+    range_covering_24hpf = " 24-34"
+    assert range_covering_24hpf in DANIOCELL_STAGE_GROUPS
+    hit_ids = [
+        a["id"]
+        for a in atlas_search("zebrafish", timepoint=range_covering_24hpf)["atlases"]
+    ]
+    assert "daniocell" in hit_ids, (
+        "atlas_search does not find DanioCell using its own documented "
+        f"timepoint format ({range_covering_24hpf!r})"
+    )
+
+    search_schema = next(s for s in ATLAS_TOOL_SCHEMAS if s["name"] == "atlas_search")
+    timepoint_description = search_schema["input_schema"]["properties"]["timepoint"][
+        "description"
+    ]
+    assert (
+        "timepoint_format" in timepoint_description
+        or "varies" in timepoint_description.lower()
+    ), (
+        f"atlas_search schema still offers a single timepoint format: "
+        f"{timepoint_description!r}"
     )
 
 
