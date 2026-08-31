@@ -1149,8 +1149,26 @@ class FileLoggingHooks:
                         "args_summary": _summarize_args(call.get("tool_input")),
                         "reasoning": call.get("reasoning", "") or "",
                         "risk_tier": TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM"),
-                        "success": call.get("tool_output") is not None,
-                        "duration_s": None,
+                        # Prefer the outcome the call record carries. The
+                        # live path (_finalize_observation) writes
+                        # ``success = not is_error``, and agent.py's
+                        # _record_call_outcome now writes the same field onto
+                        # the call record; deriving it a second time from
+                        # ``tool_output is not None`` disagrees with both,
+                        # because a FAILED call also carries a payload -- its
+                        # error text. That made cli/review.py:283 render a tick
+                        # and make_review_v2.py:1363 read ok=True for a call
+                        # the trace grades as failed. Fall back to the old
+                        # derivation only for a record that predates the field.
+                        "success": (
+                            call["success"]
+                            if call.get("success") is not None
+                            else call.get("tool_output") is not None
+                        ),
+                        "duration_s": (
+                            round(call["duration_ms"] / 1000.0, 3)
+                            if call.get("duration_ms") is not None else None
+                        ),
                         "result_summary": _summarize_result(call.get("tool_output")),
                         "artifacts": [],
                     }

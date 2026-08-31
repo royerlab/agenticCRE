@@ -249,6 +249,54 @@ def test_call_that_never_returns_is_not_graded_as_clean():
     assert _bench_ok(call) is False
 
 
+def test_observation_log_agrees_with_the_trace_on_a_failed_call(tmp_path):
+    """The rebuild path must not contradict the trace.
+
+    ``FileLoggingHooks.rebuild_observation_log_from_tool_calls`` derived
+    ``success`` a second, independent way — ``tool_output is not None`` — which
+    reads True for a FAILED call, because a failed call also carries a payload:
+    its error text. So observation_log.jsonl said ok and trace.json said
+    failed, for the same call, by construction. cli/review.py:283 renders a
+    tick from the observation log and make_review_v2.py:1363 computes
+    ``ok = o.get("success") is not False`` from it, so both reviewer-facing
+    artifacts graded the 1800 s abort as clean.
+
+    The record now prefers the authoritative field written by
+    ``_record_call_outcome``, and carries the duration the call recorded.
+    """
+    from agenticcre.hooks import FileLoggingHooks
+
+    agent = _agent()
+    _issue(agent, "toolu_bad", tool_name="mcp__optimization__decima_optimize")
+    _deliver(agent, "toolu_bad",
+             "MCP tool decima_optimize: no response or progress for 1800s",
+             is_error=True)
+    _issue(agent, "toolu_good", tool_name="mcp__prediction__decima_predict")
+    _deliver(agent, "toolu_good", '{"target_mean": 0.9}', is_error=False)
+    calls = agent._result.tool_calls
+
+    log = tmp_path / "observation_log.jsonl"
+    hooks = FileLoggingHooks()
+    hooks.observation_log_file = log
+    hooks.rebuild_observation_log_from_tool_calls(calls)
+
+    recs = [json.loads(ln) for ln in log.read_text().splitlines() if ln.strip()]
+    assert len(recs) == 2
+    by_tool = {r["tool"]: r for r in recs}
+    bad = by_tool["decima_optimize"]
+    good = by_tool["decima_predict"]
+
+    # The whole point: the two artifacts must not disagree.
+    assert bad["success"] is False, (
+        "the observation log must not grade the 1800s abort as a success while "
+        "the trace grades it a failure"
+    )
+    assert good["success"] is True, "a call that returned must still read ok"
+    # make_review_v2.py:1363 and cli/review.py:283 read exactly this field.
+    assert (bad["success"] is not False) is False
+    assert bad["duration_s"] is not None, "the recorded duration must survive"
+
+
 # =====================================================================
 # D01 mechanism 2 — report assembly must not drop the only copy of a
 # designed sequence, and must not move a pick while repairing it.
