@@ -55,6 +55,44 @@ _ensure_cuda_alloc_conf()
 # all but a 141 GB h200.  Override via AGENTICCRE_BORZOI_EVOLVE_BATCH.
 BORZOI_EVOLVE_BATCH_SIZE = max(1, int(os.environ.get("AGENTICCRE_BORZOI_EVOLVE_BATCH", "4")))
 
+# Aggregation functions, kept as an explicit table so an unknown name fails
+# loudly instead of falling through to a default.  The keys are the names
+# gReLU's ``Specificity`` accepts for ``on_aggfunc`` / ``off_aggfunc``; the
+# values are the numpy equivalents used to pool the reported trajectory.
+_AGGFUNCS: Dict[str, Any] = {
+    "sum": np.sum,
+    "mean": np.mean,
+    "max": np.max,
+    "min": np.min,
+}
+
+# Two disclosure keys carry a boolean or a list and nothing that says what to
+# do about it. Both mark a payload that LOOKS complete, so each ships a note
+# that explains itself where it is read -- the same shape as
+# ``annotations.PARTIAL_COVERAGE_PREFIX`` and ``mammalian_known_cres``'s
+# ``tss_note``. Neither the MCP tool description nor any skill or prompt tells
+# an agent to read ``truncated`` or ``unresolved_celltypes``, and Run3 shows
+# both being missed: armA_X6 step 16 read a 200-row payload of 330 matches as
+# the complete set of skeletal-muscle tracks and concluded "no RNA tracks",
+# and the whole point of returning partial scores is that the caller must not
+# report them as the panel it asked for.
+TRUNCATION_NOTE = (
+    "TRUNCATED LIST. `tracks` holds returned_count of filtered_count matching "
+    "tracks -- the rest were cut by max_rows and are NOT in this payload. Do "
+    "not conclude that a track type is absent from this model from these rows: "
+    "raise max_rows, or narrow `contains` / `assay`, before making any claim "
+    "about what the model does or does not cover."
+)
+
+PARTIAL_PANEL_NOTE = (
+    "PARTIAL PANEL. `filtered` covers ONLY the celltype queries that matched a "
+    "track. The queries in unresolved_celltypes matched nothing and were never "
+    "scored, so this result does not describe the panel you asked for: do not "
+    "report specificity, off-target activity or 'checked N cell types' over it. "
+    "Find each missing label's real name with list_celltypes(contains=...) and "
+    "re-run, or state in the report which cell types went unscored."
+)
+
 
 # Model registry: (model_short_name, organism) -> config
 # seq_len is filled in at load time from model.data_params when None.
@@ -165,7 +203,19 @@ class GReLUTools:
         assay: Optional[str] = None,
         max_rows: int = 200,
     ) -> Dict[str, Any]:
-        """Query the tasks DataFrame. `contains` substring-matches any string column."""
+        """Query the tasks DataFrame.
+
+        ``contains`` and ``assay`` match as literal substrings, case-insensitively
+        (``regex=False``), which is what this docstring has always promised.
+        Before this the pandas default made them regexes; no Run3 query carried
+        a metacharacter, so the divergence was latent rather than observed.
+
+        ``filtered_count`` counts the matches and ``returned_count`` counts the
+        rows in ``tracks``; ``truncated`` says whether they differ.  Run3 armA_X6
+        step 16 read a 200-row payload of 330 matches as the complete set and
+        concluded "no RNA skeletal-muscle tracks" from it — its own assay counts
+        (4 ATAC + 64 CAGE + 75 ChIP + 57 DNase) sum to exactly the 200-row cap.
+        """
         self._load_model()
         df = self._tasks_df
 
@@ -174,37 +224,61 @@ class GReLUTools:
             for col in df.columns:
                 if df[col].dtype == object:
                     mask |= (
-                        df[col].astype(str).str.contains(contains, case=False, na=False)
+                        df[col].astype(str).str.contains(
+                            contains, case=False, na=False, regex=False
+                        )
                     ).to_numpy()
             df = df[mask]
 
         if assay is not None and "assay" in df.columns:
             df = df[
-                df["assay"].astype(str).str.contains(assay, case=False, na=False)
+                df["assay"].astype(str).str.contains(
+                    assay, case=False, na=False, regex=False
+                )
             ]
 
-        return {
+        tracks = df.head(max_rows)
+        truncated = bool(len(df) > len(tracks))
+        out: Dict[str, Any] = {
             "model": self.model_name,
             "organism": self.organism,
             "description": self.config["description"],
             "total_tracks": int(len(self._tasks_df)),
             "columns": list(self._tasks_df.columns),
             "filtered_count": int(len(df)),
-            "tracks": df.head(max_rows).reset_index().rename(
+            "returned_count": int(len(tracks)),
+            "max_rows": int(max_rows),
+            "truncated": truncated,
+            "tracks": tracks.reset_index().rename(
                 columns={"index": "track_idx"}
             ).to_dict(orient="records"),
         }
+        # A bare ``truncated: true`` was missed once already; say what it means
+        # for a conclusion, in the payload, only when it is true.
+        if truncated:
+            out["truncation_note"] = TRUNCATION_NOTE
+        return out
 
-    def _resolve_celltypes(
+    def _resolve_celltypes_partial(
         self, names_or_idx: List[Union[str, int]]
-    ) -> List[int]:
-        """Resolve a mixed list of integer indices and string substring queries
-        to a sorted, deduplicated list of track indices."""
+    ) -> Tuple[List[int], List[str]]:
+        """Resolve as many queries as possible; report the rest.
+
+        Returns ``(indices, unresolved)``.  An out-of-range integer index still
+        raises — that is a caller error, not a vocabulary miss.  String queries
+        match as literal substrings (``regex=False``).
+
+        Run3 armA_X6 (second session) step 12 asked for six labels, ran an
+        8.06 s forward pass, and returned only
+        ``"No track matches celltype query 'T cell'"`` — the five index sets
+        that had resolved were discarded with it.
+        """
         if not names_or_idx:
-            return []
+            return [], []
         self._load_model()
         df = self._tasks_df
         indices: List[int] = []
+        unresolved: List[str] = []
 
         for item in names_or_idx:
             if isinstance(item, (int, np.integer)):
@@ -220,17 +294,96 @@ class GReLUTools:
             for col in df.columns:
                 if df[col].dtype == object:
                     mask |= (
-                        df[col].astype(str).str.contains(str(item), case=False, na=False)
+                        df[col].astype(str).str.contains(
+                            str(item), case=False, na=False, regex=False
+                        )
                     ).to_numpy()
             found = df.index[mask].tolist()
             if not found:
-                raise ValueError(
-                    f"No track matches celltype query {item!r} "
-                    f"(checked columns: {list(df.columns)})"
-                )
+                unresolved.append(str(item))
+                continue
             indices.extend(found)
 
-        return sorted(set(int(i) for i in indices))
+        return sorted(set(int(i) for i in indices)), unresolved
+
+    def _resolve_celltypes(
+        self, names_or_idx: List[Union[str, int]]
+    ) -> List[int]:
+        """Resolve a mixed list of integer indices and string substring queries
+        to a sorted, deduplicated list of track indices.
+
+        Raises on the first unresolvable query.  ``optimize_sequence`` uses this
+        strict form on both its target and its off-target list, so an objective
+        is never built over a panel that is missing a label the caller asked
+        for.  Callers that would rather keep the queries that did resolve use
+        ``_resolve_celltypes_partial`` and read ``unresolved``.
+        """
+        indices, unresolved = self._resolve_celltypes_partial(names_or_idx)
+        if unresolved:
+            raise ValueError(
+                f"No track matches celltype query {unresolved[0]!r} "
+                f"(checked columns: {list(self._tasks_df.columns)})"
+            )
+        return indices
+
+    def _pool_length_axis(
+        self, preds: Any, aggregate_length: str = "sum"
+    ) -> np.ndarray:
+        """Collapse the length axis of a prediction block to ``(N, Tasks)``.
+
+        The task axis is *resolved* against ``len(self._tasks_df)`` rather than
+        assumed, and a block that matches no axis raises here.  The invariant
+        ``len(pooled) == len(self._tasks_df)`` was previously unenforced, so a
+        block whose task count did not match the model's was pooled and returned
+        as a plausible score: Run3 armA_X3 steps 119/121 logged
+        ``total_tracks: 1``, ``std: 0.0``, ``success: true`` for a 204-track
+        CATlas model, and every explicit track index then failed with the bare
+        ``"index 66 is out of bounds for axis 0 with size 1"`` (armA_X4 steps
+        73/74 — step 74 passed the string "Hepatocyte", which resolved to index
+        66 against the 204-row tasks_df in the same call).
+
+        Why that block was wrong is NOT established, and this guard does not
+        claim to explain it.  The real CATlas checkpoint returns ``(1, 204, 1)``
+        at 200 bp (measured on CPU 2026-08-31) and its 204 values sum to
+        20.0729, while the logged scalar was 0.3188 — not the sum, the mean or
+        the max of the correct vector.  The divergence between the two tools
+        inside one session, on one shared ``GReLUTools`` instance, is tracked as
+        a separate module/environment-resolution defect.  Because a shape check
+        alone cannot separate a right block from a wrong one of the right shape,
+        ``predict_activity`` also reports the serving checkpoint and module.
+
+        Axis tie-break: a 3-D block whose axes 1 and 2 both equal the task count
+        is read as ``(N, Tasks, Length)``, gReLU's documented order.
+        """
+        if aggregate_length not in _AGGFUNCS:
+            # Derived from the table, never restated: _AGGFUNCS carries "min"
+            # too, and a hand-written list drifts into claiming a value is
+            # rejected when it is accepted.
+            raise ValueError(
+                f"aggregate_length must be one of {sorted(_AGGFUNCS)}; "
+                f"got {aggregate_length!r}"
+            )
+        aggfunc = _AGGFUNCS[aggregate_length]
+        arr = np.asarray(preds)
+        n_tasks = int(len(self._tasks_df))
+
+        if arr.ndim == 2 and arr.shape[1] == n_tasks:
+            return arr  # head with no length axis: already (N, Tasks)
+        if arr.ndim == 3:
+            if arr.shape[1] == n_tasks:
+                return aggfunc(arr, axis=2)  # (N, Tasks, Length)
+            if arr.shape[2] == n_tasks:
+                return aggfunc(arr, axis=1)  # (N, Length, Tasks)
+        raise ValueError(
+            f"Cannot locate the task axis of a {self.model_name}/{self.organism} "
+            f"prediction with shape {arr.shape}: no axis has length {n_tasks}, "
+            f"the model's task count. Refusing to guess the axis order, because "
+            f"a wrong guess returns a plausible score for the wrong quantity. "
+            f"Check that the loaded checkpoint is the one you meant "
+            f"(repo_id={self.config['repo_id']}, "
+            f"filename={self.config['filename']}) and that the serving module is "
+            f"{os.path.abspath(__file__)}."
+        )
 
     def _validate_sequence(self, sequence: str) -> str:
         """Validate sequence. Strict length check for context-dependent models."""
@@ -256,27 +409,39 @@ class GReLUTools:
         celltypes: Optional[List[Union[str, int]]] = None,
         aggregate_length: str = "sum",
     ) -> Dict[str, Any]:
-        """Predict per-track activity for one sequence."""
+        """Predict per-track activity for one sequence.
+
+        ``total_tracks`` always equals the model's task count: the task axis is
+        resolved, not assumed, and a block that matches no axis raises (see
+        ``_pool_length_axis``).  ``provenance`` names the checkpoint and the
+        module file that produced the numbers, because a shape check alone
+        cannot tell a correct block from an incorrect one of the same shape.
+
+        Celltype queries that match no track are listed in
+        ``unresolved_celltypes`` and the queries that did resolve are still
+        scored; a call where *nothing* resolves raises.  This is a change in
+        what the caller sees: one unmatched label used to discard the whole
+        forward pass, and a caller that ignores ``unresolved_celltypes`` can now
+        report over a panel missing cell types it believes it checked.
+        ``optimize_sequence`` stays strict and raises on any unresolved label.
+        """
         self._load_model()
         seq = self._validate_sequence(sequence)
 
         preds = self._model.predict_on_seqs([seq], device=self.device)
-        arr = np.asarray(preds).squeeze(0)  # (Tasks, Length)
-        if aggregate_length == "sum":
-            pooled = arr.sum(axis=-1)
-        elif aggregate_length == "mean":
-            pooled = arr.mean(axis=-1)
-        elif aggregate_length == "max":
-            pooled = arr.max(axis=-1)
-        else:
-            raise ValueError(
-                f"aggregate_length must be one of 'sum', 'mean', 'max'; got {aggregate_length!r}"
-            )
+        pooled = self._pool_length_axis(preds, aggregate_length)[0]
 
         result: Dict[str, Any] = {
             "model": self.model_name,
             "organism": self.organism,
             "total_tracks": int(len(pooled)),
+            "aggregate_length": aggregate_length,
+            "provenance": {
+                "repo_id": self.config["repo_id"],
+                "filename": self.config["filename"],
+                "model_task_count": int(len(self._tasks_df)),
+                "module_file": os.path.abspath(__file__),
+            },
             "summary": {
                 "mean": float(np.mean(pooled)),
                 "max": float(np.max(pooled)),
@@ -286,7 +451,12 @@ class GReLUTools:
         }
 
         if celltypes:
-            indices = self._resolve_celltypes(celltypes)
+            indices, unresolved = self._resolve_celltypes_partial(celltypes)
+            if not indices:
+                raise ValueError(
+                    f"No track matches any celltype query in {list(celltypes)!r} "
+                    f"(checked columns: {list(self._tasks_df.columns)})"
+                )
             filtered = {}
             for idx in indices:
                 row = self._tasks_df.iloc[idx]
@@ -299,6 +469,11 @@ class GReLUTools:
                 filtered[key] = float(pooled[idx])
             result["filtered"] = filtered
             result["filtered_indices"] = indices
+            if unresolved:
+                result["unresolved_celltypes"] = unresolved
+                # The scores that came back are real; the PANEL is not the one
+                # the caller asked for. Say so next to the data.
+                result["celltype_coverage_note"] = PARTIAL_PANEL_NOTE
 
         return result
 
@@ -316,13 +491,43 @@ class GReLUTools:
         batch_size: int = 64,
         num_workers: int = 2,
         verbose: bool = True,
+        on_aggfunc: str = "mean",
+        off_aggfunc: str = "max",
     ) -> Dict[str, Any]:
         """Run ISM-based directed evolution on the element window.
 
         Uses `grelu.design.evolve(method="ism")` under the hood with a
         `Specificity` prediction transform. Post-processes the returned
         DataFrame into a CSV matching `agenticcre/cli/ism_viewer.py` schema.
+
+        ``on_aggfunc`` / ``off_aggfunc`` collapse the target and off-target track
+        sets and decide what ISM actually optimises.  They were hardcoded
+        ``"mean"`` / ``"max"`` and named nowhere in the result, so Run3 armA_X1's
+        ``best_score -1831.4776 = 2550.80 - 4382.28`` could not be reproduced
+        from its own payload.  They are now caller-settable and echoed in both
+        the result and the trajectory CSV, so two runs of this tool that
+        optimise different objectives can be told apart.  The number armA_X1
+        reported as its headline (-0.5412) came from that run's own driver
+        arithmetic over ``grelu_predict``'s per-track dict, not from this
+        transform, and is unaffected by either argument.
+
+        The defaults do not move.  ``mean`` on the target is a soft AND over the
+        target set: with the CATlas 204 unstranded cell types and the 3-task
+        MPRA model there are no strand pairs at all, and a target set such as
+        armA_X3's ``["V Cardiomyocyte", "A Cardiomyocyte"]`` means "both
+        chambers must rise".  Passing ``on_aggfunc="max"`` turns that into
+        "either chamber suffices" — reasonable for a stranded +/- pair of one
+        experiment, wrong for two distinct cell types.  Choose per call.
+
+        Both target and off-target labels resolve strictly: any label that
+        matches no track raises, so an objective is never built over a panel
+        that silently lost a cell type.
         """
+        for _name, _value in (("on_aggfunc", on_aggfunc), ("off_aggfunc", off_aggfunc)):
+            if _value not in _AGGFUNCS:
+                raise ValueError(
+                    f"{_name} must be one of {sorted(_AGGFUNCS)}; got {_value!r}"
+                )
         self._load_model()
         import torch
         import grelu.design
@@ -337,9 +542,17 @@ class GReLUTools:
             raise ValueError("At least one target celltype must resolve to a track index.")
 
         if off_target_celltypes:
+            off_target_source = "explicit"
             off_idx = self._resolve_celltypes(off_target_celltypes)
             off_idx = [i for i in off_idx if i not in set(target_idx)]
         else:
+            # Implicit "every other track" background.  Recorded because it can
+            # be degenerate: Run3 armA_X3 optimised CATlas against all 202
+            # non-target tracks on three seeds and finished with T=0.9999895,
+            # B=0.9999983, best_score -8.8e-06 and no error, which reads as a
+            # completed optimization.  An explicit 8-track panel on the same
+            # target reached T=0.994 / panelmax=0.023.
+            off_target_source = "all_other_tracks"
             off_idx = [i for i in range(len(self._tasks_df)) if i not in set(target_idx)]
 
         if not off_idx:
@@ -378,12 +591,17 @@ class GReLUTools:
         spec_transform = Specificity(
             on_tasks=target_idx,
             off_tasks=off_idx,
-            on_aggfunc="mean",
-            off_aggfunc="max",
+            on_aggfunc=on_aggfunc,
+            off_aggfunc=off_aggfunc,
             compare_func=compare_func,
             length_aggfunc="sum",
             model=self._model,
         )
+        # gReLU resolves the aggfunc names to callables and keeps no record of
+        # the names.  Carry them on the transform so the objective a run
+        # optimised is readable from the object itself.
+        spec_transform.on_aggfunc = on_aggfunc
+        spec_transform.off_aggfunc = off_aggfunc
 
         # Insertion-site (Borzoi 524 kb) models must run a small evolve batch:
         # the per-iteration batched forward pass on the full-length context
@@ -393,6 +611,19 @@ class GReLUTools:
             if self.config.get("needs_insertion_site")
             else int(batch_size)
         )
+        # Announce the clamp regardless of `verbose`, and echo it in the result.
+        # Run3 armA_X1's pre-edit driver requested batch_size=8 with
+        # verbose=False; ism_run.log's 150-batch DataLoaders over 600 candidates
+        # (200 positions x 3 alternate bases) put the effective batch at 4, the
+        # same count as the later batch_size=4 runs, so the clamp fired and the
+        # only line that named it was suppressed.  No OOM appears in any log of
+        # that run; this print discloses the clamp, nothing more.
+        if evolve_batch_size != int(batch_size):
+            print(
+                f"  batch_size clamped {int(batch_size)} -> {evolve_batch_size} "
+                f"for insertion-site model {self.model_name}/{self.organism} "
+                f"(cap AGENTICCRE_BORZOI_EVOLVE_BATCH={BORZOI_EVOLVE_BATCH_SIZE})"
+            )
 
         if verbose:
             print(
@@ -439,10 +670,11 @@ class GReLUTools:
         # insertion-site models; the best-per-iter list is small.
         eval_batch_size = 1 if self.config.get("needs_insertion_site") else int(batch_size)
         pred_batch = self._predict_on_seqs_chunked(best_seqs_per_iter, batch_size=eval_batch_size)
-        arr = np.asarray(pred_batch)  # (N_iters, Tasks, Length)
-        pooled = arr.sum(axis=-1)  # (N_iters, Tasks)
-        tm_vals = pooled[:, target_idx].mean(axis=1)
-        bm_vals = pooled[:, off_idx].max(axis=1)
+        # Same resolved task axis as predict_activity — this path assumed the
+        # axis order too, and unguarded it fails the same way.
+        pooled = self._pool_length_axis(pred_batch, "sum")  # (N_iters, Tasks)
+        tm_vals = _AGGFUNCS[on_aggfunc](pooled[:, target_idx], axis=1)
+        bm_vals = _AGGFUNCS[off_aggfunc](pooled[:, off_idx], axis=1)
 
         if output_csv is None:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -458,6 +690,8 @@ class GReLUTools:
             bm_vals,
             compare_func,
             start_time,
+            on_aggfunc,
+            off_aggfunc,
         )
         if verbose:
             print(f"  Wrote trajectory: {output_csv}")
@@ -477,6 +711,13 @@ class GReLUTools:
             "off_target_indices": off_idx,
             "target_mean_final": float(tm_vals[-1]),
             "background_mean_final": float(bm_vals[-1]),
+            # The two keys above are aggregates, not necessarily means; these
+            # name the functions that produced them.
+            "on_aggfunc": on_aggfunc,
+            "off_aggfunc": off_aggfunc,
+            "off_target_source": off_target_source,
+            "batch_size_requested": int(batch_size),
+            "batch_size_effective": int(evolve_batch_size),
             "num_iterations": int(max_iterations),
             "objective": objective,
             "output_csv": output_csv,
@@ -543,8 +784,18 @@ class GReLUTools:
         bm_vals: np.ndarray,
         compare_func: str,
         start_time: float,
+        on_aggfunc: str = "mean",
+        off_aggfunc: str = "max",
     ) -> None:
-        """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP."""
+        """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP.
+
+        ``target_mean`` / ``background_mean`` keep their names because
+        ``ism_viewer._COLUMN_MAP`` reads them, but their values are whatever
+        ``on_aggfunc`` / ``off_aggfunc`` produced.  Both names are written as
+        extra columns on every row, so a CSV states the objective that made it
+        instead of leaving two files with identical headers meaning different
+        things.  The viewer ignores unknown columns.
+        """
         import pandas as pd
 
         per_iter: Dict[int, Dict[str, Any]] = {}
@@ -578,6 +829,8 @@ class GReLUTools:
                     "sequence",
                     "time_elapsed",
                     "converged",
+                    "on_aggfunc",
+                    "off_aggfunc",
                 ]
             )
             n_iters = len(best_seqs_per_iter)
@@ -603,5 +856,7 @@ class GReLUTools:
                         seq,
                         f"{time.time() - start_time:.1f}",
                         "True" if i == final_iter else "False",
+                        on_aggfunc,
+                        off_aggfunc,
                     ]
                 )
