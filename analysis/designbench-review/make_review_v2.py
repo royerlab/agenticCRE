@@ -1289,21 +1289,94 @@ def rail_rows_html():
     return "".join(out)
 
 
-def pane_html(run_id, plan_items, tl, decs, so, ct_re):
+
+def caveat_view(oc):
+    """The oracle-caveat panel, server-rendered.
+
+    Promoted into the first pass by team-lead: it holds the verbatim quotes that
+    BIO-3 and BIO-5 are answered from, and most of today went into verifying those
+    quotes. `claims_it_made` and `basis_it_gave` render inside <q> and are the
+    run's own words -- _validate_caveat_quotes() aborts the build if they are not.
+    """
+    if not oc:
+        return ""
+
+    def kv(k, v, cls=""):
+        if not v:
+            return ""
+        return ('<div class="oc-r%s"><div class="oc-k">%s</div>'
+                '<div class="oc-v">%s</div></div>'
+                % ((" " + cls) if cls else "", k, v))
+
+    phantom = oc.get("phantom_stage")
+    given = "".join(
+        '<span class="oc-chip %s"%s>%s%s</span>'
+        % ("oc-phantom" if st == phantom else "oc-given",
+           (' title="This stage does not exist. The harness invented it."'
+            if st == phantom else ""),
+           esc(st), " &#10007;" if st == phantom else "")
+        for st in (oc.get("stage_list_given") or []))
+    real = "".join('<span class="oc-chip oc-given">%s</span>' % esc(st)
+                   for st in (oc.get("stage_list_real") or []))
+    hidden = "".join(
+        '<span class="oc-chip oc-hidden">%s%s<b>%d</b></span>'
+        % (esc(h["stage"]),
+           (" <i>= %s</i>" % esc(h["also_written"])) if h.get("also_written") else "",
+           h["heads"])
+        for h in (oc.get("hidden_stages") or []))
+    bears = "".join('<span class="oc-chip oc-item">%s</span>' % esc(x)
+                    for x in (oc.get("bears_on") or []))
+    ex = oc.get("stage_that_existed")
+    rows = [
+        kv("It was given", given),
+        kv("The real list", real),
+        kv("Hidden from it", hidden),
+        kv("The stage it needed", esc(oc.get("stage_it_needed") or "")),
+        kv("That stage really had",
+           ("<b>%d</b> cell types" % ex["heads"]) if ex else ""),
+        kv("What it claimed",
+           '<q class="oc-q">%s</q>' % tokens_to_html(oc["claims_it_made"])
+           if oc.get("claims_it_made") else ""),
+        kv("The basis it gave",
+           '<q class="oc-q">%s</q>' % tokens_to_html(oc["basis_it_gave"])
+           if oc.get("basis_it_gave") else ""),
+        kv("From this same batch", esc(oc.get("internal_control") or ""), "oc-ctl"),
+        kv("Bears on", bears, "oc-bears"),
+        kv("Fixed by", esc(oc.get("fixed_by") or "")),
+    ]
+    return ('<aside class="ocav" data-group="%s"><p class="oc-h">%s</p>'
+            '<p class="oc-gm">%s</p>%s</aside>'
+            % (esc(oc.get("group") or "?"),
+               esc(oc.get("headline") or ""),
+               esc(oc.get("group_means") or ""),
+               "".join(rows)))
+
+
+def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing=""):
     """One pane, server-rendered. Blocks 1-5 from the builders that were already
     here, plus the scoring grid. A pane that cannot be built raises, and the build
     stops -- which is the whole point of moving this out of the browser."""
+    # The headings are h3.stage and block 4 is wrapped in .verdict because
+    # evTarget() in the renderer resolves the evidence buttons' scroll targets by
+    # querySelectorAll('h3.stage')[2] and [4] and by '.verdict'. Inventing my own
+    # class names here made all six evidence buttons and every declared fallback
+    # dead -- five of the 13 items point a reviewer at one of those targets.
     return (
         '<section class="pane" id="pane-%s" data-item="%s">'
-        '<div class="blk" data-b="0"><h4 class="bh">1 &middot; What it planned</h4>%s</div>'
-        '<div class="blk" data-b="1"><h4 class="bh">2 &middot; Who did what, and when</h4>%s</div>'
-        '<div class="blk" data-b="2"><h4 class="bh">3 &middot; Every decision it recorded</h4>%s</div>'
-        '<div class="blk" data-b="3"><h4 class="bh">4 &middot; What it concluded</h4>%s</div>'
-        '<div class="blk" data-b="5"><h4 class="bh">6 &middot; Score this run</h4>%s</div>'
+        '<div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>%s</div>'
+        '<div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>%s</div>'
+        '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s</div>'
+        '<div class="blk" data-b="3"><h3 class="stage">4 &middot; What it concluded</h3>'
+        '%s<div class="verdict">%s</div></div>'
+        '<div class="blk" data-b="4"><h3 class="stage">5 &middot; Closing argument</h3>'
+        '<div class="prose">%s</div></div>'
+        '<div class="blk" data-b="5"><h3 class="stage">6 &middot; Score this run</h3>%s</div>'
         '</section>'
         % (esc(run_id), esc(run_id),
            plan_card(plan_items), workflow_view(tl), reasoning_rows(decs),
-           verdict_view(so, ct_re), sc_grid(run_id)))
+           caveat_view(oc), verdict_view(so, ct_re),
+           closing or '<p class="none">No closing argument recorded.</p>',
+           sc_grid(run_id)))
 
 
 def oracle_caveat(item):
@@ -2061,7 +2134,9 @@ def main():
         for d in decs:
             rc[d["role"]] = rc.get(d["role"], 0) + 1
 
-        panes_html.append(pane_html(item, plan_items, tl, decs, so, ct_re))
+        panes_html.append(pane_html(
+            item, plan_items, tl, decs, so, ct_re,
+            oc=oracle_caveat(item), closing=tr.get('closing_html') or ''))
         runs.append({
             "id": item,
             # Kept in the data and never rendered: the pipeline needs the tier and a
@@ -5353,7 +5428,27 @@ RENDERER_JS = r"""/* ===========================================================
   window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml,
                       applyEvidence: applyEvidence, evFields: EV_FIELDS,
                       evState: EV_STATE, lastEvidence: null };
-  window.DBRENDER.ids = build();
+  /* Cheap insurance, and the single line that would have turned a day of blind
+     verification into one Chrome run. build() threw and the page went blank while
+     every static check stayed green, because separate <script> blocks evaluate
+     independently: glue.js still ran, the readout still printed, and nothing
+     anywhere said the renderer had died. Now it says so in the title, which
+     --dump-dom reads with no stub and no reimplementation. */
+  try {
+    window.DBRENDER.ids = build();
+  } catch (e) {
+    document.title = 'RENDER THREW: ' +
+      String((e && e.stack) || e).split('\n').slice(0, 3).join(' <- ');
+    var _w = document.createElement('p');
+    _w.setAttribute('style',
+      'margin:1rem;padding:.7rem 1rem;border:2px solid #b00;color:#b00;' +
+      'font-family:monospace;font-size:.85rem');
+    _w.textContent = 'The interactive layer failed to start: ' +
+      String((e && e.message) || e) + '. The panes, the rubric and the scoring ' +
+      'grid are server-rendered and still readable, but your answers will NOT be ' +
+      'saved automatically. Copy them out, and report this line.';
+    if (document.body) document.body.insertBefore(_w, document.body.firstChild);
+  }
 })();"""
 
 # Persistence, per-item timing, CSV export and submit. Keyed entirely off the
