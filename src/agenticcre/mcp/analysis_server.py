@@ -25,7 +25,7 @@ Tools (15):
 import asyncio
 import json
 import os
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from claude_agent_sdk import tool, create_sdk_mcp_server
 
@@ -359,8 +359,16 @@ async def get_known_markers_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 @tool(
     "compare_to_literature",
     enrich_description(
-        "Compare a list of TFs to published literature markers for a cell type. "
-        "Cross-references with known regulatory networks",
+        "Compare a list of TFs to published literature markers for a cell "
+        "type. Cross-references with known regulatory networks. Returns one "
+        "entry per TF under 'per_tf', plus 'n_known_markers', 'n_errors' and "
+        "'celltype_resolved'. READ 'celltype_resolved' FIRST: the curated "
+        "marker table covers 24 zebrafish cell types and exactly one human "
+        "cell type ('muscle'), so an unlisted cell type yields "
+        "celltype_resolved=false and n_known_markers=0 - which means 'this "
+        "cell type is not in the table', NOT 'none of these TFs is a known "
+        "marker'. Pass 'species' for a non-zebrafish design; the default "
+        "scores against the zebrafish table.",
         "compare_to_literature",
     ),
     {
@@ -375,13 +383,78 @@ async def get_known_markers_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Target cell type to compare against",
             },
+            "species": {
+                "type": "string",
+                "description": (
+                    "Species whose marker table to consult (default: "
+                    "zebrafish). Available: zebrafish, human."
+                ),
+                "default": "zebrafish",
+            },
         },
         "required": ["tf_list", "target_celltype"],
     },
 )
 async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
+    """MCP wrapper around motif_validate_tools.compare_to_literature.
+
+    The published schema takes a LIST of TFs; the underlying function takes
+    one ``tf_name`` at a time (motif_validate_tools.py: ``def
+    compare_to_literature(tf_name: str, target_celltype: str, species: str
+    = "zebrafish")``). This wrapper fans out over the list. Forwarding
+    ``**args`` raised ``TypeError: got an unexpected keyword argument
+    'tf_list'`` for every schema-conformant call, and the SDK delivered
+    that string to the agent as a successful tool result.
+
+    ``n_errors`` / ``celltype_resolved`` are added here because the inner
+    function returns a bare ``{"error": ...}`` when the cell type is not in
+    the marker table. Without them a payload reading "0 known markers"
+    cannot be told apart from "this cell type is absent from the table".
+    """
     mod = _get_motif_validate()
-    result = await asyncio.to_thread(mod.compare_to_literature, **args)
+    tf_list = args.get("tf_list") or []
+    if isinstance(tf_list, str):
+        tf_list = [tf_list]
+    target_celltype = args.get("target_celltype")
+    species = args.get("species", "zebrafish")
+
+    if not tf_list or not target_celltype:
+        result: Dict[str, Any] = {
+            "error": (
+                "compare_to_literature needs a non-empty tf_list and a "
+                "target_celltype."
+            ),
+            "tf_list": tf_list,
+            "target_celltype": target_celltype,
+        }
+    else:
+        def _fan_out() -> List[Dict[str, Any]]:
+            entries = []
+            for tf in tf_list:
+                entry = mod.compare_to_literature(
+                    tf_name=tf,
+                    target_celltype=target_celltype,
+                    species=species,
+                )
+                # The error branch returns no tf_name; keep every entry
+                # attributable to the TF that produced it.
+                entry.setdefault("tf_name", tf)
+                entries.append(entry)
+            return entries
+
+        per_tf = await asyncio.to_thread(_fan_out)
+        n_errors = sum(1 for entry in per_tf if entry.get("error"))
+        result = {
+            "target_celltype": target_celltype,
+            "species": species,
+            "n_tfs": len(per_tf),
+            "n_known_markers": sum(
+                1 for entry in per_tf if entry.get("is_known_marker")
+            ),
+            "n_errors": n_errors,
+            "celltype_resolved": n_errors < len(per_tf),
+            "per_tf": per_tf,
+        }
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -397,7 +470,13 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "Returns 0-1 naturalness score (higher = more natural-like, i.e. "
         "more in-distribution vs. the catalog). FAILS CLOSED: if the "
         "reference_set asset is missing/unknown, returns an error "
-        "(reference_available=False) instead of a fabricated score.",
+        "(reference_available=False) instead of a fabricated score. "
+        "ZEBRAFISH ONLY: every reference_set is GRCz11-derived and there "
+        "is no human or mouse set. reference_available=True means the "
+        "asset loaded, NOT that it is appropriate for your species - a "
+        "human or mouse sequence still gets a number back, and that "
+        "number compares the design to zebrafish CREs and is not "
+        "interpretable. Skip this tool for non-zebrafish designs.",
         "polygraph_score",
         when_to_use="Use for QC of designed sequences",
     ),
@@ -421,7 +500,9 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": (
                     "Real reference set to score naturalness against (default: "
                     "zebrafish_cre_catalog — ~5000 natural zebrafish promoter + "
-                    "distal-enhancer windows)."
+                    "distal-enhancer windows). All five sets are zebrafish "
+                    "(GRCz11); none applies to a human or mouse design, and "
+                    "there is no set to switch to for those species."
                 ),
                 "default": "zebrafish_cre_catalog",
             },
@@ -678,18 +759,78 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # docs/status/human-curation-review.md: absence of a motif hit at a given
 # threshold/database does NOT mean the TF cannot bind.
 
+#: Organisms fimo_scan publishes. Shared between the schema enum and the
+#: (motif_db, organism) pre-check so the two cannot drift apart.
+FIMO_SCAN_ORGANISMS = ("zebrafish", "human", "mouse")
+
+#: Binding default for fimo_scan's ``motif_db``.
+#:
+#: A JSON-schema ``default`` key is advice to the model, not a mechanism:
+#: the Claude Agent SDK hands the tool arguments to the handler verbatim
+#: (claude_agent_sdk/__init__.py:296) and injects no schema defaults. So
+#: the handler binds this value itself, and the schema string is kept equal
+#: to it so the text the model reads matches what the handler does.
+#:
+#: jaspar_2024 is chosen because it is the one database installed with no
+#: extra configuration. It is NOT the right database for the zebrafish MHB
+#: driver families - the tool description sends those to cisbp explicitly.
+FIMO_SCAN_DEFAULT_MOTIF_DB = "jaspar_2024"
+
+
+def _fimo_scan_error_block(
+    mod: Any,
+    args: Dict[str, Any],
+    error: str,
+    unsupported_pair: bool = False,
+) -> Dict[str, Any]:
+    """Return fimo_scan's canonical shape carrying an error in metadata.
+
+    Used only where the alternative is a raw traceback string in the
+    agent's trace. It deliberately does NOT cover invalid input: a
+    malformed sequence must keep raising, because this block is
+    shape-identical to a zero-motif scan and the agent reads an empty
+    match list as negative motif evidence.
+    """
+    metadata: Dict[str, Any] = {
+        "motif_db": args.get("motif_db", FIMO_SCAN_DEFAULT_MOTIF_DB),
+        "p_threshold": args.get("p_threshold", 1e-4),
+        "organism": args.get("organism", "zebrafish"),
+        "n_motifs_scanned": 0,
+        "n_matches": 0,
+        "sequence_length": len(args.get("sequence", "") or ""),
+        "coverage_caveat": mod.COVERAGE_CAVEAT,
+        "error": error,
+    }
+    if unsupported_pair:
+        metadata["unsupported_motif_db_organism_pair"] = True
+    return {"matches": [], "metadata": metadata}
+
+
 @tool(
     "fimo_scan",
     enrich_description(
-        "Scan a DNA sequence with a motif database (HOCOMOCO v12 default, "
-        "JASPAR2024 benchmark, Vierstra v2 fallback). Returns per-match "
-        "TF name + position + strand + score + p-value, plus a metadata "
-        "block carrying the §3.2 negative-evidence caveat. HOCOMOCO v12 "
-        "is preferred for zebrafish MHB drivers (OTX/EN/GBX/LMX/DMBX/IRX) "
-        "since JASPAR2024 absorbs them into a generic homeodomain "
-        "consensus. Negative motif evidence is NOT absence of binding — "
-        "PWMs are imperfect summaries; missing hits do NOT prove a TF "
-        "cannot bind (see metadata.coverage_caveat in the response).",
+        "Scan a DNA sequence with a motif database. Omitting motif_db "
+        "gives JASPAR2024 for every organism - the one database installed "
+        "here without extra configuration. For the zebrafish MHB driver "
+        "families (OTX/EN/GBX/LMX/DMBX/IRX), which JASPAR2024 absorbs "
+        "into a generic homeodomain consensus, pass motif_db='cisbp' "
+        "(CisBP v2 Danio rerio, 5,298 native zebrafish PWMs; zebrafish "
+        "only, and slow - about 5 min for a 5-TF tf_filter on 200 bp and "
+        "over 10 min unfiltered, so always pass tf_filter). "
+        "'hocomoco_v12' and 'vierstra_v2' need "
+        "AGENTICCRE_HOCOMOCO_V12_PWM_DIR / "
+        "AGENTICCRE_VIERSTRA_V2_PWM_DIR; neither is provisioned on this "
+        "host, so those scans load no PWMs and report the missing env "
+        "var in metadata.error. Returns per-match TF name + position + "
+        "strand + score + p-value, plus a metadata block carrying the "
+        "§3.2 negative-evidence caveat. Negative motif evidence is NOT "
+        "absence of binding — PWMs are imperfect summaries; missing hits "
+        "do NOT prove a TF cannot bind (see metadata.coverage_caveat in "
+        "the response). Check metadata.n_motifs_scanned AND "
+        "metadata.error before reading an empty match list as negative "
+        "evidence: a scan that examined zero motifs found nothing "
+        "because it looked at nothing, and it does not always set an "
+        "error key.",
         "fimo_scan",
         when_to_use=(
             "Use as the first step when interpreting a designed sequence: "
@@ -706,13 +847,17 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "motif_db": {
                 "type": "string",
-                "enum": ["hocomoco_v12", "jaspar_2024", "vierstra_v2"],
+                "enum": ["cisbp", "jaspar_2024", "hocomoco_v12", "vierstra_v2"],
                 "description": (
-                    "Database (default 'hocomoco_v12'). HOCOMOCO and "
-                    "Vierstra require AGENTICCRE_HOCOMOCO_V12_PWM_DIR / "
-                    "AGENTICCRE_VIERSTRA_V2_PWM_DIR env vars."
+                    "Database (default 'jaspar_2024', bound in the "
+                    "handler). 'cisbp' is the native zebrafish DB "
+                    "(zebrafish only; slow, use with tf_filter). "
+                    "'hocomoco_v12' / 'vierstra_v2' require "
+                    "AGENTICCRE_HOCOMOCO_V12_PWM_DIR / "
+                    "AGENTICCRE_VIERSTRA_V2_PWM_DIR and load no PWMs "
+                    "when those are unset, which is the case here."
                 ),
-                "default": "hocomoco_v12",
+                "default": "jaspar_2024",
             },
             "p_threshold": {
                 "type": "number",
@@ -721,7 +866,7 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "organism": {
                 "type": "string",
-                "enum": ["zebrafish", "human", "mouse"],
+                "enum": list(FIMO_SCAN_ORGANISMS),
                 "description": "Organism context (default 'zebrafish').",
                 "default": "zebrafish",
             },
@@ -740,23 +885,53 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 async def fimo_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     """MCP wrapper around comp_bio_tools.fimo_scan."""
     mod = _get_fimo()
+    args = dict(args)
+
+    # Bind the default here. The schema "default" key does not bind: the
+    # SDK passes the arguments through verbatim, so an omitted motif_db
+    # would otherwise reach comp_bio_tools.fimo_scan(motif_db=None) and
+    # resolve through DEFAULT_MOTIF_DB_BY_ORGANISM - cisbp for zebrafish,
+    # which takes over 10 minutes unfiltered on a 200 bp sequence.
+    args.setdefault("motif_db", FIMO_SCAN_DEFAULT_MOTIF_DB)
+
+    motif_db = args.get("motif_db")
+    organism = args.get("organism", "zebrafish")
+
+    # cisbp is zebrafish-only, and putting it in the enum makes
+    # (cisbp, human) a schema-conformant call for the first time. Answer
+    # that ONE case in the canonical shape. The guard is restricted to
+    # otherwise schema-conformant calls so malformed input - a bad
+    # sequence, an unknown organism, an unknown motif_db - still raises.
+    if (
+        isinstance(args.get("sequence"), str)
+        and motif_db in mod.SUPPORTED_MOTIF_DBS
+        and organism in FIMO_SCAN_ORGANISMS
+        and organism not in mod.MOTIF_DB_ORGANISM_SUPPORT.get(motif_db, set())
+    ):
+        supported = sorted(mod.MOTIF_DB_ORGANISM_SUPPORT.get(motif_db, set()))
+        result = _fimo_scan_error_block(
+            mod,
+            args,
+            error=(
+                f"motif_db={motif_db!r} does not cover organism={organism!r}. "
+                f"Supported organisms for this DB: {supported}. "
+                f"Nothing was scanned - this is not negative motif evidence."
+            ),
+            unsupported_pair=True,
+        )
+        return {
+            "content": [
+                {"type": "text", "text": json.dumps(result, indent=2, default=str)}
+            ]
+        }
+
     try:
         result = await asyncio.to_thread(mod.fimo_scan, **args)
     except FileNotFoundError as e:
-        # Helpful, structured error: missing PWM data.
-        result = {
-            "matches": [],
-            "metadata": {
-                "motif_db": args.get("motif_db", "hocomoco_v12"),
-                "p_threshold": args.get("p_threshold", 1e-4),
-                "organism": args.get("organism", "zebrafish"),
-                "n_motifs_scanned": 0,
-                "n_matches": 0,
-                "sequence_length": len(args.get("sequence", "") or ""),
-                "coverage_caveat": mod.COVERAGE_CAVEAT,
-                "error": str(e),
-            },
-        }
+        # Helpful, structured error: missing PWM data. Kept narrow on
+        # purpose - widening it to ValueError would turn a malformed
+        # sequence into a result shaped exactly like a zero-motif scan.
+        result = _fimo_scan_error_block(mod, args, error=str(e))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
