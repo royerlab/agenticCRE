@@ -1,0 +1,377 @@
+{
+  "NOTE": "POST-HOC. None of this was pre-registered; PLAN.md's rules are in verdict.json. Read these as analyses chosen after seeing the data.",
+  "mechanism_gate_all_levels": {
+    "easy": {
+      "weak_target_at_beta1": "spinal cord neural tube",
+      "T_weak_beta1": 1.5240339040756226,
+      "T_weak_beta6": 1.8756794929504395,
+      "rise": 0.3516455888748169,
+      "G1_rise_over_0.05": true,
+      "balance_beta1": 0.6676549651829882,
+      "balance_beta6": 0.765729502919238,
+      "dBalance": 0.09807453773624986,
+      "G2_balance_rose": true,
+      "admitted": true,
+      "per_target_T_beta1": {
+        "neural tube": 2.2826669216156006,
+        "spinal cord neural tube": 1.5240339040756226
+      },
+      "per_target_T_beta6": {
+        "neural tube": 2.4495327472686768,
+        "spinal cord neural tube": 1.8756794929504395
+      }
+    },
+    "moderate": {
+      "weak_target_at_beta1": "notochord",
+      "T_weak_beta1": 0.6682564616203308,
+      "T_weak_beta6": 0.8487222194671631,
+      "rise": 0.18046575784683228,
+      "G1_rise_over_0.05": true,
+      "balance_beta1": 0.5115105678430614,
+      "balance_beta6": 0.921615418978764,
+      "dBalance": 0.4101048511357026,
+      "G2_balance_rose": true,
+      "admitted": true,
+      "per_target_T_beta1": {
+        "notochord": 0.6682564616203308,
+        "myotome": 1.3064372539520264
+      },
+      "per_target_T_beta6": {
+        "notochord": 0.8487222194671631,
+        "myotome": 0.9209071397781372
+      }
+    },
+    "hard": {
+      "weak_target_at_beta1": "notochord",
+      "T_weak_beta1": 0.7193900346755981,
+      "T_weak_beta6": 0.7900501489639282,
+      "rise": 0.07066011428833008,
+      "G1_rise_over_0.05": true,
+      "balance_beta1": 0.6772069275590433,
+      "balance_beta6": 0.892590427962986,
+      "dBalance": 0.21538350040394272,
+      "G2_balance_rose": true,
+      "admitted": true,
+      "per_target_T_beta1": {
+        "notochord": 0.7193900346755981,
+        "heart": 1.062289834022522
+      },
+      "per_target_T_beta6": {
+        "notochord": 0.7900501489639282,
+        "heart": 0.8851205706596375
+      }
+    }
+  },
+  "weak_target_identity_flip": {
+    "easy": {
+      "start_per_target_T": {
+        "neural tube": 0.0372,
+        "spinal cord neural tube": 0.0397
+      },
+      "start_weak": "neural tube",
+      "by_beta": {
+        "1": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 2.2827,
+            "spinal cord neural tube": 1.524
+          }
+        },
+        "2": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 2.4913,
+            "spinal cord neural tube": 1.6445
+          }
+        },
+        "4": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 2.4112,
+            "spinal cord neural tube": 1.8301
+          }
+        },
+        "6": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 2.4495,
+            "spinal cord neural tube": 1.8757
+          }
+        },
+        "10": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 1.8753,
+            "spinal cord neural tube": 1.5619
+          }
+        },
+        "20": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 1.9899,
+            "spinal cord neural tube": 1.8367
+          }
+        },
+        "hard": {
+          "end_weak": "spinal cord neural tube",
+          "flipped": true,
+          "T": {
+            "neural tube": 1.7983,
+            "spinal cord neural tube": 1.7231
+          }
+        }
+      },
+      "n_flipped": 7,
+      "n_arms": 7
+    },
+    "moderate": {
+      "start_per_target_T": {
+        "notochord": 0.0814,
+        "myotome": 0.0543
+      },
+      "start_weak": "myotome",
+      "by_beta": {
+        "1": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.6683,
+            "myotome": 1.3064
+          }
+        },
+        "2": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.6777,
+            "myotome": 1.0153
+          }
+        },
+        "4": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.6853,
+            "myotome": 0.8484
+          }
+        },
+        "6": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.8487,
+            "myotome": 0.9209
+          }
+        },
+        "10": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.8554,
+            "myotome": 0.9321
+          }
+        },
+        "20": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.7302,
+            "myotome": 0.7535
+          }
+        },
+        "hard": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.75,
+            "myotome": 0.7519
+          }
+        }
+      },
+      "n_flipped": 7,
+      "n_arms": 7
+    },
+    "hard": {
+      "start_per_target_T": {
+        "notochord": 0.0814,
+        "heart": 0.0441
+      },
+      "start_weak": "heart",
+      "by_beta": {
+        "1": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.7194,
+            "heart": 1.0623
+          }
+        },
+        "2": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.7787,
+            "heart": 1.0032
+          }
+        },
+        "4": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.9439,
+            "heart": 1.0709
+          }
+        },
+        "6": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.7901,
+            "heart": 0.8851
+          }
+        },
+        "10": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.789,
+            "heart": 0.8941
+          }
+        },
+        "20": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.8939,
+            "heart": 0.9177
+          }
+        },
+        "hard": {
+          "end_weak": "notochord",
+          "flipped": true,
+          "T": {
+            "notochord": 0.9385,
+            "heart": 0.9393
+          }
+        }
+      },
+      "n_flipped": 7,
+      "n_arms": 7
+    }
+  },
+  "paired_across_starts_hard": {
+    "starts": [
+      0,
+      1,
+      2
+    ],
+    "min_T_by_beta_and_start": {
+      "1": {
+        "0": 0.7193900346755981,
+        "1": 0.6832181215286255,
+        "2": 0.7427040934562683
+      },
+      "6": {
+        "0": 0.7900501489639282,
+        "1": 0.7792771458625793,
+        "2": 0.8310226202011108
+      },
+      "hard": {
+        "0": 0.93850439786911,
+        "1": 0.9741223454475404,
+        "2": 0.8118847012519836
+      }
+    },
+    "contrasts": {
+      "6_minus_1": {
+        "per_start_diff": [
+          0.0707,
+          0.0961,
+          0.0883
+        ],
+        "mean_diff": 0.08501255512237549,
+        "sd": 0.013018188973618419,
+        "se": 0.007516054908280012,
+        "ci95": [
+          0.0526709708520466,
+          0.11735413939270438
+        ],
+        "t": 11.310794846472179,
+        "same_sign_on_all_starts": true,
+        "n_starts": 3,
+        "n_starts_for_80pct_power": 1
+      },
+      "hard_minus_1": {
+        "per_start_diff": [
+          0.2191,
+          0.2909,
+          0.0692
+        ],
+        "mean_diff": 0.19306639830271402,
+        "sd": 0.11313360616059744,
+        "se": 0.06531771797121404,
+        "ci95": [
+          -0.08799574212741998,
+          0.474128538732848
+        ],
+        "t": 2.955804401920467,
+        "same_sign_on_all_starts": true,
+        "n_starts": 3,
+        "n_starts_for_80pct_power": 6
+      },
+      "hard_minus_6": {
+        "per_start_diff": [
+          0.1485,
+          0.1948,
+          -0.0191
+        ],
+        "mean_diff": 0.10805384318033855,
+        "sd": 0.11256703932076376,
+        "se": 0.06499061045372215,
+        "ci95": [
+          -0.1716007536020278,
+          0.38770843996270493
+        ],
+        "t": 1.662606989317025,
+        "same_sign_on_all_starts": false,
+        "n_starts": 3,
+        "n_starts_for_80pct_power": 18
+      }
+    }
+  },
+  "difficulty_axis_start0_only": {
+    "easy": {
+      "n_runs": 7,
+      "n_points": 287,
+      "targets": [
+        "T[neural tube]",
+        "T[spinal cord neural tube]"
+      ],
+      "pearson_r": 0.9738002772750562
+    },
+    "moderate": {
+      "n_runs": 7,
+      "n_points": 287,
+      "targets": [
+        "T[notochord]",
+        "T[myotome]"
+      ],
+      "pearson_r": 0.6739898777583123
+    },
+    "hard": {
+      "n_runs": 7,
+      "n_points": 287,
+      "targets": [
+        "T[notochord]",
+        "T[heart]"
+      ],
+      "pearson_r": 0.9078503906291842
+    }
+  }
+}

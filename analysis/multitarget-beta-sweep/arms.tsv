@@ -30,3 +30,5 @@ idx	level	beta	start_index	block
 29	hard	1	2	replication
 30	hard	6	2	replication
 31	hard	hard	2	replication
+32	hard	4	1	replication
+33	hard	4	2	replication

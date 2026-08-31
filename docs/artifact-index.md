@@ -53,6 +53,7 @@ Heavy data lives in that worktree (paths relative to the worktree root).
 |---|---|---|---|
 | `mhb-optimizer-benchmark` | unified 6-method optimizer head-to-head (PR #197, commit `2da7fb7`) | README, figures, ✓seq | `agenticCRE-optimizer-deep-dive` → `analysis/mhb-optimizer-benchmark/outputs/` (65 files; gitignored). Also partially in `agenticCRE-mhb-optimizer-benchmark` (16 files) |
 | `pareto_master_mhb` | original master-Pareto pipeline + 3 wet-lab picks | (legacy, no README) | `agenticCRE-pareto-mhb` (`pareto-master-mhb`); see `analysis/pareto_master_mhb/`, `scripts/pareto_master_mhb/` |
+| `multitarget-beta-sweep` | soft-min `beta` swept against design outcomes for the multi-target objective (PR #282 stack); 31 arms + 2 replication, ~50 GPU-hours | README, PLAN (pre-registration), figures, `sweep_results.csv`, `sweep_verdict.json`, `sweep_posthoc.json`, full re-run scripts | `agenticCRE-beta-sweep` (`analysis/multitarget-beta-sweep`) → `analysis/multitarget-beta-sweep/outputs/` (~1.3 MB: `runs/` per-round trajectories, `logs/` array 35775457, `probe/`; gitignored). `sweep_results.csv` is the collected form — the raw outputs are provenance, not a dependency |
 
 ## Committed example demos (`examples/<demo>/`)
 

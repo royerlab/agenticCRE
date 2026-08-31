@@ -446,6 +446,33 @@ Probe job 35775307 separately: 2.29 GB of 16 GB, CPU 13%, 50 s of 40 min. Drop i
 to `--mem=6G --time=00:15:00`.
 
 
+## 7b. Where everything lives
+
+Committed here (small, durable):
+
+| Path | What |
+|---|---|
+| `README.md`, `PLAN.md` | this write-up; the pre-registration (`c21305d`, before arm 1 ran) |
+| `sweep_results.csv` | one row per arm: beta, level, start, min/max T, balance, max(B), per-target T |
+| `sweep_verdict.json` | the mechanical output of every pre-registered gate |
+| `sweep_posthoc.json` | contrasts marked post-hoc (the per-level mechanism extension, the paired CIs) |
+| `figures/beta_sweep.{png,pdf}` | min(T_k), balance, max(B) and the soft-min score against beta |
+| `arms.tsv`, `*.py`, `*.sbatch`, `submit_sweep.sh` | everything needed to re-run |
+
+Gitignored, on the HPC filesystem (regenerable; ~1.3 MB, kept for provenance):
+
+```
+/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-beta-sweep/
+    analysis/multitarget-beta-sweep/outputs/
+        runs/     per-arm per-round trajectories (889 KB)
+        logs/     SLURM stdout/stderr, array 35775457 (412 KB)
+        probe/    the pre-flight probe, job 35775307
+```
+
+Ignored by the `analysis/*/outputs/` rule in `.gitignore`. The worktree is never
+deleted, so these persist; `sweep_results.csv` is the collected form and is
+enough to re-derive every number in this README without them.
+
 ## 8. Regenerating
 
 Heavy per-run output stays gitignored under `outputs/` (repo rule
