@@ -429,7 +429,7 @@ def decima_optimize(
     # Objective function mode
     objective_mode: str = "log_gap",
     # Multi-target soft-min sharpness (ignored for a single target)
-    softmin_beta: float = 6.0,
+    softmin_beta: float = 4.0,
     # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
     # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
     legacy_scaffold: bool = False,
