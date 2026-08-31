@@ -169,7 +169,23 @@ def resolve_borzoi_fasta_path(
         "Could not resolve Borzoi FASTA for "
         f"{site.name} ({site.species}/{site.assembly}). Checked: {checked or '<none>'}. "
         f"Set one of: {env_hint}, or run "
-        f"`agenticcre fetch-data --artifact {artifact or '<assembly-artifact>'}`."
+        f"`agenticcre fetch-data --artifact {artifact or '<assembly-artifact>'}`. "
+        # D24: a run3 copy of this message carried no marker at all, and the
+        # commit of the intended tree was recorded elsewhere (run_metadata.
+        # harness_commit) but never checked against the date the manifest
+        # fallback above landed -- so a resolver that predated it, running
+        # under a correctly-pinned but stale worktree, looked identical to one
+        # running current code. Naming the module path alone would still miss
+        # that case: it identifies a worktree, not a commit. Name both.
+        #
+        # This reaches an agent verbatim (sdk/tools/mammalian_tools.py has no
+        # handler for this exception) and is therefore part of the input to
+        # the design decision this error triggers, not only diagnostic text.
+        # It puts an absolute /hpc path into agent-visible output; `__file__`
+        # is computed rather than hardcoded, so this does not literally breach
+        # the repo's never-hardcode-/hpc rule, but it is a disclosure change
+        # worth stating plainly.
+        f"(raised by {__file__}; build sha {os.environ.get('AGENTICCRE_BUILD_SHA', 'unknown')})"
     )
 
 

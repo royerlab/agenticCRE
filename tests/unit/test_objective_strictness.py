@@ -149,6 +149,13 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
 
     Task axis: index 0 = target, indices 1-2 = background.
     """
+    # This drives the real optimize_sequence loop, which imports grelu for the
+    # in-loop mutate. grelu is a GPU dependency and is absent from the plain-pip
+    # CI image, so skip there rather than fail. The oracle is mocked but the loop
+    # is not, and that is the point of these tests, so this must NOT be replaced
+    # by mocking grelu away.
+    pytest.importorskip("grelu", reason="in-loop mutate needs grelu; absent in plain-pip CI")
+
     d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
     d.tss_offset = 0
     d.minimal_promoter_seq = ""
