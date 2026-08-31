@@ -195,15 +195,59 @@ KNOWN_MARKERS = {
 }
 
 
+#: Declared orthologue / historical-alias groups. Each tuple names ONE gene
+#: under every symbol it is known by, so that a scanned PWM name can match a
+#: curated marker written under a different symbol. Matching is exact
+#: normalized equality, either directly or within one of these groups.
+#:
+#: This map exists because marker matching used to be a bidirectional
+#: substring test (``normalized_name in m or m in normalized_name``). The
+#: zebrafish notochord marker list contains the two-letter gene symbol
+#: ``ta`` (the old name for ``tbxta``), so on the real 879-PWM JASPAR2024
+#: CORE vertebrates set that test credited 23 names as known notochord
+#: markers with relevance_score 1.0 and evidence "ZFIN, Stemple lab
+#: publications". Only FOXA2, NOTO, Tbx6 and TBXT were genuine; GATA1-6,
+#: STAT1-6, TAL1 and DMRTA1/2 all collided on "ta".
+#:
+#: Add an entry only for an orthologue or historical rename you can cite.
+#: Equality plus this map is the ONLY partial matching allowed here.
+TF_ALIAS_GROUPS: tuple = (
+    # Brachyury. Human TBXT (historical symbol T) == zebrafish tbxta,
+    # previously named ta / ntla.
+    ("tbxt", "t", "tbxta", "ta", "ntla", "brachyury"),
+    # MyoD. JASPAR names the PWM "MyoD"; marker lists use myod1.
+    ("myod1", "myod", "myf3"),
+)
+
+#: normalized symbol -> the full alias group it belongs to.
+_ALIAS_LOOKUP: Dict[str, frozenset] = {
+    name: frozenset(group)
+    for group in TF_ALIAS_GROUPS
+    for name in group
+}
+
+
 def _normalize_tf_name(tf_name: str) -> str:
-    """Normalize TF name for comparison."""
-    # Remove common suffixes and normalize
-    normalized = tf_name.lower()
-    # Handle zebrafish naming conventions (e.g., myod1 vs MyoD)
-    for suffix in ['a', 'b', '1', '2', '3', '4', '5', '6']:
-        if normalized.endswith(suffix) and len(normalized) > 3:
-            break
-    return normalized
+    """Normalize a TF name for comparison.
+
+    Lowercasing only. It does NOT strip paralogue suffixes -- the old suffix
+    loop here ``break``ed without modifying anything, so it never did -- and
+    callers must not rely on it to bridge symbol differences. Use
+    ``_matching_markers`` for that.
+    """
+    return tf_name.strip().lower()
+
+
+def _matching_markers(tf_name: str, known_markers) -> set:
+    """Return the normalized markers in ``known_markers`` that ``tf_name`` is.
+
+    Exact normalized equality, widened only by the declared alias groups in
+    ``TF_ALIAS_GROUPS``. Never a substring test: a substring test credits
+    every PWM whose name happens to contain a short marker symbol.
+    """
+    normalized = _normalize_tf_name(tf_name)
+    candidates = _ALIAS_LOOKUP.get(normalized, frozenset([normalized]))
+    return set(candidates) & set(known_markers)
 
 
 def get_known_markers(
@@ -338,13 +382,11 @@ def validate_motifs(
     for motif in motifs:
         tf_name = motif.get("tf_name", "Unknown")
         tf_family = motif.get("tf_family", "Unknown")
-        normalized_name = _normalize_tf_name(tf_name)
 
-        # Check if this TF is a known marker
-        is_known_marker = any(
-            normalized_name in m or m in normalized_name
-            for m in known_markers
-        )
+        # Check if this TF is a known marker. Exact equality, widened only
+        # by the declared alias groups -- see TF_ALIAS_GROUPS.
+        matched = _matching_markers(tf_name, known_markers)
+        is_known_marker = bool(matched)
 
         # Check if family is expected
         is_expected_family = tf_family in expected_families
@@ -352,7 +394,9 @@ def validate_motifs(
         # Calculate relevance score
         if is_known_marker:
             relevance_score = 1.0
-            found_markers.add(normalized_name)
+            # Record the MARKER that matched, not the scanned name, so
+            # missing_expected stays honest across alias groups.
+            found_markers.update(matched)
         elif is_expected_family:
             relevance_score = 0.5
         else:
@@ -467,15 +511,15 @@ def compare_to_literature(
         Dict with literature evidence and relevance assessment
     """
     # Simplified implementation - would integrate with PubMed/ZFIN in production
-    normalized_tf = _normalize_tf_name(tf_name)
-
     markers_info = get_known_markers(target_celltype, species)
     if "error" in markers_info:
         return {"error": markers_info["error"]}
 
-    known_markers = [_normalize_tf_name(m) for m in markers_info["markers"]]
+    known_markers = {_normalize_tf_name(m) for m in markers_info["markers"]}
 
-    is_known = any(normalized_tf in m or m in normalized_tf for m in known_markers)
+    # Same guard as validate_motifs. Fixing only one of the two copies moves
+    # the substring bug rather than removing it.
+    is_known = bool(_matching_markers(tf_name, known_markers))
 
     return {
         "tf_name": tf_name,

@@ -223,10 +223,19 @@ def fimo_scan(
                 "motif_db_default":   bool,   # True if motif_db was None and we picked
                 "p_threshold":        float,
                 "organism":           str,
-                "n_motifs_scanned":   int,
-                "n_matches":          int,
+                "n_motifs_scanned":   int,    # PWMs scanned, NOT TFs that hit
+                "n_matches":          int,    # entries in "matches"
                 "sequence_length":    int,
                 "coverage_caveat":    str,    # §3.2 negative-evidence wording
+                # JASPAR path only:
+                "n_hits_total":       int,    # hits before the payload cap
+                "hits_truncated":     bool,   # True if the cap dropped hits
+                "max_hits_returned":  int,    # the cap itself
+                "engine_database":    str,    # the PWM DB that answered
+                "error":              str,    # present ONLY if the scan did
+                                              # not run; an error means motif
+                                              # evidence is UNAVAILABLE, not
+                                              # absent
               }
             }
 
@@ -315,33 +324,77 @@ def _scan_via_jaspar(
     organism: str,
     tf_filter: Optional[List[str]],
 ) -> Dict[str, Any]:
-    """Thin adapter that reuses jaspar_tools.jaspar_scan."""
-    from agenticcre.sdk.tools.jaspar_tools import jaspar_scan as _jaspar_scan
+    """Thin adapter that reuses jaspar_tools.jaspar_scan.
+
+    Two invariants this adapter enforces:
+
+    1. It never relabels. The engine must name the JASPAR release that
+       actually answered, and that name is what prefixes each accession.
+       Before D04 this function hardcoded ``motif_db="jaspar_2024"`` and the
+       ``JASPAR2024.`` accession prefix, so hits from a 3-motif consensus
+       regex demo scanner were reported as JASPAR2024 matches.
+    2. It bounds the payload. ``matches`` is capped at
+       ``MAX_MOTIF_HITS_RETURNED`` and every truncated return declares
+       ``n_hits_total`` and ``hits_truncated`` so a consumer can see that
+       truncation happened. jaspar_scan sorts by p-value before truncating.
+    """
+    from agenticcre.sdk.tools.jaspar_tools import (
+        MAX_MOTIF_HITS_RETURNED,
+        JASPAR_RELEASE_BY_DATABASE,
+        jaspar_scan as _jaspar_scan,
+    )
+
+    # With a tf_filter the cap has to sit AFTER filtering, so ask the engine
+    # for more candidates. Without one, the engine's own cut is the cap.
+    scan_top_n = (
+        MAX_MOTIF_HITS_RETURNED * 20 if tf_filter else MAX_MOTIF_HITS_RETURNED
+    )
 
     raw = _jaspar_scan(
         sequence=sequence,
         database="JASPAR2024_CORE_vertebrates",
         pval_threshold=p_threshold,
-        top_n=10000,  # large; we filter by tf_filter ourselves
+        top_n=scan_top_n,
         return_positions=True,
     )
 
-    if "error" in raw:
-        # Surface the error inside the canonical schema so the caller
-        # sees the caveat regardless.
+    def _unavailable(message: str) -> Dict[str, Any]:
+        """Canonical schema for "the scan did not run", never for "no hits"."""
         return {
             "matches": [],
             "metadata": {
                 "motif_db": "jaspar_2024",
                 "p_threshold": p_threshold,
                 "organism": organism,
-                "n_motifs_scanned": 0,
+                "n_motifs_scanned": int(raw.get("n_motifs_scanned", 0) or 0),
                 "n_matches": 0,
+                "n_hits_total": 0,
+                "hits_truncated": False,
+                "max_hits_returned": MAX_MOTIF_HITS_RETURNED,
                 "sequence_length": len(sequence),
                 "coverage_caveat": COVERAGE_CAVEAT,
-                "error": raw["error"],
+                "error": message,
+                "engine_database": raw.get("database"),
+                "engine_note": raw.get("note"),
             },
         }
+
+    if "error" in raw:
+        # Surface the error inside the canonical schema so the caller
+        # sees the caveat regardless.
+        return _unavailable(raw["error"])
+
+    # The engine must name the PWM database that actually answered. A
+    # degraded engine returning real-looking accessions from some other
+    # motif set must never be relabelled as JASPAR.
+    engine_database = raw.get("database")
+    if engine_database not in JASPAR_RELEASE_BY_DATABASE:
+        return _unavailable(
+            f"jaspar_scan answered with database={engine_database!r}, which is "
+            "not a JASPAR PWM database. Refusing to relabel its hits as "
+            "JASPAR: motif evidence is UNAVAILABLE, not absent."
+        )
+    release = JASPAR_RELEASE_BY_DATABASE[engine_database]
 
     wanted = {t.upper() for t in (tf_filter or [])}
     matches: List[Dict[str, Any]] = []
@@ -351,7 +404,7 @@ def _scan_via_jaspar(
             continue
         matches.append(
             {
-                "motif_id": f"JASPAR2024.{hit.get('motif_id', '')}",
+                "motif_id": f"{release}.{hit.get('motif_id', '')}",
                 "tf_name": tf,
                 "position": int(hit.get("start", 0)),
                 "strand": hit.get("strand", "+"),
@@ -361,16 +414,29 @@ def _scan_via_jaspar(
             }
         )
 
+    # Hits arrive p-value ascending, so the cut keeps the strongest.
+    n_hits_total = int(raw.get("n_hits_total", len(raw.get("motifs", []))))
+    if wanted:
+        # After filtering, the honest total is what survived the filter.
+        n_hits_total = len(matches)
+    truncated = n_hits_total > MAX_MOTIF_HITS_RETURNED
+    matches = matches[:MAX_MOTIF_HITS_RETURNED]
+
     return {
         "matches": matches,
         "metadata": {
             "motif_db": "jaspar_2024",
             "p_threshold": p_threshold,
             "organism": organism,
-            "n_motifs_scanned": int(raw.get("unique_tfs", len(matches))),
+            # PWMs scanned, NOT the number of TFs that happened to hit.
+            "n_motifs_scanned": int(raw.get("n_motifs_scanned", 0) or 0),
             "n_matches": len(matches),
+            "n_hits_total": n_hits_total,
+            "hits_truncated": truncated,
+            "max_hits_returned": MAX_MOTIF_HITS_RETURNED,
             "sequence_length": len(sequence),
             "coverage_caveat": COVERAGE_CAVEAT,
+            "engine_database": engine_database,
         },
     }
 
