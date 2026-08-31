@@ -224,3 +224,114 @@ class TestV5CargoDescription:
         assert "Defaults to EBFP" not in desc
         assert "scaffold" in desc.lower()
         assert "explicit" in desc.lower()
+
+
+class TestV6SchemaDoesNotMandateAModelSpecificKey:
+    """Principal's correction to A1.
+
+    A1 added ``"required": ["target_celltype"]`` to filter_celltypes' schema.
+    That schema serves five models, and the gReLU branch of
+    _dispatch_filter_celltypes REJECTS target_celltype -- so a schema-obedient
+    agent calling filter_celltypes(model='grelu-catlas') was guaranteed a
+    guard error on every call. The runtime guard stays: it is what enforces the
+    requirement, per model. The flat schema list cannot express a
+    model-conditional requirement, so it must not claim one.
+
+    Red against d78b883: the first assertion fails (required == ['target_celltype'])
+    and the third raises ValueError instead of returning a result.
+    """
+
+    def test_required_list_does_not_demand_a_decima_only_key(self):
+        from agenticcre.mcp.prediction_server import filter_celltypes_mcp
+
+        required = filter_celltypes_mcp.input_schema.get("required", [])
+        assert "target_celltype" not in required, (
+            "target_celltype is rejected for every grelu-* model, so a flat "
+            "schema-level requirement contradicts the dispatcher"
+        )
+        desc = filter_celltypes_mcp.input_schema[
+            "properties"]["target_celltype"]["description"]
+        # PROTECTS: the requirement is still declared, just conditionally.
+        assert "REQUIRED" in desc and "decima" in desc
+        assert "REJECTED" in desc
+
+    @pytest.mark.asyncio
+    async def test_decima_branch_still_fails_loud_without_it(self):
+        """A1's actual fix is the runtime guard, and it is untouched."""
+        from agenticcre.mcp import prediction_server as ps
+
+        mod = MagicMock()
+        mod.decima_filter_tasks = _decima_filter_tasks_stub
+        with patch.object(ps, "_get_decima", return_value=mod):
+            with pytest.raises(ValueError) as excinfo:
+                await ps.filter_celltypes_mcp.handler({"model": "decima"})
+        assert "target_celltype" in str(excinfo.value)
+        assert str(excinfo.value).startswith("Error: ")
+
+    def test_every_schema_required_key_is_accepted_by_every_model(self):
+        """The invariant, stated as one check rather than as prose.
+
+        filter_celltypes dispatches to five models. A key in the flat
+        `required` list is a key the schema tells the agent to send on EVERY
+        call, so every branch's callee must accept it. The check is run against
+        the callee signatures, the same way ``_check_kwargs`` judges a key, so
+        it is deterministic and needs no live dispatch.
+
+        The second half keeps the first half from being vacuous: it measures
+        that ``target_celltype`` really is unacceptable to the gReLU callee, so
+        naming it in ``required`` cannot be made safe by wording.
+
+        Red against d78b883: required == ['target_celltype'], which the gReLU
+        callee does not accept.
+        """
+        import inspect
+
+        from agenticcre.mcp import prediction_server as ps
+
+        def _grelu_list_celltypes_stub(
+            model, contains=None, assay=None, max_rows=None, organism=None
+        ):
+            return {"celltypes": ["cardiac muscle cell"], "count": 1}
+
+        required = list(ps.filter_celltypes_mcp.input_schema.get("required", []))
+        callees = {
+            "decima": _decima_filter_tasks_stub,
+            "grelu-catlas": _grelu_list_celltypes_stub,
+        }
+        for model, fn in callees.items():
+            accepted = set(inspect.signature(fn).parameters)
+            for key in required:
+                assert key in accepted, (
+                    f"the schema requires {key!r} on every call, but the "
+                    f"{model} callee rejects it, so obeying the schema is a "
+                    "guaranteed guard error for that model"
+                )
+
+        # Non-vacuity: this is the key A1 put in `required`, and it is genuinely
+        # rejected by the gReLU callee.
+        assert "target_celltype" not in set(
+            inspect.signature(_grelu_list_celltypes_stub).parameters
+        )
+        assert "target_celltype" in set(
+            inspect.signature(_decima_filter_tasks_stub).parameters
+        )
+
+    @pytest.mark.asyncio
+    async def test_grelu_branch_works_without_it(self):
+        """The other half: a gReLU filter call that omits target_celltype must
+        succeed, since that is the only legal shape for those models."""
+        from agenticcre.mcp import prediction_server as ps
+
+        def _grelu_list_celltypes_stub(
+            model, contains=None, assay=None, max_rows=None, organism=None
+        ):
+            return {"celltypes": ["cardiac muscle cell"], "count": 1}
+
+        mod = MagicMock()
+        mod.grelu_list_celltypes = _grelu_list_celltypes_stub
+        with patch.object(ps, "_get_grelu", return_value=mod):
+            result = await ps.filter_celltypes_mcp.handler(
+                {"model": "grelu-catlas", "contains": "cardiac"}
+            )
+        parsed = json.loads(result["content"][0]["text"])
+        assert parsed["count"] == 1

@@ -740,7 +740,16 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "target_celltype": {
                 "type": "string",
-                "description": "Decima only (required for Decima): target celltype name.",
+                "description": (
+                    "Decima only. REQUIRED when model is 'decima' or "
+                    "'daniodecima' -- decima_filter_tasks has no default for "
+                    "it and the call is rejected without it. REJECTED for "
+                    "every grelu-* model, which filters with contains= "
+                    "instead. Because the requirement depends on model, it "
+                    "cannot be declared in the schema's flat `required` list; "
+                    "the runtime guard in _dispatch_filter_celltypes enforces "
+                    "it per model."
+                ),
             },
             "timepoint": {
                 "type": "string",
@@ -773,11 +782,15 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "gReLU only: cap returned rows.",
             },
         },
-        # MCP does not enforce this against the actual dispatch call (that is
-        # the defect this fix addresses) -- declared here as well, not
-        # instead, so it also documents the requirement for callers that do
-        # read the schema. See A1 in the D05 ruling.
-        "required": ["target_celltype"],
+        # target_celltype is required for Decima and REJECTED for every
+        # grelu-* model, so it cannot go in this flat list: declaring it here
+        # told an agent reading the schema to supply a key the gReLU branch of
+        # _dispatch_filter_celltypes then refuses ("'target_celltype' is
+        # Decima-only"), which spends a turn on a schema-mandated error. The
+        # model-conditional requirement is stated on target_celltype's own
+        # description, and the runtime guard is what enforces it. See A1 in the
+        # D05 ruling, and the principal's correction to it.
+        "required": [],
     },
 )
 async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
