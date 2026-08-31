@@ -29,7 +29,7 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Set
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -80,6 +80,21 @@ def _summarize_args(args: Any, max_len: int = 500) -> str:
     except (TypeError, ValueError):
         s = str(args)
     return s if len(s) <= max_len else s[: max_len - 3] + "..."
+
+
+def _pick_field(d: Dict[str, Any], *keys: str) -> Any:
+    """First non-None value among ``keys``.
+
+    The live agents write the same quantity under several names
+    (``target_mean`` / ``best_target_mean``, ``sequence`` /
+    ``final_sequence``, ``sequence_id`` / ``label`` / ``seed_index_or_id``),
+    so every reader of a role report goes through this.
+    """
+    for k in keys:
+        v = d.get(k)
+        if v is not None:
+            return v
+    return None
 
 
 def _summarize_result(content: Any, max_len: int = 1000) -> str:
@@ -1834,37 +1849,162 @@ class AgenticCREAgent:
             "objective": "log_gap",
         }
 
+    # Guard for the target_mean fall-back join in _join_ml_sequences.
+    # Measured on the 22 run3 sessions that hold a role report:
+    #  - the interpretation report sometimes rounds a score to 4 decimals,
+    #    so the same molecule can differ by up to 5e-5 between the two
+    #    reports (worst observed absolute distance 4.66e-05, relative 9.3e-4);
+    #  - the closest wrong row is at least 20.9x further away than the right
+    #    one across every accepted join (11.9x if donors are not claimed).
+    # ATOL/RTOL decide "could be the same molecule"; MIN_SEPARATION decides
+    # "and nothing else could be".
+    _JOIN_ATOL = 1e-4
+    _JOIN_RTOL = 1e-3
+    _JOIN_MIN_SEPARATION = 10.0
+
+    # ML id fields, most specific first. `label` and `seed_index_or_id` are
+    # the agent-authored design names; the interpretation report reuses them
+    # verbatim as its sequence_id (7 of 7 ISM rows in P2 via `label`, 5 of 5
+    # in L4 via `seed_index_or_id`).
+    _ML_ID_KEYS = ("label", "seed_index_or_id", "sequence_id", "seq_id",
+                   "id", "candidate_id")
+
+    @staticmethod
+    def _join_ml_sequences(union: List[Dict[str, Any]], ml) -> int:
+        """Copy the DNA, and only the DNA, from the ML report onto union rows
+        that carry scores but no sequence. Returns the number joined.
+
+        The comp-biologist re-score is the authoritative scoring, but it
+        often omits the ``sequence`` field, and the ai-ml-scientist report
+        then holds the only copy of the 200bp. Scores must NOT come across
+        with it: the two reports score against different background panels,
+        and in X4 the ML background for the same molecule is 11.4x lower
+        (0.0007990 against 0.0090890), which reverses both simple_gap and
+        log_gap and moves max_log_gap to a different molecule.
+
+        Two passes. First an exact id join on the ML design name, which is
+        the interpretation ``sequence_id`` verbatim for ISM rows. Then a
+        target_mean join for the rest, refused unless one ML row is both
+        close enough to be the same molecule and clearly closer than every
+        other. Refusing leaves the row without DNA, which is the pre-existing
+        behaviour; attaching the wrong 200bp to a wet-lab-bound candidate
+        would be worse than an empty file.
+
+        An ML row donates to at most one union row.
+        """
+        if ml is None:
+            return 0
+        donors: List[Dict[str, Any]] = []
+        for rows in (getattr(ml, "candidate_predictions", []) or [],
+                     getattr(ml, "ism_designs", []) or []):
+            for r in rows:
+                seq = _pick_field(r, "sequence", "final_sequence")
+                if not seq:
+                    continue
+                raw_t = _pick_field(r, "target_mean", "best_target_mean")
+                try:
+                    t = None if raw_t is None else float(raw_t)
+                except (TypeError, ValueError):
+                    t = None
+                donors.append({"row": r, "sequence": seq, "target_mean": t})
+        if not donors:
+            return 0
+
+        by_id: Dict[str, List[int]] = {}
+        for i, d in enumerate(donors):
+            for k in AgenticCREAgent._ML_ID_KEYS:
+                v = d["row"].get(k)
+                if isinstance(v, str) and v and i not in by_id.setdefault(v, []):
+                    by_id[v].append(i)
+
+        claimed: Set[int] = set()
+        joined = 0
+
+        def _adopt(u, donor):
+            u["sequence"] = donor["sequence"]
+            if u.get("gene") is None:
+                u["gene"] = donor["row"].get("gene")
+            if u.get("coords") is None:
+                u["coords"] = _pick_field(donor["row"], "coords", "coordinates")
+
+        pending = []
+        for u in union:
+            if u.get("sequence"):
+                continue
+            cands = [i for i in by_id.get(u["seq_id"], []) if i not in claimed]
+            if len(cands) == 1:
+                claimed.add(cands[0])
+                _adopt(u, donors[cands[0]])
+                joined += 1
+            else:
+                pending.append(u)
+
+        for u in pending:
+            t = u["target_mean"]
+            scored = sorted(
+                (abs(t - d["target_mean"]), i)
+                for i, d in enumerate(donors)
+                if i not in claimed and d["target_mean"] is not None
+            )
+            if not scored:
+                continue
+            best_d, best_i = scored[0]
+            second_d = scored[1][0] if len(scored) > 1 else float("inf")
+            tol = max(AgenticCREAgent._JOIN_ATOL,
+                      AgenticCREAgent._JOIN_RTOL * abs(t))
+            if best_d > tol:
+                continue
+            cutoff = AgenticCREAgent._JOIN_MIN_SEPARATION * best_d
+            if second_d <= cutoff:
+                # Ambiguous, unless every tied row carries the same DNA, in
+                # which case which one donates cannot matter.
+                tied = {donors[i]["sequence"] for d_, i in scored if d_ <= cutoff}
+                if len(tied) != 1:
+                    continue
+            claimed.add(best_i)
+            _adopt(u, donors[best_i])
+            joined += 1
+        return joined
+
     @staticmethod
     def _build_candidate_union(ml, interp=None) -> List[Dict[str, Any]]:
         """Flatten uniformly re-scored sequences into one population for
         pareto_rank. PREFERS the comp-biologist interpretation_report
         per_sequence (the uniform re-score is the authoritative, cross-
         comparable scoring); falls back to the ML report streams. Tolerant of
-        the live-agent key variants (best_target_mean, sequence_id, etc.)."""
-        def _pick(d, *keys):
-            for k in keys:
-                v = d.get(k)
-                if v is not None:
-                    return v
-            return None
+        the live-agent key variants (best_target_mean, sequence_id, etc.).
 
+        When that re-score carries scores but no ``sequence`` at all, the ML
+        report holds the only copy of the DNA. _join_ml_sequences then copies
+        the DNA across and nothing else, so the interpretation stream stays
+        authoritative for every score and no pick moves. Before that join the
+        function returned the sequence-less rows and _write_final_sequences
+        skipped all of them, shipping a 0-byte final_sequences.fasta.
+        """
         union: List[Dict[str, Any]] = []
         per_seq = getattr(interp, "per_sequence", None) if interp is not None else None
         if per_seq:
             for r in per_seq:
-                t = _pick(r, "target_mean", "best_target_mean")
-                b = _pick(r, "background_mean", "best_background_mean")
+                t = _pick_field(r, "target_mean", "best_target_mean")
+                b = _pick_field(r, "background_mean", "best_background_mean")
                 if t is None or b is None:
                     continue
                 union.append({
-                    "seq_id": _pick(r, "sequence_id", "seq_id", "id") or f"seq_{len(union)}",
-                    "sequence": _pick(r, "sequence", "final_sequence") or "",
+                    "seq_id": (_pick_field(r, "sequence_id", "seq_id", "id")
+                               or f"seq_{len(union)}"),
+                    "sequence": _pick_field(r, "sequence", "final_sequence") or "",
                     "target_mean": float(t),
                     "background_mean": float(b),
-                    "source": _pick(r, "source") or "unknown",
-                    "objective": _pick(r, "objective", "objective_mode"),
+                    "source": _pick_field(r, "source") or "unknown",
+                    "objective": _pick_field(r, "objective", "objective_mode"),
+                    "gene": _pick_field(r, "gene"),
+                    "coords": _pick_field(r, "coords", "coordinates"),
                 })
             if union:
+                # A stream that carries some DNA is a different report-schema
+                # condition; only back-fill when it carries none.
+                if not any(u["sequence"] for u in union):
+                    AgenticCREAgent._join_ml_sequences(union, ml)
                 return union
 
         if ml is None:
@@ -1872,17 +2012,23 @@ class AgenticCREAgent:
         for src, rows in (("endogenous", getattr(ml, "candidate_predictions", []) or []),
                           ("ism", getattr(ml, "ism_designs", []) or [])):
             for r in rows:
-                t = _pick(r, "target_mean", "best_target_mean")
-                b = _pick(r, "background_mean", "best_background_mean")
+                t = _pick_field(r, "target_mean", "best_target_mean")
+                b = _pick_field(r, "background_mean", "best_background_mean")
                 if t is None or b is None:
                     continue
                 union.append({
-                    "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"{src}_{len(union)}",
-                    "sequence": _pick(r, "sequence", "final_sequence") or "",
+                    # `label` last, so it only replaces the positional
+                    # placeholder. No run3 ML-branch session carries one.
+                    "seq_id": (_pick_field(r, "sequence_id", "seq_id", "id",
+                                           "candidate_id", "label")
+                               or f"{src}_{len(union)}"),
+                    "sequence": _pick_field(r, "sequence", "final_sequence") or "",
                     "target_mean": float(t),
                     "background_mean": float(b),
-                    "source": _pick(r, "source") or src,
-                    "objective": _pick(r, "objective", "objective_mode"),
+                    "source": _pick_field(r, "source") or src,
+                    "objective": _pick_field(r, "objective", "objective_mode"),
+                    "gene": _pick_field(r, "gene"),
+                    "coords": _pick_field(r, "coords", "coordinates"),
                 })
         return union
 
