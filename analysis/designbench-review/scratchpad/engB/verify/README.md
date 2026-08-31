@@ -86,6 +86,19 @@ Those last two are distinct, and the remedies do not substitute for each other:
 
 A third class accounts for most sightings on this branch and is not a check defect at all: **a fact established in one snapshot, reported as if snapshot-free** — "verified" without "committed as X", a `grep -c` hit treated as a finding before its provenance was established, a cause announced without going to look. Remedy: name the frame in the output. Every check here does: the quote validator names the run it compared against, the advisory names the source field, the mutation suites name the md5 they restored to, and this file names what each check does not cover.
 
+That third class has a recurrence worth recognising on sight, because it has now
+happened twice here in different clothes: **a check whose subject the codebase moved
+out from under it.** `make_nc.py`'s stored negative control mutated an anchor that a
+later signature change had moved, so it passed forever while testing nothing. And the
+shortened-quote advisory stopped exercising its own entity bug the moment N1's quote
+was extended onto a clean sentence — so the clean output demonstrated nothing, and
+citing it as proof would have been the frame error again, this time hiding in a
+control instead of in a report.
+
+Neither goes red when it stops testing anything, which is what makes it the same class
+rather than a new one. The response both times: probe the **shipped artifact** rather
+than the corpus, and assert the thing under test is present before reporting on it.
+
 The habit that actually caught the worst of them is not automatable. Twice on this branch someone got a red result and went looking for the divergence instead of announcing it, and both times the announcement would have been wrong.
 
 ## Build-time validators — in the generator, not here
