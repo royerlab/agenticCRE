@@ -137,6 +137,52 @@ class _FakeTools:
     def predict_activity(self, *a, **k):
         return self._preds
 
+    def resolve_targets(self, target_celltypes, timepoint="16hpf",
+                        auto_substitute=True):
+        """Mirror of production's multi-target resolver (arrived from main).
+
+        decima_optimize resolves targets through this method, so the fake must
+        offer it or the tool layer under test never reaches its own code. Same
+        contract as ZebrafishDecimaTools.resolve_targets: background excludes
+        EVERY target head at the timepoint, and available_celltypes appears
+        only when something failed to resolve.
+        """
+        names = (
+            [target_celltypes] if isinstance(target_celltypes, str)
+            else list(target_celltypes)
+        )
+        df = self.task_df
+        tp_col = "timepoint" if "timepoint" in df.columns else "stage.group"
+        at_tp = df[df[tp_col] == timepoint]
+
+        groups, unresolved = {}, []
+        for name in names:
+            idx = [int(i) for i in at_tp.index[at_tp[_CT_COL] == name]]
+            if idx:
+                groups[name] = idx
+            else:
+                unresolved.append(name)
+
+        target_indices = sorted({i for g in groups.values() for i in g})
+        out = {
+            "target_groups": groups,
+            "target_indices": target_indices,
+            "background_indices": [
+                int(i) for i in at_tp.index if int(i) not in set(target_indices)
+            ],
+            "requested": names,
+            "resolved": list(groups),
+            "unresolved": unresolved,
+            "n_requested": len(names),
+            "n_resolved": len(groups),
+            "timepoint": timepoint,
+        }
+        if unresolved:
+            out["available_celltypes"] = sorted(
+                str(c) for c in at_tp[_CT_COL].unique()
+            )
+        return out
+
     def _compute_objective(self, predictions, target_indices, background_indices,
                            objective_mode="log_gap", ratio_epsilon=0.1):
         """The WRONG authority, present so a test can prove it is not consulted.

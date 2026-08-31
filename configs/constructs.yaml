@@ -102,11 +102,25 @@ insertion_sites:
     source: "Zambrowicz et al. 1997 PNAS (mm10 coordinate)"
   Rosa26_mouse_GRCm39:
     chromosome: "6"
-    position: 113053325
+    position: 113052989
     species: "mouse"
     assembly: "GRCm39"
-    description: "Gt(ROSA)26Sor TSS proxy from GENCODE M31/GRCm39; use when only GRCm39 reference is available"
-    source: "GENCODE M31 genes.gtf.gz: Gt(ROSA)26Sor transcript TSS chr6:113053325 (- strand); proxy, verify canonical cut-site before production"
+    description: "Gt(ROSA)26Sor — the SAME locus as Rosa26_mouse, expressed in GRCm39 coordinates"
+    source: >-
+      Sequence-anchored to the Zambrowicz et al. 1997 PNAS mm10 point
+      (chr6:113,076,028). Derived by locating a unique 401 bp window centred on
+      that coordinate within GRCm39 chr6 (single hit), not by assuming a constant
+      inter-build offset — offsets vary along a chromosome wherever an assembly
+      gained or lost bases. Round-trips exactly: GRCm39 113,052,989 -> mm10
+      113,076,028. Across the full 524,288 bp Borzoi context the two builds now
+      agree at 524,287 / 524,288 bases; the single mismatch is a genuine
+      assembly-level base correction (mm10 G -> GRCm39 T), not a coordinate
+      error. Identity is exact at ±100 bp and ±5 kb.
+
+      WAS 113053325 until 2026-08, a GENCODE M31 transcript-TSS proxy that sat
+      336 bp away from the canonical point. The two entries therefore described
+      slightly different places while claiming to be one locus. Harmless inside a
+      524 kb Borzoi window; NOT harmless as a cut-site handed to the bench.
 
 defaults:
   fluorescent_protein: "mNeonGreen"

@@ -21,8 +21,31 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
+    # Fifteen files in this repo import `figure_helpers`, which ships in the
+    # figure-style Claude plugin rather than on PyPI. Locally it resolves from
+    # ~/.claude/plugins; a CI runner has no plugin cache, so five tests in
+    # test_si3_specificity.py failed on ModuleNotFoundError. The repo is public,
+    # so no token is needed.
+    #
+    # Pinned to a SHA on purpose: an unpinned checkout would let an upstream
+    # commit in another repository turn this build red with no change here. To
+    # take a newer figure_helpers, bump this SHA in its own commit so the bump
+    # is what CI tests.
+    - name: Check out the figure-style plugin
+      uses: actions/checkout@v4
+      with:
+        repository: yangjun9095/claude-plugins
+        ref: 33374b68a83f040b3b489da6287cc305a5ecdb74
+        path: .ci-plugins
+
     - name: Install the package
       run: pip install -e .'[dev]'
+
+    # figure_helpers shells out to pip at import time to self-install matplotlib
+    # and pypdf. Installing them here keeps that off the test path, so a network
+    # hiccup surfaces as a failed install step rather than a confusing test error.
+    - name: Install figure dependencies
+      run: pip install matplotlib pypdf
 
     - name: Run formatting/linting
       run:  make lint
@@ -31,3 +54,10 @@ jobs:
       run: make test
       env:
         TEST_MODE: fast
+        # The loader in each figure script globs ~/.claude/plugins first and falls
+        # through to sys.path when nothing matches, so PYTHONPATH is enough and no
+        # source file needs to change. Verified by running the suite with HOME
+        # pointed at an empty directory: 5 failed without this, 45 passed with it.
+        PYTHONPATH: ${{ github.workspace }}/.ci-plugins/plugins/figure-style/scripts
+        # Headless runner: no display, and one test renders and saves a figure.
+        MPLBACKEND: Agg

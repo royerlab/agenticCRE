@@ -18,7 +18,28 @@ except Exception:  # pragma: no cover - exercised only when Biopython absent
     Entrez = None  # type: ignore[assignment]
 
 TAXON_BY_SPECIES = {"human": "9606", "mouse": "10090"}
+# The assembly NCBI Gene reports by DEFAULT -- i.e. its current annotation
+# release. Not a preference; a fact about the source.
 ASSEMBLY_BY_SPECIES = {"human": "GRCh38", "mouse": "GRCm39"}
+
+# Older assemblies retrievable from the esummary ``LocationHist`` block, keyed by
+# the assembly accession NCBI reports there. This is what makes an mm10 gene
+# window available without a liftover: ENCODE SCREEN serves mouse on mm10 only,
+# so querying it with GRCm39 coordinates asks the right database about the wrong
+# locus. Verified against NCBI for Tnnt2:
+#     GCF_000001635.27  NC_000067.7  GRCm39  start 135,763,932
+#     GCF_000001635.26  NC_000067.6  mm10    start 135,836,314
+#
+# NOTE this covers gene WINDOWS only. RefSeq Functional Elements are annotated
+# solely on the current assembly -- measured on Tnnt2 +/-100 kb, GRCm39 returns 8
+# regulatory features and mm10 returns 0 -- so ncbi_rfe stays on GRCm39 and says
+# so in its output. That holdout is NCBI policy, not something callers can fix.
+_HISTORICAL_ASSEMBLIES = {
+    ("mouse", "mm10"): "GCF_000001635.26",
+    ("mouse", "grcm38"): "GCF_000001635.26",
+    ("human", "hg19"): "GCF_000001405.25",
+    ("human", "grch37"): "GCF_000001405.25",
+}
 
 _LAST_ENTREZ_REQUEST = 0.0
 
@@ -131,8 +152,31 @@ def _normalise_chrom(chrom: str) -> str:
     return chrom if chrom.startswith("chr") else f"chr{chrom}"
 
 
-def resolve_gene_window(gene_symbol: str, species: str, window_kb: int = 100) -> GeneWindow:
-    """Resolve ``gene_symbol`` to a TSS-centred genomic window via NCBI Gene."""
+def _historical_genomic_info(doc: Mapping[str, Any], asm_acc: str) -> Mapping[str, Any] | None:
+    """Pull an older assembly's coordinates out of the ``LocationHist`` block."""
+    for entry in doc.get("LocationHist", []) or []:
+        if str(entry.get("AssemblyAccVer", "")) == asm_acc:
+            return entry
+    return None
+
+
+def resolve_gene_window(
+    gene_symbol: str,
+    species: str,
+    window_kb: int = 100,
+    assembly: str | None = None,
+) -> GeneWindow:
+    """Resolve ``gene_symbol`` to a TSS-centred genomic window via NCBI Gene.
+
+    Args:
+        assembly: request an older build (e.g. ``"mm10"``) instead of NCBI's
+            current one. Served from the esummary ``LocationHist`` block, so no
+            liftover is involved and no coordinate is converted -- these are
+            NCBI's own coordinates on that assembly. Raises if the requested
+            build is not in the history rather than silently returning the
+            current one, since a wrong-build window is not detectable
+            downstream: it returns real sequence from the wrong locus.
+    """
     norm_species = normalise_species(species)
     if window_kb <= 0:
         raise ValueError(f"window_kb must be positive; got {window_kb!r}")
@@ -150,7 +194,26 @@ def resolve_gene_window(gene_symbol: str, species: str, window_kb: int = 100) ->
         raise LookupError(f"No NCBI Gene summary found for GeneID {gene_id}.")
 
     doc = docs[0]
-    info = _first_genomic_info(doc)
+    resolved_assembly = ASSEMBLY_BY_SPECIES[norm_species]
+    if assembly and assembly.strip().lower() != resolved_assembly.lower():
+        want = assembly.strip().lower()
+        asm_acc = _HISTORICAL_ASSEMBLIES.get((norm_species, want))
+        if not asm_acc:
+            raise ValueError(
+                f"No historical NCBI assembly mapping for {norm_species}/{assembly!r}. "
+                f"Known: {sorted(a for (sp, a) in _HISTORICAL_ASSEMBLIES if sp == norm_species)}. "
+                f"NCBI's current build for {norm_species} is {resolved_assembly}."
+            )
+        info = _historical_genomic_info(doc, asm_acc)
+        if info is None:
+            raise LookupError(
+                f"NCBI Gene has no {assembly} ({asm_acc}) record for {gene_symbol!r}; "
+                f"only {resolved_assembly} is available. Falling back to the current "
+                "build would return a real sequence from the wrong locus."
+            )
+        resolved_assembly = assembly.strip()
+    else:
+        info = _first_genomic_info(doc)
     raw_start = int(info["ChrStart"])
     raw_stop = int(info["ChrStop"])
     explicit_strand = str(info.get("Strand", "")).lower()
@@ -178,7 +241,7 @@ def resolve_gene_window(gene_symbol: str, species: str, window_kb: int = 100) ->
         end=end,
         strand=strand,
         accession=str(info["ChrAccVer"]),
-        assembly=ASSEMBLY_BY_SPECIES[norm_species],
+        assembly=resolved_assembly,
     )
 
 
