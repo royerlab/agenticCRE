@@ -56,9 +56,19 @@ def main(argv):
              "aria-expanded, so it does not read as a third verdict")
 
     # The two real values must be the ONLY things the expansion offers.
+    # Was `sorted(exp) == ["NA-agent","NA-item"]`, which assumed ONE emitter -- a
+    # single JS template. The rows are server-rendered now, so there are 13 of each
+    # and the old form failed on markup that was entirely correct. The property is
+    # that the expansion offers ONLY those two values, on EVERY row.
     exp = re.findall(r"<button[^>]*class=\"rq-s [^\"]*\"[^>]*data-set=\"([^\"]*)\"", src)
-    emit(sorted(exp) == ["NA-agent", "NA-item"],
-         "the expansion offers exactly the two real NA values", ", ".join(sorted(exp)))
+    rows = len(re.findall(r'<li class="ri" data-railitem=', src))
+    emit(sorted(set(exp)) == ["NA-agent", "NA-item"],
+         "the expansion offers only the two real NA values",
+         ", ".join(sorted(set(exp))) or "none found")
+    emit(rows > 0 and exp.count("NA-item") == rows and exp.count("NA-agent") == rows,
+         "and offers both on every rubric row",
+         "%d rows, %d NA-item, %d NA-agent"
+         % (rows, exp.count("NA-item"), exp.count("NA-agent")))
 
     # Constraint 4, in the source: clicking NA must store nothing.
     h = re.search(r"var nb = t\.closest && t\.closest\('\[data-na\]'\);(.*?)\n      return;",

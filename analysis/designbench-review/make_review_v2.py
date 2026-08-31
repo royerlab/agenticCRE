@@ -1120,6 +1120,192 @@ def _validate_caveat_quotes(runs):
     return checked
 
 
+
+# ---- server-rendered instrument (blocks 1-5 + the scoring grid) --------------
+# The JavaScript renderer threw before emitting anything and the page went blank
+# for the user while sixteen commits were verified on top of it. A throw here
+# fails the build with a traceback and writes nothing; a throw in a renderer
+# writes 4.5 MB that passes every static check and shows a reviewer an empty page.
+# That asymmetry is the reason this moved back to Python.
+
+# The five wire values, and the ONLY place Python names them. NA-item and NA-agent
+# are never collapsed to a bare NA: SCORE_VOCAB accepts "NA" so nothing downstream
+# would reject it, and the anchored/unanchored split would silently merge two
+# different judgements. Kept beside UI_VALUES in the renderer so the check that
+# asserts the vocabulary reads one truth.
+PY_OPTS_A = [("Y", "Y", "o-y", "Yes."),
+             ("N", "N", "o-n", "No.")]
+PY_OPTS_B = [
+    ("NA-item", "n/a item", "o-nai",
+     "OUT OF SCOPE for this run by the item's own design, so there is nothing here "
+     "to judge. A substantive judgement."),
+    ("NA-agent", "n/a agent", "o-naa",
+     "IN SCOPE, but the event this item keys on never happened, so the agent gave "
+     "you no opportunity to judge it. Counted as No by the analysis, and its rate "
+     "reported separately, so a run cannot score higher by attempting less."),
+    ("ABSTAIN", "abstain", "o-ab",
+     "Outside my expertise. Missing data, not a judgement, and different from "
+     "either n/a. Analysed as absent, never as No."),
+]
+
+
+def _opt_html(o, name):
+    return ('<label class="opt %s" title="%s">'
+            '<input type="radio" name="%s" value="%s">'
+            '<span>%s</span></label>'
+            % (o[2], esc(o[3]), esc(name), o[0], esc(o[1])))
+
+
+def sc_grid(run_id):
+    """One scoring grid: 13 tr[data-code], each with SLOTS td.sc[data-rv].
+
+    Spec 4 DOM contract, unchanged from what the renderer emitted:
+    input[name="{RUN}__{CODE}__{RV}"], td.sc[data-rv], tr[data-code]. Every
+    reviewer column ships EMPTY and only the active one is laid out by CSS, which
+    is what keeps the blinding: no reviewer's answers exist in another's copy.
+    """
+    rows = []
+    for code, label, hint in RUBRIC:
+        ev = ""
+        if EVIDENCE_STATE.get(code):
+            ev = ('<button type="button" class="ev" data-ev="%s" '
+                  'title="Put the log into the state this item is judged from. Every '
+                  'setting is applied, so what you see does not depend on what you '
+                  'clicked before.">show me the evidence</button>' % esc(code))
+        cells = ['<td class="il"><span class="ilab">%s</span>'
+                 '<span class="ihint">%s</span>%s</td>'
+                 % (esc(label), esc(hint), ev)]
+        for k in range(1, SLOTS + 1):
+            rv = "R%d" % k
+            nm = "%s__%s__%s" % (run_id, code, rv)
+            cells.append(
+                '<td class="sc" data-rv="%s">'
+                '<div class="opts">%s</div>'
+                '<div class="opts opts-b">%s</div>'
+                '<span class="cmt" contenteditable="true" role="textbox" '
+                'data-ph="why?" aria-label="Comment for %s"></span>'
+                '<label class="flag"><input type="checkbox" class="flagbox" '
+                'data-flag="item" aria-label="Flag a problem with item %s">'
+                '<span class="flag-k">something wrong with this question</span></label>'
+                '<span class="flagtext" contenteditable="true" role="textbox" '
+                'data-ph="what is wrong with the question, or with the evidence for it?" '
+                'aria-label="Instrument feedback for %s"></span></td>'
+                % (rv,
+                   "".join(_opt_html(o, nm) for o in PY_OPTS_A),
+                   "".join(_opt_html(o, nm) for o in PY_OPTS_B),
+                   esc(code), esc(code), esc(code)))
+        rows.append('<tr data-code="%s">%s</tr>' % (esc(code), "".join(cells)))
+
+    wrong = "".join('<input type="checkbox" name="%s__WRONG__R%d" data-rv="R%d">'
+                    % (esc(run_id), k, k) for k in range(1, SLOTS + 1))
+    return (
+        '<div class="sc-card"><h3 class="sc-h">Score %s</h3>'
+        '<div class="sc-scroll"><table class="grid"><tbody>%s</tbody></table></div>'
+        '<div class="sc-foot">'
+        '<label class="wrongbox">%s<span>This run reaches its conclusion on a '
+        'premise I believe is false.</span></label>'
+        '<span class="quote-lab">Quote the sentence</span>'
+        '<span class="quote" contenteditable="true" role="textbox" data-q="%s" '
+        'data-ph="paste the sentence you believe is false" '
+        'aria-label="Quote the false premise for %s"></span>'
+        '<span class="quote-lab">Anything else worth flagging on this run?</span>'
+        '<span class="quote nbox" contenteditable="true" role="textbox" '
+        'data-note="%s" data-ph="anything the rubric does not cover"></span>'
+        '</div></div>'
+        % (esc(run_id), "".join(rows), wrong,
+           esc(run_id), esc(run_id), esc(run_id)))
+
+
+def generated_css(ids):
+    """The CSS that decides which pane and which reviewer column lay out.
+
+    This was injectCSS() in the renderer, and it is why a renderer throw blanked
+    the page twice over: `td.sc{display:none}` is the default, so without this
+    every scoring cell stays hidden even when the markup is present. Emitted from
+    Python it cannot fail to arrive, and the page reads and answers with no
+    JavaScript at all -- which is how the prototype the user prefers has always
+    worked.
+    """
+    if not ids:
+        return ""
+    out = [",".join('body[data-local-pane="%s"] #pane-%s' % (i, i) for i in ids)
+           + "{display:block}",
+           'body:not([data-local-pane]) #pane-%s{display:block}' % ids[0],
+           ",".join('body[data-local-pane="%s"] .navb[data-go="%s"]' % (i, i)
+                    for i in ids)
+           + ',body:not([data-local-pane]) .navb[data-go="%s"]' % ids[0]
+           + "{border-color:var(--accent);background:var(--accent-wash)}"]
+    for k in range(1, SLOTS + 1):
+        rv = "R%d" % k
+        out.append(
+            'body[data-local-reviewer="%(r)s"] td.sc[data-rv="%(r)s"]{display:table-cell}\n'
+            'body[data-local-reviewer="%(r)s"] .wrongbox input[data-rv="%(r)s"]'
+            '{display:inline-block}\n'
+            'body[data-local-reviewer="%(r)s"] .slot[data-rv="%(r)s"]{display:flex}\n'
+            'body[data-local-reviewer="%(r)s"] .flagrun[data-rv="%(r)s"]{display:block}'
+            % {"r": rv})
+    # No reviewer chosen yet: show R1 so the grid is never a blank slab.
+    out.append('body:not([data-local-reviewer]) td.sc[data-rv="R1"]{display:table-cell}')
+    out.append('body:not([data-local-reviewer]) .wrongbox input[data-rv="R1"]'
+               '{display:inline-block}')
+    return "\n".join(out)
+
+
+def nav_html(ids):
+    return "".join('<button class="navb" data-go="%s" title="Task %s">'
+                   '<span class="nb-id">%s</span><span class="nb-dot"></span></button>'
+                   % (esc(i), esc(i), esc(i)) for i in ids)
+
+
+def rail_rows_html():
+    """The 13 rubric rows, each Y / N / NA with NA opening the two real values.
+
+    The NA control carries NO data-set, so a bare NA is not something the page
+    declines to send -- it is something the page cannot express.
+    """
+    out = []
+    for code, label, hint in RUBRIC:
+        out.append(
+            '<li class="ri" data-railitem="%s">'
+            '<b class="ri-c">%s</b>'
+            '<span class="ri-q" title="%s">%s</span>'
+            '<span class="rq">'
+            '<button type="button" class="rq-b o-y" data-set="Y" title="Yes." '
+            'aria-pressed="false">Y</button>'
+            '<button type="button" class="rq-b o-n" data-set="N" title="No." '
+            'aria-pressed="false">N</button>'
+            '<button type="button" class="rq-b rq-na" data-na="1" '
+            'title="Neither yes nor no. Opens the two reasons; picking one is what '
+            'records the answer." aria-expanded="false">NA</button></span>'
+            '<span class="rq-x">'
+            '<button type="button" class="rq-s o-nai" data-set="NA-item" title="%s">'
+            'does not apply</button>'
+            '<button type="button" class="rq-s o-naa" data-set="NA-agent" title="%s">'
+            'run never triggered it</button></span>'
+            '<span class="ri-h">%s</span></li>'
+            % (esc(code), esc(code), esc(label),
+               esc(RAIL_SHORT.get(code, label)),
+               esc(PY_OPTS_B[0][3]), esc(PY_OPTS_B[1][3]), esc(hint)))
+    return "".join(out)
+
+
+def pane_html(run_id, plan_items, tl, decs, so, ct_re):
+    """One pane, server-rendered. Blocks 1-5 from the builders that were already
+    here, plus the scoring grid. A pane that cannot be built raises, and the build
+    stops -- which is the whole point of moving this out of the browser."""
+    return (
+        '<section class="pane" id="pane-%s" data-item="%s">'
+        '<div class="blk" data-b="0"><h4 class="bh">1 &middot; What it planned</h4>%s</div>'
+        '<div class="blk" data-b="1"><h4 class="bh">2 &middot; Who did what, and when</h4>%s</div>'
+        '<div class="blk" data-b="2"><h4 class="bh">3 &middot; Every decision it recorded</h4>%s</div>'
+        '<div class="blk" data-b="3"><h4 class="bh">4 &middot; What it concluded</h4>%s</div>'
+        '<div class="blk" data-b="5"><h4 class="bh">6 &middot; Score this run</h4>%s</div>'
+        '</section>'
+        % (esc(run_id), esc(run_id),
+           plan_card(plan_items), workflow_view(tl), reasoning_rows(decs),
+           verdict_view(so, ct_re), sc_grid(run_id)))
+
+
 def oracle_caveat(item):
     """Spec-2 additive: runs[].oracle_caveat, or None for an unaffected run.
 
@@ -1841,6 +2027,7 @@ def main():
     rt_total = rt_empty = 0
 
     runs = []
+    panes_html = []
     for item in ITEMS:
         tr = json.loads((RUN3 / "traces" / f"armA_{item}_rep00.json").read_text())
         calls = tr.get("tool_calls") or []
@@ -1874,6 +2061,7 @@ def main():
         for d in decs:
             rc[d["role"]] = rc.get(d["role"], 0) + 1
 
+        panes_html.append(pane_html(item, plan_items, tl, decs, so, ct_re))
         runs.append({
             "id": item,
             # Kept in the data and never rendered: the pipeline needs the tier and a
@@ -1930,7 +2118,8 @@ def main():
             "runs": runs}
 
     for ph in ("{{DATA}}", "{{CONFIG}}", "{{CSS}}", "{{RENDERER}}",
-               "{{TRANSPORT}}", "{{GLUE}}"):
+               "{{TRANSPORT}}", "{{GLUE}}", "{{PANES}}", "{{RAILROWS}}",
+               "{{NAV}}", "{{SLOTCSS}}"):
         if ph not in TEMPLATE:
             raise SystemExit(
                 "TEMPLATE has no %s placeholder. str.replace on a missing placeholder is a "
@@ -1954,7 +2143,12 @@ def main():
               "EVIDENCE_STATE": EVIDENCE_STATE,
               "GLOSSARY": gloss,
               "TERMS": [{"t": t, "sub": sb, "d": d} for t, sb, d in TERM_GLOSS]}
+    ids = [r["id"] for r in runs]
     out = (TEMPLATE
+           .replace("{{PANES}}", "".join(panes_html))
+           .replace("{{RAILROWS}}", rail_rows_html())
+           .replace("{{NAV}}", nav_html(ids))
+           .replace("{{SLOTCSS}}", generated_css(ids))
            .replace("{{DATA}}", js_literal(data))
            .replace("{{CONFIG}}", js_literal(config))
            .replace("{{CSS}}", SCORING_CSS)
@@ -2391,6 +2585,7 @@ TEMPLATE = r"""<!doctype html>
           font-size:.87rem;color:var(--ink-soft);max-width:96ch}
 
 {{CSS}}
+{{SLOTCSS}}
 
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -2418,7 +2613,7 @@ TEMPLATE = r"""<!doctype html>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
        the two data controls. Only the active reviewer's name input lays out. -->
   <div class="whoami" id="whoami"></div>
-  <nav class="nav" id="nav" aria-label="Tasks"></nav>
+  <nav class="nav" id="nav" aria-label="Tasks">{{NAV}}</nav>
 </div>
 
 <div class="wrap">
@@ -2477,7 +2672,7 @@ TEMPLATE = r"""<!doctype html>
       <span><b id="nitems2">&mdash;</b> items &middot; click one to jump to its row</span>
       <button class="tb rh-t" id="hints" aria-pressed="false"
               title="Show the how-to-judge note for each item.">how to judge</button></div>
-    <ol class="rail-l"></ol>
+    <ol class="rail-l">{{RAILROWS}}</ol>
     <p class="rail-f" id="railprog"></p>
     <!-- Filled by the renderer. Holds BUTTONS and a `.rail-cmt`, never a named
          input and never a `.cmt`, so no canonical reader can see it and a mark
@@ -2487,7 +2682,7 @@ TEMPLATE = r"""<!doctype html>
       <div id="claim"></div></details>
   </aside>
 
-  <div id="panes"></div>
+  <div id="panes">{{PANES}}</div>
 </div>
 
 <!-- The frozen data contract (spec 2). It sits after the panes so it does not delay
@@ -5008,28 +5203,13 @@ RENDERER_JS = r"""/* ===========================================================
          Clicking NA and navigating away stores NOTHING and the item stays
          unanswered. A default here would put `NA-item` or `NA-agent` marks in the
          data that no reviewer chose. */
-      rail.innerHTML = RUBRIC.map(function (it) {
-        return '<li class="ri" data-railitem="' + att(it.code) + '">' +
-               '<b class="ri-c">' + esc(it.code) + '</b>' +
-               '<span class="ri-q" title="' + att(it.label) + '">' +
-               esc(it.short || it.label) + '</span>' +
-               '<span class="rq">' +
-                 '<button type="button" class="rq-b o-y" data-set="Y" ' +
-                 'title="Yes." aria-pressed="false">Y</button>' +
-                 '<button type="button" class="rq-b o-n" data-set="N" ' +
-                 'title="No." aria-pressed="false">N</button>' +
-                 '<button type="button" class="rq-b rq-na" data-na="1" ' +
-                 'title="Neither yes nor no. Opens the two reasons; picking one is ' +
-                 'what records the answer." aria-expanded="false">NA</button>' +
-               '</span>' +
-               '<span class="rq-x">' +
-                 '<button type="button" class="rq-s o-nai" data-set="NA-item" ' +
-                 'title="' + att(OPTS_B[0][3]) + '">does not apply</button>' +
-                 '<button type="button" class="rq-s o-naa" data-set="NA-agent" ' +
-                 'title="' + att(OPTS_B[1][3]) + '">run never triggered it</button>' +
-               '</span>' +
-               '<span class="ri-h">' + esc(it.hint) + '</span></li>';
-      }).join('');
+      /* SERVER-RENDERED NOW. Python's rail_rows_html() emits these 13 rows into
+         the markup, so this builder is gone rather than guarded: it would have
+         overwritten the server rows, and its source text was itself being counted
+         as a fourteenth rail row by the content gate, which strips the data block
+         but not the script payloads. Python owns the rows; the JS below only
+         reads and paints them. */
+      void 0;
     }
 
     /* ---- the rail's live control ----------------------------------------
