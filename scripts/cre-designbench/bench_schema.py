@@ -19,6 +19,7 @@ that traps exist would leak the set's structure and invite the gaming failure
 mode in handoff §5.
 """
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -381,6 +382,13 @@ def build_trace(*, run_id: str, item: dict, rep: int, arm: str, meta: dict,
             "temperature": meta.get("temperature"),
             "rng_seed": meta.get("rng_seed"),
             "harness_commit": _harness_commit(repo_root),
+            # The commit above names the intended tree; it does not prove that
+            # tree is what `import agenticcre` actually resolved to (D24: a
+            # correctly-pinned shadow can still be lost across a subprocess's
+            # cwd, or point at an eight-day-stale tree without either side
+            # noticing). scripts/activate_grelu.sh exports this once it has
+            # verified the shadow took effect.
+            "build_path": os.environ.get("AGENTICCRE_BUILD_PATH"),
             "max_opt_iters": meta.get("max_opt_iters"),
             "max_opt_inits": meta.get("max_opt_inits"),
             "slurm_job_id": meta.get("slurm_job_id"),
