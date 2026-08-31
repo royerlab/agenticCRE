@@ -873,9 +873,18 @@ def _validate_caveat_quotes(runs):
     import re as _re
 
     def norm(x):
+        # html.unescape, not a hand-listed set of entities. The list here used to be
+        # five long and happened to cover every entity in this corpus -- which is
+        # luck, not coverage: one run using &nbsp;, &mdash; or &#39; would have made
+        # a formatting difference read as a paraphrase and aborted the build.
+        # team-lead hit exactly this one entity narrower: their verbatim check
+        # decoded &#x27; and nothing else, so `>=` against `&gt;=` reported N1's
+        # restored quote as a rewrite and nearly became a false accusation.
+        # A normaliser narrower than the text it normalises manufactures a
+        # difference. This one cannot be narrower than the text.
+        import html as _html
         x = _re.sub(r"\[\[[a-z]+:([^\]]*)\]\]", r"\1", x or "")
-        x = (x.replace("&#x27;", "'").replace("&amp;", "&").replace("&gt;", ">")
-              .replace("&lt;", "<").replace("&quot;", '"'))
+        x = _html.unescape(x)
         for dash in ("\u2013", "\u2014", "\u2212"):
             x = x.replace(dash, "-")
         x = _re.sub(r"<[^>]+>", " ", x)
