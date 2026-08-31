@@ -987,8 +987,14 @@ def _validate_caveat_quotes(runs):
                                     (run.get("conclusion") or {}).get("rationale"))):
                 if not src:
                     continue
+                # Same widening as norm(): this path only builds the sentence the
+                # note PRINTS, so a narrow decode here was cosmetic rather than a
+                # gate defect -- but the note exists to be read, and a raw &#62; in
+                # the middle of a quoted sentence trains a reader to skim warnings.
+                # Found by team-lead after the norm() fix, which had left it behind.
+                import html as _html2
                 plain = _re.sub(r"\[\[[a-z]+:([^\]]*)\]\]", r"\1", src)
-                plain = _re.sub(r"<[^>]+>", " ", plain).replace("&#x27;", "'")
+                plain = _html2.unescape(_re.sub(r"<[^>]+>", " ", plain))
                 plain = _re.sub(r"\s+", " ", plain)
                 at = norm(plain).find(nq)
                 if at < 0:
