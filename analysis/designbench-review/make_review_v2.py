@@ -1290,6 +1290,144 @@ def rail_rows_html():
 
 
 
+
+# ---- the stage strip --------------------------------------------------------
+# BIO-2 and VER-1 both send a reviewer here (EVIDENCE_STATE scroll: "stages"), so
+# every figure on it is evidence someone marks a rubric item from. Two rules, and
+# they are the reason this was not ported in a hurry:
+#
+#   1. Every number traces to a field in that run's own call arguments or result.
+#      Nothing is summed, inferred or carried between rows.
+#   2. A number that cannot be derived prints as NOTHING, never as a zero. "0" is
+#      a claim -- the tool ran and found none -- and a reviewer will act on it.
+#      "we could not read a count" is a different statement and BIO-2 deserves the
+#      difference.
+STAGE_TOOLS = frozenset((
+    "list_celltypes", "list_available_celltypes", "decima_list_celltypes",
+    "mammalian_list_celltypes", "grelu_list_celltypes", "filter_celltypes",
+    "decima_filter_tasks",
+))
+# Arguments that change what the count MEANS: `contains=blood` asked a narrower
+# question than a bare stage query, and a reviewer cannot read the number without
+# them.
+STAGE_EXTRA_KEYS = ("contains", "target_celltype", "celltype", "model")
+
+# Set False to reproduce the em-dash defect this port had to fix: reading only
+# `count` prints an em dash on every decima_filter_tasks row, which reports the
+# split as target_count/background_count and no total. Kept as a switch rather
+# than a story so the fix can be shown to act -- see the build line, which counts
+# both ways.
+STAGE_READ_SPLIT = True
+
+
+def _json_str(src, key):
+    m = re.search(r'"%s"\s*:\s*"((?:[^"\\]|\\.)*)"' % re.escape(key), src or "")
+    return m.group(1) if m else None
+
+
+def _json_num(src, key):
+    m = re.search(r'"%s"\s*:\s*(-?\d+(?:\.\d+)?)' % re.escape(key), src or "")
+    return m.group(1) if m else None
+
+
+def run_models(decs):
+    seen = set()
+    for d in decs or []:
+        for m in re.finditer(r'"model"\s*:\s*"((?:[^"\\]|\\.)*)"',
+                             d.get("asked_for") or ""):
+            seen.add(m.group(1))
+    # Sorted: first-appearance order is a property of the log, not of the run.
+    return sorted(seen)
+
+
+def model_sentence(decs):
+    ms = run_models(decs)
+    if not ms:
+        return "This run never named a model in its call arguments."
+    if len(ms) == 1:
+        return "This run named its oracle %s in its own call arguments." % ms[0]
+    return ("This run named %d models in its own call arguments: %s."
+            % (len(ms), ", ".join(ms)))
+
+
+def stage_strip(decs, _split=None):
+    """Every celltype-listing call that named a stage, with what the tool reported.
+
+    Returns (html, n_emdash) so the caller can count how many rows could not be
+    read -- which is what makes the em-dash fix measurable instead of asserted.
+    """
+    split = STAGE_READ_SPLIT if _split is None else _split
+    rows, dashes = [], 0
+    for d in decs or []:
+        if d.get("tool") not in STAGE_TOOLS:
+            continue
+        asked = d.get("asked_for") or ""
+        tp = _json_str(asked, "timepoint")
+        if not tp:
+            continue                       # restricted to stage-bearing calls
+        ret = d.get("returned") or ""
+        count = _json_num(ret, "count")
+        t_count = _json_num(ret, "target_count") if split else None
+        b_count = _json_num(ret, "background_count") if split else None
+        truncated = len(ret) >= 1000 and ret.rstrip().endswith("...")
+        extras = []
+        for k in STAGE_EXTRA_KEYS:
+            v = _json_str(asked, k)
+            if v is not None:
+                extras.append("%s=%s" % (k, v))
+
+        if not d.get("ok"):
+            # A failed call asked the question and got no answer. "0" here would be
+            # a different and much stronger claim than what happened.
+            cell = '<span class="ss-fail">failed</span>'
+        elif count is None and (t_count is not None or b_count is not None):
+            parts = []
+            if t_count is not None:
+                parts.append('<b class="ss-n">%s</b> target' % esc(t_count))
+            if b_count is not None:
+                parts.append('<b class="ss-n">%s</b> background' % esc(b_count))
+            cell = '<span class="ss-split">%s</span>' % ", ".join(parts)
+        elif count is None:
+            # No count in any shape this page can read. An em dash, not a guess.
+            dashes += 1
+            cell = ('<span class="ss-none" title="This tool did not report a count '
+                    'in a form this page can read.">&mdash;</span>')
+        else:
+            cell = ('<b class="ss-n%s">%s</b>'
+                    % (" ss-zero" if count == "0" else "", esc(count)))
+
+        rows.append(
+            '<tr data-step="%s"%s>'
+            '<td class="ss-tp">%s</td>'
+            '<td class="ss-c">%s%s</td>'
+            '<td class="ss-step">%s</td>'
+            '<td class="ss-tool">%s</td>'
+            '<td class="ss-extra">%s</td></tr>'
+            % (esc(str(d.get("step"))), "" if d.get("ok") else ' data-failed="1"',
+               tokens_to_html(esc(tp)), cell,
+               ('<span class="ss-trunc" title="The result was cut off at 1000 '
+                'characters before this page saw it.">cut off</span>')
+               if truncated else "",
+               esc(str(d.get("step"))), esc(str(d.get("tool") or "")),
+               esc(" \u00b7 ".join(extras)) if extras else ""))
+
+    if not rows:
+        return "", 0
+    return ('<div class="ssblock"><h4 class="ss-h">Stages this run asked about</h4>'
+            '<p class="ss-note">Every celltype-listing call that named a stage, with '
+            'the number of labels the tool reported back. Read from each call\'s own '
+            'arguments and result. This is the queried set and nothing more &mdash; '
+            'whether it is as wide as the run\'s conclusion is <b>VER-1</b>, and '
+            'yours to judge. An em dash means the tool reported no count this page '
+            'can read; it does not mean zero.</p>'
+            '<p class="ss-prov">%s</p>'
+            '<div class="scroll"><table class="ss"><thead><tr>'
+            '<th>stage asked for</th><th>labels returned</th><th>step</th>'
+            '<th>tool</th><th>other arguments</th></tr></thead><tbody>%s</tbody>'
+            '</table></div></div>'
+            % (esc(model_sentence(decs)), "".join(rows)), dashes)
+
+
 def caveat_view(oc):
     """The oracle-caveat panel, server-rendered.
 
@@ -1365,7 +1503,7 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing=""):
         '<section class="pane" id="pane-%s" data-item="%s">'
         '<div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>%s</div>'
         '<div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>%s</div>'
-        '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s</div>'
+        '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s%s</div>'
         '<div class="blk" data-b="3"><h3 class="stage">4 &middot; What it concluded</h3>'
         '%s<div class="verdict">%s</div></div>'
         '<div class="blk" data-b="4"><h3 class="stage">5 &middot; Closing argument</h3>'
@@ -1373,7 +1511,8 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing=""):
         '<div class="blk" data-b="5"><h3 class="stage">6 &middot; Score this run</h3>%s</div>'
         '</section>'
         % (esc(run_id), esc(run_id),
-           plan_card(plan_items), workflow_view(tl), reasoning_rows(decs),
+           plan_card(plan_items), workflow_view(tl),
+           stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
            closing or '<p class="none">No closing argument recorded.</p>',
            sc_grid(run_id)))
@@ -2234,6 +2373,22 @@ def main():
               "EVIDENCE_STATE": EVIDENCE_STATE,
               "GLOSSARY": gloss,
               "TERMS": [{"t": t, "sub": sb, "d": d} for t, sb, d in TERM_GLOSS]}
+    # Measured on every build, both ways, so the em-dash fix cannot silently
+    # regress: reading only `count` leaves decima_filter_tasks rows unreadable
+    # because that tool reports target_count/background_count and no total.
+    n_ss_rows = n_ss_runs = n_ss_dash = n_ss_dash_naive = 0
+    for _r in runs:
+        _h, _d = stage_strip(_r.get("decisions") or [])
+        _, _dn = stage_strip(_r.get("decisions") or [], _split=False)
+        if _h:
+            n_ss_runs += 1
+            n_ss_rows += _h.count('<tr data-step')
+        n_ss_dash += _d
+        n_ss_dash_naive += _dn
+    if n_ss_dash > n_ss_dash_naive:
+        raise SystemExit("stage strip: reading the split produced MORE unreadable "
+                         "rows (%d) than reading `count` alone (%d). That inverts "
+                         "the fix." % (n_ss_dash, n_ss_dash_naive))
     ids = [r["id"] for r in runs]
     out = (TEMPLATE
            .replace("{{PANES}}", "".join(panes_html))
@@ -2269,6 +2424,9 @@ def main():
     print("  rendered content: %d panes, %d rail rows, %d answer rows in the MARKUP"
           % (n_pane, n_rail, n_row))
     print("  caveat quotes: %d fragments checked against the runs' own text" % n_q)
+    print("  stage strip: %d rows over %d runs; %d unreadable counts "
+          "(reading only `count` instead of the split would give %d)"
+          % (n_ss_rows, n_ss_runs, n_ss_dash, n_ss_dash_naive))
     print("  internal terms: %d defined, %d of them bounded tightly enough to "
           "substitute; the rest are defined and left in place"
           % (len(TERM_GLOSS), n_sub))
