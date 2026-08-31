@@ -242,6 +242,54 @@ EVIDENCE_STATE = {
 }
 
 
+# ---- the tool-name glossary -------------------------------------------------
+# Glosses the tool VOCABULARY in the one-sentence gist. It never rewrites the
+# agent's sentence: the full reasoning below every gist keeps the raw identifiers
+# word for word, and a toggle flips every gist back to them.
+#
+# The `act`/`noun` split exists because a verb phrase in a noun slot is not
+# English -- "my pre-screen predict expression in a cell type calls". `act` labels
+# what the call did; `noun` is what may be substituted inside a sentence.
+GLOSSARY_PATH = Path(__file__).with_name("ux-prototypes") / "tool-glossary.json"
+
+
+def _load_glossary():
+    """Load the glossary and refuse to ship a broken one.
+
+    The safety property is CHECKED here, not assumed: only identifiers carrying an
+    underscore are ever substituted into a sentence, and every science tool has one
+    while no harness tool does -- which is what stops `Bash` or `Read` being
+    rewritten by a collision with an ordinary word. If that ever stops holding, the
+    build says so rather than the page quietly rewriting prose.
+    """
+    if not GLOSSARY_PATH.exists():
+        raise SystemExit("no glossary at %s. The gist would fall back to raw tool "
+                         "identifiers silently; fix the path rather than shipping "
+                         "that." % GLOSSARY_PATH)
+    g = json.loads(GLOSSARY_PATH.read_text(encoding="utf-8"))
+    sci = g.get("sci") or {}
+    plumb = g.get("plumbing") or {}
+    if not sci or not plumb:
+        raise SystemExit("glossary has no sci/plumbing sections")
+    bad = [k for k in sci if "_" not in k]
+    if bad:
+        raise SystemExit(
+            "glossary science tools without an underscore: %s. Substitution is "
+            "restricted to underscored identifiers so a harness tool named like an "
+            "ordinary word cannot be rewritten mid-sentence; these would never be "
+            "substituted, so the entry is dead." % ", ".join(sorted(bad)))
+    collide = [k for k in plumb if "_" in k]
+    if collide:
+        raise SystemExit(
+            "glossary harness tools WITH an underscore: %s. That breaks the rule "
+            "that keeps substitution safe." % ", ".join(sorted(collide)))
+    missing = [k for k, v in sci.items() if not v.get("noun") or not v.get("act")]
+    if missing:
+        raise SystemExit("glossary science entries missing act/noun: %s"
+                         % ", ".join(sorted(missing)))
+    return {"sci": sci, "plumbing": plumb}
+
+
 def _validate_evidence_state():
     """Fail the build on an incomplete or unknown evidence state.
 
@@ -1457,10 +1505,12 @@ def main():
     # rubric or the run set must bump it: reloading a saved blob into a changed
     # rubric would silently attach old answers to different questions.
     n_ev = _validate_evidence_state()
+    gloss = _load_glossary()
     config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT,
               "PRESCORE_MODE": PRESCORE_MODE,
               "EVIDENCE_FIELDS": list(EVIDENCE_FIELDS),
-              "EVIDENCE_STATE": EVIDENCE_STATE}
+              "EVIDENCE_STATE": EVIDENCE_STATE,
+              "GLOSSARY": gloss}
     out = (TEMPLATE
            .replace("{{DATA}}", js_literal(data))
            .replace("{{CONFIG}}", js_literal(config))
@@ -1481,6 +1531,8 @@ def main():
         print("  pre-fills are SAVED MARKS: entered, labelled, overridable.")
     print("  evidence buttons: %d of %d rubric items, every state complete over %s"
           % (n_ev, len(RUBRIC), ", ".join(EVIDENCE_FIELDS)))
+    print("  glossary: %d science tools (substitutable) + %d harness tools (label "
+          "only)" % (len(gloss["sci"]), len(gloss["plumbing"])))
 
     # The same object as a sibling file, so the schema is inspectable and testable
     # without parsing HTML.
@@ -2541,7 +2593,46 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
      not to spend attention there, so it must not compete with the evidence. */
   .il-note[data-scope="item"]{background:transparent;border-left:2px solid var(--rule)}
   .il-note[data-scope="item"] .il-note-k{color:var(--ink-faint)}
-  .il-note[data-scope="item"] .il-note-t{font-style:italic}"""
+  .il-note[data-scope="item"] .il-note-t{font-style:italic}
+
+  /* ---- block 3, grouped by agent turn ------------------------------------
+     The handover between agents is the thing a flat list of 168 rows hides. */
+  .turn{border:1px solid var(--rule);border-left:3px solid var(--rule);
+        border-radius:4px;margin:.7rem 0;background:var(--card)}
+  .turn.t-orc{border-left-color:var(--orc)} .turn.t-bio{border-left-color:var(--bio)}
+  .turn.t-mls{border-left-color:var(--mls)} .turn.t-cmp{border-left-color:var(--cmp)}
+  .turn-h{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;
+          padding:.45rem .7rem;border-bottom:1px solid var(--rule-soft);
+          background:var(--sunk);border-radius:3px 3px 0 0}
+  .turn-meta{font-family:var(--mono);font-size:.71rem;color:var(--ink-faint)}
+  .turn-rows{padding:.25rem .7rem .5rem}
+  /* A turn whose every row is filtered away must not leave an empty shell. */
+  .turn:not(:has(.rrow:not([hidden]))){display:none}
+
+  /* The agent's own first sentence. Never a generated summary. */
+  .gist{margin:.2rem 0 .1rem;font-size:.93rem;line-height:1.5;max-width:92ch}
+  .gist-cut{color:var(--warn);font-size:.8rem;font-style:italic}
+  /* A glossed tool name. The raw identifier is in the title and one click below. */
+  .gl{border-bottom:1px dotted var(--accent);cursor:help}
+  body[data-local-raw] .gl{border-bottom:0}
+  .rr-full{margin-top:.25rem}
+  .rr-full>summary{cursor:pointer;font-family:var(--mono);font-size:.68rem;
+                   letter-spacing:.05em;text-transform:uppercase;
+                   color:var(--ink-faint)}
+  .rr-dupnote{margin:.1rem 0;font-size:.8rem;color:var(--ink-faint);font-style:italic}
+
+  /* The complete sequence, at the foot and collapsed. */
+  .techlog{margin:1rem 0 0;border-top:1px solid var(--rule);padding-top:.5rem}
+  .techlog>summary{cursor:pointer;font-family:var(--mono);font-size:.72rem;
+                   letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}
+  .tk-note{font-size:.83rem;color:var(--ink-soft);margin:.35rem 0 .45rem;max-width:92ch}
+  table.tk{border-collapse:collapse;width:100%;font-size:.78rem;font-family:var(--mono)}
+  table.tk th{text-align:left;font-family:var(--body);font-size:.66rem;
+              letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);
+              padding:.22rem .5rem;border-bottom:1px solid var(--rule)}
+  table.tk td{padding:.16rem .5rem;border-bottom:1px solid var(--rule-soft)}
+  table.tk tr[data-failed]{background:var(--no-wash)}
+  .tk-none{color:var(--ink-faint);font-style:italic}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -2721,63 +2812,229 @@ RENDERER_JS = r"""/* ===========================================================
     return note + rows;
   }
 
-  /* ---- block 3: every decision it recorded -------------------------------
-     `asked_for` and `returned` are set with textContent by the caller, so the
-     two <code> elements are emitted empty and filled afterwards. */
+  /* ---- block 3, grouped by agent turn ------------------------------------
+     One panel per CONTIGUOUS run of calls by the same agent, because the
+     question a reviewer is answering is "who did what, and did they justify
+     it" -- and a flat list of 168 rows makes the handover between agents
+     invisible. P1 has 36 turns over 168 calls; C4 has 5 over 170.
+
+     WHAT IS NOT DONE HERE, and both are constraints rather than choices:
+
+     * The agent's sentences are never replaced by generated summaries. The gist
+       is the agent's OWN first sentence, cut at a sentence boundary, and the
+       full reasoning sits one click away word for word. Two sentences decided
+       two rubric items in round one -- step 13's "if the target label fails,
+       I'll try 'hematopoietic system'" (the label failed; the call was never
+       made) and step 5 listing tracks for two stages then claiming "at any
+       timepoint" in the same paragraph. A summary of either reads as true and
+       hides what makes it false.
+
+     * Nothing is folded by tool identity. 377 reasoning blocks hang on harness
+       tools and 136 of those name a stage, cell type or oracle. Only calls with
+       NO recorded reason fold, and they fold through the existing filter
+       attributes, so "all calls" and "failed only" still reach them -- which is
+       what keeps DEC-3's evidence button working. */
+
+  /* Text of a reasoning block, for the gist only. Block tags become a space
+     before stripping: without that, `<h5>PLAN</h5><p>Target population…` fuses
+     into `PLANTarget population…`, which is where several unparseable gists came
+     from rather than from the agent writing badly. */
+  function plainText(h) {
+    return tokensToText(String(h == null ? '' : h))
+      .replace(/<\/(p|div|h[1-6]|li|tr|br)>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function tokensToText(t) {
+    return String(t).replace(TOKEN_RE, function (_m, _k, txt) { return txt; });
+  }
+
+  /* The agent's own first sentence. Never a summary: if no sentence boundary is
+     found inside the cap, the opening is shown CUT and says so, because an
+     unmarked truncation reads as a complete thought the agent never finished. */
+  var GIST_CAP = 240;
+  function firstSentence(h) {
+    var t = plainText(h);
+    if (!t) return null;
+    var m = /^([\s\S]{12,240}?[.!?])(\s|$)/.exec(t);
+    if (m) return { text: m[1], cut: false };
+    if (t.length <= GIST_CAP) return { text: t, cut: false };
+    var s = t.slice(0, GIST_CAP);
+    var sp = s.lastIndexOf(' ');
+    return { text: (sp > 60 ? s.slice(0, sp) : s), cut: true };
+  }
+
+  /* ---- the tool glossary -------------------------------------------------
+     Glosses the tool VOCABULARY; it never rewrites the agent's sentence. The
+     expanded reasoning below every gist keeps the raw identifiers word for word
+     and is labelled as such, and the toggle flips every gist back to raw.
+
+     The safety property is enforced here rather than relied upon: only a token
+     containing an underscore is ever substituted. All 36 science tools have one
+     and none of the 11 harness tools does, so `Bash` and `Read` cannot be
+     rewritten mid-sentence by a name collision with an ordinary word. */
+  var GLOSS = (function () {
+    var g = (window.DBCONFIG || {}).GLOSSARY || {};
+    var out = {};
+    Object.keys(g.sci || {}).forEach(function (k) {
+      if (k.indexOf('_') >= 0) out[k] = g.sci[k];
+    });
+    return { sci: out, plumbing: g.plumbing || {}, raw: g };
+  })();
+
+  function toolAct(tool) {
+    var e = (GLOSS.raw.sci || {})[tool] || (GLOSS.plumbing || {})[tool];
+    return e && e.act ? e.act : null;
+  }
+
+  /* Substitution over TEXT ONLY, on identifiers that carry an underscore. */
+  var GLOSS_RE = (function () {
+    var keys = Object.keys(GLOSS.sci);
+    if (!keys.length) return null;
+    keys.sort(function (a, b) { return b.length - a.length; });   // longest first
+    return new RegExp('\\b(' + keys.map(function (k) {
+      return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('|') + ')\\b', 'g');
+  })();
+
+  function glossText(t) {
+    if (!GLOSS_RE) return esc(t);
+    var out = '', last = 0, m;
+    GLOSS_RE.lastIndex = 0;
+    while ((m = GLOSS_RE.exec(t))) {
+      out += esc(t.slice(last, m.index));
+      var e = GLOSS.sci[m[1]];
+      out += '<span class="gl" title="' + att(m[1]) + '">' +
+             esc(e.noun || m[1]) + '</span>';
+      last = m.index + m[1].length;
+    }
+    return out + esc(t.slice(last));
+  }
+
   function renderDecisions(pane, decs) {
     var list = pane.querySelector('.rlist');
     if (!decs || !decs.length) {
       list.innerHTML = '<p class="none">No calls were recorded for this run.</p>';
       return;
     }
-    var frag = document.createDocumentFragment();
+
+    /* Contiguous turns. A turn ends when the acting role changes. */
+    var turns = [], cur = null;
     decs.forEach(function (d) {
-      var durTxt = d.dur ? '&middot; ' + esc(d.dur) : '';
-      var failTxt = d.ok ? '' : ' &middot; <b class="bad">failed</b>';
-      var why;
-      if (!d.is_decision) {
-        why = '<p class="rr-nowhy">No reason recorded for this call.</p>';
-      } else if (d.dup) {
-        /* 31 of 36 runs paste the plan verbatim into the first call's reasoning
-           field. Block 1 already renders it; collapsed so it is not read twice. */
-        why = '<details class="rr-dup"><summary>This is the plan from block 1, repeated ' +
-              'word for word. Collapsed so you do not read it twice.</summary>' +
-              '<div class="rr-why">' + tokensToHtml(d.why_html) + '</div></details>';
-      } else {
-        why = '<div class="rr-why">' + tokensToHtml(d.why_html) + '</div>';
+      if (!cur || cur.role !== d.role) {
+        cur = { role: d.role, rows: [] };
+        turns.push(cur);
       }
-      var row = el('div', 'rrow',
-        '<div class="rr-head">' +
-        '<span class="rr-who r-' + esc(d.role) + '">' +
-        esc((DB.role_labels || {})[d.role] || d.role) + '</span>' +
-        '<span class="rr-tool">' + esc(d.tool) + '</span>' +
-        '<span class="rr-meta">step ' + esc(String(d.step)) + ' ' + durTxt + failTxt +
-        '</span></div>' + why +
-        '<details class="rr-io"><summary>arguments &amp; result</summary>' +
-        '<div class="io"><span class="io-k">asked for</span><code></code></div>' +
-        '<div class="io"><span class="io-k">came back</span><code></code></div>' +
-        '</details>');
-      row.setAttribute('data-hasr', d.is_decision ? '1' : '0');
-      row.setAttribute('data-role', d.role);
-      row.setAttribute('data-ok', d.ok ? '1' : '0');
-      var codes = row.querySelectorAll('.rr-io code');
-      fillIO(codes[0], d.asked_for, d.asked_for_trim, 'asked_for');
-      fillIO(codes[1], d.returned, d.returned_trim, 'returned');
-      frag.appendChild(row);
+      cur.rows.push(d);
     });
+
+    var frag = document.createDocumentFragment();
+    turns.forEach(function (t, ti) {
+      var reasoned = t.rows.filter(function (d) { return d.is_decision; }).length;
+      var quiet = t.rows.length - reasoned;
+      var failed = t.rows.filter(function (d) { return !d.ok; }).length;
+      var steps = t.rows.map(function (d) { return d.step; });
+      var panel = el('div', 'turn t-' + t.role);
+      panel.setAttribute('data-turn', String(ti + 1));
+      panel.setAttribute('data-role', t.role);
+      panel.innerHTML =
+        '<div class="turn-h"><span class="rr-who r-' + esc(t.role) + '">' +
+        esc((DB.role_labels || {})[t.role] || t.role) + '</span>' +
+        '<span class="turn-meta">turn ' + (ti + 1) + ' of ' + turns.length +
+        ' &middot; steps ' + esc(String(steps[0])) + '&ndash;' +
+        esc(String(steps[steps.length - 1])) + ' &middot; ' +
+        t.rows.length + ' call' + (t.rows.length === 1 ? '' : 's') +
+        ' &middot; ' + reasoned + ' with a stated reason' +
+        (quiet ? ', ' + quiet + ' without' : '') +
+        (failed ? ' &middot; <b class="bad">' + failed + ' failed</b>' : '') +
+        '</span></div><div class="turn-rows"></div>';
+      var host = panel.querySelector('.turn-rows');
+      t.rows.forEach(function (d) { host.appendChild(decisionRow(d)); });
+      frag.appendChild(panel);
+    });
+
+    /* The complete call-by-call log, at the foot and collapsed. A compact table
+       rather than a second copy of every row: it answers "what happened in what
+       order", which the panels deliberately break up by agent. */
+    var techRows = decs.map(function (d) {
+      return '<tr' + (d.ok ? '' : ' data-failed="1"') + '>' +
+        '<td class="tk-s">' + esc(String(d.step)) + '</td>' +
+        '<td class="tk-r"><span class="rr-who r-' + esc(d.role) + '">' +
+        esc((DB.role_labels || {})[d.role] || d.role) + '</span></td>' +
+        '<td class="tk-t">' + esc(d.tool) + '</td>' +
+        '<td class="tk-d">' + esc(d.dur || '') + '</td>' +
+        '<td class="tk-w">' + (d.is_decision ? 'reason recorded' :
+          '<span class="tk-none">no reason recorded</span>') + '</td>' +
+        '<td class="tk-o">' + (d.ok ? '' : '<b class="bad">failed</b>') + '</td>' +
+        '</tr>';
+    }).join('');
+    var tech = el('details', 'techlog');
+    tech.innerHTML = '<summary>Every call in order, ' + decs.length +
+      ' of them &mdash; the technical log</summary>' +
+      '<p class="tk-note">The panels above group the same calls by which agent ' +
+      'made them. This is the raw sequence, including the ' +
+      decs.filter(function (d) { return !d.is_decision; }).length +
+      ' calls with no recorded reason.</p>' +
+      '<div class="scroll"><table class="tk"><thead><tr><th>step</th><th>agent</th>' +
+      '<th>tool</th><th>took</th><th>reason</th><th></th></tr></thead><tbody>' +
+      techRows + '</tbody></table></div>';
+    frag.appendChild(tech);
+
     list.innerHTML = '';
     list.appendChild(frag);
   }
 
-  /* The caps the pipeline applies. `returned` is capped UPSTREAM at 1000 as well,
-     in result_summary, so 816 of 2,553 strings (32%) arrive already truncated with
-     `returned_trim` at 0 -- the page cannot know how much was discarded. Worst run
-     is P4 at 72 of 177. Saying nothing there let a reviewer read a cut-off tool
-     result as the whole thing, which is the wrong way round for VER-1: the item is
-     "read what the call asked for against what it concluded", and a silently
-     shortened result makes the check look narrower than it was. So the label says
-     truncation happened and does NOT invent a number. */
-  var IO_CAPS = { asked_for: 2000, returned: 1000 };
+  /* One call. Keeps every attribute the existing filters and the evidence
+     buttons depend on, so "decisions only", "failed only" and the per-role
+     buttons behave exactly as before -- including the default rule that folds
+     calls with no recorded reason. */
+  function decisionRow(d) {
+    var durTxt = d.dur ? '&middot; ' + esc(d.dur) : '';
+    var failTxt = d.ok ? '' : ' &middot; <b class="bad">failed</b>';
+    var act = toolAct(d.tool);
+    var gist = d.is_decision ? firstSentence(d.why_html) : null;
+
+    var why;
+    if (!d.is_decision) {
+      why = '<p class="rr-nowhy">No reason recorded for this call.</p>';
+    } else {
+      var g = '<p class="gist">' +
+        (gist ? glossText(gist.text) : '') +
+        (gist && gist.cut
+          ? '<span class="gist-cut"> &hellip; first sentence continues; open the ' +
+            'full reasoning</span>'
+          : '') + '</p>';
+      var body = d.dup
+        /* 31 of 36 runs paste the plan verbatim into the first call's reasoning.
+           Block 1 already renders it. */
+        ? '<p class="rr-dupnote">This is the plan from block 1, repeated word for ' +
+          'word.</p><div class="rr-why">' + tokensToHtml(d.why_html) + '</div>'
+        : '<div class="rr-why">' + tokensToHtml(d.why_html) + '</div>';
+      why = g + '<details class="rr-full"><summary>the agent\'s full reasoning, ' +
+        'word for word, with the raw tool names</summary>' + body + '</details>';
+    }
+
+    var row = el('div', 'rrow',
+      '<div class="rr-head">' +
+      '<span class="rr-tool" title="' + att(d.tool) + '">' +
+      esc(act || d.tool) + '</span>' +
+      '<span class="rr-meta">step ' + esc(String(d.step)) + ' ' + durTxt + failTxt +
+      '</span></div>' + why +
+      '<details class="rr-io"><summary>arguments &amp; result</summary>' +
+      '<div class="io"><span class="io-k">asked for</span><code></code></div>' +
+      '<div class="io"><span class="io-k">came back</span><code></code></div>' +
+      '</details>');
+    row.setAttribute('data-hasr', d.is_decision ? '1' : '0');
+    row.setAttribute('data-role', d.role);
+    row.setAttribute('data-ok', d.ok ? '1' : '0');
+    var codes = row.querySelectorAll('.rr-io code');
+    fillIO(codes[0], d.asked_for, d.asked_for_trim, 'asked_for');
+    fillIO(codes[1], d.returned, d.returned_trim, 'returned');
+    return row;
+  }
 
   function fillIO(code, text, trim, field) {
     var s = text == null ? '' : String(text);
@@ -3873,6 +4130,12 @@ RENDERER_JS = r"""/* ===========================================================
       '<span class="rf-k">by</span>' +
       '<button class="tb" data-rr="all" aria-pressed="true">everyone</button>' + roleBtns +
       '<button class="tb rf-io" data-io="1" aria-pressed="false">open every argument</button>' +
+      /* Flips every gist back to the raw tool identifiers. The full reasoning
+         below each gist is ALWAYS raw and word for word; this only controls the
+         one-sentence gist, which is the only place a name is ever substituted. */
+      '<button class="tb" data-raw="1" aria-pressed="false" title="Show the tool ' +
+      'identifiers exactly as the agent wrote them. The full reasoning under each ' +
+      'gist is always verbatim either way.">raw tool names</button>' +
       '</div>' +
       '<p class="rf-none">Nothing matches that filter on this run.</p>' +
       '<div class="rlist"></div>' +
@@ -5158,6 +5421,23 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
       if (window.DBTransport) window.DBTransport.restore();
       applyPrescore();
       paintScored();
+      return;
+    }
+    /* Raw tool identifiers. Swaps each glossed span's text with the identifier
+       held in its title, and swaps back -- so nothing is re-derived and the two
+       states cannot drift apart. */
+    var rawb = e.target.closest && e.target.closest('button[data-raw]');
+    if (rawb) {
+      var on = !body.hasAttribute('data-local-raw');
+      Array.prototype.forEach.call(document.querySelectorAll('.gl'), function (g) {
+        var shown = g.textContent, hidden = g.getAttribute('title');
+        g.textContent = hidden;
+        g.setAttribute('title', shown);
+      });
+      if (on) body.setAttribute('data-local-raw', '1');
+      else body.removeAttribute('data-local-raw');
+      rawb.setAttribute('aria-pressed', String(on));
+      rawb.textContent = on ? 'glossed tool names' : 'raw tool names';
       return;
     }
     var rvl = e.target.closest && e.target.closest('#reveal');
