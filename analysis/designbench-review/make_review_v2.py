@@ -2151,6 +2151,15 @@ def main():
                       for k, v in rc.items()],
             "plan": plan_items,
             "timeline": tl,
+            # Block 3 is server-rendered by reasoning_rows(), so the decision
+            # rows ship as MARKUP and this copy was 3.63 MB of the 4.2 MB payload
+            # -- most run content going down the wire twice. The transport and the
+            # glue read no run fields at all; they key off the spec 4 DOM
+            # contract. Only the renderer did, and only to build panes it no
+            # longer builds.
+            # NOT dropped from runs.json, which eng-data's reader consumes: this
+            # omission is for the inlined page payload only, and the two are
+            # separated below.
             "decisions": decs,
             "conclusion": conclusion_data(so, ct_re),
             # Additive, same pattern as conclusion.off_target_excluded: the schema stays
@@ -2191,6 +2200,13 @@ def main():
             "rubric": [{"code": c, "label": l, "hint": h, "short": RAIL_SHORT.get(c, l)}
                        for c, l, h in RUBRIC],
             "runs": runs}
+    # What the PAGE carries, versus what runs.json carries. eng-data's reader and
+    # every downstream consumer keep the full object; the inlined copy drops the
+    # fields whose content now ships as markup. `decisions` alone was 3.63 MB.
+    PAGE_DROP = ("decisions", "timeline", "plan", "closing_html")
+    page_runs = [dict((k, v) for k, v in r.items() if k not in PAGE_DROP)
+                 for r in runs]
+    page_data = dict(data, runs=page_runs)
 
     for ph in ("{{DATA}}", "{{CONFIG}}", "{{CSS}}", "{{RENDERER}}",
                "{{TRANSPORT}}", "{{GLUE}}", "{{PANES}}", "{{RAILROWS}}",
@@ -2224,7 +2240,7 @@ def main():
            .replace("{{RAILROWS}}", rail_rows_html())
            .replace("{{NAV}}", nav_html(ids))
            .replace("{{SLOTCSS}}", generated_css(ids))
-           .replace("{{DATA}}", js_literal(data))
+           .replace("{{DATA}}", js_literal(page_data))
            .replace("{{CONFIG}}", js_literal(config))
            .replace("{{CSS}}", SCORING_CSS)
            .replace("{{RENDERER}}", RENDERER_JS)
@@ -5238,22 +5254,28 @@ RENDERER_JS = r"""/* ===========================================================
 
   /* ---- build ------------------------------------------------------------ */
   function build() {
-    var wrap = document.getElementById('panes');
-    var nav = document.getElementById('nav');
-    var ids = [];
-    var frag = document.createDocumentFragment();
-    var navHtml = '';
+    /* The panes and the nav are SERVER-RENDERED. This used to build both and
+       append them, which with the markup already present would have put 36 more
+       panes on top of the 36 that are there and duplicated every #pane- id. The
+       ids are still collected here because the counts, the deep link and the
+       reviewer picker all key off them.
 
-    RUNS.forEach(function (run) {
-      if (!run || !run.id) return;
-      ids.push(run.id);
-      frag.appendChild(renderPane(run));
-      navHtml += '<button class="navb" data-go="' + att(run.id) + '"><span class="nb-id">' +
-                 esc(run.id) + '</span><span class="nb-dot" data-dot="' + att(run.id) +
-                 '"></span></button>';
-    });
-    if (wrap) wrap.appendChild(frag);
-    if (nav) nav.innerHTML = navHtml;
+       Read the ids from the MARKUP, not from RUNS: it is the panes that must be
+       navigable, so the list has to describe what actually rendered. If the two
+       ever disagree, the nav follows the page. */
+    var ids = [];
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#panes .pane[data-item]'), function (p) {
+        ids.push(p.getAttribute('data-item'));
+      });
+    if (!ids.length) {
+      /* No server-rendered panes: say so rather than showing an empty page. */
+      var el0 = document.getElementById('panes');
+      if (el0) {
+        el0.innerHTML = '<p class="nojs"><b>This build shipped no panes.</b> The '
+          + 'generator asserts 36 of them, so this page was not produced by it.</p>';
+      }
+    }
 
     /* Spec 9 H7: every "N runs" number on the page is derived from the data.
        The mockup said "6 runs" with 4 present. */
