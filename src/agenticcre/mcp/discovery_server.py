@@ -20,6 +20,7 @@ Tools (12):
 """
 
 import asyncio
+import inspect
 import json
 from typing import Any, Dict
 
@@ -78,6 +79,19 @@ def _get_peaks_parts_list():
     return _peaks_parts_list
 
 
+def _accepted_kwargs(fn, fallback: tuple) -> tuple:
+    """Parameter names ``fn`` accepts, from its signature.
+
+    Derived rather than hardcoded so the whitelist cannot drift away from
+    ``atlas_tools.atlas_search``. Falls back to ``fallback`` if introspection
+    fails (a C-implemented or wrapped callable).
+    """
+    try:
+        return tuple(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):  # pragma: no cover - defensive
+        return fallback
+
+
 # ---------------------------------------------------------------------------
 # Atlas tools
 # ---------------------------------------------------------------------------
@@ -114,6 +128,26 @@ def _get_peaks_parts_list():
 )
 async def atlas_search_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_atlas()
+    accepted = _accepted_kwargs(mod.atlas_search, ("species", "timepoint", "modality"))
+    unexpected = sorted(k for k in args if k not in accepted)
+    if unexpected:
+        # atlas_search takes no free-text query. Say so, instead of letting the
+        # TypeError text come back to the agent as a successful tool result.
+        result = {
+            "atlases": [],
+            "error": "unexpected_arguments",
+            "unexpected_arguments": unexpected,
+            "accepted_arguments": list(accepted),
+            "hint": (
+                "atlas_search lists curated atlases; it does not accept a "
+                "free-text query. Call it with species/timepoint/modality, then "
+                "use list_available_celltypes or census_browse to search labels."
+            ),
+        }
+        return {
+            "content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}],
+            "is_error": True,
+        }
     result = await asyncio.to_thread(mod.atlas_search, **args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
@@ -715,7 +749,12 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "Query Zebrahub-Multiome peaks-parts-list (V3) for a DE gene list. "
         "Returns per-peak rows with V3 leave-one-out z-scores (31 celltypes), "
         "Cicero linked_gene, peak_type, strand-aware side (upstream/downstream), "
-        "and distance_to_tss. Zebrafish only. The default filters keep peaks "
+        "and distance_to_tss. Zebrafish only. Trust side/strand only when "
+        "strand_resolved is true; when it is false every row is side='unknown' "
+        "and you must not describe a peak as upstream or downstream. Read "
+        "per_gene_counts and genes_trimmed_out before concluding that a gene has "
+        "no qualifying peak: a gene named in genes_trimmed_out was cut by paging, "
+        "not by biology. The default filters keep peaks "
         "5' of TSS, within 50 kb, intergenic + promoter (excludes exonic + "
         "intronic, i.e. 'ignore peaks within gene body'). Use this for "
         "celltype-restricted distal-enhancer candidate selection; do NOT "
@@ -775,7 +814,17 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "return_wide": {
                 "type": "boolean",
                 "default": False,
-                "description": "Include all 31 z_<celltype> columns per row",
+                "description": "Include all 31 z_<celltype> columns per row (roughly triples bytes per row)",
+            },
+            "limit": {
+                "type": "integer",
+                "default": 25,
+                "description": "Max peak rows on this page, coverage-first (each gene's best peak before extra peaks of a gene). n_matched, n_truncated, n_trimmed_by_limit and genes_trimmed_out report what was cut",
+            },
+            "offset": {
+                "type": "integer",
+                "default": 0,
+                "description": "Skip this many rows of the paging order; pages never repeat a row",
             },
         },
         "required": ["genes"],
