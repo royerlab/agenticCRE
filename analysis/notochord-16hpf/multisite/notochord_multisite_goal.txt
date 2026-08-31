@@ -1,0 +1,15 @@
+Design synthetic notochord enhancers for zebrafish at 16hpf, optimized IN CONTEXT at two safe-harbor insertion sites: pIGLET14a (chr14:32826253) and pIGLET24b (chr24:26386749). This is a locus-matched follow-up to a completed MHB-default run — DO NOT re-run biologist discovery, and DO NOT run any Round-0 random-seed log_gap ISM.
+
+Use these two validated notochord warm-start sequences (200 bp endogenous ATAC-peak elements carried over from the prior run):
+
+- ihhb peak (prior overall winner, T_mean=10.36 at the MHB default locus):
+TTTATACCTCAACCCTATAAAACCAACAGCTTGCGTCATCGAATCCCATTCACACTCAAATCCATTCAACCCCGAAAGACCTGCACAGAGGACAGCGCGCGCACTAATATGGACCCTAAAACAAGTCTTTGTGTTAATCAAGCAAAGTACACACTCCCACTCAAAACACAAAGTAAACGTTCACTCTCTCCTCTCACCTC
+
+- col2a1b peak (prior backup, T_mean=7.59; canonical notochord ECM anchor):
+GCACCGGGGGATCCTGGGAACCCGGGAGATCCTGCTGTACCAACGGGACCCTGAACACACACACACACACACACACACACACACACACACACACACACACACACACATGCGATGAGCTGCTGATCTGCAAATAAAGACACCATTCACAGCGACTGAAGAAATGAAGGATCCTCAAACCCACCGGTGGACCAGCACCGCCA
+
+For EACH insertion site (pIGLET14a, then pIGLET24b), run min_gap ISM optimization (objective_mode=min_gap, element_length=200, max_iterations=100) warm-started from BOTH sequences above — 2 designs per site, 4 ISM designs total. Set insertion_site explicitly on every optimize call so the Decima flanking context matches the intended safe-harbor locus.
+
+Then route all 4 ISM designs through the comp-biologist for the mandatory per-celltype off-target audit (the 50%-of-target rule per docs/lessons/objective-function-evaluation-protocol.md) and QC.
+
+Produce a master report whose centerpiece is a CROSS-LOCUS comparison table: for each (warm-start × insertion site) report target_mean, log_gap, worst off-target (celltype + % of target), Polygraph naturalness, and QC verdict — and compare each against the MHB-default winner (r1_seedY_ihhb: T_mean=10.36, log_gap=1.09, worst off-target adaxial 47.7%). State clearly whether target activity and off-target discrimination HOLD at pIGLET14a / pIGLET24b or degrade relative to the MHB default. Emit final_sequences.fasta + ranked_candidates.csv and recommend which locus-matched construct to ship to Vera.

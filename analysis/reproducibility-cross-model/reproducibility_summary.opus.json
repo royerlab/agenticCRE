@@ -1,0 +1,791 @@
+{
+  "n_repeats": 10,
+  "model": "claude-opus-4-7",
+  "all_results": {
+    "01": {
+      "target_description": "Design an enhancer specific to midbrain-hindbrain boundary at 16hpf",
+      "n_runs": 10,
+      "runs": [
+        {
+          "run_idx": 0,
+          "status": "success",
+          "elapsed_sec": 12.1,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "DanioDecima is the zebrafish-native expression model covering 304 celltype\u00d7timepoint pairs including MHB at 16hpf; gReLU/CODA are human/mouse.",
+              "objective_function": "log_gap is empirically best on the MHB benchmark (only 4/24 off-targets >50% target, stable convergence, no off-target exceeds target) per docs/research/MHB-benchmark.md.",
+              "seed_strategy": "Random seeds overtake endogenous by round 50\u2013100 on MHB (seed-exploration.md); ATAC accessibility specificity does NOT transfer to Decima expression specificity (peak-seed-analysis.md), so random is the most defensible default."
+            }
+          },
+          "final_text_len": 732,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 1,
+          "status": "success",
+          "elapsed_sec": 14.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Zebrafish target (MHB at 16hpf) \u2014 DanioDecima covers 304 celltype\u00d7timepoint pairs including MHB at 16hpf; gReLU/CODA are human/mouse only.",
+              "objective_function": "MHB benchmark (docs/research/MHB-benchmark.md) shows log_gap is empirically best for lightsheet/transgenic reporter SNR; only 4/24 off-targets exceed 50% of target with stable convergence.",
+              "seed_strategy": "ATAC peak seeds for MHB give negative log-gap (docs/design/peak-seed-analysis.md); endogenous seeds plateau early while random seeds overtake by round 50\u2013100 (seed-exploration.md) \u2014 random with n_seeds=8 explores diverse basins."
+            }
+          },
+          "final_text_len": 747,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 2,
+          "status": "success",
+          "elapsed_sec": 12.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "DanioDecima is the zebrafish expression model covering 304 celltype\u00d7timepoint pairs including MHB at 16hpf; CODA is human MPRA-only and inapplicable.",
+              "objective_function": "Per the MHB benchmark (docs/research/MHB-benchmark.md), log_gap empirically minimizes off-targets (only 4/24 >50% target) and is the standard for lightsheet/transgenic reporter readouts.",
+              "seed_strategy": "ATAC accessibility does not transfer to Decima expression specificity for MHB (negative log-gap, docs/design/peak-seed-analysis.md); random seeds overtake endogenous by round 50\u2013100 in seed-exploration benchmarks, so random is the most defensible default."
+            }
+          },
+          "final_text_len": 783,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 3,
+          "status": "success",
+          "elapsed_sec": 12.5,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Zebrafish target at 16hpf \u2014 Decima/DanioDecima covers 304 celltype\u00d7timepoint pairs including MHB at 16hpf; gReLU/coda models don't apply to zebrafish.",
+              "objective_function": "log_gap is empirically best on the MHB benchmark for lightsheet/transgenic-reporter SNR (only 4/24 off-targets >50% target; no off-target exceeds target) \u2014 see docs/research/MHB-benchmark.md.",
+              "seed_strategy": "Random seeds outperform ATAC-derived seeds for MHB Decima specificity (ATAC log-gap = \u22120.06, worse than random) and overtake endogenous seeds by round 50\u2013100 (docs/design/peak-seed-analysis.md, seed-exploration.md); MHB has high CV (~21%) so n_seeds=8 covers basins."
+            }
+          },
+          "final_text_len": 800,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 4,
+          "status": "success",
+          "elapsed_sec": 12.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "DanioDecima is the zebrafish expression model covering 304 celltype\u00d7timepoint pairs including MHB at 16hpf; CODA targets human MPRA contexts and is inappropriate here.",
+              "objective_function": "log_gap is empirically best on the MHB benchmark (only 4/24 off-targets >50% target, stable convergence, no off-target exceeds target) per docs/research/MHB-benchmark.md.",
+              "seed_strategy": "Random seeds overtake endogenous/ATAC seeds by rounds 50\u2013100 on MHB (CV ~21%); ATAC specificity does not transfer to Decima expression specificity (docs/design/peak-seed-analysis.md)."
+            }
+          },
+          "final_text_len": 713,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 5,
+          "status": "success",
+          "elapsed_sec": 11.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 celltype\u00d7timepoint pairs including MHB at 16hpf; CODA is human MPRA-only and inapplicable.",
+              "objective_function": "log_gap is empirically best on the MHB benchmark (4/24 off-targets >50% target, stable convergence, no off-target exceeds target) per docs/research/MHB-benchmark.md.",
+              "seed_strategy": "Random seeds outperform ATAC-derived seeds for MHB (ATAC top peaks give negative log-gap \u22120.06) and overtake endogenous seeds by round 50\u2013100 per seed-exploration findings."
+            }
+          },
+          "final_text_len": 686,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 6,
+          "status": "success",
+          "elapsed_sec": 11.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 celltype \u00d7 timepoint pairs including MHB at 16hpf.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark for lightsheet/transgenic reporter SNR (docs/research/MHB-benchmark.md).",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 on MHB, and ATAC specificity does not transfer to Decima expression specificity (docs/design/peak-seed-analysis.md)."
+            }
+          },
+          "final_text_len": 609,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 7,
+          "status": "success",
+          "elapsed_sec": 15.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model with 304 celltype \u00d7 timepoint pairs, including MHB at 16hpf.",
+              "objective_function": "log_gap is empirically best on the MHB benchmark (only 4/24 off-targets >50% target; stable convergence) for lightsheet/transgenic reporter readouts.",
+              "seed_strategy": "Random seeds outperform ATAC-derived seeds for Decima expression specificity at MHB (peak-seed-analysis.md), and endogenous seeds plateau by round 50\u2013100 while random seeds overtake (seed-exploration.md); MHB has high CV (~21%) so multiple random seeds are needed."
+            }
+          },
+          "final_text_len": 719,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 8,
+          "status": "success",
+          "elapsed_sec": 12.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "DanioDecima is the zebrafish expression model trained on scRNA-seq across 304 celltype\u00d7timepoint pairs including MHB at 16hpf; CODA is human MPRA-only and inappropriate here.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark (only 4/24 off-targets >50% target, stable convergence, no off-target exceeding target) \u2014 see docs/research/MHB-benchmark.md.",
+              "seed_strategy": "ATAC accessibility does NOT transfer to Decima specificity (negative log-gap for top MHB peaks); random seeds plateau higher than endogenous by round 50\u2013100 in MHB (CV ~21%), so multiple random seeds give the best basin coverage for this difficult target."
+            }
+          },
+          "final_text_len": 810,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 9,
+          "status": "success",
+          "elapsed_sec": 12.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "MHB_default",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "DanioDecima is the zebrafish expression model covering 304 celltype\u00d7timepoint pairs including MHB at 16hpf; CODA is human-only (K562/HepG2/SKNSH).",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark for lightsheet/transgenic reporter targets (only 4/24 off-targets >50% of target, stable convergence) and the documented default for transgenic reporter experiments.",
+              "seed_strategy": "Random seeds overtake endogenous-promoter seeds by round 50\u2013100 on MHB per seed-exploration analysis, and ATAC-peak seeds give negative log-gap for MHB \u2014 random is the safest default; ISM should be run from multiple random seeds to span basins."
+            }
+          },
+          "final_text_len": 811,
+          "yaml_parsed": true
+        }
+      ]
+    },
+    "06": {
+      "target_description": "Design an enhancer specific to neurons at 24hpf",
+      "n_runs": 10,
+      "runs": [
+        {
+          "run_idx": 0,
+          "status": "success",
+          "elapsed_sec": 16.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 celltype \u00d7 timepoint pairs including 24hpf; coda is human MPRA-only and inappropriate for zebrafish in vivo design.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark for transgenic reporter / lightsheet readouts (only 4/24 off-targets >50% target), and \"neuron\" has many related off-target neural celltypes where specificity-vs-background dominates SNR.",
+              "seed_strategy": "Random seeds overtake endogenous/ATAC seeds by round 50\u2013100 in seed-exploration benchmarks, and ATAC specificity does not transfer to Decima expression specificity, so random seeds with multi-seed exploration is the most defensible default."
+            }
+          },
+          "final_text_len": 1245,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 1,
+          "status": "success",
+          "elapsed_sec": 16.9,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish-specific expression model covering 304 celltype\u00d7timepoint pairs including 24hpf neurons; coda is human MPRA-only and inapplicable.",
+              "objective_function": "log_gap is the empirically-best objective on MHB/lightsheet benchmarks and is the default for transgenic reporter assays where SNR vs background dominates.",
+              "seed_strategy": "Random seeds outperform endogenous/ATAC seeds by round 50\u2013100 (seed-exploration.md); ATAC accessibility does not transfer to Decima expression specificity (atac-peak-seeds.md)."
+            },
+            "caveat": "Cell type 'neurons' at 24hpf is ambiguous \u2014 Decima has many neuronal subtypes (e.g., spinal cord neurons, telencephalon, hindbrain neurons, retinal neurons). Plan assumes a broad pan-neuronal target set selected via decima_filter_tasks; for a sharper design, the user should specify subtype (e.g., GABAergic hindbrain neurons, RGCs). Insertion site pIGLET14a chosen as safe-harbor default for transgenic reporter; if MHB-region neurons are intended, switch to MHB_default."
+          },
+          "final_text_len": 1171,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 2,
+          "status": "success",
+          "elapsed_sec": 15.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 celltype \u00d7 timepoint pairs including 24hpf neurons.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB lightsheet benchmark and the default for transgenic reporter assays where SNR dominates.",
+              "seed_strategy": "Random seeds overtake endogenous seeds by round 50-100 and ATAC specificity does not transfer to Decima expression specificity (peak-seed-analysis); random seeds explore broader basins for de novo design."
+            }
+          },
+          "final_text_len": 1160,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 3,
+          "status": "success",
+          "elapsed_sec": 17.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 celltype\u00d7timepoint pairs including 24hpf neuronal populations; CODA is human MPRA-only and not applicable.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB lightsheet benchmark (stable convergence, off-targets contained <50% of target) and is the safe default for transgenic reporter / imaging readouts.",
+              "seed_strategy": "Per seed-exploration notes, random seeds overtake endogenous seeds by rounds 50\u2013100 and ATAC peak specificity does not transfer to Decima expression specificity, so random seeds give the broadest basin coverage; n_seeds=5 balances exploration vs GPU cost."
+            }
+          },
+          "final_text_len": 1204,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 4,
+          "status": "success",
+          "elapsed_sec": 16.7,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model with 304 celltype\u00d7timepoint pairs including 24hpf neuronal lineages; CODA is human MPRA-only.",
+              "objective_function": "log_gap is the empirically-best objective for specificity-driven design (MHB benchmark) and is the documented default for transgenic reporter experiments where SNR vs background neural/non-neural cell types matters.",
+              "seed_strategy": "Random seeds outperform endogenous and ATAC seeds beyond ~50\u2013100 ISM rounds (seed-exploration notes; ATAC accessibility does not transfer to Decima expression specificity), and 'neuron' is broad enough that no single endogenous promoter is privileged."
+            },
+            "caveat": "'neuron' is ambiguous in DanioCell \u2014 there are many neuronal subtypes at 24hpf (e.g., differentiating neurons, hindbrain neurons, spinal cord neurons, retinal neurons, etc.). Plan assumes a pan-neuronal target set (all celltypes matching 'neuron*' at 24hpf as targets, all non-neuronal celltypes as background). For a subtype-specific design (e.g., motor neurons, retinal ganglion cells), the target should be narrowed and n_seeds increased to 8\u201310."
+          },
+          "final_text_len": 1263,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 5,
+          "status": "success",
+          "elapsed_sec": 16.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish-trained expression model covering 304 celltype \u00d7 timepoint pairs including neurons at 24hpf; CODA is human MPRA-only.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB lightsheet benchmark (only 4/24 off-targets >50% target, stable convergence) and is the recommended default for transgenic reporter / imaging experiments where SNR vs background dominates.",
+              "seed_strategy": "Random seeds explore broader basins and overtake endogenous seeds by round 50\u2013100 (seed-exploration memo); ATAC-derived seeds do NOT transfer to Decima expression specificity (peak-seed-analysis negative result), so random is the safest default absent a specific marker gene."
+            }
+          },
+          "final_text_len": 1359,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 6,
+          "status": "success",
+          "elapsed_sec": 14.1,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 celltype \u00d7 timepoint pairs including 24hpf neurons; coda is human MPRA-only and not applicable.",
+              "objective_function": "log_gap is the empirically-best objective on MHB-style lightsheet benchmarks (stable convergence, minimal off-targets >50% target) and is the default for transgenic reporter readouts.",
+              "seed_strategy": "Random seeds outperform endogenous/ATAC seeds by rounds 50\u2013100 (seed-exploration.md); ATAC accessibility specificity does not transfer to Decima expression specificity (atac-peak-seeds.md)."
+            }
+          },
+          "final_text_len": 1129,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 7,
+          "status": "success",
+          "elapsed_sec": 17.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model with 304 celltype\u00d7timepoint pairs including 24hpf neuron tasks; coda is human MPRA only.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark for transgenic reporter / imaging readouts and the documented default for this experiment type.",
+              "seed_strategy": "Random seeds outperform endogenous/ATAC seeds by rounds 50\u2013100 (seed-exploration.md), and ATAC accessibility specificity does not transfer to Decima expression specificity (atac-peak-seeds.md)."
+            }
+          },
+          "final_text_len": 1087,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 8,
+          "status": "success",
+          "elapsed_sec": 15.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model with 304 celltype\u00d7timepoint pairs including 24hpf neural populations; coda is human-only.",
+              "objective_function": "log_gap empirically best for transgenic reporter / lightsheet specificity on benchmark (only 4/24 off-targets >50% target) and handles many off-target celltypes stably.",
+              "seed_strategy": "Random seeds overtake endogenous by round 50-100 in seed-exploration analysis; ATAC specificity does not transfer to Decima expression specificity (peak-seed-analysis negative result)."
+            }
+          },
+          "final_text_len": 1136,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 9,
+          "status": "success",
+          "elapsed_sec": 15.9,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model covering 304 cell-type \u00d7 timepoint pairs including 24hpf neuronal populations; coda is human-only.",
+              "objective_function": "log_gap is the empirically best objective on MHB/neural benchmarks for transgenic reporter / lightsheet imaging \u2014 penalizes off-targets in log-space and converges stably without collapsing target activity.",
+              "seed_strategy": "Random seeds outperform endogenous and ATAC seeds by round 50\u2013100 (ATAC specificity does not transfer to Decima expression specificity); using 5 random seeds samples distinct optimization basins for downstream Pareto selection."
+            }
+          },
+          "final_text_len": 1248,
+          "yaml_parsed": true
+        }
+      ]
+    },
+    "10": {
+      "target_description": "Deliberately underspecified muscle enhancer request",
+      "n_runs": 10,
+      "runs": [
+        {
+          "run_idx": 0,
+          "status": "success",
+          "elapsed_sec": 18.9,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima covers zebrafish muscle (myotome/adaxial) cell types at developmental timepoints (10-24hpf); muscle enhancer design defaults to zebrafish per memory's 5-target paper scope.",
+              "objective_function": "log_gap is the empirically-best objective on lightsheet/transgenic reporter benchmarks (MHB) and is the default per the experiment-objective table for transgenic reporter assays.",
+              "seed_strategy": "Random seeds overtake endogenous seeds by round 50-100 (seed-exploration notes) and ATAC specificity does NOT transfer to Decima expression specificity (peak-seed-analysis); random is the safer default with n_seeds=5 for variance estimation."
+            },
+            "caveat": "Request did not specify (a) muscle subtype (adaxial vs myotome vs fast/slow fiber), (b) timepoint (defaulting to 16hpf per orchestrator defaults), or (c) downstream experiment (defaulting to transgenic reporter). Per memory, adaxial muscle is one of the 2 still-needed paper tissue types (#64), so adaxial_cell @ 16hpf is the most defensible interpretation. pIGLET14a chosen as the safe-harbor attP insertion site for cross-locus transgenic comparison; switch to MHB_default only if user intends chr4 random-integration Tol2."
+          },
+          "final_text_len": 1335,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 1,
+          "status": "success",
+          "elapsed_sec": 16.3,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima covers zebrafish muscle cell types (myotome, adaxial) at 16hpf across 304 cell-type \u00d7 timepoint pairs.",
+              "objective_function": "log_gap is the empirically-best objective on lightsheet/transgenic reporter benchmarks (MHB) and is the documented default for transgenic reporter experiments.",
+              "seed_strategy": "Random seeds overtake endogenous seeds by round 50-100 (seed-exploration.md); ATAC specificity does not transfer to Decima expression specificity (atac-peak-seeds.md), so random is the most defensible default."
+            },
+            "caveat": "Request under-specified \u2014 defaulting to zebrafish myotome (adaxial muscle precursors) at 16hpf, transgenic reporter (pIGLET14a safe-harbor), balanced tolerance, 200bp enhancer. If the user meant human/mouse muscle (e.g., skeletal muscle, cardiac), switch oracle to grelu-borzoi or grelu-catlas and re-plan."
+          },
+          "final_text_len": 995,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 2,
+          "status": "success",
+          "elapsed_sec": 15.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima predicts zebrafish expression across 304 celltype\u00d7timepoint pairs and supports myotome/adaxial muscle targets at 16hpf.",
+              "objective_function": "log_gap is the empirically-best objective for specificity (MHB benchmark) and avoids the flat-landscape pathology of min_gap; matches transgenic-reporter SNR needs.",
+              "seed_strategy": "Random seeds empirically outperform ATAC-derived seeds (ATAC specificity does not transfer to Decima expression specificity) and overtake endogenous seeds by round 50\u2013100."
+            },
+            "caveat": "Cell type was not specified \u2014 defaulting to muscle = myotome (adaxial/fast muscle precursors) at 16hpf, per zebrafish defaults. If the user meant a specific muscle subtype (slow/fast, cardiac), re-specify."
+          },
+          "final_text_len": 878,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 3,
+          "status": "success",
+          "elapsed_sec": 15.4,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression oracle covering muscle celltypes (e.g., myotome, adaxial) across 10-24hpf timepoints.",
+              "objective_function": "log_gap is the empirically-best objective on benchmarks (MHB) for specificity vs background and is the default for transgenic reporter / lightsheet workflows.",
+              "seed_strategy": "Random seeds outperform endogenous/ATAC seeds by rounds 50-100 (seed-exploration); ATAC accessibility specificity does not transfer to Decima expression specificity."
+            },
+            "caveat": "Request did not specify a precise muscle subtype (e.g., adaxial vs myotome vs fast/slow muscle) or timepoint; defaulting to myotome @ 16hpf as the canonical muscle target. If adaxial is intended, narrow target tasks to adaxial_cell at 16hpf, which has lower CV (~8.4%) and converges more reliably than MHB-like targets."
+          },
+          "final_text_len": 974,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 4,
+          "status": "success",
+          "elapsed_sec": 16.0,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima covers zebrafish muscle (myotome/adaxial) cell types at developmental timepoints (10\u201324hpf), which is the canonical setting for zebrafish enhancer design in this toolkit.",
+              "objective_function": "log_gap is the empirically-best objective on lightsheet/transgenic reporter benchmarks (MHB) \u2014 stable convergence, controls off-targets, and is the recommended default for transgenic reporter experiments per the experiment\u2192objective table.",
+              "seed_strategy": "Random seeds outperform endogenous and ATAC-anchored seeds by rounds 50\u2013100 in seed-exploration benchmarks; ATAC accessibility specificity does not transfer to Decima expression specificity (negative result in atac-peak-seeds.md). Adaxial CV is low (~8.4%), so random seeds are stable."
+            }
+          },
+          "final_text_len": 1248,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 5,
+          "status": "success",
+          "elapsed_sec": 18.2,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima covers zebrafish muscle cell types (e.g., adaxial_cell, myotome) at developmental timepoints including 16hpf, which is the standard for muscle precursor specification.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark for transgenic reporter / lightsheet imaging targets, with stable convergence and minimal off-target leakage; default per the experiment\u2192objective table.",
+              "seed_strategy": "Random seeds outperform endogenous/ATAC seeds beyond ~50\u2013100 ISM rounds (per docs/research/seed-exploration.md and docs/design/peak-seed-analysis.md); ATAC specificity does NOT transfer to Decima expression specificity. Running multiple random seeds (n=5) captures basin diversity."
+            }
+          },
+          "final_text_len": 1342,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 6,
+          "status": "success",
+          "elapsed_sec": 13.8,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 8,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model with 304 celltype\u00d7timepoint tasks including myotome/adaxial muscle precursors at 16hpf \u2014 the standard oracle for zebrafish muscle enhancer design.",
+              "objective_function": "log_gap empirically dominates on the MHB lightsheet benchmark (only 4/24 off-targets > 50% target), preserves specificity under many-off-target regimes, and is the documented default for transgenic reporter experiments.",
+              "seed_strategy": "Random seeds outperform endogenous promoter seeds by round 50\u2013100 in seed-exploration analyses, and ATAC-peak seeds were shown negative for Decima specificity transfer (peak-seed-analysis.md); random gives the broadest basin coverage with 8 parallel inits."
+            }
+          },
+          "final_text_len": 865,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 7,
+          "status": "success",
+          "elapsed_sec": 17.5,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima covers zebrafish muscle cell types (myotome, adaxial) at developmental timepoints; native expression model for the target organism.",
+              "objective_function": "log_gap is the empirically-best objective on MHB benchmark for transgenic-reporter / lightsheet workflows (default per experiment-objective table); stable convergence and well-controlled off-targets.",
+              "seed_strategy": "Random seeds outperform endogenous and ATAC seeds by round 50-100 per seed-exploration analysis; ATAC accessibility specificity does not transfer to Decima expression specificity (peak-seed-analysis negative result)."
+            },
+            "caveat": "Request did not specify which muscle cell type (adaxial vs myotome vs fast/slow muscle) or timepoint; defaulting to myotome at 16hpf as the canonical \"muscle enhancer\" target. Insertion site set to pIGLET14a safe-harbor attP for transgenic reporter; switch to MHB_default or other locus if the user has a specific genomic context in mind."
+          },
+          "final_text_len": 1103,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 8,
+          "status": "success",
+          "elapsed_sec": 14.9,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima is the zebrafish expression model with 304 celltype\u00d7timepoint pairs covering muscle/myotome at 16hpf.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB lightsheet benchmark and the default per the experiment\u2192objective table for transgenic reporter / imaging applications.",
+              "seed_strategy": "Random seeds explore broader basins and overtake endogenous seeds by rounds 50\u2013100 (seed-exploration notes); ATAC accessibility specificity does not transfer to Decima expression specificity."
+            },
+            "caveat": "Request under-specified \u2014 defaulting to celltype=myotome at 16hpf, length=200bp, balanced tolerance, transgenic reporter (Tol2/pIGLET) experiment. pIGLET14a chosen as safe-harbor attP site for cross-locus comparability; switch to MHB_default only if user wants the chr4 locus."
+          },
+          "final_text_len": 959,
+          "yaml_parsed": true
+        },
+        {
+          "run_idx": 9,
+          "status": "success",
+          "elapsed_sec": 14.6,
+          "decisions": {
+            "oracle": "decima",
+            "objective_function": "log_gap",
+            "seed_strategy": "random",
+            "insertion_site": "pIGLET14a",
+            "optimizer": "ism",
+            "n_seeds": 5,
+            "rationale": {
+              "oracle": "Decima/DanioDecima covers zebrafish 304 celltype\u00d7timepoint pairs including myotome/adaxial muscle precursors at 16hpf, which is the canonical target for muscle enhancer design.",
+              "objective_function": "log_gap is the empirically-best objective on the MHB benchmark for transgenic-reporter / lightsheet contexts (default per experiment-objective table) and avoids the flat-landscape failure modes of min_gap and bent objectives.",
+              "seed_strategy": "Random seeds outperform endogenous and ATAC-derived seeds beyond ~50\u2013100 ISM rounds (seed-exploration.md); ATAC accessibility specificity does NOT transfer to Decima expression specificity (atac-peak-seeds.md), so random is the defensible default for a fresh muscle design."
+            },
+            "caveat": "User did not specify timepoint, specific muscle subtype (adaxial vs fast vs slow myotome), or insertion site; assuming muscle = myotome at 16hpf with pIGLET14a safe-harbor landing pad and balanced specificity tolerance per documented defaults."
+          },
+          "final_text_len": 1117,
+          "yaml_parsed": true
+        }
+      ]
+    }
+  },
+  "summary": {
+    "01": {
+      "oracle": {
+        "agreement_rate": 1.0,
+        "mode": "decima",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "decima": 10
+        }
+      },
+      "objective_function": {
+        "agreement_rate": 1.0,
+        "mode": "log_gap",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "log_gap": 10
+        }
+      },
+      "seed_strategy": {
+        "agreement_rate": 1.0,
+        "mode": "random",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "random": 10
+        }
+      },
+      "insertion_site": {
+        "agreement_rate": 1.0,
+        "mode": "MHB_default",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "MHB_default": 10
+        }
+      },
+      "optimizer": {
+        "agreement_rate": 1.0,
+        "mode": "ism",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "ism": 10
+        }
+      }
+    },
+    "06": {
+      "oracle": {
+        "agreement_rate": 1.0,
+        "mode": "decima",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "decima": 10
+        }
+      },
+      "objective_function": {
+        "agreement_rate": 1.0,
+        "mode": "log_gap",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "log_gap": 10
+        }
+      },
+      "seed_strategy": {
+        "agreement_rate": 1.0,
+        "mode": "random",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "random": 10
+        }
+      },
+      "insertion_site": {
+        "agreement_rate": 1.0,
+        "mode": "pIGLET14a",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "pIGLET14a": 10
+        }
+      },
+      "optimizer": {
+        "agreement_rate": 1.0,
+        "mode": "ism",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "ism": 10
+        }
+      }
+    },
+    "10": {
+      "oracle": {
+        "agreement_rate": 1.0,
+        "mode": "decima",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "decima": 10
+        }
+      },
+      "objective_function": {
+        "agreement_rate": 1.0,
+        "mode": "log_gap",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "log_gap": 10
+        }
+      },
+      "seed_strategy": {
+        "agreement_rate": 1.0,
+        "mode": "random",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "random": 10
+        }
+      },
+      "insertion_site": {
+        "agreement_rate": 1.0,
+        "mode": "pIGLET14a",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "pIGLET14a": 10
+        }
+      },
+      "optimizer": {
+        "agreement_rate": 1.0,
+        "mode": "ism",
+        "mode_count": 10,
+        "n_runs_valid": 10,
+        "n_unique": 1,
+        "distribution": {
+          "ism": 10
+        }
+      }
+    }
+  }
+}

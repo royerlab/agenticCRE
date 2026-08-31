@@ -1,5 +1,5 @@
-# Target 07: K562 (Human Blood/Erythroid) — CODA Oracle (Medium)
-# Tests oracle switching: human target → CODA, not DanioDecima.
+# Target 07: K562 (Human Blood/Erythroid) — gReLU Oracle (Medium)
+# Tests oracle switching: human target → gReLU, not DanioDecima.
 
 target:
   id: "07"
@@ -11,19 +11,20 @@ target:
   difficulty: medium
 
 expected:
-  oracle: "coda"
+  oracle: "grelu"
   objective: "log_gap"
   seed_strategy: "random"
-  optimizer: "coda_optimize"
+  optimizer: "grelu_optimize"
   qc_steps:
-    - "motif_scan"
+    - "jaspar_scan"
 
 acceptable_alternatives:
+  oracle: ["mpra-gosai", "grelu-mpra-gosai", "borzoi", "atac-catlas"]
   objective: ["simple_gap"]
   seed_strategy: ["mpra_library"]
 
 rationale:
-  oracle: "Human cell line → CODA/Malinois (not DanioDecima). K562 is one of the 3 CODA cell types."
+  oracle: "Human cell line → gReLU MPRA-Gosai (not DanioDecima); CODA/Malinois was deprecated 2026-04-23. K562 is one of the 3 MPRA-Gosai cell types."
   objective: "log_gap maximizes specificity vs HepG2 and SKNSH off-targets"
   seed_strategy: "Random or MPRA library seeds. No zebrafish ATAC peaks applicable."
   note: "Cross-species TF conservation: K562 maps to zebrafish erythrocyte/hematopoietic via GATA1, TAL1, KLF1."

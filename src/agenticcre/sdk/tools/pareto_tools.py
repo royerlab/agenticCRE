@@ -78,7 +78,30 @@ def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
         row = dict(p)
         row["simple_gap"] = t - b
         row["log_gap"] = math.log(t + ratio_epsilon) - math.log(b + ratio_epsilon)
+        # The blocking gate is the AGGREGATE target_mean, by design: the
+        # multi-target case that motivates this is closely-related cell types
+        # (e.g. neural tube / spinal cord neural tube) which co-express, so
+        # requiring every target to clear the floor would reject designs for no
+        # biological reason. See docs/reference/objective-harness.md.
         row["below_floor"] = t < target_floor
+
+        # An aggregate hides zeros, so when per-target activity is supplied,
+        # report it and flag any target far below the group. NON-BLOCKING: it
+        # does not change below_floor or Pareto membership, it only makes the
+        # 0.95/0.10 case impossible to miss.
+        per_target_T = p.get("per_target_T")
+        if per_target_T:
+            vals = [float(v) for v in per_target_T.values()]
+            mean_t = sum(vals) / len(vals)
+            cutoff = max(0.5 * mean_t, 0.2)
+            row["min_target_mean"] = min(vals)
+            row["max_target_mean"] = max(vals)
+            row["dark_targets"] = sorted(
+                k for k, v in per_target_T.items() if float(v) < cutoff
+            )
+            row["dark_target_cutoff"] = cutoff
+            row["has_dark_target"] = bool(row["dark_targets"])
+
         if "motif_hits" in p:
             row.update(mhb_grammar_score(p["motif_hits"]))
         ranked.append(row)

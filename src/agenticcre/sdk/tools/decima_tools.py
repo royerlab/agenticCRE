@@ -31,7 +31,7 @@ import json
 import os
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from agenticcre.data import paths
@@ -62,6 +62,12 @@ EBFP_CARGO_SEQ = (
 
 # Lazy import to avoid loading heavy dependencies at module import
 _tools_instance: Optional[Any] = None
+
+# Legacy chr4 MHB locus. Kept only as the sentinel default for the deprecated
+# get_tools_instance(tss_location=...) parameter: any value other than this one
+# means the caller passed a locus explicitly, and gets a DeprecationWarning
+# because the registry decides the locus (0826546 / PR #218).
+_DEFAULT_TSS_LOCATION: Tuple[str, int] = ("4", 29480218)
 
 
 def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
@@ -94,7 +100,7 @@ def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
 def get_tools_instance(
     checkpoint_dir: Optional[str] = None,
     genome: str = "GRCz11",
-    tss_location: Tuple[str, int] = ("4", 29480218),
+    tss_location: Tuple[str, int] = _DEFAULT_TSS_LOCATION,
     device: str = "cuda",
     insertion_site: Optional[str] = None,
     **kwargs
@@ -106,11 +112,24 @@ def get_tools_instance(
         checkpoint_dir: Path to Decima checkpoint directory.
                        Defaults to DECIMA_CHECKPOINT_DIR env var.
         genome: Genome assembly (default: GRCz11)
-        tss_location: TSS location tuple (chrom, position). Ignored if
-                      insertion_site is provided.
+        tss_location: DEPRECATED AND IGNORED. The locus always comes from the
+                      construct registry: ``insertion_site`` when given, else the
+                      registry default (pIGLET14a, chr14:32826253). Passing a
+                      value here has no effect and emits a DeprecationWarning.
+                      Use ``insertion_site`` instead, or add a named site to
+                      configs/constructs.yaml.
         device: Device to use ('cuda' or 'cpu')
         insertion_site: Optional preset insertion site name from construct
-                       registry (e.g., 'pIGLET14a'). Overrides tss_location.
+                       registry (e.g., 'pIGLET14a'). Selects the locus.
+
+    Note:
+        The registry became the sole source of the locus in 0826546 (PR #218),
+        which made the realistic reporter scaffold the default. The docstring
+        continued to claim ``tss_location`` was honoured unless
+        ``insertion_site`` was given. It is ignored either way. The old guard is
+        deliberately NOT restored: reinstating it would silently move every
+        caller's scaffold back to chr4, roughly a 10x shift in absolute target
+        activity, and would invalidate committed figures.
 
     Returns:
         ZebrafishDecimaTools instance
@@ -120,8 +139,22 @@ def get_tools_instance(
     # Resolve insertion site. When unspecified, use the registry default
     # (pIGLET14a) instead of the hardcoded chr4 fallback, keeping the two
     # defaults in sync with configs/constructs.yaml.
+    #
+    # This overwrites any caller-supplied tss_location unconditionally, which is
+    # deliberate (0826546 / PR #218) but was undocumented: the docstring claimed
+    # tss_location applied unless insertion_site was given. Warn rather than
+    # silently discard, so a caller passing a locus finds out.
     from agenticcre.construct import get_insertion_site
     from agenticcre.construct.registry import _get_registry
+    if tss_location != _DEFAULT_TSS_LOCATION:
+        import warnings
+        warnings.warn(
+            f"tss_location={tss_location!r} is ignored; the locus comes from the "
+            f"construct registry. Pass insertion_site=<name> instead, or add a "
+            f"named site to configs/constructs.yaml.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
     if insertion_site is None:
         insertion_site = _get_registry().get_default_insertion_site_name()
     tss_location = get_insertion_site(insertion_site).tss_location
@@ -283,6 +316,23 @@ def decima_predict(
         )
         target_idx = target_tasks.index.values
         background_idx = background_tasks.index.values
+        # Fail loud on an unresolvable pair. filter_celltypes matches by exact
+        # equality against a sparse panel (the Zebrahub checkpoint fills 19.7% of
+        # 154 labels x 10 timepoints), so an absent combination is ordinary.
+        # np.mean of an empty selection returns NaN with only a RuntimeWarning,
+        # and a NaN then wins any downstream argmax, so silence here produces a
+        # normal-looking result dict that poisons whatever ranks it.
+        if len(target_idx) == 0:
+            raise ValueError(
+                f"No tasks found for target_celltype={target_celltype!r} at "
+                f"timepoint={timepoint!r}. Call decima_filter_tasks or "
+                f"list_celltypes to see the pairs this checkpoint exposes."
+            )
+        if len(background_idx) == 0:
+            raise ValueError(
+                f"No background tasks at timepoint={timepoint!r}: cannot form a "
+                f"specificity comparison for {target_celltype!r}."
+            )
         target_mean = float(np.mean(predictions[target_idx]))
         background_mean = float(np.mean(predictions[background_idx]))
         result["target_celltype"] = target_celltype
@@ -355,7 +405,7 @@ def decima_filter_tasks(
 
 
 def decima_optimize(
-    target_celltype: str,
+    target_celltype: Union[str, List[str]],
     start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
     element_length: int = 200,
@@ -378,6 +428,8 @@ def decima_optimize(
     peak_timepoint: Optional[str] = None,
     # Objective function mode
     objective_mode: str = "log_gap",
+    # Multi-target soft-min sharpness (ignored for a single target)
+    softmin_beta: float = 4.0,
     # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
     # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
     legacy_scaffold: bool = False,
@@ -510,21 +562,70 @@ def decima_optimize(
 
     # Get initial score for comparison
     initial_pred = tools.predict_activity(start_sequence, cargo_seq)
-    target_tasks, background_tasks = tools.filter_celltypes(target_celltype, timepoint)
 
-    if len(target_tasks) == 0:
+    # Resolve targets up front. Reports which requested cell types have no head
+    # instead of failing with a bare "not found", so the caller can correct the
+    # name without a second tool call.
+    resolution = tools.resolve_targets(target_celltype, timepoint)
+
+    if resolution["n_resolved"] == 0:
         return {
-            "error": f"No tasks found for {target_celltype} at {timepoint}",
+            "error": (
+                f"No tasks found for {resolution['requested']} at {timepoint}"
+            ),
+            "targets_requested": resolution["requested"],
+            "targets_dropped": resolution["unresolved"],
+            "near_misses": resolution.get("near_misses"),
+            "needs_biological_judgement": resolution.get(
+                "needs_biological_judgement"
+            ),
+            "available_celltypes": resolution.get("available_celltypes", []),
+            "hint": (
+                "Cell type names must match the checkpoint vocabulary exactly. "
+                "See near_misses for similar-LOOKING names, but note the score "
+                "is string similarity, not biological relatedness: at 16hpf "
+                "'cardiomyocyte' scores highest against 'myotome' (heart vs "
+                "skeletal muscle). Pick the biologically correct label from "
+                "available_celltypes, then retry."
+            ),
             "best_sequence": start_sequence,
             "best_score": 0.0,
         }
 
-    target_indices = target_tasks.index.values
-    background_indices = background_tasks.index.values
+    target_indices = np.array(resolution["target_indices"])
+    background_indices = np.array(resolution["background_indices"])
+    _multitarget = resolution["n_resolved"] > 1
 
     start_target_mean = float(initial_pred[target_indices].mean())
     start_background_mean = float(initial_pred[background_indices].mean())
-    start_score = start_target_mean - start_background_mean
+
+    # Score the starting sequence with the SAME objective the run will use.
+    # This was previously hardcoded to the `simple` formula (T - B), so for a
+    # log_gap run `improvement` subtracted a raw difference from a log ratio.
+    # Where the objective does not support the mode, report None rather than a
+    # number that mixes scales.
+    try:
+        if _multitarget:
+            start_score = float(
+                tools._compute_multitarget_objective(
+                    initial_pred,
+                    resolution["target_groups"],
+                    background_indices,
+                    objective_mode=objective_mode,
+                    softmin_beta=softmin_beta,
+                )[0]
+            )
+        else:
+            start_score = float(
+                tools._compute_objective(
+                    initial_pred,
+                    target_indices,
+                    background_indices,
+                    objective_mode=objective_mode,
+                )[0]
+            )
+    except (ValueError, AttributeError):
+        start_score = None
 
     # Auto-generate output_csv path if not provided. Prefix with the
     # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
@@ -567,6 +668,7 @@ def decima_optimize(
         peak_timepoint=peak_timepoint,
         # Objective function mode
         objective_mode=objective_mode,
+        softmin_beta=softmin_beta,
     )
 
     # Check if converged early
@@ -581,11 +683,41 @@ def decima_optimize(
     output = {
         "best_sequence": result["best_sequence"],
         "best_score": float(result["best_score"]),
+        "best_round": result.get("best_round"),
         "start_score": start_score,
-        "improvement": float(result["best_score"]) - start_score,
+        "start_target_mean": start_target_mean,
+        "start_background_mean": start_background_mean,
+        "improvement": (
+            None if start_score is None
+            else float(result["best_score"]) - start_score
+        ),
+        "objective_mode": result.get("objective_mode", objective_mode),
+        # Multi-target coverage. Present for every run so a summariser cannot
+        # claim all K targets were optimized without contradicting these.
+        "n_targets_requested": result.get("n_targets_requested"),
+        "n_targets_optimized": result.get("n_targets_optimized"),
+        "targets_requested": result.get("targets_requested"),
+        "targets_optimized": result.get("targets_optimized"),
+        "targets_dropped": result.get("targets_dropped"),
+        "targets_dropped_reason": result.get("targets_dropped_reason"),
+        # A substitution is a DIFFERENT experiment from the one requested; it is
+        # reported separately so it can never be read as an exact match.
+        "targets_substituted": result.get("targets_substituted"),
+        "n_targets_substituted": result.get("n_targets_substituted"),
+        "needs_biological_judgement": result.get("needs_biological_judgement"),
+        "near_misses": result.get("near_misses"),
+        "multitarget": result.get("multitarget"),
+        "softmin_beta": result.get("softmin_beta"),
+        "per_target_T": result.get("per_target_T"),
+        "per_target": result.get("per_target"),
+        "min_target_mean": result.get("min_target_mean"),
+        "max_target_mean": result.get("max_target_mean"),
+        "dark_targets": result.get("dark_targets"),
         "num_iterations": result["num_iterations"],
         "target_mean": float(result["target_mean"]),
         "background_mean": float(result["background_mean"]),
+        "final_round_score": result.get("final_round_score"),
+        "final_round_sequence": result.get("final_round_sequence"),
         "converged": converged,
         "target_celltype": target_celltype,
         "timepoint": timepoint,

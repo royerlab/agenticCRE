@@ -18,21 +18,52 @@ from agenticcre.sdk.result import DesignResult
 
 
 def _bare_agent() -> AgenticCREAgent:
-    """Construct an AgenticCREAgent WITHOUT running a real query — just the
-    attributes the instrumentation methods touch."""
-    agent = AgenticCREAgent.__new__(AgenticCREAgent)
-    agent._result = DesignResult()
-    agent._role_usage_est = {}
-    agent._pending_obs = {}
-    agent._obs_step_counter = 0
-    agent._subagent_role_by_parent = {}
-    agent._subagent_pending_reasoning = {}
-    agent._pending_reasoning_blocks = []
-    agent._final_text = ""
-    # Non-FileLoggingHooks => _direct_log / write_observation short-circuit
-    # (no disk I/O), so the instrumentation can be exercised hermetically.
-    agent._hooks = ReasoningCaptureHooks(session_id="test")
-    return agent
+    """Construct a real AgenticCREAgent, but never run a query against it.
+
+    ``__init__`` only assigns attributes and one uuid4 — no GPU, no network, no
+    disk — so the real constructor is the hermetic choice. Leaving ``log_dir``
+    unset gives ``_hooks = ReasoningCaptureHooks``, and every ``_direct_log`` /
+    ``write_observation`` call site guards on ``isinstance(..., FileLoggingHooks)``,
+    so the instrumentation runs without touching disk.
+
+    This used to be ``AgenticCREAgent.__new__(AgenticCREAgent)`` plus a hand-listed
+    set of attributes. That set went stale when ``__init__`` gained
+    ``_reasoning_provenance``, and ``_process_message`` then raised
+    ``AttributeError`` from production code on a half-built object (issue #255).
+    Construct the object properly instead, so the fixture cannot drift again.
+    """
+    return AgenticCREAgent(log_dir=None, verbose=False)
+
+
+def test_agent_fixture_carries_every_constructor_attribute():
+    """Canary: ``_bare_agent()`` must keep delegating to ``AgenticCREAgent.__init__``.
+
+    READ THIS BEFORE DELETING. While ``_bare_agent()`` returns a real
+    construction, the comparison below is a self-comparison and cannot fail. That
+    is intended. This is a regression canary, not an independent check of the
+    constructor — it has exactly one trigger: someone replaces ``_bare_agent()``
+    with a hand-rolled partial object (``__new__`` plus a list of attributes, a
+    mock, a stubbed fixture) that no longer matches ``__init__``.
+
+    That failure mode is real and recurring. It is what issue #255 was: the
+    fixture used ``AgenticCREAgent.__new__``, ``__init__`` never ran, and
+    ``_process_message`` raised ``AttributeError: '_reasoning_provenance'`` from
+    ``agent.py`` — which reads as a production bug rather than a stale fixture.
+    This test's RED evidence is that pre-fix run, where it named all 24
+    attributes the fixture was missing instead of surfacing one at a time.
+
+    A failure here means the fixture stopped matching the constructor. Fix the
+    fixture. Do not add a default for the named attribute in ``agent.py``.
+    """
+    agent = _bare_agent()
+    real = AgenticCREAgent(log_dir=None, verbose=False)
+    missing = sorted(set(vars(real)) - set(vars(agent)))
+    assert not missing, f"fixture is missing constructor attributes: {missing}"
+
+    # Hermetic: every _direct_log / write_observation call site guards on
+    # isinstance(_hooks, FileLoggingHooks), so ReasoningCaptureHooks — an
+    # unrelated class — keeps the instrumentation off disk.
+    assert isinstance(agent._hooks, ReasoningCaptureHooks)
 
 
 def test_resultmessage_usage_captured():
