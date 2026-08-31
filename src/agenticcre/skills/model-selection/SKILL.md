@@ -13,7 +13,13 @@ curation_source: docs/design/skill-drafts/model-selection.md (PR #121, awaiting 
 <!-- curated by the PI in docs/design/skill-drafts/model-selection.md -->
 <!-- (PR #121). Until that draft moves here, the loader returns "" and -->
 <!-- model selection falls back to per-organism defaults wired in -->
-<!-- AI_ML_SCIENTIST_AGENT_PROMPT (sdk_agents.py). -->
+<!-- AI_ML_SCIENTIST_AGENT_PROMPT (sdk_agents.py). Human / mouse -->
+<!-- routing at runtime therefore comes from the "Organism -> Tool -->
+<!-- Mapping" block in sdk/prompts.py, NOT from section 3 below. Do -->
+<!-- not read a run's model choice as compliance with this file: at -->
+<!-- scaffold-pending-curation status this file never enters any -->
+<!-- agent's prompt (sdk_agents.py is the only caller, and it appends -->
+<!-- only a non-empty body). Section 3 below is a reviewer aid only. -->
 
 # model-selection — SKILL
 
@@ -50,24 +56,49 @@ The model selection decision tree (preliminary form — PI to refine):
 
 | Organism | Design output | Default model | Fallback |
 |---|---|---|---|
-| zebrafish | RNA expression in 304 celltypes × timepoints | ``decima`` (DanioDecima checkpoint) | none — only zebrafish model integrated |
-| human | RNA + multi-track regulatory | ``grelu-borzoi`` | (Enformer, AlphaGenome — stubs only) |
-| human | ATAC accessibility | ``grelu-catlas`` | ``grelu-borzoi`` (read-out one of 7611 tracks) |
-| human | K562 / HepG2 / SKNSH MPRA | ``grelu-mpra-gosai`` | ``grelu-borzoi`` (less accurate for 200 bp MPRA) |
+| zebrafish | RNA expression in 304 celltypes × timepoints | ``decima`` (Zebrahub checkpoint — see ``daniodecima/SKILL.md``) | none — only zebrafish model integrated |
+| human | RNA + multi-track regulatory | ``grelu-borzoi`` (needs the flank prerequisite in §5 — check ``needs_insertion_site`` first) | ``grelu-catlas`` — accessibility proxy, not expression; requires an explicit ``off_target_celltypes`` panel (§5). Enformer / AlphaGenome are not-yet-integrated stubs — never route to them (§8). |
+| human | cell-type-specific activity, generic cell type (no MPRA cell line named, no explicit ATAC ask) | ``grelu-catlas`` — accessibility proxy, not expression; requires an explicit ``off_target_celltypes`` panel (§5) | ``grelu-borzoi`` for a true RNA read-out, once the flank prerequisite in §5 is met |
+| human | ATAC accessibility | ``grelu-catlas`` — requires an explicit ``off_target_celltypes`` panel (§5) | ``grelu-borzoi`` (read-out one of 7611 tracks; flank prerequisite in §5) |
+| human | K562 / HepG2 / SKNSH MPRA | ``grelu-mpra-gosai`` | ``grelu-borzoi`` (less accurate for 200 bp MPRA; flank prerequisite in §5) |
 | mouse | RNA + regulatory | ``grelu-borzoi`` | none — only mouse model integrated |
 
 <!-- TODO: PI to curate this section. Add MORE rows: mouse-cardiac, -->
 <!-- zebrafish-temporal, etc. -->
 
+**Decision-policy note (added with the CATlas fallback row above).**
+The new "generic cell type" row makes an accessibility oracle
+(``grelu-catlas``) the documented default for a human design whose
+readout is really expression. That is a real substitution, not a
+free one: CATlas predicts chromatin accessibility, not RNA
+expression. Record the substitution in ``MLPredictionReport.notes``
+and name it a proxy, per §8's substitute-and-note-it policy. Because
+this file is ``status: scaffold-pending-curation``, the row above is
+not yet live agent routing — ``load_skill("model-selection")``
+returns ``""`` (see the file's own frontmatter and §0 note above). It
+becomes live routing only if the PI flips the status to
+``production``, and that flip is not part of this edit.
+
 ## 4. Domain knowledge
 
 Model-specific facts the curated content will encode:
 
-- Decima vs DanioDecima: same architecture, zebrafish vs cross-species
-  training. DanioDecima is the active checkpoint for zebrafish work.
+- Decima vs DanioDecima: same architecture, one Decima-family model
+  loaded under two different zebrafish-tuned checkpoints. The
+  checkpoint that ``model="decima"`` resolves to is chosen by
+  ``paths.require("decima_checkpoint")``
+  (``sdk/tools/decima_tools.py``) from ``DECIMA_CHECKPOINT_DIR`` or
+  ``configs/paths.yaml`` — not by the bare name "DanioDecima" alone.
+  The committed ``legacy_default`` points at the Zebrahub checkpoint
+  (``data/data_manifest.yaml``). See ``daniodecima/SKILL.md`` for the
+  two-checkpoint distinction and how to confirm which one loaded.
 - Borzoi context = 524 kb; effective receptive field ≈ 196 kb. Element
   must be flanked (AAVS1 / Rosa26) before a 200 bp insertion call.
-- CATlas = 204 ATAC tracks, ~1 kb output bins, human only.
+  ``needs_insertion_site`` in ``MODEL_REGISTRY`` (``tools/grelu_tools.py``)
+  is the flag that decides this per model; see §5.
+- CATlas = 204 ATAC tracks, ~1 kb output bins, human only. Passing no
+  explicit ``off_target_celltypes`` expands the background to every
+  other track — see §5.
 - MPRA-Gosai = 200 bp window, 3 cell lines, replaces CODA/Malinois.
 - gReLU is a *family*: keep the prefix to disambiguate the model
   within the family (D-1).
@@ -84,8 +115,16 @@ Model-specific facts the curated content will encode:
   uses one model for the whole optimize-then-validate workflow; the
   comp-biologist re-predicts with the same model for off-target audit.
 - Picking a model that needs flanking (Borzoi) but passing a bare
-  200 bp input. Check ``predict_activity`` input requirements before
-  the call.
+  200 bp input. Check ``needs_insertion_site`` in ``MODEL_REGISTRY``
+  (``tools/grelu_tools.py``) before the call — this is what §3's
+  "flank prerequisite" note refers to. When it is unmet, substitute
+  ``grelu-catlas`` and say so in ``MLPredictionReport.notes``.
+- Calling ``grelu-catlas`` with ``off_target_celltypes`` left at its
+  default (``None``). The call still succeeds — it silently expands
+  the off-target set to every other track. On the project's own
+  record this returns a near-zero score (target and background both
+  saturate near 1.0) as an apparent success, with no error. Always
+  pass an explicit off-target panel with ``grelu-catlas``.
 
 <!-- TODO: PI to curate this section. -->
 
