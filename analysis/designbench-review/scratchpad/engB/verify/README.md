@@ -1,0 +1,88 @@
+# Verification harness — workstream B
+
+Checks for `designbench-review-v2.html`, the blinded scoring page built by
+`../../../make_review_v2.py`.
+
+All paths are derived from this directory's own location, so these run from a fresh
+checkout with no editing. Every script follows one exit convention:
+
+| exit | meaning |
+|---|---|
+| 0 | the checks ran and passed |
+| 1 | the checks ran and something failed |
+| 2 | usage error — **the checks did not run.** Not a failure, and not a pass |
+
+Exit 2 exists because a usage error and a real failure look identical in a CI log,
+and both have been misread on this branch. If a script prints `USAGE ERROR`, no
+check was evaluated.
+
+## Run everything
+
+```bash
+cd analysis/designbench-review
+python3 make_review_v2.py                      # rebuild first; the checks read the build
+scratchpad/engB/verify/run_all.sh designbench-review-v2.html
+```
+
+`run_all.sh` runs the static gate then the browser checks. On a loaded login node the
+browser checks time out — **a timeout is not a pass.**
+
+## The static gate — runs anywhere, no browser
+
+| script | covers | does NOT cover |
+|---|---|---|
+| `check_static.py` | tag balance in markup and in the script payload, zero `<mark>` inside a tag, `<meta charset>`, the Google Fonts deferral and its `<noscript>`, external-reference census | anything about layout, and anything the renderer builds at runtime. **"panes: 0" is correct** — panes are built in the browser |
+| `check_sticky.py` | the pinned rail: breakpoint, `--railfloor` agreeing with the media query, cascade order, the clip warning, the viewport readout, the short-screen fallback, and that the advisory note gate is advisory | **whether the rail FITS.** No script here can measure height. That question needs a browser, or the reviewer's own window |
+| `check_vocab.py` | the five wire values are the complete `data-set` vocabulary, a bare `NA` is unreachable, the NA control carries no value, the expansion offers exactly the two real values, the keyboard still reaches all five | whether a click actually writes a mark. That is `check_scoring.py`, which needs a browser |
+| `check_one_writer.py` | exactly three functions write a mark, `setMark` resolves the canonical `td.sc[data-rv]` and dispatches `change`, the rail reads `data-needcmt` rather than setting it | runtime behaviour. It proves the *structure* that makes two marks impossible, not that a mark round-trips |
+| `check_flag_rows.py` | the FLAG rows this page emits survive `score_report.py`, and a flag does not inflate an item's mark count | the rest of the reader. Needs `score_report.py` as its second argument |
+| `check_pure.js` | pure functions lifted out of the built page and run under node: gist construction, glossary substitution, the number extractor | anything needing a DOM. Needs `runs.json` as its second argument |
+| `check_terms.js` | the term table ships, definitions are non-trivial, and per-run term detection is **bounded** — `ISM` is not reported from `ISM_random_seed_42` alone | whether the strip renders. It tests the detection function, not the markup |
+
+## The browser checks — cannot run on this login node
+
+`check_rail.py`, `check_deeplink.py`, `check_scoring.py`. They drive headless Chrome.
+Chrome has returned exit 124 (timeout) on every attempt for days at load ~18, so
+**everything the static gate cannot see is currently unverified**, and the geometry
+questions have been answered by asking the reviewer to read their own screen.
+
+`probe.py` and `make_nc.py` support them: `probe.py` injects a measurement script into
+a copy of the page and reads the result out of `document.title`; `make_nc.py` derives
+negative controls **per build, with asserted anchors**, because a stored bad copy keeps
+passing after the code it was cut from moves.
+
+Fixtures are not tracked — they were 110 MB. Regenerate with:
+
+```bash
+python3 scratchpad/engB/verify/make_nc.py ../../../designbench-review-v2.html
+```
+
+## Mutation suites — a check that has only ever passed is not evidence
+
+| script | interpreter | mutations |
+|---|---|---|
+| `mutate_sticky.py` | `python3` | 18 |
+| `mutate_vocab.py` | `python3` | 5 |
+| `mutate_evidence.py` | **`/usr/bin/python3.11`** — it uses `from __future__ import annotations`, which the system `python3` (3.6) rejects | 3 |
+
+Each plants one defect in the generator, rebuilds, requires the named assertion to go
+red, then restores and confirms the rebuild is byte-identical to the control. A
+mutation that does not change the source, or that breaks the build so the check never
+ran, is reported as a **BROKEN MUTATION** — never as a pass.
+
+Two traps these suites have already caught, both in the checks rather than the page:
+
+- **An assertion that accepts a prefix of the truth accepts a lie.** `"dbrv2.minw" in src` is satisfied by `dbrv2.minwidth`. Quoting the full literal was not enough either, because the `setItem` call still carried it — the property was that the read and the write name *one* key.
+- **An anchor pinned to layout instead of to the property.** An adjacency regex requiring two calls on consecutive lines went red when an unrelated line was inserted between them. Three anchors have drifted this way; anchor on the property.
+
+## Build-time validators — in the generator, not here
+
+These abort `make_review_v2.py` (exit 1, writing nothing) and so cannot be skipped:
+
+- `_validate_evidence_state()` — the evidence-button table must be total over the rubric.
+- `_validate_term_bounds()` — a term marked substitutable must be measurably bounded in the corpus *this build ships*, and must not be an ordinary lower-case word.
+- `_validate_caveat_quotes()` — every fragment of a quoted `ORACLE_CAVEAT` field must appear in that run's own text, and our own caveat fields may not assert the stage vocabulary as fact. It also prints a non-blocking note when a quote is verbatim but stops before a sentence the run continues.
+
+They live in the generator deliberately: a check in this directory can be deleted by a
+`git checkout --` along with the fix it protects, which has happened once. A check
+inside the build cannot be skipped without the build failing.
