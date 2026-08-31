@@ -179,12 +179,19 @@ artifacts:
     source: {type: zenodo, doi: "TBD"}
     dest: "atlas/zebrahub_master.h5ad"
     env_var: ZEBRAHUB_ATLAS_PATH
-    env_aliases: [ZEBRAHUB_RNA_ATLAS_PATH]
+    env_aliases: [AGENTICCRE_ZEBRAHUB_MASTER]
     legacy_default: "/hpc/projects/data.science/yangjoon.kim/rnaquarium_gene_embedding_analysis/data/zebrahub_master.h5ad"
     sha256: TBD
     size: TBD
     license: TBD
-    notes: "CHECK: is Zebrahub RNA already on CZ CELLxGENE Census? If so prefer census_api and skip hosting."
+    notes: "CHECK: is Zebrahub RNA already on CZ CELLxGENE Census? If so prefer census_api and skip hosting.
+      ONE FILE, ONE SET OF NAMES. This is the same file that data/paths.py registers under
+      the key 'zebrahub_master' and that de_tools.py resolves for de_analysis /
+      list_available_celltypes, so AGENTICCRE_ZEBRAHUB_MASTER (the data/paths.py env var)
+      belongs here. ZEBRAHUB_RNA_ATLAS_PATH was removed from this record on 2026-08-31: it
+      is the alias data/paths.py maps to the key 'zebrahub_rna', which is the DIFFERENT
+      artifact zebrahub_rna_for_decima. Keep env_var + env_aliases and data/paths.py
+      KEYS/ALIASES in step, and never let one env name reach two artifacts."
   zebrahub_rna_for_decima:
     kind: atlas
     tier: 1
