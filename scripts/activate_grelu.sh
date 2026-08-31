@@ -57,6 +57,34 @@ if [ ! -d "${_AGENTICCRE_WORKTREE}/src/agenticcre" ]; then
 fi
 export PYTHONPATH="${_AGENTICCRE_WORKTREE}/src${PYTHONPATH:+:${PYTHONPATH}}"
 
+# --- genomepy cache off lustre (sqlite cannot lock there) ---------------------
+#
+# genomepy builds a diskcache (sqlite) under user_cache_dir(), i.e. under
+# XDG_CACHE_HOME / ~/.cache. Since ~/.cache was symlinked to lustre scratch,
+# importing genomepy -- which grelu.sequence.format does at import time -- can
+# fail with:
+#     sqlite3.OperationalError: locking protocol
+# That aborts pytest at COLLECTION, so the whole unit suite becomes unrunnable
+# rather than one test failing. Lustre does not support the POSIX locking sqlite
+# needs; the cache is small and regenerable, so it belongs on node-local disk.
+#
+# EVERY multi-GB cache that keys on XDG must be pinned to where it already
+# resolves BEFORE XDG moves, or the artifacts are orphaned and silently
+# re-downloaded into $TMPDIR:
+#   HF_HOME             -> Decima + Borzoi checkpoints (~6 GB)
+#   AGENTICCRE_DATA_DIR -> agenticcre.paths.data_dir(), i.e. the mm10 genome
+#                          (2.79 GB) + GTF staged by `agenticcre fetch-data`
+# Missing the second one turned every mouse mm10 test into a silent SKIP --
+# green suite, coverage quietly gone. Derived, never hardcoded.
+if [ -z "${HF_HOME:-}" ]; then
+    export HF_HOME="${XDG_CACHE_HOME:-${HOME}/.cache}/huggingface"
+fi
+if [ -z "${AGENTICCRE_DATA_DIR:-}" ]; then
+    export AGENTICCRE_DATA_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/agenticcre"
+fi
+export XDG_CACHE_HOME="${TMPDIR:-/tmp}/agenticcre-cache-${USER:-$(id -un)}"
+mkdir -p "${XDG_CACHE_HOME}"
+
 # --- clear CLAUDECODE so launched agents don't think they're inside Claude Code ---
 unset CLAUDECODE
 
@@ -66,3 +94,6 @@ echo "gReLu env active"
 echo "  CONDA_DEFAULT_ENV=${CONDA_DEFAULT_ENV}"
 echo "  python: $(command -v python)"
 echo "  PYTHONPATH shadow: ${PYTHONPATH%%:*}"
+echo "  XDG_CACHE_HOME: ${XDG_CACHE_HOME}  (genomepy sqlite off lustre)"
+echo "  HF_HOME: ${HF_HOME}"
+echo "  AGENTICCRE_DATA_DIR: ${AGENTICCRE_DATA_DIR}"

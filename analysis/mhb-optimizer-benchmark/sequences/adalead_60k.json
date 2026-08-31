@@ -1,0 +1,45 @@
+{
+  "config": {
+    "n_population": 8,
+    "n_generations": 100000,
+    "mutations_per_offspring": 3,
+    "recombination_rate": 0.1,
+    "kappa": 0.05,
+    "rollout": true,
+    "max_rollout_depth": 20,
+    "max_oracle_calls": 60000,
+    "seed": 42,
+    "target_celltype": "midbrain hindbrain boundary",
+    "timepoint": "16hpf",
+    "objective_mode": "log_gap",
+    "ratio_epsilon": 0.1,
+    "scaffold": "legacy chr4:29480218 + EBFP cargo, no minimal promoter"
+  },
+  "result": {
+    "best_log_gap": 1.192563492286565,
+    "target_mean": 2.080904960632324,
+    "background_mean": 0.5617790222167969,
+    "oracle_calls": 59993,
+    "generations_run": 7472,
+    "best_sequence": "TCCGCCCTCAGAGGCCCTCAGCCCCTAGTGGTGGGACAAGAGCCCCTTTTGTTCGCATGAGGGATGGACCATTGATATTCGCCAAAAGATGCTGACTCTGCCTCTTTGTGCTCTGCATCACTTCCCTTGGCAGAGGCAAGGTCTGGTCCCAGGTATAAAAAGGAGAACTATGGGAGAAGAGACAGAAAGAGAACCGAGAT"
+  },
+  "comparison": {
+    "shipped_GA_at_60k_ladder": 0.8876860563083266,
+    "delta_vs_shipped_GA": 0.30487743597823846,
+    "published_starved_240_call_score": 0.0414060345800857,
+    "ism_60k": 0.9893695290027144,
+    "ledidi_fixed": 0.980911
+  },
+  "rollout_behaviour": {
+    "mean_rollout_depth": 1.0248929336188437,
+    "max_rollout_depth_seen": 3,
+    "mean_n_parents": 7.9314775160599575,
+    "mean_scored_per_generation": 8.027971092077088
+  },
+  "verdict": "SCORE MOVED +0.305 BUT NEITHER MECHANISM FIRED \u2014 not attributable to the rollout or the adaptive threshold. n=1, no replicate.",
+  "mechanism_active": {
+    "rollout_fired": false,
+    "kappa_was_selective": false
+  },
+  "verdict_superseded": "ROLLOUT HELPS on the real landscape"
+}

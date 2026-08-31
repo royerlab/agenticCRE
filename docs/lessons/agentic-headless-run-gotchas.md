@@ -71,3 +71,18 @@ default is an unusually favorable/accessible context, so its absolute T
 at the intended insertion site**; the flanking context is baked into the Decima
 524 kb window via `decima_optimize(insertion_site=...)`. For notochord@16hpf,
 pIGLET14a > pIGLET24b. Full comparison: `analysis/notochord-16hpf/multisite/`.
+
+## 5. Aggregate gap/log_gap hides a broad off-target shoulder — always run the per-celltype 50% audit
+
+The pIGLET14a re-optimized designs looked healthy on aggregate metrics
+(`log_gap` 0.57–0.71, `background_mean` ~1.5), but the mandatory per-celltype
+off-target audit (re-predict → does any 16hpf cell type exceed 50% of the
+notochord target?) **FAILED both**: 12–20 of 24 cell types sat at 50–65% of
+target. `min_gap` with `top_k=1` only penalizes the single worst off-target per
+step, leaving the rest of the background as an unsuppressed shoulder; at a
+low-activity locus (target ~3 vs ~10 at MHB) that shoulder clears 50%. The
+aggregate mean never revealed it. This is the concrete restatement of the
+existing rule (`docs/lessons/objective-function-evaluation-protocol.md`): the
+per-celltype re-prediction is mandatory and can overturn an aggregate-metric
+recommendation. It did here — the earlier "ship col2a1b_pIGLET14a" call was
+reversed by the audit.

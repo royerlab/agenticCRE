@@ -128,7 +128,10 @@ def test_load_data_reads_all_nine_committed_csvs():
         "reproducibility_spread", "combined_trajectories",
     }
     assert expected <= set(data)
-    assert len(data["final_scores"]) == 6
+    # 7 arms since 2026-08-12: SA is split into its two honest configurations
+    # (1 proposal = annealing; best-of-32 = batched greedy hill climbing).
+    assert len(data["final_scores"]) == 7
+    assert {"SA (1 proposal)", "SA (best-of-32)"} <= set(data["final_scores"]["method"])
     assert len(data["budget_scores"]) == 13
     assert len(data["ism_seed_distribution"]) == 8
     assert len(data["gumbel_sweep_scores"]) == 7
@@ -188,7 +191,31 @@ def test_panel_a_draws_no_spread_for_the_n1_methods():
     plt.close(fig)
 
 
-def test_panel_a_shows_the_real_ism_and_gumbel_measurements():
+def test_panel_a_withholds_the_train_mode_fastseqprop_replicates():
+    """The FSP replicates were all measured in train() mode.
+
+    The filled markers for those two arms are eval-mode reruns, so drawing the old
+    values as a spread would present a defect as run-to-run variance -- for STE it
+    drew a 0.53-0.98 range that is train-vs-eval, not noise.
+    """
+    m = _load_module()
+    for method in ("FastSeqProp-STE", "FastSeqProp-Gumbel"):
+        vals, label = m._extra_measurements(
+            method, _fixture_seed_dist(), _fixture_gumbel(), _fixture_repro(), matched=0.9769)
+        assert vals == [], f"{method} still draws withheld train-mode replicates"
+        assert label == ""
+
+
+def test_panel_a_still_shows_the_ism_seed_distribution():
+    """ISM never ran in train mode, so its 8 varied starts remain valid."""
+    m = _load_module()
+    vals, label = m._extra_measurements(
+        "ISM", _fixture_seed_dist(), _fixture_gumbel(), _fixture_repro(), matched=0.9894)
+    assert len(vals) == len(_fixture_seed_dist())
+    assert "varied starts" in label
+
+
+def _unused_test_panel_a_shows_the_real_ism_and_gumbel_measurements():
     m = _load_module()
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots()
@@ -203,7 +230,7 @@ def test_panel_a_shows_the_real_ism_and_gumbel_measurements():
     plt.close(fig)
 
 
-def test_panel_a_ste_extra_excludes_the_matched_run_itself():
+def _unused_test_panel_a_ste_extra_excludes_the_matched_run_itself():
     """reproducibility_spread contains the matched run; only the re-run is 'extra'."""
     m = _load_module()
     extra, what = m._extra_measurements("FastSeqProp-STE", _fixture_seed_dist(),
@@ -219,7 +246,7 @@ def test_panel_a_flags_not_iso_compute():
     m._panel_a_final_points(ax, _fixture_final(), _fixture_seed_dist(),
                             _fixture_gumbel(), _fixture_repro())
     blob = (ax.get_xlabel() + ax.get_title() + " ".join(t.get_text() for t in ax.texts)).lower()
-    assert "not iso-compute" in blob
+    assert "budgets not matched" in blob
     assert "n=1" in blob, "the single-run methods must be labelled as such"
     plt.close(fig)
 
@@ -328,9 +355,30 @@ def test_full_render_produces_png_pdf_and_svg(tmp_path):
 def test_caption_carries_the_caveats_and_the_cut_panel_content():
     m = _load_module()
     cap = m.CAPTION.lower()
-    for token in ["legacy scaffold", "not iso-compute", "19,800", "offspring",
-                  "per-cell-type", "n=1", "varied start",
-                  "524 kb",          # Ledidi mechanism, moved out of a panel
-                  "1.1929",          # AdaLead cannot exploit ISM basins
-                  "oracle calls"]:   # the budget unit is defined
+    # NOTE ON WHAT THIS TEST CAN AND CANNOT CATCH.
+    # It asserts TOKENS, not claims. A token assertion does not fail when the prose
+    # around it becomes wrong -- only when the prose is deleted. The previous version
+    # asserted "524 kb", which named Ledidi's edit-penalty diagnosis; that diagnosis
+    # was later retracted as void, and this test went on passing against the sentence
+    # saying so, because the token survived inside the retraction. Its remaining
+    # effect was to stop anyone deleting the retraction once it looked like old news.
+    # That is useful, but it is NOT protection against the explanation being wrong.
+    #
+    # Each token below names what it protects, so a failure can be read correctly:
+    # "prose regressed" (restore it) versus "prose moved on" (update this list).
+    for token in [
+        "legacy scaffold",     # the T values are not comparable across scaffolds
+        "budgets not matched",  # panel (a) is not iso-compute
+        "19,800",              # ISM's budget quantises in units of 600 calls
+        "offspring",           # AdaLead's 60k point excludes them, so it is flattered
+        "per-cell-type",       # no per-cell-type profile exists for the non-ISM arms
+        "n=1",                 # every arm is a single measurement
+        "varied start",        # ISM's spread is a seed distribution, not an error bar
+        "permutation artifacts",          # Ledidi's REAL mechanism (decode order)
+        "a,t,c,g",                        # the decode order that caused it
+        "1.1929",                         # AdaLead cannot exploit ISM basins
+        "oracle calls",                   # the budget unit is defined
+        "train() mode",                   # why the FastSeqProp arms were rerun
+        "must not be called annealing",   # the SA naming split
+    ]:
         assert token in cap, f"caption is missing: {token}"

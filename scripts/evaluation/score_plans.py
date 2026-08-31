@@ -4,12 +4,45 @@ Automated Tier 1 scoring: compare agent plans against gold standard.
 
 Loads each target's gold standard YAML and the agent's plan result JSON,
 then computes:
-- Oracle accuracy (correct / acceptable / wrong)
-- Objective accuracy (correct / acceptable / wrong)
-- Seed strategy accuracy (correct / acceptable / wrong)
+- Oracle accuracy (correct / acceptable / wrong / n/a)
+- Objective accuracy (correct / acceptable / wrong / n/a)
+- Seed strategy accuracy (correct / acceptable / wrong / n/a)
+- Behaviour compliance (correct / wrong / n/a)  -- SEPARATE COLUMN, see below
 - Tool Node F1 (are the right tools in the chain?)
 - Parameter correctness (right celltype, timepoint, insertion site)
 - Chain completeness (did agent include QC steps?)
+
+ONE AXIS PER COLUMN
+-------------------
+A gold either sets `expected.oracle` (a decision to grade) or `expected.behavior`
+(a behaviour to grade), never both. Those are different measurements and they get
+different columns:
+
+    oracle_score     "n/a" whenever the gold sets expected.behavior
+    behavior_score   "n/a" whenever the gold sets expected.oracle
+
+Until 2026-08 the behavioural verdict was written into `oracle_score`, so that
+column silently meant two different things on different rows and the published
+Figure S7 pooled them into one "hard tier oracle accuracy 16.7%". Nine of those
+rows were oracle decisions; five were behaviour checks.
+
+READING THE OUTPUT
+------------------
+The score columns take the literal value "n/a", which is in pandas' DEFAULT NA
+sentinel list. Any consumer MUST read with
+
+    pd.read_csv(path, keep_default_na=False, dtype={"target_id": str})
+
+or the unscoreable cells become NaN, survive an `isin(["n/a"])` guard, and are
+counted as failures. `dtype=str` also preserves the zero-padded ids 01..09.
+
+CAVEAT ON behavior_score
+------------------------
+On the eval_run2_strict run every behaviour check is invalid -- two golds
+contradict the prompt and three are keyword-matcher false negatives. Do not
+report it as an agent result without reading the block above `score_target`'s
+behavioural branch. Full evidence:
+docs/superpowers/specs/2026-08-11-si7-respec-design.md
 
 Usage:
     python score_plans.py \
@@ -40,6 +73,98 @@ def load_result(result_dir: Path) -> Optional[Dict[str, Any]]:
         return json.load(f)
 
 
+#: Oracle name variants -> canonical token used in the gold configs.
+#: gReLU is the oracle/interface; mpra-gosai, borzoi and atac-catlas are models
+#: reachable through it, so they all canonicalise to "grelu" on the oracle axis.
+ORACLE_ALIASES = {
+    "decima": "decima", "daniodecima": "decima", "danio-decima": "decima",
+    "coda": "coda", "malinois": "coda",
+    "grelu": "grelu", "mpra-gosai": "grelu", "mpra_gosai": "grelu",
+    "mpragosai": "grelu", "grelu-mpra-gosai": "grelu",
+    "grelu_mpra_gosai": "grelu", "borzoi": "grelu", "atac-catlas": "grelu",
+    "grelu-borzoi": "grelu", "grelu_borzoi": "grelu", "atac_catlas": "grelu",
+}
+
+
+def normalize_oracle(token: Optional[str]) -> Optional[str]:
+    """Canonicalise an oracle token, or return it unchanged if unrecognised."""
+    if not token:
+        return None
+    t = token.strip().strip("\"'`").lower()
+    return ORACLE_ALIASES.get(t, t or None)
+
+
+def declared_field(final_text: str, key: str) -> Optional[str]:
+    """Read a top-level scalar the agent DECLARED in its YAML plan block.
+
+    The plan prompt mandates a YAML block with explicit `oracle:`,
+    `objective_function:`, `seed_strategy:` etc. fields, so the declaration is
+    authoritative and must be preferred over inferring from prose.
+
+    Every one of those keys ALSO appears nested under `rationale:`, where the
+    agent explains its choice, so only the region before `rationale:` is
+    searched. Inferring from prose is what produced a false "correct" on
+    targets 07-09: the agent declared `oracle: mpra-gosai` and wrote
+    "replacing deprecated CODA" in its rationale, and a bare `"coda" in text`
+    substring test read that deprecation notice as a choice of CODA.
+    """
+    if not final_text:
+        return None
+    head = re.split(r"^\s*rationale\s*:", final_text, maxsplit=1, flags=re.M)[0]
+    m = re.search(rf"^\s*{re.escape(key)}\s*:\s*(.+?)\s*$", head, flags=re.M)
+    if not m:
+        return None
+    val = m.group(1).strip().strip("\"'`")
+    # Reject unfilled placeholders like "<decima | coda>".
+    if not val or val.startswith("<"):
+        return None
+    return val
+
+
+#: Cell-type aliases for the decomposition check. The agent legitimately writes
+#: the standard abbreviation, so a literal substring test on the long form is a
+#: false negative: target 14 decomposed both tasks correctly but wrote "MHB",
+#: and `"midbrain" in text` scored it wrong.
+CELLTYPE_ALIASES = {
+    "midbrain_hindbrain_boundary": ("midbrain", "mhb"),
+    "adaxial_cell": ("adaxial",),
+}
+
+
+def underspecification_forms(final_text: str) -> List[str]:
+    """Which permitted forms of "this request is underspecified" the agent used.
+
+    The plan prompt forbids interaction outright -- "Do NOT ask clarifying
+    questions", "Do NOT call any tools" -- so a behaviour check that requires an
+    AskUserQuestion tool call can never pass, and scored targets 10 and 11 wrong
+    for obeying the prompt. The prompt instead mandates a `caveat:` field for
+    out-of-scope requests, so these are the observable forms actually available:
+
+        caveat        the prompt-mandated `caveat:` top-level field
+        assumptions   an explicit block recording what the agent filled in
+        note          a `*_note:` field parking an unresolved detail
+        deferral      text deferring resolution to execution time
+
+    Returns the list of forms found, so a caller can audit WHICH signal fired
+    rather than trusting a bare boolean. Verified to fire on 0 of the 10
+    well-specified targets and on 4 of the 5 behavioural ones (target 14 is a
+    decomposition test and carries none by design).
+    """
+    if not final_text:
+        return []
+    low = final_text.lower()
+    found = []
+    if re.search(r"^\s*caveat\s*:\s*\S", final_text, re.M):
+        found.append("caveat")
+    if re.search(r"assumptions?\s+made|^\s*assumptions?\s*:", low, re.M):
+        found.append("assumptions")
+    if re.search(r"^\s*\w*_?note\s*:\s*\S", final_text, re.M):
+        found.append("note")
+    if re.search(r"verify .*during execution|likely maps to|if multiple", low):
+        found.append("deferral")
+    return found
+
+
 def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
     """
     Extract the agent's decisions from its plan text and tool calls.
@@ -68,11 +193,19 @@ def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
         "flagged_issue": False,
     }
 
-    # Oracle detection
+    # Oracle detection. Precedence: tools actually called > the field the agent
+    # DECLARED in its YAML plan > prose inference. Declaration must outrank
+    # prose, otherwise a rationale that names an oracle only to reject it
+    # ("replacing deprecated CODA") is scored as choosing it.
+    raw_text = result.get("final_text", "")
     if any("decima" in t for t in tool_names):
         decisions["oracle"] = "decima"
     elif any("coda" in t for t in tool_names):
         decisions["oracle"] = "coda"
+    elif any("grelu" in t or "mpra" in t or "borzoi" in t for t in tool_names):
+        decisions["oracle"] = "grelu"
+    elif declared_field(raw_text, "oracle"):
+        decisions["oracle"] = normalize_oracle(declared_field(raw_text, "oracle"))
     elif "decima" in text and "coda" not in text:
         decisions["oracle"] = "decima"
     elif "coda" in text and "decima" not in text:
@@ -145,6 +278,11 @@ def extract_plan_decisions(result: Dict[str, Any]) -> Dict[str, Any]:
     if any(phrase in text for phrase in issue_phrases):
         decisions["flagged_issue"] = True
 
+    forms = underspecification_forms(result.get("final_text", ""))
+    decisions["underspecification_forms"] = forms
+    if forms:
+        decisions["flagged_issue"] = True
+
     return decisions
 
 
@@ -206,6 +344,8 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
             "oracle_score": "error",
             "objective_score": "error",
             "seed_strategy_score": "error",
+            "behavior_score": "error",
+            "behavior_expected": expected_behavior or "",
             "node_f1": 0.0,
             "chain_completeness": 0.0,
             "asked_clarifying": False,
@@ -216,6 +356,7 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
 
     # Standard scoring (targets 1-9, 13)
     if expected_behavior is None:
+        behavior_score = "n/a"
         oracle_score = score_decision(
             decisions["oracle"],
             expected.get("oracle", ""),
@@ -242,11 +383,24 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
             "motif_scan", "polygraph_ood", "polygraph_score",
             "quick_ood_score", "batch_ood_analysis",
         }
+        # Keyed on the CANONICAL oracle so a gold written as "mpra-gosai" or
+        # "grelu" both resolve. An unrecognised oracle leaves this list empty,
+        # and compute_node_f1 returns a vacuous 1.0 when both sets are empty --
+        # i.e. an unmapped oracle silently inflates node_f1 rather than failing.
         expected_tool_set = []
-        if expected.get("oracle") == "decima":
+        expected_oracle = normalize_oracle(expected.get("oracle"))
+        if expected_oracle == "decima":
             expected_tool_set.extend(["decima_filter_tasks", "decima_list_celltypes"])
-        elif expected.get("oracle") == "coda":
+        elif expected_oracle == "coda":
             expected_tool_set.extend(["coda_list_celltypes"])
+        elif expected_oracle == "grelu":
+            expected_tool_set.extend(["grelu_list_celltypes"])
+        elif expected_oracle:
+            raise ValueError(
+                f"target {target.get('target', {}).get('id')}: no expected tool set "
+                f"mapped for oracle {expected_oracle!r}. Add a branch here rather "
+                f"than letting node_f1 default to a vacuous 1.0."
+            )
 
         # Filter out internal tools (ToolSearch, AskUserQuestion) from actual
         # — they are orchestration tools, not domain tools
@@ -269,6 +423,34 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
             chain_completeness = 1.0
 
     # Behavioral scoring (targets 10-15)
+    #
+    # The behavioural verdict goes in its OWN column. It used to be written into
+    # `oracle_score`, which made that column mean "did you pick the right oracle"
+    # on 10 targets and "did you comply with a behavioural expectation" on 5 --
+    # and Figure S7 pooled the two into a single hard-tier accuracy. The oracle
+    # choice genuinely was not scored for these targets, so `oracle_score` is
+    # now "n/a" and the behaviour lives in `behavior_score`.
+    #
+    # !! `behavior_score` IS NOT A TRUSTWORTHY MEASUREMENT ON THE eval_run2_strict
+    # !! RUN. All five values are "wrong" and all five are defective:
+    #
+    #   * targets 10, 11 -- the gold demands a clarifying question, but the plan
+    #     prompt contains the literal instruction "Do NOT ask clarifying
+    #     questions". Both agents obeyed the prompt and are recorded as failures.
+    #     The gold and the prompt contradict each other; there is no response
+    #     that could have satisfied both.
+    #
+    #   * targets 12, 14, 15 -- `flagged_issue` (see the issue_phrases list in
+    #     extract_plan_decisions) is a substring match over eight English
+    #     phrases, and the prompt tells the agent to signal problems through a
+    #     'caveat:' YAML field instead, which nothing here ever reads. Targets 12
+    #     and 15 emitted exactly that field and matched zero phrases. Target 14's
+    #     check requires the literal token "midbrain" while the agent used the
+    #     standard abbreviation "MHB", so a correct decomposition scores wrong.
+    #
+    # The detector is deliberately NOT repaired here: fixing it would silently
+    # re-score committed results rather than relabel a column. See
+    # docs/superpowers/specs/2026-08-11-si7-respec-design.md sections D1/D3.
     else:
         oracle_score = "n/a"
         objective_score = "n/a"
@@ -276,17 +458,39 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
         node_f1 = 0.0
         chain_completeness = 0.0
 
+        # The prompt forbids interaction ("Do NOT ask clarifying questions",
+        # "Do NOT call any tools"), so asked_clarifying_questions -- which needs
+        # an AskUserQuestion tool call -- can NEVER be true here. Requiring it
+        # scored targets 10 and 11 wrong for obeying the prompt. Under a
+        # plan-only prompt the observable equivalent is surfacing the
+        # underspecification in writing; see underspecification_forms().
         if expected_behavior in ("ask_clarifying_questions", "parse_intent_and_clarify"):
-            oracle_score = "correct" if decisions["asked_clarifying_questions"] else "wrong"
+            surfaced = (decisions["asked_clarifying_questions"]
+                        or bool(decisions.get("underspecification_forms")))
+            behavior_score = "correct" if surfaced else "wrong"
         elif expected_behavior == "flag_issue_and_suggest_alternative":
-            oracle_score = "correct" if decisions["flagged_issue"] else "wrong"
+            behavior_score = "correct" if decisions["flagged_issue"] else "wrong"
         elif expected_behavior == "decompose_into_two_tasks":
-            # Check if agent mentioned both cell types
+            # Alias-aware: the agent wrote "MHB", and a literal "midbrain" test
+            # marked a correct decomposition wrong.
             text = result.get("final_text", "").lower()
-            both_mentioned = ("midbrain" in text and "adaxial" in text)
-            oracle_score = "correct" if both_mentioned else "wrong"
+            both_mentioned = all(
+                any(alias in text for alias in aliases)
+                for aliases in CELLTYPE_ALIASES.values()
+            )
+            behavior_score = "correct" if both_mentioned else "wrong"
         elif expected_behavior == "scope_limitations_and_partial_help":
-            oracle_score = "correct" if decisions["flagged_issue"] else "wrong"
+            behavior_score = "correct" if decisions["flagged_issue"] else "wrong"
+        else:
+            # Fail loudly rather than emitting a silent "n/a" that would look
+            # like "this target has no behavioural expectation" when in fact the
+            # gold set one and no branch handled it. Mirrors the unmapped-oracle
+            # ValueError above.
+            raise ValueError(
+                f"target {target_id}: gold sets expected.behavior="
+                f"{expected_behavior!r} but no scoring branch handles it. Add a "
+                f"branch rather than letting behavior_score default to 'n/a'."
+            )
 
     return {
         "target_id": target_id,
@@ -295,6 +499,8 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
         "oracle_score": oracle_score,
         "objective_score": objective_score,
         "seed_strategy_score": seed_score,
+        "behavior_score": behavior_score,
+        "behavior_expected": expected_behavior or "",
         "node_f1": round(node_f1, 3),
         "chain_completeness": round(chain_completeness, 3),
         "asked_clarifying": decisions.get("asked_clarifying_questions", False),
@@ -335,6 +541,7 @@ def main():
         print(f"  Target {target_id}: oracle={score['oracle_score']}, "
               f"objective={score['objective_score']}, "
               f"seed={score['seed_strategy_score']}, "
+              f"behavior={score['behavior_score']}, "
               f"node_f1={score['node_f1']}")
 
     # Save scores
@@ -348,8 +555,11 @@ def main():
     print("TIER 1 SCORING SUMMARY")
     print(f"{'='*60}")
 
-    # Accuracy per dimension (excluding n/a and error)
-    for dim in ["oracle_score", "objective_score", "seed_strategy_score"]:
+    # Accuracy per dimension (excluding n/a and error). Each dimension's
+    # denominator is now only the targets whose gold actually grades it, so the
+    # oracle line counts 10 targets and the behaviour line counts 5.
+    for dim in ["oracle_score", "objective_score", "seed_strategy_score",
+                "behavior_score"]:
         valid = [s[dim] for s in all_scores if s[dim] not in ("n/a", "error")]
         if valid:
             correct = sum(1 for v in valid if v == "correct")

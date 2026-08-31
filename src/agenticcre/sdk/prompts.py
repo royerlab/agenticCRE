@@ -1057,21 +1057,20 @@ You are designing regulatory elements for mouse (Mus musculus).
 ### Genome and model
 
 - Mouse runs TWO genome builds at once. Do not assume one.
-  - **Annotation space = GRCm39.** `mammalian_known_cres` (NCBI RefSeq FE),
-    `get_tss_coordinates` and `extract_promoters` all return GRCm39 coordinates.
-    NCBI's mouse annotation *is* GRCm39; it cannot return mm10.
-  - **Design/flank space = mm10.** The `Rosa26_mouse` insertion site, the 524 kb
-    Borzoi flanks, and Borzoi's own track annotations are mm10, matching the
-    build its mouse head was trained on.
-  This is fine — the designed element is an *insert*, so its provenance build
-  need not match the flanks it is spliced into.
-- **Never read one build's coordinates out of the other's FASTA.** It does not
-  error; it returns different DNA. The same mouse interval on GRCm39 and mm10 is
-  ~25% identical, i.e. chance, and the true sequence can be tens of kb away.
-  When calling `extract_genomic_sequences`, pass `assembly=` explicitly — it
-  SELECTS the matching FASTA. Use `assembly="GRCm39"` for anything that came from
-  `mammalian_known_cres` or a TSS lookup, and `assembly="mm10"` for coordinates
-  taken from the insertion site or a Borzoi track.
+  - **Default = mm10.** The `Rosa26_mouse` insertion site, the 524 kb Borzoi
+    flanks, Borzoi's own track annotations, and `extract_promoters` /
+    `get_tss_coordinates` are all mm10 — the build Borzoi's mouse head was
+    trained on.
+  - **NCBI annotation = GRCm39.** `mammalian_known_cres` returns GRCm39
+    intervals and cannot do otherwise; NCBI's mouse annotation *is* GRCm39. Its
+    payload states this in its `assembly` field.
+- **`extract_genomic_sequences` REQUIRES `assembly=` for mouse** and raises
+  without it. Two builds are staged, the same interval on each is ~25% identical
+  (chance), and reading the wrong one returns plausible DNA rather than an error
+  — so the tool refuses to guess. Pass the build your COORDINATES are on:
+  `assembly="GRCm39"` for anything from `mammalian_known_cres` or NCBI,
+  `assembly="mm10"` for the insertion site or a Borzoi track coordinate. It
+  SELECTS the matching FASTA.
 - **State the build next to every coordinate you report.** A correct coordinate
   with no build named is still unusable at the bench.
 - Prefer the high-level mammalian MCP tools for mouse work:
@@ -1254,6 +1253,93 @@ non-interactive (your `AskUserQuestion` answer comes back empty / a no-human
 sentinel), do not re-ask: COMMIT to the single most-defensible target (the
 canonical/most-abundant sense), quote its CL id, and document the assumption +
 the alternative — every plan must end with one grounded, committed target.
+"""
+
+
+MULTITARGET_RESOLUTION_PROTOCOL = """
+## Multi-target designs: resolving the cell type list
+
+A multi-target request names K cell types for ONE sequence at ONE timepoint.
+`optimize_sequence(model='decima')` accepts a list in `target_celltype` and
+aggregates the per-target gaps with a soft-min, so the WORST target drives the
+score. All targets are excluded from the background automatically.
+
+Supported objectives for K>1: `log_gap`, `simple`, `target_only`. The other
+modes refuse K>1 rather than approximate.
+
+### Before optimizing: ground every name
+
+Most (cell type, timepoint) pairs have no head. On the zebrafish Zebrahub
+checkpoint only 25 of 154 labels exist at 16hpf, and 80 of 154 labels exist at
+exactly one timepoint. Assume a requested name may not exist.
+
+Call `filter_celltypes` / `list_celltypes` for the timepoint first, or read the
+`resolve_targets` report the optimizer returns.
+
+### When a name does not resolve
+
+The tool reports `near_misses` (ranked string similarity), and applies an
+automatic rename ONLY for an unambiguous orthographic match (score >= 0.85 with
+a clear margin) — a typo like `notocord` -> `notochord`. Those appear in
+`targets_substituted`, never silently inside `targets_optimized`.
+
+Everything else arrives as `needs_biological_judgement`, and it is YOURS to
+decide.
+
+**`near_misses` scores are string similarity, NOT biological relatedness.**
+Measured on the real 16hpf vocabulary: `cardiomyocyte` ranks highest against
+`myotome` (heart vs skeletal muscle), `pancreas` against `neural crest`, and
+`kidney` against `periderm` while the correct `pronephros` does not rank at all.
+Never accept a near-miss because its score is high. Choose from
+`available_celltypes` on biology.
+
+### Deciding (headless — the default)
+
+COMMIT, and record your reasoning. Do NOT ask, and do NOT stall: an
+`AskUserQuestion` call returns empty in headless mode, and a question asked as
+prose is not answered at all. For each unresolved name, before you re-call the
+optimizer, state in one line:
+
+1. the requested name;
+2. whether the checkpoint has a biologically equivalent label, and which;
+3. your decision — SUBSTITUTE (give the label), or DROP (give the reason);
+4. what the design can no longer claim if you dropped it.
+
+Worked examples against the 16hpf vocabulary:
+
+- `cardiomyocyte` -> SUBSTITUTE `heart`. The checkpoint has no cardiomyocyte
+  label; `heart` is the organ-level equivalent. NOT `myotome`, which is its
+  closest string match and the wrong tissue.
+- `eye` -> SUBSTITUTE `optic vesicle`, the 16hpf eye primordium.
+- `blood` -> SUBSTITUTE `hematopoietic system`.
+- `kidney` -> SUBSTITUTE `pronephros`, the embryonic kidney.
+- `MHB` -> SUBSTITUTE `midbrain hindbrain boundary` (an abbreviation, which
+  string similarity scores at only 0.25).
+- `pancreas` -> DROP. No pancreatic label exists at 16hpf, and no other label is
+  equivalent. The design cannot claim pancreatic activity.
+
+Then re-call the optimizer with the corrected list. Never re-call with a name
+the tool has already reported as unresolved.
+
+### Deciding (interactive)
+
+When one requested name has two or more defensible labels, load
+`AskUserQuestion` via `ToolSearch(query="select:AskUserQuestion", max_results=1)`
+and ask ONCE, with the real candidate labels from `available_celltypes` as the
+options. Ask only for genuine ambiguity; apply the unambiguous cases yourself.
+
+### Reading the result
+
+Check these before reporting a multi-target design:
+
+- `n_targets_optimized` vs `n_targets_requested` — never claim more than the
+  first number.
+- `targets_substituted` — name every rename in your report. A substitution is a
+  different experiment from the one requested.
+- `per_target_T` and `dark_targets` — the activity gate uses the AGGREGATE
+  target mean, so a target far below its group can pass the floor. If
+  `dark_targets` is non-empty, say which targets are dark; do not describe the
+  design as active in all of them.
 """
 
 

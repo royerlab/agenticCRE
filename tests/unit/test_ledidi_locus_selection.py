@@ -1,0 +1,150 @@
+"""``ledidi_edit`` must optimise at the locus it is scored at.
+
+The benchmark harness scores Ledidi with its own directly-constructed
+``ZebrafishDecimaTools`` pinned to the legacy chr4 MHB locus
+(``run_optimizer.py:56-65``), while ``ledidi_edit`` obtained its tools from
+``get_tools_instance()``. Since 0826546 (PR #218) that resolves to the registry
+default, pIGLET14a on chr14. So the optimiser and the scorer sat on different
+chromosomes:
+
+    optimiser  get_tools_instance()          -> ('14', 32826253)
+    scorer     _make_tools() in the harness  -> ('4',  29480218)
+
+That is a property of the harness rather than of ``ledidi_tools``, and it did not
+affect the retracted -0.0174 because the worktree that produced it still had the
+old ``if insertion_site is not None`` guard. It would silently invalidate any
+rerun on current main, so ``ledidi_edit`` now takes an explicit
+``insertion_site``.
+"""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("torch")
+pytest.importorskip("grelu")
+
+from agenticcre.construct import get_insertion_site  # noqa: E402
+from agenticcre.sdk.tools import ledidi_tools as lt  # noqa: E402
+
+
+def test_ledidi_edit_accepts_an_insertion_site():
+    import inspect
+
+    params = inspect.signature(lt.ledidi_edit).parameters
+    assert "insertion_site" in params
+    assert params["insertion_site"].default is None, (
+        "default must be None so the registry default still applies"
+    )
+
+
+def test_insertion_site_reaches_get_tools_instance(monkeypatch):
+    """The requested site must be forwarded, not dropped."""
+    seen = {}
+
+    class _Stub:
+        tss_offset = 163840
+        window_size = 524288
+        minimal_promoter_seq = ""
+        model = None
+
+        def _load_model(self):
+            pass
+
+        def filter_celltypes(self, **kw):
+            import pandas as pd
+            empty = pd.DataFrame({"cell_type": []}, index=pd.Index([], dtype=int))
+            return empty, empty
+
+    def fake_get_tools_instance(*args, **kwargs):
+        seen.update(kwargs)
+        return _Stub()
+
+    monkeypatch.setattr(
+        "agenticcre.sdk.tools.decima_tools.get_tools_instance",
+        fake_get_tools_instance,
+    )
+    monkeypatch.setattr(lt, "_check_ledidi_available", lambda: True)
+
+    # Returns the "no tasks" error dict before touching a model, which is all we
+    # need: the forwarding happens first.
+    result = lt.ledidi_edit(
+        sequence="ACGT" * 50,
+        target_celltype="midbrain hindbrain boundary",
+        timepoint="16hpf",
+        insertion_site="MHB_default",
+        verbose=False,
+    )
+    assert "error" in result
+    assert seen.get("insertion_site") == "MHB_default", (
+        f"insertion_site was not forwarded; get_tools_instance saw {seen}"
+    )
+
+
+def test_mhb_default_is_the_legacy_chr4_locus():
+    """Pins the name the benchmark rerun will use to the coordinates it means."""
+    assert get_insertion_site("MHB_default").tss_location == ("4", 29480218)
+
+
+def test_registry_default_is_a_different_locus():
+    """Guards the premise: the two really do differ, so the mismatch was real."""
+    from agenticcre.construct.registry import _get_registry
+
+    default_name = _get_registry().get_default_insertion_site_name()
+    assert default_name == "pIGLET14a"
+    assert get_insertion_site(default_name).tss_location == ("14", 32826253)
+    assert (get_insertion_site(default_name).tss_location
+            != get_insertion_site("MHB_default").tss_location)
+
+
+@pytest.mark.parametrize("scaffold", ["legacy", "real"])
+def test_benchmark_harness_pins_ledidi_to_the_matched_locus(scaffold, tmp_path):
+    """The rerun must not reintroduce the mismatch.
+
+    Behavioural, not textual. This used to assert the literal string
+    ``insertion_site="MHB_default"`` in run_optimizer.py; that went red when the
+    locus became registry-driven (``spec.insertion_site_name``) even though the
+    property it existed to protect still held. A test on a token pins the token.
+
+    What it protects: ``ledidi_edit`` must be handed the SAME locus the harness
+    then scores the edited sequence at. Checked for both scaffolds, since the
+    real scaffold moves the locus to chr14.
+    """
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    bench = Path(lt.__file__).parents[4] / "analysis/mhb-optimizer-benchmark"
+    sys.path.insert(0, str(bench))
+    spec_v = importlib.util.spec_from_file_location(
+        "si3_verify_legacy", bench / "verify_legacy_equivalence.py")
+    ver = importlib.util.module_from_spec(spec_v)
+    sys.modules["si3_verify_legacy"] = ver
+    spec_v.loader.exec_module(ver)
+    restore = ver._install_stubs()
+    try:
+        spec_r = importlib.util.spec_from_file_location(
+            "si3_run_optimizer_probe", bench / "run_optimizer.py")
+        run_opt = importlib.util.module_from_spec(spec_r)
+        sys.modules["si3_run_optimizer_probe"] = run_opt
+        spec_r.loader.exec_module(run_opt)
+
+        ver.RecordingTools.log = {}
+        run_opt.main(["--method", "ledidi", "--scaffold", scaffold,
+                      "--outdir", str(tmp_path)])
+        log = ver.RecordingTools.log
+    finally:
+        # Module-level rebindings; leaving them installed poisons every later
+        # import in this interpreter.
+        restore()
+        sys.modules.pop("si3_run_optimizer_probe", None)
+        sys.modules.pop("si3_verify_legacy", None)
+        if str(bench) in sys.path:
+            sys.path.remove(str(bench))
+
+    site_name = log["optimizer"]["insertion_site"]
+    scorer_locus = tuple(log["init"]["tss_location"])
+    optimiser_locus = get_insertion_site(site_name).tss_location
+    assert optimiser_locus == scorer_locus, (
+        f"{scaffold}: ledidi_edit optimises at {optimiser_locus} but the harness "
+        f"scores at {scorer_locus}"
+    )
