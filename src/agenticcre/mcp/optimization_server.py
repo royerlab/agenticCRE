@@ -261,6 +261,28 @@ def _get_multi_init():
                 ),
                 "default": "log_gap",
             },
+            "background_timepoints": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Timepoints the OFF-TARGET panel is drawn from. Omit for "
+                    "the target timepoint only — which is NOT 'all non-target "
+                    "tasks'. Pass e.g. ['16hpf', '24hpf'] to score specificity "
+                    "against a cross-timepoint background, which is how an "
+                    "early-vs-late design principle is expressed."
+                ),
+            },
+            "background_celltypes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Restrict the OFF-TARGET panel to these cell types. Omit "
+                    "for every cell type except the target. Use it to score "
+                    "against a curated set, e.g. the other neural branches. "
+                    "An empty resolved panel fails loud rather than scoring "
+                    "against nothing."
+                ),
+            },
         },
         "required": ["target_celltype"],
     },
@@ -472,6 +494,28 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
                 "type": "string",
                 "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (beta-globin minP + mNeonGreen + SV40 polyA at pIGLET14a). Passing cargo_seq disables the scaffold (legacy element-at-TSS).",
             },
+            "background_timepoints": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Timepoints the OFF-TARGET panel is drawn from. Omit for "
+                    "the target timepoint only — which is NOT 'all non-target "
+                    "tasks'. Pass e.g. ['16hpf', '24hpf'] to score specificity "
+                    "against a cross-timepoint background, which is how an "
+                    "early-vs-late design principle is expressed."
+                ),
+            },
+            "background_celltypes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Restrict the OFF-TARGET panel to these cell types. Omit "
+                    "for every cell type except the target. Use it to score "
+                    "against a curated set, e.g. the other neural branches. "
+                    "An empty resolved panel fails loud rather than scoring "
+                    "against nothing."
+                ),
+            },
         },
         "required": ["target_celltype", "seeds"],
     },
@@ -510,6 +554,12 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     }
     if "cargo_seq" in args:
         base_args["cargo_seq"] = args["cargo_seq"]
+    # The off-target panel is shared across seeds. Without this, the seeds route
+    # -- which 9 of the 10 D12-affected runs used -- could not express one even
+    # after decima_optimize gained the parameters.
+    for _panel_key in ("background_timepoints", "background_celltypes"):
+        if args.get(_panel_key) is not None:
+            base_args[_panel_key] = args[_panel_key]
 
     # Generate deterministic CSV paths for seeds that don't specify one
     output_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR", ".")
@@ -1179,6 +1229,23 @@ _GRELU_OPTIMIZE_MODELS = {
             "seed": {
                 "type": "integer",
                 "description": "gReLU only: torch seed for reproducibility.",
+            },
+            "background_timepoints": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Decima only: timepoints the OFF-TARGET panel is drawn "
+                    "from. Omit for the target timepoint only, which is NOT "
+                    "'all non-target tasks'."
+                ),
+            },
+            "background_celltypes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Decima only: restrict the OFF-TARGET panel to these cell "
+                    "types. Omit for every cell type except the target."
+                ),
             },
         },
         "required": ["target_celltype"],
