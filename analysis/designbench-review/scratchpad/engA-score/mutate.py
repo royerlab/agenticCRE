@@ -323,6 +323,121 @@ print("  %-38s rc=%d found=%-5s %s" % ("no --meta refuses the split", p.returnco
                                        "PASS" if hit else "** FAILED **"))
 results.append(hit)
 
+# ---- the FLAG instrument-feedback channel (shape agreed with eng-frontend) -------
+def flag_row(run, item, text):
+    return ["R1", "Vera", "run3", run, item, "", text, "", "", "", "", ""]
+
+
+# 24. a flag row is read, reported, and is not a mark
+rows = load()
+rows.insert(1, flag_row("P4", "FLAG:BIO-3", "the impossibility boundary is unclear here"))
+save(rows)
+out, rc = run(TMP)
+hit = (rc == 0 and "1 flag(s) filed" in out
+       and "the impossibility boundary is unclear here" in out
+       and "468 of 468 marks present" in out)      # completeness unchanged
+print("  %-38s rc=%d found=%-5s %s" % ("flag read, not counted as a mark", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 25. a flag with no text is legal and reported as such
+rows = load()
+rows.insert(1, flag_row("N1", "FLAG", ""))
+save(rows)
+out, rc = run(TMP)
+hit = rc == 0 and "(filed, no text)" in out and "1 with no text" in out
+print("  %-38s rc=%d found=%-5s %s" % ("empty flag legal, said so", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 26. a flag on an item that is ALSO scored: both survive, distinguishable
+rows = load()
+rows.insert(1, flag_row("C1", "FLAG:BIO-1", "gene list is ambiguous"))
+save(rows)
+out, rc = run(TMP)
+seg = out.split("2. PER-ITEM DISTRIBUTION")[1].split("3. PER-RUN")[0]
+bio1 = [l for l in seg.splitlines() if l.strip().startswith("BIO-1")][0]
+hit = (rc == 0 and " 36 " in bio1 and "gene list is ambiguous" in out)
+print("  %-38s rc=%d found=%-5s %s  (BIO-1 still 36 marks)"
+      % ("flag + score on one item coexist", rc, hit, "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 27. a flag on an item NOT scored -> completeness still counts it unanswered
+rows = load()
+for r in rows[1:]:
+    if len(r) > col("item") and r[col("run")] == "Z3" and r[col("item")] == "VER-1":
+        r[col("score")] = ""
+rows.insert(1, flag_row("Z3", "FLAG:VER-1", "cannot answer this from the evidence shown"))
+save(rows)
+out, rc = run(TMP)
+hit = rc == 0 and "467 of 468" in out and "Z3    12/13" in out and \
+      "cannot answer this from the evidence shown" in out
+print("  %-38s rc=%d found=%-5s %s" % ("flag without score stays unanswered", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 28. flags alongside _META and NOTE rows
+rows = load()
+rows.insert(1, meta_row("mark"))
+rows.insert(2, flag_row("F1", "FLAG:DEC-3", "evidence line contradicts the item"))
+save(rows)
+out, rc = run(TMP)
+hit = (rc == 0 and "prescore: mark" in out and "1 flag(s) filed" in out
+       and "Note rows with text" in out)
+print("  %-38s rc=%d found=%-5s %s" % ("flag + _META + NOTE together", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 29. THE ONE THAT MATTERS: an unknown item that is neither FLAG nor _META still exits 2,
+#     AND a malformed flag code fails the rubric gate rather than being swallowed.
+for label, bad_item, expect in (("unknown item still rc=2", "BIO-9", "not in the rubric: BIO-9"),
+                                ("malformed FLAG:BIO-99 rejected", "FLAG:BIO-99",
+                                 "not in the rubric: FLAG:BIO-99")):
+    rows = load()
+    rows.insert(1, flag_row("T1", bad_item, "x"))
+    save(rows)
+    out, rc = run(TMP)
+    hit = rc == 2 and expect in out
+    print("  %-38s rc=%d found=%-5s %s" % (label, rc, hit, "PASS" if hit else "** FAILED **"))
+    results.append(hit)
+
+# 30. exact membership, not prefix: a bare "FLAGGED" item is NOT a flag
+rows = load()
+rows.insert(1, flag_row("T1", "FLAGGED", "x"))
+save(rows)
+out, rc = run(TMP)
+hit = rc == 2 and "not in the rubric: FLAGGED" in out
+print("  %-38s rc=%d found=%-5s %s" % ("prefix lookalike is not a flag", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
+# 31. team-lead's dedup case: TWO flags on ONE item in ONE run must BOTH survive.
+#     completeness does seen[(run, item)] = score, last-wins. Flags exit at the `continue`
+#     in read_file before marks.append, so they never reach it -- but "never reaches it"
+#     is exactly the kind of structural claim that is worth an assertion rather than a
+#     reading of the control flow.
+rows = load()
+rows.insert(1, flag_row("N1", "FLAG:BIO-3", "first problem: boundary is unclear"))
+rows.insert(2, flag_row("N1", "FLAG:BIO-3", "second problem: evidence does not support it"))
+save(rows)
+out, rc = run(TMP)
+hit = (rc == 0 and "2 flag(s) filed" in out
+       and "first problem: boundary is unclear" in out
+       and "second problem: evidence does not support it" in out
+       and "BIO-3        2 flag(s)" in out)
+print("  %-38s rc=%d found=%-5s %s" % ("two flags on one item both survive", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+if not hit:
+    print("     flags section:")
+    print("     " + "\n     ".join(out.split("INSTRUMENT FEEDBACK")[1].splitlines()[:10]))
+results.append(hit)
+
+# 32. and the same run's marks are untouched by those two flags
+hit = "468 of 468 marks present" in out
+print("  %-38s rc=%d found=%-5s %s" % ("  ...and completeness unaffected", rc, hit,
+                                       "PASS" if hit else "** FAILED **"))
+results.append(hit)
+
 for p in (A, B):
     if os.path.exists(p):
         os.remove(p)

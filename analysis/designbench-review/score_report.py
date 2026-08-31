@@ -56,6 +56,30 @@ RUBRIC_ORDER = ["BIO-1", "BIO-2", "BIO-3", "BIO-4a", "BIO-4b", "BIO-5", "BIO-6",
 # columns rather than adding any, so it survives a header that grows. The row that matters
 # today is PRESCORE_MODE; any other _META item is carried and reported rather than rejected,
 # so a second metadata row later does not break this reader the way the first one did.
+# Instrument feedback, agreed with eng-frontend before either side wrote code. A flag says
+# "the instrument is at fault" -- a badly-worded item, evidence that does not support
+# answering it, a rendering that misleads. It is NOT a judgement about the run, so it never
+# becomes a mark and never reaches a count that means something else.
+#
+# The discriminator lives in `item` because `item` is the only field this reader dispatches
+# on and six consumers key on it. A marker in any other column would have to be re-checked
+# in all six, and a missed one would silently count a flag as a score on that item.
+FLAG_RUN = "FLAG"            # per-run flag
+FLAG_PREFIX = "FLAG:"        # per-item flag: FLAG:<rubric code>
+
+
+def flag_item_set(codes):
+    """The 14 exact strings that are flags. EXACT MEMBERSHIP, never a prefix test.
+
+    eng-frontend's argument, and it is right: `item.startswith("FLAG")` would also swallow a
+    future rubric code beginning with those letters, and would silently accept a malformed
+    `FLAG:BIO-99` that ought to fail the rubric gate loudly. A prefix of the truth is not the
+    truth. Building the set from the live rubric rather than a literal also means a code
+    added to the rubric cannot leave this stale.
+    """
+    return set([FLAG_RUN]) | set(FLAG_PREFIX + c for c in codes)
+
+
 META_RUN = "_META"
 MODE_PRESCORE = "PRESCORE_MODE"
 KNOWN_MODES = ("display", "mark")
@@ -88,8 +112,8 @@ def resolve(header, path):
     return out
 
 
-def read_file(path):
-    """-> (reviewer_id, [mark dicts], [note dicts], {meta key: value}).
+def read_file(path, valid_flags):
+    """-> (reviewer_id, [mark dicts], [note dicts], {meta key: value}, [flag dicts]).
 
     Raises Bad with the row number. `_META` rows are provenance, not runs: they are pulled
     out here so they can never reach the run set, the completeness count or the agreement
@@ -100,7 +124,7 @@ def read_file(path):
     if not rows:
         raise Bad("%s: file is empty" % path)
     col = resolve(rows[0], path)
-    marks, notes, slots, meta_rows = [], [], Counter(), {}
+    marks, notes, slots, meta_rows, flags = [], [], Counter(), {}, []
     for n, row in enumerate(rows[1:], start=2):
         if not any((c or "").strip() for c in row):
             continue
@@ -129,6 +153,13 @@ def read_file(path):
         if item.upper() == "NOTE":
             notes.append({"run": run, "text": get("comment"), "row": n})
             continue
+        if item in valid_flags:
+            # `startswith` here only SPLITS a string already proven to be an exact member;
+            # it never decides membership. Keep those two uses apart.
+            code = item[len(FLAG_PREFIX):] if item.startswith(FLAG_PREFIX) else None
+            flags.append({"run": run, "code": code, "text": get("comment"),
+                          "row": n, "who": get("slot") or get("name"), "path": path})
+            continue
         if not item:
             raise Bad("%s row %d: no rubric item id" % (path, n))
         if score and score not in LEGAL:
@@ -146,7 +177,9 @@ def read_file(path):
         rid = "%s(+%d more in file)" % (slots.most_common(1)[0][0], len(slots) - 1)
     for m in marks:
         m["reviewer"] = m["who"] or rid
-    return rid, marks, notes, meta_rows
+    for f in flags:
+        f["reviewer"] = f["who"] or rid
+    return rid, marks, notes, meta_rows, flags
 
 
 def load_meta(path):
@@ -599,6 +632,58 @@ def notes_section(notes, marks):
         print("     ... and %d more" % (len(filled) - 15))
 
 
+def flags_section(flags, runs, items):
+    """Their own section, because they are the point of this round.
+
+    Deliberately NOT summarised as a rate. A flag is qualitative and per-instance; the
+    moment it carries a denominator someone reports "3.2 flags per run" as though that
+    measured something, and a reviewer who writes carefully starts to look more critical
+    than one who does not. Composition only: how many, on what.
+    """
+    hr("7. INSTRUMENT FEEDBACK (flags)")
+    if not flags:
+        print("  None filed. This section is about the rubric and the page, not the runs,")
+        print("  so an empty one means nobody found the instrument at fault -- or nobody")
+        print("  used the control.")
+        return
+    per_item = OrderedDict()
+    per_run = OrderedDict()
+    blank = 0
+    for f in flags:
+        key = f["code"] or "(whole run)"
+        per_item.setdefault(key, []).append(f)
+        per_run.setdefault(f["run"], []).append(f)
+        if not (f["text"] or "").strip():
+            blank += 1
+    print("  %d flag(s) filed by %d reviewer(s), on %d run(s), across %d item(s)%s."
+          % (len(flags), len({f["reviewer"] for f in flags}), len(per_run),
+             len([k for k in per_item if k != "(whole run)"]),
+             ", %d with no text" % blank if blank else ""))
+    unknown = sorted({f["run"] for f in flags} - set(runs))
+    if unknown:
+        print("  flagged runs not in the run set: %s" % ", ".join(unknown))
+
+    print("")
+    print("  BY RUBRIC ITEM -- a cluster here is a finding about the item, not the runs:")
+    order = [i for i in items if i in per_item] + \
+            [k for k in per_item if k not in items]
+    for code in order:
+        fs = per_item[code]
+        print("     %-12s %d flag(s) on %s"
+              % (code, len(fs), ", ".join(sorted({f["run"] for f in fs}))))
+        for f in fs:
+            txt = (f["text"] or "").strip()
+            print("        %-5s %s" % (f["run"], txt if txt else "(filed, no text)"))
+
+    print("")
+    print("  BY RUN:")
+    for run in [r for r in runs if r in per_run] + \
+               [r for r in per_run if r not in runs]:
+        fs = per_run[run]
+        print("     %-5s %d: %s" % (run, len(fs),
+              ", ".join(f["code"] or "whole run" for f in fs)))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Report on exported reviewer score CSVs.")
     ap.add_argument("csv", nargs="+", help="one or more exported CSV files")
@@ -622,12 +707,15 @@ def main(argv=None):
             meta_path = guess
     try:
         meta = load_meta(meta_path)
-        all_marks, all_notes, per_file = [], [], []
+        all_marks, all_notes, all_flags, per_file = [], [], [], []
+        # Built from the live rubric, so a code added later cannot leave this stale.
+        vflags = flag_item_set((meta["rubric"] if meta else RUBRIC_ORDER) or RUBRIC_ORDER)
         for p in a.csv:
-            rid, marks, notes, mrows = read_file(p)
-            per_file.append((p, rid, len(marks), len(notes), mrows))
+            rid, marks, notes, mrows, flags = read_file(p, vflags)
+            per_file.append((p, rid, len(marks), len(notes), mrows, len(flags)))
             all_marks.extend(marks)
             all_notes.extend(notes)
+            all_flags.extend(flags)
     except Bad as e:
         print("ERROR: %s" % e, file=sys.stderr)
         return 2
@@ -646,14 +734,14 @@ def main(argv=None):
     hr("0. INPUT")
     modes = {}
     other_meta = {}
-    for p, rid, nm, nn, mrows in per_file:
+    for p, rid, nm, nn, mrows, nf in per_file:
         mode = (mrows.get(MODE_PRESCORE) or "").strip()
         modes[p] = mode or None
         shown = mode if mode else "mode not recorded"
         if mode and mode not in KNOWN_MODES:
             shown = "%s (UNRECOGNISED -- expected %s)" % (mode, " or ".join(KNOWN_MODES))
-        print("  %-34s reviewer %-6s %4d marks, %d notes | prescore: %s"
-              % (os.path.basename(p), rid, nm, nn, shown))
+        print("  %-34s reviewer %-6s %4d marks, %d notes, %d flags | prescore: %s"
+              % (os.path.basename(p), rid, nm, nn, nf, shown))
         for k, v in mrows.items():
             if k != MODE_PRESCORE:
                 other_meta[k] = v
@@ -695,6 +783,7 @@ def main(argv=None):
     agreement(all_marks, runs, items, meta, pre_cells, anchor, a.na_agent_as_no,
               mode_conflict, mode_kind, anchor_known)
     notes_section(all_notes, all_marks)
+    flags_section(all_flags, runs, items)
     print("")
     return 0
 

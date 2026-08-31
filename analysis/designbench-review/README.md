@@ -172,6 +172,26 @@ it pushes agreement up on exactly those items. In `mark` mode the anchored bucke
 the nine zero-failure runs and unanchored on the other 27, so it appears in both buckets
 with different cells in each.
 
+**Instrument feedback — `FLAG` rows.** A fifth channel, distinct from the four that judge a
+run: it says *the instrument* is at fault. Shape agreed with eng-frontend before either side
+wrote code:
+
+```
+per-run flag    run=<real id>  item=FLAG            score=""  comment=text
+per-item flag   run=<real id>  item=FLAG:BIO-3      score=""  comment=text
+```
+
+Flags are pulled out at parse time next to `NOTE`, so they never become marks, never enter
+completeness, distributions, the run set, or agreement. They get their own section, grouped
+by rubric item then by run, so a cluster is visible as a finding about the item — *four flags
+on BIO-3* is about BIO-3, not about those four runs. Reported as composition, **never as a
+rate**: a denominator would invite "3.2 flags per run" and make a reviewer who writes
+carefully look more critical. An empty flag is legal and reported as "(filed, no text)".
+
+Matched as an **exact set** of 14 strings built from the live rubric, not by prefix — so
+`FLAGGED` is not a flag, and a malformed `FLAG:BIO-99` fails the rubric gate loudly instead
+of being swallowed.
+
 **The anchored set comes from `runs.json`, not from the CSV.** The anchor is what the
 reviewer was *shown*, and both builds show it on the same 45 cells — so keying the bucket on
 the exported mark would empty it in `display` mode and put every anchored cell back into the
@@ -188,4 +208,4 @@ an unrecognised key is carried and reported so a later metadata row cannot break
 the way the first one did.
 
 Evidence: `scratchpad/engA-score/` — `make_synthetic.py` builds test CSVs with planted
-defects, `mutate.py` breaks one thing at a time and asserts the report says so (23/23).
+defects, `mutate.py` breaks one thing at a time and asserts the report says so (33/33).
