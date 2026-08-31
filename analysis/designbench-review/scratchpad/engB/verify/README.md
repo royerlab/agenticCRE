@@ -74,6 +74,7 @@ Two traps these suites have already caught, both in the checks rather than the p
 
 - **An assertion that accepts a prefix of the truth accepts a lie.** `"dbrv2.minw" in src` is satisfied by `dbrv2.minwidth`. Quoting the full literal was not enough either, because the `setItem` call still carried it — the property was that the read and the write name *one* key.
 - **An anchor pinned to layout instead of to the property.** An adjacency regex requiring two calls on consecutive lines went red when an unrelated line was inserted between them. Three anchors have drifted this way; anchor on the property.
+- **A normaliser narrower than the text it normalises manufactures a difference.** A verbatim check that decoded `&#x27;` and nothing else reported `>=` against `&gt;=` as a rewrite, and nearly became a false accusation against a quote that was correct. A hand-listed set of entities is luck, not coverage — use `html.unescape`. This one is worse than the prefix trap above, because it fails *toward* accusing whoever was right.
 
 ## Build-time validators — in the generator, not here
 
