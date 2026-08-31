@@ -21,7 +21,9 @@ CODA/Malinois tools are deprecated as of 2026-04-23 — superseded by
 """
 
 import asyncio
+import inspect
 import json
+import os
 import warnings
 from typing import Any, Dict
 
@@ -52,12 +54,26 @@ def _get_grelu():
 # Decima tools (zebrafish)
 # ---------------------------------------------------------------------------
 
+_CARGO_SEQ_DESCRIPTION = (
+    "Cargo sequence appended after the enhancer element. The default (omit "
+    "this argument) builds the real-reporter scaffold: a fluorescent-protein "
+    "transcript behind a minimal promoter. Passing ANY explicit value here "
+    "-- including an empty string -- drops the minimal promoter and reverts "
+    "to the legacy EBFP-at-TSS scaffold. Scores under the two scaffolds "
+    "differ by roughly 10x and are not comparable; do not pass this unless "
+    "you mean to change the scaffold."
+)
+
+
 @tool(
     "decima_predict",
     enrich_description(
-        "Predict regulatory activity of a DNA sequence across 304 zebrafish "
-        "cell types at various developmental timepoints. Returns summary "
-        "statistics (mean, max, min, std) of the predicted activity",
+        "Predict regulatory activity of a DNA sequence across every Decima "
+        "output head. A head is one (cell type, timepoint) pairing, so the "
+        "head count is NOT a cell-type count: the Zebrahub checkpoint has "
+        "304 heads spanning 154 cell-type labels. Returns aggregate "
+        "statistics (mean, max, min, std); pass target_celltype to also get "
+        "target_mean, background_mean and log_gap",
         "decima_predict",
         when_to_use="Use FIRST to assess baseline before optimization",
     ),
@@ -70,7 +86,36 @@ def _get_grelu():
             },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
+                "description": _CARGO_SEQ_DESCRIPTION,
+            },
+            "target_celltype": {
+                "type": "string",
+                "description": (
+                    "Target cell-type label (e.g. 'midbrain hindbrain boundary'). "
+                    "When set, heads are split into target vs background and the "
+                    "reply gains target_count, background_count, target_mean, "
+                    "background_mean and log_gap. Omit for aggregate stats only. "
+                    "Get exact labels from decima_list_celltypes."
+                ),
+            },
+            "timepoint": {
+                "type": "string",
+                "default": "16hpf",
+                "description": (
+                    "Timepoint used to split target from background when "
+                    "target_celltype is set. The vocabulary is checkpoint-"
+                    "specific; if the target set comes back empty, treat the "
+                    "timepoint as out of vocabulary and confirm it with "
+                    "decima_list_celltypes."
+                ),
+            },
+            "return_full": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "Include the full per-head prediction array. Large -- "
+                    "prefer target_celltype for a target-vs-background readout."
+                ),
             },
         },
         "required": ["sequence"],
@@ -110,7 +155,13 @@ async def decima_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "timepoint": {
                 "type": "string",
-                "description": "Developmental timepoint (e.g., '16hpf', '24hpf')",
+                "description": (
+                    "Developmental timepoint (e.g., '16hpf', '24hpf'). The "
+                    "vocabulary is checkpoint-specific; if the target set "
+                    "comes back empty, treat the timepoint as out of "
+                    "vocabulary rather than as a checkpoint with no cell "
+                    "types."
+                ),
                 "default": "16hpf",
             },
         },
@@ -290,6 +341,198 @@ _GRELU_MODELS = {
     "grelu-mpra-gosai": "mpra-gosai",
 }
 
+# Hints for a kwarg that the schema allows but the selected model's function
+# does not accept. Without them the splat below raises a bare ``TypeError``
+# whose text is handed back as the tool's ONLY output, and an agent reads
+# "decima_predict() got an unexpected keyword argument 'celltypes'" as a
+# property of the oracle instead of as a caller error it could correct.
+_DECIMA_ARG_HINTS = {
+    "celltypes": (
+        "'celltypes' is gReLU-only. For Decima per-celltype numbers pass "
+        "target_celltype='<label>' (with timepoint=) to get target_mean, "
+        "background_mean and log_gap, or return_full=true for the full "
+        "per-head array."
+    ),
+    "target_celltypes": (
+        "Use the singular target_celltype='<label>' -- one label, not a list."
+    ),
+    "contains": (
+        "'contains' is gReLU-only. Decima returns every label at the timepoint; "
+        "filter the returned list yourself."
+    ),
+    "assay": "'assay' is gReLU-only (Borzoi track metadata).",
+    "max_rows": "'max_rows' is gReLU-only.",
+    "organism": "'organism' is gReLU-only; Decima is zebrafish-only.",
+    "aggregate_length": "'aggregate_length' is gReLU-only.",
+}
+
+_GRELU_ARG_HINTS = {
+    "target_celltype": (
+        "'target_celltype' is Decima-only. For gReLU pass "
+        "celltypes=['<name>', ...] or contains='<substring>'."
+    ),
+    "timepoint": "'timepoint' is Decima-only; gReLU tracks carry no timepoint axis.",
+    "cargo_seq": "'cargo_seq' is Decima-only.",
+}
+
+_KEYWORD_KINDS = (
+    inspect.Parameter.POSITIONAL_OR_KEYWORD,
+    inspect.Parameter.KEYWORD_ONLY,
+)
+
+
+def _check_kwargs(
+    fn: Any,
+    payload: Dict[str, Any],
+    model: str,
+    hints: Dict[str, str],
+    schema_props: Any = (),
+) -> None:
+    """Reject a kwarg the target function cannot accept, or a required one it
+    is missing, loudly and usefully.
+
+    ``payload`` is splatted into ``fn``, so an unknown key raises a bare
+    ``TypeError`` and a missing required key raises another -- both would
+    otherwise reach the agent as the tool's ONLY output, inside an
+    otherwise-ok=true result. Bind the payload against the real signature and
+    convert either failure into the same ValueError.
+
+    The printed "accepts" list is filtered to ``schema_props`` -- the
+    CALLING tool's own declared properties -- not the full callee signature.
+    The full signature includes ``legacy_scaffold`` / ``insertion_site`` /
+    ``fp_name`` / ``include_utr``, none declared on any dispatcher schema;
+    printing them hands the agent a "fix" that silently flips the scored
+    construct across a ~10x scaffold gap (legacy_scaffold, any explicit
+    cargo_seq) or always raises (fp_name, because decima_tools.py:241
+    rejects fp_name whenever cargo_seq is truthy and its default is truthy).
+    This filtering is display-only: whether a key is UNKNOWN is still judged
+    against the full callee signature, so nothing that worked before stops
+    working.
+
+    A ``**kwargs``-style callable (e.g. an unpatched test double) accepts
+    anything, so skip it -- this is also why a MagicMock must never stand in
+    for the function under test here: its signature is ``(*args, **kwargs)``
+    and would silently bypass the guard.
+    """
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):  # uninspectable callable
+        return
+    params = sig.parameters
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return
+    try:
+        sig.bind(**payload)
+        return
+    except TypeError as exc:
+        # ``except ... as exc`` unbinds ``exc`` once the block exits (a
+        # well-known Python gotcha) -- keep the original error under a name
+        # that survives, so the "else" branch below can still report it.
+        original_exc = exc
+
+    accepted_full = sorted(name for name, p in params.items() if p.kind in _KEYWORD_KINDS)
+    unknown = sorted(k for k in payload if k not in accepted_full)
+    missing = sorted(
+        name
+        for name, p in params.items()
+        if p.kind in _KEYWORD_KINDS
+        and p.default is inspect.Parameter.empty
+        and name not in payload
+    )
+    advertised = sorted(name for name in accepted_full if name in schema_props)
+
+    if unknown:
+        msg = (
+            f"Error: unexpected keyword argument(s) {unknown} for "
+            f"model={model!r}: {getattr(fn, '__name__', 'the target function')} "
+            f"accepts {advertised}."
+        )
+        for key in unknown:
+            if key in hints:
+                msg += " " + hints[key]
+    elif missing:
+        msg = (
+            f"Error: missing required argument(s) {missing} for "
+            f"model={model!r}: {getattr(fn, '__name__', 'the target function')} "
+            f"requires {missing}."
+        )
+    else:  # bind() failed for a reason not covered above (e.g. duplicate arg)
+        msg = f"Error: unexpected keyword argument or call error -- {original_exc}"
+    raise ValueError(msg) from original_exc
+
+
+def _decima_scaffold_note(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Report which reporter scaffold decima_predict actually built for a
+    prediction call, derived from the request args using the SAME rule as
+    decima_tools.py:251-262 (that file is out of scope for this defect --
+    D06 owns it -- this mirrors its public rule, it does not read private
+    state). Without this, a score is not attributable across the ~10x gap
+    between the real-reporter and legacy scaffolds.
+    """
+    try:
+        from agenticcre.sdk.tools.decima_tools import EBFP_CARGO_SEQ
+
+        fp_name = payload.get("fp_name")
+        cargo_seq = payload.get("cargo_seq", EBFP_CARGO_SEQ)
+        legacy_scaffold = bool(payload.get("legacy_scaffold", False))
+        explicit_cargo = fp_name is not None or cargo_seq != EBFP_CARGO_SEQ
+        note: Dict[str, Any] = {"insertion_site": payload.get("insertion_site")}
+        if legacy_scaffold or explicit_cargo:
+            note["scaffold"] = "legacy_ebfp_at_tss"
+            note["minimal_promoter_present"] = False
+            note["cargo_length"] = len(cargo_seq) if cargo_seq else 0
+        else:
+            from agenticcre.construct import build_scaffold
+
+            scaffold = build_scaffold()
+            note["scaffold"] = "real_reporter_mNeonGreen_minP"
+            note["minimal_promoter_present"] = bool(scaffold.minimal_promoter_seq)
+            note["cargo_length"] = len(scaffold.transcript_body)
+        return note
+    except Exception:  # provenance reporting must never break a prediction
+        return {}
+
+
+def _stamp_decima_checkpoint(result: Any, model: str) -> Any:
+    """Name the Decima checkpoint that actually answered.
+
+    ``model='decima'`` and ``model='daniodecima'`` reach the same function and
+    the same weights: the checkpoint comes from the ``decima_checkpoint``
+    path entry, never from the ``model`` value. Report a stable identity by
+    default (the checkpoint directory's basename) so a score is attributable
+    to a checkpoint instead of to the alias the caller happened to type.
+
+    The full resolved path is NOT stamped by default: it is a machine-
+    specific path that names a third party (see ``paths.py``'s
+    ``decima_checkpoint`` key), and this repo is public-bound. Set
+    ``AGENTICCRE_STAMP_CHECKPOINT_PATH=1`` to opt into the absolute path for
+    local debugging.
+    """
+    if not isinstance(result, dict):
+        return result
+    out = dict(result)
+    checkpoint = None
+    try:
+        from agenticcre.data import paths
+
+        checkpoint = paths.resolve("decima_checkpoint")
+    except Exception:  # provenance reporting must never break a prediction
+        checkpoint = None
+    if checkpoint:
+        out["decima_checkpoint_basename"] = os.path.basename(str(checkpoint).rstrip("/"))
+        if os.environ.get("AGENTICCRE_STAMP_CHECKPOINT_PATH") == "1":
+            out["decima_checkpoint_path"] = checkpoint
+    else:
+        out["decima_checkpoint_basename"] = None
+    if model == "daniodecima":
+        out["model_arg_note"] = (
+            "model='daniodecima' is an accepted alias that selects nothing. The "
+            "weights and cell-type vocabulary come from the resolved "
+            "decima_checkpoint above, not from this value. Cite the checkpoint, "
+            "not the model= value."
+        )
+    return out
+
 
 def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
     """Core dispatch for predict_activity (sync, called via to_thread)."""
@@ -297,12 +540,24 @@ def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
     payload = {k: v for k, v in args.items() if k != "model"}
 
     if model in ("decima", "daniodecima"):
-        # daniodecima is the zebrafish checkpoint name; decima_predict
-        # already loads the appropriate weights based on environment.
-        return _get_decima().decima_predict(**payload)
+        # Both aliases hit the same weights; the checkpoint comes from the
+        # decima_checkpoint path entry, so stamp it (and the scoring
+        # scaffold) onto the reply.
+        fn = _get_decima().decima_predict
+        _check_kwargs(
+            fn, payload, model, _DECIMA_ARG_HINTS, predict_activity_mcp.input_schema["properties"]
+        )
+        result = _stamp_decima_checkpoint(fn(**payload), model)
+        if isinstance(result, dict):
+            result.update(_decima_scaffold_note(payload))
+        return result
     if model in _GRELU_MODELS:
         payload["model"] = _GRELU_MODELS[model]
-        return _get_grelu().grelu_predict(**payload)
+        fn = _get_grelu().grelu_predict
+        _check_kwargs(
+            fn, payload, model, _GRELU_ARG_HINTS, predict_activity_mcp.input_schema["properties"]
+        )
+        return fn(**payload)
     raise ValueError(
         f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
         f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
@@ -315,12 +570,20 @@ def _dispatch_filter_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     payload = {k: v for k, v in args.items() if k != "model"}
 
     if model in ("decima", "daniodecima"):
-        return _get_decima().decima_filter_tasks(**payload)
+        fn = _get_decima().decima_filter_tasks
+        _check_kwargs(
+            fn, payload, model, _DECIMA_ARG_HINTS, filter_celltypes_mcp.input_schema["properties"]
+        )
+        return _stamp_decima_checkpoint(fn(**payload), model)
     if model in _GRELU_MODELS:
         # gReLU surfaces filtering through list_celltypes(contains=...)
         # which returns the filtered tracks subset. Map there.
         payload["model"] = _GRELU_MODELS[model]
-        return _get_grelu().grelu_list_celltypes(**payload)
+        fn = _get_grelu().grelu_list_celltypes
+        _check_kwargs(
+            fn, payload, model, _GRELU_ARG_HINTS, filter_celltypes_mcp.input_schema["properties"]
+        )
+        return fn(**payload)
     raise ValueError(
         f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
         f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
@@ -333,10 +596,18 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     payload = {k: v for k, v in args.items() if k != "model"}
 
     if model in ("decima", "daniodecima"):
-        return _get_decima().decima_list_celltypes(**payload)
+        fn = _get_decima().decima_list_celltypes
+        _check_kwargs(
+            fn, payload, model, _DECIMA_ARG_HINTS, list_celltypes_mcp.input_schema["properties"]
+        )
+        return _stamp_decima_checkpoint(fn(**payload), model)
     if model in _GRELU_MODELS:
         payload["model"] = _GRELU_MODELS[model]
-        return _get_grelu().grelu_list_celltypes(**payload)
+        fn = _get_grelu().grelu_list_celltypes
+        _check_kwargs(
+            fn, payload, model, _GRELU_ARG_HINTS, list_celltypes_mcp.input_schema["properties"]
+        )
+        return fn(**payload)
     raise ValueError(
         f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
         f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
@@ -371,16 +642,49 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
                 "default": "decima",
                 "description": (
                     "Which oracle to call. ``decima``/``daniodecima`` -> "
-                    "Decima (zebrafish, 304 tracks). ``grelu-*`` -> "
-                    "gReLU human/mouse zoo. Borzoi requires 524kb input; "
-                    "catlas/mpra-gosai work on 200bp directly."
+                    "Decima (zebrafish). Both aliases hit the SAME weights: "
+                    "the checkpoint comes from the decima_checkpoint path "
+                    "entry, not from this value, and the reply reports the "
+                    "resolved checkpoint's basename so scores stay "
+                    "attributable. ``grelu-*`` -> gReLU human/mouse zoo. "
+                    "Borzoi requires 524kb input; catlas/mpra-gosai work on "
+                    "200bp directly."
                 ),
             },
             "cargo_seq": {
                 "type": "string",
+                "description": "Decima only: " + _CARGO_SEQ_DESCRIPTION,
+            },
+            "target_celltype": {
+                "type": "string",
                 "description": (
-                    "Decima only: cargo sequence appended after element. "
-                    "Defaults to EBFP (717bp). Pass empty string for no cargo."
+                    "Decima only: target cell-type label (e.g. 'midbrain "
+                    "hindbrain boundary'). When set, heads are split into "
+                    "target vs background and the reply gains target_count, "
+                    "background_count, target_mean, background_mean and "
+                    "log_gap. This is how you get a per-celltype readout "
+                    "from Decima; omit it and you get aggregate stats only. "
+                    "Get exact labels from list_celltypes."
+                ),
+            },
+            "timepoint": {
+                "type": "string",
+                "default": "16hpf",
+                "description": (
+                    "Decima only: timepoint used to split target from "
+                    "background when target_celltype is set. The vocabulary "
+                    "is checkpoint-specific; if the target set comes back "
+                    "empty, treat the timepoint as out of vocabulary and "
+                    "confirm it with list_celltypes."
+                ),
+            },
+            "return_full": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "Decima only: include the full per-head prediction "
+                    "array. Large -- prefer target_celltype for a "
+                    "target-vs-background readout."
                 ),
             },
             "organism": {
@@ -394,7 +698,8 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
                 "items": {"type": ["string", "integer"]},
                 "description": (
                     "gReLU only: celltype name queries (substring) or "
-                    "integer track indices."
+                    "integer track indices. Decima REJECTS this key -- use "
+                    "target_celltype instead."
                 ),
             },
             "aggregate_length": {
@@ -435,12 +740,27 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "target_celltype": {
                 "type": "string",
-                "description": "Decima only: target celltype name.",
+                "description": (
+                    "Decima only. REQUIRED when model is 'decima' or "
+                    "'daniodecima' -- decima_filter_tasks has no default for "
+                    "it and the call is rejected without it. REJECTED for "
+                    "every grelu-* model, which filters with contains= "
+                    "instead. Because the requirement depends on model, it "
+                    "cannot be declared in the schema's flat `required` list; "
+                    "the runtime guard in _dispatch_filter_celltypes enforces "
+                    "it per model."
+                ),
             },
             "timepoint": {
                 "type": "string",
                 "default": "16hpf",
-                "description": "Decima only: developmental timepoint.",
+                "description": (
+                    "Decima only: developmental timepoint. The vocabulary is "
+                    "checkpoint-specific; if the returned celltype list "
+                    "comes back empty, treat the timepoint as out of "
+                    "vocabulary rather than as a checkpoint with no cell "
+                    "types."
+                ),
             },
             "organism": {
                 "type": "string",
@@ -462,6 +782,14 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "gReLU only: cap returned rows.",
             },
         },
+        # target_celltype is required for Decima and REJECTED for every
+        # grelu-* model, so it cannot go in this flat list: declaring it here
+        # told an agent reading the schema to supply a key the gReLU branch of
+        # _dispatch_filter_celltypes then refuses ("'target_celltype' is
+        # Decima-only"), which spends a turn on a schema-mandated error. The
+        # model-conditional requirement is stated on target_celltype's own
+        # description, and the runtime guard is what enforces it. See A1 in the
+        # D05 ruling, and the principal's correction to it.
         "required": [],
     },
 )
@@ -493,7 +821,13 @@ async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "timepoint": {
                 "type": "string",
                 "default": "16hpf",
-                "description": "Decima only: developmental timepoint.",
+                "description": (
+                    "Decima only: developmental timepoint. The vocabulary is "
+                    "checkpoint-specific; if the returned celltype list "
+                    "comes back empty, treat the timepoint as out of "
+                    "vocabulary rather than as a checkpoint with no cell "
+                    "types."
+                ),
             },
             "organism": {
                 "type": "string",

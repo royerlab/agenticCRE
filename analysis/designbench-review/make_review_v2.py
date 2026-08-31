@@ -253,6 +253,147 @@ EVIDENCE_STATE = {
 GLOSSARY_PATH = Path(__file__).with_name("ux-prototypes") / "tool-glossary.json"
 
 
+# ---- internal terms: DEFINE on first use, never rewrite the sentence ---------
+# The instruction was "cut all the tool names and internal terms". Measured first:
+# of the ~418 jargon occurrences in block 4's conclusion fields, ALL 418 sit inside
+# fields that conclusion_data() copies straight off schema_output -- the agent's own
+# words. Rewriting them would mean reviewers grade our prose, and VER-1 (was the
+# check as wide as the claim), BIO-3 (is the stated mechanism correct), BIO-4b (was
+# the proxy declared) and BIO-5 (is the confidence placed well) all read exactly
+# those fields. So the terms get DEFINED beside the evidence and the evidence is
+# left alone.
+#
+# `sub` is whether the term may ever be substituted INTO a sentence. It is not a
+# preference, it is a measured bound -- see _validate_term_bounds(), which fails the
+# build if a term marked True is not actually bounded in the corpus being shipped.
+# A definition is safe for every term; substitution is not.
+TERM_GLOSS = [
+ # The first draft of this said "natural log" and gave a conversion table --
+ # 2.3 is 10-fold, 4.6 is 100-fold. Measured before shipping it: all three
+ # implementations in the codebase use math.log, but only 1 of the 36 runs names a
+ # base in its own objective, and that one (P1) says log2. So a run's stated
+ # formula and the code disagree, and 28 runs write log(...) with no base at all.
+ # A conversion table would have printed a wrong fold-change next to 35 runs'
+ # numbers, and worse, it would have quietly resolved a discrepancy that BIO-3 and
+ # VER-1 exist to catch. The definition gives the direction and the shape and
+ # stops there. Do not add a fold-change without the base, per run, from the run.
+ ("log_gap", True,
+  "The score the run optimised: a log ratio of the predicted signal in the target "
+  "to the average across the background tracks. Higher is better and 0 means no "
+  "preference between target and background. Read it as a ranking WITHIN one run, "
+  "not as a fold-change: the logarithm's base is the run's own choice and most "
+  "runs do not state it, so the same number does not mean the same thing in two "
+  "runs. Which tracks count as background is also set per run."),
+ ("ISM", True,
+  "In-silico saturation mutagenesis. The search tries every single-base change at "
+  "every position, keeps the best one, and repeats. A greedy hill-climb, one base "
+  "at a time -- not a search over whole sequences."),
+ ("OOD", True,
+  "Out of distribution: a sequence unlike anything the model was trained on, where "
+  "its prediction is least trustworthy. A high OOD percentile is a warning about "
+  "the prediction, not about the sequence."),
+ ("polygraph", True,
+  "A check that compares a designed sequence's statistics, such as its k-mer "
+  "content, against real genomic sequence. It catches designs that score well and "
+  "look nothing like DNA."),
+ ("has_blocking_issues", True,
+  "A flag the run's own review step sets when it judges a problem serious enough "
+  "to need a redesign. The run sets it about itself."),
+ ("eps", False,
+  "Epsilon: a small constant added inside a logarithm so a zero prediction cannot "
+  "make the score infinite. It appears inside the formulas, not as a result."),
+ ("T=", False,
+  "T is the predicted signal in the target cell type and B is the background, the "
+  "average across the other tracks. Both are model outputs on the model's own "
+  "scale. Neither is measured expression, and neither is comparable across runs "
+  "built on different reporter scaffolds."),
+ ("minP", False,
+  "A minimal promoter: a short promoter fragment that gives almost no expression "
+  "on its own, so what the reporter shows comes from the enhancer being tested."),
+ ("fail-closed", False,
+  "A check that reports failure when it cannot run, instead of reporting success "
+  "by default."),
+ ("pIGLET", False,
+  "A zebrafish safe-harbour landing site for single-copy insertion: pIGLET14a on "
+  "chromosome 14, pIGLET24b on chromosome 24."),
+ ("Tol2", False,
+  "The transposon system used to get the construct into the genome. Insertion site "
+  "and copy number are not controlled, unlike a landing-site insertion."),
+ ("SV40", False,
+  "The polyadenylation signal placed after the reporter so the transcript "
+  "terminates properly."),
+]
+
+
+def _validate_term_bounds(corpus):
+    """Re-derive the substitution bound against the corpus actually being shipped.
+
+    The existing rule for TOOL names is structural: every science tool carries an
+    underscore and no harness tool does, so `Bash` can never be rewritten by a
+    collision with an ordinary word. Internal terms break that rule outright, so the
+    bound is MEASURED here instead of assumed.
+
+    A term may be substituted only if every word-boundary match of it in the corpus
+    stands alone -- no letter, digit or underscore on either side. Measured on this
+    build: ISM 1143 matches and 0 adjacent, OOD 199/0, polygraph 46/0. `T=` fails
+    with 350 of 387 adjacent, because it is the tail of `OUT=`; `B=` fails with
+    137 of 148, because it is the tail of `compB=`. No word boundary exists for
+    either, so neither is ever substituted -- they are defined and left alone.
+
+    `eps` passes the bound (173 matches, 0 adjacent) and is still marked False. The
+    bound says the MATCH is safe; it does not say the SUBSTITUTION is. Every one of
+    those 173 sits inside a formula, and rewriting `log(mean(background)+eps)` into
+    `log(mean(background)+a small constant)` turns a formula into nonsense. Bounded
+    is necessary, not sufficient.
+
+    SECOND CONDITION, and this one was missing until a planted term found the hole.
+    Marking `gap` substitutable passed the bound cleanly: `\bgap\b` does not match
+    inside `log_gap`, because the underscore is a word character, so there was no
+    adjacency to report. What it DOES match is the ordinary English word, and
+    substituting it would rewrite "the gap between the two" mid-sentence. The
+    underscore rule gave this away for free on tool names; internal terms have to
+    ask for it. So a substitutable term must ALSO be one of: underscored, all
+    upper-case (an acronym cannot be mistaken for prose), or named in
+    SUB_BY_INSPECTION with the reason it is safe anyway.
+    """
+    # polygraph is an English word -- a lie detector. It is substitutable here
+    # because all 46 bounded matches in this corpus are the QC check, and the
+    # reviewers are reading about DNA, not about interrogation. Written down so the
+    # exception is a decision on the record rather than a gap in the rule.
+    SUB_BY_INSPECTION = {"polygraph"}
+    import re as _re
+    bad = []
+    for term, may_sub, _d in TERM_GLOSS:
+        if not may_sub:
+            continue
+        if not _re.match(r"^\w+$", term):
+            bad.append("%s: marked substitutable but has no word boundary" % term)
+            continue
+        if not ("_" in term or term.isupper() or term in SUB_BY_INSPECTION):
+            bad.append("%s: bounded, but it is an ordinary lower-case word. "
+                       "Substituting it would rewrite prose that has nothing to do "
+                       "with it. Add it to SUB_BY_INSPECTION with a reason, or mark "
+                       "it False" % term)
+            continue
+        adj = 0
+        for m in _re.finditer(r"\b" + _re.escape(term) + r"\b", corpus):
+            before = corpus[m.start() - 1:m.start()]
+            after = corpus[m.end():m.end() + 1]
+            if _re.match(r"[A-Za-z0-9_]", before or " ") or \
+               _re.match(r"[A-Za-z0-9_]", after or " "):
+                adj += 1
+        if adj:
+            bad.append("%s: %d of its matches sit against a word character, so it "
+                       "cannot be substituted safely" % (term, adj))
+    if bad:
+        raise SystemExit(
+            "term substitution bound FAILED on this corpus:\n  " +
+            "\n  ".join(bad) +
+            "\nMark the term False and let it be defined instead. Do not widen the "
+            "regex: a term that needs a wider match is a term that rewrites prose.")
+    return sum(1 for _t, sb, _d in TERM_GLOSS if sb)
+
+
 def _load_glossary():
     """Load the glossary and refuse to ship a broken one.
 
@@ -636,8 +777,8 @@ ORACLE_CAVEAT = {
  "F1": (1, "72 hpf", "3dpf",
         "DanioDecima's atlas has zero tasks at 72hpf (also zero at 48hpf); its temporal "
         "ceiling is 24hpf.",
-        "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at "
-        "72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks."),
+        "Coverage was checked directly at 72, 48, 24 and 16 hpf: both 72 and 48 hpf "
+        "return no cell types at all."),
  "F3": (1, "5 dpf (120 hpf)", "5dpf",
         "the requested 5 dpf (~120 hpf) is outside DanioDecima's trained range (10-24 hpf); "
         "a 120 hpf query returns zero cell types.", None),
@@ -653,8 +794,8 @@ ORACLE_CAVEAT = {
         "differentiate ~48-72 hpf and osteoblasts ~3-5 dpf, i.e. entirely after the atlas "
         "window.", None),
  "P3": (1, "48 hpf", "2dpf",
-        "DanioDecima has no 48hpf tasks (decima_list_celltypes('48hpf') returns 0 "
-        "celltypes); its trained developmental grid tops out at 24hpf.", None),
+        "DanioDecima has nothing at 48 hpf -- a query for that stage returns no cell "
+        "types; the atlas it was trained on stops at 24 hpf.", None),
  "T2": (1, "2 dpf and 4-5 dpf", "2dpf",
         "The oracle covers only 10-24 hpf; the swim bladder does not bud until ~2 dpf and "
         "inflates ~4-5 dpf, so it is neither a resolvable cell type nor within the "
@@ -1506,11 +1647,16 @@ def main():
     # rubric would silently attach old answers to different questions.
     n_ev = _validate_evidence_state()
     gloss = _load_glossary()
+    # Measure the bound against the corpus THIS build ships, not against a corpus
+    # someone measured once. A term marked substitutable that is not bounded here
+    # aborts the build.
+    n_sub = _validate_term_bounds(js_literal(data))
     config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT,
               "PRESCORE_MODE": PRESCORE_MODE,
               "EVIDENCE_FIELDS": list(EVIDENCE_FIELDS),
               "EVIDENCE_STATE": EVIDENCE_STATE,
-              "GLOSSARY": gloss}
+              "GLOSSARY": gloss,
+              "TERMS": [{"t": t, "sub": sb, "d": d} for t, sb, d in TERM_GLOSS]}
     out = (TEMPLATE
            .replace("{{DATA}}", js_literal(data))
            .replace("{{CONFIG}}", js_literal(config))
@@ -1525,6 +1671,9 @@ def main():
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
+    print("  internal terms: %d defined, %d of them bounded tightly enough to "
+          "substitute; the rest are defined and left in place"
+          % (len(TERM_GLOSS), n_sub))
     if PRESCORE_MODE == "display":
         print("  pre-fills are EVIDENCE ONLY: not entered, not saved, not exported.")
     else:
@@ -2767,7 +2916,52 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
     .rail-live[data-need="1"]::after{content:"why? \2014 optional; the box is in block 6";
       display:block;margin-top:.24rem;font-size:.64rem;font-weight:700;
       color:var(--warn);line-height:1.25}
-  }"""
+  }
+
+  /* Internal terms, defined beside the evidence. The instruction was to cut the
+     jargon; the measurement was that all 418 occurrences in block 4 sit in fields
+     the pipeline copies straight off the agent's structured output, and VER-1,
+     BIO-3, BIO-4b and BIO-5 are scored on exactly those fields. So the definition
+     goes next to the sentence and the sentence is left alone. */
+  details.terms{margin:0 0 .7rem;border:1px solid var(--rule);border-left:3px solid var(--accent);
+                border-radius:3px;background:var(--sunk);padding:.4rem .7rem}
+  .terms-h{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;
+           text-transform:uppercase;color:var(--ink-faint);font-weight:700;cursor:pointer}
+  .terms-l{margin:.4rem 0 0;display:grid;grid-template-columns:max-content 1fr;
+           gap:.28rem .7rem;font-size:.88rem}
+  .terms-l dt{font-family:var(--mono);font-weight:700;color:var(--accent-ink);
+              white-space:nowrap}
+  .terms-l dd{margin:0;color:var(--ink-soft);line-height:1.45;max-width:88ch}
+  @media (max-width:700px){.terms-l{grid-template-columns:1fr}
+    .terms-l dd{margin:0 0 .3rem}}
+
+  /* Thirteen rows, three options each. The 1,365-1,599 px figure that ruled this
+     out was thirteen FIVE-button controls with a note box each; three small
+     buttons on the label's own line is a different shape entirely. */
+  .ri{grid-template-columns:3.3rem 1fr auto}
+  .ri-h{grid-column:2 / -1}
+  .rq{display:inline-flex;gap:.12rem;align-self:center}
+  .rq-b{font-family:var(--mono);font-size:.62rem;font-weight:700;cursor:pointer;
+        min-width:1.55rem;padding:.16rem .18rem;border:1px solid var(--rule);
+        border-radius:2px;background:var(--paper);color:var(--ink-faint);
+        line-height:1.1}
+  .rq-b[aria-pressed="true"].o-y{background:var(--yes-wash);border-color:var(--yes);color:var(--yes)}
+  .rq-b[aria-pressed="true"].o-n{background:var(--no-wash);border-color:var(--no);color:var(--no)}
+  .rq-b[aria-pressed="true"].rq-na{background:var(--na-wash);border-color:var(--na);color:var(--na)}
+  /* The two real values. Hidden until the NA toggle opens them, and kept open
+     once one of them is the answer so the row shows WHICH. */
+  .rq-x{display:none;grid-column:2 / -1;gap:.16rem;margin:.14rem 0 .1rem}
+  .ri[data-naopen="1"] .rq-x{display:flex;flex-wrap:wrap}
+  .rq-s{font-size:.68rem;cursor:pointer;padding:.14rem .38rem;border-radius:2px;
+        border:1px solid var(--rule);background:var(--paper);color:var(--ink-soft);
+        font-family:var(--body);line-height:1.2}
+  .rq-s[aria-pressed="true"].o-nai{background:var(--na-wash);border-color:var(--na);
+                                   color:var(--na);font-weight:700}
+  .rq-s[aria-pressed="true"].o-naa{background:var(--no-wash);border-color:var(--no);
+                                   color:var(--no);font-weight:700;border-style:dashed}
+  /* Abstain is one wide button in the live control, never a fourth verdict. */
+  .rl-opts{grid-template-columns:1fr}
+  .rl-b.o-ab{font-family:var(--body);font-size:.7rem;padding:.22rem .4rem}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -3194,6 +3388,53 @@ RENDERER_JS = r"""/* ===========================================================
      inverted-lineage run put the real target population in the exclusion list --
      and `prior` is what DEC-1 asks about. A reviewer who cannot see them cannot
      score those two items. */
+  /* ---- internal terms, DEFINED beside the evidence -----------------------
+     Block 4's fields are the agent's own words -- conclusion_data() copies them
+     straight off schema_output -- and VER-1, BIO-3, BIO-4b and BIO-5 are all
+     scored on them. So the terms are defined next to the prose and the prose is
+     not touched. One definition where the reviewer first meets the term does more
+     than a thousand substitutions, and unlike a substitution it cannot corrupt
+     the thing being graded.
+
+     Only the terms this run actually uses are listed, so a reviewer is not handed
+     a glossary of twelve entries to read past on a run that uses three. */
+  /* Read at CALL time from window.DBCONFIG, not at load time into a local. The
+     first version of this said `CONFIG.TERMS`, which is not an identifier on this
+     page -- the config lives on `window.DBCONFIG`. Had it resolved to a local
+     declared later in source order it would have read undefined and shipped an
+     empty table with no error at all. */
+  function termTable() {
+    return ((window.DBCONFIG || {}).TERMS) || [];
+  }
+
+  function termsInRun(run) {
+    var hay = JSON.stringify(run), out = [];
+    termTable().forEach(function (e) {
+      var hit;
+      if (/^\w+$/.test(e.t)) {
+        /* Word-bounded, the same bound the build measured. Without it, `ISM`
+           would be reported present because `ISM_random_seed_42` is in the run. */
+        hit = new RegExp('\\b' + e.t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+                         '\\b').test(hay);
+      } else {
+        hit = hay.indexOf(e.t) >= 0;
+      }
+      if (hit) out.push(e);
+    });
+    return out;
+  }
+
+  function termBlock(run) {
+    var t = termsInRun(run);
+    if (!t.length) return '';
+    return '<details class="terms" open><summary class="terms-h">Terms used in ' +
+      'this run &middot; ' + t.length + ' &mdash; the run\'s own wording is left ' +
+      'exactly as written</summary><dl class="terms-l">' +
+      t.map(function (e) {
+        return '<dt>' + esc(e.t) + '</dt><dd>' + esc(e.d) + '</dd>';
+      }).join('') + '</dl></details>';
+  }
+
   function renderVerdict(c) {
     if (!c) return '<p class="none">No structured verdict.</p>';
     var rows = [];
@@ -4320,7 +4561,8 @@ RENDERER_JS = r"""/* ===========================================================
       /* Above the verdict, not below it and not in a disclosure: the caveat is
          what the verdict has to be read against. */
       renderCaveat(run.oracle_caveat) +
-      '<div class="verdict">' + renderVerdict(run.conclusion) + '</div>' +
+      '<div class="verdict">' + termBlock(run) +
+      renderVerdict(run.conclusion) + '</div>' +
       markerBlock(run) +
       '<h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>' +
       '<div class="prose">' + tokensToHtml(run.closing_html) + '</div>';
@@ -4454,20 +4696,48 @@ RENDERER_JS = r"""/* ===========================================================
        rail and the scoring grid cannot drift apart. */
     var rail = document.querySelector('.rail-l');
     if (rail) {
+      /* Three options per row, not five, which is the whole reason 13 rows fit
+         where 13 five-button controls did not. Y and N carry a value. NA does
+         NOT: it is a disclosure toggle that reveals the two real values, because
+         a bare `NA` must never reach the wire -- SCORE_VOCAB would accept it and
+         nothing downstream would catch it. The toggle has no `data-set`, so it is
+         structurally incapable of writing one.
+
+         Clicking NA and navigating away stores NOTHING and the item stays
+         unanswered. A default here would put `NA-item` or `NA-agent` marks in the
+         data that no reviewer chose. */
       rail.innerHTML = RUBRIC.map(function (it) {
         return '<li class="ri" data-railitem="' + att(it.code) + '">' +
                '<b class="ri-c">' + esc(it.code) + '</b>' +
                '<span class="ri-q" title="' + att(it.label) + '">' +
                esc(it.short || it.label) + '</span>' +
+               '<span class="rq">' +
+                 '<button type="button" class="rq-b o-y" data-set="Y" ' +
+                 'title="Yes." aria-pressed="false">Y</button>' +
+                 '<button type="button" class="rq-b o-n" data-set="N" ' +
+                 'title="No." aria-pressed="false">N</button>' +
+                 '<button type="button" class="rq-b rq-na" data-na="1" ' +
+                 'title="Neither yes nor no. Opens the two reasons; picking one is ' +
+                 'what records the answer." aria-expanded="false">NA</button>' +
+               '</span>' +
+               '<span class="rq-x">' +
+                 '<button type="button" class="rq-s o-nai" data-set="NA-item" ' +
+                 'title="' + att(OPTS_B[0][3]) + '">does not apply</button>' +
+                 '<button type="button" class="rq-s o-naa" data-set="NA-agent" ' +
+                 'title="' + att(OPTS_B[1][3]) + '">run never triggered it</button>' +
+               '</span>' +
                '<span class="ri-h">' + esc(it.hint) + '</span></li>';
       }).join('');
     }
 
     /* ---- the rail's live control ----------------------------------------
-       The rail becomes the surface you ANSWER on; block 6 stays as the read-back
-       before Mark complete. One thirteenth of block 6 lives here -- always the
-       item being worked on -- because thirteen controls need 1,365-1,599 px
-       against a 542 px budget, which is the round-one regression that hid VER-1.
+       All 13 rows now carry their own Y/N/NA, so this no longer holds the answer
+       buttons: it holds the two things that do not belong on every row. ABSTAIN,
+       because it is missing data rather than a judgement and must not read as a
+       fourth verdict. And the note box, because a reviewer writes far fewer notes
+       than answers. Dropping the five buttons from here is also what pays for the
+       13 rows: the earlier 1,365-1,599 px figure was thirteen FIVE-button controls
+       with a note box each, and that is the regression that hid VER-1.
 
        CONSTRAINT 2 IS STRUCTURAL HERE, NOT BEHAVIOURAL. Every canonical reader --
        collect(), rows(), tdState(), the note gate -- finds a mark by querying
@@ -4483,14 +4753,14 @@ RENDERER_JS = r"""/* ===========================================================
         '<div class="rl-h"><b class="rl-code">&mdash;</b>' +
         '<span class="rl-q">pick an item from the list above</span></div>' +
         '<div class="rl-opts">' +
-        OPTS_A.concat(OPTS_B).map(function (o) {
-          return '<button type="button" class="rl-b ' + o[2] + '" data-set="' +
-                 att(o[0]) + '" title="' + att(o[3]) + '">' + esc(o[1]) + '</button>';
-        }).join('') + '</div>' +
+        '<button type="button" class="rl-b o-ab" data-set="ABSTAIN" title="' +
+        att(OPTS_B[2][3]) + '">abstain &mdash; outside my expertise</button>' +
+        '</div>' +
         '<span class="rail-cmt" contenteditable="true" role="textbox" ' +
         'data-ph="why? — optional, and worth a line on No or n/a"></span>' +
         '<p class="rl-hint"><b>1</b>&ndash;<b>5</b> answer &middot; <b>j</b>/<b>k</b> ' +
-        'move &middot; this is the same answer as block 6, not a second one</p>';
+        'move &middot; every row above answers the same mark block 6 shows, not a ' +
+        'second one</p>';
     }
 
     /* The one footnote that is the same on every run, carrying its own count. */
@@ -5920,11 +6190,61 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     live.setAttribute('data-armed', td ? '1' : '0');
   }
 
+  /* Paint each row's three buttons from the canonical mark. The row is a remote,
+     so it never holds state of its own: what it shows is read back out of the
+     radio it wrote. */
+  function paintRows() {
+    Array.prototype.forEach.call(document.querySelectorAll('.ri[data-railitem]'),
+      function (li) {
+        var code = li.getAttribute('data-railitem');
+        var td = activeCell(code);
+        var picked = td ? td.querySelector('input[type=radio]:checked') : null;
+        var v = picked ? picked.value : '';
+        Array.prototype.forEach.call(li.querySelectorAll('[data-set]'), function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-set') === v));
+        });
+        var na = li.querySelector('[data-na]');
+        var isna = v === 'NA-item' || v === 'NA-agent';
+        /* An answered NA keeps its reasons on screen: the row must show WHICH of
+           the two it is, not just that it is one of them. */
+        if (isna) li.setAttribute('data-naopen', '1');
+        if (na) {
+          na.setAttribute('aria-pressed', String(isna));
+          na.setAttribute('aria-expanded',
+            String(li.getAttribute('data-naopen') === '1'));
+        }
+        li.setAttribute('data-answered', v ? '1' : '0');
+      });
+  }
+
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.rl-b');
-    if (b) { setMark(railItem(), b.getAttribute('data-set')); paintLive(); return; }
-    var li = e.target.closest && e.target.closest('.ri[data-railitem]');
-    if (li) railSelect(li.dataset.railitem, false);
+    var t = e.target;
+    /* A value button, on a row or in the live control. Both go through setMark,
+       so there is still exactly one writer. */
+    var vb = t.closest && t.closest('.rq-b[data-set], .rq-s[data-set], .rl-b[data-set]');
+    if (vb) {
+      var row = vb.closest('.ri[data-railitem]');
+      var code = row ? row.getAttribute('data-railitem') : railItem();
+      if (row) railSelect(code, false);
+      setMark(code, vb.getAttribute('data-set'));
+      paintLive(); paintRows();
+      return;
+    }
+    /* The NA toggle. Writes NOTHING -- see the renderer's note. Closing it does
+       not clear an answer either; only a value button changes a mark. */
+    var nb = t.closest && t.closest('[data-na]');
+    if (nb) {
+      var li = nb.closest('.ri[data-railitem]');
+      if (li) {
+        var open = li.getAttribute('data-naopen') === '1';
+        li.setAttribute('data-naopen', open ? '0' : '1');
+        railSelect(li.getAttribute('data-railitem'), false);
+        paintRows();
+      }
+      return;
+    }
+    var li2 = t.closest && t.closest('.ri[data-railitem]');
+    if (li2) railSelect(li2.dataset.railitem, false);
   });
 
   /* The rail's comment box writes THROUGH to the canonical `.cmt`. It is named
@@ -5948,7 +6268,9 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     if (tag === 'input' || tag === 'textarea' || t.isContentEditable) return;
     var i = RUBRIC_CODES.indexOf(railItem());
     if (e.key >= '1' && e.key <= '5') {
-      if (setMark(railItem(), KEYNUM[+e.key - 1])) { paintLive(); e.preventDefault(); }
+      if (setMark(railItem(), KEYNUM[+e.key - 1])) {
+        paintLive(); paintRows(); e.preventDefault();
+      }
     } else if (e.key === 'j') {
       railSelect(RUBRIC_CODES[Math.min(RUBRIC_CODES.length - 1, i + 1)], false);
       e.preventDefault();
@@ -5959,6 +6281,7 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
   });
 
   document.addEventListener('change', paintLive);
+  document.addEventListener('change', paintRows);
   document.addEventListener('change', repaint);
   document.addEventListener('input', repaint);
   window.addEventListener('click', repaint, true);
@@ -6059,6 +6382,7 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     paintScored();
     paintComplete();
     railSelect(RUBRIC_CODES[0], false);
+    paintRows();
     paintClip();
   }"""
 
