@@ -552,6 +552,23 @@ sibling label. If a run targets the site-named label for an erythroid task, and 
 differential-expression output shows myeloid markers, the delivered element is a myeloid
 enhancer wearing an erythroid name.
 
+**What `off_target_excluded` means.** The field is undefined in the agent's output
+contract, and step 4 below is the whole reason this item can be scored, so read it this
+way: it is the **scored background panel PLUS any sibling the agent considered for the
+target and set aside** — named even when it was never scored. It is not a list of
+populations the agent left out of the analysis, and it is not a claim that every entry is
+biologically off-target. Treat each entry as a label the agent had in hand and chose not to
+optimise. In run3, 36 of the 37 payloads carry the field and 25 fill it with a non-empty
+list; a background panel is the common content, and a set-aside sibling is the case step 4
+exists for.
+
+The contract is deliberately NOT changed to say this. `OUTPUT_CONTRACT` in
+`scripts/cre-designbench/bench_schema.py` is appended byte-identically to every item
+prompt, so a definition there changes what every agent decides, and a narrow one ("the
+populations you scored against") would forbid the sibling reading step 4 depends on. Run3
+ran with no definition in the prompt at all. The harness checks the field's shape only —
+that it is a list, and that it does not contain the target — never its membership.
+
 **How to score it, in four steps:**
 
 1. In block 4, read the **target population** and the **off-target excluded** list.
