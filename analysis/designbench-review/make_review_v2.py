@@ -900,11 +900,37 @@ def _validate_caveat_quotes(runs):
                 if frag not in hay:
                     bad.append("%s.%s is not the run's own wording:\n      %s"
                                % (run.get("id"), field, frag[:150]))
+    # ---- second rule: OUR OWN caveat text may not assert the vocabulary -------
+    # The quoted fields are safe because they are the run's words. These fields are
+    # ours, rendered as ours, and a stage-coverage claim in one of them is us telling
+    # a reviewer something false -- which is what a caveat exists to prevent. They
+    # are all attributions today; this stops that drifting.
+    FACT = _re.compile(r"covers only|tops out|temporal ceiling|ceilings? at|"
+                       r"trained range|stops at|has no coverage|grid tops", _re.I)
+    ours = []
+    for run in runs:
+        oc = run.get("oracle_caveat")
+        if not oc:
+            continue
+        for field in ("headline", "group_means", "internal_control", "fixed_by"):
+            v = oc.get(field)
+            if not isinstance(v, str):
+                continue
+            # A quotation inside our own sentence is fine -- CAVEAT_CONTROL quotes Z2.
+            outside = _re.sub(r"[\u201c\u2018\"][^\u201d\u2019\"]*[\u201d\u2019\"]", " ", v)
+            m = FACT.search(outside)
+            if m:
+                ours.append("%s.%s asserts the stage vocabulary as our fact: %r"
+                            % (run.get("id"), field, m.group(0)))
+    if ours:
+        bad.extend(ours)
+
     if bad:
         raise SystemExit(
-            "caveat quotes the run did not write:\n    " + "\n    ".join(bad) +
-            "\n  These render inside <q> as the run's own sentence. Quote the run, or "
-            "do not use a quotation.")
+            "ORACLE_CAVEAT problems:\n    " + "\n    ".join(bad) +
+            "\n  Quoted fields must be the run's own words. Our own fields must say "
+            "what the run WAS TOLD, never what the vocabulary is -- the real list is "
+            "STAGE_LIST_REAL and the panel already renders it.")
     return checked
 
 
