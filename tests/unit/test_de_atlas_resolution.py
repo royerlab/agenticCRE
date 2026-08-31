@@ -272,3 +272,55 @@ def test_missing_explicit_override_is_not_silently_substituted(
         f"list_available_celltypes returned {sorted(ct_result)}; without atlas_path an "
         "operator cannot tell which atlas produced this vocabulary"
     )
+
+
+def test_missing_fallback_override_does_not_block_a_resolvable_primary(
+    real_configs, tmp_path, monkeypatch
+):
+    """A bad override for the FALLBACK atlas must not veto a working primary.
+
+    ``_missing_override()`` scanned every environment name in ``_ATLAS_SOURCES``
+    before the resolution walk started, so a stale ``$AGENTICCRE_ZEBRAHUB_RNA``
+    -- which can only ever serve the ``zebrahub_rna`` fallback -- refused a
+    ``zebrahub`` path that existed and was correct. Measured on this host:
+    ``zebrahub`` resolved to the manifest legacy_default and the call raised
+    anyway. That turns a working configuration into a hard failure for a
+    variable the successful path never consults.
+
+    The refusal itself is right and stays: it is scoped to the entry whose turn
+    it is, so an entry explicitly pointed at a missing file still fails loud
+    (``test_missing_explicit_override_is_not_silently_substituted``) and no
+    other atlas is ever substituted for it.
+    """
+    from agenticcre.sdk.tools import de_tools
+
+    primary = tmp_path / "primary-master.h5ad"
+    primary.write_bytes(b"not really h5ad, only its existence is read here")
+    monkeypatch.setenv("ZEBRAHUB_ATLAS_PATH", str(primary))
+    monkeypatch.setenv("AGENTICCRE_ZEBRAHUB_RNA", str(tmp_path / "absent-rna.h5ad"))
+    real_configs.reset_cache()
+
+    got = de_tools._resolve_atlas_path()
+    assert got == str(primary), (
+        f"_resolve_atlas_path() returned {got!r}; a stale $AGENTICCRE_ZEBRAHUB_RNA "
+        "vetoed a zebrahub path that exists, and that variable cannot serve zebrahub"
+    )
+
+
+def test_missing_fallback_override_still_fails_loud_once_it_is_reached(
+    real_configs, tmp_path, monkeypatch
+):
+    """Scoping the check must not silence it: reach the fallback, get the refusal."""
+    from agenticcre import paths as artifact_paths
+    from agenticcre.sdk.tools import de_tools
+
+    # Nothing resolves for 'zebrahub', so the walk advances to 'zebrahub_rna'.
+    monkeypatch.setattr(artifact_paths, "resolve", lambda *a, **k: None)
+    monkeypatch.setenv("AGENTICCRE_ZEBRAHUB_RNA", str(tmp_path / "absent-rna.h5ad"))
+    real_configs.reset_cache()
+
+    with pytest.raises(FileNotFoundError) as exc:
+        de_tools._resolve_atlas_path()
+    msg = str(exc.value)
+    assert "AGENTICCRE_ZEBRAHUB_RNA" in msg, msg
+    assert str(tmp_path / "absent-rna.h5ad") in msg, msg

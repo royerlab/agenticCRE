@@ -115,16 +115,21 @@ def _get_atlas_path(atlas_name: str = "zebrahub") -> str:
     return candidates[0] if candidates else ""
 
 
-def _missing_override() -> Optional[Tuple[str, str]]:
-    """An environment override that is set but names a file that does not exist.
+def _missing_override(env_keys: Tuple[str, ...]) -> Optional[Tuple[str, str]]:
+    """One of ``env_keys`` that is set but names a file that does not exist.
 
     Such a value is an operator mistake, not a reason to load another atlas.
+
+    Scoped to the keys of ONE ``_ATLAS_SOURCES`` entry on purpose. Scanning every
+    entry's keys at once made a stale ``$AGENTICCRE_ZEBRAHUB_RNA`` -- which can
+    only ever serve the ``zebrahub_rna`` fallback -- refuse a ``zebrahub`` path
+    that existed and was correct, so a variable the successful path never
+    consults turned a working configuration into a hard failure.
     """
-    for _name, (_manifest_name, _path_key, env_keys) in _ATLAS_SOURCES.items():
-        for env_key in env_keys:
-            val = os.environ.get(env_key)
-            if val and not Path(val).exists():
-                return env_key, val
+    for env_key in env_keys:
+        val = os.environ.get(env_key)
+        if val and not Path(val).exists():
+            return env_key, val
     return None
 
 
@@ -173,11 +178,15 @@ def _resolve_atlas_path(atlas_path: Optional[str] = None) -> str:
             raise FileNotFoundError(_atlas_not_found_message(requested=str(atlas_path)))
         return str(atlas_path)
 
-    missing = _missing_override()
-    if missing:
-        raise FileNotFoundError(_atlas_not_found_message(missing_override=missing))
-
-    for name in _ATLAS_SOURCES:
+    # Walk the entries in precedence order, checking each entry's OWN overrides
+    # as its turn comes. An entry explicitly pointed at a missing file still
+    # fails loud; an entry never reached cannot veto one that resolved.
+    for name, (_manifest_name, _path_key, env_keys) in _ATLAS_SOURCES.items():
+        missing = _missing_override(env_keys)
+        if missing:
+            raise FileNotFoundError(
+                _atlas_not_found_message(missing_override=missing)
+            )
         candidate = _get_atlas_path(name)
         if candidate and Path(candidate).exists():
             return candidate
