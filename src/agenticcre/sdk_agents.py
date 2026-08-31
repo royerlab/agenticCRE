@@ -717,22 +717,46 @@ work through:
   tolerance was strict / balanced / permissive.
 
 ### Step 4 — Naturalness (OOD detection)
-Run BOTH real-reference, fail-closed OOD checks on the sequence and
-report both — they test different things:
+Run BOTH real-reference, fail-closed OOD checks on the sequence, and
+declare ``organism`` on both calls:
 - ``quick_ood_score`` — the oracle in-distribution / extrapolation guard
-  (default ref ``decima_fullwindow``: DanioDecima's own training
-  windows). A high specificity score with low naturalness (high OOD
-  percentile) is a warning sign — the model may be extrapolating into
+  (default ref ``decima_fullwindow``: the Zebrahub Decima checkpoint's own
+  training windows). A high specificity score with low naturalness (high
+  OOD percentile) is a warning sign — the model may be extrapolating into
   adversarial territory rather than reasoning about real regulatory
   sequences (polygraph-ood-analysis.md).
-- ``polygraph_score`` — the biological naturalness check against a real
-  CRE catalog (default ref ``zebrafish_cre_catalog``: ~5000 natural
-  zebrafish promoter + distal-enhancer windows). Neither tool is
-  legacy or opt-in-only; both fail closed (raise rather than silently
+- ``polygraph_score`` — the same statistic against a different reference
+  (default ref ``zebrafish_cre_catalog``: ~5000 natural zebrafish
+  promoter + distal-enhancer windows). Neither tool is legacy or
+  opt-in-only; both fail closed (return an error rather than silently
   fabricate a reference) if their reference asset is missing.
-A design can be in-distribution for the oracle yet diverge from natural
-CRE grammar, or vice versa — that divergence is itself diagnostic, so
-report both scores in the interpretation report rather than only one.
+
+**They are ONE estimator, not two independent axes.**
+``polygraph_score`` calls ``quick_ood_score`` and returns
+``1 - ood_percentile/100`` from the same k-mer KNN engine
+(``sdk/tools/polygraph_tools.py``). Only the reference set differs, and
+both reference sets are zebrafish. So agreement between the two is NOT
+corroboration: it is one statistic measured against two zebrafish
+distributions, and it may not be cited as two checks agreeing. A
+divergence between them tells you the design sits differently against
+training windows than against the natural CRE catalog — report both
+numbers with the reference set named beside each, and never argue a
+blocking issue from their agreement alone.
+
+**ZEBRAFISH DESIGNS ONLY.** Every reference set in this repo is GRCz11 /
+DanioDecima-derived; there is no human or mouse naturalness asset. For a
+human or mouse design, declare ``organism`` and BOTH checks refuse to
+score — ``polygraph_score`` returns ``scores: []`` with
+``naturalness_unavailable_reason``, and ``quick_ood_score`` returns
+``per_sequence: []`` with ``ood_unavailable_reason``. That refusal is a
+known coverage gap, NOT a tool failure and NOT an infrastructure
+failure: record it as a coverage gap in ``notes``, do not retry, and do
+not switch ``reference_set`` to work around it — every set is zebrafish.
+Do not raise an ``ood_outlier`` blocking issue on a mammalian design;
+the axis was never measured. When you call ``compute_qc_score``, pass
+the refusal's reason string through as
+``naturalness_unavailable_reason`` so the QC report distinguishes a
+refusal from a check that was never run.
 
 ### Step 5 — Compose report
 
@@ -1060,6 +1084,11 @@ drive specificity. Provide biological interpretation of motifs and TF binding.
 - polygraph_score: Biological naturalness vs a real CRE catalog (ref
   zebrafish_cre_catalog; fails closed if the asset is missing). Run
   alongside quick_ood_score — both are legitimate OOD checks
+- ZEBRAFISH DESIGNS ONLY for the two checks above. This repo holds
+  no mammalian naturalness reference, so a human or mouse design must
+  declare organism and both checks then refuse to score. That is a known
+  coverage gap, not a reporting gap; every reference set is zebrafish, so
+  switching reference_set does not help
 - compare_naturalness: Compare naturalness of designed vs natural sequences
 - motif_scan: [Placeholder] Motif scanning
 - motif_interpret: [Placeholder] Motif interpretation
