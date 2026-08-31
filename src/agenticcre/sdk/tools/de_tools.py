@@ -23,25 +23,172 @@ Usage:
 
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
+from agenticcre import paths as artifact_paths
 from agenticcre.data import paths
 
 
-# Default atlas paths (can be overridden via environment variables)
-DEFAULT_ATLAS_PATHS = {
-    "zebrahub": paths.resolve("zebrahub_master"),
-    "zebrahub_rna": paths.resolve("zebrahub_master"),
+# Logical atlas name -> (data_manifest.yaml artifact, agenticcre.data.paths key,
+# environment variables). The two entries MUST name DIFFERENT artifacts: the
+# fallback in _load_atlas() moves from "zebrahub" to "zebrahub_rna", and a
+# fallback that re-resolves the same key can never succeed -- that is what the
+# old DEFAULT_ATLAS_PATHS did, giving both of its entries paths.resolve(
+# "zebrahub_master").
+#
+# Each environment variable appears under exactly ONE entry. ZEBRAHUB_RNA_ATLAS_PATH
+# is deliberately absent: data/paths.py maps it to the key 'zebrahub_rna', so
+# offering it for 'zebrahub' too would point one name at two different files.
+_ATLAS_SOURCES: Dict[str, Tuple[str, str, Tuple[str, ...]]] = {
+    "zebrahub": (
+        "zebrahub_rna_master",
+        "zebrahub_master",
+        ("ZEBRAHUB_ATLAS_PATH", "AGENTICCRE_ZEBRAHUB_MASTER"),
+    ),
+    "zebrahub_rna": (
+        "zebrahub_rna_for_decima",
+        "zebrahub_rna",
+        ("AGENTICCRE_ZEBRAHUB_RNA",),
+    ),
 }
+
+# HAZARD (latent, 2026-08-31): the 'zebrahub_rna' entry names a different atlas
+# from 'zebrahub'. On this host neither candidate for it exists --
+# zebrahub_rna_for_decima's legacy_default
+# (/hpc/projects/data.science/yangjoon.kim/data/zebrahub/zebrahub_rna_for_decima.h5ad)
+# is absent, and the agenticCRE-designbench worktree's configs/paths.yaml names a
+# 16hpf-only stage atlas that is also absent -- so the fallback cannot currently
+# load a biologically inappropriate atlas. It could on a host where one of those
+# files exists. The mitigation is that de_analysis() and list_available_celltypes()
+# now return the resolved atlas_path, so the caller can see which file answered.
+
+
+def _atlas_candidates(atlas_name: str = "zebrahub") -> List[str]:
+    """Every path ``atlas_name`` could live at, in precedence order.
+
+    Environment variables, then the ``configs/paths.yaml`` key read by
+    ``agenticcre.data.paths``, then the ``data_manifest.yaml`` artifact (local
+    ``fetch-data`` cache, then its legacy default). ``agenticcre.data.paths``
+    alone never reads the manifest, which is why the manifest-declared file used
+    to be unreachable from this module.
+    """
+    manifest_name, path_key, env_keys = _ATLAS_SOURCES.get(
+        atlas_name, ("", atlas_name, ())
+    )
+    candidates: List[str] = []
+    for env_key in env_keys:
+        val = os.environ.get(env_key)
+        if val:
+            candidates.append(val)
+    try:
+        val = paths.resolve(path_key)
+    except KeyError:
+        val = None
+    if val:
+        candidates.append(str(val))
+    if manifest_name:
+        hit = artifact_paths.resolve(manifest_name, env_vars=env_keys)
+        if hit:
+            candidates.append(str(hit))
+    deduped: List[str] = []
+    for cand in candidates:
+        if cand not in deduped:
+            deduped.append(cand)
+    return deduped
 
 
 def _get_atlas_path(atlas_name: str = "zebrahub") -> str:
-    """Get atlas path from environment or default."""
-    env_key = f"{atlas_name.upper()}_ATLAS_PATH"
-    return os.environ.get(env_key, DEFAULT_ATLAS_PATHS.get(atlas_name, ""))
+    """First configured path for ``atlas_name`` that exists on disk.
+
+    Returns the first configured path when none exists, and ``""`` when nothing
+    is configured at all. Never returns ``None``: ``Path(None)`` raises a bare
+    ``TypeError`` that hides the actionable message built by
+    ``_atlas_not_found_message()``.
+    """
+    candidates = _atlas_candidates(atlas_name)
+    for cand in candidates:
+        if Path(cand).exists():
+            return cand
+    return candidates[0] if candidates else ""
+
+
+def _missing_override() -> Optional[Tuple[str, str]]:
+    """An environment override that is set but names a file that does not exist.
+
+    Such a value is an operator mistake, not a reason to load another atlas.
+    """
+    for _name, (_manifest_name, _path_key, env_keys) in _ATLAS_SOURCES.items():
+        for env_key in env_keys:
+            val = os.environ.get(env_key)
+            if val and not Path(val).exists():
+                return env_key, val
+    return None
+
+
+def _atlas_not_found_message(
+    requested: Optional[str] = None,
+    missing_override: Optional[Tuple[str, str]] = None,
+) -> str:
+    """Name every path and every override that was tried, so the caller can fix it."""
+    parts = ["Atlas file not found."]
+    if missing_override:
+        env_key, value = missing_override
+        parts.append(
+            f"${env_key} is set to '{value}', which does not exist. Refusing to load a "
+            "different atlas in its place: correct or unset that variable."
+        )
+    if requested:
+        parts.append(f"Requested path does not exist: {requested}.")
+    for name, (manifest_name, path_key, env_keys) in _ATLAS_SOURCES.items():
+        tried = _atlas_candidates(name) or ["<nothing configured>"]
+        parts.append(
+            f"Tried for '{name}': {tried} "
+            f"(env {list(env_keys)}; configs/paths.yaml key '{path_key}'; "
+            f"data_manifest.yaml artifact '{manifest_name}')."
+        )
+    parts.append(
+        "To fix, do ONE of: pass atlas_path=<file.h5ad> to this tool; add the key to "
+        "this worktree's configs/paths.yaml; run `agenticcre fetch-data --artifact "
+        "zebrahub_rna_master`; or set one of the environment variables above BEFORE "
+        "the process that serves this tool starts -- an export in another shell does "
+        "not reach the running server. Do not create files or symlinks inside a shared "
+        "data directory to satisfy this error."
+    )
+    return " ".join(parts)
+
+
+def _resolve_atlas_path(atlas_path: Optional[str] = None) -> str:
+    """The atlas file to read, or ``FileNotFoundError`` naming what was tried.
+
+    Substitutes nothing silently: an explicit ``atlas_path`` that does not exist,
+    or an environment override that does not exist, is an error. Loading the
+    manifest's legacy default instead would hand the caller genes from a
+    different atlas with no signal that it happened.
+    """
+    if atlas_path is not None:
+        if not Path(atlas_path).exists():
+            raise FileNotFoundError(_atlas_not_found_message(requested=str(atlas_path)))
+        return str(atlas_path)
+
+    missing = _missing_override()
+    if missing:
+        raise FileNotFoundError(_atlas_not_found_message(missing_override=missing))
+
+    for name in _ATLAS_SOURCES:
+        candidate = _get_atlas_path(name)
+        if candidate and Path(candidate).exists():
+            return candidate
+
+    raise FileNotFoundError(_atlas_not_found_message())
+
+
+# Snapshot of the resolved default per atlas, taken at import time. Kept for
+# backwards compatibility; _get_atlas_path() re-resolves on every call, so an
+# environment variable set after import still takes effect.
+DEFAULT_ATLAS_PATHS = {name: _get_atlas_path(name) for name in _ATLAS_SOURCES}
 
 
 def _load_atlas(atlas_path: Optional[str] = None):
@@ -49,7 +196,9 @@ def _load_atlas(atlas_path: Optional[str] = None):
     Load single-cell atlas data.
 
     Args:
-        atlas_path: Path to atlas H5AD file. If None, uses default Zebrahub.
+        atlas_path: Path to atlas H5AD file. If None, resolves the default
+            Zebrahub atlas. A path that does not exist raises instead of being
+            replaced by another atlas.
 
     Returns:
         AnnData object with single-cell data
@@ -59,20 +208,7 @@ def _load_atlas(atlas_path: Optional[str] = None):
     except ImportError:
         raise ImportError("anndata required. Install with: pip install anndata")
 
-    if atlas_path is None:
-        atlas_path = _get_atlas_path("zebrahub")
-
-    if not Path(atlas_path).exists():
-        # Try alternative path
-        atlas_path = _get_atlas_path("zebrahub_rna")
-
-    if not Path(atlas_path).exists():
-        raise FileNotFoundError(
-            f"Atlas file not found at {atlas_path}. "
-            "Please set ZEBRAHUB_ATLAS_PATH environment variable or provide atlas_path."
-        )
-
-    return ad.read_h5ad(atlas_path)
+    return ad.read_h5ad(_resolve_atlas_path(atlas_path))
 
 
 def de_analysis(
@@ -112,6 +248,7 @@ def de_analysis(
             - n_cells_target: Number of cells in target group
             - n_cells_background: Number of cells in background
             - method: Statistical method used
+            - atlas_path: Atlas file the genes were computed from
 
     Example:
         >>> result = de_analysis("myotome", "16hpf", top_n=10)
@@ -123,8 +260,9 @@ def de_analysis(
     except ImportError:
         raise ImportError("scanpy required for DE analysis. Install with: pip install scanpy")
 
-    # Load atlas
-    adata = _load_atlas(atlas_path)
+    # Load atlas. Resolve first so every return can name the file that answered.
+    atlas_file = _resolve_atlas_path(atlas_path)
+    adata = _load_atlas(atlas_file)
 
     # Filter to timepoint
     if timepoint_col in adata.obs.columns:
@@ -136,6 +274,7 @@ def de_analysis(
                 "available_timepoints": sorted(adata.obs[timepoint_col].unique().tolist()),
                 "celltype": celltype,
                 "timepoint": timepoint,
+                "atlas_path": atlas_file,
             }
     else:
         # No timepoint filtering if column doesn't exist
@@ -148,6 +287,7 @@ def de_analysis(
             "available_columns": list(adata_timepoint.obs.columns),
             "celltype": celltype,
             "timepoint": timepoint,
+            "atlas_path": atlas_file,
         }
 
     available_celltypes = adata_timepoint.obs[celltype_col].unique().tolist()
@@ -160,6 +300,7 @@ def de_analysis(
             "available_celltypes": sorted(available_celltypes),
             "celltype": celltype,
             "timepoint": timepoint,
+            "atlas_path": atlas_file,
         }
 
     # Use first matching celltype
@@ -181,6 +322,7 @@ def de_analysis(
             "celltype": target_celltype,
             "timepoint": timepoint,
             "n_cells_target": n_cells_target,
+            "atlas_path": atlas_file,
         }
 
     # Run DE analysis using scanpy
@@ -214,6 +356,7 @@ def de_analysis(
             "n_cells_background": n_cells_background,
             "method": method,
             "n_genes_returned": len(de_results),
+            "atlas_path": atlas_file,
         }
 
     except Exception as e:
@@ -222,6 +365,7 @@ def de_analysis(
             "celltype": target_celltype,
             "timepoint": timepoint,
             "n_cells_target": n_cells_target,
+            "atlas_path": atlas_file,
         }
 
 
@@ -246,8 +390,10 @@ def list_available_celltypes(
             - count: Number of cell types
             - timepoint: Timepoint queried
             - cell_counts: Dict mapping celltype to cell count
+            - atlas_path: Atlas file the vocabulary came from
     """
-    adata = _load_atlas(atlas_path)
+    atlas_file = _resolve_atlas_path(atlas_path)
+    adata = _load_atlas(atlas_file)
 
     # Filter to timepoint
     if timepoint_col in adata.obs.columns:
@@ -260,6 +406,7 @@ def list_available_celltypes(
         return {
             "error": f"Cell type column '{celltype_col}' not found",
             "available_columns": list(adata_timepoint.obs.columns),
+            "atlas_path": atlas_file,
         }
 
     # Get cell type counts
@@ -271,6 +418,7 @@ def list_available_celltypes(
         "count": len(celltypes),
         "timepoint": timepoint,
         "cell_counts": celltype_counts.to_dict(),
+        "atlas_path": atlas_file,
     }
 
 
