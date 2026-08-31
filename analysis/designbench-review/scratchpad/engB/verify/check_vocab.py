@@ -89,6 +89,27 @@ def main(argv):
          "the 1-5 keys still reach all five values",
          "the rail shows three; abstain and the two NAs stay reachable")
 
+    # ---- the dead renderer must STAY dead --------------------------------
+    # Python emits all 468 answer rows. The JS chain that used to build them is
+    # unreachable -- renderPane() has no callers, and renderScoring (the sc-card,
+    # the tr[data-code], the td.sc), renderDecisions, renderVerdict and
+    # fillPrescoreNotes are reached only through it. Re-wiring any of them would
+    # double every row in the browser, and the markup gate cannot see that: it
+    # counts the served HTML, not what script adds afterwards. So the assertion is
+    # on REACHABILITY, which is the property that makes it safe.
+    def calls(fn):
+        return len(re.findall(r"[^A-Za-z0-9_.]" + fn + r"\s*\(", src)) \
+            - len(re.findall(r"function\s+" + fn + r"\s*\(", src))
+
+    emit(calls("renderPane") == 0,
+         "the JS pane builder has no call sites",
+         "%d call(s) - re-wiring it appends 36 more panes to the 36 in the markup"
+         % calls("renderPane"))
+    for fn in ("renderScoring", "renderDecisions", "renderVerdict"):
+        emit(calls(fn) <= 1,
+             "%s is reached only from the dead pane builder" % fn,
+             "%d call site(s)" % calls(fn))
+
     print("-" * 78)
     if FAILED:
         print("RESULT: FAIL - %d check(s): %s" % (len(FAILED), ", ".join(FAILED)))
