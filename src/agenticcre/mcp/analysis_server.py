@@ -711,7 +711,20 @@ async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "Polygraph naturalness, motif preservation, and sequence complexity "
         "into a single PASS/WARN/FAIL verdict with composite score in [0,1]. "
         "Threshold defaults are derived from the MHB benchmark and "
-        "objective-function evaluation protocol on origin/main.",
+        "objective-function evaluation protocol on origin/main. "
+        "DECLARE THE CONTEXT THE VERDICT IS COMPUTED IN. Three fields carry "
+        "it and each changes the verdict: objective_mode (the objective the "
+        "design was optimized under — a target_only run scores target "
+        "activity alone, so a negative log_gap is not an optimizer failure), "
+        "expression_reference (the target_mean that earns full credit on the "
+        "oracle you used — 1.0 for a bounded [0,1] accessibility oracle such "
+        "as CATlas or MPRA, 2.0 for Decima expression; the default is 2.0, "
+        "which pins a bounded oracle at half credit), and organism (the "
+        "organism of the DESIGN; it suppresses the zebrafish calibration "
+        "anchors for a human or mouse design). Also pass "
+        "background_per_celltype: without it the off-target counts are "
+        "absent, not zero, the off-target hard-fail check does not run, and "
+        "the verdict says so.",
         "compute_qc_score",
         when_to_use="Call after running prediction + motif scan + Polygraph on a "
                     "designed sequence; produces the QC table that goes into "
@@ -760,6 +773,51 @@ async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Developmental timepoint (for the report).",
             },
+            "objective_mode": {
+                "type": "string",
+                "description": (
+                    "The objective the design was optimized under, verbatim "
+                    "from the optimizer call (e.g. 'log_gap', 'simple', "
+                    "'target_only'). Under 'target_only' the score is "
+                    "target_mean alone and the background never enters, so a "
+                    "negative log_gap is not an optimizer failure and the "
+                    "verdict must not call it one. Omitting this field makes "
+                    "the verdict judge the design against a gap objective it "
+                    "may never have had."
+                ),
+            },
+            "expression_reference": {
+                "type": "number",
+                "description": (
+                    "The target_mean that earns full expression credit on the "
+                    "oracle that produced it. Pass 1.0 for a bounded [0, 1] "
+                    "accessibility oracle (CATlas, MPRA-Gosai) and 2.0 for "
+                    "Decima expression. Defaults to 2.0, so a bounded oracle "
+                    "left undeclared is pinned at half credit and cannot "
+                    "distinguish a moderate element from a maximal one."
+                ),
+            },
+            "organism": {
+                "type": "string",
+                "enum": ["zebrafish", "human", "mouse"],
+                "description": (
+                    "Organism of the DESIGN. The lightsheet-imaging and MHB "
+                    "log_gap benchmark thresholds in this report are "
+                    "zebrafish calibrations; naming a non-zebrafish organism "
+                    "suppresses them. Left undeclared they are retained, "
+                    "because most designs here are zebrafish."
+                ),
+            },
+            "naturalness_unavailable_reason": {
+                "type": "string",
+                "description": (
+                    "Copy this straight from a polygraph_score payload that "
+                    "refused to score (e.g. 'species_mismatch'). Without it a "
+                    "design refused on species reads the same as one where "
+                    "naturalness was never checked, because both drop the "
+                    "0.15 naturalness weight."
+                ),
+            },
         },
         "required": ["sequence"],
     },
@@ -777,6 +835,16 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         motifs_found=args.get("motifs_found"),
         target_celltype=args.get("target_celltype"),
         timepoint=args.get("timepoint"),
+        # Forwarding here is explicit enumeration, not **args. Declaring the
+        # three fields in the schema above without these four lines leaves
+        # every behaviour keyed on them unreachable from the agent: measured
+        # on 2026-08-31, the handler delivered 9 kwargs and dropped 3.
+        objective_mode=args.get("objective_mode"),
+        expression_reference=args.get("expression_reference"),
+        organism=args.get("organism"),
+        naturalness_unavailable_reason=args.get(
+            "naturalness_unavailable_reason"
+        ),
     )
     return {"content": [{"type": "text", "text": json.dumps(report.to_dict(), indent=2, default=str)}]}
 

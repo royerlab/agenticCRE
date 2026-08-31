@@ -1184,6 +1184,37 @@ When you call ``compute_qc_score``, pass everything you have measured —
 any metric you skip will be excluded from the composite (the weights
 re-normalize). State *why* you chose to skip a metric.
 
+### Declare the context the verdict is computed in (required)
+``compute_qc_score`` applies thresholds that only hold for one objective,
+one oracle and one organism. It cannot see any of the three unless you
+say so, and its defaults are zebrafish Decima log_gap. Pass all three on
+every call:
+
+- ``objective_mode`` — the objective the design was optimized under,
+  verbatim from the optimizer call. Under ``target_only`` the score is
+  ``target_mean`` alone and the background never enters, so a negative
+  log_gap is the expected outcome of that objective and not an optimizer
+  failure. Omit the field and the verdict judges the design against a gap
+  objective it never had.
+- ``expression_reference`` — the ``target_mean`` that earns full credit on
+  the oracle you used. Pass ``1.0`` for a bounded [0, 1] accessibility
+  oracle (CATlas, MPRA-Gosai) and ``2.0`` for Decima expression. The
+  default is 2.0, which pins a bounded oracle at half credit and cannot
+  tell a moderate element from a maximal one.
+- ``organism`` — the organism of the DESIGN. The lightsheet-imaging and
+  MHB log_gap thresholds in the report are zebrafish calibrations; a human
+  or mouse design must name its organism so they are suppressed.
+
+Two more fields change what the report can claim:
+
+- ``background_per_celltype`` — without it the off-target counts are
+  absent, not zero, the off-target hard-fail check does not run, and the
+  verdict says so. An unmeasured profile is a WARN, never a PASS.
+- ``naturalness_unavailable_reason`` — copy it from a ``polygraph_score``
+  payload that refused to score. There is no mammalian naturalness
+  reference, so a mammalian design gets a refusal; passing the reason keeps
+  it distinguishable from a design where naturalness was never checked.
+
 ## Output
 Provide: ``compute_qc_score`` output, specific concerns, recommendations,
 overall experimental readiness assessment.
