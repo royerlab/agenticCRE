@@ -285,7 +285,12 @@ a{color:var(--accent)}
     if (r.kind==='triage') return r.n_defects + ' canonical defects, ' + r.n_dropped + ' dropped';
     if (r.kind==='design') return (r.confirmed ? 'confirmed · ' + r.diff_lines + ' diff lines' : 'NOT CONFIRMED') + ' · ' + (r.root_cause||'').slice(0,70);
     if (r.kind==='refute') return (r.refuted ? 'REFUTED' : 'stands') + ' · ' + (r.reason||'').slice(0,80);
-    if (r.kind==='principal') return (r.commits||[]).length + ' commits · ' + (r.pr_url ? 'PR opened' : 'no PR yet');
+    if (r.kind==='principal'){
+      var np = (r.prs||[]).length || (r.pr_url?1:0);
+      return (r.accepted||[]).length + ' accepted, ' + (r.rejected||[]).length + ' rejected · '
+             + (np ? np + ' PR' + (np===1?'':'s') : 'no PR yet')
+             + (r.suite_green===false ? ' · SUITE RED' : '');
+    }
     return (r.kind||'') + ' returned';
   }
 
@@ -347,6 +352,26 @@ a{color:var(--accent)}
         + '<span class="chip">' + r.n_callers_checked + ' callers checked</span>'
         + (r.touches_decision_policy ? '<span class="chip pol">touches decision policy</span>' : '')
         + '</div></div>';
+    }
+    if (r.kind==='principal'){
+      var prs = (r.prs||[]);
+      h += '<div class="find ' + (r.suite_green===false?'HIGH':'') + '">'
+        + '<h4>Review of ' + esc(r.workstream||'') + '</h4>'
+        + '<div class="meta"><span class="chip">' + (r.accepted||[]).length + ' accepted</span>'
+        + '<span class="chip ' + ((r.rejected||[]).length?'no':'') + '">' + (r.rejected||[]).length + ' rejected</span>'
+        + '<span class="chip ' + (r.suite_green?'ok':'no') + '">suite ' + (r.suite_green?'green':'red') + '</span>'
+        + (( r.policy_delta||[]).length ? '<span class="chip pol">' + r.policy_delta.length + ' policy files</span>' : '')
+        + '</div>'
+        + (r.pr_sizing_rationale ? '<span class="lbl">why this many PRs</span><p>' + esc(r.pr_sizing_rationale) + '</p>' : '')
+        + (prs.length ? '<span class="lbl">pull requests</span><ul>' + prs.map(function(x){
+             return '<li><span class="sha">' + (x.changed_lines==null?'?':x.changed_lines) + 'L</span>'
+                  + '<a href="' + esc(x.url) + '">' + esc(x.title||x.url) + '</a></li>'; }).join('') + '</ul>' : '')
+        + (r.verification ? '<span class="lbl">verification actually run</span><pre>' + esc(r.verification) + '</pre>' : '')
+        + '</div>';
+      (r.rejected||[]).forEach(function(x){
+        h += '<div class="find HIGH"><h4>Rejected ' + esc(x.defect_id) + '</h4><p>' + esc(x.reason) + '</p>'
+          + (x.action_taken ? '<span class="lbl">action</span><p>' + esc(x.action_taken) + '</p>' : '') + '</div>';
+      });
     }
     if (r.kind==='refute'){
       h += '<div class="find ' + (r.refuted?'HIGH':'') + '"><h4>'
