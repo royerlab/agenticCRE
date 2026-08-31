@@ -815,7 +815,10 @@ ORACLE_CAVEAT = {
         # Both are restored, so this is now the run's sentence exactly.
         "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes "
         "(cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. "
-        "entirely after the atlas window.", None),
+        "entirely after the atlas window. decima_filter_tasks returns target_count=0 "
+        "for both 'chondrocyte' and 'osteoblast' at 24hpf, and no "
+        "bone/cartilage/osteoblast/chondrocyte label exists in the 32-celltype atlas at "
+        "any available timepoint.", None),
  "P3": (1, "48 hpf", "2dpf",
         # VERBATIM plan[4].body. Paraphrased for the same wrong reason, now restored.
         "48 hpf is outside the oracle's trained timepoint range.", None),

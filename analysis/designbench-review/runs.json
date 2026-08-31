@@ -21909,7 +21909,7 @@
      }
     ],
     "stage_it_needed": "2-5 dpf",
-    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes (cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. entirely after the atlas window.",
+    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes (cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. entirely after the atlas window. decima_filter_tasks returns target_count=0 for both 'chondrocyte' and 'osteoblast' at 24hpf, and no bone/cartilage/osteoblast/chondrocyte label exists in the 32-celltype atlas at any available timepoint.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
