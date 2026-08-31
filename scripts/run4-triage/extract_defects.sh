@@ -10,7 +10,10 @@ for f in "$T"/*.json; do
   b=$(basename "$f" .json)
   jq '{
     run_id, item_id, tier, species, status, error, schema_valid,
-    schema_violations, schema_warnings, infra_failures, infra_failure_ratio,
+    schema_violations, schema_warnings,
+    trace_claimed_infra_failures: .infra_failures,
+    trace_claimed_infra_failure_ratio: .infra_failure_ratio,
+    observed_failed_calls: ([ .tool_calls[] | select((.full_return // "" | tostring) | test("^Error|Error:|Traceback|Exception|not found|exceeds maximum allowed tokens|No module named|Invalid|must be a non-empty|no response or progress for|timed out after|idle timeout";"i")) ] | length),
     prompt_verbatim,
     plan_pre_execution: (.plan_pre_execution // "" | .[0:3000]),
     final_text_tail: (.final_text // "" | .[-3000:]),
@@ -22,7 +25,7 @@ for f in "$T"/*.json; do
       ret_bytes: (.full_return // "" | tostring | length),
       ret_snippet: (.full_return // "" | tostring | .[0:700]),
       looks_failed: ((.full_return // "" | tostring)
-        | test("^Error|Error:|Traceback|Exception|not found|exceeds maximum allowed tokens|No module named|Invalid|must be a non-empty";"i"))
+        | test("^Error|Error:|Traceback|Exception|not found|exceeds maximum allowed tokens|No module named|Invalid|must be a non-empty|no response or progress for|timed out after|idle timeout";"i"))
     } ]
   }' "$f" > "$OUT/digests/$b.json"
 done
@@ -31,9 +34,11 @@ done
 jq -rs '
   [ .[] | .run_id as $r | .tool_calls[]
     | (.full_return|tostring) as $ret
-    | select($ret | test("^Error|Error:|Traceback|Exception|not found|exceeds maximum allowed tokens|No module named|Invalid|must be a non-empty";"i"))
+    | select($ret | test("^Error|Error:|Traceback|Exception|not found|exceeds maximum allowed tokens|No module named|Invalid|must be a non-empty|no response or progress for|timed out after|idle timeout";"i"))
     | { run:$r, tool:.name, bytes:($ret|length),
-        sig: ( if ($ret|test("exceeds maximum allowed tokens")) then "OVERSIZED_RETURN"
+        sig: ( if ($ret|test("no response or progress for")) then "MCP_IDLE_TIMEOUT_ABORT"
+               elif ($ret|test("timed out after")) then "TOOL_TIMED_OUT"
+               elif ($ret|test("exceeds maximum allowed tokens")) then "OVERSIZED_RETURN"
                elif ($ret|test("Atlas file not found")) then "ATLAS_NOT_FOUND"
                elif ($ret|test("CUDA out of memory")) then "CUDA_OOM"
                elif ($ret|test("No module named")) then ($ret|capture("No module named (?<m>[^\\n\"]+)").m|"MISSING_MODULE "+.)
@@ -55,7 +60,9 @@ jq -rs '{
   distinct_ok_values: ([.[].tool_calls[].ok]|unique),
   distinct_error_values: ([.[].tool_calls[].error]|unique|length),
   calls_with_error_text_in_return:
-    ([.[].tool_calls[]|select((.full_return|tostring)|test("^Error|Error:|Traceback|Exception|exceeds maximum allowed tokens";"i"))]|length),
+    ([.[].tool_calls[]|select((.full_return|tostring)|test("^Error|Error:|Traceback|Exception|not found|exceeds maximum allowed tokens|No module named|Invalid|must be a non-empty|no response or progress for|timed out after|idle timeout";"i"))]|length),
+  calls_that_are_mcp_idle_timeout_aborts:
+    ([.[].tool_calls[]|select((.full_return|tostring)|test("no response or progress for|timed out after";"i"))]|length),
   traces_with_zero_infra_failure_ratio:
     ([.[]|select((.infra_failure_ratio//0)==0)]|length),
   traces_total: length

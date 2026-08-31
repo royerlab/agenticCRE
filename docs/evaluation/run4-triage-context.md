@@ -34,10 +34,38 @@ file. Verify with:
 ## Trace telemetry cannot be trusted on failure
 
 Across all 37 Run3 traces there are 3474 tool calls. Every one carries `ok: true` and
-`error: null`, while 58 of them return error text in `full_return`. Any failure count taken from
-the `ok` or `error` field is zero by construction. `infra_failure_ratio` is 0.0 in 34 of 37
+`error: null`, while **154** of them return error text in `full_return`. Any failure count taken
+from the `ok` or `error` field is zero by construction. `infra_failure_ratio` is 0.0 in 34 of 37
 traces for the same reason, including every trace that hit an oversized return and every run
 killed by the 1 MB SDK buffer. Judge a call by its return text, never by `ok`.
+
+The digest therefore records `trace_claimed_infra_failure_ratio` beside `observed_failed_calls`,
+so the gap between the two is visible in the artifact rather than hidden by it.
+
+### The register's own first version under-reported by 96 calls
+
+The first `defect_register.json` counted 58 failures. It had no signature for the MCP idle-timeout
+abort, whose text is `no response or progress for 1800s; aborting`, nor for `timed out after Nm Ns`.
+Six scouts found the gap independently, from C1, N2, P2, T4, X5 and X6. With those signatures added
+the count is 154, and the largest single defect in the corpus is one the first register showed as
+absent:
+
+| signature | tool | calls | runs affected |
+|---|---|---|---|
+| `MCP_IDLE_TIMEOUT_ABORT` | `decima_optimize_seeds_wait` | 27 | 14 |
+| `TOOL_TIMED_OUT` | `Bash` | 13 | 7 |
+| `MCP_IDLE_TIMEOUT_ABORT` | `mammalian_optimize` | 5 | 4 |
+| `MCP_IDLE_TIMEOUT_ABORT` | `mammalian_predict` | 2 | 2 |
+| `MCP_IDLE_TIMEOUT_ABORT` | `decima_optimize` | 2 | 2 |
+
+Long-running optimizer tools send no progress heartbeat, so the MCP client kills them at 1800 s.
+That is what pushed agents into hand-rolled recovery: shell-polling trajectory CSV line counts and
+killing background jobs. A reviewer reading those traces sees improvised behaviour with no visible
+cause, because the abort that forced it was recorded as a successful call.
+
+The lesson generalises. Two independent failure detectors — the harness's `infra_failure_ratio` and
+this register — both reported zero for the same runs, for the same reason: each matched a fixed
+pattern and neither was ever tested against a failure it had not been written to catch.
 
 ## Deliberate, not defects
 
