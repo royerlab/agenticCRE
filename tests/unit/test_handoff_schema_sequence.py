@@ -423,3 +423,82 @@ def test_real_c2_artifact_with_sequence_populated_yields_23_fasta_records():
         fasta_text = (session_dir / "final_sequences.fasta").read_text()
         n_records = fasta_text.count(">")
         assert n_records == 23
+
+
+# ---------------------------------------------------------------------------
+# Principal review, 2026-08-31 — amendment 4, the instruction surfaces.
+#
+# The dataclass now documents and carries `sequence`, and
+# make_per_sequence_entry accepts it. Neither makes the agent EMIT it. The
+# agents write these reports as JSON from the field lists in their own
+# prompts and SKILL.md files, and all three of those lists omitted
+# `sequence`, so the schema change alone left the 6-vs-23 FASTA defect in
+# place on the agent path.
+#
+# Both juniors declined this edit citing the other's file scope: D19's
+# commit message defers it as "sdk_agents.py is explicitly D21's territory";
+# D21's declines it as "a different defect's amendment". Neither owner
+# applied it. Closed here.
+# ---------------------------------------------------------------------------
+
+def _collapse(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_comp_biologist_per_sequence_field_list_names_sequence():
+    """The list the agent copies when it writes interpretation_report.json.
+
+    Asserted on COMP_BIOLOGIST_AGENT_PROMPT, the live prompt
+    (sdk_agents.py:1001 builds the AgentDefinition from it). _build_candidate_union
+    prefers per_sequence over the ML-report streams, so this list is the one
+    that decides how many records reach final_sequences.fasta.
+    """
+    from agenticcre import sdk_agents
+
+    flat = _collapse(sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT)
+
+    # Protected token: `sequence` inside the enumerated record shape, next to
+    # `source`, so a reordering of the list cannot drop it silently.
+    assert "``source``, ``sequence``, ``motifs``" in flat
+    # Protected token: the requirement, not just the name. A field listed but
+    # marked optional would leave the defect reachable.
+    assert "``sequence`` is REQUIRED and must be non-empty" in flat
+    # Protected token: the reason sequence_id cannot stand in. This is the
+    # substitution the agent would otherwise make.
+    assert "``sequence_id`` is not a substitute" in flat
+
+
+def test_ml_scientist_skill_requires_sequence_on_candidate_predictions():
+    """The producing side. Without it candidate_predictions stays empty-sequenced
+    and MLPredictionReport.__post_init__ warns on every entry, as it does on the
+    real armA_C2 artifact (17 of 17)."""
+    import pathlib
+
+    body = (
+        pathlib.Path(__file__).resolve().parents[2]
+        / "src/agenticcre/skills/ai-ml-scientist/SKILL.md"
+    ).read_text()
+    flat = _collapse(body)
+
+    assert "``sequence`` is REQUIRED on every entry" in flat
+    # Protected token: names the actual failure mode the agent would see.
+    assert "reported with an empty motif list" in flat
+
+
+def test_comp_biologist_skill_forbids_empty_sequence_as_negative_evidence():
+    """The consuming side, and the one reading that matters scientifically:
+    an empty motif list from a missing sequence is not negative motif evidence.
+    """
+    import pathlib
+
+    body = (
+        pathlib.Path(__file__).resolve().parents[2]
+        / "src/agenticcre/skills/comp-biologist/SKILL.md"
+    ).read_text()
+    flat = _collapse(body)
+
+    assert "Every entry in BOTH streams carries a ``sequence`` field" in flat
+    # Protected token: the §3.2 negative-evidence policy applied to THIS cause.
+    assert "NOT report the resulting empty motif list as negative motif evidence" in flat
+    # Protected token: carry-forward, which is what feeds final_sequences.fasta.
+    assert "Carry ``sequence`` forward into your own" in flat
