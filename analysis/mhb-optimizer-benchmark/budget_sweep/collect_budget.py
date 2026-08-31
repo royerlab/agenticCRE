@@ -35,8 +35,24 @@ NEW = {
 REUSED = {"ism": ("ISM", 60000), "sa": ("SA", 8000), "adalead": ("AdaLead", 240)}
 
 
+def _drop_seed_row(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop an ISM producer's round-0 row (the UNMUTATED seed, D12).
+
+    zebrafish_decima_tools.optimize_sequence writes the seed as round 0 so a
+    consumer can see the true starting point. It is not a step of the search,
+    so an argmax over the score column can return the seed as the run's best on
+    a declining trajectory. SA, stochastic hill-climbing and AdaLead start at
+    round 1, so this is a no-op for them. Same guard as harmonize.py and
+    collect_scores.py.
+    """
+    if "round" not in df.columns:
+        return df
+    rounds = pd.to_numeric(df["round"], errors="coerce")
+    return df[rounds != 0]
+
+
 def best_row(csv_path: Path):
-    df = pd.read_csv(csv_path)
+    df = _drop_seed_row(pd.read_csv(csv_path))
     r = df.loc[df["specificity"].idxmax()]
     return float(r["specificity"]), float(r["target_mean"]), float(r["background_mean"])
 
