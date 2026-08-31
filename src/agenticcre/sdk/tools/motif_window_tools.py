@@ -143,17 +143,51 @@ def _scan_cisbp(sequence: str) -> List[Dict[str, Any]]:
     return hits
 
 
-def _scan_jaspar(sequence: str, pval_threshold: float) -> List[Dict[str, Any]]:
-    from agenticcre.sdk.tools.jaspar_tools import jaspar_scan
+class MotifScanUnavailable(RuntimeError):
+    """The PWM database could not be loaded, so no scan was performed.
+
+    Raised instead of returning an empty hit list. An empty hit list is
+    indistinguishable from "this sequence has no motifs", and the caller
+    then reports a zero-hit window profile as a measurement. Before D04 that
+    is exactly what happened: ``_scan_jaspar`` did ``if "error" in res:
+    return []`` and ``score_motif_windows`` returned
+    motif_db='JASPAR2024_CORE_vertebrates', n_motifs_in_db=-1 and an
+    all-zero profile with no error, note or caveat key anywhere.
+    """
+
+    def __init__(self, message: str, database: Optional[str] = None):
+        super().__init__(message)
+        self.message = message
+        self.database = database
+
+
+def _scan_jaspar(
+    sequence: str, pval_threshold: float
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Scan via JASPAR PWMs.
+
+    Returns ``(hits, meta)``. ``meta`` carries the real PWM count and the
+    pre-truncation hit total. Raises ``MotifScanUnavailable`` when the scan
+    did not run.
+    """
+    from agenticcre.sdk.tools.jaspar_tools import (
+        MAX_MOTIF_HITS_RETURNED,
+        jaspar_scan,
+    )
 
     res = jaspar_scan(
         sequence=sequence,
         pval_threshold=pval_threshold,
-        top_n=10_000,
+        top_n=MAX_MOTIF_HITS_RETURNED,
         return_positions=True,
     )
     if "error" in res:
-        return []
+        raise MotifScanUnavailable(res["error"], database=res.get("database"))
+    meta = {
+        "n_motifs_in_db": int(res.get("n_motifs_scanned", 0) or 0),
+        "n_hits_total": int(res.get("n_hits_total", len(res.get("motifs", [])))),
+        "max_hits_returned": MAX_MOTIF_HITS_RETURNED,
+    }
     hits: List[Dict[str, Any]] = []
     for m in res.get("motifs", []):
         hits.append(
@@ -167,7 +201,9 @@ def _scan_jaspar(sequence: str, pval_threshold: float) -> List[Dict[str, Any]]:
                 "match": m.get("matched_seq", ""),
             }
         )
-    return hits
+    meta["n_hits_used"] = len(hits)
+    meta["hits_truncated"] = meta["n_hits_total"] > len(hits)
+    return hits, meta
 
 
 def _aggregate_window(
@@ -211,6 +247,23 @@ def _aggregate_window(
     }
 
 
+def _collect_hits(
+    seq: str, organism: str, pval_threshold: float
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Scan ``seq`` once for the whole sequence and report scan metadata."""
+    if organism == "zebrafish":
+        hits = _scan_cisbp(seq)
+        return hits, {
+            "n_motifs_in_db": len(_load_cisbp_zebrafish()),
+            "n_hits_total": len(hits),
+            "n_hits_used": len(hits),
+            "hits_truncated": False,
+        }
+    if organism in ("human", "mouse"):
+        return _scan_jaspar(seq, pval_threshold)
+    raise ValueError(f"Unsupported organism: {organism!r}")
+
+
 def score_motif_windows(
     sequence: str,
     organism: str,
@@ -236,25 +289,61 @@ def score_motif_windows(
         pval_threshold: p-value threshold for JASPAR scanning (ignored for
             zebrafish path).
         include_hit_positions: include per-hit positions inside each window.
+
+    Returns:
+        On success: ``motif_scan_available`` True, ``motif_db``,
+        ``n_motifs_in_db`` (the real PWM count -- this used to be a
+        hardcoded ``-1`` on the JASPAR path), ``n_hits_total``,
+        ``n_hits_used``, ``hits_truncated``, and the top-``top_k``
+        ``windows``.
+
+        On failure: ``error``, ``motif_scan_available`` False,
+        ``n_motifs_in_db`` None and an EMPTY ``windows`` list. An error means
+        the scan did not run; motif evidence is UNAVAILABLE, not absent.
+
+    Raises:
+        ValueError: unsupported ``organism``.
     """
     seq = sequence.upper()
+
+    if organism == "zebrafish":
+        motif_db = "cisBP_v2_danio_rerio"
+    elif organism in ("human", "mouse"):
+        motif_db = "JASPAR2024_CORE_vertebrates"
+    else:
+        raise ValueError(f"Unsupported organism: {organism!r}")
+
+    try:
+        hits, scan_meta = _collect_hits(seq, organism, pval_threshold)
+    except MotifScanUnavailable as exc:
+        # Do NOT fall through to an all-zero profile. A profile of zeros is
+        # read as "this sequence has no motifs", which is a measurement this
+        # call never made.
+        return {
+            "error": exc.message,
+            "motif_scan_available": False,
+            "full_length": len(seq),
+            "motif_db": motif_db,
+            "n_motifs_in_db": None,
+            "window": window,
+            "stride": stride,
+            "windows": [],
+            "caveat": (
+                "No motif scan was performed, so motif evidence is "
+                "UNAVAILABLE for this sequence. Do not read the empty "
+                "window list as absence of motifs. Fix the PWM backend "
+                "(see the error above) and re-run, or score with "
+                "fimo_scan against a database that is installed."
+            ),
+        }
+
     if len(seq) < window:
         # Single window — just score the full sequence
-        if organism == "zebrafish":
-            hits = _scan_cisbp(seq)
-            motif_db = "cisBP_v2_danio_rerio"
-            n_motifs = len(_load_cisbp_zebrafish())
-        elif organism in ("human", "mouse"):
-            hits = _scan_jaspar(seq, pval_threshold)
-            motif_db = "JASPAR2024_CORE_vertebrates"
-            n_motifs = -1
-        else:
-            raise ValueError(f"Unsupported organism: {organism!r}")
         agg = _aggregate_window(hits, 0, len(seq), celltype_motifs, include_hit_positions)
         return {
             "full_length": len(seq),
             "motif_db": motif_db,
-            "n_motifs_in_db": n_motifs,
+            "motif_scan_available": True,
             "window": window,
             "stride": stride,
             "windows": [
@@ -266,18 +355,8 @@ def score_motif_windows(
                     **agg,
                 }
             ],
+            **scan_meta,
         }
-
-    if organism == "zebrafish":
-        hits = _scan_cisbp(seq)
-        motif_db = "cisBP_v2_danio_rerio"
-        n_motifs = len(_load_cisbp_zebrafish())
-    elif organism in ("human", "mouse"):
-        hits = _scan_jaspar(seq, pval_threshold)
-        motif_db = "JASPAR2024_CORE_vertebrates"
-        n_motifs = -1
-    else:
-        raise ValueError(f"Unsupported organism: {organism!r}")
 
     all_windows: List[Dict[str, Any]] = []
     for start in range(0, len(seq) - window + 1, stride):
@@ -304,8 +383,9 @@ def score_motif_windows(
     return {
         "full_length": len(seq),
         "motif_db": motif_db,
-        "n_motifs_in_db": n_motifs,
+        "motif_scan_available": True,
         "window": window,
         "stride": stride,
         "windows": top,
+        **scan_meta,
     }

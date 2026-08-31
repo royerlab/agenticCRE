@@ -66,6 +66,15 @@ dev = [
     "pytest~=7.1",
     "pytest-asyncio>=0.21",
 ]
+# JASPAR PWM scanning (jaspar_scan / fimo_scan(motif_db="jaspar_2024") /
+# score_motif_windows for human+mouse). Deliberately NOT in `dependencies`:
+# grelu pulls torch and would change what every CI install builds. Without
+# this extra those tools return an error naming it, and motif evidence is
+# reported UNAVAILABLE rather than as absence of motifs.
+motifs = [
+    "grelu>=1.1",
+    "pyjaspar>=3.0",
+]
 notebook = [
     "jupyterlab",
     "matplotlib",
