@@ -7,6 +7,7 @@ and RefSeq Functional Elements use the same organism naming and coordinates.
 
 from __future__ import annotations
 
+import contextvars
 import os
 import time
 from dataclasses import dataclass
@@ -42,6 +43,42 @@ _HISTORICAL_ASSEMBLIES = {
 }
 
 _LAST_ENTREZ_REQUEST = 0.0
+
+# Bound on one NCBI request, in seconds. ``Bio.Entrez._open`` calls
+# ``urlopen(request)`` with no timeout argument (Bio/Entrez/__init__.py:634,
+# biopython 1.85), so without this a stalled connection blocks forever: run3's
+# mammalian_known_cres("MYH7", sources=["ncbi_rfe"]) was killed by the 1800 s
+# MCP idle limit having sent a request that neither returned nor errored.
+#
+# The worst case differs by phase, and the three phases are not one number.
+# Measured against a localhost server that accepts and never answers, with the
+# bound set to 0.75 s and sleep_between_tries at 0:
+#   * connect: urllib wraps the OSError in URLError (request.py:1350), which
+#     Bio.Entrez._open treats as transient and retries -- 3 urlopen attempts
+#     observed. Worst case is
+#     max_tries * timeout + (max_tries - 1) * sleep_between_tries
+#     = 3*30 + 2*15 = 120 s with biopython's defaults.
+#   * header read: ``h.getresponse()`` sits OUTSIDE that wrapper
+#     (request.py:1346-1352), so the timeout arrives as a bare TimeoutError --
+#     neither HTTPError nor URLError. Bio.Entrez._open never sees it and never
+#     retries: 1 attempt observed, so 30 s, not 120 s.
+#   * deferred body read: same bare TimeoutError, and it happens after _open has
+#     returned (ncbi_rfe.py:81-83 runs SeqIO.read on the handle). 1 attempt, 30 s.
+ENTREZ_TIMEOUT_SECONDS = 30.0
+ENTREZ_TIMEOUT_ENV = "AGENTICCRE_ENTREZ_TIMEOUT"
+
+# The bound for the request currently in flight ON THIS THREAD. A ContextVar,
+# not ``socket.setdefaulttimeout``: entrez_request runs inside
+# ``asyncio.to_thread`` (mcp/mammalian_server.py:277) and every MCP server here
+# is ``create_sdk_mcp_server``, so all five share the agent's process with 54
+# to_thread sites under src/agenticcre/mcp/. A process-global default was
+# measured leaking two ways -- an unrelated socket created while an Entrez call
+# was in flight inherited 30.0 s, and two overlapping calls left the process
+# default at 30.0 for good -- and mammalian_list_celltypes reaching
+# cellxgene_census over S3/TileDB can exceed 30 s legitimately.
+_ENTREZ_TIMEOUT: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "agenticcre_entrez_timeout", default=None
+)
 
 
 @dataclass(frozen=True)
@@ -105,11 +142,65 @@ def throttle_entrez(max_requests_per_second: float = 3.0) -> None:
     _LAST_ENTREZ_REQUEST = time.monotonic()
 
 
+def _entrez_timeout() -> float | None:
+    """Seconds to allow one Entrez call. ``None`` (or <= 0) means no bound."""
+    raw = os.environ.get(ENTREZ_TIMEOUT_ENV)
+    try:
+        seconds = ENTREZ_TIMEOUT_SECONDS if raw is None else float(raw)
+    except ValueError:
+        seconds = ENTREZ_TIMEOUT_SECONDS
+    return seconds if seconds > 0 else None
+
+
+def _install_entrez_timeout_hook(entrez: Any) -> bool:
+    """Make ``Bio.Entrez``'s own ``urlopen`` pass this call's timeout.
+
+    E-utilities has no timeout parameter and ``Bio.Entrez._open`` calls the
+    module-level ``urlopen(request)`` with no timeout argument, so that name is
+    the only place a bound can be injected. ``urlopen`` fixes the timeout on the
+    socket when it creates it, so the bound covers the deferred read of the
+    returned handle as well -- ncbi_rfe.py:81-83 reads the body after
+    ``entrez_request`` has returned.
+
+    Scope: this rebinds one attribute on ``Bio.Entrez`` and affects only the
+    requests ``Bio.Entrez`` itself makes. The timeout VALUE comes from a
+    ContextVar, so nothing outside the calling thread's own Entrez request is
+    bounded, and no process-wide socket default is touched. Installed once and
+    idempotent; re-wraps if something else replaced the name (a test double).
+    Returns False when there is nothing to wrap, in which case the caller runs
+    unbounded rather than pretending otherwise.
+    """
+    current = getattr(entrez, "urlopen", None)
+    if current is None:
+        return False
+    if getattr(current, "_agenticcre_entrez_timeout_hook", False):
+        return True
+
+    def timed_urlopen(request: Any, *args: Any, **kwargs: Any) -> Any:
+        seconds = _ENTREZ_TIMEOUT.get()
+        if seconds is not None and not args and "timeout" not in kwargs:
+            kwargs["timeout"] = seconds
+        return current(request, *args, **kwargs)
+
+    timed_urlopen._agenticcre_entrez_timeout_hook = True  # type: ignore[attr-defined]
+    entrez.urlopen = timed_urlopen
+    return True
+
+
 def entrez_request(method: Any, *args: Any, **kwargs: Any) -> Any:
-    """Run an Entrez request with shared configuration + throttling."""
-    configure_entrez()
+    """Run an Entrez request with shared configuration, throttling + a timeout."""
+    entrez = configure_entrez()
     throttle_entrez()
-    return method(*args, **kwargs)
+    seconds = _entrez_timeout()
+    if seconds is None or not _install_entrez_timeout_hook(entrez):
+        return method(*args, **kwargs)
+    token = _ENTREZ_TIMEOUT.set(seconds)
+    try:
+        return method(*args, **kwargs)
+    finally:
+        # Safe to reset before the body is read: urlopen has already stamped the
+        # timeout onto the socket this call owns.
+        _ENTREZ_TIMEOUT.reset(token)
 
 
 def _read_entrez(handle: Any) -> Any:
@@ -247,6 +338,8 @@ def resolve_gene_window(
 
 __all__ = [
     "ASSEMBLY_BY_SPECIES",
+    "ENTREZ_TIMEOUT_ENV",
+    "ENTREZ_TIMEOUT_SECONDS",
     "GeneWindow",
     "TAXON_BY_SPECIES",
     "configure_entrez",

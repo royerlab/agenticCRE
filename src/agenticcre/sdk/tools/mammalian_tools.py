@@ -14,7 +14,7 @@ import random
 
 import pandas as pd
 
-from agenticcre.annotations import fetch_known_cres
+from agenticcre.annotations import PARTIAL_COVERAGE_PREFIX, fetch_known_cres
 from agenticcre.data.mammalian_atlases import (
     normalise_mammalian_organism,
     tissue_to_celltypes,
@@ -399,7 +399,7 @@ def mammalian_known_cres(
     from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
 
     assembly = ASSEMBLY_BY_SPECIES.get(org, "unknown")
-    return {
+    payload: Dict[str, Any] = {
         "gene_symbol": gene_symbol,
         "organism": org,
         "species": org,
@@ -451,6 +451,15 @@ def mammalian_known_cres(
         "columns": list(df.columns),
         "records": _as_records(df),
     }
+    # A source that failed while another answered must say so at the TOP LEVEL,
+    # not only per row. `records` is empty whenever the frame is -- and a
+    # surviving source legitimately returns an empty frame -- so a per-row note
+    # disappears exactly when it is load-bearing, turning an infrastructure
+    # failure into the scientific claim "no known CREs near this gene".
+    source_errors = getattr(df, "attrs", {}).get("source_errors")
+    if source_errors:
+        payload["source_status_note"] = PARTIAL_COVERAGE_PREFIX + str(source_errors)
+    return payload
 
 
 def mammalian_list_celltypes(
