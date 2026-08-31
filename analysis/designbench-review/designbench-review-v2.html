@@ -64,6 +64,10 @@
   .brand span{display:block;font-family:var(--mono);font-size:.68rem;font-weight:400;
               color:var(--ink-faint);letter-spacing:.1em;text-transform:uppercase;line-height:1.3}
   .where{display:flex;align-items:center;gap:.3rem}
+  .vpread{font-family:var(--mono);font-size:.64rem;letter-spacing:.03em;
+          color:var(--ink-faint);white-space:nowrap;cursor:help}
+  .vpread b{font-weight:700;color:var(--ink-soft)}
+  .vpread .bad{color:var(--warn);font-weight:700}
   .step{cursor:pointer;border:1px solid var(--rule);background:var(--paper);color:var(--ink-soft);
         font-size:.95rem;line-height:1;padding:.3rem .5rem;border-radius:3px;font-family:var(--body)}
   .step:hover{border-color:var(--accent);color:var(--accent-ink)}
@@ -128,13 +132,23 @@
      exercise. The same text is column `how_to_judge` of every row of the reviewer's
      sheet, so hiding it here is a disclosure, not a loss. */
   body:not([data-local-hints]) .ri-h{display:none}
+  /* Round one hid VER-1 inside the rail's own scrollbar and nobody saw it go: a
+     scrollbar is the affordance that already failed here once. When the rail
+     cannot show every item it now says so ABOVE the list, where a reviewer who
+     is about to conclude "eleven items, that is all of them" will read it first. */
+  .rail-clip{position:sticky;top:-.45rem;z-index:2;
+             margin:-.45rem -.7rem .3rem;padding:.3rem .7rem;
+             background:var(--warn);color:var(--card);font-size:.72rem;
+             font-weight:700;line-height:1.3}
   /* Below the breakpoint the rail is a compact two-column block at the top of the
-     page. A 1440 px laptop must still get the pinned version, so the breakpoint is
-     1240, not 1480, and the width scales rather than stepping. */
-  @media (max-width:1239px){
+     page and it scrolls away with the trace, which is the reading-to-scoring loop
+     the whole rail exists to close. So the breakpoint is as low as the content
+     column can stand: at 1100 the rail takes 17rem and block 3 still gets 769 px.
+     It was 1240, which left every 1100-1239 window unpinned. */
+  @media (max-width:1099px){
     .rail-l{grid-template-columns:1fr 1fr;gap:.3rem .9rem}
   }
-  @media (min-width:1240px){
+  @media (min-width:1100px){
     :root{--rail-w:clamp(17rem,20vw,21rem)}
     .wrap{padding-right:calc(var(--rail-w) + 2.2rem)}
     .rail{position:fixed;top:calc(var(--topbar-h,3.2rem) + .7rem);right:clamp(.7rem,3vw,1.5rem);
@@ -145,7 +159,7 @@
      width only, so 13 items still overflowed a 1366x768 screen into the rail's
      own scrollbar -- which is exactly how VER-1 got hidden. On a short screen
      the list goes two-column and the rail widens to carry it. */
-  @media (min-width:1240px) and (max-height:860px){
+  @media (min-width:1100px) and (max-height:860px){
     :root{--rail-w:clamp(22rem,30vw,28rem)}
     .rail-l{grid-template-columns:1fr 1fr;gap:.14rem .85rem}
     .ri{grid-template-columns:3.3rem 1fr}
@@ -807,6 +821,23 @@
   .ri[data-live]{background:var(--accent-wash);border-radius:2px}
   .ri[data-live] .ri-c{color:var(--accent-ink)}
 
+  /* Making the rail pinned gives it a height budget it did not have while it was
+     static, and the live control spent about 110 px of that budget. On a 768-class
+     screen the viewport is nearer 640 px once browser chrome is taken, so below
+     800 px the rail drops its comment box and its key hint: roughly 55 px back.
+     Nothing is lost. The rail box only ever wrote THROUGH to the canonical `.cmt`
+     in block 6, and it is the canonical one the required-note gate reads, so the
+     gate still fires. The cue that a note is required stays, and now names where
+     to type it. Ordered after the two-column rule on purpose: shrink the map
+     first, drop a control second. */
+  @media (min-width:1100px) and (max-height:800px){
+    .rail-cmt{display:none}
+    .rl-hint{display:none}
+    .rail-live[data-need="1"]::after{content:"why? \2014 required; type it in block 6";
+      display:block;margin-top:.24rem;font-size:.64rem;font-weight:700;
+      color:var(--warn);line-height:1.25}
+  }
+
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -830,6 +861,12 @@
   </div>
   <button class="tb seen" id="seen" aria-pressed="false"
           title="Marks this task read in THIS browser only. It records no score and is not shared.">Mark read</button>
+  <!-- Every geometry question about this page has had to be put to a reviewer in
+       words -- "does the panel scroll away?", "can you see VER-1?" -- because the
+       only instrument any of us has is somebody else's window. This turns each of
+       those into a number they can read back. It costs one line of the topbar. -->
+  <span class="vpread" id="vpread"
+        title="Your window, whether the scoring panel is pinned beside the trace, and whether it is showing every rubric item. Quote this line if you report a layout problem."></span>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
        the two data controls. Only the active reviewer's name input lays out. -->
   <div class="whoami" id="whoami"></div>
@@ -877,6 +914,8 @@
   everything except the Submit button works offline.</p></noscript>
 
   <aside class="rail" id="rail" aria-label="Rubric for the task on screen">
+    <!-- Shown only when the rail cannot fit its own contents. Filled by the glue. -->
+    <p class="rail-clip" id="railclip" hidden></p>
     <div class="rail-h">Scoring <b id="railid">&mdash;</b>
       <span><b id="nitems2">&mdash;</b> items &middot; click one to jump to its row</span>
       <button class="tb rh-t" id="hints" aria-pressed="false"
@@ -3780,7 +3819,7 @@
     else body.setAttribute('data-local-empty', '1');
   }
 
-  /* The rubric rail's how-to-judge text. Off by default so all 12 items fit a laptop
+  /* The rubric rail's how-to-judge text. Off by default so all 13 items fit a laptop
      without the rail growing its own scrollbar and hiding VER-1. */
   var hintBtn = document.getElementById('hints');
   function paintHints() {
@@ -4265,6 +4304,70 @@
   document.addEventListener('input', repaint);
   window.addEventListener('click', repaint, true);
 
+  /* ---- the rail's own scrollbar, made loud ------------------------------
+     The rail is pinned, so it is bounded by viewport HEIGHT and it can run out
+     of room: a tall topbar, the how-to-judge text switched on, or simply a short
+     screen. When that happened in round one the rail grew a scrollbar, VER-1 went
+     below the fold, and the reviewer had no way to know. `overflow:auto` is the
+     backstop and it stays; what changes is that it can no longer fail quietly.
+     Counting the rows rather than the pixels is deliberate -- "2 more items
+     below" is a fact a reviewer can act on, where "the panel scrolls" is not. */
+  function paintClip() {
+    var rail = document.getElementById('rail');
+    var box = document.getElementById('railclip');
+    var vp = document.getElementById('vpread');
+    if (!rail) return;
+    var rows = rail.querySelectorAll('.ri');
+    /* 4 px, not 0: sub-pixel rounding on a fractional rem makes scrollHeight
+       exceed clientHeight by a fraction on a rail that fits perfectly. */
+    var over = rail.scrollHeight - rail.clientHeight;
+    var floor = rail.scrollTop + rail.clientHeight, n = 0;
+    if (over > 4) {
+      Array.prototype.forEach.call(rows, function (li) {
+        if (li.offsetTop + li.offsetHeight > floor) n++;
+      });
+    }
+    if (box) {
+      if (over <= 4) { box.hidden = true; }
+      else {
+        box.hidden = false;
+        box.textContent = n
+          ? '▼ ' + n + ' more rubric item' + (n === 1 ? '' : 's') +
+            ' below — scroll this panel'
+          : '▼ more below — scroll this panel';
+      }
+    }
+    /* The same numbers, in the topbar, where they survive the rail being the
+       thing that is broken. Written from this one function so the readout and
+       the warning can never disagree. */
+    if (vp) {
+      var pinned = false;
+      try { pinned = getComputedStyle(rail).position === 'fixed'; } catch (e) {}
+      vp.innerHTML =
+        '<b>' + window.innerWidth + '&times;' + window.innerHeight +
+        '</b> \u00b7 panel ' +
+        (pinned ? 'pinned' : '<span class="bad">scrolls away</span>') +
+        ' \u00b7 ' +
+        (over > 4
+          ? '<span class="bad">' + n + ' of ' + rows.length + ' items hidden</span>'
+          : 'all ' + rows.length + ' items shown');
+    }
+  }
+
+  /* Debounced, and 60 ms rather than a frame: the how-to-judge toggle runs from
+     the page's own inline handler and changes the rail's height after this
+     listener has already seen the click. */
+  var clipT = 0;
+  function clipSoon() {
+    if (clipT) return;
+    clipT = setTimeout(function () { clipT = 0; paintClip(); }, 60);
+  }
+  window.addEventListener('resize', clipSoon);
+  document.addEventListener('click', clipSoon, true);
+  document.addEventListener('change', clipSoon);
+  var railBox = document.getElementById('rail');
+  if (railBox) railBox.addEventListener('scroll', clipSoon);
+
   /* Start the transport layer last: it queries the panes, the grid and the
      picker, all of which the renderer has already built. */
   if (window.DBTransport) {
@@ -4273,6 +4376,7 @@
     paintScored();
     paintComplete();
     railSelect(RUBRIC_CODES[0], false);
+    paintClip();
   }
 })();
 </script>
