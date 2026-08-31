@@ -330,6 +330,9 @@ analysis/seed-exploration/figures/si1-pareto-sweep/*.pdf
 analysis/seed-exploration/figures/si1-pareto-sweep/*.png
 analysis/seed-exploration/figures/si1-pareto-sweep/*.svg
 
+# designbench-review: verification evidence is committed, but not regenerable duplicates
+analysis/designbench-review/scratchpad/**/*.bak
+analysis/designbench-review/scratchpad/**/*.good
 # Figure S7 (agent plan-quality eval): same rule as S1 above -- regenerable in
 # seconds from the committed score table by a committed script.
 # See analysis/eval-plan-quality/figures/si7-plan-quality/README.md (tracked).
