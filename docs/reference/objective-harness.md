@@ -112,7 +112,7 @@ gap_k = T_k − B                             # simple
 gap_k = T_k                                 # target_only
 ```
 
-The gaps combine with a soft-min (log-sum-exp), sharpness `β = softmin_beta`, default 6.0:
+The gaps combine with a soft-min (log-sum-exp), sharpness `β = softmin_beta`, default 4.0 (swept — see section 5 item 7):
 
 ```
 score = −(1/β) · log( Σ_k exp(−β · gap_k) )
@@ -126,7 +126,7 @@ large negative gaps do not overflow.
 **Why not a mean.** A mean cannot distinguish a balanced design from one that abandoned a
 target. With two targets, background 0.05 and `simple` gaps:
 
-| Design | Per-target T | Gaps | Mean | Soft-min (β=6) |
+| Design | Per-target T | Gaps | Mean | Soft-min (β=6, as measured) |
 |---|---|---|---|---|
 | Balanced | 1.0, 1.0 | 0.95, 0.95 | 0.950 | 0.835 |
 | Lopsided | 1.9, 0.1 | 1.85, 0.05 | 0.950 | 0.050 |
@@ -313,8 +313,48 @@ State these in the Methods section.
    that 52% of labels exist at one timepoint only, most multi-timepoint requests will be
    refused. That is refuse-all, not proceed-on-survivors: a deliberate difference from the
    multi-target rule in 3.3, because a trajectory with holes has no defined shape.
-7. **Soft-min `β = 6.0` is a default, not a fitted value.** It was chosen to sit between a
-   mean and a hard minimum. It has not been swept against design outcomes.
+7. **Soft-min `β = 4.0` is the swept default.** It was originally set to 6.0 to sit
+   between a mean and a hard minimum, without measurement. It has since been swept
+   against design outcomes: 33 ISM runs, `β ∈ {1, 2, 4, 6, 10, 20, exact minimum}` ×
+   three target-pair conflict regimes at 16hpf, plus a K=3 block and a three-start
+   replication block, all `log_gap`, real reporter scaffold, 40 rounds each at an
+   identical 24,001 oracle calls (`analysis/multitarget-beta-sweep/`).
+
+   Arms were scored on `min_k T_k`, never on the soft-min value itself: at fixed
+   predictions the soft-min falls monotonically in β, so ranking on it orders the arms by
+   β and would have concluded "the exact minimum wins everywhere" from an aggregation
+   constant. That is the same failure the `best_seed` fix removed.
+
+   Paired over three start sequences on the hardest pair (`notochord` + `heart`):
+
+   | contrast | per-start Δ min(T_k) | mean | 95% CI | same sign |
+   |---|---|---|---|---|
+   | `β=4` − `β=6` | +0.154, +0.113, +0.069 | **+0.112** | [+0.007, +0.218] | 3/3 |
+   | `β=4` − `β=1` | +0.225, +0.210, +0.157 | **+0.197** | [+0.110, +0.285] | 3/3 |
+   | `β=6` − `β=1` | +0.071, +0.096, +0.088 | +0.085 | [+0.053, +0.117] | 3/3 |
+
+   `β=4` wins on every start and more than doubles the gain that had justified `β=6` over
+   a near-mean aggregation. The plateau rule independently selected `β=4` on two of the
+   three difficulty levels, including the hardest.
+
+   β rebalances rather than lifts: on the conflicting pairs the strong target *falls* as β
+   rises while the weak one rises. All targets stay above the 0.5 gate here, so the trade
+   is acceptable, but it is a trade.
+
+   What this does not establish. The `β=4` − `β=6` interval's lower bound is **+0.007 at
+   n=3** — supported, not settled. **Nothing above `β=6` is resolved**: the exact minimum
+   minus `β=6` is +0.108 [−0.172, 0.388], sign-unstable across starts, needing 18 starts
+   per arm to separate. The exact minimum is also the least reproducible arm (across-start
+   SD 0.085 against 0.013 at `β=6`) and the only one that stalled — 5 non-improving rounds
+   at K=3, the flat-gradient-on-a-tie case (`soft_min([0.7,0.7], β=6)` = 0.584 against an
+   exact minimum of 0.700).
+
+   Measured at **40 ISM rounds, which is not convergence** (log_gap rises to ~50 on this
+   scaffold). One objective, one timepoint, one scaffold, Zebrahub only.
+
+   `β` is inert for K=1, so no single-target design or figure is affected by this default.
+   If you change it, re-run the sweep: the value is evidence, not taste.
+   `tests/unit/test_multitarget_objective.py` pins all five declarations.
 8. **The `dark_target` cutoff is a heuristic**, not a calibrated detection threshold.
 
 ---

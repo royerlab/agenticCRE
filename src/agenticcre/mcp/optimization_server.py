@@ -115,9 +115,9 @@ def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
                 "description": (
                     "Soft-min sharpness for multi-target runs. Higher = closer "
                     "to a hard worst-target minimum; lower = closer to a mean. "
-                    "Ignored for a single target. Default 6.0."
+                    "Ignored for a single target. Default 4.0."
                 ),
-                "default": 6.0,
+                "default": 4.0,
             },
             "start_sequence": {
                 "type": "string",
@@ -1048,9 +1048,9 @@ _GRELU_ONLY_KEYS = frozenset({
                 "type": "number",
                 "description": (
                     "Decima multi-target only: soft-min sharpness over "
-                    "per-target gaps. Ignored for a single target. Default 6.0."
+                    "per-target gaps. Ignored for a single target. Default 4.0."
                 ),
-                "default": 6.0,
+                "default": 4.0,
             },
             "model": {
                 "type": "string",

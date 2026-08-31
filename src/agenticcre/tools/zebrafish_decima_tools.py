@@ -789,7 +789,7 @@ class ZebrafishDecimaTools:
         objective_mode: str = "log_gap",
         # Multi-target: soft-min sharpness over per-target gaps. Ignored for a
         # single target (soft_min of one value is that value).
-        softmin_beta: float = 6.0,
+        softmin_beta: float = 4.0,
         similarity_power: float = 2.0,
         # Min-gap objective parameters (Schema 3)
         min_gap_top_k: int = 1,
@@ -1752,7 +1752,7 @@ class ZebrafishDecimaTools:
         background_indices: 'np.ndarray',
         objective_mode: str = "log_gap",
         ratio_epsilon: float = 0.1,
-        softmin_beta: float = 6.0,
+        softmin_beta: float = 4.0,
     ) -> tuple:
         """Aggregate K per-target gaps with a soft-min.
 

@@ -588,3 +588,36 @@ def test_supported_args_survive_dispatch():
     assert seen["payload"]["timepoint"] == "16hpf"
     assert seen["payload"]["objective_mode"] == "log_gap"
     assert "ignored_args" not in out
+
+# ---------------------------------------------------------------------------
+# The shipped default, pinned to the sweep that chose it
+# ---------------------------------------------------------------------------
+
+def test_softmin_beta_default_is_4_everywhere():
+    """beta=4.0 is the swept default (analysis/multitarget-beta-sweep).
+
+    Paired over three start sequences on the hardest target pair,
+    beta=4 raises min(T_k) by +0.112 over beta=6 (95% CI [+0.007, +0.218],
+    same sign 3/3) and by +0.197 over near-mean beta=1. If you change this
+    default, re-run the sweep — the value is evidence, not taste.
+
+    Every declaration must agree: a signature and a schema that disagree mean
+    the effective default depends on which entry point the caller used.
+    """
+    import inspect
+    from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
+    from agenticcre.sdk.tools.decima_tools import decima_optimize
+
+    for fn in (ZebrafishDecimaTools.optimize_sequence,
+               ZebrafishDecimaTools._compute_multitarget_objective,
+               decima_optimize):
+        p = inspect.signature(fn).parameters["softmin_beta"]
+        assert p.default == 4.0, f"{fn.__qualname__} defaults to {p.default}"
+
+
+def test_mcp_schema_defaults_match_the_python_default():
+    from agenticcre.mcp import optimization_server as srv
+    for tool in (srv.decima_optimize_mcp, srv.optimize_sequence_mcp):
+        prop = tool.input_schema["properties"].get("softmin_beta")
+        assert prop is not None, f"{tool.name} lost its softmin_beta property"
+        assert prop["default"] == 4.0, f"{tool.name} schema says {prop['default']}"
