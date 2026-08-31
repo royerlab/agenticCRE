@@ -444,3 +444,87 @@ def test_prompts_say_mammalian_naturalness_is_unavailable():
     for where, text in sites.items():
         flat = " ".join(text.split())
         assert marker in flat, f"{where} does not state the mammalian gap"
+
+
+# ---------------------------------------------------------------------------
+# Principal review, 2026-08-31. The three prose sites above are:
+#   sdk/prompts.py            ORCHESTRATOR_SYSTEM_PROMPT   — live
+#   sdk_agents.py             ANALYSIS_SPECIALIST_PROMPT   — RETIRED
+#   sdk/agent_definitions.py  VALIDATION_AGENT             — legacy config
+#
+# sdk_agents.py:1092/1181/1292 mark the specialists retired: only three role
+# agents are active. The agent that actually calls both tools is the
+# comp-biologist, whose live prompt is COMP_BIOLOGIST_AGENT_PROMPT
+# (sdk_agents.py:1001 builds its AgentDefinition from that string). Its Step 4
+# was left telling the agent the two checks "test different things" and said
+# nothing about the refusal, so the guard reached the agent as an unexplained
+# tool failure. These tests pin the live surface.
+# ---------------------------------------------------------------------------
+
+def _live_comp_biologist_prompt() -> str:
+    """Whitespace-collapsed text of the prompt the running agent is given."""
+    from agenticcre import sdk_agents
+
+    return " ".join(sdk_agents.COMP_BIOLOGIST_AGENT_PROMPT.split())
+
+
+def test_live_comp_biologist_prompt_states_the_mammalian_gap():
+    """The refusal must not read to the running agent as a tool failure.
+
+    Asserted on COMP_BIOLOGIST_AGENT_PROMPT specifically, not on
+    ANALYSIS_SPECIALIST_PROMPT: an edit to the retired specialist is invisible
+    to every live run, so a test that accepts either site cannot tell a
+    shipped fix from an inert one.
+    """
+    flat = _live_comp_biologist_prompt()
+
+    # Protected token: the fact that no such asset exists. Guards against a
+    # future edit that reinstates "run both checks" with no species caveat.
+    assert "no human or mouse naturalness asset" in flat
+    # Protected token: the refusal's classification. Guards the retry ban and
+    # the "not an infrastructure failure" reading.
+    assert "NOT a tool failure" in flat
+    assert "do not retry" in flat
+    # Protected token: the two machine-readable reason keys the agent must
+    # recognise, so it can forward them instead of inventing a number.
+    assert "naturalness_unavailable_reason" in flat
+    assert "ood_unavailable_reason" in flat
+
+
+def test_live_comp_biologist_prompt_no_longer_calls_the_two_checks_independent():
+    """One estimator, two zebrafish references — not two axes.
+
+    ``polygraph_score`` returns ``1 - ood_percentile/100`` from
+    ``quick_ood_score``'s engine (polygraph_tools.py). The old Step 4 told the
+    agent they "test different things" and that a divergence "is itself
+    diagnostic", and armA_P4 justified a revise decision on their agreement.
+    """
+    flat = _live_comp_biologist_prompt()
+
+    # Protected token: the retracted claim. If this string comes back, the
+    # corroboration error is back with it.
+    assert "they test different things" not in flat
+    # Protected token: the replacement fact, stated as a formula the agent
+    # can check against the payload it gets.
+    assert "ONE estimator, not two independent axes" in flat
+    assert "1 - ood_percentile/100" in flat
+    assert "both reference sets are zebrafish" in flat
+
+
+def test_the_one_estimator_claim_matches_the_implementation():
+    """Non-vacuity for the two tests above: the prompt's formula is real.
+
+    A prose assertion pins the token, not the claim. This reads the formula
+    off the source instead, so the prompt cannot drift away from the code
+    without a second test going red.
+    """
+    import inspect
+
+    from agenticcre.sdk.tools import polygraph_tools
+
+    body = inspect.getsource(polygraph_tools.polygraph_score)
+    assert "quick_ood_score(" in body, "polygraph_score no longer wraps the engine"
+    assert '1.0 - s["ood_percentile"] / 100.0' in body, (
+        "the naturalness formula changed; the prompt's "
+        "'1 - ood_percentile/100' claim must be re-derived"
+    )
