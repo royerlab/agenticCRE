@@ -2251,6 +2251,17 @@ def main():
                          % out[out.find("{{"):out.find("{{") + 60])
     n_pane, n_rail, n_row = _validate_rendered_content(
         out, list(ITEMS), [c for c, _l, _h in RUBRIC])
+    # The topbar links to INSTRUCTIONS.html as a relative href. A dead link is
+    # worse than no link, and the reviewers get these two files as a pair, so say
+    # so at build time. A WARNING rather than an abort: the instructions page is
+    # written separately and may legitimately not exist yet, and refusing to build
+    # the instrument because its companion is late would be the wrong trade.
+    _instr = Path(__file__).with_name("INSTRUCTIONS.html")
+    if not _instr.exists():
+        print("  WARNING: the topbar links to INSTRUCTIONS.html and there is no "
+              "such file beside this one.")
+        print("           Reviewers would get a dead link. REVIEWER-GUIDE.md is "
+              "the likely source; ship the pair together.")
     dest = Path(__file__).with_name("designbench-review-v2.html")
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
@@ -2417,6 +2428,11 @@ TEMPLATE = r"""<!doctype html>
       color:var(--ink-soft);padding:.26rem .6rem;border-radius:3px;font-family:var(--body)}
   .tb[aria-pressed="true"]{background:var(--accent-wash);border-color:var(--accent);
                            color:var(--accent-ink);font-weight:600}
+  /* `.tb` is written for <button>; the link needs the anchor defaults undone. */
+  a.tb.ilink{text-decoration:none;display:inline-block;line-height:1.35;
+             border-color:var(--accent);color:var(--accent-ink)}
+  a.tb.ilink:hover{background:var(--accent-wash)}
+  a.tb.ilink::after{content:" \2197";font-size:.85em}
 
   .wrap{padding:clamp(.9rem,2.5vw,1.7rem) clamp(.7rem,3vw,1.5rem) 5rem;max-width:1720px;margin:0 auto}
 
@@ -2701,6 +2717,15 @@ TEMPLATE = r"""<!doctype html>
   </div>
   <button class="tb seen" id="seen" aria-pressed="false"
           title="Marks this task read in THIS browser only. It records no score and is not shared.">Mark read</button>
+  <!-- The only route back to the instructions from inside the instrument. Before
+       this the page had exactly two hrefs and both were Google Fonts, so a
+       reviewer who closed the guide had no way back. RELATIVE on purpose: the
+       pair travels together, and the href must resolve in a Drive download
+       folder, on a static host, or side by side on disk. New tab so it never
+       costs someone their place in a run. NOT the same thing as #hints, which
+       toggles the per-item how-to-judge notes in the rail. -->
+  <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
+     title="How to score, what each item means, and what to do when you are unsure. Opens in a new tab.">instructions</a>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
        the two data controls. Only the active reviewer's name input lays out. -->
   <div class="whoami" id="whoami"></div>

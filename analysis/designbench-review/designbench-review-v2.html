@@ -95,6 +95,11 @@
       color:var(--ink-soft);padding:.26rem .6rem;border-radius:3px;font-family:var(--body)}
   .tb[aria-pressed="true"]{background:var(--accent-wash);border-color:var(--accent);
                            color:var(--accent-ink);font-weight:600}
+  /* `.tb` is written for <button>; the link needs the anchor defaults undone. */
+  a.tb.ilink{text-decoration:none;display:inline-block;line-height:1.35;
+             border-color:var(--accent);color:var(--accent-ink)}
+  a.tb.ilink:hover{background:var(--accent-wash)}
+  a.tb.ilink::after{content:" \2197";font-size:.85em}
 
   .wrap{padding:clamp(.9rem,2.5vw,1.7rem) clamp(.7rem,3vw,1.5rem) 5rem;max-width:1720px;margin:0 auto}
 
@@ -958,6 +963,15 @@ body:not([data-local-reviewer]) .wrongbox input[data-rv="R1"]{display:inline-blo
   </div>
   <button class="tb seen" id="seen" aria-pressed="false"
           title="Marks this task read in THIS browser only. It records no score and is not shared.">Mark read</button>
+  <!-- The only route back to the instructions from inside the instrument. Before
+       this the page had exactly two hrefs and both were Google Fonts, so a
+       reviewer who closed the guide had no way back. RELATIVE on purpose: the
+       pair travels together, and the href must resolve in a Drive download
+       folder, on a static host, or side by side on disk. New tab so it never
+       costs someone their place in a run. NOT the same thing as #hints, which
+       toggles the per-item how-to-judge notes in the rail. -->
+  <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
+     title="How to score, what each item means, and what to do when you are unsure. Opens in a new tab.">instructions</a>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
        the two data controls. Only the active reviewer's name input lays out. -->
   <div class="whoami" id="whoami"></div>
