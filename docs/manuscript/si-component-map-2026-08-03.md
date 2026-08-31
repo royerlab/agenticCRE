@@ -16,12 +16,12 @@ The proposed tiering said "6 of 9 are assembly-only." **Verified: 2 of 9 figures
 |---|---|---|---|
 | SI-1 | Tier 1 assembly | **needs_new_experiment** | Zero panels ever rendered; **all source data permanently gone**; 5 generators all broken |
 | SI-2 | Tier 1 assembly | **replot_from_data** | Panels exist but are from a *different experiment*; the punchline has no data |
-| SI-3 | Tier 1 assembly | **rendered** ✓ | 4-panel figure (revised 2026-08-11). Re-renders from committed CSVs; 18 tests |
+| SI-3 | Tier 1 assembly | **rendered + REPLICATED** ✓ | Two figures. `si3_replication` (2026-08-20, PR #271) is the one to cite: 5 optimizers x 5 starts, n=5, real reporter scaffold. `si3_specificity` (2026-08-11) is the n=1 legacy-scaffold audit record |
 | SI-4 | Tier 1 assembly | **rerender_needed** | 16 of 32 panels PNG-only; **generator absent from main** |
 | SI-5 | Tier 1 assembly | **needs_rederivation** | Fig 1b's caption numbers **are not in the data** |
 | SI-Table-1 | Tier 1 | **assembly_only** ✓ | Confirmed. 60 tools verified two independent ways |
 | SI-6 | Tier 2 | **replot_from_data** | Cheaper than expected — but has a caption trap |
-| SI-7 | Tier 2 | **needs_rederivation** | The honest generator exists, is tracked, and **has never been run** |
+| SI-7 | Tier 2 | ~~needs_rederivation~~ → **RENDERED, bounded** | Corrected 2026-08-12 (PR #247). Three detector bugs found; oracle **9/10**, behaviour **5/5**, objective/seed cannot fail. See §SI-7 |
 | SI-8 | Tier 2 | **replot_from_data** | Edit-distance panel **proven impossible** from these runs |
 | SI-9 | Tier 2 | **needs_rederivation** | The artifact behind the published table was never saved |
 | Tier3-B cross-locus | "drop" | **assembly_only — upgrade** | Panels *are* rendered PDF+PNG. Only unprotected, not missing |
@@ -136,10 +136,43 @@ Claim: aggregate metrics mislead; mandatory per-celltype reporting
 
 ---
 
-### SI-3 — Why greedy ISM is the default optimizer · `rendered` ✓
+### SI-3 — Optimizer choice · `rendered + REPLICATED` ✓
+
+> **THE SI-3 FIGURE IS `si3_replication`.** Retired 2026-08-24: `si3_optimizer_choice`
+> and `si3_specificity` are both n=1 on the legacy chr4/EBFP scaffold and are kept only
+> as the audit record of how the original numbers were corrected. Their generators carry
+> a retirement banner and warn when run. Cite neither, and do not reconcile them with
+> each other — they already agree, and both differ from the replication because of
+> scaffold and n, not because one is mis-plotted.
 Claim: greedy ISM as default — justified on **three legs** (iso-compute quality, tuning-free
 robustness, oracle portability), **not** on "ISM dominates". At ≤8k oracle calls ISM is the *worst*
 of the three discrete methods; the figure says so.
+
+**REPLICATION, 2026-08-20 (PR #271).** `figures/si3_replication.{png,pdf}` runs five optimizers
+from each of five shared random starts on the REAL reporter scaffold, n=5 per arm, 25 runs,
+71.9 GPU-hours. Means: AdaLead 1.1310, ISM 1.1177, SA-1prop 1.0748, FSP-STE 1.0145,
+Ledidi 1.0680. (Ledidi re-run 2026-08-24, PR #279: its earlier 0.9928 came from a
+hardcoded `y_bar = -1.0` that made the objective a setpoint at specificity 1.0 rather
+than a maximisation. 5 of 5 seeds improved on re-run, paired t = 6.6.)
+
+This **supports** the "not ISM dominates" framing and **strengthens** the iso-compute leg, but it
+changes what can be said:
+- **ISM is second, not first, and is not separated from AdaLead** (difference 0.0133,
+  SE 0.0124, t = 1.07). The three-legged defence of ISM-as-default must not rest on final score.
+- **The resolvable finding is the family split**: discrete beats gradient, 0.067, SE 0.014,
+  t = 4.70. (Was 0.104 / t = 9.8 before the Ledidi correction -- a third of that effect was
+  the capped arm.)
+- **The cheapest arm is competitive.** Ledidi reaches 1.0680 on ~1,000 forward passes and is
+  statistically indistinguishable from SA at 60,001 (difference 0.007, t = 0.42).
+- **The gradient arms are two orders of magnitude cheaper** — 551 and ~1,000 forward passes
+  against 60,000 — reaching within 90% of the top score. If "oracle portability" and cost are
+  the argument for a default, that argument now cuts toward the gradient methods, not ISM.
+- **Wall-clock is excluded with evidence.** Five GPU models were assigned by availability;
+  identical work runs 326 min on an A6000 and 130 min on an H100.
+- The legacy single-start ordering did **not** transfer: SA-1prop led there and is third here.
+
+Source data `sequences/si3_replication_results.csv` (25 rows, with the GPU model and GPU memory
+each run received). Caption `figures/si3_replication_caption.txt`.
 
 **Rendered figure (2026-08-10) — supersedes the two-panel assembly below:**
 ```
@@ -323,7 +356,43 @@ Zero PDFs anywhere (searched every worktree + scratch). Must be re-rendered for 
 
 ---
 
-### SI-7 — Plan accuracy per target · `needs_rederivation`
+### SI-7 — Plan accuracy per target · ~~`needs_rederivation`~~ → **RENDERED (2026-08-12)**
+
+> ## ⚠ CORRECTION (2026-08-12) — this section's premise was wrong three times over
+>
+> The assessment below said the honest generator "has never been run" and treated
+> running it as the cheap unblock. It was run — and it published a wrong number,
+> because **three separate detector bugs** sat under it. All three shared one root
+> cause: **a detector inferring from prose instead of reading the field the prompt
+> mandated.** Full evidence: `docs/superpowers/specs/2026-08-11-si7-respec-design.md`.
+>
+> 1. **Oracle read from prose.** `"coda" in text` matched the agent's own
+>    *deprecation notice*; the stale gold also expected `coda`, so two errors
+>    cancelled into a false "correct".
+> 2. **One column meant two things.** `oracle_score` carried a behavioural verdict
+>    on 5 targets and an oracle verdict on 10, pooled into "hard tier 16.7%".
+> 3. **The behaviour check demanded a forbidden action** — an `AskUserQuestion`
+>    tool call under a prompt saying `Do NOT call any tools`, so it could not pass
+>    for any agent on any input.
+>
+> **Delivered:** `analysis/eval-plan-quality/figures/si7-plan-quality/`, PDF + SVG +
+> PNG, vector throughout, 16/17 harness. Generator
+> `scripts/visualization/publication/plot_si7_plan_quality.py`; corrected scores
+> committed at `analysis/eval-plan-quality/data/tier1_scores_corrected.csv`.
+>
+> **Claim it supports:** oracle **9/10** on gradeable targets (95% Wilson
+> [0.60, 0.98], moderate confidence); behaviour **5/5** on adversarial targets
+> (95% Wilson [0.57, 1.00], 0 FP on 10 controls, low confidence).
+>
+> **Cannot support:** hard-tier accuracy (n=1), any difficulty gradient,
+> objective/seed as capabilities (constant gold *and* constant answer), or
+> **anything about harness value** — no vanilla-LLM arm.
+>
+> ⚠ **Item 2 of §4's do-now list is now WRONG** — do not run
+> `plot_eval_results.py`. Its plain `pd.read_csv` turns `"n/a"` into `NaN`, so
+> unscoreable cells count as failures. Use `plot_si7_plan_quality.py`.
+>
+> The original assessment follows, retained for the record.
 Claim: Fig 2a
 
 **Numbers — re-derived from `$S/eval_run2_strict/tier1_scores.csv`** (Sonnet 4.5, strict plan-only):
@@ -462,7 +531,7 @@ Format/tracking census (measured), for findability only:
 | # | Action | Cost | Closes |
 |---|---|---|---|
 | 1 | `git add docs/manuscript/v1-plan-2026-08-03.md` + this file | seconds | §1.5 — three SIs' provenance chain |
-| 2 | Run `python scripts/evaluation/plot_eval_results.py` against `eval_run2_strict/tier1_scores.csv` | one command | SI-7's honest panels (never yet run) |
+| 2 | ~~Run `plot_eval_results.py`~~ **SUPERSEDED 2026-08-12** — that script's plain `pd.read_csv` turns `"n/a"` into `NaN` and scores unscoreable cells as failures. Use `plot_si7_plan_quality.py`; SI-7 is rendered (PR #247) | done | — |
 | 3 | Promote 4 cross-locus panels from scratch → `analysis/` | ~0.5 MB | Tier3-B entirely; upgrades it to assembly-only |
 | 4 | Add do-not-cite caveat to `scaffold-campaigns/README.md`; strike or recompute `qc_composite` | minutes | §1.2 — unblocks the only real-scaffold asset |
 | 5 | Promote `scripts/sequence_length/` + `scripts/biologist_peaks_distal/04_*.py` to main | `/finish-worktree` | SI-2 and SI-4 regenerability |

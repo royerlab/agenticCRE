@@ -20,6 +20,11 @@ import pandas as pd
 from agenticcre.annotations import KNOWN_CRE_COLUMNS
 from agenticcre.annotations.gene_coords import GeneWindow, normalise_species, resolve_gene_window
 
+# The build SCREEN actually serves per species. Mouse is mm10 ONLY -- ENCODE has
+# not migrated to GRCm39 -- so a GRCm39 window here asks the right database about
+# the wrong locus, and gets real cCREs back from ~72 kb away rather than an error.
+SCREEN_ASSEMBLY_BY_SPECIES = {"human": "GRCh38", "mouse": "mm10"}
+
 SCREEN_PRIMARY_URL = "https://screen-v13.api.wenglab.org/dataws/cre_table"
 SCREEN_FALLBACK_URL = "https://screen.encodeproject.org/api/dataws/cre_table"
 CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -55,10 +60,18 @@ def _write_cache(payload: Mapping[str, Any], data: Any) -> None:
 
 
 def _build_payload(window: GeneWindow) -> dict[str, Any]:
+    # genome is DERIVED from the window's own assembly, never hardcoded per
+    # species. It used to be pinned to "mm10" while window.assembly was GRCm39,
+    # so one payload declared two different builds and carried GRCm39
+    # coordinates -- a cross-build query that returns wrong-locus elements
+    # silently. Latent only because SCREEN has been unreachable.
+    genome = {"grch38": "hg38", "hg38": "hg38"}.get(
+        window.assembly.strip().lower(), window.assembly.strip().lower()
+    )
     return {
         "species": window.species,
         "assembly": window.assembly,
-        "genome": "hg38" if window.species == "human" else "mm10",
+        "genome": genome,
         "chrom": window.chrom,
         "start": int(window.start),
         "end": int(window.end),
@@ -187,7 +200,15 @@ def fetch_encode_screen_cres(
     ``$TMPDIR/agenticcre_screen_cache`` by default.
     """
     norm_species = normalise_species(species)
-    window = resolve_gene_window(gene_symbol, norm_species, window_kb=window_kb)
+    # Resolve the window on the build SCREEN serves, not NCBI's current one.
+    # NCBI returns mm10 coordinates from its own LocationHist, so this is a
+    # lookup rather than a liftover -- no conversion, no dropped intervals.
+    window = resolve_gene_window(
+        gene_symbol,
+        norm_species,
+        window_kb=window_kb,
+        assembly=SCREEN_ASSEMBLY_BY_SPECIES[norm_species],
+    )
     payload = _build_payload(window)
 
     data = _load_cache(payload, cache_ttl_seconds) if use_cache else None

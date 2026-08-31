@@ -131,7 +131,11 @@ class TestInsertionSites:
         mouse_grcm39 = get_insertion_site("Rosa26_mouse_GRCm39")
         assert mouse_grcm39.species == "mouse"
         assert mouse_grcm39.assembly == "GRCm39"
-        assert mouse_grcm39.position == 113053325
+        # Sequence-anchored to the Zambrowicz mm10 point, not the GENCODE M31
+        # transcript TSS (113053325) this used to pin -- that proxy sat 336 bp
+        # from the canonical site. test_both_rosa26_entries_describe_the_same_locus
+        # checks the real invariant; this literal is just the pin.
+        assert mouse_grcm39.position == 113052989
 
     def test_unknown_site_raises(self):
         """Unknown insertion site should raise KeyError."""
@@ -247,3 +251,55 @@ class TestConstructRegistry:
         """Default insertion site should be pIGLET14a per config (updated 2026-07-03)."""
         registry = ConstructRegistry()
         assert registry.get_default_insertion_site_name() == "pIGLET14a"
+
+
+def test_both_rosa26_entries_describe_the_same_locus():
+    """The mm10 and GRCm39 Rosa26 sites must be the SAME place, base for base.
+
+    They are two coordinate systems for one locus, so the flanking sequence
+    pulled from each build at its own coordinate must be identical. Nothing
+    structurally enforces that -- the two numbers are independent literals in
+    configs/constructs.yaml -- and they did drift: the GRCm39 entry was a GENCODE
+    transcript-TSS proxy sitting 336 bp from the canonical Zambrowicz et al. 1997
+    point. That is invisible inside a 524 kb Borzoi window and wrong for a
+    cloning cut-site.
+
+    Compares real sequence rather than arithmetic on the coordinates: an
+    inter-build offset is not constant along a chromosome, so "the difference is
+    23,039" is not a check, it is an assumption.
+    """
+    import pytest
+    from agenticcre import paths
+    from agenticcre.construct.registry import get_insertion_site
+
+    pytest.importorskip("pyfaidx")
+    from pyfaidx import Fasta
+
+    mm10_path = paths.resolve("mouse_mm10_fasta")
+    g39_path = paths.resolve("mouse_grcm39_fasta")
+    if not mm10_path or not g39_path:
+        pytest.skip("both mouse builds required")
+
+    mm10_site = get_insertion_site("Rosa26_mouse")
+    g39_site = get_insertion_site("Rosa26_mouse_GRCm39")
+    assert mm10_site.assembly == "mm10"
+    assert g39_site.assembly == "GRCm39"
+
+    def window(path, chrom, centre, half):
+        fa = Fasta(str(path), rebuild=False)
+        key = chrom if chrom in fa else f"chr{chrom}"
+        if key not in fa:
+            key = chrom.replace("chr", "")
+        return str(fa[key][centre - half - 1 : centre + half]).upper()
+
+    for half in (100, 5_000):
+        a = window(mm10_path, f"chr{mm10_site.chromosome}", mm10_site.position, half)
+        b = window(g39_path, f"chr{g39_site.chromosome}", g39_site.position, half)
+        assert len(a) == len(b)
+        identity = sum(x == y for x, y in zip(a, b)) / len(a)
+        assert identity == 1.0, (
+            f"Rosa26 mm10 and GRCm39 entries disagree at ±{half} bp "
+            f"(identity {identity:.3%}); they are supposed to be one locus. "
+            "A partial-but-high identity means a small offset; ~25% means the "
+            "windows are frame-shifted past each other entirely."
+        )
