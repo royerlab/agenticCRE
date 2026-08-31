@@ -83,6 +83,8 @@ These abort `make_review_v2.py` (exit 1, writing nothing) and so cannot be skipp
 - `_validate_term_bounds()` — a term marked substitutable must be measurably bounded in the corpus *this build ships*, and must not be an ordinary lower-case word.
 - `_validate_caveat_quotes()` — every fragment of a quoted `ORACLE_CAVEAT` field must appear in that run's own text, and our own caveat fields may not assert the stage vocabulary as fact. It also prints a non-blocking note when a quote is verbatim but stops before a sentence the run continues.
 
+  **Read that note against the quote, not on its own.** It prints the *source's* next sentence, not the difference between the source and the quote. So when a quote already contains the first clause of that sentence, the note overstates what is missing — which has already misled one reader. Computing a delta instead would invite a confident wrong number, which the same note has produced once already (it printed "774 more characters continue the same claim", having run past the sentence boundary into unrelated text). A true sentence you must compare beats a derived number you must trust.
+
 They live in the generator deliberately: a check in this directory can be deleted by a
 `git checkout --` along with the fix it protects, which has happened once. A check
 inside the build cannot be skipped without the build failing.
