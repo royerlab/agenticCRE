@@ -527,7 +527,11 @@ class TestAnalysisServer:
             mock_get.return_value = mock_mod
 
             from agenticcre.mcp.analysis_server import polygraph_score_mcp
-            result = await polygraph_score_mcp.handler({"sequences": ["ATCG" * 50]})
+            # organism is a required field of the schema (defect D14), so the
+            # schema-conformant call shape now carries it.
+            result = await polygraph_score_mcp.handler(
+                {"sequences": ["ATCG" * 50], "organism": "zebrafish"}
+            )
 
             parsed = json.loads(result["content"][0]["text"])
             assert parsed["mean_naturalness"] == 0.7
@@ -544,6 +548,15 @@ class TestAnalysisServer:
         assert "zebrafish_cre_catalog" in ref["enum"]
         assert "zebrafish_promoters" not in ref["enum"]
         assert "zebrafish_enhancers" not in ref["enum"]
+
+        # Every set in that enum is zebrafish and there is no mammalian one,
+        # so the design's organism must be declared alongside it (D14). Run3
+        # called this tool with args {"sequences": [...]} only, and a human
+        # design came back with a zebrafish naturalness number labelled
+        # reference_available: true.
+        organism = polygraph_score_mcp.input_schema["properties"]["organism"]
+        assert set(organism["enum"]) == {"zebrafish", "human", "mouse"}
+        assert "organism" in polygraph_score_mcp.input_schema["required"]
 
     def test_polygraph_score_mcp_embedding_model_removed(self):
         """embedding_model is a no-op in the engine-backed adapter (the

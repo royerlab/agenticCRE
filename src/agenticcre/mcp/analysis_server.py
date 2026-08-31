@@ -462,6 +462,25 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # Polygraph tools (sequence naturalness)
 # ---------------------------------------------------------------------------
 
+# Shared by polygraph_score and quick_ood_score. Both are backed by the same
+# estimator and the same zebrafish-only reference layer, so both must require
+# the same declaration. Run3 (2026-08-02) called both with args
+# {"sequences": [...]} only, which is why a Python-level species guard on one
+# of them changes nothing: the field has to be advertised here for the agent
+# to be able to declare it.
+_ORGANISM_SCHEMA_PROPERTY: Dict[str, Any] = {
+    "type": "string",
+    "description": (
+        "Organism this DESIGN is intended for - the genome the sequence will "
+        "be tested in - NOT the species of the reference set. Every "
+        "reference set available to this tool is ZEBRAFISH (GRCz11 / "
+        "DanioDecima), so declaring 'human' or 'mouse' fails closed: no "
+        "mammalian naturalness reference exists and there is no other "
+        "reference set to switch to."
+    ),
+    "enum": ["zebrafish", "human", "mouse"],
+}
+
 @tool(
     "polygraph_score",
     enrich_description(
@@ -472,11 +491,13 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "reference_set asset is missing/unknown, returns an error "
         "(reference_available=False) instead of a fabricated score. "
         "ZEBRAFISH ONLY: every reference_set is GRCz11-derived and there "
-        "is no human or mouse set. reference_available=True means the "
-        "asset loaded, NOT that it is appropriate for your species - a "
-        "human or mouse sequence still gets a number back, and that "
-        "number compares the design to zebrafish CREs and is not "
-        "interpretable. Skip this tool for non-zebrafish designs.",
+        "is no human or mouse set. Declare the DESIGN's organism: a "
+        "mammalian design now fails closed (reference_available=False, "
+        "scores=[], naturalness_unavailable_reason=species_mismatch) "
+        "instead of getting back a number that compares it to zebrafish "
+        "CREs. For a mammalian design this check and quick_ood_score are "
+        "both unavailable; that is a known coverage gap, not a tool "
+        "failure, and switching reference_set does not help.",
         "polygraph_score",
         when_to_use="Use for QC of designed sequences",
     ),
@@ -506,8 +527,9 @@ async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 ),
                 "default": "zebrafish_cre_catalog",
             },
+            "organism": _ORGANISM_SCHEMA_PROPERTY,
         },
-        "required": ["sequences"],
+        "required": ["sequences", "organism"],
     },
 )
 async def polygraph_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -560,7 +582,15 @@ async def compare_naturalness_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     enrich_description(
         "Fast per-sequence OOD scoring using k-mer embeddings. For each designed "
         "sequence, computes: k-mer KNN distance to reference, nearest reference "
-        "distance, GC content, edit distance, and OOD percentile. CPU-only, ~5s.",
+        "distance, GC content, edit distance, and OOD percentile. CPU-only, ~5s. "
+        "ZEBRAFISH ONLY: every reference set is GRCz11 / DanioDecima-derived "
+        "and there is no human or mouse set. Declare the DESIGN's organism: a "
+        "mammalian design fails closed (per_sequence=[], "
+        "ood_unavailable_reason=species_mismatch) instead of getting back an "
+        "ood_percentile measured against zebrafish. This tool and "
+        "polygraph_score are ONE estimator, not two independent axes - "
+        "polygraph_score returns 1 - ood_percentile/100 from this engine - so "
+        "their agreement is not corroboration.",
         "quick_ood_score",
         when_to_use="Use after ISM optimization to check if designed sequences are in-distribution",
         risk_tier="LOW",
@@ -587,8 +617,9 @@ async def compare_naturalness_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "description": "K-mer size (default: 6)",
                 "default": 6,
             },
+            "organism": _ORGANISM_SCHEMA_PROPERTY,
         },
-        "required": ["sequences"],
+        "required": ["sequences", "organism"],
     },
 )
 async def quick_ood_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
