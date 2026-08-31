@@ -1650,10 +1650,12 @@ TEMPLATE = r"""<!doctype html>
   .brand span{display:block;font-family:var(--mono);font-size:.68rem;font-weight:400;
               color:var(--ink-faint);letter-spacing:.1em;text-transform:uppercase;line-height:1.3}
   .where{display:flex;align-items:center;gap:.3rem}
-  .vpread{font-family:var(--mono);font-size:.64rem;letter-spacing:.03em;
-          color:var(--ink-faint);white-space:nowrap;cursor:help}
-  .vpread b{font-weight:700;color:var(--ink-soft)}
+  .vpread{font-family:var(--mono);font-size:.78rem;line-height:1.4;margin:0 0 .35rem;
+          padding:.28rem .45rem;border-radius:2px;background:var(--sunk);
+          color:var(--ink);cursor:help}
+  .vpread b{font-weight:700;color:var(--accent-ink)}
   .vpread .bad{color:var(--warn);font-weight:700}
+  .vpread .soon{color:var(--warn);font-weight:700}
   .step{cursor:pointer;border:1px solid var(--rule);background:var(--paper);color:var(--ink-soft);
         font-size:.95rem;line-height:1;padding:.3rem .5rem;border-radius:3px;font-family:var(--body)}
   .step:hover{border-color:var(--accent);color:var(--accent-ink)}
@@ -1684,7 +1686,12 @@ TEMPLATE = r"""<!doctype html>
 
   /* The rubric, beside the evidence. One copy, not one per pane: only one pane is
      ever laid out and this must not multiply into 36. */
-  .rail{background:var(--card);border:1px solid var(--rule);border-top:3px solid var(--accent);
+  /* --railfloor is the width below which the panel stops being pinned. The
+     readout reads it and names it, so the number the reviewer is warned about is
+     the number in the cascade. CSS cannot build a media query out of a variable,
+     so the value appears twice; check_sticky.py fails if the two ever disagree. */
+  .rail{--railfloor:980;
+        background:var(--card);border:1px solid var(--rule);border-top:3px solid var(--accent);
         border-radius:4px;padding:.45rem .7rem;margin-bottom:1rem}
   .rail-h{font-family:var(--mono);font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;
           color:var(--ink-faint);font-weight:700;display:flex;align-items:baseline;gap:.4rem;
@@ -1728,13 +1735,18 @@ TEMPLATE = r"""<!doctype html>
              font-weight:700;line-height:1.3}
   /* Below the breakpoint the rail is a compact two-column block at the top of the
      page and it scrolls away with the trace, which is the reading-to-scoring loop
-     the whole rail exists to close. So the breakpoint is as low as the content
-     column can stand: at 1100 the rail takes 17rem and block 3 still gets 769 px.
-     It was 1240, which left every 1100-1239 window unpinned. */
-  @media (max-width:1099px){
+     the whole rail exists to close. The reviewer lost the panel by dragging the
+     window narrower, twice: at 1240 and again at 1100. So the edge goes as low as
+     the content column can stand. At 980 the rail takes its 17rem floor and block
+     3 still gets 649 px, and nothing in the content has a min-width above that.
+     This is still a breakpoint and a breakpoint can still be crossed -- the
+     readout above the list now names it before that happens. The standing
+     recommendation is to remove the cliff instead: pin the panel to the bottom
+     edge below the floor so there is no width at which it disappears. */
+  @media (max-width:979px){
     .rail-l{grid-template-columns:1fr 1fr;gap:.3rem .9rem}
   }
-  @media (min-width:1100px){
+  @media (min-width:980px){
     :root{--rail-w:clamp(17rem,20vw,21rem)}
     .wrap{padding-right:calc(var(--rail-w) + 2.2rem)}
     .rail{position:fixed;top:calc(var(--topbar-h,3.2rem) + .7rem);right:clamp(.7rem,3vw,1.5rem);
@@ -1745,7 +1757,7 @@ TEMPLATE = r"""<!doctype html>
      width only, so 13 items still overflowed a 1366x768 screen into the rail's
      own scrollbar -- which is exactly how VER-1 got hidden. On a short screen
      the list goes two-column and the rail widens to carry it. */
-  @media (min-width:1100px) and (max-height:860px){
+  @media (min-width:980px) and (max-height:860px){
     :root{--rail-w:clamp(22rem,30vw,28rem)}
     .rail-l{grid-template-columns:1fr 1fr;gap:.14rem .85rem}
     .ri{grid-template-columns:3.3rem 1fr}
@@ -1952,12 +1964,6 @@ TEMPLATE = r"""<!doctype html>
   </div>
   <button class="tb seen" id="seen" aria-pressed="false"
           title="Marks this task read in THIS browser only. It records no score and is not shared.">Mark read</button>
-  <!-- Every geometry question about this page has had to be put to a reviewer in
-       words -- "does the panel scroll away?", "can you see VER-1?" -- because the
-       only instrument any of us has is somebody else's window. This turns each of
-       those into a number they can read back. It costs one line of the topbar. -->
-  <span class="vpread" id="vpread"
-        title="Your window, whether the scoring panel is pinned beside the trace, and whether it is showing every rubric item. Quote this line if you report a layout problem."></span>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
        the two data controls. Only the active reviewer's name input lays out. -->
   <div class="whoami" id="whoami"></div>
@@ -2007,6 +2013,15 @@ TEMPLATE = r"""<!doctype html>
   <aside class="rail" id="rail" aria-label="Rubric for the task on screen">
     <!-- Shown only when the rail cannot fit its own contents. Filled by the glue. -->
     <p class="rail-clip" id="railclip" hidden></p>
+    <!-- Every geometry question about this page has had to be asked in words --
+         "does the panel scroll away?", "can you see VER-1?" -- because the only
+         instrument any of us has is somebody else's window. This is that
+         instrument. It lived in the top bar at .64rem in faint ink and the
+         reviewer could not find it, which is how a readout fails: it rendered
+         and nobody read it. It now sits at the head of the thing it describes,
+         at a size you can read. -->
+    <p class="vpread" id="vpread"
+       title="Your window, whether this panel is pinned beside the trace, whether it is showing every rubric item, and the narrowest window this browser has seen. Quote this line if anything about the layout looks wrong."></p>
     <div class="rail-h">Scoring <b id="railid">&mdash;</b>
       <span><b id="nitems2">&mdash;</b> items &middot; click one to jump to its row</span>
       <button class="tb rh-t" id="hints" aria-pressed="false"
@@ -2327,11 +2342,13 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   .cmt:empty::before,.quote:empty::before{content:attr(data-ph);color:var(--ink-faint);
                                           font-style:italic}
   .cmt:focus,.quote:focus{outline:2px solid var(--accent)}
-  /* Spec 9 H6. The mark is set by the transport layer, which also blocks
-     Mark-complete while any required note is missing. */
-  td.sc[data-needcmt="1"] .cmt{border-color:var(--warn);background:var(--warn-wash)}
-  td.sc[data-needcmt="1"] .cmt:empty::before{content:"why? — required for this answer";
-                                             color:var(--warn);font-style:normal;
+  /* Spec 9 H6, now advisory: see COMMENT_REQUIRED in the transport. The transport
+     still sets data-needcmt on a No / n/a with no note, and this still shows it --
+     but Mark complete no longer refuses, so the styling is a nudge and uses the
+     accent, not the warn colour. An optional thing must not look like an error. */
+  td.sc[data-needcmt="1"] .cmt{border-color:var(--accent);background:var(--accent-wash)}
+  td.sc[data-needcmt="1"] .cmt:empty::before{content:"why? — optional, and worth a line here";
+                                             color:var(--accent-ink);font-style:normal;
                                              font-weight:600}
 
   .sc-key{margin-top:.7rem;padding:.55rem .7rem;background:var(--sunk);border-radius:3px;
@@ -2376,7 +2393,10 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   .ri-c{cursor:pointer}
   .ri[data-scored]>.ri-c::after{content:"";position:absolute;left:-.5rem;top:.42em;
     width:.36rem;height:.36rem;border-radius:50%;background:var(--yes)}
-  .ri[data-scored="need"]>.ri-c::after{background:var(--warn)}
+  /* Was amber, when a note was owed and Mark complete refused. Nothing is owed
+     now (see COMMENT_REQUIRED), so this marks "answered, no note written" as a
+     fact the reviewer may want, not as a problem. */
+  .ri[data-scored="need"]>.ri-c::after{background:var(--accent)}
   .rail-f b{font-family:var(--mono);font-weight:700;color:var(--accent-ink)}
 
   /* A finished run, in the nav. Distinct from the read-state dot, which paintDots
@@ -2723,7 +2743,7 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
             border-radius:2px;padding:.16rem .3rem;background:var(--paper);
             line-height:1.35}
   .rail-cmt:empty::before{content:attr(data-ph);color:var(--ink-faint);font-style:italic}
-  .rail-live[data-need="1"] .rail-cmt{border-color:var(--warn);background:var(--warn-wash)}
+  .rail-live[data-need="1"] .rail-cmt{border-color:var(--accent);background:var(--accent-wash)}
   .rl-hint{margin:.22rem 0 0;font-size:.6rem;color:var(--ink-faint);line-height:1.3}
   .rl-hint b{font-family:var(--mono);color:var(--ink-soft)}
   /* Which map row the control is answering. */
@@ -2734,15 +2754,17 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
      static, and the live control spent about 110 px of that budget. On a 768-class
      screen the viewport is nearer 640 px once browser chrome is taken, so below
      800 px the rail drops its comment box and its key hint: roughly 55 px back.
+     The min-width tracks the pin floor. It said 1100 after the floor moved to 980,
+     which left this dead across 980-1099 -- exactly the band where the rail is
+     narrowest and most likely to clip. check_sticky.py now ties the two.
      Nothing is lost. The rail box only ever wrote THROUGH to the canonical `.cmt`
-     in block 6, and it is the canonical one the required-note gate reads, so the
-     gate still fires. The cue that a note is required stays, and now names where
-     to type it. Ordered after the two-column rule on purpose: shrink the map
+     in block 6, and it is the canonical one data-needcmt is set on, so the nudge
+     still shows. The cue stays and now names where the box is. Ordered after the two-column rule on purpose: shrink the map
      first, drop a control second. */
-  @media (min-width:1100px) and (max-height:800px){
+  @media (min-width:980px) and (max-height:800px){
     .rail-cmt{display:none}
     .rl-hint{display:none}
-    .rail-live[data-need="1"]::after{content:"why? \2014 required; type it in block 6";
+    .rail-live[data-need="1"]::after{content:"why? \2014 optional; the box is in block 6";
       display:block;margin-top:.24rem;font-size:.64rem;font-weight:700;
       color:var(--warn);line-height:1.25}
   }"""
@@ -3963,8 +3985,10 @@ RENDERER_JS = r"""/* ===========================================================
     'score higher by attempting less.</span>' +
     '<span><b class="k-ab">abstain</b> outside your expertise. Missing data, not a ' +
     'judgement — analysed as absent, never as No.</span>' +
-    '<span class="sc-key-n">A <b>why?</b> note is required on N, n/a item and n/a ' +
-    'agent, and optional on Y and abstain.</span></div>';
+    '<span class="sc-key-n">A <b>why?</b> note is <b>optional on every answer</b>. ' +
+    'It is worth a line on No and either n/a, because that is where a reader ' +
+    'cannot reconstruct your reasoning from the mark alone — but nothing is ' +
+    'blocked if you leave it empty.</span></div>';
 
   /* The five values this UI can express. `prescore` used to say "NA" for DEC-3 and
      this function silently rewrote it to "NA-agent"; the data now says "NA-agent"
@@ -4000,9 +4024,11 @@ RENDERER_JS = r"""/* ===========================================================
     var card = el('div', 'sc-card');
     card.appendChild(el('h3', 'sc-h', 'Score ' + esc(run.id)));
     card.appendChild(el('p', 'sc-note',
-      'Every mark saves in this browser as you click. A <b>why?</b> note is required ' +
-      'whenever you answer No or either n/a — those are the marks the analysis has ' +
-      'to be able to read back. Use <em>Mark complete</em> when you are done with this run.' +
+      'Every mark saves in this browser as you click. A <b>why?</b> note is ' +
+      '<b>optional everywhere</b> — a line on No or either n/a is worth writing, ' +
+      'because those are the marks a reader cannot reconstruct from the answer ' +
+      'alone, but nothing is blocked without it. Use <em>Mark complete</em> when ' +
+      'you are done with this run.' +
       (PRESCORE_MODE === 'display'
         ? ' <b>Nothing here is pre-answered</b> — all ' + RUBRIC.length +
           ' are yours.'
@@ -4462,7 +4488,7 @@ RENDERER_JS = r"""/* ===========================================================
                  att(o[0]) + '" title="' + att(o[3]) + '">' + esc(o[1]) + '</button>';
         }).join('') + '</div>' +
         '<span class="rail-cmt" contenteditable="true" role="textbox" ' +
-        'data-ph="why? — required for No and either n/a"></span>' +
+        'data-ph="why? — optional, and worth a line on No or n/a"></span>' +
         '<p class="rl-hint"><b>1</b>&ndash;<b>5</b> answer &middot; <b>j</b>/<b>k</b> ' +
         'move &middot; this is the same answer as block 6, not a second one</p>';
     }
@@ -4601,8 +4627,22 @@ TRANSPORT_JS = r"""/* ==========================================================
      rate separately, so a lazy agent cannot score higher by attempting
      less. ABSTAIN is missing data, not a judgement. */
   var SCORE_VALUES = ['Y', 'N', 'NA-item', 'NA-agent', 'ABSTAIN'];
-  /* H6: comment required for these three, optional for Y and ABSTAIN. */
+  /* H6 as specified: a "why?" comment REQUIRED on these three, and Mark complete
+     refuses without it. */
   var NEEDS_COMMENT = { 'N': 1, 'NA-item': 1, 'NA-agent': 1 };
+  /* The gate is ADVISORY BY DECISION, 2026-08-30, not by omission. Do not restore
+     the block as a bug fix.
+     Why it was turned off: one reviewer is grading all 36 runs alone, 468 marks,
+     and a hard stop on every N is friction measured in hours.
+     What that costs, so nobody has to rediscover it: a required note on N is what
+     makes a disagreement between reviewers interpretable. Two reviewers who mark
+     N for opposite reasons are indistinguishable without one. When the study runs
+     with 5-7 biologists, set this back to true -- the mechanism below is intact
+     and the wording it restores is still accurate.
+     Everything else stays live: `need` is still computed, `data-needcmt` is still
+     painted, the rail still reads it, and the export shape does not change. Only
+     the refusal is gone, and the reviewer-facing word is "optional". */
+  var COMMENT_REQUIRED = false;
 
   var COLS = ['slot', 'name', 'build', 'run', 'item', 'score', 'comment',
               'flag_false_premise', 'quote', 'first_touch', 'last_touch',
@@ -5371,6 +5411,9 @@ TRANSPORT_JS = r"""/* ==========================================================
 
   /* ---------- 8. mark-complete gate (H6) ---------- */
   function markCompleteBlocked(run) {
+    /* Advisory: see COMMENT_REQUIRED. Returning null here is the ONLY thing that
+       stops the refusal, so flipping the flag back restores the gate whole. */
+    if (!COMMENT_REQUIRED) return null;
     var missing = needComments(run);
     if (!missing.length) return null;
     return 'Mark-complete blocked for ' + run + ': a "why?" comment is required ' +
@@ -5511,7 +5554,10 @@ TRANSPORT_JS = r"""/* ==========================================================
     submit: submit,
     /* helpers for integration + tests */
     needComments: needComments,
+    /* A count of SUGGESTIONS while COMMENT_REQUIRED is false. The name is kept
+       because the export shape and the rail both depend on it. */
     needCommentCount: function () { return needCount; },
+    commentRequired: function () { return COMMENT_REQUIRED; },
     scanRequired: scanRequired,
     /* Exposed so the page can prompt without inventing its own notifier --
        two notification mechanisms would drift and the reviewer would learn
@@ -5618,7 +5664,8 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     return n;
   }
 
-  /* Green when answered, amber when answered but still owing its required note,
+  /* Green when answered, accent when answered with no note written (advisory only
+     since COMMENT_REQUIRED went false; it used to be amber and it used to block),
      hollow when the answer is only the pre-fill. Reads the live DOM rather than the
      saved blob so it cannot disagree with what is on screen. */
   function paintScored() {
@@ -5724,7 +5771,9 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
      `window` in the capture phase, where it calls stopImmediatePropagation on a
      blocked click. This handler is on `document` in the bubble phase, so it only
      ever runs on a click the gate allowed -- which is why the visible "complete"
-     badge cannot appear on a run that still owes a required note. */
+     badge cannot appear on a run the gate refused. With COMMENT_REQUIRED false
+     the gate refuses nothing, so this path is inert -- and correct again the
+     moment the flag flips back. */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-done]');
     if (!b) return;
@@ -5780,7 +5829,7 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
      sets data-needcmt on the cell, and this reads it. Registration order decides
      who runs first inside one event, and this block registers before
      DBTransport.init, so a direct call would paint the state as it was BEFORE the
-     transport updated it -- the amber "note still owed" dot appeared one
+     transport updated it -- the "no note written" dot appeared one
      interaction late. A macrotask always sees the settled DOM.
 
      The click listener is on `window` in the capture phase and registered before
@@ -5953,14 +6002,38 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     if (vp) {
       var pinned = false;
       try { pinned = getComputedStyle(rail).position === 'fixed'; } catch (e) {}
+      /* The narrowest window this browser has ever shown the page. The reviewer
+         lost the panel while DRAGGING, which is a state nobody can catch in the
+         act and read a number off. This remembers it for them, so one glance
+         answers "how narrow do you actually work?" -- the question that decides
+         where the floor belongs. */
+      var min = window.innerWidth;
+      try {
+        var was = parseInt(localStorage.getItem('dbrv2.minw'), 10);
+        if (was > 0 && was < min) min = was;
+        else if (was !== min) localStorage.setItem('dbrv2.minw', String(min));
+      } catch (e) {}
+      /* Warn BEFORE the cliff, not after it. FLOOR is read from the CSS so the
+         number in the warning cannot drift from the number in the cascade. */
+      var floorpx = 0;
+      try {
+        floorpx = parseInt(getComputedStyle(rail).getPropertyValue('--railfloor'), 10) || 0;
+      } catch (e) {}
+      var near = floorpx && pinned && window.innerWidth < floorpx + 120;
       vp.innerHTML =
-        '<b>' + window.innerWidth + '&times;' + window.innerHeight +
-        '</b> \u00b7 panel ' +
-        (pinned ? 'pinned' : '<span class="bad">scrolls away</span>') +
+        '<b>' + window.innerWidth + '&times;' + window.innerHeight + '</b> \u00b7 ' +
+        (pinned
+          ? 'panel pinned'
+          : '<span class="bad">panel NOT pinned \u2014 it scrolls away</span>') +
         ' \u00b7 ' +
         (over > 4
           ? '<span class="bad">' + n + ' of ' + rows.length + ' items hidden</span>'
-          : 'all ' + rows.length + ' items shown');
+          : 'all ' + rows.length + ' items shown') +
+        ' \u00b7 narrowest seen <b>' + min + '</b>' +
+        (near
+          ? '<br><span class="soon">\u25b2 the panel unpins below ' + floorpx +
+            ' px \u2014 you are ' + (window.innerWidth - floorpx) + ' px from it</span>'
+          : '');
     }
   }
 
