@@ -163,3 +163,43 @@ echo "  HF_HOME: ${HF_HOME}"
 echo "  AGENTICCRE_DATA_DIR: ${AGENTICCRE_DATA_DIR}"
 echo "  agenticcre build: ${AGENTICCRE_BUILD_PATH}"
 echo "  agenticcre sha:   ${AGENTICCRE_BUILD_SHA}"
+
+# --- resolution guard -------------------------------------------------------
+#
+# Two ways to end up testing a tree you did not mean to test. Both are silent,
+# both produce large, stable, plausible failure counts, and both were hit
+# repeatedly on 2026-08-31 (one of them by the instructions handed to a fleet of
+# 37 agents, which is how ~450 phantom failures got reported as real).
+#
+#   1. Sourcing ANOTHER worktree's copy by absolute path. The shadow defaults to
+#      the worktree containing THIS script, so `source /other/wt/scripts/
+#      activate_grelu.sh` shadows /other/wt while you sit in your own tree, and
+#      your tests run against its source.
+#   2. Piping or redirecting the source line. `source ... | tail` and
+#      `x=$(source ...; python ...)` run it in a SUBSHELL, so every export dies
+#      with that subshell and the editable install wins. The banner above still
+#      prints happily from inside the subshell, so it looks like it worked.
+#
+# The guard below catches both: it warns when the shadow does not match the
+# current repo, and it asks Python where agenticcre actually resolves.
+_AG_SHADOW="${PYTHONPATH%%:*}"
+_AG_HERE="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -n "${_AG_HERE}" ] && [ "${_AG_SHADOW}" != "${_AG_HERE}/src" ]; then
+    echo "  !! WARNING: shadow is ${_AG_SHADOW}" >&2
+    echo "  !!          but you are in  ${_AG_HERE}" >&2
+    echo "  !! Tests here will run against the OTHER tree's source." >&2
+    echo "  !! Source this repo's own copy instead:  source ./scripts/activate_grelu.sh" >&2
+fi
+_AG_RESOLVED="$(python -c "import agenticcre,sys;sys.stdout.write(agenticcre.__file__)" 2>/dev/null || true)"
+case "${_AG_RESOLVED}" in
+    "${_AG_SHADOW}"/agenticcre/__init__.py)
+        echo "  resolution OK: agenticcre -> ${_AG_RESOLVED}" ;;
+    "")
+        echo "  !! WARNING: python could not import agenticcre. If you PIPED or REDIRECTED" >&2
+        echo "  !!          this script, its exports were lost to a subshell. Source it plainly." >&2 ;;
+    *)
+        echo "  !! WARNING: agenticcre resolves to ${_AG_RESOLVED}" >&2
+        echo "  !!          which is NOT under the shadow ${_AG_SHADOW}." >&2
+        echo "  !! Any test result from this shell is about the wrong tree. Do not trust it." >&2 ;;
+esac
+unset _AG_SHADOW _AG_HERE _AG_RESOLVED
