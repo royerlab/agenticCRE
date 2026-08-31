@@ -141,6 +141,10 @@ ELEMENT_LEN = 8
 def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
     """Drive the REAL optimize_sequence loop against a mocked oracle.
 
+    Needs grelu: the loop imports `grelu.sequence.mutate`, which plain-pip CI
+    does not install. The oracle itself is mocked, but the mutation helper is
+    real, so this cannot run without it.
+
     A previous version of this test reimplemented the peak rule inside the test
     file, which could not fail if the source was wrong. This drives the actual
     loop instead. The oracle returns a target value that rises then falls with
@@ -149,6 +153,8 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
 
     Task axis: index 0 = target, indices 1-2 = background.
     """
+    pytest.importorskip("grelu")  # plain-pip CI has no grelu
+
     d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
     d.tss_offset = 0
     d.minimal_promoter_seq = ""
