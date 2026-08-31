@@ -160,9 +160,15 @@ def grelu_optimize(
             is allowed to mutate. If None, a central window of `element_length`
             is used.
         max_iterations: ISM rounds (default 100).
-        objective: "log_gap" (subtract, off_aggfunc=max) or "fold_change"
-            (divide, off_aggfunc=max). Default "log_gap" matches our existing
-            Decima ISM objective.
+        objective: "log_gap" (on - off) or "fold_change" (on / off). NOT the
+            same quantity as the Decima ISM log_gap: Decima aggregates both
+            sides with a mean (zebrafish_decima_tools.py:1165-1169), while this
+            path defaults to mean over the target tracks and MAX over the
+            off-target tracks. Do not compare the two scores directly.
+            The aggregation is settable through `GReLUTools.optimize_sequence`
+            (`on_aggfunc` / `off_aggfunc`, default "mean" / "max") and is
+            reported in the result dict and the trajectory CSV; this wrapper
+            does not yet forward those arguments.
         seed: torch seed for reproducibility.
         output_csv: trajectory CSV path. Auto-named if None.
         batch_size, num_workers: passed to `grelu.design.evolve`.
