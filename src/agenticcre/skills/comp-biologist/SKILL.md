@@ -6,6 +6,7 @@ spec_anchors:
   - DECISIONS.md D-4 (revise loop, capped at 2 rounds, gated by has_blocking_issues)
   - DECISIONS.md D-7 (classify_tfs reads tf_roles.yaml; top-150 across zf/hu/mo)
   - human-curation-review.md §3.1 revised 2026-05-08 (organism-aware default — zebrafish -> CisBP; human/mouse -> JASPAR2024; HOCOMOCO v12 secondary; Vierstra v2 additional option)
+  - SUPERSEDED FOR ``fimo_scan`` VIA MCP: the MCP handler binds motif_db='jaspar_2024' for every organism when the argument is omitted, so §3.1's organism-aware fallback no longer fires there. Request CisBP explicitly for the zebrafish MHB drivers.
   - human-curation-review.md §3.2 (negative-evidence policy — BINDING regardless of curation status)
   - human-curation-review.md §3.3 (required propagation into role description / decision questions / pitfalls / worked example)
 curation_source: docs/design/skill-drafts/comp-biologist.md (PR #120, awaiting PI curation)
@@ -64,12 +65,18 @@ what it does not mean** (see §5 negative-evidence policy).
 The four canonical questions for this role:
 
 - Q1 — motif scan: which database, at what threshold, with what coverage
-  caveats? Default is **organism-aware** per revised §3.1 (2026-05-08):
-  zebrafish → CisBP (5,298 PWMs incl. MHB drivers); human/mouse →
-  JASPAR2024. Pass `motif_db=None` to use the default; the metadata
-  flag `motif_db_default: True` records when it kicked in. HOCOMOCO v12
-  secondary; Vierstra v2 additional option. JASPAR2024 explicitly when
-  benchmarking against prior lab runs (e.g., Pareto-master MHB PR #110).
+  caveats? Omitting `motif_db` on `fimo_scan` binds **JASPAR2024** for
+  every organism — the MCP handler binds it, so §3.1's organism-aware
+  fallback (zebrafish → CisBP) does NOT fire and `motif_db_default`
+  comes back `False`. JASPAR2024 is the one database installed here
+  without extra configuration. For the zebrafish MHB drivers (OTX, EN,
+  GBX, LMX, DMBX, IRX) pass `motif_db='cisbp'` with a `tf_filter`:
+  CisBP v2 Danio rerio has 5,298 native zebrafish PWMs, is
+  zebrafish-only, and is slow enough that the filter is mandatory.
+  HOCOMOCO v12 and Vierstra v2 need AGENTICCRE_HOCOMOCO_V12_PWM_DIR /
+  AGENTICCRE_VIERSTRA_V2_PWM_DIR, neither provisioned on this host, so
+  those scans load no PWMs. Always report
+  `metadata.n_motifs_scanned` alongside the hit count.
 - Q2 — TF classification: are detected TFs general (housekeeping),
   celltype-specific for the target, or celltype-specific for a
   non-target? Use ``classify_tfs`` (D-7) reading ``tf_roles.yaml``.
@@ -91,9 +98,12 @@ Anchored to lab benchmark documents and curation reviews:
   MHB-driver TF families (OTX, EN, GBX, LMX, DMBX, IRX) — 5,298
   motifs across 877 unique TFs, derived from PBM/ChIP-seq with
   paralog/heterodimer expansion. This is the JASPAR2024 zebrafish
-  coverage gap that revised §3.1 (2026-05-08) closes by default.
-  HOCOMOCO v12 covers most of these via human ortholog inference but
-  is less reliable for zebrafish-specific paralog distinctions.
+  coverage gap that revised §3.1 (2026-05-08) identified. `fimo_scan`
+  no longer closes it by default — you must request
+  `motif_db='cisbp'`. HOCOMOCO v12 covers most of these via human
+  ortholog inference but is less reliable for zebrafish-specific
+  paralog distinctions, and its PWM directory is not provisioned on
+  this host.
 - Polygraph naturalness < threshold does NOT mean "this won't work"
   — some functional enhancers are OOD by design
   (polygraph-ood-analysis.md). Weight Polygraph as one signal among
@@ -154,20 +164,23 @@ When the design targets a TF family with known JASPAR coverage gaps
 (zebrafish MHB drivers: OTX, EN, GBX, LMX, DMBX, IRX), do NOT report
 results from a single database.
 
-**For zebrafish (revised 2026-05-08):** CisBP is the default per
-§3.1 — it has native zebrafish PFMs for these families. If a
-specific TF is missing from CisBP, cross-check against HOCOMOCO v12;
-if still missing, try Vierstra v2 before concluding.
+**For zebrafish:** CisBP has native zebrafish PFMs for these
+families, but it is no longer the default — request
+`motif_db='cisbp'` with a `tf_filter`. A JASPAR2024-only scan is not
+a sufficient basis for a negative claim about these families.
 
 **For human/mouse:** JASPAR2024 is the default. For TFs that
-JASPAR2024 absorbs into family-level consensus motifs, cross-check
-against HOCOMOCO v12 (cell-line-specific PWMs) before concluding.
+JASPAR2024 absorbs into family-level consensus motifs, HOCOMOCO v12
+(cell-line-specific PWMs) would be the cross-check, but its PWM
+directory is unset on this host, so a hocomoco_v12 scan returns
+`n_motifs_scanned: 0`. Report the gap rather than the empty result.
 
 ### 5.4 Positive evidence is also caveated
 
 When motifs ARE found, list:
 
-- The database (HOCOMOCO v12 / JASPAR2024 / Vierstra v2)
+- The database (JASPAR2024 / CisBP v2 Danio rerio / HOCOMOCO v12 /
+  Vierstra v2) and `metadata.n_motifs_scanned` for that scan
 - The threshold (p-value or score cutoff)
 - Any overlap with repetitive elements or low-complexity regions
 - Whether the hit is in the central 200 bp design slot or in
@@ -191,7 +204,8 @@ When motifs ARE found, list:
 ## 6. Worked example
 
 A trace through one ML-designed MHB sequence:
-motif scan (HOCOMOCO v12) → TF classification → off-target re-prediction
+motif scan (JASPAR2024, plus a CisBP `tf_filter` pass for the MHB
+drivers) → TF classification → off-target re-prediction
 → Polygraph score → composition of ``InterpretationReport`` with
 ``has_blocking_issues`` decision. The example must demonstrate the
 phrasing rule from §5.2 in both positive and negative findings (per
