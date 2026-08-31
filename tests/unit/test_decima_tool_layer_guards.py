@@ -97,6 +97,10 @@ _BEST_T, _BEST_B = 9.0, 0.5
 # a distinct value here is what makes that branch's score unreadable against a
 # linear start_score.
 _BEST_WEIGHTED_B = 0.30
+# Weighted background for the SEED, distinct from the plain seed background
+# (0.2) for the same reason: production's weighted mean is not the plain mean.
+_SEED_WEIGHTED_B = 0.25
+_SEED_T, _SEED_B = 4.0, 0.2
 
 
 class _FakeTools:
@@ -114,14 +118,20 @@ class _FakeTools:
     def _load_model(self):
         pass
 
-    def filter_celltypes(self, target_celltype, timepoint="16hpf"):
-        # Same AND-on-both-columns shape as zebrafish_decima_tools.py:404-423.
+    def filter_celltypes(self, target_celltype, timepoint="16hpf",
+                         background_timepoints=None, background_celltypes=None):
+        # Same AND-on-both-columns shape as production, including the D12
+        # off-target panel parameters: the default background is the target
+        # timepoint only, which is NOT "all non-target tasks".
         df = self.task_df
         tp_col = "timepoint" if "timepoint" in df.columns else "stage.group"
-        at_tp = df[tp_col] == timepoint
+        bg_tps = [timepoint] if background_timepoints is None else list(background_timepoints)
+        bg_mask = (df[_CT_COL] != target_celltype) & df[tp_col].isin(bg_tps)
+        if background_celltypes is not None:
+            bg_mask = bg_mask & df[_CT_COL].isin(list(background_celltypes))
         return (
-            df[(df[_CT_COL] == target_celltype) & at_tp],
-            df[(df[_CT_COL] != target_celltype) & at_tp],
+            df[(df[_CT_COL] == target_celltype) & (df[tp_col] == timepoint)],
+            df[bg_mask],
         )
 
     def predict_activity(self, *a, **k):
@@ -153,33 +163,68 @@ class _FakeTools:
     def optimize_sequence(self, start_sequence, target_celltype,
                           timepoint="16hpf", max_iterations=100,
                           objective_mode="log_gap", ratio_epsilon=0.1,
-                          temporal_pattern=None, **kw):
-        t, b = _BEST_T, _BEST_B
+                          temporal_pattern=None,
+                          background_timepoints=None, background_celltypes=None,
+                          **kw):
         use_temporal = temporal_pattern is not None
         # Production keying, verbatim in structure: zebrafish_decima_tools.py
         # :641 (hybrid), :729 (log_gap), :736 (target_only), :981 (else).
         use_hybrid_ratio = (objective_mode == "hybrid_weighted_ratio") and not use_temporal
         use_log_gap = (objective_mode == "log_gap") and not use_temporal
         use_target_only = (objective_mode == "target_only") and not use_temporal
-        if use_hybrid_ratio:
-            score = t / (_BEST_WEIGHTED_B + ratio_epsilon)
-        elif use_log_gap:
-            score = math.log(t + ratio_epsilon) - math.log(b + ratio_epsilon)
-        elif use_target_only:
-            score = t
-        else:
+
+        def _score(t, b, weighted_b):
+            if use_hybrid_ratio:
+                return t / (weighted_b + ratio_epsilon)
+            if use_log_gap:
+                return math.log(t + ratio_epsilon) - math.log(b + ratio_epsilon)
+            if use_target_only:
+                return t
             # Every other string, "hybrid_ratio" and the bent_*/min_gap family
             # included, reaches the linear final else. The bent_*/min_gap
-            # branches do have their own closed forms in production; this test
-            # asserts only their comparability flag, never their score.
-            score = t - b
+            # branches do have their own closed forms in production; this fake
+            # models their comparability, never their score.
+            return t - b
+
+        # D12: production scores round 0 (the unmutated seed) with the SAME
+        # local scorer it uses for the in-loop rounds, and reports it. The tool
+        # layer republishes that value instead of re-deriving one, so this fake
+        # has to supply it or it would exercise only the fallback branch.
+        if use_temporal:
+            effective = f"temporal_{temporal_pattern}"
+        elif use_hybrid_ratio:
+            effective = "hybrid_weighted_ratio"
+        elif use_log_gap:
+            effective = "log_gap"
+        elif use_target_only:
+            effective = "target_only"
+        else:
+            # Production names the branch that ran, so 'hybrid_ratio',
+            # 'min_gap', the bent_* family and any unrecognised string all
+            # report the formula they were actually scored with.
+            effective = "simple"
         return {
             "best_sequence": start_sequence,
-            "best_score": float(score),
+            "best_score": float(_score(_BEST_T, _BEST_B, _BEST_WEIGHTED_B)),
             "history": None,
             "num_iterations": max_iterations,
-            "target_mean": t,
-            "background_mean": b,
+            "target_mean": _BEST_T,
+            "background_mean": _BEST_B,
+            "objective_mode": effective,
+            "start_score": float(_score(_SEED_T, _SEED_B, _SEED_WEIGHTED_B)),
+            "start_score_objective": effective,
+            # two_phase is the one mode where start and best can be two
+            # formulas; this fake never crosses phase_switch_round.
+            "start_score_comparable": True,
+            "start_target_mean": _SEED_T,
+            "start_background_mean": _SEED_B,
+            "background_timepoints": (
+                None if use_temporal
+                else ([timepoint] if background_timepoints is None
+                      else list(background_timepoints))
+            ),
+            "background_celltypes": background_celltypes,
+            "background_n_tasks": 0,
         }
 
 
@@ -260,12 +305,25 @@ def test_a_stage_with_no_equivalent_raises_without_a_suggestion(fake_tools):
     assert "did you mean" not in str(e.value).lower()
 
 
-# --- B. objective parity: never flag a mixed-formula improvement readable ----
+# --- B. objective parity: the tool layer republishes the optimizer's seed
+# score, and never re-derives one -------------------------------------------
+#
+# EXPECTATIONS CHANGED BY D12, deliberately. D06 could reproduce only three of
+# the cascade's formulas at this layer, so every other mode published a linear
+# start_score and declared the improvement unreadable. D12's A4 makes
+# optimize_sequence score round 0 with the SAME local scorer that scores the
+# in-loop rounds, and A1 makes this layer republish that value. Start and best
+# are therefore one formula for every mode the optimizer runs, and the modes
+# below flip from improvement_comparable False to True. The scores and the
+# objective labels are unchanged; only the flag moved, and only because the two
+# numbers now come from one place instead of two.
 
-def test_hybrid_ratio_is_not_flagged_comparable_and_keeps_its_linear_units(fake_tools):
-    """hybrid_ratio was CORRECT before this fix and a draft patch broke it.
+def test_hybrid_ratio_start_score_comes_from_the_optimizer_not_a_second_formula(
+    fake_tools,
+):
+    """hybrid_ratio was CORRECT before D06's fix and a draft patch broke it.
 
-    zebrafish_decima_tools.py:641 keys use_hybrid_ratio on the literal
+    zebrafish_decima_tools.py keys use_hybrid_ratio on the literal
     "hybrid_weighted_ratio", so "hybrid_ratio" falls to the linear final else
     and best_score is T-B. Deriving start_score from _compute_objective, which
     scores that same string as T/(B+eps), would introduce the very unit mix
@@ -278,18 +336,25 @@ def test_hybrid_ratio_is_not_flagged_comparable_and_keeps_its_linear_units(fake_
     assert fake_tools.compute_objective_calls == 0
     assert out["start_score"] == pytest.approx(4.0 - 0.2, abs=1e-9)
     assert out["start_score_objective"] == "simple"
-    assert out["improvement_comparable"] is False
-    # Both sides are linear here, so the number itself is still right.
+    # CHANGED by D12 (was False). Both sides are the linear gap and both now
+    # come from the optimizer's own scorer, so the subtraction is readable.
+    assert out["improvement_comparable"] is True
     assert out["improvement"] == pytest.approx(_BEST_T - _BEST_B - 3.8, abs=1e-9)
+    # D12 also reports the formula that ran next to the string asked for.
+    assert out["objective_mode"] == "simple"
+    assert out["objective_mode_requested"] == "hybrid_ratio"
 
 
-def test_hybrid_weighted_ratio_is_not_flagged_comparable(fake_tools):
+def test_hybrid_weighted_ratio_start_score_is_a_ratio_too(fake_tools):
     out = _optimize(objective_mode="hybrid_weighted_ratio")
     assert fake_tools.compute_objective_calls == 0
-    assert out["start_score_objective"] == "simple"
-    assert out["improvement_comparable"] is False
-    # best_score is a ratio against a weighted background; a linear start
-    # score cannot be subtracted from it, which is what the flag says.
+    # CHANGED by D12: the seed is scored by the same weighted-ratio branch, so
+    # start_score is a ratio and no longer a linear gap labelled 'simple'.
+    assert out["start_score_objective"] == "hybrid_weighted_ratio"
+    assert out["start_score"] == pytest.approx(
+        _SEED_T / (_SEED_WEIGHTED_B + 0.1), abs=1e-9
+    )
+    assert out["improvement_comparable"] is True
     assert out["best_score"] == pytest.approx(_BEST_T / (_BEST_WEIGHTED_B + 0.1), abs=1e-9)
 
 
@@ -298,19 +363,54 @@ def test_hybrid_weighted_ratio_is_not_flagged_comparable(fake_tools):
     ["min_gap", "two_phase", "similarity_weighted", "bent_min_gap",
      "bent_mean_gap", "bent_offtarget_gap", "an_unrecognised_mode"],
 )
-def test_every_off_allowlist_mode_declares_improvement_unreadable(fake_tools, mode):
+def test_every_off_allowlist_mode_now_reads_its_improvement_from_the_optimizer(
+    fake_tools, mode
+):
+    """CHANGED by D12: these seven were the modes this layer could not
+    reproduce. It no longer tries -- the optimizer reports its own seed score in
+    its own objective, so the flag says readable and the value is the
+    optimizer's, not a linear stand-in."""
     out = _optimize(objective_mode=mode)
-    assert out["improvement_comparable"] is False
+    assert out["improvement_comparable"] is True
     assert out["start_score_objective"] == "simple"
+    assert fake_tools.compute_objective_calls == 0
 
 
-def test_temporal_objective_declares_improvement_unreadable(fake_tools):
+def test_temporal_start_score_is_scored_by_the_temporal_objective_too(fake_tools):
+    """CHANGED by D12: the temporal objective scores the seed as well, so the
+    improvement is a gain in the temporal objective's own units."""
     out = _optimize(temporal_pattern="increasing",
                     timepoints=["16hpf", "24hpf"])
+    assert out["improvement_comparable"] is True
+    assert out["start_score_objective"] == "temporal_increasing"
+
+
+def test_an_optimizer_that_reports_no_seed_score_falls_back_and_says_so(
+    fake_tools, monkeypatch
+):
+    """The fallback D06 installed is still the behaviour for a producer that
+    reports no round-0 score. Nothing in this repo is such a producer, so this
+    is what keeps the degradation path honest instead of raising a KeyError."""
+    inner = fake_tools.optimize_sequence
+
+    def _no_seed_score(*a, **kw):
+        result = inner(*a, **kw)
+        for key in ("start_score", "start_score_objective",
+                    "start_score_comparable"):
+            result.pop(key, None)
+        return result
+
+    monkeypatch.setattr(fake_tools, "optimize_sequence", _no_seed_score)
+    out = _optimize(objective_mode="bent_mean_gap")
+    assert out["start_score"] == pytest.approx(_SEED_T - _SEED_B, abs=1e-9)
+    assert out["start_score_objective"] == "simple"
     assert out["improvement_comparable"] is False
 
 
-# --- C. positive parity on the allowlist ------------------------------------
+# --- C. positive parity on the three modes this layer can also compute -------
+# The numbers are unchanged: for log_gap, simple and target_only the fallback
+# allowlist reproduces the cascade exactly, so republishing the optimizer's
+# value gives the same result. What changed is which side is the authority.
 
 def test_log_gap_start_score_matches_the_cascade_formula(fake_tools):
     out = _optimize(objective_mode="log_gap")

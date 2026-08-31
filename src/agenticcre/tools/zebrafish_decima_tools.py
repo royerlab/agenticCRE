@@ -42,6 +42,30 @@ def _get_temporal_objective_class():
         _TemporalSpecificityObjective = TemporalSpecificityObjective
     return _TemporalSpecificityObjective
 
+def _start_score_is_comparable(
+    objective_mode: str,
+    use_temporal: bool,
+    num_rounds: int,
+    phase_switch_round: int,
+) -> bool:
+    """Did the seed and the final round go through the SAME formula?
+
+    optimize_sequence scores round 0 and every in-loop round with one local
+    scorer, so `best_score - start_score` is a readable gain for every mode --
+    with one exception. two_phase changes objective at phase_switch_round: the
+    seed is scored as a simple gap and, once the run crosses the switch, the
+    last round is scored as a weighted ratio. Subtracting those is the D06
+    defect in a new place, so say so instead.
+
+    Callers publish this as `improvement_comparable`.
+    """
+    if objective_mode == "two_phase" and not use_temporal:
+        # In-loop phase is 'simple' while round_num < phase_switch_round, and
+        # the last executed round has round_num == num_rounds - 1.
+        return num_rounds <= phase_switch_round
+    return True
+
+
 # Import similarity-weighted loss (lazy to avoid circular imports)
 _SimilarityWeightedLoss = None
 _load_similarity_data_fn = None
@@ -383,7 +407,9 @@ class ZebrafishDecimaTools:
     def filter_celltypes(
         self,
         target_celltype: str,
-        timepoint: str = '16hpf'
+        timepoint: str = '16hpf',
+        background_timepoints: Optional[List[str]] = None,
+        background_celltypes: Optional[List[str]] = None,
     ) -> Tuple[pd.DataFrame, pd.DataFrame]:
         """
         Filter tasks by cell type and timepoint.
@@ -391,9 +417,19 @@ class ZebrafishDecimaTools:
         Args:
             target_celltype: Target cell type name (e.g., 'myotome')
             timepoint: Developmental timepoint (e.g., '16hpf')
+            background_timepoints: Timepoints the background panel is drawn from.
+                None (default) = the target timepoint only, which is NOT the same
+                thing as "all non-target tasks". Pass a list to widen the panel
+                across development, e.g. ['16hpf', '24hpf', '5dpf'].
+            background_celltypes: Restrict the background panel to these cell
+                types. None (default) = every cell type except the target.
 
         Returns:
             Tuple of (target_tasks, background_tasks) DataFrames
+
+        Raises:
+            ValueError: if background_timepoints or background_celltypes were
+                given and resolve to an empty background panel.
         """
         self._load_model()
 
@@ -416,18 +452,45 @@ class ZebrafishDecimaTools:
             (self.task_df[timepoint_col] == timepoint)
         )
 
-        # Filter for background (all other celltypes at same timepoint)
+        # Filter for background. Default = all other celltypes at the TARGET
+        # timepoint, which armA_L6 then reported as "aggregate over all
+        # non-target tasks" (31 heads of 303). background_timepoints widens the
+        # panel across development; background_celltypes curates it to a named
+        # off-target set.
+        bg_timepoints = (
+            [timepoint] if background_timepoints is None
+            else list(background_timepoints)
+        )
         background_mask = (
             (self.task_df[celltype_col] != target_celltype) &
-            (self.task_df[timepoint_col] == timepoint)
+            (self.task_df[timepoint_col].isin(bg_timepoints))
         )
+        if background_celltypes is not None:
+            background_mask = background_mask & (
+                self.task_df[celltype_col].isin(list(background_celltypes))
+            )
 
         target_tasks = self.task_df[target_mask]
         background_tasks = self.task_df[background_mask]
 
+        curated = (
+            background_timepoints is not None or background_celltypes is not None
+        )
+        if curated and len(background_tasks) == 0:
+            # Only on an explicitly requested panel. The default path's
+            # behaviour on a degenerate panel is untouched, so this cannot
+            # change an existing run.
+            raise ValueError(
+                "The requested background panel is empty: "
+                f"background_timepoints={background_timepoints}, "
+                f"background_celltypes={background_celltypes}. "
+                f"Available timepoints: {sorted(self.task_df[timepoint_col].unique())}"
+            )
+
         print(f"✓ Filtered tasks for {target_celltype} at {timepoint}")
         print(f"  Target tasks: {len(target_tasks)}")
-        print(f"  Background tasks: {len(background_tasks)}")
+        print(f"  Background tasks: {len(background_tasks)} "
+              f"(celltypes != {target_celltype}, timepoints={bg_timepoints})")
 
         return target_tasks, background_tasks
 
@@ -466,6 +529,9 @@ class ZebrafishDecimaTools:
         # Prediction clamping (general — defaults activate only for bent_min_gap)
         pred_clip_min: Optional[float] = None,
         pred_clip_max: Optional[float] = None,
+        # Background (off-target) panel scope
+        background_timepoints: Optional[List[str]] = None,
+        background_celltypes: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
         Optimize sequence using ISM with genomic context.
@@ -537,13 +603,34 @@ class ZebrafishDecimaTools:
                         expression. Default: 1.0.
             pred_clip_min: Minimum prediction clamp. None = no lower clamp. bent_min_gap defaults to 0.0.
             pred_clip_max: Maximum prediction clamp. None = no upper clamp. bent_min_gap defaults to 10.0.
+            background_timepoints: Timepoints the background panel is drawn from.
+                            None (default) = the target timepoint only, which is
+                            NOT "all non-target tasks". Pass a list to score
+                            against a cross-timepoint background.
+            background_celltypes: Restrict the background panel to these cell types.
+                            None (default) = every cell type except the target.
 
         Returns:
             Dict with:
                 - best_sequence: Optimized sequence
-                - best_score: Best specificity/objective score
-                - history: DataFrame with iteration history
-                - num_iterations: Number of iterations run
+                - best_score: objective value of the last applied mutation
+                  (the round argmax is applied per round, so this is the last
+                  round's score, not the maximum over rounds)
+                - history: DataFrame with iteration history. Row 0 is the
+                  unmutated seed (round=0, position=-1); rounds 1..N are the
+                  applied mutations. The objective value appears both in the
+                  legacy 'specificity' column and in a column named after the
+                  objective, and every row carries 'objective_mode'.
+                - num_iterations: Number of mutation rounds run (excludes round 0)
+                - objective_mode: name of the objective that was maximised
+                - start_score / start_target_mean / start_background_mean:
+                  forward inference on the unmutated seed, scored by the same
+                  local scorer that scores the in-loop rounds
+                - start_score_objective: the objective start_score is measured in
+                - start_score_comparable: False when the objective changed
+                  during the run, so best_score - start_score mixes two formulas
+                - background_timepoints / background_celltypes /
+                  background_n_tasks: the background panel actually scored against
                 - temporal_diagnostics: (if temporal_pattern set) Detailed temporal breakdown
         """
         self._load_model()
@@ -551,6 +638,14 @@ class ZebrafishDecimaTools:
 
         # Determine if using temporal objective
         use_temporal = temporal_pattern is not None
+
+        if use_temporal and (background_timepoints is not None
+                             or background_celltypes is not None):
+            raise ValueError(
+                "background_timepoints / background_celltypes control the "
+                "single-timepoint background panel and are not read by the "
+                "temporal objective. Drop them, or drop temporal_pattern."
+            )
 
         if use_temporal:
             # Validate temporal parameters
@@ -594,7 +689,9 @@ class ZebrafishDecimaTools:
 
             # Get task filters
             target_tasks, background_tasks = self.filter_celltypes(
-                target_celltype, timepoint
+                target_celltype, timepoint,
+                background_timepoints=background_timepoints,
+                background_celltypes=background_celltypes,
             )
 
             if len(target_tasks) == 0:
@@ -811,6 +908,203 @@ class ZebrafishDecimaTools:
                 for tp_key, tp_info in sorted(temporal_offtarget_tp_indices.items()):
                     print(f"    {tp_key}: baseline={tp_info['baseline_mhb']:.4f}")
 
+        # ------------------------------------------------------------------
+        # The one objective cascade, as a local scorer.
+        #
+        # Round 0 (the unmutated seed) and every in-loop mutation now go
+        # through this same function, so the trajectory's first row holds the
+        # objective it is labelled with. Writing a second formula for a name
+        # that already has one is how this repo ended up with three disagreeing
+        # definitions of log_gap, 4.07x apart.
+        #
+        # round_num is a parameter because two_phase switches objective on it.
+        # Prediction clamping lives inside, so the seed is clamped exactly as
+        # an in-loop candidate is.
+        # ------------------------------------------------------------------
+        def _score_predictions(predictions, round_num):
+            # Apply prediction clamping if specified
+            if pred_clip_min is not None or pred_clip_max is not None:
+                predictions = np.clip(
+                    predictions,
+                    a_min=pred_clip_min if pred_clip_min is not None else -np.inf,
+                    a_max=pred_clip_max if pred_clip_max is not None else np.inf,
+                )
+
+            # Calculate score based on objective type
+            if use_temporal:
+                # Use temporal objective
+                score = temporal_objective(predictions)
+                diag = temporal_objective.get_diagnostics(predictions)
+                target_mean = diag['mean_expression']
+                background_mean = 0.0  # Not applicable for temporal
+            elif use_similarity_weighted:
+                # Similarity-weighted off-target penalization
+                score = similarity_loss(predictions)
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+            elif use_min_gap:
+                # Schema 3: Min-gap (worst-case specificity)
+                target_mean = predictions[target_indices].mean()
+                bg_activities = predictions[background_indices]
+                background_mean = bg_activities.mean()
+                if min_gap_top_k >= len(background_indices):
+                    background_worst = bg_activities.mean()
+                else:
+                    # Top-K highest background activities
+                    top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
+                    background_worst = bg_activities[top_k_idx].mean()
+                score = target_mean - lambda_offtarget * background_worst
+            elif use_hybrid_ratio:
+                # Schema 5: Hybrid weighted ratio with similarity floor
+                target_mean = predictions[target_indices].mean()
+                bg_activities = predictions[background_indices]
+                background_mean = bg_activities.mean()
+                # Weighted background with floor-clamped weights
+                weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
+                score = target_mean / (weighted_bg + ratio_epsilon)
+            elif use_two_phase:
+                # Two-phase: simple gap first, then hybrid ratio
+                target_mean = predictions[target_indices].mean()
+                bg_activities = predictions[background_indices]
+                background_mean = bg_activities.mean()
+                if round_num < phase_switch_round:
+                    # Phase 1: simple gap (build expression)
+                    score = target_mean - background_mean
+                else:
+                    # Phase 2: hybrid ratio (refine specificity)
+                    weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
+                    score = target_mean / (weighted_bg + ratio_epsilon)
+            elif use_bent_min_gap:
+                # CODA-style bent min-gap (Gosai et al. Nature 2024)
+                # g(x) = x - factor*(exp(-x) - 1); score = α*g(target) - g(worst_offtarget)
+                target_mean = predictions[target_indices].mean()
+                bg_activities = predictions[background_indices]
+                background_mean = bg_activities.mean()
+                if min_gap_top_k >= len(background_indices):
+                    bg_worst = bg_activities.mean()
+                else:
+                    top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
+                    bg_worst = bg_activities[top_k_idx].mean()
+                score = target_alpha * _bend(target_mean) - _bend(bg_worst)
+            elif use_bent_mean_gap:
+                # Bent mean-gap: bending on both target and mean background
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+                score = target_alpha * _bend(target_mean) - _bend(background_mean)
+            elif use_bent_offtarget_gap:
+                # One-sided bending: linear target, bent worst-case off-target
+                target_mean = predictions[target_indices].mean()
+                bg_activities = predictions[background_indices]
+                background_mean = bg_activities.mean()
+                if min_gap_top_k >= len(background_indices):
+                    bg_worst = bg_activities.mean()
+                else:
+                    top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
+                    bg_worst = bg_activities[top_k_idx].mean()
+                score = target_alpha * target_mean - _bend(bg_worst)
+            elif use_baseline_temporal:
+                # Baseline-normalized temporal log-gap
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+                celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                # Compute fold-change over baseline at each off-target timepoint
+                max_fold_change = 0.0
+                for tp_key, tp_info in temporal_offtarget_tp_indices.items():
+                    pred_mhb = predictions[tp_info['index']]
+                    baseline_val = tp_info['baseline_mhb']
+                    fold_change = (pred_mhb + ratio_epsilon) / (baseline_val + ratio_epsilon)
+                    if fold_change > max_fold_change:
+                        max_fold_change = fold_change
+                temporal_penalty = np.log(max_fold_change + ratio_epsilon)
+                score = celltype_score - lambda_offtarget * temporal_penalty
+            elif use_temporal_log_gap:
+                # Temporal log-gap: cell-type specificity + temporal penalty
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+                celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                # Penalize worst temporal off-target (max MHB expression at other timepoints)
+                if len(temporal_offtarget_indices) > 0:
+                    temporal_max = predictions[temporal_offtarget_indices].max()
+                    temporal_penalty = np.log(temporal_max + ratio_epsilon)
+                else:
+                    temporal_penalty = 0.0
+                score = celltype_score - lambda_offtarget * temporal_penalty
+            elif use_log_gap:
+                # Log-space gap objective
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+                score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+            elif use_target_only:
+                # Target-only objective: maximize MHB activity, ignore background
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+                score = target_mean
+            else:
+                # Simple single-timepoint specificity (default)
+                target_mean = predictions[target_indices].mean()
+                background_mean = predictions[background_indices].mean()
+                score = target_mean - background_mean
+            return float(score), float(target_mean), float(background_mean)
+
+        # Name of the objective actually being maximised. Both the trajectory
+        # rows and the result dict carry it, so a consumer never has to guess
+        # which column holds the score it was told about (armA_L6 idx=89 sorted
+        # on field 2, `position`, because no column matched "log_gap").
+        #
+        # Derived from the branch flags, NOT from the objective_mode argument.
+        # The two can differ: the cascade keys its ratio branch on the literal
+        # 'hybrid_weighted_ratio', so the advertised alias 'hybrid_ratio' falls
+        # through to the linear final else and is scored as a simple gap.
+        # Labelling that column 'hybrid_ratio' would be the same mislabel this
+        # fix removes, so the label names the formula that ran and
+        # objective_mode_requested keeps what the caller asked for.
+        if use_temporal:
+            effective_objective = f"temporal_{temporal_pattern}"
+        elif use_similarity_weighted:
+            effective_objective = "similarity_weighted"
+        elif use_min_gap:
+            effective_objective = "min_gap"
+        elif use_hybrid_ratio:
+            effective_objective = "hybrid_weighted_ratio"
+        elif use_two_phase:
+            effective_objective = "two_phase"
+        elif use_bent_min_gap:
+            effective_objective = "bent_min_gap"
+        elif use_bent_mean_gap:
+            effective_objective = "bent_mean_gap"
+        elif use_bent_offtarget_gap:
+            effective_objective = "bent_offtarget_gap"
+        elif use_baseline_temporal:
+            effective_objective = "baseline_temporal_log_gap"
+        elif use_temporal_log_gap:
+            effective_objective = "temporal_log_gap"
+        elif use_log_gap:
+            effective_objective = "log_gap"
+        elif use_target_only:
+            effective_objective = "target_only"
+        else:
+            effective_objective = "simple"
+
+        objective_mode_note = None
+        if not use_temporal and effective_objective != objective_mode:
+            objective_mode_note = (
+                f"objective_mode={objective_mode!r} is not a branch of this "
+                f"optimizer's cascade; it was scored as "
+                f"{effective_objective!r}. The trajectory column and "
+                "objective_mode name the formula that ran."
+            )
+            if verbose:
+                print(f"⚠ {objective_mode_note}")
+
+        # Background panel actually scored against (see filter_celltypes).
+        resolved_bg_timepoints = (
+            None if use_temporal
+            else (
+                [timepoint] if background_timepoints is None
+                else list(background_timepoints)
+            )
+        )
+
         # Place initial sequence
         full_inserted = self._place_sequence(
             start_sequence + cargo_seq,
@@ -819,6 +1113,49 @@ class ZebrafishDecimaTools:
 
         current_sequence = full_inserted
         element_length = len(start_sequence)
+        current_element = current_sequence[self.tss_offset:self.tss_offset + element_length]
+
+        # Round 0: forward inference on the UNMUTATED seed, scored by the same
+        # local scorer the in-loop rounds use. Without this row the first
+        # trajectory row is already a one-base mutant, and armA_P4 idx=90 read
+        # exactly that row under its own label "round0 (forward inference of
+        # seed)". round_num=0 is passed so two_phase scores the seed in phase 1.
+        baseline_predictions = self.predict_activity(
+            element_sequence=current_element,
+            cargo_seq=cargo_seq
+        )
+        baseline_score, baseline_target, baseline_background = _score_predictions(
+            baseline_predictions, 0
+        )
+
+        # Pre-loop state, so max_iterations=0 returns the seed instead of
+        # raising UnboundLocalError. armA_S5 idx=62 ran verbose=True, where the
+        # first unbound read is best_mutation at the "Final score" print.
+        best_mutation = {
+            'position': self.tss_offset - 1,
+            'base': '',
+            'specificity': baseline_score,
+            'target_mean': baseline_target,
+            'background_mean': baseline_background
+        }
+        baseline_record = {
+            'round': 0,
+            'position': -1,
+            'base': '',
+            'specificity': baseline_score,
+            'target_mean': baseline_target,
+            'background_mean': baseline_background,
+            'sequence': current_element,
+            'time_elapsed': 0.0,
+            # ism_viewer maps converged -> Convergence_Status and turns False
+            # into 'continuing'; any other value marks the run done at :313.
+            'converged': False,
+            'objective_mode': effective_objective
+        }
+        if effective_objective not in baseline_record:
+            baseline_record[effective_objective] = baseline_score
+        if use_two_phase:
+            baseline_record['phase'] = 'simple'
 
         # Track progress
         specificity_history = deque(maxlen=early_stopping_patience * 2)
@@ -861,128 +1198,10 @@ class ZebrafishDecimaTools:
                         cargo_seq=cargo_seq
                     )
 
-                    # Apply prediction clamping if specified
-                    if pred_clip_min is not None or pred_clip_max is not None:
-                        predictions = np.clip(
-                            predictions,
-                            a_min=pred_clip_min if pred_clip_min is not None else -np.inf,
-                            a_max=pred_clip_max if pred_clip_max is not None else np.inf,
-                        )
-
-                    # Calculate score based on objective type
-                    if use_temporal:
-                        # Use temporal objective
-                        score = temporal_objective(predictions)
-                        diag = temporal_objective.get_diagnostics(predictions)
-                        target_mean = diag['mean_expression']
-                        background_mean = 0.0  # Not applicable for temporal
-                    elif use_similarity_weighted:
-                        # Similarity-weighted off-target penalization
-                        score = similarity_loss(predictions)
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                    elif use_min_gap:
-                        # Schema 3: Min-gap (worst-case specificity)
-                        target_mean = predictions[target_indices].mean()
-                        bg_activities = predictions[background_indices]
-                        background_mean = bg_activities.mean()
-                        if min_gap_top_k >= len(background_indices):
-                            background_worst = bg_activities.mean()
-                        else:
-                            # Top-K highest background activities
-                            top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
-                            background_worst = bg_activities[top_k_idx].mean()
-                        score = target_mean - lambda_offtarget * background_worst
-                    elif use_hybrid_ratio:
-                        # Schema 5: Hybrid weighted ratio with similarity floor
-                        target_mean = predictions[target_indices].mean()
-                        bg_activities = predictions[background_indices]
-                        background_mean = bg_activities.mean()
-                        # Weighted background with floor-clamped weights
-                        weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
-                        score = target_mean / (weighted_bg + ratio_epsilon)
-                    elif use_two_phase:
-                        # Two-phase: simple gap first, then hybrid ratio
-                        target_mean = predictions[target_indices].mean()
-                        bg_activities = predictions[background_indices]
-                        background_mean = bg_activities.mean()
-                        if round_num < phase_switch_round:
-                            # Phase 1: simple gap (build expression)
-                            score = target_mean - background_mean
-                        else:
-                            # Phase 2: hybrid ratio (refine specificity)
-                            weighted_bg = np.sum(hybrid_weights * bg_activities) / np.sum(hybrid_weights)
-                            score = target_mean / (weighted_bg + ratio_epsilon)
-                    elif use_bent_min_gap:
-                        # CODA-style bent min-gap (Gosai et al. Nature 2024)
-                        # g(x) = x - factor*(exp(-x) - 1); score = α*g(target) - g(worst_offtarget)
-                        target_mean = predictions[target_indices].mean()
-                        bg_activities = predictions[background_indices]
-                        background_mean = bg_activities.mean()
-                        if min_gap_top_k >= len(background_indices):
-                            bg_worst = bg_activities.mean()
-                        else:
-                            top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
-                            bg_worst = bg_activities[top_k_idx].mean()
-                        score = target_alpha * _bend(target_mean) - _bend(bg_worst)
-                    elif use_bent_mean_gap:
-                        # Bent mean-gap: bending on both target and mean background
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                        score = target_alpha * _bend(target_mean) - _bend(background_mean)
-                    elif use_bent_offtarget_gap:
-                        # One-sided bending: linear target, bent worst-case off-target
-                        target_mean = predictions[target_indices].mean()
-                        bg_activities = predictions[background_indices]
-                        background_mean = bg_activities.mean()
-                        if min_gap_top_k >= len(background_indices):
-                            bg_worst = bg_activities.mean()
-                        else:
-                            top_k_idx = np.argpartition(bg_activities, -min_gap_top_k)[-min_gap_top_k:]
-                            bg_worst = bg_activities[top_k_idx].mean()
-                        score = target_alpha * target_mean - _bend(bg_worst)
-                    elif use_baseline_temporal:
-                        # Baseline-normalized temporal log-gap
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
-                        # Compute fold-change over baseline at each off-target timepoint
-                        max_fold_change = 0.0
-                        for tp_key, tp_info in temporal_offtarget_tp_indices.items():
-                            pred_mhb = predictions[tp_info['index']]
-                            baseline_val = tp_info['baseline_mhb']
-                            fold_change = (pred_mhb + ratio_epsilon) / (baseline_val + ratio_epsilon)
-                            if fold_change > max_fold_change:
-                                max_fold_change = fold_change
-                        temporal_penalty = np.log(max_fold_change + ratio_epsilon)
-                        score = celltype_score - lambda_offtarget * temporal_penalty
-                    elif use_temporal_log_gap:
-                        # Temporal log-gap: cell-type specificity + temporal penalty
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
-                        # Penalize worst temporal off-target (max MHB expression at other timepoints)
-                        if len(temporal_offtarget_indices) > 0:
-                            temporal_max = predictions[temporal_offtarget_indices].max()
-                            temporal_penalty = np.log(temporal_max + ratio_epsilon)
-                        else:
-                            temporal_penalty = 0.0
-                        score = celltype_score - lambda_offtarget * temporal_penalty
-                    elif use_log_gap:
-                        # Log-space gap objective
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                        score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
-                    elif use_target_only:
-                        # Target-only objective: maximize MHB activity, ignore background
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                        score = target_mean
-                    else:
-                        # Simple single-timepoint specificity (default)
-                        target_mean = predictions[target_indices].mean()
-                        background_mean = predictions[background_indices].mean()
-                        score = target_mean - background_mean
+                    # Score with the shared cascade above (clamping included).
+                    score, target_mean, background_mean = _score_predictions(
+                        predictions, round_num
+                    )
 
                     # Track best
                     if score > best_mutation['specificity']:
@@ -1024,8 +1243,15 @@ class ZebrafishDecimaTools:
                 'background_mean': best_mutation['background_mean'],
                 'sequence': current_element,
                 'time_elapsed': time.time() - start_time,
-                'converged': converged
+                'converged': converged,
+                'objective_mode': effective_objective
             }
+            # 'specificity' is a legacy column name that carries whatever
+            # objective was requested. Also expose the value under the
+            # objective's own name, so a consumer told "the objective is
+            # log_gap" finds a column that matches.
+            if effective_objective not in record:
+                record[effective_objective] = best_mutation['specificity']
             if use_two_phase:
                 record['phase'] = 'simple' if round_num < phase_switch_round else 'hybrid_ratio'
             results.append(record)
@@ -1042,7 +1268,7 @@ class ZebrafishDecimaTools:
 
             # Incremental CSV save (every round) for live monitoring
             if output_csv:
-                pd.DataFrame(results).to_csv(output_csv, index=False)
+                pd.DataFrame([baseline_record] + results).to_csv(output_csv, index=False)
 
             # Progress reporting
             if verbose and (round_num % 10 == 0 or round_num < 5):
@@ -1057,8 +1283,8 @@ class ZebrafishDecimaTools:
                     print(f"Early stopping at round {round_num + 1}")
                 break
 
-        # Create history DataFrame
-        history_df = pd.DataFrame(results)
+        # Create history DataFrame (row 0 = unmutated seed, rounds 1..N = mutations)
+        history_df = pd.DataFrame([baseline_record] + results)
 
         # Final CSV save
         if output_csv:
@@ -1078,8 +1304,26 @@ class ZebrafishDecimaTools:
             'history': history_df,
             'num_iterations': len(results),
             'target_mean': best_mutation['target_mean'],
-            'background_mean': best_mutation['background_mean']
+            'background_mean': best_mutation['background_mean'],
+            'objective_mode': effective_objective,
+            'start_score': baseline_score,
+            'start_score_objective': effective_objective,
+            'start_score_comparable': _start_score_is_comparable(
+                effective_objective, use_temporal, len(results), phase_switch_round
+            ),
+            'objective_mode_requested': objective_mode,
+            'start_target_mean': baseline_target,
+            'start_background_mean': baseline_background,
+            'background_timepoints': resolved_bg_timepoints,
+            'background_celltypes': (
+                None if background_celltypes is None else list(background_celltypes)
+            ),
+            'background_n_tasks': (
+                0 if background_indices is None else int(len(background_indices))
+            )
         }
+        if objective_mode_note is not None:
+            result['objective_mode_note'] = objective_mode_note
 
         # Add temporal diagnostics if using temporal objective
         if use_temporal:
