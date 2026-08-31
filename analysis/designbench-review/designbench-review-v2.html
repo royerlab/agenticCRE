@@ -769,6 +769,44 @@
   body[data-local-reveal="1"] .flagrun{display:block}
   .flagrun .flagtext{min-height:2.2rem}
 
+  /* ---- the rail's live control -------------------------------------------
+     ONE thirteenth of block 6, always the item being worked on. Thirteen of
+     these need 1,365-1,599 px against a 542 px budget, which is how VER-1 was
+     hidden in round one -- so the rail carries the map plus one control, never
+     thirteen. Kept deliberately compact for the same reason. */
+  .rail-live{margin-top:.45rem;padding:.4rem .5rem;border:1px solid var(--accent);
+             border-top:2px solid var(--accent);border-radius:3px;
+             background:var(--card)}
+  .rail-live[data-armed="0"]{opacity:.5}
+  .rl-h{display:flex;align-items:baseline;gap:.35rem;margin-bottom:.28rem}
+  .rl-code{font-family:var(--mono);font-size:.78rem;font-weight:700;
+           color:var(--accent-ink)}
+  .rl-q{font-size:.72rem;color:var(--ink-soft);line-height:1.25}
+  .rl-opts{display:grid;grid-template-columns:repeat(5,1fr);gap:.14rem}
+  .rl-b{font-family:var(--mono);font-size:.6rem;font-weight:700;cursor:pointer;
+        padding:.26rem .1rem;border:1px solid var(--rule);border-radius:2px;
+        background:var(--paper);color:var(--ink-faint);white-space:nowrap;
+        overflow:hidden;text-overflow:ellipsis}
+  .rl-b[aria-pressed="true"].o-y{background:var(--yes-wash);border-color:var(--yes);color:var(--yes)}
+  .rl-b[aria-pressed="true"].o-n{background:var(--no-wash);border-color:var(--no);color:var(--no)}
+  .rl-b[aria-pressed="true"].o-nai{background:var(--na-wash);border-color:var(--na);color:var(--na)}
+  .rl-b[aria-pressed="true"].o-naa{background:var(--no-wash);border-color:var(--no);
+                                   color:var(--no);border-style:dashed}
+  .rl-b[aria-pressed="true"].o-ab{background:var(--vio-wash);border-color:var(--vio);color:var(--vio)}
+  /* NOT `.cmt`. The class name is load-bearing: every canonical reader looks for
+     `.cmt` inside td.sc, so this box cannot be collected as a mark's comment. */
+  .rail-cmt{display:block;margin-top:.22rem;min-height:1.5rem;max-height:3.2rem;
+            overflow:auto;font-size:.74rem;border:1px solid var(--rule-soft);
+            border-radius:2px;padding:.16rem .3rem;background:var(--paper);
+            line-height:1.35}
+  .rail-cmt:empty::before{content:attr(data-ph);color:var(--ink-faint);font-style:italic}
+  .rail-live[data-need="1"] .rail-cmt{border-color:var(--warn);background:var(--warn-wash)}
+  .rl-hint{margin:.22rem 0 0;font-size:.6rem;color:var(--ink-faint);line-height:1.3}
+  .rl-hint b{font-family:var(--mono);color:var(--ink-soft)}
+  /* Which map row the control is answering. */
+  .ri[data-live]{background:var(--accent-wash);border-radius:2px}
+  .ri[data-live] .ri-c{color:var(--accent-ink)}
+
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -845,6 +883,10 @@
               title="Show the how-to-judge note for each item.">how to judge</button></div>
     <ol class="rail-l"></ol>
     <p class="rail-f" id="railprog"></p>
+    <!-- Filled by the renderer. Holds BUTTONS and a `.rail-cmt`, never a named
+         input and never a `.cmt`, so no canonical reader can see it and a mark
+         cannot exist twice. -->
+    <div class="rail-live" id="raillive"></div>
     <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
       <div id="claim"></div></details>
   </aside>
@@ -2546,6 +2588,36 @@
       }).join('');
     }
 
+    /* ---- the rail's live control ----------------------------------------
+       The rail becomes the surface you ANSWER on; block 6 stays as the read-back
+       before Mark complete. One thirteenth of block 6 lives here -- always the
+       item being worked on -- because thirteen controls need 1,365-1,599 px
+       against a 542 px budget, which is the round-one regression that hid VER-1.
+
+       CONSTRAINT 2 IS STRUCTURAL HERE, NOT BEHAVIOURAL. Every canonical reader --
+       collect(), rows(), tdState(), the note gate -- finds a mark by querying
+       `input[type=radio]` and `.cmt` INSIDE `td.sc[data-rv]`. This control sits in
+       the rail, holds BUTTONS rather than radios, and names its comment box
+       `.rail-cmt` rather than `.cmt`. It is therefore incapable of being collected:
+       there is physically one named input per (run, item, slot), so the CSV cannot
+       carry two rows and a mark cannot be lost between surfaces. It is not two
+       controls kept in step; it is one control and a remote. */
+    var live = document.getElementById('raillive');
+    if (live) {
+      live.innerHTML =
+        '<div class="rl-h"><b class="rl-code">&mdash;</b>' +
+        '<span class="rl-q">pick an item from the list above</span></div>' +
+        '<div class="rl-opts">' +
+        OPTS_A.concat(OPTS_B).map(function (o) {
+          return '<button type="button" class="rl-b ' + o[2] + '" data-set="' +
+                 att(o[0]) + '" title="' + att(o[3]) + '">' + esc(o[1]) + '</button>';
+        }).join('') + '</div>' +
+        '<span class="rail-cmt" contenteditable="true" role="textbox" ' +
+        'data-ph="why? — required for No and either n/a"></span>' +
+        '<p class="rl-hint"><b>1</b>&ndash;<b>5</b> answer &middot; <b>j</b>/<b>k</b> ' +
+        'move &middot; this is the same answer as block 6, not a second one</p>';
+    }
+
     /* The one footnote that is the same on every run, carrying its own count. */
     /* Requirement: the mode is stated visibly, so nobody has to infer it from
        whether radios are pre-selected. */
@@ -4075,6 +4147,120 @@
       paintComplete();
     }, 0);
   }
+  /* ---- the rail's live control ------------------------------------------
+     THE ONLY programmatic writer of a scoring mark outside restore and prescore.
+     Both the rail buttons and the number keys route through setMark, so there is
+     one place that can set an answer and one place to look when one is wrong.
+
+     It writes the CANONICAL radio inside td.sc and dispatches `change`, so
+     everything downstream -- autosave, the required-note scan, the rail dots,
+     block 6's own display -- behaves exactly as if the reviewer had clicked in
+     block 6. Nothing is kept in step by hand. */
+  function activeCell(code) {
+    var rv = body.getAttribute('data-local-reviewer');
+    var pane = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+    if (!rv || !pane) return null;
+    var tr = pane.querySelector('tr[data-code="' + CSS.escape(code) + '"]');
+    return tr ? tr.querySelector('td.sc[data-rv="' + rv + '"]') : null;
+  }
+
+  function setMark(code, value) {
+    var td = activeCell(code);
+    if (!td) return false;
+    var inp = td.querySelector('input[type=radio][value="' + CSS.escape(value) + '"]');
+    if (!inp) return false;
+    inp.checked = true;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  /* Which item the rail is answering. */
+  function railItem() {
+    return body.getAttribute('data-local-item') || RUBRIC_CODES[0];
+  }
+
+  function railSelect(code, scroll) {
+    if (RUBRIC_CODES.indexOf(code) < 0) return;
+    body.setAttribute('data-local-item', code);
+    Array.prototype.forEach.call(document.querySelectorAll('.rail-l .ri'),
+      function (li) {
+        if (li.dataset.railitem === code) li.setAttribute('data-live', '1');
+        else li.removeAttribute('data-live');
+      });
+    paintLive();
+    if (scroll) {
+      var tr = railTargetRow(code);
+      if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
+
+  /* Render the control FROM the canonical cell. The rail never holds state of its
+     own -- it is a view, so it cannot disagree with what will be exported. */
+  function paintLive() {
+    var live = document.getElementById('raillive');
+    if (!live) return;
+    var code = railItem();
+    var meta = ((window.DESIGNBENCH || {}).rubric || []).filter(function (r) {
+      return r.code === code;
+    })[0] || {};
+    var cd = live.querySelector('.rl-code'), q = live.querySelector('.rl-q');
+    if (cd) cd.textContent = code;
+    if (q) q.textContent = meta.label || '';
+    var td = activeCell(code);
+    var picked = td ? td.querySelector('input[type=radio]:checked') : null;
+    Array.prototype.forEach.call(live.querySelectorAll('.rl-b'), function (b) {
+      b.setAttribute('aria-pressed',
+        String(!!picked && picked.value === b.getAttribute('data-set')));
+    });
+    var rc = live.querySelector('.rail-cmt');
+    var canon = td ? td.querySelector('.cmt') : null;
+    if (rc && document.activeElement !== rc) {
+      rc.textContent = canon ? canon.textContent : '';
+    }
+    live.setAttribute('data-need', td && td.getAttribute('data-needcmt') === '1'
+      ? '1' : '0');
+    live.setAttribute('data-armed', td ? '1' : '0');
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.rl-b');
+    if (b) { setMark(railItem(), b.getAttribute('data-set')); paintLive(); return; }
+    var li = e.target.closest && e.target.closest('.ri[data-railitem]');
+    if (li) railSelect(li.dataset.railitem, false);
+  });
+
+  /* The rail's comment box writes THROUGH to the canonical `.cmt`. It is named
+     `.rail-cmt` precisely so no collector can mistake it for the mark's comment. */
+  document.addEventListener('input', function (e) {
+    var rc = e.target;
+    if (!rc || !rc.classList || !rc.classList.contains('rail-cmt')) return;
+    var td = activeCell(railItem());
+    var canon = td ? td.querySelector('.cmt') : null;
+    if (!canon) return;
+    canon.textContent = rc.textContent;
+    canon.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  /* 1-5 answer, j/k move. Ignored while typing, so a reviewer writing "just a
+     note" in a comment box does not silently answer five items. */
+  var KEYNUM = ['Y', 'N', 'NA-item', 'NA-agent', 'ABSTAIN'];
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target, tag = (t.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || t.isContentEditable) return;
+    var i = RUBRIC_CODES.indexOf(railItem());
+    if (e.key >= '1' && e.key <= '5') {
+      if (setMark(railItem(), KEYNUM[+e.key - 1])) { paintLive(); e.preventDefault(); }
+    } else if (e.key === 'j') {
+      railSelect(RUBRIC_CODES[Math.min(RUBRIC_CODES.length - 1, i + 1)], false);
+      e.preventDefault();
+    } else if (e.key === 'k') {
+      railSelect(RUBRIC_CODES[Math.max(0, i - 1)], false);
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener('change', paintLive);
   document.addEventListener('change', repaint);
   document.addEventListener('input', repaint);
   window.addEventListener('click', repaint, true);
@@ -4086,6 +4272,7 @@
     applyPrescore();
     paintScored();
     paintComplete();
+    railSelect(RUBRIC_CODES[0], false);
   }
 })();
 </script>
