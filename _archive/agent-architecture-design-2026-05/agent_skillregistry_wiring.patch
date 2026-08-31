@@ -1,0 +1,83 @@
+diff --git a/src/agenticcre/agent.py b/src/agenticcre/agent.py
+index a47534e..dae76dd 100644
+--- a/src/agenticcre/agent.py
++++ b/src/agenticcre/agent.py
+@@ -47,6 +47,7 @@ from agenticcre.sdk_agents import get_all_specialists, get_orchestrator_prompt_f
+ from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
+ from agenticcre.mcp.server_runner import get_stdio_mcp_configs
+ from agenticcre.sdk.result import DesignResult, ReasoningTrace
++from agenticcre.skills_loader import Skill, SkillRegistry
+ 
+ 
+ def _find_claude_cli() -> Optional[str]:
+@@ -98,6 +99,8 @@ class AgenticCREAgent:
+         log_dir: Optional[str] = None,
+         max_turns: int = 50,
+         cli_path: Optional[str] = None,
++        skill_matching: bool = True,
++        skills_dir: Optional[str] = None,
+     ):
+         self.organism = organism
+         self.model = model
+@@ -112,10 +115,24 @@ class AgenticCREAgent:
+         self._result = DesignResult()
+         self._final_text = ""
+         self._messages: List[Any] = []
++        self._matched_skill: Optional[Skill] = None
+ 
+         # Stderr capture for debugging CLI issues
+         self._stderr_lines: List[str] = []
+ 
++        # Skill registry — matched per-goal at start() time, injected into
++        # the system prompt so the workflow template drives the run.
++        self._skill_registry: Optional[SkillRegistry] = None
++        if skill_matching:
++            self._skill_registry = SkillRegistry(skills_dir=skills_dir)
++            try:
++                self._skill_registry.load()
++            except Exception as exc:
++                if verbose:
++                    import sys
++                    print(f"[skills] failed to load: {exc}", file=sys.stderr)
++                self._skill_registry = None
++
+         # Hooks
+         if log_dir:
+             self._hooks = FileLoggingHooks(
+@@ -144,8 +161,27 @@ class AgenticCREAgent:
+         # (inherited from parent Claude Code sessions via srun/ssh)
+         env = {"CLAUDECODE": ""}
+ 
++        # Skill matching — if a SKILL.md fits the goal, append its body to
++        # the system prompt so the workflow template drives the run.
++        system_prompt = get_orchestrator_prompt_for_sdk(self.organism)
++        if self._skill_registry is not None and goal:
++            self._matched_skill = self._skill_registry.match(goal)
++            if self._matched_skill is not None:
++                system_prompt = (
++                    system_prompt
++                    + "\n\n"
++                    + self._matched_skill.context_block()
++                )
++                if self.verbose:
++                    import sys
++                    print(
++                        f"[skills] matched '{self._matched_skill.name}' "
++                        f"({len(self._matched_skill.tools)} tools)",
++                        file=sys.stderr,
++                    )
++
+         options = ClaudeAgentOptions(
+-            system_prompt=get_orchestrator_prompt_for_sdk(self.organism),
++            system_prompt=system_prompt,
+             model=self.model,
+             mcp_servers=get_stdio_mcp_configs(),
+             agents=get_all_specialists(self.organism),
+@@ -160,6 +196,7 @@ class AgenticCREAgent:
+                 "mcp__optimization__*",
+                 "mcp__analysis__*",
+                 "mcp__discovery__*",
++                "mcp__synthesis__*",
+             ],
+             max_turns=self.max_turns,
+             permission_mode="bypassPermissions",

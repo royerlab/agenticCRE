@@ -33,7 +33,7 @@ import os
 import re
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 from agenticcre.data import paths
@@ -68,6 +68,12 @@ EBFP_CARGO_SEQ = (
 # Lazy import to avoid loading heavy dependencies at module import
 _tools_instance: Optional[Any] = None
 
+# Legacy chr4 MHB locus. Kept only as the sentinel default for the deprecated
+# get_tools_instance(tss_location=...) parameter: any value other than this one
+# means the caller passed a locus explicitly, and gets a DeprecationWarning
+# because the registry decides the locus (0826546 / PR #218).
+_DEFAULT_TSS_LOCATION: Tuple[str, int] = ("4", 29480218)
+
 
 def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
     """
@@ -99,7 +105,7 @@ def generate_random_sequence(length: int = 200, seed: int = 42) -> str:
 def get_tools_instance(
     checkpoint_dir: Optional[str] = None,
     genome: str = "GRCz11",
-    tss_location: Tuple[str, int] = ("4", 29480218),
+    tss_location: Tuple[str, int] = _DEFAULT_TSS_LOCATION,
     device: str = "cuda",
     insertion_site: Optional[str] = None,
     **kwargs
@@ -111,11 +117,24 @@ def get_tools_instance(
         checkpoint_dir: Path to Decima checkpoint directory.
                        Defaults to DECIMA_CHECKPOINT_DIR env var.
         genome: Genome assembly (default: GRCz11)
-        tss_location: TSS location tuple (chrom, position). Ignored if
-                      insertion_site is provided.
+        tss_location: DEPRECATED AND IGNORED. The locus always comes from the
+                      construct registry: ``insertion_site`` when given, else the
+                      registry default (pIGLET14a, chr14:32826253). Passing a
+                      value here has no effect and emits a DeprecationWarning.
+                      Use ``insertion_site`` instead, or add a named site to
+                      configs/constructs.yaml.
         device: Device to use ('cuda' or 'cpu')
         insertion_site: Optional preset insertion site name from construct
-                       registry (e.g., 'pIGLET14a'). Overrides tss_location.
+                       registry (e.g., 'pIGLET14a'). Selects the locus.
+
+    Note:
+        The registry became the sole source of the locus in 0826546 (PR #218),
+        which made the realistic reporter scaffold the default. The docstring
+        continued to claim ``tss_location`` was honoured unless
+        ``insertion_site`` was given. It is ignored either way. The old guard is
+        deliberately NOT restored: reinstating it would silently move every
+        caller's scaffold back to chr4, roughly a 10x shift in absolute target
+        activity, and would invalidate committed figures.
 
     Returns:
         ZebrafishDecimaTools instance
@@ -125,8 +144,22 @@ def get_tools_instance(
     # Resolve insertion site. When unspecified, use the registry default
     # (pIGLET14a) instead of the hardcoded chr4 fallback, keeping the two
     # defaults in sync with configs/constructs.yaml.
+    #
+    # This overwrites any caller-supplied tss_location unconditionally, which is
+    # deliberate (0826546 / PR #218) but was undocumented: the docstring claimed
+    # tss_location applied unless insertion_site was given. Warn rather than
+    # silently discard, so a caller passing a locus finds out.
     from agenticcre.construct import get_insertion_site
     from agenticcre.construct.registry import _get_registry
+    if tss_location != _DEFAULT_TSS_LOCATION:
+        import warnings
+        warnings.warn(
+            f"tss_location={tss_location!r} is ignored; the locus comes from the "
+            f"construct registry. Pass insertion_site=<name> instead, or add a "
+            f"named site to configs/constructs.yaml.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
     if insertion_site is None:
         insertion_site = _get_registry().get_default_insertion_site_name()
     tss_location = get_insertion_site(insertion_site).tss_location
@@ -394,9 +427,13 @@ def _spelling_hints(
 
 
 def _zero_target_warning(
-    target_celltype: str, timepoint: str, n_available: int
+    target_celltype: Any, timepoint: str, n_available: int
 ) -> str:
-    """The message for a celltype that matched no head at this stage.
+    """The message for celltypes that matched no head at this stage.
+
+    Accepts one label or a list of them, because decima_optimize now resolves K
+    targets at once (main / PR #282) while decima_filter_tasks still resolves
+    exactly one.
 
     Says only what is checkable. An earlier draft asserted the label "is not
     spelled this way here - which is not the same as the cell type being
@@ -404,8 +441,12 @@ def _zero_target_warning(
     'chondrocyte' and 'osteoblast' on the Zebrahub vocabulary, and it pushes an
     agent off a correct abstention.
     """
+    if isinstance(target_celltype, (list, tuple, set)):
+        names = ", ".join(repr(str(n)) for n in target_celltype)
+    else:
+        names = repr(str(target_celltype))
     return (
-        f"target_celltype {target_celltype!r} was not found among the "
+        f"target_celltype {names} was not found among the "
         f"{n_available} labels present at {timepoint}. The cell type may "
         "genuinely be absent at this stage. Read available_celltypes before "
         "concluding it is unavailable, and read label_timepoints: it names the "
@@ -428,15 +469,17 @@ def _zero_target_warning(
 # the cascade on hybrid_ratio, hybrid_weighted_ratio, min_gap, two_phase,
 # similarity_weighted and the bent_* family).
 #
-# Line numbers are on this branch, in src/agenticcre/tools/zebrafish_decima_tools.py.
+# Line numbers are post-merge, in src/agenticcre/tools/zebrafish_decima_tools.py.
+# The same three modes are exactly MULTITARGET_OBJECTIVES (:1726), so the
+# multi-target branch of decima_optimize needs no second table.
 _START_SCORE_ALLOWLIST = {
-    # cascade :971-975 (ln, ratio_epsilon 0.1)  ==  _compute_objective :1168-1169
+    # cascade :1386-1390 (ln, ratio_epsilon 0.1) == _compute_objective :1702-1703
     # decima_optimize never passes ratio_epsilon, so both sides use the 0.1
-    # default at :460 and :1153, which is the shared helper's default too.
+    # default at :798 and :1687, which is the shared helper's default too.
     "log_gap": lambda t, b: log_gap(t, b),
-    # cascade :981-985 (the final else)         ==  _compute_objective :1170-1171
+    # cascade :1397-1400 (the final else)        == _compute_objective :1704-1705
     "simple": lambda t, b: t - b,
-    # cascade :976-980                          ==  _compute_objective :1172-1173
+    # cascade :1391-1396                         == _compute_objective :1706-1707
     "target_only": lambda t, b: t,
 }
 
@@ -564,6 +607,23 @@ def decima_predict(
         )
         target_idx = target_tasks.index.values
         background_idx = background_tasks.index.values
+        # Fail loud on an unresolvable pair. filter_celltypes matches by exact
+        # equality against a sparse panel (the Zebrahub checkpoint fills 19.7% of
+        # 154 labels x 10 timepoints), so an absent combination is ordinary.
+        # np.mean of an empty selection returns NaN with only a RuntimeWarning,
+        # and a NaN then wins any downstream argmax, so silence here produces a
+        # normal-looking result dict that poisons whatever ranks it.
+        if len(target_idx) == 0:
+            raise ValueError(
+                f"No tasks found for target_celltype={target_celltype!r} at "
+                f"timepoint={timepoint!r}. Call decima_filter_tasks or "
+                f"list_celltypes to see the pairs this checkpoint exposes."
+            )
+        if len(background_idx) == 0:
+            raise ValueError(
+                f"No background tasks at timepoint={timepoint!r}: cannot form a "
+                f"specificity comparison for {target_celltype!r}."
+            )
         target_mean = float(np.mean(predictions[target_idx]))
         background_mean = float(np.mean(predictions[background_idx]))
         result["target_celltype"] = target_celltype
@@ -662,7 +722,7 @@ def decima_filter_tasks(
 
 
 def decima_optimize(
-    target_celltype: str,
+    target_celltype: Union[str, List[str]],
     start_sequence: Optional[str] = None,
     timepoint: str = "16hpf",
     element_length: int = 200,
@@ -685,6 +745,8 @@ def decima_optimize(
     peak_timepoint: Optional[str] = None,
     # Objective function mode
     objective_mode: str = "log_gap",
+    # Multi-target soft-min sharpness (ignored for a single target)
+    softmin_beta: float = 6.0,
     # Reporter scaffold: default = realistic (beta-globin minP + mNeonGreen + polyA).
     # legacy_scaffold=True (or an explicit fp_name/cargo_seq) => pre-2026-07 EBFP-at-TSS.
     legacy_scaffold: bool = False,
@@ -696,7 +758,11 @@ def decima_optimize(
     for specificity to the target cell type while minimizing background activity.
 
     Args:
-        target_celltype: Target cell type (e.g., 'myotome')
+        target_celltype: Target cell type (e.g., 'myotome'), or a list of them.
+                        With more than one, the objective is a soft-min over
+                        the per-target gaps, so the worst target dominates. A
+                        requested cell type with no head at this stage is
+                        DROPPED and reported, never scored as zero.
         start_sequence: Starting DNA sequence. If not provided, generates
                        random sequence of element_length bp.
         timepoint: Developmental timepoint (e.g., '16hpf') - used when
@@ -734,6 +800,8 @@ def decima_optimize(
         lambda_smooth: Temporal smoothness penalty (default: 0.1)
         lambda_magnitude: Expression magnitude bonus (default: 0.1)
         peak_timepoint: For "pulse" pattern, the timepoint at which expression peaks
+        softmin_beta: Soft-min sharpness for a multi-target run. Ignored for a
+                     single target, where soft_min of one value is exact.
 
     Returns:
         Dict with:
@@ -743,10 +811,18 @@ def decima_optimize(
             - start_score_objective: The objective start_score is measured in.
               Equals objective_mode only for the modes where the tool layer can
               reproduce the optimizer's own formula; otherwise 'simple'.
-            - improvement: best_score - start_score
+            - improvement: best_score - start_score. Read it only when
+              improvement_comparable is True.
             - improvement_comparable: False when start_score could not be
               expressed in objective_mode's units, so improvement mixes two
-              formulas and is not readable as a gain
+              formulas and is not readable as a gain. start_target_mean and
+              start_background_mean are published either way, so the starting
+              point stays visible.
+            - start_target_mean / start_background_mean: T and B of the
+              starting sequence, in raw prediction units
+            - n_targets_requested / n_targets_optimized / targets_dropped /
+              targets_substituted: multi-target coverage, present on every run
+              so a summariser cannot claim K targets were optimized
             - num_iterations: Number of iterations run
             - max_iterations: Ceiling actually applied, after the
               AGENTICCRE_MAX_OPT_ITERS clamp
@@ -834,25 +910,68 @@ def decima_optimize(
 
     # Get initial score for comparison
     initial_pred = tools.predict_activity(start_sequence, cargo_seq)
-    target_tasks, background_tasks = tools.filter_celltypes(target_celltype, timepoint)
 
-    if len(target_tasks) == 0:
-        available = _labels_at_timepoint(background_tasks)
+    # Resolve targets up front. Reports which requested cell types have no head
+    # instead of failing with a bare "not found", so the caller can correct the
+    # name without a second tool call. This replaces the single-target
+    # filter_celltypes call: resolve_targets subsumes it (K=1 is one group) and
+    # is the only path that reports per-target coverage, so the earlier call is
+    # genuinely superseded. The stage it matches on has already been validated
+    # by resolve_timepoint above, which is what keeps its own bare-string
+    # equality (zebrafish_decima_tools.py:630) from selecting zero heads.
+    resolution = tools.resolve_targets(target_celltype, timepoint)
+
+    if resolution["n_resolved"] == 0:
+        available = resolution.get("available_celltypes", []) or []
+        # Which names to describe: the ones that survived resolution's own
+        # near-miss and substitution passes, else everything requested.
+        unmatched = resolution.get("unresolved") or resolution["requested"]
         return {
             "error": (
-                f"No tasks found for {target_celltype!r} at {timepoint}. "
-                + _zero_target_warning(target_celltype, timepoint, len(available))
+                f"No tasks found for {resolution['requested']} at {timepoint}"
+            ),
+            # Says only what is checkable, and points at the two fields below.
+            "warning": _zero_target_warning(unmatched, timepoint, len(available)),
+            "targets_requested": resolution["requested"],
+            "targets_dropped": resolution["unresolved"],
+            "near_misses": resolution.get("near_misses"),
+            "needs_biological_judgement": resolution.get(
+                "needs_biological_judgement"
             ),
             "available_celltypes": available,
-            "label_timepoints": _label_timepoints(tools, target_celltype),
-            "spelling_hints": _spelling_hints(tools, target_celltype, available),
+            # The stages where each unmatched label DOES exist, or [] when it
+            # exists nowhere in this checkpoint. A zero count alone cannot tell
+            # those two apart, and that is what blocked three Run3 runs: L2
+            # never queried 12hpf or 14hpf, where 'primordial germ cell'
+            # exists, and N1/N2 never queried 5dpf, where 'dermal bone' and
+            # 'cartilage element' exist.
+            "label_timepoints": {
+                str(name): _label_timepoints(tools, name) for name in unmatched
+            },
+            # A spelling hint only, never a recommendation. Distinct from
+            # near_misses above, which scores string similarity: each hint
+            # carries the stages where that label exists, so a hint the caller
+            # follows is checkable before it costs a tool call.
+            "spelling_hints": {
+                str(name): _spelling_hints(tools, name, available)
+                for name in unmatched
+            },
             "timepoint_validated": timepoint_validated,
+            "hint": (
+                "Cell type names must match the checkpoint vocabulary exactly. "
+                "See near_misses for similar-LOOKING names, but note the score "
+                "is string similarity, not biological relatedness: at 16hpf "
+                "'cardiomyocyte' scores highest against 'myotome' (heart vs "
+                "skeletal muscle). Pick the biologically correct label from "
+                "available_celltypes, then retry."
+            ),
             "best_sequence": start_sequence,
             "best_score": 0.0,
         }
 
-    target_indices = target_tasks.index.values
-    background_indices = background_tasks.index.values
+    target_indices = np.array(resolution["target_indices"])
+    background_indices = np.array(resolution["background_indices"])
+    _multitarget = resolution["n_resolved"] > 1
 
     start_target_mean = float(initial_pred[target_indices].mean())
     start_background_mean = float(initial_pred[background_indices].mean())
@@ -861,25 +980,50 @@ def decima_optimize(
     # linear gap from a log ratio: six of sixteen armA_P4 seeds reported a
     # negative improvement on a monotone single-round trajectory.
     #
-    # The authority for best_score is the objective cascade INSIDE
-    # zebrafish_decima_tools.optimize_sequence, not the sibling
-    # _compute_objective that the ISM loop never calls -- the two disagree on
-    # three strings, so deriving start_score from _compute_objective would
-    # introduce a fresh unit mix while flagging it readable. Only the modes on
-    # this allowlist are reproduced here, each proven line-for-line against
-    # both implementations. Every other mode reports the linear gap and says so.
-    if temporal_pattern is not None or objective_mode not in _START_SCORE_ALLOWLIST:
-        # Not on the allowlist: hybrid_ratio and hybrid_weighted_ratio (the
-        # cascade keys the ratio branch on the literal 'hybrid_weighted_ratio'
-        # at zebrafish_decima_tools.py:641, so the two strings take different
-        # branches), min_gap, two_phase, similarity_weighted, the three bent_*
-        # modes, the temporal family, and any unrecognised string. Those all
-        # have closed-form single-point scores inside optimize_sequence; what
-        # they lack is a formula the tool layer can reproduce without
-        # re-deriving similarity weights, top-k off-targets or a round counter.
+    # For ONE target the authority for best_score is the objective cascade
+    # INSIDE zebrafish_decima_tools.optimize_sequence, not the sibling
+    # _compute_objective the ISM loop never calls. The two still disagree after
+    # this merge: the cascade divides the hybrid ratio by a similarity-floor
+    # weighted background (:1311-1318) where _compute_objective divides by the
+    # plain mean (:1708-1709). So the single-target path reproduces only the
+    # allowlisted formulas locally, and never calls the sibling.
+    #
+    # For MORE THAN ONE target the sibling IS the authority: the cascade's own
+    # multi-target branch calls _compute_multitarget_objective (:1275-1288), so
+    # calling it here is exact by construction. Its supported set
+    # (MULTITARGET_OBJECTIVES) is the same three modes as the allowlist, so a
+    # multi-target run off the allowlist has already been refused upstream at
+    # :973-978 and cannot reach this branch.
+    _start_on_allowlist = (
+        temporal_pattern is None and objective_mode in _START_SCORE_ALLOWLIST
+    )
+    if not _start_on_allowlist:
+        # Off the allowlist: hybrid_ratio and hybrid_weighted_ratio (both now
+        # take the weighted-background ratio branch at :1028-1030, which no
+        # linear start score can be subtracted from), min_gap, two_phase,
+        # similarity_weighted, the three bent_* modes, the temporal family, and
+        # any unrecognised string. Those all have closed-form single-point
+        # scores inside optimize_sequence; what they lack is a formula the tool
+        # layer can reproduce without re-deriving similarity weights, top-k
+        # off-targets or a round counter. Report the linear gap and say so,
+        # rather than reporting no number at all: start_target_mean and
+        # start_background_mean are published beside it, so a reader can still
+        # see where the run began.
         start_score = start_target_mean - start_background_mean
         start_score_objective = "simple"
         improvement_comparable = False
+    elif _multitarget:
+        start_score = float(
+            tools._compute_multitarget_objective(
+                initial_pred,
+                resolution["target_groups"],
+                background_indices,
+                objective_mode=objective_mode,
+                softmin_beta=softmin_beta,
+            )[0]
+        )
+        start_score_objective = objective_mode
+        improvement_comparable = True
     else:
         start_score = float(
             _START_SCORE_ALLOWLIST[objective_mode](
@@ -930,6 +1074,7 @@ def decima_optimize(
         peak_timepoint=peak_timepoint,
         # Objective function mode
         objective_mode=objective_mode,
+        softmin_beta=softmin_beta,
     )
 
     # Check if converged early. max_iterations here is the POST-clamp ceiling,
@@ -952,17 +1097,49 @@ def decima_optimize(
     output = {
         "best_sequence": result["best_sequence"],
         "best_score": float(result["best_score"]),
+        "best_round": result.get("best_round"),
         "start_score": start_score,
+        # The objective start_score is expressed in, and whether the
+        # subtraction below is therefore readable as a gain.
         "start_score_objective": start_score_objective,
-        "objective_mode": objective_mode,
-        "improvement": float(result["best_score"]) - start_score,
         "improvement_comparable": improvement_comparable,
+        "start_target_mean": start_target_mean,
+        "start_background_mean": start_background_mean,
+        "improvement": float(result["best_score"]) - start_score,
+        # What the cascade actually ran, which is not always what was asked:
+        # 'hybrid_ratio' is reported back as 'hybrid_weighted_ratio'. The
+        # requested string is the one start_score_objective was decided from.
+        "objective_mode": result.get("objective_mode", objective_mode),
+        "objective_mode_requested": objective_mode,
+        # Multi-target coverage. Present for every run so a summariser cannot
+        # claim all K targets were optimized without contradicting these.
+        "n_targets_requested": result.get("n_targets_requested"),
+        "n_targets_optimized": result.get("n_targets_optimized"),
+        "targets_requested": result.get("targets_requested"),
+        "targets_optimized": result.get("targets_optimized"),
+        "targets_dropped": result.get("targets_dropped"),
+        "targets_dropped_reason": result.get("targets_dropped_reason"),
+        # A substitution is a DIFFERENT experiment from the one requested; it is
+        # reported separately so it can never be read as an exact match.
+        "targets_substituted": result.get("targets_substituted"),
+        "n_targets_substituted": result.get("n_targets_substituted"),
+        "needs_biological_judgement": result.get("needs_biological_judgement"),
+        "near_misses": result.get("near_misses"),
+        "multitarget": result.get("multitarget"),
+        "softmin_beta": result.get("softmin_beta"),
+        "per_target_T": result.get("per_target_T"),
+        "per_target": result.get("per_target"),
+        "min_target_mean": result.get("min_target_mean"),
+        "max_target_mean": result.get("max_target_mean"),
+        "dark_targets": result.get("dark_targets"),
         "num_iterations": result["num_iterations"],
         "max_iterations": max_iterations,
         "max_iterations_requested": max_iterations_requested,
         "stop_reason": stop_reason,
         "target_mean": float(result["target_mean"]),
         "background_mean": float(result["background_mean"]),
+        "final_round_score": result.get("final_round_score"),
+        "final_round_sequence": result.get("final_round_sequence"),
         "converged": converged,
         "target_celltype": target_celltype,
         "timepoint": timepoint,

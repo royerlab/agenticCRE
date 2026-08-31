@@ -1,0 +1,1250 @@
+{
+ "_comment": "Ground-truth task-head vocabulary of the Zebrahub-trained DanioDecima checkpoint. Read from obs of data_out_decima_pretrained_decima-human_rep0_lr3e-05_seed42_20250619_Human_Decima_0.h5ad. NOT DanioCell: that is a different checkpoint on the V3 schema (identity.super / stage.group) and its head space is unread. Objective reference data, not an answer key.",
+ "checkpoint": "zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+ "schema": "V2 (zebrafish_anatomy_ontology_class_fine + timepoint)",
+ "n_heads": 304,
+ "n_labels": 154,
+ "timepoints": [
+  "10hpf",
+  "12hpf",
+  "14hpf",
+  "16hpf",
+  "19hpf",
+  "24hpf",
+  "2dpf",
+  "3dpf",
+  "5dpf",
+  "10dpf"
+ ],
+ "heads_per_timepoint": {
+  "10hpf": 12,
+  "12hpf": 23,
+  "14hpf": 25,
+  "16hpf": 25,
+  "19hpf": 27,
+  "24hpf": 32,
+  "2dpf": 41,
+  "3dpf": 36,
+  "5dpf": 38,
+  "10dpf": 45
+ },
+ "occupancy_note": "304 heads out of 154x10=1540 = 19.7% of the full cross product. The panel is SPARSE: never write '304 = 154 x 10'.",
+ "pairs": [
+  {
+   "label": "Kupffer's vesicle",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "Muller cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "adaxial cell",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "adaxial cell",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "amacrine cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "anterior axial hypoblast",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "anterior neural keel",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "anterior neural plate",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "aortic arch",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "artery",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "blood cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "blood cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "blood cell",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "blood island",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "blood vasculature",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "brain",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "cardiac muscle",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "cardiac muscle cell",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "cartilage element",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "cartilage element",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "central nervous system",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "central nervous system",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "central nervous system",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "chondrocranium",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "choroid plexus",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "common myeloid progenitor",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "cone retinal bipolar cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "cornea",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "cornea",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "cranial cartilage",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "cranial cartilage",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "cranial ganglion",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "cranial ganglion",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "cranial ganglion",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "dermal bone",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "dermis",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "diencephalon",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "diencephalon",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "diencephalon",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "diencephalon",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "ectodermal cell",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "ectodermal cell",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "ectodermal cell",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "ectodermal cell",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "endoderm",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "endoderm",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "endoderm",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "enteric musculature",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "enteric musculature",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "epidermal cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "epidermal cell",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "epidermal cell",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "epidermal cell",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "epidermal cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "epidermal cell",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "epithelial cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "epithelial cell",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "eye",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "eye",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "eye photoreceptor cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "fin",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "fin",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "fin",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "floor plate",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "floor plate",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "floor plate",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "floor plate neural tube",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "floor plate rhombomere region",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "floor plate rhombomere region",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "forebrain",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "forebrain neural keel",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "ganglion",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "glial cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "glial cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "glial cell",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "gut",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "gut",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "hatching gland cell",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "hatching gland cell",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "head mesenchyme",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "head mesenchyme",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "head mesenchyme",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "head mesenchyme",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "heart",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "heart",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "hematopoietic cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "hematopoietic cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "hematopoietic stem cell",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "hematopoietic system",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "hematopoietic system",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "hematopoietic system",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "hindbrain",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "hindbrain neural keel",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "hindbrain neural keel",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "hindbrain neural plate",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "hindbrain neural plate",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "hindbrain neural tube",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "hypothalamus",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "immature Schwann cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "immune system",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "integument ionocyte",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "intestinal bulb",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "intestine",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "intestine",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "intestine",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "intestine",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "ionocyte",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "ionocyte progenitor cell",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "kidney cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "lateral line ganglion",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "lateral mesoderm",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "lateral mesoderm",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "lateral mesoderm",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "lateral plate mesoderm",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "lateral plate mesoderm",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "lateral plate mesoderm",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "lens",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "lens",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "lens",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "lens placode",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "liver",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "liver",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "liver",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "liver",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "macrophage",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "macrophage",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "macrophage",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "median fin fold",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "median fin fold",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "median fin fold",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "melanocyte",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "mesenchymal cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "mesenchymal cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "mesenchyme pectoral fin",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "mesoderm",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "mesoderm",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "midbrain",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "midbrain hindbrain boundary",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "midbrain hindbrain boundary",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "midbrain hindbrain boundary",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "midbrain hindbrain boundary neural keel",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "midbrain hindbrain boundary neural keel",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "midbrain interneuron",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "midbrain neural keel",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "muscle",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "muscle",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "muscle",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "muscle pioneer",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "musculature system",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "musculature system",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "myoblast",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "myoblast",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "myotome",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "myotome",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "myotome",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "myotome",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "myotome",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "neural crest",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "neural crest",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "neural crest",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "neural crest",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "neural crest",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "neural crest",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "neural plate",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "neural tube",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "neuroblast",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "neuroblast",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "neurogenic placode",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "neuromast",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "neuron",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "neuron",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "neuron",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "neuron",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "neuronal stem cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "neutrophil",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "neutrophil",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "neutrophil",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "notochord",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "nucleate erythrocyte",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "olfactory bulb",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "olfactory epithelium",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "olfactory pit",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "oligodendrocyte",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "optic cup",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "optic tectum",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "optic tectum",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "optic vesicle",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "optic vesicle",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "optic vesicle",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "otic placode",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "otic placode",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "otic placode",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "otic vesicle",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "otic vesicle",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "otic vesicle",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "otic vesicle",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "otic vesicle",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "pancreas",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "pancreas",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "paraxial mesoderm",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "paraxial mesoderm",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "paraxial mesoderm",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "paraxial mesoderm",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "paraxial mesoderm",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "pectoral fin",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "pectoral fin",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "pectoral fin",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "pectoral fin",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "pectoral fin cartilage",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "pectoral fin cartilage",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "pectoral fin musculature",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "periderm",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "periderm",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "periderm",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "periderm",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "periderm",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "periderm",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "peripheral nervous system",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "peripheral olfactory organ",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "pharyngeal arch",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "pharyngeal arch",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "pharyngeal arch",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "pharyngeal arch",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "pharyngeal arch",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "pharyngeal arch 3-7",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "pharyngeal epithelium",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "pharynx",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "pharynx",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "pigment cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "pigment cell",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "pigment cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "polster",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "polster",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "posterior lateral line ganglion",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "posterior lateral mesoderm",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "presumptive diencephalon",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "presumptive diencephalon",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "presumptive enteric nervous system",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "presumptive telencephalon",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "presumptive telencephalon",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "primary neuron",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "primitive heart tube",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "primordial germ cell",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "primordial germ cell",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "pronephric duct",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "pronephric mesoderm",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "pronephros",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "pronephros",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "radial glial cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "radial glial cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "radial glial cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "radial glial cell",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "renal glomerulus",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "renal system",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "retina",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "retina",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "retina",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "retinal cone cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "retinal ganglion cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "retinal neural layer",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "retinal photoreceptor layer",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "retinal rod cell",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "retinal rod cell",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "segmental plate",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "segmental plate",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "segmental plate",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "skeletal muscle cell",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "solid lens vesicle",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "solid lens vesicle",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "somite",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "somite",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "somite",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "somite",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "somite",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "spinal cord",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "spinal cord",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "spinal cord neural tube",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "tail bud",
+   "timepoint": "10hpf"
+  },
+  {
+   "label": "tail bud",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "tail bud",
+   "timepoint": "14hpf"
+  },
+  {
+   "label": "tail bud",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "tail bud",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "telencephalon",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "telencephalon",
+   "timepoint": "19hpf"
+  },
+  {
+   "label": "telencephalon",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "telencephalon",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "thrombocyte",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "trigeminal ganglion",
+   "timepoint": "24hpf"
+  },
+  {
+   "label": "trigeminal placode",
+   "timepoint": "16hpf"
+  },
+  {
+   "label": "trunk",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "vasculature",
+   "timepoint": "10dpf"
+  },
+  {
+   "label": "vasculature",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "vasculature",
+   "timepoint": "5dpf"
+  },
+  {
+   "label": "ventricular zone",
+   "timepoint": "3dpf"
+  },
+  {
+   "label": "xanthophore",
+   "timepoint": "2dpf"
+  },
+  {
+   "label": "yolk syncytial layer",
+   "timepoint": "12hpf"
+  },
+  {
+   "label": "yolk syncytial layer",
+   "timepoint": "2dpf"
+  }
+ ]
+}

@@ -98,6 +98,17 @@ def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
     Homogeneous: return the max and name the objective that produced it.
     Mixed: return ``best_seed: None`` plus the winner of each objective and a
     note saying the scores are not comparable. No silent max.
+
+    The per-objective winners and the note are each published under TWO key
+    names. ``main`` grew the same refusal independently (PR #282) and named the
+    keys ``best_seed_per_objective`` and ``ranking_note``; this branch named
+    them ``best_by_objective`` and ``best_seed_note``. Both are asserted by
+    tests that arrived from different branches
+    (tests/unit/test_objective_strictness.py:282,285 and
+    tests/unit/test_seeds_wait_contract.py:266,269), and an agent reading
+    either name must find the same object, so both are emitted and point at the
+    same dicts. Homogeneous returns carry NEITHER, which
+    test_objective_strictness.py:271 asserts.
     """
     modes = sorted({r.get("objective_mode") for r in successful})
     if len(modes) == 1:
@@ -110,18 +121,24 @@ def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
                   key=_seed_score)
         for mode in modes
     }
+    note = (
+        "best_seed is null because these seeds ran different objectives ("
+        + ", ".join(str(m) for m in modes)
+        + "). best_score is expressed in each seed's own objective units, so "
+        "the values are not comparable across objectives and no single winner "
+        "exists. best_by_objective (also published as "
+        "best_seed_per_objective) names the top seed within each objective; "
+        "target_mean and background_mean on every seed are comparable and are "
+        "the basis for a cross-objective comparison."
+    )
     return {
         "best_seed": None,
         "best_by_objective": best_by_objective,
-        "best_seed_note": (
-            "best_seed is null because these seeds ran different objectives ("
-            + ", ".join(str(m) for m in modes)
-            + "). best_score is expressed in each seed's own objective units, "
-            "so the values are not comparable across objectives and no single "
-            "winner exists. best_by_objective names the top seed within each "
-            "objective; target_mean and background_mean on every seed are "
-            "comparable and are the basis for a cross-objective comparison."
-        ),
+        # Alias of best_by_objective, same dicts (see docstring).
+        "best_seed_per_objective": best_by_objective,
+        "best_seed_note": note,
+        # Alias of best_seed_note (see docstring).
+        "ranking_note": note,
     }
 
 
@@ -144,15 +161,18 @@ def _cache_completed_payload(run_id: str, payload: Dict[str, Any]) -> None:
         lean_seeds.append(lean)
     lean = dict(payload)
     lean["seeds"] = lean_seeds
-    # best_seed / best_by_objective referenced the fat dicts; re-point them.
+    # best_seed and the per-objective winners referenced the fat dicts; re-point
+    # them. Both key spellings _rank_best_seed emits are re-pointed, or the
+    # alias would keep the retained copy holding the history it strips.
     by_index = {s.get("seed"): s for s in lean_seeds}
     if isinstance(lean.get("best_seed"), dict):
         lean["best_seed"] = by_index.get(lean["best_seed"].get("seed"))
-    if isinstance(lean.get("best_by_objective"), dict):
-        lean["best_by_objective"] = {
-            mode: by_index.get(entry.get("seed"))
-            for mode, entry in lean["best_by_objective"].items()
-        }
+    for key in ("best_by_objective", "best_seed_per_objective"):
+        if isinstance(lean.get(key), dict):
+            lean[key] = {
+                mode: by_index.get(entry.get("seed"))
+                for mode, entry in lean[key].items()
+            }
     lean["retained_copy"] = True
 
     _completed_seed_results[run_id] = lean
@@ -179,6 +199,22 @@ def _get_multi_init():
     return _multi_init
 
 
+def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
+    """Filesystem-safe label for one or many target cell types.
+
+    A multi-target run passes a list; interpolating it straight into a filename
+    would embed brackets, quotes and spaces. Joins names with '+' and keeps only
+    characters that are safe in a path.
+    """
+    if isinstance(target_celltype, str):
+        names = [target_celltype]
+    else:
+        names = [str(n) for n in target_celltype]
+    joined = "+".join(n.replace(" ", "_") for n in names)
+    safe = "".join(c for c in joined if c.isalnum() or c in "._+-")
+    return safe[:max_len] or "target"
+
+
 # ---------------------------------------------------------------------------
 # Decima optimization
 # ---------------------------------------------------------------------------
@@ -199,8 +235,28 @@ def _get_multi_init():
         "type": "object",
         "properties": {
             "target_celltype": {
-                "type": "string",
-                "description": "Target cell type to optimize for (e.g., 'myotome')",
+                "type": ["string", "array"],
+                "items": {"type": "string"},
+                "description": (
+                    "Target cell type to optimize for (e.g., 'myotome'). Pass a "
+                    "LIST for a multi-target design: the objective then uses a "
+                    "soft-min over per-target gaps so the worst target drives "
+                    "the score, and all targets are excluded from the "
+                    "background. Names must match the checkpoint vocabulary "
+                    "exactly; unresolved names are reported in targets_dropped "
+                    "and dropped from the objective, never scored as zero. "
+                    "Multi-target supports objective_mode log_gap/simple/"
+                    "target_only only."
+                ),
+            },
+            "softmin_beta": {
+                "type": "number",
+                "description": (
+                    "Soft-min sharpness for multi-target runs. Higher = closer "
+                    "to a hard worst-target minimum; lower = closer to a mean. "
+                    "Ignored for a single target. Default 6.0."
+                ),
+                "default": 6.0,
             },
             "start_sequence": {
                 "type": "string",
@@ -252,12 +308,15 @@ def _get_multi_init():
                 "type": "string",
                 "enum": [
                     "simple", "log_gap", "target_only", "similarity_weighted",
-                    "min_gap", "hybrid_weighted_ratio", "two_phase",
+                    "min_gap", "hybrid_ratio", "hybrid_weighted_ratio",
+                    "two_phase", "bent_min_gap", "bent_mean_gap",
+                    "bent_offtarget_gap",
                 ],
                 "description": (
                     "Objective function for optimization. Default: log_gap "
                     "(best for specificity/imaging). Use 'simple' for maximum "
-                    "raw expression gap."
+                    "raw expression gap. An unrecognised value now raises "
+                    "rather than silently scoring as 'simple'."
                 ),
                 "default": "log_gap",
             },
@@ -351,7 +410,13 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
 
     successful = [r for r in seed_results if "error" not in r]
 
-    payload = {
+    # Ranking lives in _rank_best_seed. Both sides of this merge added the
+    # same refusal -- no scalar winner across mixed objectives -- and the
+    # helper is kept because _cache_completed_payload has to re-point the keys
+    # it emits into the lean seed copies; an inline block would leave the
+    # cached payload holding the fat dicts. The helper emits BOTH key spellings
+    # the two sides introduced (see its docstring).
+    payload: Dict[str, Any] = {
         "run_id": run_id,
         "n_seeds": n_seeds,
         "n_seeds_requested": meta.get("n_seeds_requested", n_seeds),
@@ -360,6 +425,9 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
         "csv_paths": csv_paths,
         "seeds": seed_results,
     }
+    # _rank_best_seed publishes best_seed plus, when the objectives are mixed,
+    # the per-objective winners and the note explaining the refusal -- under
+    # both key spellings, so neither side's contract is dropped.
     payload.update(
         _rank_best_seed(successful) if successful
         else {"best_seed": None}
@@ -387,8 +455,13 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     enrich_description(
         "Run ISM optimization from multiple random seeds in parallel by submitting "
         "one SLURM GPU job per seed simultaneously. All seeds share the same target "
-        "cell type, timepoint, and objective. Results are ranked by final specificity "
-        "score so the best sequence is immediately identifiable",
+        "cell type and timepoint; each seed may override objective_mode. Seeds are "
+        "ranked on best_score, but ONLY within one objective: if the arms use "
+        "different objectives, best_seed is null and best_seed_per_objective "
+        "carries the winner for each, because scores from different objectives "
+        "are not comparable. Note every random start is the same sequence "
+        "(generate_random_sequence is seeded at 42), so arms differ by objective "
+        "or by start_sequence, not by random draw",
         "decima_optimize_seeds",
         when_to_use=(
             "Use when you want to compare multiple seeds or need robustness evidence. "
@@ -510,11 +583,18 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     }
     if "cargo_seq" in args:
         base_args["cargo_seq"] = args["cargo_seq"]
+    if "softmin_beta" in args:
+        base_args["softmin_beta"] = args["softmin_beta"]
+
+    # target_celltype may be a list (multi-target). Build a filesystem-safe
+    # slug for run_id and CSV names: str(list) would embed brackets, quotes and
+    # spaces in every path.
+    target_slug = _target_slug(target_celltype)
 
     # Generate deterministic CSV paths for seeds that don't specify one
     output_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR", ".")
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_id = f"{target_celltype}_{timestamp}_{uuid.uuid4().hex[:8]}"
+    run_id = f"{target_slug}_{timestamp}_{uuid.uuid4().hex[:8]}"
 
     seed_args_list: List[Dict[str, Any]] = []
     csv_paths: List[str] = []
@@ -530,7 +610,7 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "output_csv",
             os.path.join(
                 output_dir,
-                f"seed_{i}_{seed_obj}_{target_celltype}_{timestamp}_optimization.csv",
+                f"seed_{i}_{seed_obj}_{target_slug}_{timestamp}_optimization.csv",
             ),
         )
         seed_args["output_csv"] = csv_path
@@ -1095,6 +1175,22 @@ _GRELU_OPTIMIZE_MODELS = {
 }
 
 
+# Keys that belong to exactly one backend. The dispatcher forwards its payload
+# verbatim, and neither decima_optimize nor grelu_optimize accepts **kwargs, so
+# an unrecognised key becomes an unexpected-keyword TypeError that the tool
+# registry converts into a soft {"error": ...} dict — a partial-looking result
+# rather than a rejected call. Drop the other backend's keys instead.
+_DECIMA_ONLY_KEYS = frozenset({
+    "timepoint", "cargo_seq", "fp_name", "insertion_site", "include_utr",
+    "legacy_scaffold", "softmin_beta", "temporal_pattern", "timepoints",
+    "lambda_offtarget", "lambda_pattern", "lambda_smooth", "lambda_magnitude",
+    "peak_timepoint",
+})
+_GRELU_ONLY_KEYS = frozenset({
+    "organism", "off_target_celltypes", "element_window", "batch_size", "seed",
+})
+
+
 @tool(
     "optimize_sequence",
     enrich_description(
@@ -1117,9 +1213,20 @@ _GRELU_OPTIMIZE_MODELS = {
                 "type": ["string", "array"],
                 "items": {"type": ["string", "integer"]},
                 "description": (
-                    "Target celltype name. For gReLU may be a list of "
-                    "track indices or substring queries."
+                    "Target celltype name, or a LIST for a multi-target "
+                    "design. Decima: exact names; a list triggers a soft-min "
+                    "over per-target gaps with all targets excluded from the "
+                    "background (log_gap/simple/target_only only). gReLU: a "
+                    "list of track indices or substring queries."
                 ),
+            },
+            "softmin_beta": {
+                "type": "number",
+                "description": (
+                    "Decima multi-target only: soft-min sharpness over "
+                    "per-target gaps. Ignored for a single target. Default 6.0."
+                ),
+                "default": 6.0,
             },
             "model": {
                 "type": "string",
@@ -1131,12 +1238,19 @@ _GRELU_OPTIMIZE_MODELS = {
             },
             "objective": {
                 "type": "string",
+                "enum": [
+                    "simple", "log_gap", "target_only", "similarity_weighted",
+                    "min_gap", "hybrid_ratio", "hybrid_weighted_ratio",
+                    "two_phase", "bent_min_gap", "bent_mean_gap",
+                    "bent_offtarget_gap", "fold_change",
+                ],
                 "description": (
                     "Optimization objective. Accepted values depend on the "
-                    "underlying tool: Decima accepts simple/log_gap/"
-                    "similarity_weighted/min_gap/hybrid_weighted_ratio/"
-                    "two_phase; gReLU accepts log_gap/fold_change. Default "
-                    "is log_gap (universal)."
+                    "underlying tool: Decima accepts every value above except "
+                    "fold_change; gReLU (model=grelu-*) accepts ONLY log_gap "
+                    "and fold_change. Default is log_gap (valid for both). "
+                    "Decima raises on an unrecognised value rather than "
+                    "silently scoring as 'simple'."
                 ),
                 "default": "log_gap",
             },
@@ -1189,6 +1303,15 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     model = args.get("model", "decima")
     payload = {k: v for k, v in args.items() if k != "model"}
 
+    # Report what was dropped rather than discarding it silently: a caller who
+    # passed seed= to Decima should learn that Decima has no seed.
+    if model in ("decima", "daniodecima"):
+        dropped = sorted(k for k in payload if k in _GRELU_ONLY_KEYS)
+    else:
+        dropped = sorted(k for k in payload if k in _DECIMA_ONLY_KEYS)
+    for k in dropped:
+        payload.pop(k)
+
     if model in ("decima", "daniodecima"):
         # decima_optimize uses ``objective_mode``; rename ``objective`` ->
         # ``objective_mode`` if the caller used the dispatcher kwarg.
@@ -1202,6 +1325,13 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(
             f"Unknown model={model!r}. Choices: 'decima', 'daniodecima', "
             f"'grelu-borzoi', 'grelu-catlas', 'grelu-mpra-gosai'."
+        )
+
+    if dropped and isinstance(result, dict):
+        result["ignored_args"] = dropped
+        result["ignored_args_reason"] = (
+            f"not supported by model={model!r} and dropped before the call; "
+            "passing them had no effect"
         )
 
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}

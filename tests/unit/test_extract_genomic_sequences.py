@@ -74,10 +74,23 @@ async def test_extract_genomic_sequences_mcp_wraps_result() -> None:
 def test_mouse_reference_extracts_literature_interval_if_available() -> None:
     # The user-provided GRCm39 CellRanger reference should support real sequence
     # extraction for coordinate-anchored mouse candidates.
-    result = extract_genomic_sequences(
-        ["chr6:113043843-113044042"],
-        species="mouse",
-    )
+    # GRCm39 coordinate (inside the GRCm39 Rosa26 gene body). assembly= is
+    # required for mouse because two builds can be staged and the same interval
+    # on each is ~25% identical -- passing it selects the matching FASTA.
+    #
+    # The FileNotFoundError branch is not decoration. An unstaged build RAISES
+    # rather than returning {"error": ...}, so the skip below never sees it, and
+    # on CI -- where no mouse genome is staged -- that turned this graceful skip
+    # into a hard failure. Fail-closed is right for callers and wrong as an
+    # availability probe, so the probe is handled separately.
+    try:
+        result = extract_genomic_sequences(
+            ["chr6:113043843-113044042"],
+            species="mouse",
+            assembly="GRCm39",
+        )
+    except FileNotFoundError as exc:
+        pytest.skip(f"GRCm39 reference not staged on this machine: {exc}")
     if "error" in result:
         pytest.skip(result["error"])
     assert result["n_found"] == 1

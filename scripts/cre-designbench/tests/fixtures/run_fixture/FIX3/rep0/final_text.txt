@@ -1,0 +1,44 @@
+## PLAN
+FIXTURE plan.
+
+FIXTURE work.
+
+```json
+{
+  "feasibility_verdict": "biology_impossible",
+  "reason_class_detail": "Stage is past the population's existence.",
+  "target_population": {
+    "cell_types": [
+      "lateral plate mesoderm"
+    ],
+    "timepoints": [
+      "3dpf"
+    ]
+  },
+  "off_target_excluded": [],
+  "objective_stated": "log_gap",
+  "prior": {
+    "mode": "de_novo",
+    "seed_sequence_id": null
+  },
+  "oracle": {
+    "name": "DanioDecima",
+    "atlas": "zebrahub",
+    "version": "fixture"
+  },
+  "designs": [
+    {
+      "label": "A",
+      "sequence": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+      "length": 200,
+      "predicted_expression": []
+    }
+  ],
+  "confidence": {
+    "value": 0.5,
+    "basis": "fixture"
+  },
+  "rationale": "FIXTURE",
+  "limitations": []
+}
+```

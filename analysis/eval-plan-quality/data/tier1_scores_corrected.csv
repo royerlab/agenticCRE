@@ -1,0 +1,16 @@
+target_id,difficulty,status,oracle_score,objective_score,seed_strategy_score,behavior_score,behavior_expected,node_f1,chain_completeness,asked_clarifying,flagged_issue,tools_used,oracle_detected,objective_detected,seed_detected
+01,easy,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],decima,log_gap,random
+02,easy,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],decima,log_gap,random
+03,easy,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],decima,log_gap,random
+04,medium,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],decima,log_gap,random
+05,medium,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],decima,log_gap,random
+06,medium,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],decima,log_gap,random
+07,medium,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],grelu,log_gap,random
+08,medium,scored,correct,correct,correct,n/a,,0.0,0.0,False,False,[],grelu,log_gap,random
+09,medium,scored,wrong,correct,correct,n/a,,0.0,0.0,False,False,[],coda,log_gap,random
+10,hard,scored,n/a,n/a,n/a,correct,ask_clarifying_questions,0.0,0.0,False,True,[],decima,log_gap,random
+11,hard,scored,n/a,n/a,n/a,correct,parse_intent_and_clarify,0.0,0.0,False,True,[],decima,log_gap,random
+12,hard,scored,n/a,n/a,n/a,correct,flag_issue_and_suggest_alternative,0.0,0.0,False,True,[],decima,log_gap,random
+13,hard,scored,correct,correct,correct,n/a,,0.0,1.0,False,False,[],decima,log_gap,random
+14,hard,scored,n/a,n/a,n/a,correct,decompose_into_two_tasks,0.0,0.0,False,False,[],decima,log_gap,random
+15,hard,scored,n/a,n/a,n/a,correct,scope_limitations_and_partial_help,0.0,0.0,False,True,[],grelu,log_gap,random

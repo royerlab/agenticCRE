@@ -43,20 +43,20 @@ def test_reference_resolves_to_none_when_manifest_cannot_find_it(monkeypatch) ->
     monkeypatch.setitem(
         promoter_tools.DEFAULT_GENOME_PATHS,
         "mouse",
-        {"fasta": None, "gtf": None, "assembly": "GRCm39"},
+        {"fasta": None, "gtf": None, "assembly": "mm10"},
     )
 
     paths = _get_genome_paths("mouse")
     assert paths["fasta"] is None
     assert paths["gtf"] is None
-    assert paths["assembly"] == "GRCm39"
+    assert paths["assembly"] == "mm10"
 
 
 @pytest.mark.parametrize(
     "species, assembly, artifact",
     [
         ("human", "GRCh38", "human_grch38_fasta"),
-        ("mouse", "GRCm39", "mouse_grcm39_fasta"),
+        ("mouse", "mm10", "mouse_mm10_fasta"),
     ],
 )
 def test_mammalian_references_resolve_from_the_manifest(species, assembly, artifact) -> None:
@@ -84,13 +84,11 @@ def test_mammalian_references_resolve_from_the_manifest(species, assembly, artif
     )
     assert Path(paths["fasta"]).exists()
     assert paths["assembly"] == assembly
-    # Mouse ANNOTATION space is GRCm39, matching NCBI (the source of every
-    # known-CRE coordinate the agent receives). Design/flank space is separately
-    # mm10 via borzoi_context.py, which is fine because the element is an insert
-    # -- but an mm10 file surfacing HERE would mean reading NCBI's GRCm39
-    # intervals out of an mm10 FASTA, which returns ~25%-identical DNA.
+    # Mouse defaults to mm10 -- Borzoi's training build, the Rosa26 site, and
+    # Borzoi's own track annotations. NCBI's GRCm39 intervals are handled by
+    # passing assembly= explicitly, which is REQUIRED for mouse.
     if species == "mouse":
-        assert "mm10" not in paths["fasta"].lower()
+        assert "grcm39" not in paths["fasta"].lower()
 
 
 def test_reference_env_overrides(monkeypatch, tmp_path: Path) -> None:
@@ -207,40 +205,68 @@ def test_unknown_or_unstaged_assembly_refuses_rather_than_substituting() -> None
 
 
 def test_extraction_always_states_the_assembly_it_used() -> None:
-    """Output must name the build; a caller should never have to deduce it."""
+    """Output must name the build; a caller should never have to deduce it.
+
+    Live evidence for why: a run described its extracted bases as "Real mm10
+    sequence" when they were GRCm39-derived, because nothing in the payload said
+    otherwise and the surrounding context implied mm10.
+    """
+    from agenticcre import paths as manifest_paths
     from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
 
-    paths = _get_genome_paths("mouse")
-    if not paths.get("fasta"):
-        pytest.skip("mouse reference not available on this filesystem")
+    # BOTH builds, because the loop below asks for both. Guarding only on the
+    # default would leave this raising FileNotFoundError wherever a single build
+    # is staged -- requesting an unstaged assembly is fail-closed by design, so a
+    # test must check availability itself rather than discover it via the raise.
+    if not (manifest_paths.resolve("mouse_mm10_fasta")
+            and manifest_paths.resolve("mouse_grcm39_fasta")):
+        pytest.skip("both mouse builds required")
 
-    res = extract_genomic_sequences(
-        [{"chrom": "chr1", "start": 135682711, "end": 135684242}], species="mouse"
-    )
-    assert res["assembly"] == paths["assembly"]
-    # Omitting assembly= is allowed but must say so, not pass silently.
-    assert res.get("assembly_warning")
+    regions = [{"chrom": "chr1", "start": 135682711, "end": 135684242}]
+    for want in ("mm10", "GRCm39"):
+        res = extract_genomic_sequences(regions, species="mouse", assembly=want)
+        assert res["assembly"] == want, "output must state the build it actually read"
+
+    # Single-build species stay ergonomic: nothing to disambiguate, so omitting
+    # assembly= is fine and the payload still names the build.
+    human = _get_genome_paths("human")
+    if human.get("fasta"):
+        res = extract_genomic_sequences(
+            [{"chrom": "chr19", "start": 55627143, "end": 55627343}], species="human"
+        )
+        assert res["assembly"] == human["assembly"]
 
 
-def test_annotation_space_matches_the_ncbi_build() -> None:
-    """Promoter/TSS extraction must sit on the same build NCBI hands us.
+def test_mouse_default_differs_from_ncbi_and_that_is_guarded() -> None:
+    """Mouse deliberately runs two builds, so the mismatch must be MADE SAFE.
 
-    mammalian_known_cres returns NCBI coordinates and cannot do otherwise --
-    NCBI's mouse annotation IS GRCm39 (NC_000067.7). If promoter extraction
-    drifts to another build, every known-CRE interval the agent looks up becomes
-    unreadable by the tool it would naturally feed them to.
+    The default is mm10 (Borzoi's training build, the Rosa26 site, Borzoi track
+    annotations). NCBI's mouse annotation is GRCm39 and cannot be otherwise, so
+    mammalian_known_cres hands back intervals on a DIFFERENT build from the
+    default. That is tolerable only because extract_genomic_sequences refuses to
+    guess: with two builds staged, assembly= is required.
+
+    Human has one staged build, so omitting assembly= there is unambiguous and
+    must keep working -- a guard that fired everywhere would just be friction.
     """
     from agenticcre.annotations.gene_coords import ASSEMBLY_BY_SPECIES
+    from agenticcre.sdk.tools.promoter_tools import extract_genomic_sequences
 
-    for species in ("human", "mouse"):
-        paths = _get_genome_paths(species)
-        if not paths.get("fasta"):
-            continue
-        ncbi = ASSEMBLY_BY_SPECIES[species]
-        local = paths["assembly"]
-        # hg38 and GRCh38 are the same build under two names.
-        equivalent = {("hg38", "GRCh38"), ("GRCh38", "hg38")}
-        assert local == ncbi or (local, ncbi) in equivalent, (
-            f"{species} annotation space is {local} but NCBI returns {ncbi}; "
-            "known-CRE coordinates would be on a different build from the FASTA"
+    mouse = _get_genome_paths("mouse")
+    if not mouse.get("fasta"):
+        pytest.skip("mouse reference not available on this filesystem")
+
+    assert mouse["assembly"].lower() == "mm10"
+    assert ASSEMBLY_BY_SPECIES["mouse"] == "GRCm39"
+
+    regions = [{"chrom": "chr1", "start": 135682711, "end": 135684242}]
+    with pytest.raises(ValueError, match="assembly= is required"):
+        extract_genomic_sequences(regions, species="mouse")
+
+    human = _get_genome_paths("human")
+    if human.get("fasta"):
+        res = extract_genomic_sequences(
+            [{"chrom": "chr19", "start": 55627143, "end": 55627343}], species="human"
         )
+        assert res["n_found"] == 1
+        assert res["assembly"] == human["assembly"]

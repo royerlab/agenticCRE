@@ -60,6 +60,12 @@ apply_style()
 
 import matplotlib  # noqa: E402
 
+# apply_style() sets pdf.fonttype/ps.fonttype=42 but NOT svg.fonttype, so
+# matplotlib converts SVG text to outlined glyph paths -- an SVG saved without
+# this line has zero <text> elements and cannot be edited in Illustrator, even
+# though the sibling PDF can. Must be set for every SVG this project emits.
+matplotlib.rcParams["svg.fonttype"] = "none"
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap, Normalize  # noqa: E402

@@ -230,9 +230,19 @@ user picked the right slash command".
 
 ## How to implement it
 
-The implementation is **already in the branch** `agent-architecture-design`
-(worktree `agenticCRE-agent-architecture-design`). Below is a tour of what
-exists and what's left to integrate / verify before merging.
+> **Correction (2026-08-12).** The implementation was never committed to the
+> branch. It existed only as uncommitted files in the
+> `agenticCRE-agent-architecture-design` worktree, whose HEAD (`dcabaee`,
+> 2026-04-14) is an ancestor of `main` with no unique commits. The files that
+> exist nowhere else are now committed under
+> `_archive/agent-architecture-design-2026-05/`. Read that directory's `README.md`
+> for what is unique and what `main` superseded. The paths named below are the
+> original worktree paths, not paths on `main`.
+
+The implementation is in the worktree `agenticCRE-agent-architecture-design`
+(uncommitted) and archived under `_archive/agent-architecture-design-2026-05/`.
+Below is a tour of what exists and what's left to integrate / verify before
+merging.
 
 ### Files added (in `agent-architecture-design`)
 
@@ -290,8 +300,11 @@ agent = AgenticCREAgent(skills_dir="/path/to/custom/skills")
    "design enhancer" → `cre-design` and `decima-optimize` both score 1.15),
    we currently pick the first by iteration order. Should be deterministic
    on skill name when scores tie.
-4. **Open the PR.** Branch is `agent-architecture-design`, off `main`,
-   commits not yet pushed.
+4. **Open the PR.** ~~Branch is `agent-architecture-design`, off `main`,
+   commits not yet pushed.~~ Superseded: no commits were ever made on that
+   branch. The code is archived at `_archive/agent-architecture-design-2026-05/`.
+   `SkillRegistry` was then parked by decision — see
+   `docs/archive/parked/agent-architecture-design.md`.
 
 ### When this is no longer enough
 

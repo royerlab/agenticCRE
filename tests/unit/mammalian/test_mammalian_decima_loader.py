@@ -682,6 +682,14 @@ def test_predict_bridges_to_decima_env_via_subprocess(
         mammalian_decima, "_conda_env_prefix", lambda name: f"/envs/{name}"
     )
     monkeypatch.setenv("CONDA_EXE", "/opt/conda/bin/conda")
+    # Set the two conda variables the worker env must carry, instead of reading
+    # whatever the caller happens to have. A developer shell inside `conda
+    # activate gReLu` has them; CI runs a plain Python setup and does not, so
+    # asserting against the ambient values passed locally and failed on CI. Setting
+    # them here keeps the assertion below unconditional and machine-independent —
+    # `if var in os.environ` would restore the vacuity the comment there warns about.
+    monkeypatch.setenv("CONDA_PREFIX", "/opt/conda/envs/gReLu")
+    monkeypatch.setenv("CONDA_DEFAULT_ENV", "gReLu")
     _install_fake_hf(monkeypatch, lambda **kwargs: "/cache/rep0.safetensors")
 
     captured: Dict[str, Any] = {}

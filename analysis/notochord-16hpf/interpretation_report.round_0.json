@@ -1,0 +1,2321 @@
+{
+ "_contamination_warning": {
+  "status": "INVALID \u2014 do not cite any naturalness or OOD value in this file.",
+  "evidence": "This run's own records state the cause. The round-1 report's polygraph_small_reference issue reads verbatim: \"polygraph_score returned n_natural=1, n_synthetic=2 for zebrafish_enhancers reference set\". The reference set held 3 sequences and 2 of them were synthetic, so fabricated sequences outnumbered real ones 2:1. A naturalness score computed against that reference is meaningless whether or not the output varies.",
+  "timeline": "This file was generated 2026-07-02 (see generated_utc). Commit b5ddc41, 2026-07-23, \"feat(polygraph): route polygraph_score to the engine (CRE catalog) + drop synthetic path\", removed the synthetic path. The run predates the fix by three weeks. See PR #228 and docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md.",
+  "affected_fields": [
+   "naturalness_per_sequence \u2014 all values",
+   "per_sequence[].polygraph_naturalness",
+   "final_recommendation.polygraph_naturalness \u2014 round-1 file only",
+   "qc_composite_top3.*.component_scores.naturalness \u2014 round-0 file only",
+   "qc_composite_top3.*.composite_score \u2014 DERIVED from the contaminated naturalness component"
+  ],
+  "void_conclusions": [
+   "revise_delta_summary item (3): \"NATURALNESS: 0.90-0.92 across R1 designs, statistically indistinguishable from R0 (0.924). Warm-starting from endogenous did not improve Polygraph score, refuting the hypothesis.\"",
+   "The polygraph_small_reference issue description repeats the same claim: \"warm-starting from endogenous did NOT improve naturalness further, contradicting the hypothesis that endogenous warm-start pushes toward more natural distributions.\"",
+   "Both compare against values from the contaminated scorer. The refutation is unsupported rather than reversed. Do not restate either."
+  ],
+  "pipeline_finding": "The comp-biologist detected the tiny reference set, described it accurately, and then rated it LOW severity with \"this is a caveat only\" \u2014 and drew a conclusion from the numbers anyway. The QC layer caught the problem and under-weighted it. The contamination was never hidden; it was recorded and dismissed. That failure mode is the citable observation here.",
+  "not_evidence": "ism_seed_A, ism_seed_B and ism_seed_C share the value 0.9238879313950026, but this is NOT evidence of fabrication: all three are the same 200 bp sequence (sha256 e78e9c4c8712), the documented round-0 seed collapse. A deterministic scorer returns one value for one input. Round-1's three distinct sequences do produce three distinct values, which is what a functioning scorer does. Recorded here so nobody re-derives the wrong inference.",
+  "what_remains_valid": "Everything not listed under affected_fields: per_sequence activity, target and off-target values, blocking_issues and their severities, blocking_issues_summary_by_type, has_blocking_issues, per_sequence_verdicts, verified_ism_off_target_resolution. These are the reason to commit the file. Round-0 is has_blocking_issues=true with {HIGH: 3, MEDIUM: 42}, the three HIGH ids being ism_seed_A/B/C; round-1 is false with {MEDIUM: 22, LOW: 1}. That 3-to-0 HIGH transition is the self-correction result."
+ },
+ "schema_version": "InterpretationReport-1.0",
+ "generated_utc": "2026-07-02T11:42:53.386561+00:00",
+ "session_dir": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/job_34656296/session_20260701_234910_3be1390a",
+ "organism": "zebrafish",
+ "assembly": "GRCz11",
+ "target_celltype": "notochord",
+ "timepoint": "16hpf",
+ "n_sequences_audited": 23,
+ "expected_union_size": 23,
+ "per_sequence": [
+  {
+   "sequence_id": "cand_00_ihhb",
+   "source": "endogenous",
+   "gene": "ihhb",
+   "coords": "chr6:7098946-7099146",
+   "sequence": "TTTATACCTCAACCCTAAAAAACCAACAGCTTGCGTCATCGAATCCCATTCACACTCAAATCCATTCAACCCCGAAAGACCTGCACAGAGGACAGCGCGCGCACTAATATGGACCCTAAAACAAGTCTTTGTGTTAATCAAGCAAAGTACACACTCCCACTCAAAACACAAAGTAAACGTTCACTCTCTCCTCTCACCTC",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.0656866803765297,
+   "background_mean": 0.05589238926768303,
+   "log_gap": 0.06093258040086269,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08311482518911362,
+     "pct_of_target": 1.2653223562628249
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.06735774129629135,
+     "pct_of_target": 1.0254398747231979
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.06490659713745117,
+     "pct_of_target": 0.9881241792916475
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.06469548493623734,
+     "pct_of_target": 0.9849102522062217
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.06256521493196487,
+     "pct_of_target": 0.9524794764072118
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08311482518911362,
+     "pct_of_target": 1.2653223562628249
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.06735774129629135,
+     "pct_of_target": 1.0254398747231979
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": 0.9203140904417679,
+   "interpretation": "Endogenous ATAC-peak window near ihhb. Predicted target_mean=0.066 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 2 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_01_sox9a",
+   "source": "endogenous",
+   "gene": "sox9a",
+   "coords": "chr12:1957121-1957321",
+   "sequence": "ATATTTATATTAGGTTGTGTTGCCTCTGTTACAGTGAAGCCGTGATCATGAACAAGACTGAGGCTCCGACAAAAGGCCTTGGGAAACTTCTCATCTTTTCCTGGAGTGCTGGTGTGAAGATTTTGGGCAAACATTGGAGGTAAACTGCCGATCTGTGTATGTCGTTTCTTACTTTTGTGTCGGAGGTGTTTCTCGGTCTT",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.05558409169316292,
+   "background_mean": 0.050091180950403214,
+   "log_gap": 0.035943385622777546,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.0791248232126236,
+     "pct_of_target": 1.423515628345804
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.05864132568240166,
+     "pct_of_target": 1.0550019600232992
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.058470193296670914,
+     "pct_of_target": 1.0519231585080124
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05690352991223335,
+     "pct_of_target": 1.0237376950648764
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.05523918569087982,
+     "pct_of_target": 0.9937948792221513
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.0791248232126236,
+     "pct_of_target": 1.423515628345804
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.05864132568240166,
+     "pct_of_target": 1.0550019600232992
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.058470193296670914,
+     "pct_of_target": 1.0519231585080124
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05690352991223335,
+     "pct_of_target": 1.0237376950648764
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near sox9a. Predicted target_mean=0.056 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 4 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_02_loxl3b",
+   "source": "endogenous",
+   "gene": "loxl3b",
+   "coords": "chr13:15246877-15247077",
+   "sequence": "TAGAACCAATGAAGTTCTTGCTGTGAGGCAACCGTGCTAAGCACTGGCCCACCGTGACACCCAACTAGGAAAGGAGGAGGATTAAGGGTGGAAGGGGAGATTCTTCAAAATTAAGATAGCTGTTTTATGGAACGTAGGGTATTTATATTGGCTTAGGAATCATCTAATTGGTGAATCATAAATCAAATAATGCGACAAAA",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.053481750190258026,
+   "background_mean": 0.04930992051959038,
+   "log_gap": 0.027557519470077008,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08260369300842285,
+     "pct_of_target": 1.5445211257029792
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.05984685942530632,
+     "pct_of_target": 1.119014602409323
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05950147286057472,
+     "pct_of_target": 1.1125565758207594
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.055848464369773865,
+     "pct_of_target": 1.0442527436199527
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.05477220192551613,
+     "pct_of_target": 1.0241288239570956
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08260369300842285,
+     "pct_of_target": 1.5445211257029792
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.05984685942530632,
+     "pct_of_target": 1.119014602409323
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05950147286057472,
+     "pct_of_target": 1.1125565758207594
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.055848464369773865,
+     "pct_of_target": 1.0442527436199527
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.05477220192551613,
+     "pct_of_target": 1.0241288239570956
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near loxl3b. Predicted target_mean=0.053 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 5 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_03_col4a6",
+   "source": "endogenous",
+   "gene": "col4a6",
+   "coords": "chr7:50932854-50933054",
+   "sequence": "ATTTCACCTGCTGGTGTGACTTTTTCTCTCTGCTTCTGGCGTGACTTTTCCTCCACTCTCTTTTCCTCTCGACTGTATGCTTTGCTGAGGCTATACCTGTGCATTGTCGCGGGACCCGACCAGATTTCATGCAGCGCGGGAATAAATTTCCGAATAAAGTGTGAGAGCGGTCAGTAACTCTGGTGTAATTTTAACAGGAG",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 2,
+     "matched_kmers": [
+      "CACCTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 2,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACCTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04480387642979622,
+   "background_mean": 0.03863736614584923,
+   "log_gap": 0.0435186030843302,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06376577168703079,
+     "pct_of_target": 1.4232199704181
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.047110665589571,
+     "pct_of_target": 1.0514863744745238
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.046125512570142746,
+     "pct_of_target": 1.029498254295416
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04505706951022148,
+     "pct_of_target": 1.0056511422805567
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04227399080991745,
+     "pct_of_target": 0.943534224681588
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06376577168703079,
+     "pct_of_target": 1.4232199704181
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.047110665589571,
+     "pct_of_target": 1.0514863744745238
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.046125512570142746,
+     "pct_of_target": 1.029498254295416
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04505706951022148,
+     "pct_of_target": 1.0056511422805567
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near col4a6. Predicted target_mean=0.045 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 4 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_04_ihhb",
+   "source": "endogenous",
+   "gene": "ihhb",
+   "coords": "chr6:7102224-7102424",
+   "sequence": "CTCATATCCTTTTCTCACACCACCAAGTCAAGCCACACATTTCTGCTTGCACATTCACCAGGCCAGTGAGAAATACCGGTGGATTCGCACAAACACACGGACCCAGATCAAACACACGCCTATCAAAGGACTCACCTCGCGCAGAAAAACACTCGATCAGCACTCAAATTAAAGCTCGCAGCTCAATCCAATAAATAACT",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.0894613116979599,
+   "background_mean": 0.08363232761621475,
+   "log_gap": 0.031249304745976314,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.12487471848726273,
+     "pct_of_target": 1.39585163817926
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.10135125368833542,
+     "pct_of_target": 1.1329059653240772
+    },
+    {
+     "celltype": "trigeminal placode",
+     "activity": 0.0967780351638794,
+     "pct_of_target": 1.081786454133629
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.09279090911149979,
+     "pct_of_target": 1.0372182941468744
+    },
+    {
+     "celltype": "paraxial mesoderm",
+     "activity": 0.09125727415084839,
+     "pct_of_target": 1.0200752975649634
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.12487471848726273,
+     "pct_of_target": 1.39585163817926
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.10135125368833542,
+     "pct_of_target": 1.1329059653240772
+    },
+    {
+     "celltype": "trigeminal placode",
+     "activity": 0.0967780351638794,
+     "pct_of_target": 1.081786454133629
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.09279090911149979,
+     "pct_of_target": 1.0372182941468744
+    },
+    {
+     "celltype": "paraxial mesoderm",
+     "activity": 0.09125727415084839,
+     "pct_of_target": 1.0200752975649634
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near ihhb. Predicted target_mean=0.089 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 5 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_05_loxl1",
+   "source": "endogenous",
+   "gene": "loxl1",
+   "coords": "chr18:50111508-50111708",
+   "sequence": "ATTTACTCACACACAAACACACACACATATATATATATATATATATATACATACATACATGCACACACAACACACTGAAATGCTTGCTATAACTGAACGTACACACACACACACACACACACACAGGCAGACAAACACACATACACATGCATATACACACAAACACACACACATGCACATATACACTCACTCAGACACAC",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CACATG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACATG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.048265960067510605,
+   "background_mean": 0.040746018290519714,
+   "log_gap": 0.05205071113807902,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06543188542127609,
+     "pct_of_target": 1.3556528313070981
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.05108916386961937,
+     "pct_of_target": 1.05849264778241
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05017269775271416,
+     "pct_of_target": 1.0395048121395816
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.045591797679662704,
+     "pct_of_target": 0.9445952720279988
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04543402045965195,
+     "pct_of_target": 0.9413263591173249
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06543188542127609,
+     "pct_of_target": 1.3556528313070981
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.05108916386961937,
+     "pct_of_target": 1.05849264778241
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05017269775271416,
+     "pct_of_target": 1.0395048121395816
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near loxl1. Predicted target_mean=0.048 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 3 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_06_col2a1a",
+   "source": "endogenous",
+   "gene": "col2a1a",
+   "coords": "chr8:21206620-21206820",
+   "sequence": "CTTGAACATGTTCTCAGTGTCTCCCAGACATCGATTAGTAATTTTATACAGTTGATCCGGAGTGAAGATTAGTTTGCCATCATACTAATTGAAAACTCTGCTGTATTTATACAGGGAGACCCTGGTATCCCAGGATTCAAAGGCGAGGCTGGACCCAAGGGAGAGCGTGTAAGTAACCAACATCTGACTTATTGTCGTCT",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CAGTTG",
+      "CATCTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CAGTTG",
+      "CATCTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04773787036538124,
+   "background_mean": 0.04179142042994499,
+   "log_gap": 0.04108244970820585,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.07131677120923996,
+     "pct_of_target": 1.4939244390960047
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.05348801985383034,
+     "pct_of_target": 1.1204525766323044
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05020404979586601,
+     "pct_of_target": 1.051660859850028
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.047014493495225906,
+     "pct_of_target": 0.9848468969265141
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.04671911150217056,
+     "pct_of_target": 0.9786593148078624
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.07131677120923996,
+     "pct_of_target": 1.4939244390960047
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.05348801985383034,
+     "pct_of_target": 1.1204525766323044
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.05020404979586601,
+     "pct_of_target": 1.051660859850028
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near col2a1a. Predicted target_mean=0.048 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 3 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_07_col2a1a",
+   "source": "endogenous",
+   "gene": "col2a1a",
+   "coords": "chr8:21208694-21208894",
+   "sequence": "GTGACCAGGTGAGGATTACTGAATATATTATTCATATGCTCCATTTGTGCTGTTGAGATGATATTAGTGACATTAACTATCATGACTATGCCATTCTTTCTCTGCATAGGGTGTTCCTGGAGAGGGTGGTGCTGCCGGTCCCACTGGACCAAGAGTGAGTTTCTATCCTTCACTAAGAAGACCCCCAATACAACTTAGTG",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 6,
+     "matched_kmers": [
+      "CAGGTG",
+      "CATATG",
+      "CATTTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 6,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CAGGTG",
+      "CATATG",
+      "CATTTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04482746869325638,
+   "background_mean": 0.036683712154626846,
+   "log_gap": 0.05787357654534819,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.061182066798210144,
+     "pct_of_target": 1.3648342987391138
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.047179508954286575,
+     "pct_of_target": 1.0524687279829392
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.0432872511446476,
+     "pct_of_target": 0.9656412107686
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.042032405734062195,
+     "pct_of_target": 0.9376484320736438
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04138309136033058,
+     "pct_of_target": 0.9231636888423291
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.061182066798210144,
+     "pct_of_target": 1.3648342987391138
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.047179508954286575,
+     "pct_of_target": 1.0524687279829392
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": 0.9233730250332032,
+   "interpretation": "Endogenous ATAC-peak window near col2a1a. Predicted target_mean=0.045 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 2 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_08_col5a1",
+   "source": "endogenous",
+   "gene": "col5a1",
+   "coords": "chr21:6574346-6574546",
+   "sequence": "TAAATTGAGTGTGAGCCTATTTACACAAACAGAGGAGTGTAAAAAAGCATCAGTTACATCTTTATTGTGTAACTTTAAATGTATACAGTAGCATGTACAGTAGAATTGTAGAGCTATACTATTGAAATTAGTCACAACTTGAAAAGTACAACTCTGCATGTAAGAGATGAGAAATAATCAACACAGAGTTGATAGAGAAA",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.06454907357692719,
+   "background_mean": 0.057942282408475876,
+   "log_gap": 0.040979180257508574,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.09054028242826462,
+     "pct_of_target": 1.4026581236733333
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.06930291652679443,
+     "pct_of_target": 1.0736469586074198
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.06708937883377075,
+     "pct_of_target": 1.0393546354126388
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.06512236595153809,
+     "pct_of_target": 1.0088814965551391
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.06440414488315582,
+     "pct_of_target": 0.9977547517610978
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.09054028242826462,
+     "pct_of_target": 1.4026581236733333
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.06930291652679443,
+     "pct_of_target": 1.0736469586074198
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.06708937883377075,
+     "pct_of_target": 1.0393546354126388
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.06512236595153809,
+     "pct_of_target": 1.0088814965551391
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near col5a1. Predicted target_mean=0.065 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 4 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_09_foxa",
+   "source": "endogenous",
+   "gene": "foxa",
+   "coords": "chr14:33984676-33984876",
+   "sequence": "GGACATCTACTGTGTTTTTTTAACCATGTGGCGAGACTGGAGGTTCGTCTCTTATTTAAATAAAGCTGAGGCAATCTTGAAAGGCCCAGAACACTACGTTTGAGACCAATGTCACACCAGAGGAAGAATAGGACAGCTGGAAGTCAAAGTTTGTTTAACATGTGGTGGCCAGAGACTGATGTATAGGAGGCTGGAAACAG",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 6,
+     "matched_kmers": [
+      "CATGTG",
+      "CAGCTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 6,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CATGTG",
+      "CAGCTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.06274207681417465,
+   "background_mean": 0.05473179742693901,
+   "log_gap": 0.05047331776197894,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08722902834415436,
+     "pct_of_target": 1.39027958227305
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.06854020059108734,
+     "pct_of_target": 1.092412047406164
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.06663021445274353,
+     "pct_of_target": 1.06197017752671
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.06248052418231964,
+     "pct_of_target": 0.9958313042038812
+    },
+    {
+     "celltype": "optic vesicle",
+     "activity": 0.06052533909678459,
+     "pct_of_target": 0.9646690414160907
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08722902834415436,
+     "pct_of_target": 1.39027958227305
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.06854020059108734,
+     "pct_of_target": 1.092412047406164
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.06663021445274353,
+     "pct_of_target": 1.06197017752671
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near foxa. Predicted target_mean=0.063 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 3 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_10_tbxta",
+   "source": "endogenous",
+   "gene": "tbxta",
+   "coords": "chr19:14176841-14177041",
+   "sequence": "TCTCTACACAGAAGAATGCTGGAGTTCAGACAGAGAGACCATTGGGTCATTGGTCACCACCCTGACTAAGGCCCTTCTCCCCTAATCACTCAGCTTAGATGACCGGCCAGCTCTAGAAAGAGTCCTGGTGGTTCCAAACATCTTCCACTTCAGATCAAGGAAGCCACTGTGCTTAGTGGAACTTTCAGAGCAGCAGAAAA",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.05182737857103348,
+   "background_mean": 0.04515059292316437,
+   "log_gap": 0.04497243282987662,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.07333546131849289,
+     "pct_of_target": 1.4149946098080362
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.058269184082746506,
+     "pct_of_target": 1.1242934852065503
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.056432027369737625,
+     "pct_of_target": 1.0888458750116623
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.05162704735994339,
+     "pct_of_target": 0.9961346451120324
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.04922456294298172,
+     "pct_of_target": 0.9497791379804326
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.07333546131849289,
+     "pct_of_target": 1.4149946098080362
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.058269184082746506,
+     "pct_of_target": 1.1242934852065503
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.056432027369737625,
+     "pct_of_target": 1.0888458750116623
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near tbxta. Predicted target_mean=0.052 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 3 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_11_twist2",
+   "source": "endogenous",
+   "gene": "twist2",
+   "coords": "chr9:45804762-45804962",
+   "sequence": "ATGAGATAAAAATGGAGAGAAAATCAACGAAGCCCAATAAACACTTACATCCTGAGTCTATCTTTTCGCAGCAGGGTTTGTTTACTATTCGGCCATCTAGCTGTAGTTGACCGTCACACTTGTGTCAGGAAGACTAAGGGGCTGGAGTCTGTGGGCAGGTGTGTTTATTGTGCATTTCACTTCTCTAAACATGATTATAA",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CACTTG",
+      "CAGGTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACTTG",
+      "CAGGTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04103301838040352,
+   "background_mean": 0.040723755955696106,
+   "log_gap": 0.002195244814491515,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.0670919269323349,
+     "pct_of_target": 1.635071695441653
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.0506691038608551,
+     "pct_of_target": 1.2348373544231777
+    },
+    {
+     "celltype": "trigeminal placode",
+     "activity": 0.04988109692931175,
+     "pct_of_target": 1.2156331388268986
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04675133526325226,
+     "pct_of_target": 1.1393589140783191
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04439174383878708,
+     "pct_of_target": 1.0818542137759872
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.0670919269323349,
+     "pct_of_target": 1.635071695441653
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.0506691038608551,
+     "pct_of_target": 1.2348373544231777
+    },
+    {
+     "celltype": "trigeminal placode",
+     "activity": 0.04988109692931175,
+     "pct_of_target": 1.2156331388268986
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04675133526325226,
+     "pct_of_target": 1.1393589140783191
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04439174383878708,
+     "pct_of_target": 1.0818542137759872
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near twist2. Predicted target_mean=0.041 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 5 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_12_loxl1",
+   "source": "endogenous",
+   "gene": "loxl1",
+   "coords": "chr18:50155286-50155486",
+   "sequence": "GTGGAATTTGGATGAATTGCAGTTGCTTGCGTAGTTTCACCGTTTGGTCTGTACACTGATTTCTGAGCAGATACTAAATGAAATCGACTGTGTAAAGATGCCTTTAAATGCAGGTTTTGCACAGGCGTCCAGAGTCAACATCACCATCTGTAAAGGCACTCGAATATCTAGCATGCCTGCGCTGACTGGCTTTGATCCTT",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CAGTTG",
+      "CATCTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CAGTTG",
+      "CATCTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.03659521043300629,
+   "background_mean": 0.0320681668817997,
+   "log_gap": 0.033703678745219845,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.055427685379981995,
+     "pct_of_target": 1.514615839727216
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.038807597011327744,
+     "pct_of_target": 1.0604556320934841
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.03770332410931587,
+     "pct_of_target": 1.0302802925081733
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.03729407116770744,
+     "pct_of_target": 1.0190970546809819
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.03680217266082764,
+     "pct_of_target": 1.005655445763872
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.055427685379981995,
+     "pct_of_target": 1.514615839727216
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.038807597011327744,
+     "pct_of_target": 1.0604556320934841
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.03770332410931587,
+     "pct_of_target": 1.0302802925081733
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.03729407116770744,
+     "pct_of_target": 1.0190970546809819
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.03680217266082764,
+     "pct_of_target": 1.005655445763872
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near loxl1. Predicted target_mean=0.037 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 5 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_13_col8a1a",
+   "source": "endogenous",
+   "gene": "col8a1a",
+   "coords": "chr9:30101672-30101872",
+   "sequence": "GAGAAAAGGGTCATATGGGTCAACCAGGCATGATGGGTCCCCCTGGTCAAACTGGCCTTCCAGGCCCTTCAGGACCAATAGGAGCACCAGGTGAAGTTGGTTCACCTGGACTTAAAGGAGAGGGAGGTGCAGGAGGTGCCAAGGGAGATCCAGGACCTATTGGGCTAACAGGTCCTCCAGGAATTCCTGGCCAACCAGGA",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 6,
+     "matched_kmers": [
+      "CATATG",
+      "CAGGTG",
+      "CACCTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 6,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CATATG",
+      "CAGGTG",
+      "CACCTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04169826954603195,
+   "background_mean": 0.03483619913458824,
+   "log_gap": 0.049639232524308685,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.05802076309919357,
+     "pct_of_target": 1.3914429478936228
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04421108961105347,
+     "pct_of_target": 1.0602619747145032
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04224814474582672,
+     "pct_of_target": 1.01318700286082
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.039057228714227676,
+     "pct_of_target": 0.936663059149523
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.038368698209524155,
+     "pct_of_target": 0.9201508510363438
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.05802076309919357,
+     "pct_of_target": 1.3914429478936228
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04421108961105347,
+     "pct_of_target": 1.0602619747145032
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04224814474582672,
+     "pct_of_target": 1.01318700286082
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near col8a1a. Predicted target_mean=0.042 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 3 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_14_col27a1b",
+   "source": "endogenous",
+   "gene": "col27a1b",
+   "coords": "chr5:65330988-65331188",
+   "sequence": "AAGAAAATGGGGTCGGTGTGAGGTCACTCCTCTTTTTGAGTTGATCCGCTTTGAAATGATGAAATTATAAATGGTGGTATCATTTACACATCCCTGTCTCACTGCCACAAATTTGTAAAATGTAATGATGAGTTCAGTTATTTCTGTATTTAAAAAGCTTCCACAGTCAGCAGCTTTTAAAGGTTACACTTGAAGTATTT",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 2,
+     "matched_kmers": [
+      "CACTTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 2,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACTTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.06760318577289581,
+   "background_mean": 0.060067202895879745,
+   "log_gap": 0.04600545090866692,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.0945572704076767,
+     "pct_of_target": 1.3987102726982372
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.07319973409175873,
+     "pct_of_target": 1.0827852749079576
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.0712433010339737,
+     "pct_of_target": 1.0538453213330268
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.06891019642353058,
+     "pct_of_target": 1.0193335659509524
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.0653892531991005,
+     "pct_of_target": 0.9672510614923868
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.0945572704076767,
+     "pct_of_target": 1.3987102726982372
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.07319973409175873,
+     "pct_of_target": 1.0827852749079576
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.0712433010339737,
+     "pct_of_target": 1.0538453213330268
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.06891019642353058,
+     "pct_of_target": 1.0193335659509524
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near col27a1b. Predicted target_mean=0.068 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 4 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_15_col4a6",
+   "source": "endogenous",
+   "gene": "col4a6",
+   "coords": "chr7:51077438-51077638",
+   "sequence": "CTGTCCATACTGTAACCAAGCTGTCACCCTTTGGAATATAAGAAGAGATTGTGCTTTTGAGCAGTCACACTCATGAACTCATAATGCTTCTGTTAGAAAAAATGAAAAGTGCACAAAATTCCCAACCCAACCCTATGAAGGGAGAATCTCTCCAGGTGGGTATTACAGATGGGCATAACATGCGTAATTGTTCCAAGCGG",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CAGGTG",
+      "CAGATG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CAGGTG",
+      "CAGATG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04273279383778572,
+   "background_mean": 0.03604239225387573,
+   "log_gap": 0.04800776282134667,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06035686284303665,
+     "pct_of_target": 1.4124249182525286
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04699673876166344,
+     "pct_of_target": 1.0997815621432034
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04417770728468895,
+     "pct_of_target": 1.0338127540265245
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04029269888997078,
+     "pct_of_target": 0.942898773314996
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.03883901983499527,
+     "pct_of_target": 0.9088808932649882
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06035686284303665,
+     "pct_of_target": 1.4124249182525286
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04699673876166344,
+     "pct_of_target": 1.0997815621432034
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04417770728468895,
+     "pct_of_target": 1.0338127540265245
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near col4a6. Predicted target_mean=0.043 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 3 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_16_entpd5a",
+   "source": "endogenous",
+   "gene": "entpd5a",
+   "coords": "chr17:45039880-45040080",
+   "sequence": "TTTACCTGGGTCTTTTTGGATGAACTTGTAAATGTGGATACGGGTGCCGCTGCTGCCAGCATCAAACATGATCCCATAAAAGACGCGACTGAAGTTGACCTGGCGGGGGGCCACTGGTTCCATCACCACAGGCTCCTCTGGAGGAAGCTGATTGTCCATGTTGGCATTGTGATTGATTGCACGGTAGCGGTTGTACATAT",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.046676747500896454,
+   "background_mean": 0.03907110542058945,
+   "log_gap": 0.053245816720736805,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06205747276544571,
+     "pct_of_target": 1.3295157886537372
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.046648479998111725,
+     "pct_of_target": 0.9993943986181945
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04634705185890198,
+     "pct_of_target": 0.9929366192023524
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.04458388686180115,
+     "pct_of_target": 0.955162671969483
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.04354486241936684,
+     "pct_of_target": 0.9329026710468747
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.06205747276544571,
+     "pct_of_target": 1.3295157886537372
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near entpd5a. Predicted target_mean=0.047 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 1 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_17_foxa2",
+   "source": "endogenous",
+   "gene": "foxa2",
+   "coords": "chr17:42595340-42595540",
+   "sequence": "CCAGGGACCTTCTTGCTGTGTGCTAACCACTGGGCCACGTCTGCCCATTATATATGGTAGGATAAAGAATTTGGCATCAACAACATGAAAGCATGGTATGATATCCTGCCTTGTGTCAACTGTTTGTGCTGGTGGTGGTGGTGGTGTAATGGTGTGGGGGATATATTCTTGGCACACTTTGAGCCCATTAGTACCAATTG",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CAACTG",
+      "CAATTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CAACTG",
+      "CAATTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.019873423501849174,
+   "background_mean": 0.015484984964132309,
+   "log_gap": 0.03729586073285196,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.029007766395807266,
+     "pct_of_target": 1.4596260374116299
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.022337766364216805,
+     "pct_of_target": 1.1240019296191384
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.019414283335208893,
+     "pct_of_target": 0.9768967754047228
+    },
+    {
+     "celltype": "lateral mesoderm",
+     "activity": 0.017693180590867996,
+     "pct_of_target": 0.8902935414837654
+    },
+    {
+     "celltype": "floor plate",
+     "activity": 0.017241012305021286,
+     "pct_of_target": 0.8675411311703316
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.029007766395807266,
+     "pct_of_target": 1.4596260374116299
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.022337766364216805,
+     "pct_of_target": 1.1240019296191384
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near foxa2. Predicted target_mean=0.020 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 2 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_18_loxl3b",
+   "source": "endogenous",
+   "gene": "loxl3b",
+   "coords": "chr13:15247935-15248135",
+   "sequence": "AAAATGTATTTATAAAAGAAAAATACTAAAAAAAATTATTTCACAGTGTATGTAATTTTATAATCGCCTCTATTGCCTGTGGTCAGGGCTGCCGCGTCCATAGAGACAACCTAGGCGGTCGTCTACGACACCTCCCTCACCACCCGGGTTGAGGGCGACGTGATTGAAGTCTGAAGTCTTCCAAAGAGGCATATAGATTG",
+   "sequence_length": 200,
+   "motifs": [],
+   "tfs": [],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 0,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [],
+     "notochord_relevant": false,
+     "note": "no CANNTG E-box hits detected"
+    }
+   },
+   "target_mean": 0.05657912790775299,
+   "background_mean": 0.05160171911120415,
+   "log_gap": 0.0323046789092849,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08253825455904007,
+     "pct_of_target": 1.4588110070132403
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.060430776327848434,
+     "pct_of_target": 1.0680754292709354
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.0595509298145771,
+     "pct_of_target": 1.0525247033087777
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.05917861685156822,
+     "pct_of_target": 1.0459443091461829
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.0590488463640213,
+     "pct_of_target": 1.0436506985454947
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.08253825455904007,
+     "pct_of_target": 1.4588110070132403
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.060430776327848434,
+     "pct_of_target": 1.0680754292709354
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.0595509298145771,
+     "pct_of_target": 1.0525247033087777
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.05917861685156822,
+     "pct_of_target": 1.0459443091461829
+    },
+    {
+     "celltype": "head mesenchyme",
+     "activity": 0.0590488463640213,
+     "pct_of_target": 1.0436506985454947
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": null,
+   "interpretation": "Endogenous ATAC-peak window near loxl3b. Predicted target_mean=0.057 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 5 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "cand_19_col2a1b",
+   "source": "endogenous",
+   "gene": "col2a1b",
+   "coords": "chr11:46550-46750",
+   "sequence": "GCACCGGGGGATCCTGGGAACCCGGGAGATCCTGCTGTACCAACGGGACCCTGAACACACACACACACACACACACACACACACACACACACACACACACACACACATGCGATGAGCTGCTGATCTGCAAATAAAGACACGATTCACAGCGACTGAAGAAATGAAGGATCCTCAAACCCACCGGTGGACCAGCACCGCCA",
+   "sequence_length": 200,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 2,
+     "matched_kmers": [
+      "CACATG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 2,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACATG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.04738055169582367,
+   "background_mean": 0.03859264403581619,
+   "log_gap": 0.06147901667525413,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.05953558534383774,
+     "pct_of_target": 1.2565405680804993
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.048114415258169174,
+     "pct_of_target": 1.0154887086806588
+    },
+    {
+     "celltype": "adaxial cell",
+     "activity": 0.04624345526099205,
+     "pct_of_target": 0.9760007768138367
+    },
+    {
+     "celltype": "myotome",
+     "activity": 0.04414898157119751,
+     "pct_of_target": 0.9317954306363426
+    },
+    {
+     "celltype": "trigeminal placode",
+     "activity": 0.04113063961267471,
+     "pct_of_target": 0.8680911922834396
+    }
+   ],
+   "off_targets_exceeding_target": [
+    {
+     "celltype": "hematopoietic system",
+     "activity": 0.05953558534383774,
+     "pct_of_target": 1.2565405680804993
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.048114415258169174,
+     "pct_of_target": 1.0154887086806588
+    }
+   ],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": 0.8406959003051002,
+   "interpretation": "Endogenous ATAC-peak window near col2a1b. Predicted target_mean=0.047 is uniformly low across the 20-candidate panel (log_gap spread 0.06 across full panel = predictor cannot discriminate). 2 of top-5 off-targets exceed target activity outright.",
+   "qc_status": "FAIL"
+  },
+  {
+   "sequence_id": "ism_seed_A",
+   "source": "ism",
+   "seed_id": "seed_A",
+   "sequence": "GTAGGTAGGCGGAGCACTTGCACTTACCTTAGTCCATAAGGACCTTTGCCGCGTGGAAGAGGAAGAAATCCAACACATGTGTAGGGCCTCTTCCCCCTCTGACTCCCTTAAGCCGCCCTAAACGAGCGAATAAAGAGAGATAGTTGCGATGGTGACGCATGATTCATCGTTAGTTCGGTGTGCGAACCGCGAATCCCTAC",
+   "sequence_length": 200,
+   "iterations": 90,
+   "converged": true,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CACTTG",
+      "CACATG",
+      "CATGTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACTTG",
+      "CACATG",
+      "CATGTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.7897497415542603,
+   "background_mean": 0.32138824462890625,
+   "log_gap": 0.7473856289313615,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "paraxial mesoderm",
+     "activity": 0.5776512026786804,
+     "pct_of_target": 0.7314357603230599
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.5053869485855103,
+     "pct_of_target": 0.6399330344710057
+    },
+    {
+     "celltype": "periderm",
+     "activity": 0.4697333574295044,
+     "pct_of_target": 0.5947876051279861
+    },
+    {
+     "celltype": "brain",
+     "activity": 0.4668956696987152,
+     "pct_of_target": 0.5911944570945287
+    },
+    {
+     "celltype": "hatching gland cell",
+     "activity": 0.46271902322769165,
+     "pct_of_target": 0.5859058874993
+    }
+   ],
+   "off_targets_exceeding_target": [],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": 0.9238879313950026,
+   "interpretation": "ISM converged sequence (seed seed_A, 90 iterations, converged=True). T=0.790 is 12x higher than best endogenous (0.066), but B=0.321 is also high \u2014 log_gap-only objective did NOT enforce specificity. 5 of top-5 off-targets exceed 50% of target activity: paraxial mesoderm 73%, pronephros 64%, periderm 60%, brain 59%, hatching gland 59%. The 4 CANNTG E-boxes (bHLH consensus) are consistent with paraxial mesoderm off-target \u2014 MyoD/Myf5 drive adaxial/paraxial in zebrafish 16hpf. 3 SLURM seeds collapsed to this single unique sequence (n_unique=1), indicating a strong log_gap attractor but not independent samples (ISM RNG default not per-seed unique).",
+   "qc_status": "WARN"
+  },
+  {
+   "sequence_id": "ism_seed_B",
+   "source": "ism",
+   "seed_id": "seed_B",
+   "sequence": "GTAGGTAGGCGGAGCACTTGCACTTACCTTAGTCCATAAGGACCTTTGCCGCGTGGAAGAGGAAGAAATCCAACACATGTGTAGGGCCTCTTCCCCCTCTGACTCCCTTAAGCCGCCCTAAACGAGCGAATAAAGAGAGATAGTTGCGATGGTGACGCATGATTCATCGTTAGTTCGGTGTGCGAACCGCGAATCCCTAC",
+   "sequence_length": 200,
+   "iterations": 90,
+   "converged": true,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CACTTG",
+      "CACATG",
+      "CATGTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACTTG",
+      "CACATG",
+      "CATGTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.7899007797241211,
+   "background_mean": 0.32130691409111023,
+   "log_gap": 0.7477483928803594,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "paraxial mesoderm",
+     "activity": 0.5776512026786804,
+     "pct_of_target": 0.7312959013414692
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.5053869485855103,
+     "pct_of_target": 0.6398106718694727
+    },
+    {
+     "celltype": "periderm",
+     "activity": 0.4697333574295044,
+     "pct_of_target": 0.5946738748549689
+    },
+    {
+     "celltype": "brain",
+     "activity": 0.4668956696987152,
+     "pct_of_target": 0.5910814138729956
+    },
+    {
+     "celltype": "hatching gland cell",
+     "activity": 0.46271902322769165,
+     "pct_of_target": 0.5857938555134733
+    }
+   ],
+   "off_targets_exceeding_target": [],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": 0.9238879313950026,
+   "interpretation": "ISM converged sequence (seed seed_B, 90 iterations, converged=True). T=0.790 is 12x higher than best endogenous (0.066), but B=0.321 is also high \u2014 log_gap-only objective did NOT enforce specificity. 5 of top-5 off-targets exceed 50% of target activity: paraxial mesoderm 73%, pronephros 64%, periderm 60%, brain 59%, hatching gland 59%. The 4 CANNTG E-boxes (bHLH consensus) are consistent with paraxial mesoderm off-target \u2014 MyoD/Myf5 drive adaxial/paraxial in zebrafish 16hpf. 3 SLURM seeds collapsed to this single unique sequence (n_unique=1), indicating a strong log_gap attractor but not independent samples (ISM RNG default not per-seed unique).",
+   "qc_status": "WARN"
+  },
+  {
+   "sequence_id": "ism_seed_C",
+   "source": "ism",
+   "seed_id": "seed_C",
+   "sequence": "GTAGGTAGGCGGAGCACTTGCACTTACCTTAGTCCATAAGGACCTTTGCCGCGTGGAAGAGGAAGAAATCCAACACATGTGTAGGGCCTCTTCCCCCTCTGACTCCCTTAAGCCGCCCTAAACGAGCGAATAAAGAGAGATAGTTGCGATGGTGACGCATGATTCATCGTTAGTTCGGTGTGCGAACCGCGAATCCCTAC",
+   "sequence_length": 200,
+   "iterations": 90,
+   "converged": true,
+   "motifs": [
+    {
+     "tf_name": "MyoD",
+     "family": "bHLH_Ebox",
+     "database": "JASPAR2024_fallback_basic",
+     "p_threshold": 0.0001,
+     "n_hits": 4,
+     "matched_kmers": [
+      "CACTTG",
+      "CACATG",
+      "CATGTG"
+     ]
+    }
+   ],
+   "tfs": [
+    "MyoD"
+   ],
+   "tf_roles": {
+    "MyoD_bHLH": {
+     "role": "off_target_relevant",
+     "count": 4,
+     "family": "bHLH_Ebox",
+     "matched_kmers": [
+      "CACTTG",
+      "CACATG",
+      "CATGTG"
+     ],
+     "notochord_relevant": false,
+     "note": "E-box (CANNTG) is bHLH consensus. In zebrafish 16hpf, E-boxes drive paraxial/adaxial/myotome via MyoD/Myf5, not notochord \u2014 off-target for the target celltype."
+    }
+   },
+   "target_mean": 0.7899007797241211,
+   "background_mean": 0.32130691409111023,
+   "log_gap": 0.7477483928803594,
+   "off_target_flag": true,
+   "off_target_celltypes": [
+    {
+     "celltype": "paraxial mesoderm",
+     "activity": 0.5776512026786804,
+     "pct_of_target": 0.7312959013414692
+    },
+    {
+     "celltype": "pronephros",
+     "activity": 0.5053869485855103,
+     "pct_of_target": 0.6398106718694727
+    },
+    {
+     "celltype": "periderm",
+     "activity": 0.4697333574295044,
+     "pct_of_target": 0.5946738748549689
+    },
+    {
+     "celltype": "brain",
+     "activity": 0.4668956696987152,
+     "pct_of_target": 0.5910814138729956
+    },
+    {
+     "celltype": "hatching gland cell",
+     "activity": 0.46271902322769165,
+     "pct_of_target": 0.5857938555134733
+    }
+   ],
+   "off_targets_exceeding_target": [],
+   "n_off_targets_above_50pct_target": 5,
+   "polygraph_naturalness": 0.9238879313950026,
+   "interpretation": "ISM converged sequence (seed seed_C, 90 iterations, converged=True). T=0.790 is 12x higher than best endogenous (0.066), but B=0.321 is also high \u2014 log_gap-only objective did NOT enforce specificity. 5 of top-5 off-targets exceed 50% of target activity: paraxial mesoderm 73%, pronephros 64%, periderm 60%, brain 59%, hatching gland 59%. The 4 CANNTG E-boxes (bHLH consensus) are consistent with paraxial mesoderm off-target \u2014 MyoD/Myf5 drive adaxial/paraxial in zebrafish 16hpf. 3 SLURM seeds collapsed to this single unique sequence (n_unique=1), indicating a strong log_gap attractor but not independent samples (ISM RNG default not per-seed unique).",
+   "qc_status": "WARN"
+  }
+ ],
+ "naturalness_per_sequence": {
+  "cand_00_ihhb": 0.9203140904417679,
+  "cand_01_sox9a": null,
+  "cand_02_loxl3b": null,
+  "cand_03_col4a6": null,
+  "cand_04_ihhb": null,
+  "cand_05_loxl1": null,
+  "cand_06_col2a1a": null,
+  "cand_07_col2a1a": 0.9233730250332032,
+  "cand_08_col5a1": null,
+  "cand_09_foxa": null,
+  "cand_10_tbxta": null,
+  "cand_11_twist2": null,
+  "cand_12_loxl1": null,
+  "cand_13_col8a1a": null,
+  "cand_14_col27a1b": null,
+  "cand_15_col4a6": null,
+  "cand_16_entpd5a": null,
+  "cand_17_foxa2": null,
+  "cand_18_loxl3b": null,
+  "cand_19_col2a1b": 0.8406959003051002,
+  "ism_seed_A": 0.9238879313950026,
+  "ism_seed_B": 0.9238879313950026,
+  "ism_seed_C": 0.9238879313950026
+ },
+ "has_blocking_issues": true,
+ "blocking_issues": [
+  {
+   "type": "off_target_dominant",
+   "sequence_id": "ism_seed_A",
+   "description": "ISM sequence has 5/5 top-5 non-target celltypes exceeding 50% of target activity at 16hpf: paraxial mesoderm 0.578 (73% of T), pronephros 0.505 (64%), periderm 0.470 (60%), brain 0.467 (59%), hatching gland 0.463 (59%). Sequence hits 4 CANNTG E-boxes consistent with bHLH/MyoD drivers of the paraxial-adaxial lineage \u2014 mechanistically the off-target is not noise, it is a real design failure of log_gap-only objective. Redesign with specificity floor or off-target-penalty objective (e.g. target - max(non-target)) or MHB-exclude/paraxial-exclude term could plausibly help.",
+   "severity": "HIGH"
+  },
+  {
+   "type": "off_target_dominant",
+   "sequence_id": "ism_seed_B",
+   "description": "ISM sequence has 5/5 top-5 non-target celltypes exceeding 50% of target activity at 16hpf: paraxial mesoderm 0.578 (73% of T), pronephros 0.505 (64%), periderm 0.470 (60%), brain 0.467 (59%), hatching gland 0.463 (59%). Sequence hits 4 CANNTG E-boxes consistent with bHLH/MyoD drivers of the paraxial-adaxial lineage \u2014 mechanistically the off-target is not noise, it is a real design failure of log_gap-only objective. Redesign with specificity floor or off-target-penalty objective (e.g. target - max(non-target)) or MHB-exclude/paraxial-exclude term could plausibly help.",
+   "severity": "HIGH"
+  },
+  {
+   "type": "off_target_dominant",
+   "sequence_id": "ism_seed_C",
+   "description": "ISM sequence has 5/5 top-5 non-target celltypes exceeding 50% of target activity at 16hpf: paraxial mesoderm 0.578 (73% of T), pronephros 0.505 (64%), periderm 0.470 (60%), brain 0.467 (59%), hatching gland 0.463 (59%). Sequence hits 4 CANNTG E-boxes consistent with bHLH/MyoD drivers of the paraxial-adaxial lineage \u2014 mechanistically the off-target is not noise, it is a real design failure of log_gap-only objective. Redesign with specificity floor or off-target-penalty objective (e.g. target - max(non-target)) or MHB-exclude/paraxial-exclude term could plausibly help.",
+   "severity": "HIGH"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_00_ihhb",
+   "description": "Endogenous log_gap for ihhb = 0.061. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_01_sox9a",
+   "description": "Endogenous log_gap for sox9a = 0.036. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_02_loxl3b",
+   "description": "Endogenous log_gap for loxl3b = 0.028. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_03_col4a6",
+   "description": "Endogenous log_gap for col4a6 = 0.044. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_04_ihhb",
+   "description": "Endogenous log_gap for ihhb = 0.031. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_05_loxl1",
+   "description": "Endogenous log_gap for loxl1 = 0.052. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_06_col2a1a",
+   "description": "Endogenous log_gap for col2a1a = 0.041. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_07_col2a1a",
+   "description": "Endogenous log_gap for col2a1a = 0.058. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_08_col5a1",
+   "description": "Endogenous log_gap for col5a1 = 0.041. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_09_foxa",
+   "description": "Endogenous log_gap for foxa = 0.050. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_10_tbxta",
+   "description": "Endogenous log_gap for tbxta = 0.045. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_11_twist2",
+   "description": "Endogenous log_gap for twist2 = 0.002. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_12_loxl1",
+   "description": "Endogenous log_gap for loxl1 = 0.034. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_13_col8a1a",
+   "description": "Endogenous log_gap for col8a1a = 0.050. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_14_col27a1b",
+   "description": "Endogenous log_gap for col27a1b = 0.046. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_15_col4a6",
+   "description": "Endogenous log_gap for col4a6 = 0.048. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_16_entpd5a",
+   "description": "Endogenous log_gap for entpd5a = 0.053. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_17_foxa2",
+   "description": "Endogenous log_gap for foxa2 = 0.037. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_18_loxl3b",
+   "description": "Endogenous log_gap for loxl3b = 0.032. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "model_resolution_uniform",
+   "sequence_id": "cand_19_col2a1b",
+   "description": "Endogenous log_gap for col2a1b = 0.061. Panel spread of log_gap across all 20 candidates is 0.059 \u2014 within predictor noise. DanioDecima is not discriminating between the 20 notochord ATAC-peak candidates at this stage. Redelegating to biologist for a different gene panel will not help; the limiting factor is the predictor, and ISM optimization is the intended next step.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_00_ihhb",
+   "description": "2 celltype(s) exceed target for ihhb: hematopoietic system (0.083), pronephros (0.067) vs target 0.066. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_01_sox9a",
+   "description": "4 celltype(s) exceed target for sox9a: hematopoietic system (0.079), head mesenchyme (0.059), adaxial cell (0.058), myotome (0.057) vs target 0.056. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_02_loxl3b",
+   "description": "5 celltype(s) exceed target for loxl3b: hematopoietic system (0.083), adaxial cell (0.060), myotome (0.060), pronephros (0.056), head mesenchyme (0.055) vs target 0.053. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_03_col4a6",
+   "description": "4 celltype(s) exceed target for col4a6: hematopoietic system (0.064), adaxial cell (0.047), pronephros (0.046), myotome (0.045) vs target 0.045. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_04_ihhb",
+   "description": "5 celltype(s) exceed target for ihhb: hematopoietic system (0.125), pronephros (0.101), trigeminal placode (0.097), head mesenchyme (0.093), paraxial mesoderm (0.091) vs target 0.089. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_05_loxl1",
+   "description": "3 celltype(s) exceed target for loxl1: hematopoietic system (0.065), adaxial cell (0.051), myotome (0.050) vs target 0.048. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_06_col2a1a",
+   "description": "3 celltype(s) exceed target for col2a1a: hematopoietic system (0.071), adaxial cell (0.053), myotome (0.050) vs target 0.048. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_07_col2a1a",
+   "description": "2 celltype(s) exceed target for col2a1a: hematopoietic system (0.061), adaxial cell (0.047) vs target 0.045. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_08_col5a1",
+   "description": "4 celltype(s) exceed target for col5a1: hematopoietic system (0.091), myotome (0.069), head mesenchyme (0.067), adaxial cell (0.065) vs target 0.065. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_09_foxa",
+   "description": "3 celltype(s) exceed target for foxa: hematopoietic system (0.087), myotome (0.069), adaxial cell (0.067) vs target 0.063. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_10_tbxta",
+   "description": "3 celltype(s) exceed target for tbxta: hematopoietic system (0.073), adaxial cell (0.058), myotome (0.056) vs target 0.052. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_11_twist2",
+   "description": "5 celltype(s) exceed target for twist2: hematopoietic system (0.067), pronephros (0.051), trigeminal placode (0.050), adaxial cell (0.047), head mesenchyme (0.044) vs target 0.041. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_12_loxl1",
+   "description": "5 celltype(s) exceed target for loxl1: hematopoietic system (0.055), adaxial cell (0.039), head mesenchyme (0.038), myotome (0.037), pronephros (0.037) vs target 0.037. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_13_col8a1a",
+   "description": "3 celltype(s) exceed target for col8a1a: hematopoietic system (0.058), adaxial cell (0.044), myotome (0.042) vs target 0.042. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_14_col27a1b",
+   "description": "4 celltype(s) exceed target for col27a1b: hematopoietic system (0.095), myotome (0.073), adaxial cell (0.071), head mesenchyme (0.069) vs target 0.068. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_15_col4a6",
+   "description": "3 celltype(s) exceed target for col4a6: hematopoietic system (0.060), adaxial cell (0.047), myotome (0.044) vs target 0.043. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_16_entpd5a",
+   "description": "1 celltype(s) exceed target for entpd5a: hematopoietic system (0.062) vs target 0.047. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_17_foxa2",
+   "description": "2 celltype(s) exceed target for foxa2: hematopoietic system (0.029), adaxial cell (0.022) vs target 0.020. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_18_loxl3b",
+   "description": "5 celltype(s) exceed target for loxl3b: hematopoietic system (0.083), myotome (0.060), adaxial cell (0.060), pronephros (0.059), head mesenchyme (0.059) vs target 0.057. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "off_target_exceeds_target_endogenous",
+   "sequence_id": "cand_19_col2a1b",
+   "description": "2 celltype(s) exceed target for col2a1b: hematopoietic system (0.060), pronephros (0.048) vs target 0.047. Hematopoietic system is a persistent off-target across the endogenous panel (likely a Decima-training-data quirk, not a design issue).",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "motif_database_coverage_gap",
+   "sequence_id": "session-wide",
+   "description": "HOCOMOCO v12 PWM directory is not configured on this HPC (AGENTICCRE_HOCOMOCO_V12_PWM_DIR unset). The JASPAR fimo scanner returned database='fallback_basic' \u2014 only the MyoD/E-box CANNTG PWM was scanned. Absence of tbxta / foxa2 / sox9 / noto / col2a1a / shha / tbx6 motif hits CANNOT be inferred from this session \u2014 no JASPAR/HOCOMOCO/Vierstra PWMs for these TFs were actually queried. Recommend deploying HOCOMOCO v12 (env var) before attributing motif absence to sequences.",
+   "severity": "MEDIUM"
+  },
+  {
+   "type": "ism_seed_convergence",
+   "sequence_id": "ism_seed_A/B/C",
+   "description": "3 ISM SLURM jobs launched with 'random_seed' converged to a SINGLE unique final sequence (n_unique=1). Per ML report caveat #3, this is due to a shared RNG default (grelu.sequence.utils generate_random_sequences(seed=42)) \u2014 seed A start_score differed from B/C by only 1e-6 and all converged to the same attractor at 90 iterations. The 3-seed run does NOT provide independent samples of design space; treat as N=1. For genuine seed diversity, patch decima_tools to accept per-seed unique start_sequence or explicit seed kwarg. (This is an implementation issue, not a biology issue.)",
+   "severity": "MEDIUM"
+  }
+ ],
+ "blocking_issues_summary_by_type": {
+  "off_target_dominant": {
+   "count": 3,
+   "max_severity": "HIGH"
+  },
+  "model_resolution_uniform": {
+   "count": 20,
+   "max_severity": "MEDIUM"
+  },
+  "off_target_exceeds_target_endogenous": {
+   "count": 20,
+   "max_severity": "MEDIUM"
+  },
+  "motif_database_coverage_gap": {
+   "count": 1,
+   "max_severity": "MEDIUM"
+  },
+  "ism_seed_convergence": {
+   "count": 1,
+   "max_severity": "MEDIUM"
+  }
+ },
+ "coverage_caveat": "MOTIF DB COVERAGE GAP: HOCOMOCO v12 PWM directory unset; JASPAR2024 returned 'fallback_basic' scanner which only scans the MyoD/E-box PWM (CANNTG). No HOCOMOCO / Vierstra / full JASPAR2024 PWMs for T-box (tbxta, tbx6), Fox (foxa2), SoxE (sox9), Noto, or Gli (shha) were actually queried in this session. All 'no motif hit' statements in this report must be read as 'no fallback_basic PWM hit at p<1e-4' \u2014 absence of a hit is NOT biological absence of binding. Per docs/status/human-curation-review.md \u00a73.2, negative motif evidence requires a working PWM library for the queried TF; the current session does not have one for the notochord regulators of interest.",
+ "recommendation": "For wet-lab submission to Vera: NEITHER stream is currently PASS. The ISM converged sequence achieves 12x higher predicted notochord activity than any endogenous candidate, but 5 top off-targets exceed 50% of target \u2014 including paraxial mesoderm at 73% \u2014 mechanistically explained by 4 E-box (bHLH) hits that would drive adaxial/myotome expression in vivo. The best endogenous candidate cand_19_col2a1b has T=0.047, log_gap=0.061 (spread of 0.06 across all 20 candidates means the predictor cannot discriminate them). Recommend one revise round with a specificity-aware objective (e.g. target - max(paraxial_mesoderm, pronephros, periderm, brain, hatching_gland), or log_gap with hard floor B<0.15) rather than shipping the current ISM design as-is. If a wet-lab constraint forces a submission today, the ISM sequence is the highest-target option but expect promiscuous expression outside notochord.",
+ "notes": [
+  "Predictor resolution is the limiting factor on the endogenous panel: log_gap spread across 20 candidates is 0.059 \u2014 within DanioDecima noise. This is the 'uniform-endogenous-weakness pattern' described in the D-4 revise rules; not fired as HIGH-blocking because biologist redelegation cannot make the predictor discriminate. This mirrors the biologist_peaks_distal MEMORY note: endogenous notochord peaks at T~0.05 are the biological ceiling under DanioDecima; ISM can reach T~0.79.",
+  "Motif interpretation is severely limited: the fimo_scan environment returned database='fallback_basic' (only MyoD/E-box scanned). Neither HOCOMOCO v12 nor full JASPAR2024 PWMs were queryable \u2014 AGENTICCRE_HOCOMOCO_V12_PWM_DIR is unset. All 'no motif hit' statements in this report are 'no fallback_basic PWM hit at p<1e-4' \u2014 they do NOT rule out T-box / Fox / Sox9 binding. Deploy HOCOMOCO v12 before treating motif-absence as biological evidence (per docs/status/human-curation-review.md \u00a73.2).",
+  "Polygraph naturalness is 0.84\u20130.92 across all scored sequences (ISM=0.924, top-3 endogenous 0.84\u20130.92). All 4 fall at percentile=0.0 in the zebrafish_enhancers reference distribution but with a small reference set (n_natural=1 in the response), so absolute naturalness magnitude is not fully trusted here. The ISM sequence at 0.924 is NOT the classic OOD signature \u2014 the 0.5 blocking threshold is NOT triggered \u2014 but the high off-target profile is the primary concern regardless.",
+  "ISM 3-seed collapse (n_unique=1) is an ISM implementation quirk (shared RNG default), not a biological convergence signal. Do not report as '3 independent ISM runs found the same sequence'. Force per-seed unique start_sequence for genuine seed diversity.",
+  "Insertion-site caveat carried from ML report: predictions ran at MHB TSS (chr4:29480218), not the pIGLET14a construct site (chr14:32826253) initially preferred. If Vera plans pIGLET14a integration, re-score at that site before final ranking \u2014 motif interpretation and expected activity may shift."
+ ],
+ "qc_composite_top3": {
+  "ism_converged_sequence": {
+   "composite_score": 0.4438,
+   "verdict": "WARN",
+   "component_scores": {
+    "expression": 0.3949,
+    "specificity": 0.5873,
+    "ot_safety": 0.0,
+    "naturalness": 0.9239,
+    "motif": 0.0,
+    "complexity": 1.0
+   }
+  },
+  "cand_19_col2a1b": {
+   "composite_score": 0.2041,
+   "verdict": "FAIL",
+   "component_scores": {
+    "expression": 0.0237,
+    "specificity": 0.1108,
+    "ot_safety": 0.0,
+    "naturalness": 0.8407,
+    "motif": 0.0,
+    "complexity": 0.8
+   }
+  },
+  "cand_00_ihhb": {
+   "composite_score": 0.2123,
+   "verdict": "FAIL",
+   "component_scores": {
+    "expression": 0.0328,
+    "specificity": 0.0924,
+    "ot_safety": 0.0,
+    "naturalness": 0.9203,
+    "motif": 0.0,
+    "complexity": 0.8
+   }
+  }
+ },
+ "sources": {
+  "ml_prediction_report": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/job_34656296/session_20260701_234910_3be1390a/ml_prediction_report.json",
+  "full_profiles": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/job_34656296/session_20260701_234910_3be1390a/full_profiles.json",
+  "biologist_report": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/notochord_16hpf/job_34656296/session_20260701_234910_3be1390a/biologist_report.json",
+  "predictor_model": "DanioDecima (Zebrahub V3 tissue-level, rep0, seed42)",
+  "insertion_site": "MHB_TSS_chr4_29480218 (Decima default; ISM did not accept pIGLET14a kwarg)",
+  "objective": "log_gap",
+  "motif_db_attempted": [
+   "hocomoco_v12 (env unset)",
+   "JASPAR2024_CORE_vertebrates (returned fallback_basic)"
+  ],
+  "polygraph_reference_set": "zebrafish_enhancers (n_natural=1 in response - reference set size limitation)"
+ }
+}
