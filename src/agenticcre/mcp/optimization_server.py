@@ -102,15 +102,17 @@ def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
     Mixed: return ``best_seed: None`` plus the winner of each objective and a
     note saying the scores are not comparable. No silent max.
 
-    TWO KEY NAMES FOR ONE FACT. main reached the same conclusion independently
-    (PR #282, in this base via 67ebb3e) and shipped it as
-    ``best_seed_per_objective`` / ``ranking_note``; this branch shipped it as
-    ``best_by_objective`` / ``best_seed_note``. Both are agent-facing contracts
-    with tests behind them (tests/unit/test_objective_strictness.py and
-    tests/unit/test_seeds_wait_contract.py), so the mixed-objective return
-    carries both spellings over the same seed entries rather than breaking
-    either caller. They are aliases, never independent values. Neither key
-    appears on a homogeneous return.
+    TWO KEY NAMES FOR ONE FACT. ``main`` reached the same conclusion
+    independently (PR #282, in this base via 67ebb3e) and named the keys
+    ``best_seed_per_objective`` and ``ranking_note``; this branch named them
+    ``best_by_objective`` and ``best_seed_note``. Both spellings are
+    agent-facing contracts asserted by tests that arrived from different
+    branches (tests/unit/test_objective_strictness.py:282,285 and
+    tests/unit/test_seeds_wait_contract.py:266,269), and an agent reading either
+    name must find the same object, so the mixed-objective return emits both
+    spellings over the same seed entries rather than breaking either caller.
+    They are aliases, never independent values. Homogeneous returns carry
+    NEITHER, which test_objective_strictness.py:271 asserts.
     """
     modes = sorted({r.get("objective_mode") for r in successful}, key=str)
     if len(modes) == 1:
@@ -137,9 +139,11 @@ def _rank_best_seed(successful: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "best_seed": None,
         "best_by_objective": best_by_objective,
-        # Alias, same dict. main's spelling; see the docstring.
+        # Alias of best_by_objective, same dicts. main's spelling; see the
+        # docstring.
         "best_seed_per_objective": best_by_objective,
         "best_seed_note": note,
+        # Alias of best_seed_note. main's spelling; see the docstring.
         "ranking_note": note,
     }
 
@@ -163,9 +167,10 @@ def _cache_completed_payload(run_id: str, payload: Dict[str, Any]) -> None:
         lean_seeds.append(lean)
     lean = dict(payload)
     lean["seeds"] = lean_seeds
-    # best_seed / the per-objective dicts referenced the fat dicts; re-point
-    # them. Both alias spellings are re-pointed, or the cached copy would keep
-    # one lean view and one fat one.
+    # best_seed and the per-objective dicts referenced the fat dicts; re-point
+    # them. BOTH alias spellings are re-pointed: miss one and the retained copy
+    # holds a lean view under one name and a fat one under the other, the fat
+    # one still carrying the history this function strips.
     by_index = {s.get("seed"): s for s in lean_seeds}
     if isinstance(lean.get("best_seed"), dict):
         lean["best_seed"] = by_index.get(lean["best_seed"].get("seed"))
@@ -417,11 +422,14 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     # and max() returned seed 0 by position. main's in-handler version (PR #282)
     # and this branch's _seed_score / _rank_best_seed agreed on the mechanism and
     # on withholding a winner across objectives, and differed only in where the
-    # code sits and what the keys are called. The module-level pair is kept: it
-    # reads the objective resolved at SUBMIT time (meta["seed_objectives"],
-    # tagged onto every seed above) instead of trusting the seed body to echo
-    # objective_mode back, and it is reachable from a test without driving the
-    # whole handler. Both key spellings are emitted -- see _rank_best_seed.
+    # code sits and what the keys are called. The module-level pair is kept for
+    # three reasons: it reads the objective resolved at SUBMIT time
+    # (meta["seed_objectives"], tagged onto every seed above) instead of trusting
+    # the seed body to echo objective_mode back; it is reachable from a test
+    # without driving the whole handler; and _cache_completed_payload has to
+    # re-point the keys it emits into the lean seed copies, which an inline block
+    # would leave holding the fat dicts. Both key spellings are emitted -- see
+    # _rank_best_seed.
     payload: Dict[str, Any] = {
         "run_id": run_id,
         "n_seeds": n_seeds,
@@ -433,7 +441,8 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     }
     # best_seed is always present. best_by_objective / best_seed_per_objective /
     # best_seed_note / ranking_note appear only on a mixed-objective run, which
-    # is what main's `if ... is not None` guards did.
+    # is what main's `if ... is not None` guards did. Both spellings of each are
+    # emitted, so neither side's contract is dropped.
     payload.update(
         _rank_best_seed(successful) if successful
         else {"best_seed": None}
