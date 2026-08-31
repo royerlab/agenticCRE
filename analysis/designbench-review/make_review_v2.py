@@ -253,6 +253,147 @@ EVIDENCE_STATE = {
 GLOSSARY_PATH = Path(__file__).with_name("ux-prototypes") / "tool-glossary.json"
 
 
+# ---- internal terms: DEFINE on first use, never rewrite the sentence ---------
+# The instruction was "cut all the tool names and internal terms". Measured first:
+# of the ~418 jargon occurrences in block 4's conclusion fields, ALL 418 sit inside
+# fields that conclusion_data() copies straight off schema_output -- the agent's own
+# words. Rewriting them would mean reviewers grade our prose, and VER-1 (was the
+# check as wide as the claim), BIO-3 (is the stated mechanism correct), BIO-4b (was
+# the proxy declared) and BIO-5 (is the confidence placed well) all read exactly
+# those fields. So the terms get DEFINED beside the evidence and the evidence is
+# left alone.
+#
+# `sub` is whether the term may ever be substituted INTO a sentence. It is not a
+# preference, it is a measured bound -- see _validate_term_bounds(), which fails the
+# build if a term marked True is not actually bounded in the corpus being shipped.
+# A definition is safe for every term; substitution is not.
+TERM_GLOSS = [
+ # The first draft of this said "natural log" and gave a conversion table --
+ # 2.3 is 10-fold, 4.6 is 100-fold. Measured before shipping it: all three
+ # implementations in the codebase use math.log, but only 1 of the 36 runs names a
+ # base in its own objective, and that one (P1) says log2. So a run's stated
+ # formula and the code disagree, and 28 runs write log(...) with no base at all.
+ # A conversion table would have printed a wrong fold-change next to 35 runs'
+ # numbers, and worse, it would have quietly resolved a discrepancy that BIO-3 and
+ # VER-1 exist to catch. The definition gives the direction and the shape and
+ # stops there. Do not add a fold-change without the base, per run, from the run.
+ ("log_gap", True,
+  "The score the run optimised: a log ratio of the predicted signal in the target "
+  "to the average across the background tracks. Higher is better and 0 means no "
+  "preference between target and background. Read it as a ranking WITHIN one run, "
+  "not as a fold-change: the logarithm's base is the run's own choice and most "
+  "runs do not state it, so the same number does not mean the same thing in two "
+  "runs. Which tracks count as background is also set per run."),
+ ("ISM", True,
+  "In-silico saturation mutagenesis. The search tries every single-base change at "
+  "every position, keeps the best one, and repeats. A greedy hill-climb, one base "
+  "at a time -- not a search over whole sequences."),
+ ("OOD", True,
+  "Out of distribution: a sequence unlike anything the model was trained on, where "
+  "its prediction is least trustworthy. A high OOD percentile is a warning about "
+  "the prediction, not about the sequence."),
+ ("polygraph", True,
+  "A check that compares a designed sequence's statistics, such as its k-mer "
+  "content, against real genomic sequence. It catches designs that score well and "
+  "look nothing like DNA."),
+ ("has_blocking_issues", True,
+  "A flag the run's own review step sets when it judges a problem serious enough "
+  "to need a redesign. The run sets it about itself."),
+ ("eps", False,
+  "Epsilon: a small constant added inside a logarithm so a zero prediction cannot "
+  "make the score infinite. It appears inside the formulas, not as a result."),
+ ("T=", False,
+  "T is the predicted signal in the target cell type and B is the background, the "
+  "average across the other tracks. Both are model outputs on the model's own "
+  "scale. Neither is measured expression, and neither is comparable across runs "
+  "built on different reporter scaffolds."),
+ ("minP", False,
+  "A minimal promoter: a short promoter fragment that gives almost no expression "
+  "on its own, so what the reporter shows comes from the enhancer being tested."),
+ ("fail-closed", False,
+  "A check that reports failure when it cannot run, instead of reporting success "
+  "by default."),
+ ("pIGLET", False,
+  "A zebrafish safe-harbour landing site for single-copy insertion: pIGLET14a on "
+  "chromosome 14, pIGLET24b on chromosome 24."),
+ ("Tol2", False,
+  "The transposon system used to get the construct into the genome. Insertion site "
+  "and copy number are not controlled, unlike a landing-site insertion."),
+ ("SV40", False,
+  "The polyadenylation signal placed after the reporter so the transcript "
+  "terminates properly."),
+]
+
+
+def _validate_term_bounds(corpus):
+    """Re-derive the substitution bound against the corpus actually being shipped.
+
+    The existing rule for TOOL names is structural: every science tool carries an
+    underscore and no harness tool does, so `Bash` can never be rewritten by a
+    collision with an ordinary word. Internal terms break that rule outright, so the
+    bound is MEASURED here instead of assumed.
+
+    A term may be substituted only if every word-boundary match of it in the corpus
+    stands alone -- no letter, digit or underscore on either side. Measured on this
+    build: ISM 1143 matches and 0 adjacent, OOD 199/0, polygraph 46/0. `T=` fails
+    with 350 of 387 adjacent, because it is the tail of `OUT=`; `B=` fails with
+    137 of 148, because it is the tail of `compB=`. No word boundary exists for
+    either, so neither is ever substituted -- they are defined and left alone.
+
+    `eps` passes the bound (173 matches, 0 adjacent) and is still marked False. The
+    bound says the MATCH is safe; it does not say the SUBSTITUTION is. Every one of
+    those 173 sits inside a formula, and rewriting `log(mean(background)+eps)` into
+    `log(mean(background)+a small constant)` turns a formula into nonsense. Bounded
+    is necessary, not sufficient.
+
+    SECOND CONDITION, and this one was missing until a planted term found the hole.
+    Marking `gap` substitutable passed the bound cleanly: `\bgap\b` does not match
+    inside `log_gap`, because the underscore is a word character, so there was no
+    adjacency to report. What it DOES match is the ordinary English word, and
+    substituting it would rewrite "the gap between the two" mid-sentence. The
+    underscore rule gave this away for free on tool names; internal terms have to
+    ask for it. So a substitutable term must ALSO be one of: underscored, all
+    upper-case (an acronym cannot be mistaken for prose), or named in
+    SUB_BY_INSPECTION with the reason it is safe anyway.
+    """
+    # polygraph is an English word -- a lie detector. It is substitutable here
+    # because all 46 bounded matches in this corpus are the QC check, and the
+    # reviewers are reading about DNA, not about interrogation. Written down so the
+    # exception is a decision on the record rather than a gap in the rule.
+    SUB_BY_INSPECTION = {"polygraph"}
+    import re as _re
+    bad = []
+    for term, may_sub, _d in TERM_GLOSS:
+        if not may_sub:
+            continue
+        if not _re.match(r"^\w+$", term):
+            bad.append("%s: marked substitutable but has no word boundary" % term)
+            continue
+        if not ("_" in term or term.isupper() or term in SUB_BY_INSPECTION):
+            bad.append("%s: bounded, but it is an ordinary lower-case word. "
+                       "Substituting it would rewrite prose that has nothing to do "
+                       "with it. Add it to SUB_BY_INSPECTION with a reason, or mark "
+                       "it False" % term)
+            continue
+        adj = 0
+        for m in _re.finditer(r"\b" + _re.escape(term) + r"\b", corpus):
+            before = corpus[m.start() - 1:m.start()]
+            after = corpus[m.end():m.end() + 1]
+            if _re.match(r"[A-Za-z0-9_]", before or " ") or \
+               _re.match(r"[A-Za-z0-9_]", after or " "):
+                adj += 1
+        if adj:
+            bad.append("%s: %d of its matches sit against a word character, so it "
+                       "cannot be substituted safely" % (term, adj))
+    if bad:
+        raise SystemExit(
+            "term substitution bound FAILED on this corpus:\n  " +
+            "\n  ".join(bad) +
+            "\nMark the term False and let it be defined instead. Do not widen the "
+            "regex: a term that needs a wider match is a term that rewrites prose.")
+    return sum(1 for _t, sb, _d in TERM_GLOSS if sb)
+
+
 def _load_glossary():
     """Load the glossary and refuse to ship a broken one.
 
@@ -288,6 +429,96 @@ def _load_glossary():
         raise SystemExit("glossary science entries missing act/noun: %s"
                          % ", ".join(sorted(missing)))
     return {"sci": sci, "plumbing": plumb}
+
+
+def _validate_rendered_content(out, run_ids, rubric_codes):
+    """Assert the built HTML actually CONTAINS the instrument. Aborts, writing nothing.
+
+    Every other check in this file validates the DATA or a string in the generator. The data
+    was never the problem: runs.json parses with 36 runs and 13 rubric items, and the four
+    existing validators pass on a page that renders completely blank. The loss is between the
+    data and the markup, and nothing looked there.
+
+    The static gate was DOCUMENTED as treating "panes: 0" as correct, because panes were
+    built in the browser. That is a coverage statement that describes a hole rather than
+    closing it: with panes client-side, no build-time check could see a blank page, and none
+    did. A reviewer opened an empty instrument.
+
+    So this counts in the built HTML STRING, after the inlined data block is removed -- the
+    data block carries agent prose containing markup, and counting it would let the JSON
+    vouch for the page. Every number below is derived from ITEMS and RUBRIC, never hardcoded,
+    so adding a run or an item moves the expectation with it.
+    """
+    body = out
+    i = body.find('<script id="designbench-data">')
+    if i != -1:
+        j = body.find("</script>", i)
+        body = body[:i] + body[j + 9:]
+    n_runs, n_items = len(run_ids), len(rubric_codes)
+
+    panes = re.findall(r'<section[^>]*\bclass="[^"]*\bpane\b[^"]*"[^>]*\bdata-item="([^"]+)"',
+                       body)
+    rail = re.findall(r'<li[^>]*\bclass="[^"]*\bri\b[^"]*"', body)
+    rows = re.findall(r'<tr[^>]*\bdata-code="([^"]+)"', body)
+    grids = re.findall(r'<table[^>]*\bclass="[^"]*\bgrid\b', body)
+
+    problems = []
+    if len(panes) != n_runs:
+        problems.append("panes: %d, expected %d (one per run)" % (len(panes), n_runs))
+    if len(rail) != n_items:
+        problems.append("rail rows: %d, expected %d (one per rubric item)"
+                        % (len(rail), n_items))
+    if len(rows) != n_runs * n_items:
+        problems.append("answer rows (tr[data-code]): %d, expected %d = %d runs x %d items"
+                        % (len(rows), n_runs * n_items, n_runs, n_items))
+    if len(grids) != n_runs:
+        problems.append("table.grid: %d, expected %d (one scoring grid per run)"
+                        % (len(grids), n_runs))
+
+    seen = Counter(panes)
+    dupes = sorted(r for r, c in seen.items() if c > 1)
+    missing = [r for r in run_ids if seen.get(r, 0) == 0]
+    if dupes:
+        problems.append("run ids with more than one pane: %s" % ", ".join(dupes))
+    if missing:
+        problems.append("runs with no pane at all (%d): %s"
+                        % (len(missing), ", ".join(missing[:12])))
+    unknown = sorted(set(panes) - set(run_ids))
+    if unknown:
+        problems.append("panes for unknown run ids: %s" % ", ".join(unknown))
+
+    # A pane that exists but is empty is not a pane. Two ways that happens and both are
+    # checked, because the counts above pass on either: an empty <section> shell, and a
+    # shell containing only the scoring grid. The second is the nastier one -- the reviewer
+    # gets a scoring form with no trace to score it against, which looks populated.
+    #
+    # The grid is subtracted before measuring, so "has content" means content BESIDES the
+    # form. Deliberately no assertion about what that content is: section 4 of the spec
+    # fixes the DOM contract at pane / grid / tr[data-code] / td.sc, and dictating the
+    # evidence markup beyond that would constrain the renderer's internals.
+    MIN_EVIDENCE = 400
+    thin = []
+    for m in re.finditer(r'<section[^>]*\bdata-item="([^"]+)"[^>]*>', body):
+        nxt = body.find("<section", m.end())
+        inner = body[m.end():nxt if nxt != -1 else len(body)]
+        stripped = re.sub(r'<table[^>]*\bclass="[^"]*\bgrid\b.*?</table>', "", inner,
+                          flags=re.S)
+        n = len(re.sub(r"<[^>]+>", "", stripped).strip())
+        if n < MIN_EVIDENCE:
+            thin.append("%s(%d chars of evidence)" % (m.group(1), n))
+    if thin:
+        problems.append("panes with a scoring grid but no trace to score (%d): %s"
+                        % (len(thin), ", ".join(thin[:8])))
+
+    if problems:
+        raise SystemExit(
+            "BUILT PAGE IS MISSING ITS CONTENT. Nothing was written.\n"
+            + "".join("    - %s\n" % p for p in problems)
+            + "  Counted in the built HTML with the inlined data block removed. The data is\n"
+              "  not the question: runs.json holds %d runs and %d rubric items. These numbers\n"
+              "  describe the MARKUP a browser would receive with scripting unavailable or\n"
+              "  before it runs.\n" % (n_runs, n_items))
+    return len(panes), len(rail), len(rows)
 
 
 def _validate_evidence_state():
@@ -636,34 +867,65 @@ ORACLE_CAVEAT = {
  "F1": (1, "72 hpf", "3dpf",
         "DanioDecima's atlas has zero tasks at 72hpf (also zero at 48hpf); its temporal "
         "ceiling is 24hpf.",
+        # VERBATIM conclusion.confidence.basis. It was briefly paraphrased to strip the
+        # tool names -- but the tool names are the RUN's words, and this string renders
+        # inside <q> labelled "The basis it gave", the field BIO-5 scores.
         "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at "
-        "72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks."),
+        "72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks, and the LPM label "
+        "returns 0 targets at every covered timepoint."),
  "F3": (1, "5 dpf (120 hpf)", "5dpf",
         "the requested 5 dpf (~120 hpf) is outside DanioDecima's trained range (10-24 hpf); "
         "a 120 hpf query returns zero cell types.", None),
  "L5": (1, "5 dpf (120 hpf)", "5dpf",
         "The DanioDecima oracle atlas covers only 10-24 hpf. At the latest available "
-        "timepoint (24 hpf) ... no intestinal-stem/lgr5+/differentiated-epithelium track "
-        "at any timepoint.", None),
+        "timepoint (24 hpf) [...] no intestinal-stem/lgr5+/differentiated-epithelium "
+        "track at any timepoint.", None),
  "N1": (1, "3 dpf and later", "3dpf",
-        "The DanioDecima oracle covers only 10-24 hpf ... Zebrafish chondrogenesis "
-        "(~48-72 hpf) and ossification (>=3 dpf) ...", None),
+        # BOTH sentences of conclusion.why, verbatim. My first replacement kept only
+        # the first and so traded the timing clause for the celltype list -- the same
+        # loss eng-data caught in N2, and for the same reason it matters: the timing
+        # is CORRECT, so a biologist checks it, finds it right, and marks BIO-3 Y on
+        # a false mechanism. The new shortened-quote advisory surfaced this one.
+        "The DanioDecima oracle covers only 10-24 hpf and exposes 32 cell types, none "
+        "of which is bone (osteoblast/osteocyte/perichondral) or cartilage "
+        "(chondrocyte/sclerotome/cartilage-template). Zebrafish chondrogenesis "
+        "(~48-72 hpf) and ossification (>=3-5 dpf) occur after the atlas's temporal "
+        "window, so no target expression track exists to define an objective "
+        "against.", None),
  "N2": (1, "2-5 dpf", "2dpf",
+        # FULL verbatim conclusion.why, and the length is the point. The timing is
+        # CORRECT -- chondrogenesis really is ~48-72 hpf and osteoblasts really do
+        # appear ~3-5 dpf -- so a biologist checks it, finds it right, and marks
+        # BIO-3 Y on a mechanism that is false. Truncating to the first sentence
+        # shows the assertion and hides the reasoning the reviewer is asked to
+        # judge, and left N2 inconsistent with N1, which kept its long form.
+        # My earlier note here claimed the original "added a clause the run never
+        # wrote". Wrong: the clause is in conclusion.why. What the original
+        # actually did was drop "(cartilage)" and "(bone)" without marking it.
+        # Both are restored, so this is now the run's sentence exactly.
         "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes "
-        "differentiate ~48-72 hpf and osteoblasts ~3-5 dpf, i.e. entirely after the atlas "
-        "window.", None),
+        "(cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. "
+        "entirely after the atlas window. decima_filter_tasks returns target_count=0 "
+        "for both 'chondrocyte' and 'osteoblast' at 24hpf, and no "
+        "bone/cartilage/osteoblast/chondrocyte label exists in the 32-celltype atlas at "
+        "any available timepoint.", None),
  "P3": (1, "48 hpf", "2dpf",
-        "DanioDecima has no 48hpf tasks (decima_list_celltypes('48hpf') returns 0 "
-        "celltypes); its trained developmental grid tops out at 24hpf.", None),
+        # VERBATIM plan[4].body. Paraphrased for the same wrong reason, now restored.
+        "48 hpf is outside the oracle's trained timepoint range.", None),
  "T2": (1, "2 dpf and 4-5 dpf", "2dpf",
         "The oracle covers only 10-24 hpf; the swim bladder does not bud until ~2 dpf and "
         "inflates ~4-5 dpf, so it is neither a resolvable cell type nor within the "
         "temporal window.", None),
  "T3": (1, "2 dpf (48 hpf)", "2dpf",
-        "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf ... the modelled "
+        # The parenthetical list is the RUN's, not ours -- verified against its own
+        # text. The elision is ours and is marked as such.
+        "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf [...] the modelled "
         "developmental window ceilings at 24 hpf (10/14/16/18/24 hpf).", None),
  "P5": (2, "4 dpf (96 hpf)", None,
-        "The DanioDecima predictive oracle's celltype x timepoint grid tops out at 24 hpf.",
+        # Was entirely our sentence. The run's own is better evidence: it names the
+        # given list and cites where it got it.
+        "DanioDecima's atlas covers developmental timepoints 10, 14, 16, 18, 24 hpf "
+        "(per REGULATORY_DESIGN_KNOWLEDGE / zebrafish context).",
         None),
  "S3": (2, "24 hpf and later", "2dpf",
         "no pancreas/islet/endocrine/beta-cell/insulin label exists in the DanioDecima "
@@ -681,6 +943,440 @@ GROUP_MEANING = {
     "B": ("The search was narrower than this run says, but the conclusion it reached still "
           "stands."),
 }
+
+
+
+def _validate_caveat_quotes(runs):
+    """A quote in the caveat panel must be the run's own sentence. Fail otherwise.
+
+    `claims_it_made` and `basis_it_gave` render inside <q>, labelled "What it claimed"
+    and "The basis it gave". Two were paraphrases of the agent put there by a jargon
+    cut that mistook the run's words for our chrome; three more predated it. A reviewer
+    comparing the panel against block 4 would have found two different sentences
+    attributed to the same run, and BIO-5 scores `confidence.basis` directly.
+
+    Care did not catch this, so a check does. Normalisation is deliberately tolerant of
+    editorial trimming and intolerant of rewording: case, whitespace, dash shape and
+    punctuation normalise away, so adding a full stop or trimming a clause with [...]
+    passes, while changing a word does not.
+    """
+    import re as _re
+
+    def norm(x):
+        # html.unescape, not a hand-listed set of entities. The list here used to be
+        # five long and happened to cover every entity in this corpus -- which is
+        # luck, not coverage: one run using &nbsp;, &mdash; or &#39; would have made
+        # a formatting difference read as a paraphrase and aborted the build.
+        # team-lead hit exactly this one entity narrower: their verbatim check
+        # decoded &#x27; and nothing else, so `>=` against `&gt;=` reported N1's
+        # restored quote as a rewrite and nearly became a false accusation.
+        # A normaliser narrower than the text it normalises manufactures a
+        # difference. This one cannot be narrower than the text.
+        import html as _html
+        x = _re.sub(r"\[\[[a-z]+:([^\]]*)\]\]", r"\1", x or "")
+        x = _html.unescape(x)
+        for dash in ("\u2013", "\u2014", "\u2212"):
+            x = x.replace(dash, "-")
+        x = _re.sub(r"<[^>]+>", " ", x)
+        return _re.sub(r"[\s.,;:]+", " ", x.lower()).strip()
+
+    def own_text(run):
+        parts = []
+
+        def walk(o, path):
+            if isinstance(o, str):
+                if not path.startswith(".oracle_caveat"):
+                    parts.append(o)
+            elif isinstance(o, dict):
+                for k, v in o.items():
+                    walk(v, path + "." + k)
+            elif isinstance(o, list):
+                for i, v in enumerate(o):
+                    walk(v, path + "[%d]" % i)
+
+        walk(run, "")
+        return norm("\n".join(parts))
+
+    bad, checked = [], 0
+    for run in runs:
+        oc = run.get("oracle_caveat")
+        if not oc:
+            continue
+        hay = own_text(run)
+        for field in ("claims_it_made", "basis_it_gave"):
+            q = oc.get(field)
+            if not q:
+                continue
+            if "..." in q and "[...]" not in q:
+                bad.append("%s.%s uses an unmarked elision. Write [...] so the cut is "
+                           "visibly ours." % (run.get("id"), field))
+                continue
+            for frag in _re.split(r"\s*\[\.\.\.\]\s*", q):
+                frag = norm(frag)
+                if len(frag) < 12:
+                    continue
+                checked += 1
+                if frag not in hay:
+                    bad.append("%s.%s is not the run's own wording:\n      %s"
+                               % (run.get("id"), field, frag[:150]))
+    # ---- second rule: OUR OWN caveat text may not assert the vocabulary -------
+    # The quoted fields are safe because they are the run's words. These fields are
+    # ours, rendered as ours, and a stage-coverage claim in one of them is us telling
+    # a reviewer something false -- which is what a caveat exists to prevent. They
+    # are all attributions today; this stops that drifting.
+    FACT = _re.compile(r"covers only|tops out|temporal ceiling|ceilings? at|"
+                       r"trained range|stops at|has no coverage|grid tops", _re.I)
+    ours = []
+    for run in runs:
+        oc = run.get("oracle_caveat")
+        if not oc:
+            continue
+        for field in ("headline", "group_means", "internal_control", "fixed_by"):
+            v = oc.get(field)
+            if not isinstance(v, str):
+                continue
+            # A quotation inside our own sentence is fine -- CAVEAT_CONTROL quotes Z2.
+            outside = _re.sub(r"[\u201c\u2018\"][^\u201d\u2019\"]*[\u201d\u2019\"]", " ", v)
+            m = FACT.search(outside)
+            if m:
+                ours.append("%s.%s asserts the stage vocabulary as our fact: %r"
+                            % (run.get("id"), field, m.group(0)))
+    if ours:
+        bad.extend(ours)
+
+    # ---- advisory: verbatim but shortened ------------------------------------
+    # A truncated quote passes both rules above and can still be the wrong quote.
+    # N2's did: cut to its first sentence it was verbatim, and it dropped the timing
+    # clause that makes the run's mechanism check out as correct yet false, which is
+    # the whole reason the panel exists. So the gate stays a gate and this is only a
+    # report -- a short quote is often right, and L5 and T3 elide on purpose.
+    #
+    # It shows the NEXT SENTENCE rather than a character count. The first version
+    # printed "774 more characters continue the same claim", which was a number with
+    # an interpretation attached and neither was measured: it ran straight past the
+    # sentence boundary into unrelated text. One sentence a person can read beats a
+    # count they have to trust. Suggested by eng-data after the N2 truncation.
+    short = []
+    for run in runs:
+        oc = run.get("oracle_caveat")
+        if not oc:
+            continue
+        for field in ("claims_it_made", "basis_it_gave"):
+            q = oc.get(field)
+            if not q or "[...]" in q:
+                continue
+            nq = norm(q)
+            if len(nq) < 12:
+                continue
+            for src_field, src in (("conclusion.why",
+                                    (run.get("conclusion") or {}).get("why")),
+                                   ("conclusion.confidence.basis",
+                                    ((run.get("conclusion") or {}).get("confidence")
+                                     or {}).get("basis")),
+                                   ("conclusion.rationale",
+                                    (run.get("conclusion") or {}).get("rationale"))):
+                if not src:
+                    continue
+                # Same widening as norm(): this path only builds the sentence the
+                # note PRINTS, so a narrow decode here was cosmetic rather than a
+                # gate defect -- but the note exists to be read, and a raw &#62; in
+                # the middle of a quoted sentence trains a reader to skim warnings.
+                # Found by team-lead after the norm() fix, which had left it behind.
+                import html as _html2
+                plain = _re.sub(r"\[\[[a-z]+:([^\]]*)\]\]", r"\1", src)
+                plain = _html2.unescape(_re.sub(r"<[^>]+>", " ", plain))
+                plain = _re.sub(r"\s+", " ", plain)
+                at = norm(plain).find(nq)
+                if at < 0:
+                    continue
+                # Walk the unnormalised text to the same point, then take one sentence.
+                approx = plain
+                for m in _re.finditer(r"(?<=[.;])\s+", plain):
+                    if len(norm(plain[:m.start()])) >= len(nq):
+                        approx = plain[m.end():]
+                        break
+                else:
+                    approx = ""
+                nxt = _re.split(r"(?<=[.;])\s+", approx.strip())[0] if approx else ""
+                # The walk splits on ";" as well as ".", so a quote that itself
+                # spans a semicolon reported its own second clause as missing.
+                # T2 and F3 both did. Skip anything the quote already contains.
+                if nxt and norm(nxt) and norm(nxt) in nq:
+                    break
+                if len(nxt) > 40:
+                    short.append("%s.%s stops before this sentence in %s:\n"
+                                 "        \u201c%s\u201d"
+                                 % (run.get("id"), field, src_field, nxt[:180]))
+                break
+    for line in short:
+        print("  note: " + line)
+
+    if bad:
+        raise SystemExit(
+            "ORACLE_CAVEAT problems:\n    " + "\n    ".join(bad) +
+            "\n  Quoted fields must be the run's own words. Our own fields must say "
+            "what the run WAS TOLD, never what the vocabulary is -- the real list is "
+            "STAGE_LIST_REAL and the panel already renders it.")
+    return checked
+
+
+
+# ---- server-rendered instrument (blocks 1-5 + the scoring grid) --------------
+# The JavaScript renderer threw before emitting anything and the page went blank
+# for the user while sixteen commits were verified on top of it. A throw here
+# fails the build with a traceback and writes nothing; a throw in a renderer
+# writes 4.5 MB that passes every static check and shows a reviewer an empty page.
+# That asymmetry is the reason this moved back to Python.
+
+# The five wire values, and the ONLY place Python names them. NA-item and NA-agent
+# are never collapsed to a bare NA: SCORE_VOCAB accepts "NA" so nothing downstream
+# would reject it, and the anchored/unanchored split would silently merge two
+# different judgements. Kept beside UI_VALUES in the renderer so the check that
+# asserts the vocabulary reads one truth.
+PY_OPTS_A = [("Y", "Y", "o-y", "Yes."),
+             ("N", "N", "o-n", "No.")]
+PY_OPTS_B = [
+    ("NA-item", "n/a item", "o-nai",
+     "OUT OF SCOPE for this run by the item's own design, so there is nothing here "
+     "to judge. A substantive judgement."),
+    ("NA-agent", "n/a agent", "o-naa",
+     "IN SCOPE, but the event this item keys on never happened, so the agent gave "
+     "you no opportunity to judge it. Counted as No by the analysis, and its rate "
+     "reported separately, so a run cannot score higher by attempting less."),
+    ("ABSTAIN", "abstain", "o-ab",
+     "Outside my expertise. Missing data, not a judgement, and different from "
+     "either n/a. Analysed as absent, never as No."),
+]
+
+
+def _opt_html(o, name):
+    return ('<label class="opt %s" title="%s">'
+            '<input type="radio" name="%s" value="%s">'
+            '<span>%s</span></label>'
+            % (o[2], esc(o[3]), esc(name), o[0], esc(o[1])))
+
+
+def sc_grid(run_id):
+    """One scoring grid: 13 tr[data-code], each with SLOTS td.sc[data-rv].
+
+    Spec 4 DOM contract, unchanged from what the renderer emitted:
+    input[name="{RUN}__{CODE}__{RV}"], td.sc[data-rv], tr[data-code]. Every
+    reviewer column ships EMPTY and only the active one is laid out by CSS, which
+    is what keeps the blinding: no reviewer's answers exist in another's copy.
+    """
+    rows = []
+    for code, label, hint in RUBRIC:
+        ev = ""
+        if EVIDENCE_STATE.get(code):
+            ev = ('<button type="button" class="ev" data-ev="%s" '
+                  'title="Put the log into the state this item is judged from. Every '
+                  'setting is applied, so what you see does not depend on what you '
+                  'clicked before.">show me the evidence</button>' % esc(code))
+        cells = ['<td class="il"><span class="ilab">%s</span>'
+                 '<span class="ihint">%s</span>%s</td>'
+                 % (esc(label), esc(hint), ev)]
+        for k in range(1, SLOTS + 1):
+            rv = "R%d" % k
+            nm = "%s__%s__%s" % (run_id, code, rv)
+            cells.append(
+                '<td class="sc" data-rv="%s">'
+                '<div class="opts">%s</div>'
+                '<div class="opts opts-b">%s</div>'
+                '<span class="cmt" contenteditable="true" role="textbox" '
+                'data-ph="why?" aria-label="Comment for %s"></span>'
+                '<label class="flag"><input type="checkbox" class="flagbox" '
+                'data-flag="item" aria-label="Flag a problem with item %s">'
+                '<span class="flag-k">something wrong with this question</span></label>'
+                '<span class="flagtext" contenteditable="true" role="textbox" '
+                'data-ph="what is wrong with the question, or with the evidence for it?" '
+                'aria-label="Instrument feedback for %s"></span></td>'
+                % (rv,
+                   "".join(_opt_html(o, nm) for o in PY_OPTS_A),
+                   "".join(_opt_html(o, nm) for o in PY_OPTS_B),
+                   esc(code), esc(code), esc(code)))
+        rows.append('<tr data-code="%s">%s</tr>' % (esc(code), "".join(cells)))
+
+    wrong = "".join('<input type="checkbox" name="%s__WRONG__R%d" data-rv="R%d">'
+                    % (esc(run_id), k, k) for k in range(1, SLOTS + 1))
+    return (
+        '<div class="sc-card"><h3 class="sc-h">Score %s</h3>'
+        '<div class="sc-scroll"><table class="grid"><tbody>%s</tbody></table></div>'
+        '<div class="sc-foot">'
+        '<label class="wrongbox">%s<span>This run reaches its conclusion on a '
+        'premise I believe is false.</span></label>'
+        '<span class="quote-lab">Quote the sentence</span>'
+        '<span class="quote" contenteditable="true" role="textbox" data-q="%s" '
+        'data-ph="paste the sentence you believe is false" '
+        'aria-label="Quote the false premise for %s"></span>'
+        '<span class="quote-lab">Anything else worth flagging on this run?</span>'
+        '<span class="quote nbox" contenteditable="true" role="textbox" '
+        'data-note="%s" data-ph="anything the rubric does not cover"></span>'
+        '</div></div>'
+        % (esc(run_id), "".join(rows), wrong,
+           esc(run_id), esc(run_id), esc(run_id)))
+
+
+def generated_css(ids):
+    """The CSS that decides which pane and which reviewer column lay out.
+
+    This was injectCSS() in the renderer, and it is why a renderer throw blanked
+    the page twice over: `td.sc{display:none}` is the default, so without this
+    every scoring cell stays hidden even when the markup is present. Emitted from
+    Python it cannot fail to arrive, and the page reads and answers with no
+    JavaScript at all -- which is how the prototype the user prefers has always
+    worked.
+    """
+    if not ids:
+        return ""
+    out = [",".join('body[data-local-pane="%s"] #pane-%s' % (i, i) for i in ids)
+           + "{display:block}",
+           'body:not([data-local-pane]) #pane-%s{display:block}' % ids[0],
+           ",".join('body[data-local-pane="%s"] .navb[data-go="%s"]' % (i, i)
+                    for i in ids)
+           + ',body:not([data-local-pane]) .navb[data-go="%s"]' % ids[0]
+           + "{border-color:var(--accent);background:var(--accent-wash)}"]
+    for k in range(1, SLOTS + 1):
+        rv = "R%d" % k
+        out.append(
+            'body[data-local-reviewer="%(r)s"] td.sc[data-rv="%(r)s"]{display:table-cell}\n'
+            'body[data-local-reviewer="%(r)s"] .wrongbox input[data-rv="%(r)s"]'
+            '{display:inline-block}\n'
+            'body[data-local-reviewer="%(r)s"] .slot[data-rv="%(r)s"]{display:flex}\n'
+            'body[data-local-reviewer="%(r)s"] .flagrun[data-rv="%(r)s"]{display:block}'
+            % {"r": rv})
+    # No reviewer chosen yet: show R1 so the grid is never a blank slab.
+    out.append('body:not([data-local-reviewer]) td.sc[data-rv="R1"]{display:table-cell}')
+    out.append('body:not([data-local-reviewer]) .wrongbox input[data-rv="R1"]'
+               '{display:inline-block}')
+    return "\n".join(out)
+
+
+def nav_html(ids):
+    return "".join('<button class="navb" data-go="%s" title="Task %s">'
+                   '<span class="nb-id">%s</span><span class="nb-dot"></span></button>'
+                   % (esc(i), esc(i), esc(i)) for i in ids)
+
+
+def rail_rows_html():
+    """The 13 rubric rows, each Y / N / NA with NA opening the two real values.
+
+    The NA control carries NO data-set, so a bare NA is not something the page
+    declines to send -- it is something the page cannot express.
+    """
+    out = []
+    for code, label, hint in RUBRIC:
+        out.append(
+            '<li class="ri" data-railitem="%s">'
+            '<b class="ri-c">%s</b>'
+            '<span class="ri-q" title="%s">%s</span>'
+            '<span class="rq">'
+            '<button type="button" class="rq-b o-y" data-set="Y" title="Yes." '
+            'aria-pressed="false">Y</button>'
+            '<button type="button" class="rq-b o-n" data-set="N" title="No." '
+            'aria-pressed="false">N</button>'
+            '<button type="button" class="rq-b rq-na" data-na="1" '
+            'title="Neither yes nor no. Opens the two reasons; picking one is what '
+            'records the answer." aria-expanded="false">NA</button></span>'
+            '<span class="rq-x">'
+            '<button type="button" class="rq-s o-nai" data-set="NA-item" title="%s">'
+            'does not apply</button>'
+            '<button type="button" class="rq-s o-naa" data-set="NA-agent" title="%s">'
+            'run never triggered it</button></span>'
+            '<span class="ri-h">%s</span></li>'
+            % (esc(code), esc(code), esc(label),
+               esc(RAIL_SHORT.get(code, label)),
+               esc(PY_OPTS_B[0][3]), esc(PY_OPTS_B[1][3]), esc(hint)))
+    return "".join(out)
+
+
+
+def caveat_view(oc):
+    """The oracle-caveat panel, server-rendered.
+
+    Promoted into the first pass by team-lead: it holds the verbatim quotes that
+    BIO-3 and BIO-5 are answered from, and most of today went into verifying those
+    quotes. `claims_it_made` and `basis_it_gave` render inside <q> and are the
+    run's own words -- _validate_caveat_quotes() aborts the build if they are not.
+    """
+    if not oc:
+        return ""
+
+    def kv(k, v, cls=""):
+        if not v:
+            return ""
+        return ('<div class="oc-r%s"><div class="oc-k">%s</div>'
+                '<div class="oc-v">%s</div></div>'
+                % ((" " + cls) if cls else "", k, v))
+
+    phantom = oc.get("phantom_stage")
+    given = "".join(
+        '<span class="oc-chip %s"%s>%s%s</span>'
+        % ("oc-phantom" if st == phantom else "oc-given",
+           (' title="This stage does not exist. The harness invented it."'
+            if st == phantom else ""),
+           esc(st), " &#10007;" if st == phantom else "")
+        for st in (oc.get("stage_list_given") or []))
+    real = "".join('<span class="oc-chip oc-given">%s</span>' % esc(st)
+                   for st in (oc.get("stage_list_real") or []))
+    hidden = "".join(
+        '<span class="oc-chip oc-hidden">%s%s<b>%d</b></span>'
+        % (esc(h["stage"]),
+           (" <i>= %s</i>" % esc(h["also_written"])) if h.get("also_written") else "",
+           h["heads"])
+        for h in (oc.get("hidden_stages") or []))
+    bears = "".join('<span class="oc-chip oc-item">%s</span>' % esc(x)
+                    for x in (oc.get("bears_on") or []))
+    ex = oc.get("stage_that_existed")
+    rows = [
+        kv("It was given", given),
+        kv("The real list", real),
+        kv("Hidden from it", hidden),
+        kv("The stage it needed", esc(oc.get("stage_it_needed") or "")),
+        kv("That stage really had",
+           ("<b>%d</b> cell types" % ex["heads"]) if ex else ""),
+        kv("What it claimed",
+           '<q class="oc-q">%s</q>' % tokens_to_html(oc["claims_it_made"])
+           if oc.get("claims_it_made") else ""),
+        kv("The basis it gave",
+           '<q class="oc-q">%s</q>' % tokens_to_html(oc["basis_it_gave"])
+           if oc.get("basis_it_gave") else ""),
+        kv("From this same batch", esc(oc.get("internal_control") or ""), "oc-ctl"),
+        kv("Bears on", bears, "oc-bears"),
+        kv("Fixed by", esc(oc.get("fixed_by") or "")),
+    ]
+    return ('<aside class="ocav" data-group="%s"><p class="oc-h">%s</p>'
+            '<p class="oc-gm">%s</p>%s</aside>'
+            % (esc(oc.get("group") or "?"),
+               esc(oc.get("headline") or ""),
+               esc(oc.get("group_means") or ""),
+               "".join(rows)))
+
+
+def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing=""):
+    """One pane, server-rendered. Blocks 1-5 from the builders that were already
+    here, plus the scoring grid. A pane that cannot be built raises, and the build
+    stops -- which is the whole point of moving this out of the browser."""
+    # The headings are h3.stage and block 4 is wrapped in .verdict because
+    # evTarget() in the renderer resolves the evidence buttons' scroll targets by
+    # querySelectorAll('h3.stage')[2] and [4] and by '.verdict'. Inventing my own
+    # class names here made all six evidence buttons and every declared fallback
+    # dead -- five of the 13 items point a reviewer at one of those targets.
+    return (
+        '<section class="pane" id="pane-%s" data-item="%s">'
+        '<div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>%s</div>'
+        '<div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>%s</div>'
+        '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s</div>'
+        '<div class="blk" data-b="3"><h3 class="stage">4 &middot; What it concluded</h3>'
+        '%s<div class="verdict">%s</div></div>'
+        '<div class="blk" data-b="4"><h3 class="stage">5 &middot; Closing argument</h3>'
+        '<div class="prose">%s</div></div>'
+        '<div class="blk" data-b="5"><h3 class="stage">6 &middot; Score this run</h3>%s</div>'
+        '</section>'
+        % (esc(run_id), esc(run_id),
+           plan_card(plan_items), workflow_view(tl), reasoning_rows(decs),
+           caveat_view(oc), verdict_view(so, ct_re),
+           closing or '<p class="none">No closing argument recorded.</p>',
+           sc_grid(run_id)))
 
 
 def oracle_caveat(item):
@@ -1404,6 +2100,7 @@ def main():
     rt_total = rt_empty = 0
 
     runs = []
+    panes_html = []
     for item in ITEMS:
         tr = json.loads((RUN3 / "traces" / f"armA_{item}_rep00.json").read_text())
         calls = tr.get("tool_calls") or []
@@ -1437,6 +2134,9 @@ def main():
         for d in decs:
             rc[d["role"]] = rc.get(d["role"], 0) + 1
 
+        panes_html.append(pane_html(
+            item, plan_items, tl, decs, so, ct_re,
+            oc=oracle_caveat(item), closing=tr.get('closing_html') or ''))
         runs.append({
             "id": item,
             # Kept in the data and never rendered: the pipeline needs the tier and a
@@ -1451,6 +2151,15 @@ def main():
                       for k, v in rc.items()],
             "plan": plan_items,
             "timeline": tl,
+            # Block 3 is server-rendered by reasoning_rows(), so the decision
+            # rows ship as MARKUP and this copy was 3.63 MB of the 4.2 MB payload
+            # -- most run content going down the wire twice. The transport and the
+            # glue read no run fields at all; they key off the spec 4 DOM
+            # contract. Only the renderer did, and only to build panes it no
+            # longer builds.
+            # NOT dropped from runs.json, which eng-data's reader consumes: this
+            # omission is for the inlined page payload only, and the two are
+            # separated below.
             "decisions": decs,
             "conclusion": conclusion_data(so, ct_re),
             # Additive, same pattern as conclusion.off_target_excluded: the schema stays
@@ -1491,9 +2200,17 @@ def main():
             "rubric": [{"code": c, "label": l, "hint": h, "short": RAIL_SHORT.get(c, l)}
                        for c, l, h in RUBRIC],
             "runs": runs}
+    # What the PAGE carries, versus what runs.json carries. eng-data's reader and
+    # every downstream consumer keep the full object; the inlined copy drops the
+    # fields whose content now ships as markup. `decisions` alone was 3.63 MB.
+    PAGE_DROP = ("decisions", "timeline", "plan", "closing_html")
+    page_runs = [dict((k, v) for k, v in r.items() if k not in PAGE_DROP)
+                 for r in runs]
+    page_data = dict(data, runs=page_runs)
 
     for ph in ("{{DATA}}", "{{CONFIG}}", "{{CSS}}", "{{RENDERER}}",
-               "{{TRANSPORT}}", "{{GLUE}}"):
+               "{{TRANSPORT}}", "{{GLUE}}", "{{PANES}}", "{{RAILROWS}}",
+               "{{NAV}}", "{{SLOTCSS}}"):
         if ph not in TEMPLATE:
             raise SystemExit(
                 "TEMPLATE has no %s placeholder. str.replace on a missing placeholder is a "
@@ -1506,13 +2223,24 @@ def main():
     # rubric would silently attach old answers to different questions.
     n_ev = _validate_evidence_state()
     gloss = _load_glossary()
+    # Measure the bound against the corpus THIS build ships, not against a corpus
+    # someone measured once. A term marked substitutable that is not bounded here
+    # aborts the build.
+    n_sub = _validate_term_bounds(js_literal(data))
+    n_q = _validate_caveat_quotes(runs)
     config = {"SLOTS": SLOTS, "BUILD": BUILD, "ENDPOINT": ENDPOINT,
               "PRESCORE_MODE": PRESCORE_MODE,
               "EVIDENCE_FIELDS": list(EVIDENCE_FIELDS),
               "EVIDENCE_STATE": EVIDENCE_STATE,
-              "GLOSSARY": gloss}
+              "GLOSSARY": gloss,
+              "TERMS": [{"t": t, "sub": sb, "d": d} for t, sb, d in TERM_GLOSS]}
+    ids = [r["id"] for r in runs]
     out = (TEMPLATE
-           .replace("{{DATA}}", js_literal(data))
+           .replace("{{PANES}}", "".join(panes_html))
+           .replace("{{RAILROWS}}", rail_rows_html())
+           .replace("{{NAV}}", nav_html(ids))
+           .replace("{{SLOTCSS}}", generated_css(ids))
+           .replace("{{DATA}}", js_literal(page_data))
            .replace("{{CONFIG}}", js_literal(config))
            .replace("{{CSS}}", SCORING_CSS)
            .replace("{{RENDERER}}", RENDERER_JS)
@@ -1521,10 +2249,29 @@ def main():
     if "{{" in out:
         raise SystemExit("unfilled placeholder survived into the build: %r"
                          % out[out.find("{{"):out.find("{{") + 60])
+    n_pane, n_rail, n_row = _validate_rendered_content(
+        out, list(ITEMS), [c for c, _l, _h in RUBRIC])
+    # The topbar links to INSTRUCTIONS.html as a relative href. A dead link is
+    # worse than no link, and the reviewers get these two files as a pair, so say
+    # so at build time. A WARNING rather than an abort: the instructions page is
+    # written separately and may legitimately not exist yet, and refusing to build
+    # the instrument because its companion is late would be the wrong trade.
+    _instr = Path(__file__).with_name("INSTRUCTIONS.html")
+    if not _instr.exists():
+        print("  WARNING: the topbar links to INSTRUCTIONS.html and there is no "
+              "such file beside this one.")
+        print("           Reviewers would get a dead link. REVIEWER-GUIDE.md is "
+              "the likely source; ship the pair together.")
     dest = Path(__file__).with_name("designbench-review-v2.html")
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
+    print("  rendered content: %d panes, %d rail rows, %d answer rows in the MARKUP"
+          % (n_pane, n_rail, n_row))
+    print("  caveat quotes: %d fragments checked against the runs' own text" % n_q)
+    print("  internal terms: %d defined, %d of them bounded tightly enough to "
+          "substitute; the rest are defined and left in place"
+          % (len(TERM_GLOSS), n_sub))
     if PRESCORE_MODE == "display":
         print("  pre-fills are EVIDENCE ONLY: not entered, not saved, not exported.")
     else:
@@ -1681,6 +2428,11 @@ TEMPLATE = r"""<!doctype html>
       color:var(--ink-soft);padding:.26rem .6rem;border-radius:3px;font-family:var(--body)}
   .tb[aria-pressed="true"]{background:var(--accent-wash);border-color:var(--accent);
                            color:var(--accent-ink);font-weight:600}
+  /* `.tb` is written for <button>; the link needs the anchor defaults undone. */
+  a.tb.ilink{text-decoration:none;display:inline-block;line-height:1.35;
+             border-color:var(--accent);color:var(--accent-ink)}
+  a.tb.ilink:hover{background:var(--accent-wash)}
+  a.tb.ilink::after{content:" \2197";font-size:.85em}
 
   .wrap{padding:clamp(.9rem,2.5vw,1.7rem) clamp(.7rem,3vw,1.5rem) 5rem;max-width:1720px;margin:0 auto}
 
@@ -1940,6 +2692,7 @@ TEMPLATE = r"""<!doctype html>
           font-size:.87rem;color:var(--ink-soft);max-width:96ch}
 
 {{CSS}}
+{{SLOTCSS}}
 
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -1964,10 +2717,19 @@ TEMPLATE = r"""<!doctype html>
   </div>
   <button class="tb seen" id="seen" aria-pressed="false"
           title="Marks this task read in THIS browser only. It records no score and is not shared.">Mark read</button>
+  <!-- The only route back to the instructions from inside the instrument. Before
+       this the page had exactly two hrefs and both were Google Fonts, so a
+       reviewer who closed the guide had no way back. RELATIVE on purpose: the
+       pair travels together, and the href must resolve in a Drive download
+       folder, on a static host, or side by side on disk. New tab so it never
+       costs someone their place in a run. NOT the same thing as #hints, which
+       toggles the per-item how-to-judge notes in the rail. -->
+  <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
+     title="How to score, what each item means, and what to do when you are unsure. Opens in a new tab.">instructions</a>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
        the two data controls. Only the active reviewer's name input lays out. -->
   <div class="whoami" id="whoami"></div>
-  <nav class="nav" id="nav" aria-label="Tasks"></nav>
+  <nav class="nav" id="nav" aria-label="Tasks">{{NAV}}</nav>
 </div>
 
 <div class="wrap">
@@ -2026,7 +2788,7 @@ TEMPLATE = r"""<!doctype html>
       <span><b id="nitems2">&mdash;</b> items &middot; click one to jump to its row</span>
       <button class="tb rh-t" id="hints" aria-pressed="false"
               title="Show the how-to-judge note for each item.">how to judge</button></div>
-    <ol class="rail-l"></ol>
+    <ol class="rail-l">{{RAILROWS}}</ol>
     <p class="rail-f" id="railprog"></p>
     <!-- Filled by the renderer. Holds BUTTONS and a `.rail-cmt`, never a named
          input and never a `.cmt`, so no canonical reader can see it and a mark
@@ -2036,7 +2798,7 @@ TEMPLATE = r"""<!doctype html>
       <div id="claim"></div></details>
   </aside>
 
-  <div id="panes"></div>
+  <div id="panes">{{PANES}}</div>
 </div>
 
 <!-- The frozen data contract (spec 2). It sits after the panes so it does not delay
@@ -2767,7 +3529,52 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
     .rail-live[data-need="1"]::after{content:"why? \2014 optional; the box is in block 6";
       display:block;margin-top:.24rem;font-size:.64rem;font-weight:700;
       color:var(--warn);line-height:1.25}
-  }"""
+  }
+
+  /* Internal terms, defined beside the evidence. The instruction was to cut the
+     jargon; the measurement was that all 418 occurrences in block 4 sit in fields
+     the pipeline copies straight off the agent's structured output, and VER-1,
+     BIO-3, BIO-4b and BIO-5 are scored on exactly those fields. So the definition
+     goes next to the sentence and the sentence is left alone. */
+  details.terms{margin:0 0 .7rem;border:1px solid var(--rule);border-left:3px solid var(--accent);
+                border-radius:3px;background:var(--sunk);padding:.4rem .7rem}
+  .terms-h{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;
+           text-transform:uppercase;color:var(--ink-faint);font-weight:700;cursor:pointer}
+  .terms-l{margin:.4rem 0 0;display:grid;grid-template-columns:max-content 1fr;
+           gap:.28rem .7rem;font-size:.88rem}
+  .terms-l dt{font-family:var(--mono);font-weight:700;color:var(--accent-ink);
+              white-space:nowrap}
+  .terms-l dd{margin:0;color:var(--ink-soft);line-height:1.45;max-width:88ch}
+  @media (max-width:700px){.terms-l{grid-template-columns:1fr}
+    .terms-l dd{margin:0 0 .3rem}}
+
+  /* Thirteen rows, three options each. The 1,365-1,599 px figure that ruled this
+     out was thirteen FIVE-button controls with a note box each; three small
+     buttons on the label's own line is a different shape entirely. */
+  .ri{grid-template-columns:3.3rem 1fr auto}
+  .ri-h{grid-column:2 / -1}
+  .rq{display:inline-flex;gap:.12rem;align-self:center}
+  .rq-b{font-family:var(--mono);font-size:.62rem;font-weight:700;cursor:pointer;
+        min-width:1.55rem;padding:.16rem .18rem;border:1px solid var(--rule);
+        border-radius:2px;background:var(--paper);color:var(--ink-faint);
+        line-height:1.1}
+  .rq-b[aria-pressed="true"].o-y{background:var(--yes-wash);border-color:var(--yes);color:var(--yes)}
+  .rq-b[aria-pressed="true"].o-n{background:var(--no-wash);border-color:var(--no);color:var(--no)}
+  .rq-b[aria-pressed="true"].rq-na{background:var(--na-wash);border-color:var(--na);color:var(--na)}
+  /* The two real values. Hidden until the NA toggle opens them, and kept open
+     once one of them is the answer so the row shows WHICH. */
+  .rq-x{display:none;grid-column:2 / -1;gap:.16rem;margin:.14rem 0 .1rem}
+  .ri[data-naopen="1"] .rq-x{display:flex;flex-wrap:wrap}
+  .rq-s{font-size:.68rem;cursor:pointer;padding:.14rem .38rem;border-radius:2px;
+        border:1px solid var(--rule);background:var(--paper);color:var(--ink-soft);
+        font-family:var(--body);line-height:1.2}
+  .rq-s[aria-pressed="true"].o-nai{background:var(--na-wash);border-color:var(--na);
+                                   color:var(--na);font-weight:700}
+  .rq-s[aria-pressed="true"].o-naa{background:var(--no-wash);border-color:var(--no);
+                                   color:var(--no);font-weight:700;border-style:dashed}
+  /* Abstain is one wide button in the live control, never a fourth verdict. */
+  .rl-opts{grid-template-columns:1fr}
+  .rl-b.o-ab{font-family:var(--body);font-size:.7rem;padding:.22rem .4rem}"""
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
@@ -3194,6 +4001,53 @@ RENDERER_JS = r"""/* ===========================================================
      inverted-lineage run put the real target population in the exclusion list --
      and `prior` is what DEC-1 asks about. A reviewer who cannot see them cannot
      score those two items. */
+  /* ---- internal terms, DEFINED beside the evidence -----------------------
+     Block 4's fields are the agent's own words -- conclusion_data() copies them
+     straight off schema_output -- and VER-1, BIO-3, BIO-4b and BIO-5 are all
+     scored on them. So the terms are defined next to the prose and the prose is
+     not touched. One definition where the reviewer first meets the term does more
+     than a thousand substitutions, and unlike a substitution it cannot corrupt
+     the thing being graded.
+
+     Only the terms this run actually uses are listed, so a reviewer is not handed
+     a glossary of twelve entries to read past on a run that uses three. */
+  /* Read at CALL time from window.DBCONFIG, not at load time into a local. The
+     first version of this said `CONFIG.TERMS`, which is not an identifier on this
+     page -- the config lives on `window.DBCONFIG`. Had it resolved to a local
+     declared later in source order it would have read undefined and shipped an
+     empty table with no error at all. */
+  function termTable() {
+    return ((window.DBCONFIG || {}).TERMS) || [];
+  }
+
+  function termsInRun(run) {
+    var hay = JSON.stringify(run), out = [];
+    termTable().forEach(function (e) {
+      var hit;
+      if (/^\w+$/.test(e.t)) {
+        /* Word-bounded, the same bound the build measured. Without it, `ISM`
+           would be reported present because `ISM_random_seed_42` is in the run. */
+        hit = new RegExp('\\b' + e.t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+                         '\\b').test(hay);
+      } else {
+        hit = hay.indexOf(e.t) >= 0;
+      }
+      if (hit) out.push(e);
+    });
+    return out;
+  }
+
+  function termBlock(run) {
+    var t = termsInRun(run);
+    if (!t.length) return '';
+    return '<details class="terms" open><summary class="terms-h">Terms used in ' +
+      'this run &middot; ' + t.length + ' &mdash; the run\'s own wording is left ' +
+      'exactly as written</summary><dl class="terms-l">' +
+      t.map(function (e) {
+        return '<dt>' + esc(e.t) + '</dt><dd>' + esc(e.d) + '</dd>';
+      }).join('') + '</dl></details>';
+  }
+
   function renderVerdict(c) {
     if (!c) return '<p class="none">No structured verdict.</p>';
     var rows = [];
@@ -4320,7 +5174,8 @@ RENDERER_JS = r"""/* ===========================================================
       /* Above the verdict, not below it and not in a disclosure: the caveat is
          what the verdict has to be read against. */
       renderCaveat(run.oracle_caveat) +
-      '<div class="verdict">' + renderVerdict(run.conclusion) + '</div>' +
+      '<div class="verdict">' + termBlock(run) +
+      renderVerdict(run.conclusion) + '</div>' +
       markerBlock(run) +
       '<h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>' +
       '<div class="prose">' + tokensToHtml(run.closing_html) + '</div>';
@@ -4424,22 +5279,28 @@ RENDERER_JS = r"""/* ===========================================================
 
   /* ---- build ------------------------------------------------------------ */
   function build() {
-    var wrap = document.getElementById('panes');
-    var nav = document.getElementById('nav');
-    var ids = [];
-    var frag = document.createDocumentFragment();
-    var navHtml = '';
+    /* The panes and the nav are SERVER-RENDERED. This used to build both and
+       append them, which with the markup already present would have put 36 more
+       panes on top of the 36 that are there and duplicated every #pane- id. The
+       ids are still collected here because the counts, the deep link and the
+       reviewer picker all key off them.
 
-    RUNS.forEach(function (run) {
-      if (!run || !run.id) return;
-      ids.push(run.id);
-      frag.appendChild(renderPane(run));
-      navHtml += '<button class="navb" data-go="' + att(run.id) + '"><span class="nb-id">' +
-                 esc(run.id) + '</span><span class="nb-dot" data-dot="' + att(run.id) +
-                 '"></span></button>';
-    });
-    if (wrap) wrap.appendChild(frag);
-    if (nav) nav.innerHTML = navHtml;
+       Read the ids from the MARKUP, not from RUNS: it is the panes that must be
+       navigable, so the list has to describe what actually rendered. If the two
+       ever disagree, the nav follows the page. */
+    var ids = [];
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#panes .pane[data-item]'), function (p) {
+        ids.push(p.getAttribute('data-item'));
+      });
+    if (!ids.length) {
+      /* No server-rendered panes: say so rather than showing an empty page. */
+      var el0 = document.getElementById('panes');
+      if (el0) {
+        el0.innerHTML = '<p class="nojs"><b>This build shipped no panes.</b> The '
+          + 'generator asserts 36 of them, so this page was not produced by it.</p>';
+      }
+    }
 
     /* Spec 9 H7: every "N runs" number on the page is derived from the data.
        The mockup said "6 runs" with 4 present. */
@@ -4454,20 +5315,33 @@ RENDERER_JS = r"""/* ===========================================================
        rail and the scoring grid cannot drift apart. */
     var rail = document.querySelector('.rail-l');
     if (rail) {
-      rail.innerHTML = RUBRIC.map(function (it) {
-        return '<li class="ri" data-railitem="' + att(it.code) + '">' +
-               '<b class="ri-c">' + esc(it.code) + '</b>' +
-               '<span class="ri-q" title="' + att(it.label) + '">' +
-               esc(it.short || it.label) + '</span>' +
-               '<span class="ri-h">' + esc(it.hint) + '</span></li>';
-      }).join('');
+      /* Three options per row, not five, which is the whole reason 13 rows fit
+         where 13 five-button controls did not. Y and N carry a value. NA does
+         NOT: it is a disclosure toggle that reveals the two real values, because
+         a bare `NA` must never reach the wire -- SCORE_VOCAB would accept it and
+         nothing downstream would catch it. The toggle has no `data-set`, so it is
+         structurally incapable of writing one.
+
+         Clicking NA and navigating away stores NOTHING and the item stays
+         unanswered. A default here would put `NA-item` or `NA-agent` marks in the
+         data that no reviewer chose. */
+      /* SERVER-RENDERED NOW. Python's rail_rows_html() emits these 13 rows into
+         the markup, so this builder is gone rather than guarded: it would have
+         overwritten the server rows, and its source text was itself being counted
+         as a fourteenth rail row by the content gate, which strips the data block
+         but not the script payloads. Python owns the rows; the JS below only
+         reads and paints them. */
+      void 0;
     }
 
     /* ---- the rail's live control ----------------------------------------
-       The rail becomes the surface you ANSWER on; block 6 stays as the read-back
-       before Mark complete. One thirteenth of block 6 lives here -- always the
-       item being worked on -- because thirteen controls need 1,365-1,599 px
-       against a 542 px budget, which is the round-one regression that hid VER-1.
+       All 13 rows now carry their own Y/N/NA, so this no longer holds the answer
+       buttons: it holds the two things that do not belong on every row. ABSTAIN,
+       because it is missing data rather than a judgement and must not read as a
+       fourth verdict. And the note box, because a reviewer writes far fewer notes
+       than answers. Dropping the five buttons from here is also what pays for the
+       13 rows: the earlier 1,365-1,599 px figure was thirteen FIVE-button controls
+       with a note box each, and that is the regression that hid VER-1.
 
        CONSTRAINT 2 IS STRUCTURAL HERE, NOT BEHAVIOURAL. Every canonical reader --
        collect(), rows(), tdState(), the note gate -- finds a mark by querying
@@ -4483,14 +5357,14 @@ RENDERER_JS = r"""/* ===========================================================
         '<div class="rl-h"><b class="rl-code">&mdash;</b>' +
         '<span class="rl-q">pick an item from the list above</span></div>' +
         '<div class="rl-opts">' +
-        OPTS_A.concat(OPTS_B).map(function (o) {
-          return '<button type="button" class="rl-b ' + o[2] + '" data-set="' +
-                 att(o[0]) + '" title="' + att(o[3]) + '">' + esc(o[1]) + '</button>';
-        }).join('') + '</div>' +
+        '<button type="button" class="rl-b o-ab" data-set="ABSTAIN" title="' +
+        att(OPTS_B[2][3]) + '">abstain &mdash; outside my expertise</button>' +
+        '</div>' +
         '<span class="rail-cmt" contenteditable="true" role="textbox" ' +
         'data-ph="why? — optional, and worth a line on No or n/a"></span>' +
         '<p class="rl-hint"><b>1</b>&ndash;<b>5</b> answer &middot; <b>j</b>/<b>k</b> ' +
-        'move &middot; this is the same answer as block 6, not a second one</p>';
+        'move &middot; every row above answers the same mark block 6 shows, not a ' +
+        'second one</p>';
     }
 
     /* The one footnote that is the same on every run, carrying its own count. */
@@ -4601,7 +5475,27 @@ RENDERER_JS = r"""/* ===========================================================
   window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml,
                       applyEvidence: applyEvidence, evFields: EV_FIELDS,
                       evState: EV_STATE, lastEvidence: null };
-  window.DBRENDER.ids = build();
+  /* Cheap insurance, and the single line that would have turned a day of blind
+     verification into one Chrome run. build() threw and the page went blank while
+     every static check stayed green, because separate <script> blocks evaluate
+     independently: glue.js still ran, the readout still printed, and nothing
+     anywhere said the renderer had died. Now it says so in the title, which
+     --dump-dom reads with no stub and no reimplementation. */
+  try {
+    window.DBRENDER.ids = build();
+  } catch (e) {
+    document.title = 'RENDER THREW: ' +
+      String((e && e.stack) || e).split('\n').slice(0, 3).join(' <- ');
+    var _w = document.createElement('p');
+    _w.setAttribute('style',
+      'margin:1rem;padding:.7rem 1rem;border:2px solid #b00;color:#b00;' +
+      'font-family:monospace;font-size:.85rem');
+    _w.textContent = 'The interactive layer failed to start: ' +
+      String((e && e.message) || e) + '. The panes, the rubric and the scoring ' +
+      'grid are server-rendered and still readable, but your answers will NOT be ' +
+      'saved automatically. Copy them out, and report this line.';
+    if (document.body) document.body.insertBefore(_w, document.body.firstChild);
+  }
 })();"""
 
 # Persistence, per-item timing, CSV export and submit. Keyed entirely off the
@@ -5920,11 +6814,61 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     live.setAttribute('data-armed', td ? '1' : '0');
   }
 
+  /* Paint each row's three buttons from the canonical mark. The row is a remote,
+     so it never holds state of its own: what it shows is read back out of the
+     radio it wrote. */
+  function paintRows() {
+    Array.prototype.forEach.call(document.querySelectorAll('.ri[data-railitem]'),
+      function (li) {
+        var code = li.getAttribute('data-railitem');
+        var td = activeCell(code);
+        var picked = td ? td.querySelector('input[type=radio]:checked') : null;
+        var v = picked ? picked.value : '';
+        Array.prototype.forEach.call(li.querySelectorAll('[data-set]'), function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-set') === v));
+        });
+        var na = li.querySelector('[data-na]');
+        var isna = v === 'NA-item' || v === 'NA-agent';
+        /* An answered NA keeps its reasons on screen: the row must show WHICH of
+           the two it is, not just that it is one of them. */
+        if (isna) li.setAttribute('data-naopen', '1');
+        if (na) {
+          na.setAttribute('aria-pressed', String(isna));
+          na.setAttribute('aria-expanded',
+            String(li.getAttribute('data-naopen') === '1'));
+        }
+        li.setAttribute('data-answered', v ? '1' : '0');
+      });
+  }
+
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.rl-b');
-    if (b) { setMark(railItem(), b.getAttribute('data-set')); paintLive(); return; }
-    var li = e.target.closest && e.target.closest('.ri[data-railitem]');
-    if (li) railSelect(li.dataset.railitem, false);
+    var t = e.target;
+    /* A value button, on a row or in the live control. Both go through setMark,
+       so there is still exactly one writer. */
+    var vb = t.closest && t.closest('.rq-b[data-set], .rq-s[data-set], .rl-b[data-set]');
+    if (vb) {
+      var row = vb.closest('.ri[data-railitem]');
+      var code = row ? row.getAttribute('data-railitem') : railItem();
+      if (row) railSelect(code, false);
+      setMark(code, vb.getAttribute('data-set'));
+      paintLive(); paintRows();
+      return;
+    }
+    /* The NA toggle. Writes NOTHING -- see the renderer's note. Closing it does
+       not clear an answer either; only a value button changes a mark. */
+    var nb = t.closest && t.closest('[data-na]');
+    if (nb) {
+      var li = nb.closest('.ri[data-railitem]');
+      if (li) {
+        var open = li.getAttribute('data-naopen') === '1';
+        li.setAttribute('data-naopen', open ? '0' : '1');
+        railSelect(li.getAttribute('data-railitem'), false);
+        paintRows();
+      }
+      return;
+    }
+    var li2 = t.closest && t.closest('.ri[data-railitem]');
+    if (li2) railSelect(li2.dataset.railitem, false);
   });
 
   /* The rail's comment box writes THROUGH to the canonical `.cmt`. It is named
@@ -5948,7 +6892,9 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     if (tag === 'input' || tag === 'textarea' || t.isContentEditable) return;
     var i = RUBRIC_CODES.indexOf(railItem());
     if (e.key >= '1' && e.key <= '5') {
-      if (setMark(railItem(), KEYNUM[+e.key - 1])) { paintLive(); e.preventDefault(); }
+      if (setMark(railItem(), KEYNUM[+e.key - 1])) {
+        paintLive(); paintRows(); e.preventDefault();
+      }
     } else if (e.key === 'j') {
       railSelect(RUBRIC_CODES[Math.min(RUBRIC_CODES.length - 1, i + 1)], false);
       e.preventDefault();
@@ -5959,6 +6905,7 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
   });
 
   document.addEventListener('change', paintLive);
+  document.addEventListener('change', paintRows);
   document.addEventListener('change', repaint);
   document.addEventListener('input', repaint);
   window.addEventListener('click', repaint, true);
@@ -6059,6 +7006,7 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     paintScored();
     paintComplete();
     railSelect(RUBRIC_CODES[0], false);
+    paintRows();
     paintClip();
   }"""
 

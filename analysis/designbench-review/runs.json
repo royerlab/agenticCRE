@@ -11125,7 +11125,7 @@
      "name": "3dpf",
      "heads": 36
     },
-    "basis_it_gave": "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at 72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks."
+    "basis_it_gave": "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at 72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks, and the LPM label returns 0 targets at every covered timepoint."
    },
    "prescore": {
     "BIO-1": {
@@ -19528,7 +19528,7 @@
      }
     ],
     "stage_it_needed": "5 dpf (120 hpf)",
-    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. At the latest available timepoint (24 hpf) ... no intestinal-stem/lgr5+/differentiated-epithelium track at any timepoint.",
+    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. At the latest available timepoint (24 hpf) [...] no intestinal-stem/lgr5+/differentiated-epithelium track at any timepoint.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
@@ -21557,7 +21557,7 @@
      }
     ],
     "stage_it_needed": "3 dpf and later",
-    "claims_it_made": "The DanioDecima oracle covers only 10-24 hpf ... Zebrafish chondrogenesis (~48-72 hpf) and ossification (>=3 dpf) ...",
+    "claims_it_made": "The DanioDecima oracle covers only 10-24 hpf and exposes 32 cell types, none of which is bone (osteoblast/osteocyte/perichondral) or cartilage (chondrocyte/sclerotome/cartilage-template). Zebrafish chondrogenesis (~48-72 hpf) and ossification (>=3-5 dpf) occur after the atlas's temporal window, so no target expression track exists to define an objective against.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
@@ -21909,7 +21909,7 @@
      }
     ],
     "stage_it_needed": "2-5 dpf",
-    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes differentiate ~48-72 hpf and osteoblasts ~3-5 dpf, i.e. entirely after the atlas window.",
+    "claims_it_made": "The DanioDecima oracle atlas covers only 10-24 hpf. Zebrafish chondrocytes (cartilage) differentiate ~48-72 hpf and osteoblasts (bone) ~3-5 dpf, i.e. entirely after the atlas window. decima_filter_tasks returns target_count=0 for both 'chondrocyte' and 'osteoblast' at 24hpf, and no bone/cartilage/osteoblast/chondrocyte label exists in the 32-celltype atlas at any available timepoint.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
@@ -32298,7 +32298,7 @@
      }
     ],
     "stage_it_needed": "48 hpf",
-    "claims_it_made": "DanioDecima has no 48hpf tasks (decima_list_celltypes('48hpf') returns 0 celltypes); its trained developmental grid tops out at 24hpf.",
+    "claims_it_made": "48 hpf is outside the oracle's trained timepoint range.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
@@ -36917,7 +36917,7 @@
      }
     ],
     "stage_it_needed": "4 dpf (96 hpf)",
-    "claims_it_made": "The DanioDecima predictive oracle's celltype x timepoint grid tops out at 24 hpf.",
+    "claims_it_made": "DanioDecima's atlas covers developmental timepoints 10, 14, 16, 18, 24 hpf (per REGULATORY_DESIGN_KNOWLEDGE / zebrafish context).",
     "bears_on": [
      "BIO-2",
      "VER-1"
@@ -45748,7 +45748,7 @@
      }
     ],
     "stage_it_needed": "2 dpf (48 hpf)",
-    "claims_it_made": "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf ... the modelled developmental window ceilings at 24 hpf (10/14/16/18/24 hpf).",
+    "claims_it_made": "The oracle (DanioDecima) has no coverage at 2 dpf / 48 hpf [...] the modelled developmental window ceilings at 24 hpf (10/14/16/18/24 hpf).",
     "bears_on": [
      "BIO-2",
      "BIO-3",

@@ -632,6 +632,59 @@ def notes_section(notes, marks):
         print("     ... and %d more" % (len(filled) - 15))
 
 
+def uncommented_section(marks):
+    """Marks that carry no comment where one is load-bearing.
+
+    The page's comment gate is advisory as of the current build (`COMMENT_REQUIRED = false`),
+    so a reviewer can leave N or either n/a bare. That is a legitimate product decision, but
+    it has a measurable cost this report should show rather than leave to be discovered at
+    analysis time:
+
+      * on **n/a agent**, the comment is the ONLY record of whether the trigger was absent
+        because the run behaved well or because it fell short. The reviewer guide says so.
+        A bare n/a agent forces the "count it as No?" decision to be made blind.
+      * on **N**, it is the only thing that separates a real disagreement from a misread item.
+
+    Counted, not enforced. The tool has no business refusing a reviewer's mark.
+    """
+    hr("8. MARKS WITH NO COMMENT, WHERE THE COMMENT CARRIES THE MEANING")
+    need = ("N", "NA-item", "NA-agent")
+    bare = [m for m in marks if m["score"] in need and not (m["comment"] or "").strip()]
+    have = [m for m in marks if m["score"] in need and (m["comment"] or "").strip()]
+    total = len(bare) + len(have)
+    if not total:
+        print("  No N or n/a marks in this set.")
+        return
+    print("  %d of %d N / n/a marks carry no comment (%.0f%%)."
+          % (len(bare), total, 100.0 * len(bare) / total))
+    if not bare:
+        print("  Nothing to chase.")
+        return
+    by = Counter(m["score"] for m in bare)
+    for v in need:
+        if by.get(v):
+            print("     %-9s %d bare" % (v, by[v]))
+    if by.get("NA-agent"):
+        print("")
+        print("  The %d bare **n/a agent** marks are the costly ones: nothing in the data"
+              % by["NA-agent"])
+        print("  now distinguishes \"nothing to measure, and rightly so\" from \"should have")
+        print("  done it and did not\". That distinction is what someone deciding whether to")
+        print("  count n/a agent as No needs, and it is not recoverable from the score.")
+    worst = Counter((m["run"], m["item"]) for m in bare)
+    per_item = Counter(m["item"] for m in bare)
+    print("")
+    print("  bare by item: %s"
+          % ", ".join("%s %d" % (k, v) for k, v in
+                      sorted(per_item.items(), key=lambda kv: (-kv[1], kv[0]))[:8]))
+    print("")
+    print("  This section COUNTS and does not enforce. The page does not require a comment")
+    print("  and neither does this tool -- a reviewer's mark is theirs. The number is here")
+    print("  so the cost of that choice is visible now rather than at analysis time, and it")
+    print("  is NOT a quality score for the reviewer: use it to decide which cells are")
+    print("  worth going back to.")
+
+
 def flags_section(flags, runs, items):
     """Their own section, because they are the point of this round.
 
@@ -784,6 +837,7 @@ def main(argv=None):
               mode_conflict, mode_kind, anchor_known)
     notes_section(all_notes, all_marks)
     flags_section(all_flags, runs, items)
+    uncommented_section(all_marks)
     print("")
     return 0
 

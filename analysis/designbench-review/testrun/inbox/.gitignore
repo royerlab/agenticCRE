@@ -1,0 +1,3 @@
+# Reviewer scorecards are people's data. Never commit them.
+*.csv
+!.gitignore
