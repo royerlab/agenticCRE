@@ -220,12 +220,17 @@ class TestOptimizeSequence:
         with open(csv_path) as f:
             reader = csv.reader(f)
             header = next(reader)
+        # The first nine columns and their order are what
+        # ism_viewer._COLUMN_MAP reads; keep them pinned.
         expected = [
             "round", "position", "base", "specificity",
             "target_mean", "background_mean", "sequence",
             "time_elapsed", "converged",
         ]
-        assert header == expected
+        assert header[:len(expected)] == expected
+        # target_mean / background_mean are whatever on_aggfunc / off_aggfunc
+        # produced, so the CSV names the pair that made its numbers.
+        assert header[len(expected):] == ["on_aggfunc", "off_aggfunc"]
 
     def test_target_indices_and_off_target_indices_returned(
         self, mock_model, mock_evolve_df, tmp_path
@@ -430,10 +435,46 @@ class TestOptimizeSequence:
                 verbose=False,
             )
         # The Specificity transform built inside optimize_sequence should use
-        # compare_func="subtract" for log_gap.
+        # compare_func="subtract" for log_gap, and the default aggregation pair
+        # must be mean-on / max-off.  gReLU resolves compare_func to a callable
+        # and keeps no record of the name, so read the callable it resolved.
+        # The previous assertion here was
+        #     `... == "subtract" or hasattr(transform, "compare_func")`
+        # whose second disjunct is always true, so it could not fail.
+        from grelu.utils import get_aggfunc, get_compare_func
         transform = captured["prediction_transform"]
-        assert getattr(transform, "compare_func", None) == "subtract" or \
-               hasattr(transform, "compare_func")  # fallback for class-internal storage
+        assert transform.compare_func is get_compare_func("subtract", tensor=True)
+        assert (transform.on_aggfunc, transform.off_aggfunc) == ("mean", "max")
+        assert transform.on_transform.task_aggfunc is get_aggfunc("mean", tensor=True)
+        assert transform.off_transform.task_aggfunc is get_aggfunc("max", tensor=True)
+
+    def test_aggfuncs_are_forwarded_when_given(
+        self, mock_model, mock_evolve_df, tmp_path
+    ):
+        """max/max must reach the transform; the default must stay mean/max."""
+        from grelu.utils import get_aggfunc
+        from agenticcre.tools.grelu_tools import GReLUTools
+        captured = {}
+        def fake_evolve(**kwargs):
+            captured.update(kwargs)
+            return mock_evolve_df
+        with patch("grelu.resources.load_model", return_value=mock_model), \
+             patch("grelu.design.evolve", side_effect=fake_evolve):
+            tools = GReLUTools(model="mpra-gosai", organism="human")
+            result = tools.optimize_sequence(
+                target_celltypes=["HepG2"],
+                off_target_celltypes=["K562"],
+                start_sequence="A" * 200,
+                max_iterations=2,
+                output_csv=str(tmp_path / "traj.csv"),
+                on_aggfunc="max",
+                off_aggfunc="max",
+                verbose=False,
+            )
+        transform = captured["prediction_transform"]
+        assert (transform.on_aggfunc, transform.off_aggfunc) == ("max", "max")
+        assert transform.on_transform.task_aggfunc is get_aggfunc("max", tensor=True)
+        assert (result["on_aggfunc"], result["off_aggfunc"]) == ("max", "max")
 
 
 # ---------------------------------------------------------------------------

@@ -170,7 +170,7 @@ ism_df = ISM_predict(
 Module: `grelu.transforms.prediction_transforms`
 API: https://genentech.github.io/gReLU/autoapi/grelu/transforms/prediction_transforms/index.html
 
-### log_gap (our canonical objective)
+### log_gap (the gReLU-path objective)
 
 ```python
 from grelu.transforms.prediction_transforms import Specificity
@@ -178,15 +178,40 @@ from grelu.transforms.prediction_transforms import Specificity
 objective = Specificity(
     on_tasks=["hepatocyte_RNA_rep1", ...],    # names or indices
     off_tasks=["K562_RNA", "SKNSH_RNA", ...], # names or indices — None = all other tasks
-    on_aggfunc="mean",                         # how to combine on_tasks per-sequence
-    off_aggfunc="max",                         # off_aggfunc="max" ↔ "only the worst off-target matters"
+    on_aggfunc="mean",                         # default; soft AND over the target set
+    off_aggfunc="max",                         # default; "only the worst off-target matters"
     compare_func="subtract",                   # on − off ↔ log_gap (since Borzoi outputs log-CPM-like signal)
     length_aggfunc="sum",                      # collapse the length axis
     model=model,
 )
 ```
 
-With `compare_func="divide"`, you get fold-change semantics instead. Our Decima ISM uses `log_gap = log(on) - log(max_off)` → `Specificity(compare_func="subtract", off_aggfunc="max")`.
+With `compare_func="divide"`, you get fold-change semantics instead.
+
+`grelu_optimize` / `GReLUTools.optimize_sequence` accept `on_aggfunc` and
+`off_aggfunc` (`sum`, `mean`, `max`, `min`), default `mean` / `max`, and echo
+both in the result dict and in every row of the trajectory CSV. Pick them per
+call — they decide what ISM optimises:
+
+- `on_aggfunc="mean"` is a soft AND over the target set. For a target set of
+  distinct cell types (for example `["V Cardiomyocyte", "A Cardiomyocyte"]` on
+  the 204-cell-type CATlas model) it asks that **both** rise.
+- `on_aggfunc="max"` is an OR: one target track rising is enough. That is what
+  you want for a `+`/`-` strand pair of one Borzoi experiment, and not what you
+  want for two distinct cell types.
+- `off_aggfunc="max"` scores against the single worst off-target. `"mean"`
+  scores against the panel average and tolerates one bad off-target.
+
+The trajectory CSV keeps the column names `target_mean` / `background_mean` for
+`cli/ism_viewer.py`, but their values are whatever the two aggfuncs produced.
+Read the `on_aggfunc` / `off_aggfunc` columns before comparing two CSVs, and
+treat any gReLU CSV written before 2026-08-31 (no such columns) as `mean` / `max`.
+
+**This objective is not the Decima one.** Decima's `log_gap` is
+mean-on / mean-off (`tools/zebrafish_decima_tools.py:1165-1169`:
+`predictions[target_indices].mean()` against
+`predictions[background_indices].mean()`). The gReLU path is mean-on / max-off.
+The two numbers are not comparable, so name the path in every reported score.
 
 ### Simple aggregation (no specificity)
 
