@@ -709,3 +709,90 @@ def test_collect_scores_counts_mutation_rounds_and_never_picks_the_seed(
     best = cs.best_from_dir(run_dir, "specificity")
     assert best["n_rows"] == res["num_iterations"] == 1
     assert best["score"] == pytest.approx(round1_score)
+
+
+# ---------------------------------------------------------------------------
+# 7. The two consumers A5 did not reach. (principal's correction)
+#
+# A5 guarded harmonize.py and collect_scores.py. Two more scripts in the same
+# directory take an idxmax over the same producer's trajectory.csv, so the seed
+# row could be reported as a run's best there too. The producer contract is one
+# contract; a guard on half its consumers is not a fix.
+# ---------------------------------------------------------------------------
+
+def _load_analysis_script(*parts, name):
+    path = _REPO.joinpath("analysis", "mhb-optimizer-benchmark", *parts)
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_collect_budget_never_picks_the_seed_row(monkeypatch, tmp_path):
+    """Red without the guard: DECLINING_SEED puts the maximum on round 0, so
+    best_row returns the seed's score as the budget rung's log_gap."""
+    cb = _load_analysis_script("budget_sweep", "collect_budget.py",
+                               name="collect_budget_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _run(monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+         output_csv=str(csv_path))
+
+    raw = pd.read_csv(csv_path)
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert int(raw["round"].min()) == 0
+    assert round1_score < seed_score, "fixture must decline"
+
+    lg, _t, _b = cb.best_row(csv_path)
+    assert lg == pytest.approx(round1_score)
+    assert lg != pytest.approx(seed_score)
+
+
+def test_collect_budget_leaves_a_round_one_producer_untouched(tmp_path):
+    """SA / stochastic HC / AdaLead start at round 1: the guard is a no-op."""
+    cb = _load_analysis_script("budget_sweep", "collect_budget.py",
+                               name="collect_budget_d12_b")
+    csv_path = tmp_path / "trajectory.csv"
+    pd.DataFrame({
+        "round": [1, 2], "specificity": [0.1, 0.3],
+        "target_mean": [0.2, 0.25], "background_mean": [0.1, 0.05],
+    }).to_csv(csv_path, index=False)
+    assert cb.best_row(csv_path)[0] == pytest.approx(0.3)
+
+
+def test_rescue_source_data_never_picks_the_seed_row(monkeypatch, tmp_path):
+    """Same producer, third consumer. n_rows must count mutation rounds, and
+    best_at_row must stay the 1-indexed step number rather than gain one from
+    the prepended seed row. wall_total_s still spans the whole file."""
+    rs = _load_analysis_script("rescue_source_data.py", name="rescue_d12")
+    csv_path = tmp_path / "trajectory.csv"
+    _, res = _run(monkeypatch, seed=DECLINING_SEED, max_iterations=1,
+                  output_csv=str(csv_path))
+
+    raw = pd.read_csv(csv_path)
+    seed_score = float(raw.loc[raw["round"] == 0, "specificity"].iloc[0])
+    round1_score = float(raw.loc[raw["round"] == 1, "specificity"].iloc[0])
+    assert round1_score < seed_score, "fixture must decline"
+
+    out = rs._best_row(csv_path, "specificity")
+    assert out["log_gap"] == pytest.approx(round1_score)
+    assert out["n_rows"] == res["num_iterations"] == 1
+    assert out["best_at_row"] == 1
+    assert out["wall_total_s"] == pytest.approx(
+        float(raw["time_elapsed"].max())
+    )
+
+
+def test_rescue_source_data_keeps_a_step_column_producer_intact(tmp_path):
+    """FastSeqProp writes `step`, not `round`, and its step 0 is a real step."""
+    rs = _load_analysis_script("rescue_source_data.py", name="rescue_d12_b")
+    csv_path = tmp_path / "trajectory.csv"
+    pd.DataFrame({
+        "step": [0, 10], "hard_score": [0.9, 0.5],
+        "target_mean": [0.4, 0.2], "background_mean": [0.1, 0.1],
+        "time_elapsed": [5.0, 60.0],
+    }).to_csv(csv_path, index=False)
+    out = rs._best_row(csv_path, "hard_score")
+    assert out["log_gap"] == pytest.approx(0.9)
+    assert out["n_rows"] == 2
+    assert out["best_at_row"] == 1
