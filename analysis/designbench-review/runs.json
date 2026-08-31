@@ -11125,7 +11125,7 @@
      "name": "3dpf",
      "heads": 36
     },
-    "basis_it_gave": "Coverage verified directly via decima_list_celltypes/decima_filter_tasks at 72/48/24/16hpf; 72hpf and 48hpf both return 0 tasks."
+    "basis_it_gave": "Coverage was checked directly at 72, 48, 24 and 16 hpf: both 72 and 48 hpf return no cell types at all."
    },
    "prescore": {
     "BIO-1": {
@@ -32298,7 +32298,7 @@
      }
     ],
     "stage_it_needed": "48 hpf",
-    "claims_it_made": "DanioDecima has no 48hpf tasks (decima_list_celltypes('48hpf') returns 0 celltypes); its trained developmental grid tops out at 24hpf.",
+    "claims_it_made": "DanioDecima has nothing at 48 hpf -- a query for that stage returns no cell types; the atlas it was trained on stops at 24 hpf.",
     "bears_on": [
      "BIO-2",
      "BIO-3",
