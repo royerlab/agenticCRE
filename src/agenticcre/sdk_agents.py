@@ -33,6 +33,9 @@ from agenticcre.sdk.prompts import (
     ORGANISM_CONTEXT,
     TIERED_REASONING_REQUIREMENTS,
     REASONING_PATTERNS,
+    apply_optimizer_to_ml_prompt,
+    get_default_optimizer_directive,
+    get_reasoning_patterns,
     OUTPUT_QUALITY_REQUIREMENTS,
     DEVIATION_GUARDRAILS,
     ERROR_RECOVERY_PHILOSOPHY,
@@ -593,6 +596,9 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = AI_ML_SCIENTIST_AGENT_PROMPT + "\n" + org_info["context"]
+    # Step 2 mandates ONE decima_optimize_seeds call; under a Ledidi run that
+    # mandate is what put 399 ISM calls in the Phase D pilot. Replace it.
+    prompt = apply_optimizer_to_ml_prompt(prompt)
 
     # PR-D: append curated SKILL.md content if status:production.
     # Two SKILLs feed this role: the role skill itself and the
@@ -1273,6 +1279,12 @@ def get_orchestrator_prompt_for_sdk(
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
 
+    # agent.py calls THIS builder, not prompts.get_orchestrator_prompt. The
+    # default-optimizer lever was wired only into the latter, so for the whole
+    # Phase D pilot it was dead code and every cell ran ISM.
+    _reasoning_patterns = get_reasoning_patterns()
+    _optimizer_directive = get_default_optimizer_directive()
+
     confirmation_section = DESIGN_PLAN_CONFIRMATION if confirm_design_plan else (
         "## Design Plan Confirmation\n\n"
         "Confirmation gate is **disabled** for this run "
@@ -1411,7 +1423,7 @@ single-tool queries (e.g. ``list_celltypes`` or ``mammalian_list_celltypes``).
 
 {TIERED_REASONING_REQUIREMENTS}
 
-{REASONING_PATTERNS}
+{_reasoning_patterns}{_optimizer_directive}
 
 {OUTPUT_QUALITY_REQUIREMENTS}
 
