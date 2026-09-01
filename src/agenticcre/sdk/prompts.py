@@ -193,6 +193,82 @@ genuinely not exist. Do not retry blindly, and say so.
 # TIERED REASONING REQUIREMENTS (replaces REASONING_REQUIREMENTS)
 # =============================================================================
 
+# ---------------------------------------------------------------------------
+# Default-optimizer override
+#
+# REASONING_PATTERNS above routes de novo design to `decima_optimize`, i.e. ISM.
+# That routing is what the agent follows, and it is the reason a Phase D pilot
+# ran ISM even though the campaign had chosen Ledidi: prompts.py:435's
+# `{optimizer}` placeholder is display text inside an AskUserQuestion table and
+# has no caller, so there was nothing to set.
+#
+# The choice is a cost decision, and the measured numbers are why it matters.
+# Per-call optimizer duration in the pilot:
+#     decima_optimize             ~33 min   (C2, 4 calls, 39% of its span)
+#     decima_optimize_seeds_wait  ~93 min   (P1, 3 calls, 84% of its span)
+#     mammalian_optimize         ~216 min   (X3, 2 calls, 92% -> wall timeout)
+# Ledidi's 60-110x budget advantage attacks exactly the term that dominates
+# 39-92% of a cell. Without it a large share of the 37 tasks cannot finish
+# inside any reasonable wall.
+#
+# It is also the WEAKEST arm measured on the real-reporter scaffold at n=5
+# (0.993 vs ISM 1.118), so a lower Run4 specificity is the expected consequence
+# of choosing it, not evidence that anything regressed.
+DEFAULT_OPTIMIZER_ENV = "AGENTICCRE_DEFAULT_OPTIMIZER"
+
+_LEDIDI_DIRECTIVE = """
+## DEFAULT OPTIMIZER: Ledidi (overrides the routing above)
+
+This run pins **Ledidi** as the default sequence optimizer. Where the Reasoning
+Patterns section routes de novo design to `decima_optimize`, use the Ledidi path
+instead:
+
+- **De novo design (no sequence)** -> `ledidi_optimize`
+- **Existing sequence to improve** -> `ledidi_edit`
+- Zebrafish and mammalian targets alike: prefer the Ledidi tool over
+  `decima_optimize`, `decima_optimize_seeds`, `grelu_optimize` and
+  `mammalian_optimize`.
+
+WHY, so you can judge when to deviate. Ledidi is a gradient method and costs
+60-110x less compute per run than ISM. In the previous run a single
+`mammalian_optimize` call took 216 minutes and a `decima_optimize_seeds_wait`
+call took 93 minutes, which consumed 84-92% of a cell's wall clock and caused
+timeouts. Ledidi is chosen for that reason, not because it produces better
+sequences: on the real-reporter scaffold it measured 0.993 against ISM's 1.118,
+the weakest of five arms. Report its scores as Ledidi scores and do not compare
+them to an ISM number from another run.
+
+DEVIATE ONLY IF the Ledidi tool errors, or the task explicitly requires ISM
+(a task asking for in-silico mutagenesis per se). If you deviate, say so in one
+line and name the tool you used instead, so the run stays auditable.
+"""
+
+
+def resolve_default_optimizer(explicit: Optional[str] = None) -> str:
+    """Return the pinned optimizer family: "ledidi" or "ism" (the default).
+
+    Reads $AGENTICCRE_DEFAULT_OPTIMIZER unless `explicit` is given. Anything
+    other than a recognised value raises, rather than silently falling back to
+    ISM -- a typo'd value that quietly runs the expensive optimizer is exactly
+    the failure this lever exists to prevent.
+    """
+    raw = (explicit if explicit is not None else os.environ.get(DEFAULT_OPTIMIZER_ENV, "")).strip().lower()
+    if not raw:
+        return "ism"
+    if raw in ("ledidi", "ledidi_optimize"):
+        return "ledidi"
+    if raw in ("ism", "decima_optimize", "default"):
+        return "ism"
+    raise ValueError(
+        f"{DEFAULT_OPTIMIZER_ENV}={raw!r} is not recognised; use 'ledidi' or 'ism'"
+    )
+
+
+def get_default_optimizer_directive(explicit: Optional[str] = None) -> str:
+    """The prompt block that pins the optimizer, or "" when ISM is in force."""
+    return _LEDIDI_DIRECTIVE if resolve_default_optimizer(explicit) == "ledidi" else ""
+
+
 TIERED_REASONING_REQUIREMENTS = """
 ## Tiered Reasoning Requirements
 
@@ -1540,6 +1616,10 @@ def get_orchestrator_prompt(
     # Add reasoning patterns (tool selection guidance)
     if include_decision_tree:
         prompt_parts.append(REASONING_PATTERNS)
+        # Must follow REASONING_PATTERNS: it overrides the routing stated there.
+        _opt = get_default_optimizer_directive()
+        if _opt:
+            prompt_parts.append(_opt)
 
     # Add output quality requirements
     if include_output_quality:

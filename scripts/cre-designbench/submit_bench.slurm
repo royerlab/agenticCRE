@@ -2,9 +2,9 @@
 #SBATCH --job-name=credb
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=96G
-#SBATCH --time=06:00:00
+#SBATCH --cpus-per-task=4  # best pilot CPU efficiency 19.1% of 8 cores (~1.5 cores average)
+#SBATCH --mem=16G          # pilot peak RSS 7.73 GB = 8.1% of 96G; 16G is 2x the worst observed
+#SBATCH --time=08:00:00    # X3 timed out at 6h; P1 used 5h35m. The one request too SMALL
 #SBATCH --requeue
 #SBATCH --exclude=gpu-i-1
 #SBATCH --output=logs/credb_%A_%a.out
@@ -64,6 +64,8 @@ export AGENTICCRE_EXECUTION_MODE=direct
 # and still gives most of the specificity gain (baseline seed went 0.058->0.467
 # over 17 rounds). Both caps are enforced at the optimizer entry points AND on
 # decima_optimize_seeds (optimization_server.py:344) — the tool the agent picks.
+export AGENTICCRE_DEFAULT_OPTIMIZER="${AGENTICCRE_DEFAULT_OPTIMIZER:-ism}"
+echo "default optimizer: $AGENTICCRE_DEFAULT_OPTIMIZER"
 export AGENTICCRE_MAX_OPT_ITERS="${AGENTICCRE_MAX_OPT_ITERS:-20}"
 export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 
@@ -181,9 +183,10 @@ export HDF5_USE_FILE_LOCKING=FALSE
 # a 30s fast-fail on a genuinely dead server into a multi-hour hang inside the
 # 6h wall, and run_bench_task.py has no per-cell soft budget to catch that.
 #
-# VALUE 12960000 ms = 3.6 h, derived from the wall rather than chosen: the
-# #SBATCH --time=06:00:00 at the top of this file is 21600000 ms, and 3.6 h is
-# 60% of it.
+# VALUE 17280000 ms = 4.8 h, derived from the wall rather than chosen: the
+# #SBATCH --time=08:00:00 at the top of this file is 28800000 ms, and 4.8 h is
+# 60% of it. Recomputed when the wall moved 6h -> 8h; leaving 12960000 would
+# have silently changed the ratio the comment claims.
 #
 # WHAT THE RAISE COSTS DETECTION, stated because it is a real trade and not a
 # free win: bench_schema.py:262 lists "no response or progress for" in
@@ -208,8 +211,8 @@ export HDF5_USE_FILE_LOCKING=FALSE
 #   a non-null best_seed                                (a cell that never
 #   reaches the optimizer also has zero aborts, so this clause is what stops
 #   the check passing vacuously)
-export CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT="${CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT:-${MCP_TOOL_IDLE_TIMEOUT:-12960000}}"
-export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-12960000}"
+export CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT="${CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT:-${MCP_TOOL_IDLE_TIMEOUT:-17280000}}"
+export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-17280000}"
 # VERIFIED INERT: the CLI never reads MCP_TIMEOUT_MS (see NAMES above). Kept,
 # not deleted, so an operator grepping the old name lands on this note. It has
 # no effect, and the echo line below does not report it.
