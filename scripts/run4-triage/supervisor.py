@@ -260,33 +260,33 @@ def main() -> int:
             head = state[0] if state else ""
 
             if "RUNNING" in head:
-                # Parked-vs-quiet, decided on CPU time rather than log mtime.
-                cur = cpu_seconds(str(jid))
-                prev = st[t]["cpu"]
-                ev, prev_ev = tool_events(a.out, t), st[t].get("events")
-                cpu_flat = cur is not None and prev is not None and cur - prev < 1.0
-                # A cell is parked only if BOTH its CPU time and its tool-event
-                # count stand still. Either alone is a normal quiet phase.
-                ev_flat = prev_ev is not None and ev <= prev_ev
-                if cpu_flat and ev_flat:
+                # NO AUTO-KILL. Two independent bugs made this branch cancel six
+                # cells, most of them working:
+                #
+                #  1. sacct TotalCPU is EMPTY or 00:00:00 for a RUNNING job, so
+                #     cpu_seconds() returned a constant and "CPU flat" was always
+                #     true. The parser had been validated against COMPLETED jobs
+                #     only, which never exercises the case that matters.
+                #  2. quarantine_prior_attempt() moves the previous attempt's
+                #     session_* away on retry, so the cell's tool_start count
+                #     RESETS. `ev <= prev_ev` then read a fresh attempt as
+                #     no-progress. P1 was cancelled while using 47:58 of CPU over
+                #     48:44 elapsed -- 98% of a core.
+                #
+                # The wall is the honest backstop: a genuinely parked cell dies at
+                # its wall and is retried, costing one wall instead of a healthy
+                # cell's work. Suspicion is now REPORTED, never acted on.
+                ev = tool_events(a.out, t)
+                prev_ev = st[t].get("events")
+                if prev_ev is not None and ev == prev_ev:
                     st[t]["flat"] += 1
-                    if st[t]["flat"] >= 2:
-                        print(f"[kill] {t} job {jid}: CPU flat AND no new tool "
-                              f"events over {2 * a.poll}s -> parked, cancelling", flush=True)
-                        sh(["scancel", str(jid)])
-                        mail(a.email, a.subject, thread, f"{t} killed (parked)",
-                             f"{t} was cancelled: CPU time did not advance over "
-                             f"{2 * a.poll}s, so it was parked rather than working.\n"
-                             f"It will be resubmitted if attempts remain "
-                             f"({st[t]['attempts']}/{a.max_attempts} used).\n")
-                        st[t]["job"] = None
+                    if st[t]["flat"] >= 3:
+                        print(f"[quiet] {t} job {jid}: tool_start count unchanged at "
+                              f"{ev} over {3 * a.poll}s. NOT killing -- report only. "
+                              f"Check it yourself before acting.", flush=True)
+                        st[t]["flat"] = 0
                 else:
-                    if st[t]["flat"]:
-                        print(f"[alive] {t}: cpu_flat={cpu_flat} events={ev} "
-                              f"(was {prev_ev}) -> not parked, counter reset", flush=True)
                     st[t]["flat"] = 0
-                if cur is not None:
-                    st[t]["cpu"] = cur
                 st[t]["events"] = ev
                 continue
 
