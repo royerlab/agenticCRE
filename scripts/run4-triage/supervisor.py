@@ -119,6 +119,26 @@ def cpu_seconds(jobid: str) -> float | None:
     return None
 
 
+def tool_events(out: Path, task: str) -> int:
+    """Count tool_start events written by this cell, as a progress counter.
+
+    Flat CPU alone is NOT evidence of a hang. A cell that has delegated to a
+    sub-agent, or is waiting on an API round-trip, burns almost no CPU while
+    making real progress -- and this is exactly what killed two healthy cells on
+    2026-09-01, both of which had just logged "delegate to the ML scientist"
+    moments before being cancelled. Only flat CPU *and* no new tool events
+    together mean parked.
+    """
+    n = 0
+    for f in (out / task / "rep0").glob("session_*/tool_calls.jsonl"):
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                n += sum(1 for line in fh if '"tool_start"' in line)
+        except OSError:
+            continue
+    return n
+
+
 def submit(task_ids: list[str], tasks_file: Path, out: Path, wall: str,
            optimizer: str, mem: str, throttle: int, tag: str = "main") -> str | None:
     """Submit exactly these tasks as their own one-line task file + array."""
@@ -176,7 +196,7 @@ def main() -> int:
     state_f.parent.mkdir(parents=True, exist_ok=True)
     st = json.loads(state_f.read_text()) if state_f.exists() else {}
     for t in tasks:
-        st.setdefault(t, {"attempts": 0, "job": None, "cpu": None, "flat": 0, "final": None})
+        st.setdefault(t, {"attempts": 0, "job": None, "cpu": None, "events": None, "flat": 0, "final": None})
 
     print(f"[supervisor] {len(tasks)} tasks, ladder={walls}, poll={a.poll}s, "
           f"optimizer={a.optimizer}, max_attempts={a.max_attempts}", flush=True)
@@ -226,11 +246,16 @@ def main() -> int:
                 # Parked-vs-quiet, decided on CPU time rather than log mtime.
                 cur = cpu_seconds(str(jid))
                 prev = st[t]["cpu"]
-                if cur is not None and prev is not None and cur - prev < 1.0:
+                ev, prev_ev = tool_events(a.out, t), st[t].get("events")
+                cpu_flat = cur is not None and prev is not None and cur - prev < 1.0
+                # A cell is parked only if BOTH its CPU time and its tool-event
+                # count stand still. Either alone is a normal quiet phase.
+                ev_flat = prev_ev is not None and ev <= prev_ev
+                if cpu_flat and ev_flat:
                     st[t]["flat"] += 1
                     if st[t]["flat"] >= 2:
-                        print(f"[kill] {t} job {jid}: CPU flat over "
-                              f"{2 * a.poll}s -> parked, cancelling", flush=True)
+                        print(f"[kill] {t} job {jid}: CPU flat AND no new tool "
+                              f"events over {2 * a.poll}s -> parked, cancelling", flush=True)
                         sh(["scancel", str(jid)])
                         mail(a.email, a.subject, thread, f"{t} killed (parked)",
                              f"{t} was cancelled: CPU time did not advance over "
@@ -239,9 +264,13 @@ def main() -> int:
                              f"({st[t]['attempts']}/{a.max_attempts} used).\n")
                         st[t]["job"] = None
                 else:
+                    if st[t]["flat"]:
+                        print(f"[alive] {t}: cpu_flat={cpu_flat} events={ev} "
+                              f"(was {prev_ev}) -> not parked, counter reset", flush=True)
                     st[t]["flat"] = 0
                 if cur is not None:
                     st[t]["cpu"] = cur
+                st[t]["events"] = ev
                 continue
 
             if head and any(k in head for k in ("TIMEOUT", "FAILED", "CANCELLED", "NODE_FAIL", "OUT_OF")):
