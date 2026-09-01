@@ -1575,7 +1575,7 @@ def caveat_view(oc):
 
 
 def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
-              prescore=None, scopes=None):
+              prescore=None, scopes=None, task=""):
     """One pane, server-rendered. Blocks 1-5 from the builders that were already
     here, plus the scoring grid. A pane that cannot be built raises, and the build
     stops -- which is the whole point of moving this out of the browser."""
@@ -1586,6 +1586,8 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
     # dead -- five of the 13 items point a reviewer at one of those targets.
     return (
         '<section class="pane" id="pane-%s" data-item="%s">'
+        '<div class="taskbar"><span class="tasklbl">The task it was given</span>'
+        '<p class="taskq">%s</p></div>'
         '<div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>%s</div>'
         '<div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>%s</div>'
         '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s%s</div>'
@@ -1593,9 +1595,11 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         '%s<div class="verdict">%s</div></div>'
         '<div class="blk" data-b="4"><h3 class="stage">5 &middot; Closing argument</h3>'
         '<div class="prose">%s</div></div>'
-        '<div class="blk" data-b="5"><h3 class="stage">6 &middot; Score this run</h3>%s</div>'
+        '<details class="blk gridwrap" data-b="5"><summary class="gridsum">'
+        'The scoring table &mdash; the rail writes here. Open it only to see all '
+        '13 answers at once.</summary>%s</details>'
         '</section>'
-        % (esc(run_id), esc(run_id),
+        % (esc(run_id), esc(run_id), esc(task or 'No task recorded for this run.'),
            plan_card(plan_items), workflow_view(tl),
            stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
@@ -2471,7 +2475,7 @@ def main():
     for _a in pane_args:
         panes_html.append(pane_html(
             _a[0], _a[1], _a[2], _a[3], _a[4], ct_re, oc=_a[5], closing=_a[6],
-            prescore=_pre.get(_a[0]), scopes=_scopes))
+            prescore=_pre.get(_a[0]), scopes=_scopes, task=r.get('task') or ''))
 
     # Measured on every build, both ways, so the em-dash fix cannot silently
     # regress: reading only `count` leaves decima_filter_tasks rows unreadable
@@ -3406,7 +3410,31 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   body[data-local-reveal="1"] td.sc::before{content:attr(data-rv);display:block;
     font-family:var(--mono);font-size:.62rem;color:var(--ink-faint);margin-bottom:.14rem}
 
-  /* ---- rail: per-item progress, and a click that goes to the row --------
+  /* ---- the task, above everything ----------------------------------------
+   A reviewer is judging whether the agent did the right thing, and until now
+   the page never told them what was asked. It is deliberately NOT an h3.stage:
+   evTarget() indexes querySelectorAll('h3.stage') positionally, so a sixth
+   heading would shift [2] and [4] and silently kill every evidence button. */
+.taskbar{border:1px solid var(--rule);border-left:3px solid var(--accent-ink);
+  border-radius:0 6px 6px 0;background:var(--card);padding:.7rem .95rem;margin:0 0 1.1rem}
+.tasklbl{display:block;font:600 .64rem/1 var(--mono);letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:.35rem}
+.taskq{margin:0;font:600 1.02rem/1.45 var(--body);color:var(--ink)}
+
+/* ---- the scoring table, collapsed --------------------------------------
+   It is NOT redundant with the rail and must not be deleted: the rail holds 0
+   radio inputs and is a controller, while this grid holds all 16,380 and is
+   what setMark() writes into and what the export reads. Collapsed, because a
+   reviewer answers on the rail and only needs the table to see 13 at once. */
+.gridwrap{margin-top:1.4rem}
+.gridsum{cursor:pointer;font:600 .82rem/1.4 var(--body);color:var(--ink-soft);
+  padding:.45rem 0;list-style:none}
+.gridsum::-webkit-details-marker{display:none}
+.gridsum::before{content:"\25B8 ";color:var(--ink-faint)}
+details[open]>.gridsum::before{content:"\25BE "}
+.gridsum:hover{color:var(--ink)}
+
+/* ---- rail: per-item progress, and a click that goes to the row --------
      One 6px dot inside the existing line, so the rail's measured height does not
      change. A rail item is a jump to the grid row it names. */
   .ri{position:relative}
@@ -3745,6 +3773,9 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   .rl-code{font-family:var(--mono);font-size:.78rem;font-weight:700;
            color:var(--accent-ink)}
   .rl-q{font-size:.72rem;color:var(--ink-soft);line-height:1.25}
+  .rl-what{margin:.45rem 0 0;font-size:.72rem;line-height:1.38;color:var(--ink-soft);
+    border-top:1px solid var(--rule-soft);padding-top:.42rem}
+  .rl-what:empty{display:none}
   .rl-opts{display:grid;grid-template-columns:repeat(5,1fr);gap:.14rem}
   .rl-b{font-family:var(--mono);font-size:.6rem;font-weight:700;cursor:pointer;
         padding:.26rem .1rem;border:1px solid var(--rule);border-radius:2px;
@@ -4413,9 +4444,10 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
         '</div>' +
         '<span class="rail-cmt" contenteditable="true" role="textbox" ' +
         'data-ph="why? — optional, and worth a line on No or n/a"></span>' +
+        '<p class="rl-what"></p>' +
         '<p class="rl-hint"><b>1</b>&ndash;<b>5</b> answer &middot; <b>j</b>/<b>k</b> ' +
-        'move &middot; every row above answers the same mark block 6 shows, not a ' +
-        'second one</p>';
+        'move &middot; the rail and the scoring table are one mark, not ' +
+        'two</p>';
     }
 
     /* The one footnote that is the same on every run, carrying its own count. */
@@ -5832,8 +5864,27 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
       });
     paintLive();
     if (scroll) {
-      var tr = railTargetRow(code);
-      if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: 'center', behavior: 'instant' });
+      /* Prefer the evidence this item is judged from. Six of the 13 name a
+         target in EVIDENCE_STATE. For the rest the old behaviour -- jump to the
+         grid row -- is now invisible, because the grid is collapsed. */
+      var pane = document.getElementById(
+        'pane-' + body.getAttribute('data-local-pane'));
+      var st = ((CFG.EVIDENCE_STATE || {})[code]) || null;
+      var dest = null;
+      if (pane && st && st.scroll) dest = evTarget(pane, st.scroll);
+      if (!dest && pane && st && st.fallback) dest = evTarget(pane, st.fallback);
+      if (!dest) {
+        var tr = railTargetRow(code);
+        if (tr) {
+          var det = tr.closest ? tr.closest('details') : null;
+          if (det && !det.open) det.open = true;
+          dest = tr;
+        }
+      }
+      if (!dest && pane) dest = pane.querySelector('.taskbar') || pane;
+      if (dest && dest.scrollIntoView) {
+        dest.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
     }
   }
 
@@ -5849,6 +5900,11 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     var cd = live.querySelector('.rl-code'), q = live.querySelector('.rl-q');
     if (cd) cd.textContent = code;
     if (q) q.textContent = meta.label || '';
+    /* What THIS item measures. The global how-to-judge toggle shows all 13 at
+       once, which is a different job: this answers "what am I being asked,
+       right here" for the row the reviewer is standing on. */
+    var what = live.querySelector('.rl-what');
+    if (what) what.textContent = meta.hint || '';
     var td = activeCell(code);
     var picked = td ? td.querySelector('input[type=radio]:checked') : null;
     Array.prototype.forEach.call(live.querySelectorAll('.rl-b'), function (b) {
