@@ -89,26 +89,40 @@ def main(argv):
          "the 1-5 keys still reach all five values",
          "the rail shows three; abstain and the two NAs stay reachable")
 
-    # ---- the dead renderer must STAY dead --------------------------------
-    # Python emits all 468 answer rows. The JS chain that used to build them is
-    # unreachable -- renderPane() has no callers, and renderScoring (the sc-card,
-    # the tr[data-code], the td.sc), renderDecisions, renderVerdict and
-    # fillPrescoreNotes are reached only through it. Re-wiring any of them would
-    # double every row in the browser, and the markup gate cannot see that: it
-    # counts the served HTML, not what script adds afterwards. So the assertion is
-    # on REACHABILITY, which is the property that makes it safe.
-    def calls(fn):
-        return len(re.findall(r"[^A-Za-z0-9_.]" + fn + r"\s*\(", src)) \
-            - len(re.findall(r"function\s+" + fn + r"\s*\(", src))
-
-    emit(calls("renderPane") == 0,
-         "the JS pane builder has no call sites",
-         "%d call(s) - re-wiring it appends 36 more panes to the 36 in the markup"
-         % calls("renderPane"))
-    for fn in ("renderScoring", "renderDecisions", "renderVerdict"):
-        emit(calls(fn) <= 1,
-             "%s is reached only from the dead pane builder" % fn,
-             "%d call site(s)" % calls(fn))
+    # ---- the deleted renderer must STAY deleted ---------------------------
+    # Python emits all 468 answer rows. The JS chain that used to build them was
+    # unreachable and is now GONE -- 1,220 lines. This asserted "uncalled" while
+    # the code still existed; now that it does not, it asserts ABSENT, which is
+    # the stronger claim and the one that actually holds.
+    #
+    # It matters because re-introducing any of them would double every row in the
+    # browser and the markup gate cannot see that: it counts the served HTML, not
+    # what script appends afterwards.
+    GONE = ("renderPane", "renderScoring", "renderDecisions", "renderVerdict",
+            "fillPrescoreNotes", "stageStrip", "markerBlock", "renderPlan",
+            "renderTimeline", "termBlock", "uiValue")
+    back = [fn for fn in GONE if re.search(r"function\s+" + fn + r"\s*\(", src)]
+    emit(not back,
+         "the deleted renderer is still absent",
+         "gone: %d of %d%s" % (len(GONE) - len(back), len(GONE),
+                               (" - RETURNED: " + ", ".join(back)) if back else ""))
+    # And nothing may CALL them either, which catches a re-add under a new name
+    # that keeps the old call sites.
+    called = [fn for fn in GONE
+              if re.search(r"[^A-Za-z0-9_.]" + fn + r"\s*\(", src)]
+    emit(not called, "and nothing calls them",
+         "call sites: %s" % (", ".join(called) if called else "none"))
+    # A third assertion stood here -- `"window.DBUI_VALUE" not in src` -- and it
+    # was worthless. Its only remaining match was the COMMENT in the generator
+    # explaining that the export had been removed, so the check went red on
+    # correct code and could only be satisfied by editing prose about itself.
+    # Pinning a token rather than a property, and the same shape as a probe that
+    # counts its own source.
+    #
+    # Deleted rather than repaired: the property is already covered. `uiValue` is
+    # in the GONE list above, so the function cannot come back unnoticed, and an
+    # export of a function that does not exist is a ReferenceError at load, which
+    # the try/catch around build() now surfaces in the page title.
 
     print("-" * 78)
     if FAILED:
