@@ -210,8 +210,18 @@ def main() -> int:
             break
 
         # --- submit anything not currently in flight -------------------------
+        # Belt and braces against the duplicate-submission bug: ask squeue what is
+        # actually in flight rather than trusting the state file alone. A restarted
+        # supervisor with lost state would otherwise resubmit running cells.
+        live_ids = set()
+        for line in sh(["squeue", "-u", os.environ.get("USER", ""), "-h", "-r", "-o", "%i"]).splitlines():
+            live_ids.add(line.strip())
         to_start = [t for t in pending if not st[t]["job"]
-                    and st[t]["attempts"] < a.max_attempts]
+                    and st[t]["attempts"] < a.max_attempts
+                    and not any(str(st[t].get("job") or "@none@") == j for j in live_ids)]
+        already = [t for t in pending if st[t]["job"] and str(st[t]["job"]) in live_ids]
+        if already:
+            print(f"[skip] already in flight, not resubmitting: {' '.join(already)}", flush=True)
         if to_start:
             wall = walls[min(max(st[to_start[0]]["attempts"], 0), len(walls) - 1)]
             # Group only tasks on the same rung, so one long task cannot drag
@@ -224,6 +234,13 @@ def main() -> int:
                 st[t]["job"] = f"{jid}_{i}" if jid else None
                 st[t]["cpu"] = None
                 st[t]["flat"] = 0
+
+        # Persist BEFORE sleeping. State was previously written only at the end of
+        # a poll cycle, so a supervisor restarted inside its first 600 s came up
+        # with empty state and resubmitted cells already in flight. That happened
+        # on 2026-09-01 and produced 52 array elements for 37 tasks, with ten cells
+        # holding two concurrent runs writing the same directory.
+        state_f.write_text(json.dumps(st, indent=1))
 
         time.sleep(a.poll)
 
