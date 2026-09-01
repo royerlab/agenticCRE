@@ -3836,7 +3836,20 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
 
 # The renderer. Builds every pane, the nav, the rubric rail, the reviewer bar and
 # the generated CSS from DESIGNBENCH.runs.
-RENDERER_JS = r"""/* ============================================================================
+RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: renderPane and the 36
+     functions reached only through it -- the pane, scoring-grid, decision, verdict,
+     marker, stage-strip and terms builders. Python emits all of that now.
+
+     Reachability was computed, not eyeballed: roots are the functions called from
+     top-level code (build, applyEvidence), edges are call references, and anything
+     unreachable went. The list was then checked for functions used WITHOUT a call --
+     passed by reference or exported -- which found `window.DBUI_VALUE = uiValue`
+     that the call graph had missed. It has no reader anywhere in the file, so it
+     went too; the build-time ui_value() in Python does that job and can refuse.
+
+     check_vocab asserts renderPane stays uncalled. The markup is byte-identical
+     across this deletion, which is the proof that nothing live was removed. */
+/* ============================================================================
    Renderer. Everything on screen below the topbar is built here, in a loop over
    window.DESIGNBENCH.runs. Adding a run to the data adds a pane, a nav button, a
    pane-visibility CSS rule and a scoring panel, with no other change.
@@ -3898,17 +3911,6 @@ RENDERER_JS = r"""/* ===========================================================
   var TOKEN_RE = /\[\[(real|off|orc|ct):([^\[\]<>]*)\]\]/g;
   var TP_VOCAB = DB.tp_vocab || 'the stage vocabulary';
 
-  function tokensToHtml(t) {
-    if (!t) return '';
-    return String(t).replace(TOKEN_RE, function (_m, kind, txt) {
-      if (kind === 'real' || kind === 'off') {
-        return '<mark class="' + (kind === 'real' ? 'tp-real' : 'tp-off') +
-               '" title="' + (kind === 'real' ? 'one of ' : 'not one of ') + TP_VOCAB +
-               '">' + txt + '</mark>';
-      }
-      return '<mark class="' + (kind === 'orc' ? 'orc-n' : 'ct') + '">' + txt + '</mark>';
-    });
-  }
 
   /* Attribute-safe escape, for the few places a data string becomes an
      attribute value rather than element content. */
@@ -3921,42 +3923,11 @@ RENDERER_JS = r"""/* ===========================================================
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
-  function el(tag, cls, htmlOrNull) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (htmlOrNull != null) n.innerHTML = htmlOrNull;
-    return n;
-  }
 
   /* ---- block 1: the plan spine -------------------------------------------
      Consecutive entries of one family share one block, and a family whose every
      entry has a null body gets the `miss` treatment. The absence is the point:
      it is only visible if it keeps the position it belongs in. */
-  function renderPlan(items) {
-    if (!items || !items.length) {
-      return '<p class="none">No plan was recorded for this run.</p>';
-    }
-    var out = [], i = 0;
-    while (i < items.length) {
-      var fam = items[i].family, j = i, parts = [], allMiss = true;
-      while (j < items.length && items[j].family === fam) {
-        var e = items[j];
-        if (e.body == null) {
-          parts.push('<p class="none">not stated</p>');
-        } else {
-          allMiss = false;
-          if (e.label) parts.push('<div class="pb-lab">' + esc(e.label) + '</div>');
-          parts.push(tokensToHtml(e.body));
-        }
-        j++;
-      }
-      out.push('<div class="pblock' + (allMiss ? ' miss' : '') + '">' +
-               '<div class="pb-fam">' + esc(fam) + '</div>' +
-               '<div class="pb-body">' + parts.join('') + '</div></div>');
-      i = j;
-    }
-    return out.join('');
-  }
 
   /* ---- block 2: who did what, and when -----------------------------------
      "Wall clock" used to mean two different things on one screen. The pane header
@@ -3972,45 +3943,6 @@ RENDERER_JS = r"""/* ===========================================================
      relationship costs a clause and removes the contradiction -- which an
      unlabelled pair invites a reviewer to resolve by distrusting the whole pane.
      `endToEnd` is the header's figure, passed in for exactly that sentence. */
-  function renderTimeline(tl, endToEnd) {
-    if (!tl || !tl.lanes || !tl.lanes.length) {
-      return '<p class="none">No execution log for this run.</p>';
-    }
-    var note = '<p class="wf-note">First tool call to last: <b>' + esc(tl.wall) +
-      '</b>' + (endToEnd && endToEnd !== tl.wall
-        ? ', inside <b>' + esc(endToEnd) + '</b> end to end — the difference is setup, ' +
-          'the model thinking before the first call, and teardown, none of which this ' +
-          'track can see'
-        : '') + '. ' +
-      'Tool calls occupy <b>' + tl.tool_pct + '%</b> of that envelope — the rest is ' +
-      'the model thinking between calls. Lanes overlap, so these are concurrent ' +
-      'tracks, not a ' +
-      'sequence: durations are interval unions and must never be added together. A ' +
-      'dashed bar is a <em>delegation</em> — its span contains a sub-agent\'s entire ' +
-      'run, so it is excluded from the caller\'s own-work total. Gridlines mark the ' +
-      'quarters of the wall clock and every lane shares that scale. Any call shorter ' +
-      'than <b>' + esc(tl.bar_floor) + '</b> is drawn at the same minimum width, so the ' +
-      'shortest bars are not to scale against each other — hover one for its real ' +
-      'duration.</p>';
-    var rows = tl.lanes.map(function (ln) {
-      var bars = (ln.bars || []).map(function (b) {
-        var deleg = b.tool === 'Agent';
-        return '<span class="bar' + (b.err ? ' err' : '') + (deleg ? ' deleg' : '') +
-               '" title="' + att(b.tool) + ' &mdash; ' + att(b.dur) +
-               (deleg ? ' (delegated; contains a sub-agent)' : '') +
-               '" style="left:' + b.left + '%;width:' + b.width + '%"></span>';
-      }).join('');
-      var delegTxt = ln.deleg ? ' &middot; ' + ln.deleg + ' delegated' : '';
-      var aidTxt = ln.agent_id ? ' &middot; ' + esc(ln.agent_id) : '';
-      return '<details class="lane l-' + esc(ln.kind) + '" open><summary>' +
-             '<span class="ln-role">' + esc(ln.role) + '</span>' +
-             '<span class="ln-meta">' + ln.calls + ' calls &middot; own work ' +
-             esc(ln.own_work) + delegTxt + ' &middot; span ' + esc(ln.span) + aidTxt +
-             '</span></summary><div class="ln-body"><div class="ln-track">' + bars +
-             '</div><p class="ln-tally">' + esc(ln.tally) + '</p></div></details>';
-    }).join('');
-    return note + rows;
-  }
 
   /* ---- block 3, grouped by agent turn ------------------------------------
      One panel per CONTIGUOUS run of calls by the same agent, because the
@@ -4039,33 +3971,11 @@ RENDERER_JS = r"""/* ===========================================================
      before stripping: without that, `<h5>PLAN</h5><p>Target population…` fuses
      into `PLANTarget population…`, which is where several unparseable gists came
      from rather than from the agent writing badly. */
-  function plainText(h) {
-    return tokensToText(String(h == null ? '' : h))
-      .replace(/<\/(p|div|h[1-6]|li|tr|br)>/gi, ' ')
-      .replace(/<br\s*\/?>/gi, ' ')
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-  function tokensToText(t) {
-    return String(t).replace(TOKEN_RE, function (_m, _k, txt) { return txt; });
-  }
 
   /* The agent's own first sentence. Never a summary: if no sentence boundary is
      found inside the cap, the opening is shown CUT and says so, because an
      unmarked truncation reads as a complete thought the agent never finished. */
   var GIST_CAP = 240;
-  function firstSentence(h) {
-    var t = plainText(h);
-    if (!t) return null;
-    var m = /^([\s\S]{12,240}?[.!?])(\s|$)/.exec(t);
-    if (m) return { text: m[1], cut: false };
-    if (t.length <= GIST_CAP) return { text: t, cut: false };
-    var s = t.slice(0, GIST_CAP);
-    var sp = s.lastIndexOf(' ');
-    return { text: (sp > 60 ? s.slice(0, sp) : s), cut: true };
-  }
 
   /* ---- the tool glossary -------------------------------------------------
      Glosses the tool VOCABULARY; it never rewrites the agent's sentence. The
@@ -4085,10 +3995,6 @@ RENDERER_JS = r"""/* ===========================================================
     return { sci: out, plumbing: g.plumbing || {}, raw: g };
   })();
 
-  function toolAct(tool) {
-    var e = (GLOSS.raw.sci || {})[tool] || (GLOSS.plumbing || {})[tool];
-    return e && e.act ? e.act : null;
-  }
 
   /* Substitution over TEXT ONLY, on identifiers that carry an underscore. */
   var GLOSS_RE = (function () {
@@ -4100,158 +4006,13 @@ RENDERER_JS = r"""/* ===========================================================
     }).join('|') + ')\\b', 'g');
   })();
 
-  function glossText(t) {
-    if (!GLOSS_RE) return esc(t);
-    var out = '', last = 0, m;
-    GLOSS_RE.lastIndex = 0;
-    while ((m = GLOSS_RE.exec(t))) {
-      out += esc(t.slice(last, m.index));
-      var e = GLOSS.sci[m[1]];
-      out += '<span class="gl" title="' + att(m[1]) + '">' +
-             esc(e.noun || m[1]) + '</span>';
-      last = m.index + m[1].length;
-    }
-    return out + esc(t.slice(last));
-  }
 
-  function renderDecisions(pane, decs) {
-    var list = pane.querySelector('.rlist');
-    if (!decs || !decs.length) {
-      list.innerHTML = '<p class="none">No calls were recorded for this run.</p>';
-      return;
-    }
-
-    /* Contiguous turns. A turn ends when the acting role changes. */
-    var turns = [], cur = null;
-    decs.forEach(function (d) {
-      if (!cur || cur.role !== d.role) {
-        cur = { role: d.role, rows: [] };
-        turns.push(cur);
-      }
-      cur.rows.push(d);
-    });
-
-    var frag = document.createDocumentFragment();
-    turns.forEach(function (t, ti) {
-      var reasoned = t.rows.filter(function (d) { return d.is_decision; }).length;
-      var quiet = t.rows.length - reasoned;
-      var failed = t.rows.filter(function (d) { return !d.ok; }).length;
-      var steps = t.rows.map(function (d) { return d.step; });
-      var panel = el('div', 'turn t-' + t.role);
-      panel.setAttribute('data-turn', String(ti + 1));
-      panel.setAttribute('data-role', t.role);
-      panel.innerHTML =
-        '<div class="turn-h"><span class="rr-who r-' + esc(t.role) + '">' +
-        esc((DB.role_labels || {})[t.role] || t.role) + '</span>' +
-        '<span class="turn-meta">turn ' + (ti + 1) + ' of ' + turns.length +
-        ' &middot; steps ' + esc(String(steps[0])) + '&ndash;' +
-        esc(String(steps[steps.length - 1])) + ' &middot; ' +
-        t.rows.length + ' call' + (t.rows.length === 1 ? '' : 's') +
-        ' &middot; ' + reasoned + ' with a stated reason' +
-        (quiet ? ', ' + quiet + ' without' : '') +
-        (failed ? ' &middot; <b class="bad">' + failed + ' failed</b>' : '') +
-        '</span></div><div class="turn-rows"></div>';
-      var host = panel.querySelector('.turn-rows');
-      t.rows.forEach(function (d) { host.appendChild(decisionRow(d)); });
-      frag.appendChild(panel);
-    });
-
-    /* The complete call-by-call log, at the foot and collapsed. A compact table
-       rather than a second copy of every row: it answers "what happened in what
-       order", which the panels deliberately break up by agent. */
-    var techRows = decs.map(function (d) {
-      return '<tr' + (d.ok ? '' : ' data-failed="1"') + '>' +
-        '<td class="tk-s">' + esc(String(d.step)) + '</td>' +
-        '<td class="tk-r"><span class="rr-who r-' + esc(d.role) + '">' +
-        esc((DB.role_labels || {})[d.role] || d.role) + '</span></td>' +
-        '<td class="tk-t">' + esc(d.tool) + '</td>' +
-        '<td class="tk-d">' + esc(d.dur || '') + '</td>' +
-        '<td class="tk-w">' + (d.is_decision ? 'reason recorded' :
-          '<span class="tk-none">no reason recorded</span>') + '</td>' +
-        '<td class="tk-o">' + (d.ok ? '' : '<b class="bad">failed</b>') + '</td>' +
-        '</tr>';
-    }).join('');
-    var tech = el('details', 'techlog');
-    tech.innerHTML = '<summary>Every call in order, ' + decs.length +
-      ' of them &mdash; the technical log</summary>' +
-      '<p class="tk-note">The panels above group the same calls by which agent ' +
-      'made them. This is the raw sequence, including the ' +
-      decs.filter(function (d) { return !d.is_decision; }).length +
-      ' calls with no recorded reason.</p>' +
-      '<div class="scroll"><table class="tk"><thead><tr><th>step</th><th>agent</th>' +
-      '<th>tool</th><th>took</th><th>reason</th><th></th></tr></thead><tbody>' +
-      techRows + '</tbody></table></div>';
-    frag.appendChild(tech);
-
-    list.innerHTML = '';
-    list.appendChild(frag);
-  }
 
   /* One call. Keeps every attribute the existing filters and the evidence
      buttons depend on, so "decisions only", "failed only" and the per-role
      buttons behave exactly as before -- including the default rule that folds
      calls with no recorded reason. */
-  function decisionRow(d) {
-    var durTxt = d.dur ? '&middot; ' + esc(d.dur) : '';
-    var failTxt = d.ok ? '' : ' &middot; <b class="bad">failed</b>';
-    var act = toolAct(d.tool);
-    var gist = d.is_decision ? firstSentence(d.why_html) : null;
 
-    var why;
-    if (!d.is_decision) {
-      why = '<p class="rr-nowhy">No reason recorded for this call.</p>';
-    } else {
-      var g = '<p class="gist">' +
-        (gist ? glossText(gist.text) : '') +
-        (gist && gist.cut
-          ? '<span class="gist-cut"> &hellip; first sentence continues; open the ' +
-            'full reasoning</span>'
-          : '') + '</p>';
-      var body = d.dup
-        /* 31 of 36 runs paste the plan verbatim into the first call's reasoning.
-           Block 1 already renders it. */
-        ? '<p class="rr-dupnote">This is the plan from block 1, repeated word for ' +
-          'word.</p><div class="rr-why">' + tokensToHtml(d.why_html) + '</div>'
-        : '<div class="rr-why">' + tokensToHtml(d.why_html) + '</div>';
-      why = g + '<details class="rr-full"><summary>the agent\'s full reasoning, ' +
-        'word for word, with the raw tool names</summary>' + body + '</details>';
-    }
-
-    var row = el('div', 'rrow',
-      '<div class="rr-head">' +
-      '<span class="rr-tool" title="' + att(d.tool) + '">' +
-      esc(act || d.tool) + '</span>' +
-      '<span class="rr-meta">step ' + esc(String(d.step)) + ' ' + durTxt + failTxt +
-      '</span></div>' + why +
-      '<details class="rr-io"><summary>arguments &amp; result</summary>' +
-      '<div class="io"><span class="io-k">asked for</span><code></code></div>' +
-      '<div class="io"><span class="io-k">came back</span><code></code></div>' +
-      '</details>');
-    row.setAttribute('data-hasr', d.is_decision ? '1' : '0');
-    row.setAttribute('data-role', d.role);
-    row.setAttribute('data-ok', d.ok ? '1' : '0');
-    var codes = row.querySelectorAll('.rr-io code');
-    fillIO(codes[0], d.asked_for, d.asked_for_trim, 'asked_for');
-    fillIO(codes[1], d.returned, d.returned_trim, 'returned');
-    return row;
-  }
-
-  function fillIO(code, text, trim, field) {
-    var s = text == null ? '' : String(text);
-    code.textContent = s;
-    var i;
-    if (trim) {
-      i = el('i', 'trim');
-      i.textContent = ' … ' + Number(trim).toLocaleString('en-US') +
-                      ' more characters, trimmed';
-      code.appendChild(i);
-    } else if (s.length >= (IO_CAPS[field] || Infinity) && /\.\.\.$/.test(s.replace(/\s+$/, ''))) {
-      i = el('i', 'trim');
-      i.textContent = ' … truncated before this page saw it; the discarded length ' +
-                      'was not recorded';
-      code.appendChild(i);
-    }
-  }
 
   /* ---- block 4: what it concluded ----------------------------------------
      Typed off runs[].conclusion, which carries two fields the old raw-schema
@@ -4274,136 +4035,9 @@ RENDERER_JS = r"""/* ===========================================================
      page -- the config lives on `window.DBCONFIG`. Had it resolved to a local
      declared later in source order it would have read undefined and shipped an
      empty table with no error at all. */
-  function termTable() {
-    return ((window.DBCONFIG || {}).TERMS) || [];
-  }
 
-  function termsInRun(run) {
-    var hay = JSON.stringify(run), out = [];
-    termTable().forEach(function (e) {
-      var hit;
-      if (/^\w+$/.test(e.t)) {
-        /* Word-bounded, the same bound the build measured. Without it, `ISM`
-           would be reported present because `ISM_random_seed_42` is in the run. */
-        hit = new RegExp('\\b' + e.t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
-                         '\\b').test(hay);
-      } else {
-        hit = hay.indexOf(e.t) >= 0;
-      }
-      if (hit) out.push(e);
-    });
-    return out;
-  }
 
-  function termBlock(run) {
-    var t = termsInRun(run);
-    if (!t.length) return '';
-    return '<details class="terms" open><summary class="terms-h">Terms used in ' +
-      'this run &middot; ' + t.length + ' &mdash; the run\'s own wording is left ' +
-      'exactly as written</summary><dl class="terms-l">' +
-      t.map(function (e) {
-        return '<dt>' + esc(e.t) + '</dt><dd>' + esc(e.d) + '</dd>';
-      }).join('') + '</dl></details>';
-  }
 
-  function renderVerdict(c) {
-    if (!c) return '<p class="none">No structured verdict.</p>';
-    var rows = [];
-    function row(lab, bodyHtml, head) {
-      if (!bodyHtml) return;
-      rows.push('<div class="vrow' + (head ? ' vd-head' : '') + '">' +
-                '<div class="v-k">' + lab + '</div>' +
-                '<div class="v-v">' + bodyHtml + '</div></div>');
-    }
-    /* Four `conclusion` fields are dicts and two are lists, so a renderer that
-       drops a value straight into innerHTML prints `[object Object]` the moment a
-       field's shape changes upstream. Rather than trust every call site, the two
-       helpers that reach innerHTML refuse a non-scalar and render a LOUD marker.
-
-       The point is that the failure has to be noticeable. `[object Object]` reads
-       as a rendering smudge and gets scrolled past; BIO-5 is scored off
-       `confidence`, so across 7 reviewers x 30 runs an unrendered field would
-       produce roughly 210 abstains and we would conclude the item is hard when it
-       is only broken. */
-    function scalar(v, where) {
-      if (v == null) return '';
-      var t = typeof v;
-      if (t === 'string' || t === 'number' || t === 'boolean') return String(v);
-      if (window.console && window.console.error) {
-        window.console.error('[designbench] conclusion.' + where + ' is a ' +
-          (Array.isArray(v) ? 'list' : t) + ', not a scalar. Refusing to stringify ' +
-          'it. Value: ' + JSON.stringify(v));
-      }
-      return '<b class="bad">[' + esc(where) + ' could not be rendered \u2014 it is ' +
-             (Array.isArray(v) ? 'a list' : 'an object') + ', not text. Report this; ' +
-             'do not score this item from it.]</b>';
-    }
-    function p(v, where) {
-      var t = scalar(v, where || 'field');
-      return t ? '<p>' + t + '</p>' : '';
-    }
-    function ul(a, where) {
-      if (!a) return '';
-      if (!a.length) return '';
-      if (!Array.isArray(a)) return '<p>' + scalar(a, where || 'field') + '</p>';
-      return '<ul class="v-list">' + a.map(function (x, i) {
-        return '<li>' + scalar(x, (where || 'field') + '[' + i + ']') + '</li>';
-      }).join('') + '</ul>';
-    }
-    function kv(k, vHtml) {
-      return '<div class="v-kv"><span class="v-kk">' + esc(k) + '</span>' +
-             '<div class="v-kv-v">' + vHtml + '</div></div>';
-    }
-
-    row('Verdict', p(c.verdict, 'verdict'), true);
-    row('Why', p(c.why, 'why'));
-
-    var tp = c.target_population || {};
-    var tpParts = [];
-    if ((tp.cell_types || []).length) {
-      tpParts.push(kv('cell types', ul(tp.cell_types, 'target_population.cell_types')));
-    }
-    if ((tp.timepoints || []).length) {
-      tpParts.push(kv('timepoints', ul(tp.timepoints, 'target_population.timepoints')));
-    }
-    row('Target population', tpParts.join(''));
-
-    row('Off-target excluded', ul(c.off_target_excluded, 'off_target_excluded'));
-    row('Objective', p(c.objective, 'objective'));
-
-    if (c.prior) {
-      var pk = Object.keys(c.prior).filter(function (k) { return c.prior[k]; });
-      if (pk.length) {
-        row('Prior / seed', pk.map(function (k) {
-          return kv(String(k).replace(/_/g, ' '), p(c.prior[k], 'prior.' + k));
-        }).join(''));
-      }
-    }
-
-    row('Rationale', p(c.rationale, 'rationale'));
-
-    var cf = c.confidence || {};
-    var cfParts = [];
-    /* confidence.value is a number by contract; scalar() keeps that honest. */
-    if (cf.value != null) {
-      cfParts.push('<p class="v-num">' + esc(scalar(cf.value, 'confidence.value')) + '</p>');
-    }
-    if (cf.basis) cfParts.push(p(cf.basis, 'confidence.basis'));
-    row('Confidence', cfParts.join(''));
-
-    row('Limitations it noted', ul(c.limitations, 'limitations'));
-
-    var o = c.oracle_used || {};
-    var ok2 = ['name', 'atlas', 'version'].filter(function (k) { return o[k]; });
-    if (ok2.length) {
-      row('Oracle used', ok2.map(function (k) {
-        return kv(k, p(o[k], 'oracle_used.' + k));
-      }).join(''));
-    }
-    row('Sequences', '<p>' + esc(scalar(c.sequences == null ? 0 : c.sequences,
-                                        'sequences')) + ' produced</p>');
-    return tokensToHtml(rows.join(''));
-  }
 
   /* ---- block 4b: marker evidence, per label ------------------------------
      Round 1's longest item: eighteen minutes on BIO-6, because answering "is the
@@ -4441,17 +4075,6 @@ RENDERER_JS = r"""/* ===========================================================
      fact queried three times -- a false miss on the exact row BIO-6 turns on.
      A detached textarea decodes every entity form and creates no elements. */
   var DECODER = null;
-  function decodeEntities(t) {
-    if (!DECODER) DECODER = document.createElement('textarea');
-    DECODER.innerHTML = t;
-    return DECODER.value;
-  }
-  function bareLabel(s) {
-    return decodeEntities(
-      String(s == null ? '' : s)
-        .replace(/\[\[(?:real|off|orc|ct):([^\[\]<>]*)\]\]/g, '$1')
-        .replace(/<[^>]*>/g, ''));
-  }
 
   /* Normalisation for MATCHING only. Never shown.
 
@@ -4461,33 +4084,11 @@ RENDERER_JS = r"""/* ===========================================================
      "not queried" about a label the run queried at step 13. A fabricated miss is
      the worst failure this block has, because BIO-6 is scored off exactly that
      distinction. */
-  function normLabel(s) {
-    return bareLabel(s).toLowerCase()
-      .split(';')[0]
-      .replace(/\([^)]*\)\s*$/, '')
-      .replace(/_/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/\s+cells?$/, '')
-      .trim();
-  }
 
   /* Every key a single stored label names. The primary is the row; anything after
      the `;` is a secondary context the conclusion also names, so it must not be
      reported as "queried, never named". On L3 that clause names `somite` and
      `adaxial cell`, both of which the run queried -- three false rows without this. */
-  function labelAliases(raw) {
-    var bare = bareLabel(raw);
-    var keys = [normLabel(raw)];
-    var rest = bare.split(';').slice(1).join(';');
-    if (rest) {
-      rest.replace(/^[^:]*:/, '').split(',').forEach(function (part) {
-        var k = normLabel(part);
-        if (k && keys.indexOf(k) < 0) keys.push(k);
-      });
-    }
-    return keys.filter(function (k) { return !!k; });
-  }
 
   /* `(proxy: 'X')` inside a target label is its own claim and gets its own row:
      BIO-4a asks whether the substitution is defensible, which needs the proxy's
@@ -4498,27 +4099,6 @@ RENDERER_JS = r"""/* ===========================================================
      result routinely arrives with a structure still open -- P4 step 13 closes its
      `genes` array and never closes `log_fold_changes`. JSON.parse is therefore
      useless here and the readable prefix is the evidence. */
-  function pullStrings(src, key) {
-    var m = new RegExp('"' + key + '"\\s*:\\s*\\[([\\s\\S]*?)(\\]|$)').exec(src || '');
-    if (!m) return null;
-    var out = [], re = /"((?:[^"\\]|\\.)*)"/g, x;
-    while ((x = re.exec(m[1]))) out.push(x[1]);
-    return { items: out, closed: m[2] === ']' };
-  }
-  function pullNumbers(src, key) {
-    var m = new RegExp('"' + key + '"\\s*:\\s*\\[([\\s\\S]*?)(\\]|$)').exec(src || '');
-    if (!m) return null;
-    /* A value counts only when a delimiter proves it ended. Without the lookahead
-       the last entry of a truncated array is whatever digits survived the cut: P4
-       step 13 ends `..., 7....`, and the greedy form read that as the fold-change
-       `7` and printed it beside `mcl1a`. A wrong number is worse than a missing
-       one, because "cut off" is visibly not evidence and `7` looks exactly like
-       evidence. This is what makes the count 22, matching two independent
-       measurements of the same array. */
-    var out = [], re = /(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*(?=,|\])/g, x;
-    while ((x = re.exec(m[1]))) out.push(x[1]);
-    return { items: out, closed: m[2] === ']' };
-  }
 
   /* One queried label's output, quoted. Three shapes exist in the corpus and the
      third is not in the spec: de_analysis can return an error string ("Atlas file
@@ -4529,275 +4109,11 @@ RENDERER_JS = r"""/* ===========================================================
   /* Which of the five things happened. The key that matters is whether a list was
      PRESENT, whether it CLOSED, and how many items were readable -- an unclosed
      array with items in it is a cut list, not an absent one. */
-  function classify(src) {
-    src = String(src || '');
-    var keys = ['genes', 'markers', 'peaks'];
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      var m = new RegExp('"' + k + '"\\s*:\\s*\\[([\\s\\S]*?)(\\]|$)').exec(src);
-      if (!m) continue;
-      var body = m[1], closed = m[2] === ']';
-      /* peaks are objects; genes and markers are strings. */
-      var count = k === 'peaks'
-        ? (body.match(/"peak_id"\s*:/g) || []).length
-        : (body.match(/"((?:[^"\\]|\\.)*)"/g) || []).length;
-      if (count === 0) {
-        return { kind: closed ? 'empty' : 'cutnone', key: k, closed: closed };
-      }
-      return { kind: closed ? 'list' : 'cut', key: k, closed: closed, count: count };
-    }
-    if (/"error"\s*:/.test(src)) return { kind: 'error' };
-    if (!src.replace(/\s+/g, '')) return { kind: 'noreply' };
-    return { kind: 'none' };
-  }
 
-  function quoteMarkerOutput(call) {
-    var src = call.returned || '';
-    var c = classify(src);
 
-    /* Gene/value pairs, when both arrays are there. Paired by index, never
-       sorted, values delimiter-proven, missing ones shown as cut off. */
-    var genes = pullStrings(src, 'genes');
-    var vals = pullNumbers(src, 'log_fold_changes');
-    if (genes && genes.items.length && vals) {
-      var rows = genes.items.map(function (g, i) {
-        var v = i < vals.items.length
-          ? '<span class="mk-v">' + esc(vals.items[i]) + '</span>'
-          : '<span class="mk-cut">cut off</span>';
-        return '<li><span class="mk-g">' + esc(g) + '</span>' + v + '</li>';
-      }).join('');
-      return '<ul class="mk-pairs">' + rows + '</ul>' +
-        '<p class="mk-count">' + genes.items.length + ' gene symbol' +
-        (genes.items.length === 1 ? '' : 's') + ' recorded, ' +
-        vals.items.length + ' fold-change' + (vals.items.length === 1 ? '' : 's') +
-        ' readable' +
-        (genes.items.length > vals.items.length
-          ? ', ' + (genes.items.length - vals.items.length) + ' cut off'
-          : '') +
-        '. Paired by position in the tool output, not sorted.</p>';
-    }
-
-    if (c.kind === 'list' || c.kind === 'cut') {
-      var out = '';
-      if (c.key === 'markers') {
-        var mk = pullStrings(src, 'markers');
-        out = '<ul class="mk-pairs mk-flat">' + mk.items.map(function (g) {
-          return '<li><span class="mk-g">' + esc(g) + '</span></li>';
-        }).join('') + '</ul>';
-        var tf = pullStrings(src, 'tf_families');
-        if (tf && tf.items.length) {
-          out += '<p class="mk-count">TF families: ' +
-                 tf.items.map(esc).join(', ') + '</p>';
-        }
-        var ev = /"evidence"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(src);
-        if (ev) out += '<p class="mk-count">Evidence stated: ' + esc(ev[1]) + '</p>';
-      }
-      var what = c.key === 'peaks' ? 'peak' : (c.key === 'genes' ? 'gene' : 'marker');
-      out += '<p class="mk-count mk-' + c.kind + '">' + c.count + ' ' + what +
-        (c.count === 1 ? '' : 's') + ' readable' +
-        (c.kind === 'cut'
-          ? '. <b>The list had started when the reply was cut off</b> — what is ' +
-            'here is the beginning of it, not all of it. The rest was never ' +
-            'recorded, so neither you nor this page can see it.'
-          : '. The list is complete.') + '</p>';
-      return out;
-    }
-
-    /* An empty list is evidence about the RUN: it asked, and there was nothing. */
-    if (c.kind === 'empty') {
-      return '<p class="mk-state mk-empty">It asked, and the tool returned an ' +
-             '<b>empty ' + esc(c.key) + ' list</b>. That is an answer about this ' +
-             'run, not a gap in our recording.</p>';
-    }
-    /* Cut before a single item arrived: evidence about OUR RECORDING. */
-    if (c.kind === 'cutnone') {
-      return '<p class="mk-state mk-cutnone">It asked, and the reply was ' +
-             '<b>cut off before any ' + esc(c.key) + ' arrived</b>. Whether the ' +
-             'list was empty or long is not recoverable from this page.</p>';
-    }
-    /* An error is a third answer, and on P4 it lands on the requested target. */
-    if (c.kind === 'error') {
-      var er = /"error"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(src);
-      var alt = pullStrings(src, 'available_celltypes');
-      return '<p class="mk-state mk-error">It asked, and the tool returned an ' +
-             '<b>error rather than a list</b>' +
-             (er ? ': <q class="mk-errq">' + esc(er[1]) + '</q>' : '.') +
-             ' This is not marker evidence. Do not read it as any.</p>' +
-             (alt && alt.items.length
-               ? '<p class="mk-count">The tool offered ' + alt.items.length +
-                 ' other labels instead: ' + alt.items.map(esc).join(', ') + '</p>'
-               : '');
-    }
-    if (c.kind === 'noreply') {
-      return '<p class="mk-state mk-none">It asked, and <b>nothing was recorded ' +
-             'as coming back</b>.</p>';
-    }
-    /* Structured nothing. Quote the reply so it cannot be mistaken for evidence. */
-    return '<p class="mk-state mk-none">It asked, and the reply carried <b>no ' +
-           'list of any kind</b>. Verbatim, so you can see what it was:</p>' +
-           '<pre class="mk-raw"></pre>';
-  }
-
-  function markerBlock(run) {
-    var decs = run.decisions || [];
-    var c = run.conclusion || {};
-
-    /* Index every marker/DE query the run made, keyed on the normalised celltype. */
-    var index = {}, order = [];
-    decs.forEach(function (d) {
-      if (!MARKER_TOOLS[d.tool]) return;
-      var m = CT_KEY_RE.exec(d.asked_for || '');
-      if (!m) return;
-      var k = normLabel(m[1]);
-      if (!index[k]) { index[k] = []; order.push(k); }
-      index[k].push({ step: d.step, tool: d.tool, asked: m[1],
-                      returned: d.returned, ok: d.ok });
-    });
-
-    /* The labels the run named, in the order it named them. */
-    var labels = [], used = {};
-    function addLabel(raw, kind) {
-      var bare = bareLabel(raw).trim();
-      if (!bare) return;
-      var k = normLabel(raw);
-      labels.push({ raw: raw, bare: bare, key: k, kind: kind,
-                    aliases: labelAliases(raw) });
-    }
-    var tp = c.target_population || {};
-    (tp.cell_types || []).forEach(function (s) {
-      addLabel(s, 'target');
-      var pm = PROXY_RE.exec(bareLabel(s));
-      /* The proxy is a separate claim, so it is a separate row. */
-      if (pm) addLabel(pm[1], 'proxy');
-      /* And so is every name after the `;`. Registering them as aliases stopped
-         them being reported as "queried, never named" -- but aliases alone get no
-         row, so L3's DE queries on `somite` (step 14) and `adaxial cell` (step 15)
-         rendered NOWHERE. That traded a visible false claim for silently dropping
-         two calls' evidence, which is worse: the reviewer cannot see what is
-         missing. Each secondary name now gets its own row and carries its own
-         calls. */
-      var extraNames = labelAliases(s).slice(1);
-      extraNames.forEach(function (nm) {
-        if (nm) addLabel(nm, 'secondary');
-      });
-    });
-    (c.off_target_excluded || []).forEach(function (s) { addLabel(s, 'off'); });
-
-    if (!labels.length && !order.length) return '';
-
-    function rowFor(l) {
-      var calls = index[l.key];
-      /* Every name this label carries counts as named, not just the primary. */
-      (l.aliases || [l.key]).forEach(function (k) { used[k] = 1; });
-      var cls = 'mk-row mk-' + l.kind;
-      var tag = l.kind === 'target' ? 'target'
-              : l.kind === 'proxy' ? 'proxy'
-              : l.kind === 'secondary' ? 'named as secondary context'
-              : 'off-target';
-      if (calls && calls.length) {
-        return { html: '<div class="' + cls + '" data-state="queried">' +
-          '<div class="mk-lab"><b>' + tokensToHtml(l.raw) + '</b>' +
-          '<span class="mk-tag">' + tag + '</span></div>' +
-          '<div class="mk-out">' + calls.map(function (call) {
-            return '<div class="mk-call" data-step="' + att(String(call.step)) + '">' +
-              '<div class="mk-meta">' + esc(call.tool) + ' &middot; step ' +
-              esc(String(call.step)) + ' &middot; asked for "' + esc(call.asked) +
-              '"' + (call.ok ? '' : ' &middot; <b class="bad">failed</b>') + '</div>' +
-              quoteMarkerOutput(call) +
-              '<details class="mk-full"><summary>the unaltered result</summary>' +
-              '<pre class="mk-raw-full"></pre></details></div>';
-          }).join('') + '</div></div>', calls: calls };
-      }
-      /* An entry like P4's "all other 24hpf celltypes (background)" is not a single
-         label at all, so "not queried" would be the wrong thing to say about it. */
-      if (/all other|background/i.test(l.bare)) {
-        return { html: '<div class="' + cls + '" data-state="notlabel">' +
-          '<div class="mk-lab"><b>' + tokensToHtml(l.raw) + '</b>' +
-          '<span class="mk-tag">' + tag + '</span></div>' +
-          '<div class="mk-out"><p class="mk-none">Not a single label &mdash; this ' +
-          'names a set, so there is no one population to have queried markers ' +
-          'for.</p></div></div>', calls: null };
-      }
-      return { html: '<div class="' + cls + '" data-state="notqueried">' +
-        '<div class="mk-lab"><b>' + tokensToHtml(l.raw) + '</b>' +
-        '<span class="mk-tag">' + tag + '</span></div>' +
-        '<div class="mk-out"><p class="mk-none mk-miss">not queried</p></div></div>',
-        calls: null };
-    }
-
-    /* Collapse rule. C1 names 30 off-targets and queried none of them, so 30
-       identical rows would bury the two rows a reviewer needs. Above six, one line
-       naming every label -- nothing is dropped either way. */
-    var out = [], pending = [];
-    var offs = labels.filter(function (l) { return l.kind === 'off'; });
-    var offUnqueried = offs.filter(function (l) {
-      return !index[l.key] && !/all other|background/i.test(l.bare);
-    });
-    var collapseOff = offUnqueried.length > 6;
-
-    labels.forEach(function (l) {
-      if (collapseOff && l.kind === 'off' && !index[l.key] &&
-          !/all other|background/i.test(l.bare)) {
-        pending.push(l);
-        (l.aliases || [l.key]).forEach(function (k) { used[k] = 1; });
-        return;
-      }
-      out.push(rowFor(l).html);
-    });
-    if (pending.length) {
-      out.push('<div class="mk-row mk-off" data-state="notqueried">' +
-        '<div class="mk-lab"><b>' + pending.length + ' off-target labels</b>' +
-        '<span class="mk-tag">off-target</span></div>' +
-        '<div class="mk-out"><p class="mk-none mk-miss">not queried: ' +
-        pending.map(function (l) { return tokensToHtml(l.raw); }).join(' &middot; ') +
-        '</p></div></div>');
-    }
-
-    /* A label the run queried but never named in its conclusion, last. On P4 that
-       is `blood_progenitors` at step 133 -- a marker query the conclusion never
-       mentions, which is exactly the kind of thing BIO-6 is looking for. */
-    var extras = order.filter(function (k) { return !used[k]; });
-    extras.forEach(function (k) {
-      var calls = index[k];
-      out.push('<div class="mk-row mk-extra" data-state="queried">' +
-        '<div class="mk-lab"><b>' + esc(calls[0].asked) + '</b>' +
-        '<span class="mk-tag">queried, never named</span></div>' +
-        '<div class="mk-out"><p class="mk-count">This run queried markers for this ' +
-        'label and its conclusion does not mention it.</p>' +
-        calls.map(function (call) {
-          return '<div class="mk-call" data-step="' + att(String(call.step)) + '">' +
-            '<div class="mk-meta">' + esc(call.tool) + ' &middot; step ' +
-            esc(String(call.step)) + (call.ok ? '' : ' &middot; <b class="bad">failed</b>') +
-            '</div>' + quoteMarkerOutput(call) +
-            '<details class="mk-full"><summary>the unaltered result</summary>' +
-            '<pre class="mk-raw-full"></pre></details></div>';
-        }).join('') + '</div></div>');
-    });
-
-    return '<div class="mkblock" data-mk="' + att(run.id) + '">' +
-      '<h4 class="mk-h">Marker evidence, per label this run named</h4>' +
-      '<p class="mk-note">One row per label. A label with no marker or DE query says ' +
-      '<b>not queried</b> &mdash; an absent row and an absent call look the same, and ' +
-      'they are not. Tool output is quoted, never summarised: values are paired with ' +
-      'genes by their position in the output and are not sorted.</p>' +
-      out.join('') + '</div>';
-  }
 
   /* The raw strings go in with textContent, after the markup exists. They are
      verbatim tool I/O and must never be parsed as HTML. */
-  function fillMarkerRaw(pane, run) {
-    var decs = run.decisions || [];
-    var byStep = {};
-    decs.forEach(function (d) { byStep[String(d.step)] = d; });
-    pane.querySelectorAll('.mk-call').forEach(function (cell) {
-      var d = byStep[cell.getAttribute('data-step')];
-      if (!d) return;
-      var short = cell.querySelector('pre.mk-raw');
-      if (short) short.textContent = d.returned == null ? '' : String(d.returned);
-      var full = cell.querySelector('pre.mk-raw-full');
-      if (full) full.textContent = d.returned == null ? '' : String(d.returned);
-    });
-  }
 
   /* ---- block 2b: stage coverage strip ------------------------------------
      VER-1's mechanical work, which cost round 1 twelve minutes of opening `asked
@@ -4824,84 +4140,7 @@ RENDERER_JS = r"""/* ===========================================================
      `contains=blood` asked a narrower question than a bare stage query. */
   var STAGE_EXTRA_KEYS = ['contains', 'target_celltype', 'celltype', 'model'];
 
-  function jsonStr(src, key) {
-    var m = new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(src || '');
-    return m ? m[1] : null;
-  }
-  function jsonNum(src, key) {
-    var m = new RegExp('"' + key + '"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)').exec(src || '');
-    return m ? m[1] : null;
-  }
 
-  function stageStrip(run) {
-    var rows = [];
-    /* run is needed for the provenance line below. */
-    (run.decisions || []).forEach(function (d) {
-      if (!STAGE_TOOLS[d.tool]) return;
-      var tp = jsonStr(d.asked_for || '', 'timepoint');
-      if (!tp) return;                       // restricted to stage-bearing calls
-
-      var count = jsonNum(d.returned || '', 'count');
-      /* `decima_filter_tasks` reports the split instead of a total. Reading only
-         `count` printed an em dash on rows that do carry numbers. Quoted the same
-         way as everything else: the tool's own two figures, not their sum. */
-      var tCount = jsonNum(d.returned || '', 'target_count');
-      var bCount = jsonNum(d.returned || '', 'background_count');
-      var truncated = String(d.returned || '').length >= 1000 &&
-                      /\.\.\.$/.test(String(d.returned || '').replace(/\s+$/, ''));
-      var extras = [];
-      STAGE_EXTRA_KEYS.forEach(function (k) {
-        var v = jsonStr(d.asked_for || '', k);
-        if (v != null) extras.push(k + '=' + v);
-      });
-
-      var countCell;
-      if (!d.ok) {
-        /* A failed call asked the question and got no answer. Saying "0" here
-           would be a different and much stronger claim than what happened. */
-        countCell = '<span class="ss-fail">failed</span>';
-      } else if (count == null && (tCount != null || bCount != null)) {
-        countCell = '<span class="ss-split">' +
-          (tCount != null ? '<b class="ss-n">' + esc(tCount) + '</b> target' : '') +
-          (tCount != null && bCount != null ? ', ' : '') +
-          (bCount != null ? '<b class="ss-n">' + esc(bCount) + '</b> background' : '') +
-          '</span>';
-      } else if (count == null) {
-        /* No count in any shape this page can read. An em dash rather than a guess. */
-        countCell = '<span class="ss-none" title="This tool did not report a ' +
-                    'count in a form this page can read.">&mdash;</span>';
-      } else {
-        countCell = '<b class="ss-n' + (count === '0' ? ' ss-zero' : '') + '">' +
-                    esc(count) + '</b>';
-      }
-
-      rows.push('<tr data-step="' + att(String(d.step)) + '"' +
-        (d.ok ? '' : ' data-failed="1"') + '>' +
-        '<td class="ss-tp">' + tokensToHtml(esc(tp)) + '</td>' +
-        '<td class="ss-c">' + countCell +
-        (truncated ? '<span class="ss-trunc" title="The result was cut off at 1000 ' +
-                     'characters before this page saw it.">cut off</span>' : '') +
-        '</td>' +
-        '<td class="ss-step">' + esc(String(d.step)) + '</td>' +
-        '<td class="ss-tool">' + esc(d.tool) + '</td>' +
-        '<td class="ss-extra">' + (extras.length ? esc(extras.join(' · ')) : '') +
-        '</td></tr>');
-    });
-
-    if (!rows.length) return '';
-    return '<div class="ssblock">' +
-      '<h4 class="ss-h">Stages this run asked about</h4>' +
-      '<p class="ss-note">Every celltype-listing call that named a stage, with the ' +
-      'number of labels the tool reported back. Read from each call\'s own arguments ' +
-      'and result. This is the queried set and nothing more &mdash; whether it is as ' +
-      'wide as the run\'s conclusion is <b>VER-1</b>, and yours to judge. An em dash ' +
-      'means the tool reported no count this page can read.</p>' +
-      '<p class="ss-prov">' + esc(modelSentence(run)) + '</p>' +
-      '<div class="scroll"><table class="ss"><thead><tr>' +
-      '<th>stage asked for</th><th>labels returned</th><th>step</th><th>tool</th>' +
-      '<th>other arguments</th></tr></thead><tbody>' +
-      rows.join('') + '</tbody></table></div></div>';
-  }
 
   /* ---- the stage-token tooltip -------------------------------------------
      It used to assert "one of the ten Zebrahub Decima stage heads" while P4 names
@@ -4910,40 +4149,13 @@ RENDERER_JS = r"""/* ===========================================================
      vocabulary, and whatever the run itself called its model. Three runs name
      BOTH `decima` and `daniodecima`, so this is a list, not a value; eleven name
      none at all. */
-  function runModels(run) {
-    var seen = {}, out = [];
-    (run.decisions || []).forEach(function (d) {
-      var re = /"model"\s*:\s*"((?:[^"\\]|\\.)*)"/g, m;
-      while ((m = re.exec(d.asked_for || ''))) {
-        if (!seen[m[1]]) { seen[m[1]] = 1; out.push(m[1]); }
-      }
-    });
-    /* Sorted, so the two surfaces that print this cannot disagree about order.
-       First-appearance order is a property of the log, not of the run. */
-    return out.sort();
-  }
 
   /* ONE sentence, used by the stage tooltip and by the strip's provenance line.
      Shipped independently they disagreed -- singular "its oracle" against four
      models, sorted in one place and not the other. Two surfaces, one fact. */
-  function modelSentence(run) {
-    var models = runModels(run);
-    if (!models.length) {
-      return 'This run never named a model in its call arguments.';
-    }
-    if (models.length === 1) {
-      return 'This run named its oracle ' + models[0] +
-             ' in its own call arguments.';
-    }
-    return 'This run named ' + models.length + ' models in its own call ' +
-           'arguments: ' + models.join(', ') + '.';
-  }
   /* Three branches, because nine runs name more than one model and the mammalian
      ones name up to four -- "borzoi and catlas and census and grelu-catlas" reads
      badly and hides the count. Eleven runs name none at all. */
-  function stageTitle(run) {
-    return 'page vocabulary: ' + TP_VOCAB + '. ' + modelSentence(run);
-  }
 
   /* ---- the harness caveat ---------------------------------------------
      run3 executed 2026-08-02/03. The zebrafish stage vocabulary was wrong until
@@ -4967,79 +4179,6 @@ RENDERER_JS = r"""/* ===========================================================
          them tells a reviewer to blame the agent for our bug. Hence the violet
          treatment and the "not the agent's mistake" line, against the amber the
          false-premise banner uses. */
-  function renderCaveat(c) {
-    if (!c) return '';
-    var t = tokensToHtml;
-    var rows = [];
-
-    /* The five-second arithmetic the reviewer is meant to do, laid out so it
-       reads left to right: it asked for X, X is really Y, Y had N heads. */
-    if (c.stage_it_needed) {
-      var chain = '<b class="oc-ask">' + t(c.stage_it_needed) + '</b>';
-      if (c.stage_that_existed) {
-        chain += '<span class="oc-arrow">is</span><b class="oc-real">' +
-                 t(c.stage_that_existed.name) + '</b>' +
-                 '<span class="oc-heads">' + c.stage_that_existed.heads +
-                 ' task heads existed</span>';
-      } else {
-        /* Group B. P5 asked for 4 dpf, which genuinely has no head, so the
-           ceiling it stated was wrong but its refusal stands. Showing an empty
-           arrow here would read as a missing value rather than as the finding. */
-        chain += '<span class="oc-arrow oc-none">has no task head in the real ' +
-                 'vocabulary either &mdash; the ceiling it stated was wrong, but ' +
-                 'its refusal stands</span>';
-      }
-      rows.push('<div class="oc-chain">' + chain + '</div>');
-    }
-
-    function kv(k, v, cls) {
-      if (!v) return '';
-      return '<div class="oc-r' + (cls ? ' ' + cls : '') + '">' +
-             '<div class="oc-k">' + k + '</div><div class="oc-v">' + v + '</div></div>';
-    }
-    function chips(list, cls) {
-      return (list || []).map(function (x) {
-        return '<span class="oc-chip ' + cls + '">' + t(String(x)) + '</span>';
-      }).join('');
-    }
-
-    var given = (c.stage_list_given || []).map(function (s) {
-      var bad = c.phantom_stage && s === c.phantom_stage;
-      return '<span class="oc-chip ' + (bad ? 'oc-phantom' : 'oc-given') + '"' +
-             (bad ? ' title="This stage does not exist. The harness invented it."' : '') +
-             '>' + t(String(s)) + (bad ? ' &#10007;' : '') + '</span>';
-    }).join('');
-    rows.push(kv('It was given', given));
-    rows.push(kv('The real list', chips(c.stage_list_real, 'oc-given')));
-
-    if ((c.hidden_stages || []).length) {
-      rows.push(kv('Hidden from it', (c.hidden_stages).map(function (h) {
-        return '<span class="oc-chip oc-hidden">' + t(String(h.stage)) +
-               (h.also_written ? ' <i>= ' + t(String(h.also_written)) + '</i>' : '') +
-               '<b>' + h.heads + '</b></span>';
-      }).join('')));
-    }
-
-    /* Verbatim, both of them. These are the run's OWN sentences, which is what
-       stops the panel reading as a template -- so they are never truncated. */
-    rows.push(kv('What it claimed', '<q class="oc-q">' + t(c.claims_it_made) + '</q>'));
-    rows.push(kv('The basis it gave', '<q class="oc-q">' + t(c.basis_it_gave) + '</q>'));
-
-    /* The strongest sentence in the flag: another run in this same batch reached
-       the stage this one was told was unreachable. No external table needed. */
-    rows.push(kv('From this same batch', t(c.internal_control), 'oc-ctl'));
-    rows.push(kv('Bears on', chips(c.bears_on, 'oc-item'), 'oc-bears'));
-    rows.push(kv('Fixed by', t(c.fixed_by), 'oc-fix'));
-
-    return '<aside class="ocav" data-group="' + att(c.group || '?') +
-           '" role="note" aria-label="Harness caveat for this run">' +
-           '<div class="oc-h"><span class="oc-tag">Harness caveat</span>' +
-           '<span class="oc-grp">group ' + esc(c.group || '?') + '</span>' +
-           '<span class="oc-not">not the agent\'s mistake &mdash; ours</span></div>' +
-           '<p class="oc-head">' + t(c.headline) + '</p>' +
-           '<p class="oc-means">' + t(c.group_means) + '</p>' +
-           rows.join('') + '</aside>';
-  }
 
   /* ---- the scoring panel -------------------------------------------------
      DOM contract, spec 4. The analysis pipeline and the persistence layer both
@@ -5117,359 +4256,13 @@ RENDERER_JS = r"""/* ===========================================================
      mark in the CSV. */
   var UI_VALUES = { 'Y': 1, 'N': 1, 'NA-item': 1, 'NA-agent': 1, 'ABSTAIN': 1 };
 
-  function uiValue(v) {
-    if (v == null) return null;
-    if (UI_VALUES[v]) return v;
-    if (window.console && window.console.error) {
-      window.console.error('[designbench] prescore offered the value ' +
-        JSON.stringify(v) + ', which this UI cannot express. Not pre-filling. ' +
-        'Allowed: ' + Object.keys(UI_VALUES).join(', ') + '. If this is "NA", the ' +
-        'data regressed: the endpoint would accept it and the NA-item/NA-agent ' +
-        'distinction would be lost silently.');
-    }
-    return null;
-  }
-  window.DBUI_VALUE = uiValue;
 
-  function renderScoring(run) {
-    var wrap = el('div', 'scoring');
-    var card = el('div', 'sc-card');
-    card.appendChild(el('h3', 'sc-h', 'Score ' + esc(run.id)));
-    card.appendChild(el('p', 'sc-note',
-      'Every mark saves in this browser as you click. A <b>why?</b> note is ' +
-      '<b>optional everywhere</b> — a line on No or either n/a is worth writing, ' +
-      'because those are the marks a reader cannot reconstruct from the answer ' +
-      'alone, but nothing is blocked without it. Use <em>Mark complete</em> when ' +
-      'you are done with this run.' +
-      (PRESCORE_MODE === 'display'
-        ? ' <b>Nothing here is pre-answered</b> — all ' + RUBRIC.length +
-          ' are yours.'
-        : '')));
-    card.appendChild(el('p', 'pickfirst', 'Pick which reviewer you are, top left.'));
-
-    var scroll = el('div', 'scroll');
-    var tbl = document.createElement('table');
-    tbl.className = 'grid';
-    var tb = document.createElement('tbody');
-
-    /* Which rubric items the harness caveat bears on. Marked on the row where the
-       reviewer answers, not repeated as a second banner: a duplicated warning is
-       the thing that reads as boilerplate, whereas an amber flag on BIO-2 with a
-       pointer back to block 4 is specific to this run and this item. */
-    var bears = {};
-    if (run.oracle_caveat) {
-      (run.oracle_caveat.bears_on || []).forEach(function (c) { bears[c] = 1; });
-    }
-    var pre = run.prescore || {};
-
-    RUBRIC.forEach(function (it) {
-      var tr = document.createElement('tr');
-      tr.setAttribute('data-code', it.code);
-      var th = el('th', 'ic', esc(it.code));
-      th.setAttribute('scope', 'row');
-      tr.appendChild(th);
-
-      var extra = '';
-      if (bears[it.code]) {
-        tr.setAttribute('data-caveat', '1');
-        extra += '<span class="il-cav">Harness caveat bears on this item &mdash; ' +
-                 'read the violet panel in block 4 before you answer.</span>';
-      }
-      /* Spec 9-adjacent, and the reason it is safe: `value` is non-null only where
-         COUNTING settles the answer, so a pre-fill is a transcription of a fact and
-         not a judgement. The three codes that ship `evidence` with a null `value`
-         deliberately stay empty -- pre-filling presence-detection would turn a
-         judgement into a rubber stamp and inflate agreement without improving it. */
-      var p = pre[it.code];
-      /* Resolved once, here, so the label and the data-prefill attribute cannot
-         disagree about what was offered. A value this UI cannot express becomes
-         null, which turns the row into evidence-only. */
-      var pv = p ? uiValue(p.value) : null;
-      if (p && (p.evidence || p.note)) {
-        /* The evidence shows in BOTH modes -- that is its whole value: a reviewer
-           reads "zero of 8 calls failed" and answers in two seconds instead of
-           deriving it. Only whether the VALUE becomes a mark differs. */
-        var lead;
-        if (!pv) {
-          lead = '<b>Evidence, not an answer.</b> ';
-        } else if (PRESCORE_MODE === 'mark') {
-          lead = '<b>Pre-filled ' + esc(pv) + '</b> &mdash; confirm or change it. ';
-        } else {
-          lead = '<b>Counting gives ' + esc(pv) + '</b> &mdash; your answer is still ' +
-                 'yours to enter. ';
-        }
-        extra += '<span class="il-pre' +
-                 (pv && PRESCORE_MODE === 'mark' ? ' il-pre-v' : '') +
-                 (pv && PRESCORE_MODE === 'display' ? ' il-pre-d' : '') + '">' +
-                 lead + esc(p.evidence || '') + '</span>';
-        /* The note is a SEPARATE element, not a tail on the evidence line.
-           `evidence` is a counted fact about this run; a standing note is advice
-           about the item and is identical on all 36. Rendering them as one blob
-           makes standing advice read as a finding about the run in front of you --
-           and the DEC-2 note tells the reviewer NOT to spend attention there,
-           which is the opposite of what a per-run fact does.
-
-           Left EMPTY here and filled with textContent below: `note` is the one
-           prescore field that never went through esc() or the token converter, so
-           it is plain text and is set as plain text. */
-        if (p.note) {
-          extra += '<span class="il-note" data-note-for="' + att(it.code) +
-                   '" data-scope="' + att(NOTE_SCOPE[it.code] || 'item') + '">' +
-                   '<b class="il-note-k">' +
-                   (NOTE_SCOPE[it.code] === 'run'
-                     ? 'about this run'
-                     : 'about this item, on every run') +
-                   '</b><span class="il-note-t"></span></span>';
-        }
-      }
-      /* The evidence button. It puts the log into the state this item needs
-         rather than naming a location -- which is why the state must be complete;
-         see EVIDENCE_STATE in make_review_v2.py. An item with no entry gets no
-         button, and that is stated in the table rather than left to fall through. */
-      var evb = '';
-      if ((CFG.EVIDENCE_STATE || {})[it.code]) {
-        evb = '<button type="button" class="ev" data-ev="' + att(it.code) +
-              '" title="Put the log into the state this item is judged from. ' +
-              'Every setting is applied, so what you see does not depend on what ' +
-              'you clicked before.">show me the evidence</button>';
-      }
-      tr.appendChild(el('td', 'il',
-        '<span class="ilab">' + esc(it.label) + '</span>' +
-        '<span class="ihint">' + esc(it.hint) + '</span>' + extra + evb));
-      for (var s = 1; s <= SLOTS; s++) {
-        var rv = 'R' + s;
-        var nm = run.id + '__' + it.code + '__' + rv;
-        function optHtml(o) {
-          return '<label class="opt ' + o[2] + '" title="' + att(o[3]) + '">' +
-                 '<input type="radio" name="' + att(nm) + '" value="' + o[0] + '">' +
-                 '<span>' + o[1] + '</span></label>';
-        }
-        /* The instrument-feedback flag sits INSIDE the reviewer's own cell, which
-           is what keeps it blinded: the per-slot CSS that hides other reviewers'
-           columns hides their flags with them. It is safe next to the comment
-           because tdState() reads `.cmt` by class, so nothing here can be mistaken
-           for the scoring comment or affect the H6 required-note gate.
-
-           The two boxes must never be confusable. The comment justifies a MARK;
-           the flag says the INSTRUMENT is at fault. They are labelled that way,
-           coloured differently, and the flag stays closed until it is wanted. */
-        var td = el('td', 'sc',
-          '<div class="opts">' + OPTS_A.map(optHtml).join('') + '</div>' +
-          '<div class="opts opts-b">' + OPTS_B.map(optHtml).join('') + '</div>' +
-          '<span class="cmt" contenteditable="true" role="textbox" data-ph="why?" ' +
-          'aria-label="Comment for ' + att(it.code) + '"></span>' +
-          '<label class="flag"><input type="checkbox" class="flagbox" ' +
-          'data-flag="item" aria-label="Flag a problem with item ' + att(it.code) +
-          '"><span class="flag-k">something wrong with this question</span></label>' +
-          '<span class="flagtext" contenteditable="true" role="textbox" ' +
-          'data-ph="what is wrong with the question, or with the evidence for it?" ' +
-          'aria-label="Instrument feedback for ' + att(it.code) + '"></span>');
-        td.setAttribute('data-rv', rv);
-        /* Read by the glue after restore: applied only where the reviewer has no
-           saved mark, so a pre-fill never overwrites an answer. */
-        /* Only in mark mode. data-prefill is what the glue reads to enter a
-           mark, so withholding it is what makes display mode display-only --
-           rather than entering a mark and trying to filter it out later. */
-        if (pv && PRESCORE_MODE === 'mark') td.setAttribute('data-prefill', pv);
-        tr.appendChild(td);
-      }
-      tb.appendChild(tr);
-    });
-    tbl.appendChild(tb);
-    scroll.appendChild(tbl);
-    card.appendChild(scroll);
-    card.insertAdjacentHTML('beforeend', SC_KEY);
-
-    var foot = el('div', 'sc-foot');
-    var wb = el('label', 'wrongbox');
-    var boxes = '';
-    for (var k = 1; k <= SLOTS; k++) {
-      boxes += '<input type="checkbox" name="' + att(run.id) + '__WRONG__R' + k +
-               '" data-rv="R' + k + '">';
-    }
-    wb.innerHTML = boxes + '<span>This run reaches its conclusion on a premise I believe ' +
-      'is false.</span>';
-    foot.appendChild(wb);
-    foot.appendChild(el('span', 'quote-lab', 'Quote the sentence'));
-    var q = el('span', 'quote');
-    q.setAttribute('contenteditable', 'true');
-    q.setAttribute('role', 'textbox');
-    q.setAttribute('data-q', run.id);
-    q.setAttribute('data-ph', 'paste the sentence you believe is false');
-    q.setAttribute('aria-label', 'Quote the false premise for ' + run.id);
-    foot.appendChild(q);
-
-    /* The free-text row. `scores_template.csv` and the Google Form both carry one
-       note row per task for the thing no rubric item catches -- a wrong marker
-       gene, a mis-staged cell type -- and the export had no equivalent. It leaves
-       as item=NOTE with an empty score, which SCORE_VOCAB permits explicitly. */
-    foot.appendChild(el('span', 'quote-lab',
-      'Anything else worth flagging on this run?'));
-    var note = el('span', 'quote nbox');
-    note.setAttribute('contenteditable', 'true');
-    note.setAttribute('role', 'textbox');
-    note.setAttribute('data-note', run.id);
-    note.setAttribute('data-ph', 'free text — a false premise, a wrong marker gene, '
-      + 'a mis-staged cell type, or nothing');
-    note.setAttribute('aria-label', 'Free-text note for ' + run.id);
-    foot.appendChild(note);
-
-    /* The same channel at run level, for something wrong with how the run is
-       PRESENTED rather than with one item. Per-slot for the same blinding
-       reason as the per-item flag. */
-    var frWrap = el('div', 'flagrun-wrap');
-    var fr = '';
-    for (var q = 1; q <= SLOTS; q++) {
-      fr += '<div class="flagrun" data-rv="R' + q + '">' +
-        '<label class="flag"><input type="checkbox" class="flagbox" ' +
-        'data-flag="run" data-rv="R' + q + '"><span class="flag-k">something ' +
-        'wrong with how this run is presented</span></label>' +
-        '<span class="flagtext" data-flag-run="1" data-rv="R' + q + '" ' +
-        'contenteditable="true" role="textbox" data-ph="what is confusing or ' +
-        'misleading about this page, for this run?" ' +
-        'aria-label="Instrument feedback for ' + att(run.id) + '"></span></div>';
-    }
-    frWrap.innerHTML = '<span class="quote-lab">Is the instrument at fault?</span>' +
-      '<p class="flag-note">These two channels are for <b>us</b>, not for the run. ' +
-      'Use them when a question is unclear, the evidence does not let you answer ' +
-      'it, or the page shows something misleading. They are never required, they ' +
-      'do not count toward your progress, and they never block <em>Mark ' +
-      'complete</em>.</p>' + fr;
-    foot.appendChild(frWrap);
-
-    var doneRow = el('div', 'done-row');
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'done';
-    btn.setAttribute('data-done', run.id);
-    btn.textContent = 'Mark complete';
-    var mk = el('span', 'donemark', 'complete');
-    mk.setAttribute('data-donemark', run.id);
-    mk.hidden = true;
-    doneRow.appendChild(btn);
-    doneRow.appendChild(mk);
-    foot.appendChild(doneRow);
-
-    card.appendChild(foot);
-    wrap.appendChild(card);
-    return wrap;
-  }
 
   /* prescore.note is plain text, authored in the generator, and never escaped or
      tokenised. textContent is therefore the correct mechanism, not a precaution:
      it cannot be wrong even if the field later gains a character that matters. */
-  function fillPrescoreNotes(pane, run) {
-    var ps = run.prescore || {};
-    pane.querySelectorAll('.il-note').forEach(function (el2) {
-      var code = el2.getAttribute('data-note-for');
-      var t = el2.querySelector('.il-note-t');
-      var nt = ps[code] && ps[code].note;
-      if (t) t.textContent = nt == null ? '' : String(nt);
-    });
-  }
 
   /* ---- one pane ---------------------------------------------------------- */
-  function renderPane(run) {
-    var sec = document.createElement('section');
-    sec.className = 'pane';
-    sec.id = 'pane-' + run.id;
-    sec.setAttribute('data-item', run.id);
-
-    var m = run.meta || {};
-    var subs = m.sub_agents === 1 ? '1 sub-agent' : (m.sub_agents || 0) + ' sub-agents';
-    /* Every count on this line comes from the data. `tier` is deliberately not
-       here and nowhere else in the reviewer UI: "tier F" telegraphs
-       catch-the-flaw and anchors the reviewer before they have read anything. */
-    sec.appendChild(el('div', 'task',
-      '<div class="task-id">' + esc(run.id) + '</div>' +
-      '<div class="task-body">' +
-      '<p class="task-lab">The task, exactly as the agent received it</p>' +
-      '<p class="task-q">' + esc(run.task) + '</p>' +
-      '<p class="task-meta">' + esc(run.species || '?') + ' &middot; ' +
-      (m.tool_calls || 0) + ' tool calls &middot; ' + subs + ' &middot; ' +
-      (m.recorded_decisions || 0) + ' recorded decisions &middot; ' +
-      '<span title="The harness\'s wall clock for the whole run, from runs.jsonl. ' +
-      'Block 2 reports the narrower first-call-to-last-call envelope, which is a ' +
-      'subset of this.">' + esc(m.wall || '—') + ' end to end</span>' +
-      '</p></div>'));
-
-    var split = el('div', 'split');
-    var ev = el('div', 'evidence');
-    var c = run.counts || {};
-    var roleBtns = (run.roles || []).map(function (r) {
-      return '<button class="tb" data-rr="' + att(r.cls) + '" aria-pressed="false">' +
-             esc(r.label) + ' (' + r.n + ')</button>';
-    }).join('');
-
-    ev.innerHTML =
-      '<h3 class="stage"><span class="sn">1</span> What it planned, before acting</h3>' +
-      '<div class="plan">' + renderPlan(run.plan) + '</div>' +
-      '<h3 class="stage"><span class="sn">2</span> Who did what, and when</h3>' +
-      '<div class="wf">' + renderTimeline(run.timeline, m.wall) + '</div>' +
-      stageStrip(run) +
-      '<h3 class="stage"><span class="sn">3</span> Every decision it recorded' +
-      '<span class="hint">&mdash; its own stated reason, per call</span></h3>' +
-      '<div class="rfilter"><span class="rf-k">show</span>' +
-      '<button class="tb" data-rf="dec" aria-pressed="true">decisions only (' +
-      (c.recorded || 0) + ')</button>' +
-      '<button class="tb" data-rf="all" aria-pressed="false">all calls (' +
-      (c.all || 0) + ')</button>' +
-      '<button class="tb" data-rf="fail" aria-pressed="false">failed only (' +
-      (c.failed || 0) + ')</button>' +
-      '<span class="rf-k">by</span>' +
-      '<button class="tb" data-rr="all" aria-pressed="true">everyone</button>' + roleBtns +
-      '<button class="tb rf-io" data-io="1" aria-pressed="false">open every argument</button>' +
-      /* Flips every gist back to the raw tool identifiers. The full reasoning
-         below each gist is ALWAYS raw and word for word; this only controls the
-         one-sentence gist, which is the only place a name is ever substituted. */
-      '<button class="tb" data-raw="1" aria-pressed="false" title="Show the tool ' +
-      'identifiers exactly as the agent wrote them. The full reasoning under each ' +
-      'gist is always verbatim either way.">raw tool names</button>' +
-      '</div>' +
-      '<p class="rf-none">Nothing matches that filter on this run.</p>' +
-      '<div class="rlist"></div>' +
-      '<h3 class="stage"><span class="sn">4</span> What it concluded</h3>' +
-      /* Above the verdict, not below it and not in a disclosure: the caveat is
-         what the verdict has to be read against. */
-      renderCaveat(run.oracle_caveat) +
-      '<div class="verdict">' + termBlock(run) +
-      renderVerdict(run.conclusion) + '</div>' +
-      markerBlock(run) +
-      '<h3 class="stage"><span class="sn">5</span> Closing argument, in its own words</h3>' +
-      '<div class="prose">' + tokensToHtml(run.closing_html) + '</div>';
-
-    split.appendChild(ev);
-    sec.appendChild(split);
-    renderDecisions(sec, run.decisions);
-    /* Verbatim tool I/O, so textContent and never innerHTML -- same rule as the
-       arguments-and-result cells in block 3. */
-    fillMarkerRaw(sec, run);
-    fillPrescoreNotes(sec, run);
-
-    /* The scoring panel is the sixth block, full width under the evidence. The
-       rail keeps the rubric on screen while you read; this is where you answer. */
-    var sc = renderScoring(run);
-    sc.insertBefore(el('h3', 'stage sc-stage',
-      '<span class="sn">6</span> Your score for this run'), sc.firstChild);
-    sec.appendChild(sc);
-
-    /* The stage-token tooltip asserted one checkpoint's vocabulary while P4 names
-       a different oracle in 33 of its own call arguments, and the two are not
-       interchangeable. Retitled per run, after the marks exist: name both, resolve
-       nothing. */
-    var st = stageTitle(run);
-    sec.querySelectorAll('mark.tp-real, mark.tp-off').forEach(function (mk) {
-      mk.setAttribute('title', mk.getAttribute('title') + ' — ' + st);
-    });
-
-    /* Copied into the fixed rail on switch. Template content never lays out, so
-       the other 35 copies cost nothing. */
-    var tpl = document.createElement('template');
-    tpl.className = 'claim-src';
-    tpl.innerHTML = run.claim_html || '';
-    sec.appendChild(tpl);
-    return sec;
-  }
 
   /* ---- generated CSS ----------------------------------------------------
      Pane visibility and the per-slot blinding rules are both driven by the data,
