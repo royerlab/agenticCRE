@@ -1156,7 +1156,55 @@ def _opt_html(o, name):
             % (o[2], esc(o[3]), esc(name), o[0], esc(o[1])))
 
 
-def sc_grid(run_id):
+
+# ---- prescore evidence in the label cell ------------------------------------
+# The modeline promises the reviewer: "where counting already settles an item the
+# page tells you so, but enters nothing." The server-rendered grid did not tell
+# them anything -- it shipped the promise and not the evidence. A missing block is
+# honest and a reviewer can abstain around it; a page that says evidence exists
+# and shows none costs trust in everything else on the screen.
+UI_VALUE_SET = frozenset(("Y", "N", "NA-item", "NA-agent", "ABSTAIN"))
+
+
+def ui_value(v, code, run_id):
+    """The prescore value, or None where it is evidence-only.
+
+    A non-null value outside the five is a DATA REGRESSION and aborts the build.
+    The renderer could only console.error this; Python can refuse. The specific
+    hazard is "NA": the endpoint would accept it and the NA-item / NA-agent
+    distinction would be lost silently, which is the one thing the vocabulary
+    exists to prevent.
+    """
+    if v is None:
+        return None
+    if v in UI_VALUE_SET:
+        return v
+    raise SystemExit(
+        "prescore offered %r for %s on %s, which this UI cannot express.\n"
+        "  Allowed: %s.\n"
+        "  If this is \"NA\", the data regressed: the endpoint would accept it and "
+        "the NA-item/NA-agent distinction would be lost silently."
+        % (v, code, run_id, ", ".join(sorted(UI_VALUE_SET))))
+
+
+def note_scope(runs):
+    """Which codes carry a note that VARIES across runs.
+
+    A note identical on all 36 is standing advice about the item; one that differs
+    is a fact about the run in front of you. Rendering them the same way makes
+    standing advice read as a finding -- and the DEC-2 note tells the reviewer NOT
+    to spend attention there, which is the opposite of what a per-run fact does.
+    """
+    seen = {}
+    for r in runs:
+        for code, p in (r.get("prescore") or {}).items():
+            nt = (p or {}).get("note")
+            if nt:
+                seen.setdefault(code, set()).add(nt)
+    return dict((c, "run" if len(v) > 1 else "item") for c, v in seen.items())
+
+
+def sc_grid(run_id, prescore=None, bears=(), scopes=None):
     """One scoring grid: 13 tr[data-code], each with SLOTS td.sc[data-rv].
 
     Spec 4 DOM contract, unchanged from what the renderer emitted:
@@ -1165,7 +1213,43 @@ def sc_grid(run_id):
     is what keeps the blinding: no reviewer's answers exist in another's copy.
     """
     rows = []
+    prescore = prescore or {}
+    scopes = scopes or {}
     for code, label, hint in RUBRIC:
+        extra = ""
+        if code in bears:
+            extra += ('<span class="il-cav">Harness caveat bears on this item '
+                      '&mdash; read the violet panel in block 4 before you '
+                      'answer.</span>')
+        p = prescore.get(code) or {}
+        pv = ui_value(p.get("value"), code, run_id)
+        if p.get("evidence") or p.get("note"):
+            # Shown in BOTH modes -- that is its whole value. A reviewer reads
+            # "zero of 8 calls failed" and answers in seconds instead of deriving
+            # it. Only whether the VALUE becomes a mark differs by mode.
+            if not pv:
+                lead = "<b>Evidence, not an answer.</b> "
+            elif PRESCORE_MODE == "mark":
+                lead = "<b>Pre-filled %s</b> &mdash; confirm or change it. " % esc(pv)
+            else:
+                lead = ("<b>Counting gives %s</b> &mdash; your answer is still "
+                        "yours to enter. " % esc(pv))
+            cls = ""
+            if pv and PRESCORE_MODE == "mark":
+                cls = " il-pre-v"
+            elif pv and PRESCORE_MODE == "display":
+                cls = " il-pre-d"
+            extra += ('<span class="il-pre%s">%s%s</span>'
+                      % (cls, lead, esc(p.get("evidence") or "")))
+            if p.get("note"):
+                sc = scopes.get(code, "item")
+                extra += ('<span class="il-note" data-note-for="%s" '
+                          'data-scope="%s"><b class="il-note-k">%s</b>'
+                          '<span class="il-note-t">%s</span></span>'
+                          % (esc(code), esc(sc),
+                             "about this run" if sc == "run"
+                             else "about this item, on every run",
+                             esc(p["note"])))
         ev = ""
         if EVIDENCE_STATE.get(code):
             ev = ('<button type="button" class="ev" data-ev="%s" '
@@ -1173,8 +1257,8 @@ def sc_grid(run_id):
                   'setting is applied, so what you see does not depend on what you '
                   'clicked before.">show me the evidence</button>' % esc(code))
         cells = ['<td class="il"><span class="ilab">%s</span>'
-                 '<span class="ihint">%s</span>%s</td>'
-                 % (esc(label), esc(hint), ev)]
+                 '<span class="ihint">%s</span>%s%s</td>'
+                 % (esc(label), esc(hint), extra, ev)]
         for k in range(1, SLOTS + 1):
             rv = "R%d" % k
             nm = "%s__%s__%s" % (run_id, code, rv)
@@ -1490,7 +1574,8 @@ def caveat_view(oc):
                "".join(rows)))
 
 
-def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing=""):
+def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
+              prescore=None, scopes=None):
     """One pane, server-rendered. Blocks 1-5 from the builders that were already
     here, plus the scoring grid. A pane that cannot be built raises, and the build
     stops -- which is the whole point of moving this out of the browser."""
@@ -1515,7 +1600,9 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing=""):
            stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
            closing or '<p class="none">No closing argument recorded.</p>',
-           sc_grid(run_id)))
+           sc_grid(run_id, prescore=prescore,
+                   bears=tuple((oc or {}).get('bears_on') or ()),
+                   scopes=scopes)))
 
 
 def oracle_caveat(item):
@@ -2240,6 +2327,7 @@ def main():
 
     runs = []
     panes_html = []
+    pane_args = []
     for item in ITEMS:
         tr = json.loads((RUN3 / "traces" / f"armA_{item}_rep00.json").read_text())
         calls = tr.get("tool_calls") or []
@@ -2273,9 +2361,11 @@ def main():
         for d in decs:
             rc[d["role"]] = rc.get(d["role"], 0) + 1
 
-        panes_html.append(pane_html(
-            item, plan_items, tl, decs, so, ct_re,
-            oc=oracle_caveat(item), closing=tr.get('closing_html') or ''))
+        # Deferred: whether a prescore note is standing advice or a fact about
+        # THIS run can only be decided once every run's notes have been seen, so
+        # the panes are built after the loop rather than inside it.
+        pane_args.append((item, plan_items, tl, decs, so,
+                          oracle_caveat(item), tr.get('closing_html') or ''))
         runs.append({
             "id": item,
             # Kept in the data and never rendered: the pipeline needs the tier and a
@@ -2373,6 +2463,16 @@ def main():
               "EVIDENCE_STATE": EVIDENCE_STATE,
               "GLOSSARY": gloss,
               "TERMS": [{"t": t, "sub": sb, "d": d} for t, sb, d in TERM_GLOSS]}
+    # A note identical on all 36 runs is standing advice about the item; one that
+    # differs is a fact about the run in front of you. Decided once, over the whole
+    # corpus, and passed down -- not guessed per pane.
+    _scopes = note_scope(runs)
+    _pre = dict((r["id"], r.get("prescore") or {}) for r in runs)
+    for _a in pane_args:
+        panes_html.append(pane_html(
+            _a[0], _a[1], _a[2], _a[3], _a[4], ct_re, oc=_a[5], closing=_a[6],
+            prescore=_pre.get(_a[0]), scopes=_scopes))
+
     # Measured on every build, both ways, so the em-dash fix cannot silently
     # regress: reading only `count` leaves decima_filter_tasks rows unreadable
     # because that tool reports target_count/background_count and no total.
