@@ -120,11 +120,11 @@ def cpu_seconds(jobid: str) -> float | None:
 
 
 def submit(task_ids: list[str], tasks_file: Path, out: Path, wall: str,
-           optimizer: str, mem: str, throttle: int) -> str | None:
+           optimizer: str, mem: str, throttle: int, tag: str = "main") -> str | None:
     """Submit exactly these tasks as their own one-line task file + array."""
     sub = out / ".supervisor"
     sub.mkdir(parents=True, exist_ok=True)
-    tf = sub / f"tasks_{'_'.join(task_ids)}.jsonl"
+    tf = sub / f"tasks_{tag}_{'_'.join(task_ids)}.jsonl"
     keep = [l for l in tasks_file.read_text().splitlines()
             if l.strip() and not l.startswith("#")
             and json.loads(l)["id"] in set(task_ids)]
@@ -164,13 +164,15 @@ def main() -> int:
     ap.add_argument("--max-attempts", type=int, default=3)
     ap.add_argument("--email")
     ap.add_argument("--subject", default="CRE-DesignBench Run4 (Phase D)")
+    ap.add_argument("--tag", default="main",
+                    help="namespaces the state file so two supervisors can share one --out")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
     walls = [w.strip() for w in a.walls.split(",") if w.strip()]
     tasks = load_tasks(a.tasks)
     thread = a.out.parent / ".email-report-thread"
-    state_f = a.out / ".supervisor" / "state.json"
+    state_f = a.out / ".supervisor" / f"state_{a.tag}.json"
     state_f.parent.mkdir(parents=True, exist_ok=True)
     st = json.loads(state_f.read_text()) if state_f.exists() else {}
     for t in tasks:
@@ -196,7 +198,7 @@ def main() -> int:
             # a short one onto an oversized wall.
             rung = [t for t in to_start
                     if walls[min(st[t]["attempts"], len(walls) - 1)] == wall]
-            jid = submit(rung, a.tasks, a.out, wall, a.optimizer, a.mem, a.throttle)
+            jid = submit(rung, a.tasks, a.out, wall, a.optimizer, a.mem, a.throttle, a.tag)
             for i, t in enumerate(rung):
                 st[t]["attempts"] += 1
                 st[t]["job"] = f"{jid}_{i}" if jid else None
