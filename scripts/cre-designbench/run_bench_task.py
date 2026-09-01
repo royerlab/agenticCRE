@@ -411,7 +411,7 @@ def main(argv=None):
         return 0
 
     print(f"[run] {task['id']} rep{rep} (tier={task.get('tier')}, "
-          f"organism={task.get('organism', 'zebrafish')}, effort={a.effort})")
+          f"organism={task.get('organism', 'zebrafish')}, effort={a.effort})", flush=True)
     meta = asyncio.run(run_cell(task, rep, cell_dir, a.model, a.max_turns,
                                 arm=a.arm, out_root=Path(a.out),
                                 effort=a.effort))

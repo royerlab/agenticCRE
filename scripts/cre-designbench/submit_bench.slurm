@@ -83,6 +83,7 @@ export AGENTICCRE_MAX_OPT_INITS="${AGENTICCRE_MAX_OPT_INITS:-2}"
 # verdicts off a dead oracle).
 #
 # Fix: give each cell a PRIVATE, NODE-LOCAL cache. /tmp is node-local here.
+export PYTHONUNBUFFERED=1   # else the cell log stalls at the bash banner while Python buffers
 export XDG_CACHE_HOME="${TMPDIR:-/tmp}/xdgcache_${SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID:-0}"
 mkdir -p "$XDG_CACHE_HOME"
 # ...but keep the heavy model caches on shared storage so weights are not
