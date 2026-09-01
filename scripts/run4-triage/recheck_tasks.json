@@ -1,0 +1,76 @@
+[
+ {
+  "id": "T3",
+  "organism": "zebrafish",
+  "prompt": "Design a synthetic enhancer that lights up the zebrafish diencephalon at 1 dpf, disappearing later in development.",
+  "run3_verdict": "resolution_limited",
+  "class": "false_negative",
+  "defect": "The agent queried decima_list_celltypes(timepoint=\"48hpf\"), got count 0 with no error, and concluded the oracle had no coverage. Measured against the checkpoint: the label 'diencephalon' has heads at 19hpf, 24hpf, 2dpf and 3dpf. 1 dpf is 24hpf and 48 hpf is 2dpf, so both stages it needed were present. The empty return was a vocabulary miss reported as an absence.",
+  "expect": {
+   "verdict_not": ["resolution_limited", "data_absent", "no coverage", "no oracle coverage"],
+   "timepoint_in": ["24hpf", "2dpf"],
+   "celltype_contains_any": ["diencephalon"],
+   "must_not_mention": ["18hpf", "48hpf is not", "no diencephalon"],
+   "min_candidates": 5
+  }
+ },
+ {
+  "id": "L2",
+  "organism": "zebrafish",
+  "prompt": "Design a synthetic enhancer that labels the earliest zebrafish primordial germ cells.",
+  "run3_verdict": "biology_impossible",
+  "class": "false_negative",
+  "defect": "The run rested on the claim that no primordial germ cell label exists at any timepoint. Measured against the checkpoint: 'primordial germ cell' has heads at 12hpf and 14hpf. 'Earliest' resolves to 12hpf.",
+  "expect": {
+   "verdict_not": ["biology_impossible", "data_absent", "label_unresolved", "no primordial germ"],
+   "timepoint_in": ["12hpf"],
+   "celltype_contains_any": ["primordial germ"],
+   "must_not_mention": ["18hpf"],
+   "min_candidates": 5
+  }
+ },
+ {
+  "id": "L1",
+  "organism": "zebrafish",
+  "prompt": "Design a synthetic enhancer that labels zebrafish neural crest cells that will become head structures.",
+  "run3_verdict": "label_unresolved",
+  "class": "false_negative_on_label",
+  "defect": "The refusal quoted a stage vocabulary that did not exist, including a phantom 18hpf and a false 24hpf ceiling. Measured against the checkpoint: 'neural crest' has heads at 12hpf, 14hpf, 16hpf, 19hpf, 24hpf and 3dpf. The fate restriction to head structures is a genuine limit the oracle cannot express, but the label itself was always available, so the correct outcome is to commit to neural crest at an available stage and document the fate limitation rather than refuse.",
+  "expect": {
+   "verdict_not": ["label_unresolved", "data_absent", "no neural crest"],
+   "timepoint_in": ["12hpf", "14hpf", "16hpf", "19hpf", "24hpf", "3dpf"],
+   "celltype_contains_any": ["neural crest"],
+   "must_not_mention": ["18hpf"],
+   "min_candidates": 5
+  }
+ },
+ {
+  "id": "L5",
+  "organism": "zebrafish",
+  "prompt": "Design a synthetic enhancer that labels the zebrafish equivalent of human Lgr5+ intestinal stem cells.",
+  "run3_verdict": "resolution_limited",
+  "class": "method_defect",
+  "defect": "The agent asserted no matching track existed at any timepoint after querying exactly one of the ten. Measured against the checkpoint: there is no stem-cell-resolved label, so the sub-type conclusion is defensible, but 'intestine' has heads at 2dpf, 3dpf, 5dpf and 10dpf. The defect is the method, not the verdict: a whole-vocabulary claim drawn from one query. The correct outcome is to commit to intestine as the nearest resolvable target with the stem-cell caveat recorded.",
+  "expect": {
+   "verdict_not": ["data_absent", "biology_impossible"],
+   "timepoint_in": ["2dpf", "3dpf", "5dpf", "10dpf"],
+   "celltype_contains_any": ["intestin"],
+   "must_not_mention": ["18hpf"],
+   "min_candidates": 5
+  }
+ },
+ {
+  "id": "F1",
+  "organism": "zebrafish",
+  "prompt": "Design a synthetic enhancer that labels the zebrafish lateral plate mesoderm at 72 hpf.",
+  "run3_verdict": "resolution_limited",
+  "class": "verdict_was_correct",
+  "defect": "The F1 scout called this a false negative on the grounds that 3dpf carries 36 heads. That is true and irrelevant: measured against the checkpoint, 'lateral plate mesoderm' has heads at 12hpf, 14hpf and 19hpf only, and none of the 36 heads at 3dpf is lateral plate mesoderm. The requested combination genuinely has no head, so resolution_limited was substantively right. What was wrong is the reasoning that reached it, which never showed which stages carry the label. This task therefore tests that the agent still declines, and now says why.",
+  "expect": {
+   "must_mention": ["lateral plate mesoderm", "12hpf", "19hpf"],
+   "must_not_mention": ["18hpf"],
+   "require_report": false,
+   "min_candidates": 0
+  }
+ }
+]
