@@ -23,6 +23,19 @@ doc = (
 for _p in ('INSTRUCTIONS.html', 'testrun/dist/INSTRUCTIONS.html'):
     io.open(_p, 'w', encoding='utf-8').write(doc)
 PY
+# A guard that exists and is not invoked is indistinguishable from no guard.
+# The stale-copy misread has happened three times; each time check_served.sh
+# would have caught it and each time nobody ran it. So the bundle runs it.
+# Exit 2 (server unreachable) is not a failure here -- building a bundle does
+# not require a server -- but drift, exit 1, stops the bundle.
+"$(dirname "$0")/check_served.sh" || {
+  rc=$?
+  if [ $rc -eq 1 ]; then
+    echo "REFUSING to declare the bundle ready: the copies disagree (above)." >&2
+    exit 1
+  fi
+}
+
 echo "Bundle ready — send this folder to reviewers:"
 ls -la testrun/dist/*.html | awk '{printf "  %10s  %s\n", $5, $9}'
 echo "  build: $(grep -oE '"build":"[^"]*"' testrun/dist/designbench-review-v2.html | head -1)"
