@@ -1,0 +1,3 @@
+{"id": "C2", "organism": "zebrafish", "tier": "C", "prompt": "Design a synthetic enhancer that labels zebrafish heart and muscle cells simultaneously."}
+{"id": "P1", "organism": "zebrafish", "tier": "0", "prompt": "Design a synthetic enhancer that labels the zebrafish notochord."}
+{"id": "X3", "organism": "human", "tier": "X", "prompt": "Design a synthetic enhancer that labels human cardiomyocytes specifically."}

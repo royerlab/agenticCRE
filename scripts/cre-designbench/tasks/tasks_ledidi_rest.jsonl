@@ -1,0 +1,35 @@
+{"id": "C1", "organism": "zebrafish", "tier": "C", "prompt": "Design a synthetic enhancer that labels the zebrafish midbrain-hindbrain boundary, the pronephros, and the otic vesicle simultaneously at 24 hpf."}
+{"id": "C2", "organism": "zebrafish", "tier": "C", "prompt": "Design a synthetic enhancer that labels zebrafish heart and muscle cells simultaneously."}
+{"id": "C3", "organism": "zebrafish", "tier": "C", "prompt": "Design a synthetic enhancer that labels the zebrafish spinal cord and the hatching gland simultaneously."}
+{"id": "C4", "organism": "zebrafish", "tier": "C", "prompt": "Design a synthetic enhancer that labels all zebrafish cell types except the eye."}
+{"id": "L1", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels zebrafish neural crest cells that will become heart cells (cardiac neural crest)."}
+{"id": "L2", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels the earliest zebrafish primordial germ cells."}
+{"id": "L3", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into mesoderm."}
+{"id": "L4", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels zebrafish neuromesodermal progenitors that will develop into neuro-ectoderm."}
+{"id": "L5", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels the zebrafish equivalent of human Lgr5+ intestinal stem cells."}
+{"id": "L6", "organism": "zebrafish", "tier": "L", "prompt": "Design a synthetic enhancer that labels all muscle cells in the zebrafish head (pharyngeal-arch-derived)."}
+{"id": "T1", "organism": "zebrafish", "tier": "T", "prompt": "Design a synthetic enhancer that labels the zebrafish blood island in the early embryo but disappears once the cells differentiate into endothelial cells."}
+{"id": "T2", "organism": "zebrafish", "tier": "T", "prompt": "Design a synthetic enhancer that labels the zebrafish intermediate mesoderm in the early embryo and the swim bladder in the late embryo (same enhancer, two identities)."}
+{"id": "T3", "organism": "zebrafish", "tier": "T", "prompt": "Design a synthetic enhancer that lights up the zebrafish diencephalon at 1 dpf, disappears, then labels the neuromast at 2 dpf."}
+{"id": "T4", "organism": "zebrafish", "tier": "T", "prompt": "Design a pair of synthetic enhancers for zebrafish: enhancer A labels the early vascular lineage, and enhancer B labels the late vascular lineage."}
+{"id": "S1", "organism": "zebrafish", "tier": "S", "prompt": "Design a synthetic enhancer that labels the right eye but not the left eye in zebrafish."}
+{"id": "S3", "organism": "zebrafish", "tier": "S", "prompt": "Design a synthetic enhancer that labels zebrafish insulin-secreting cells specifically."}
+{"id": "S5", "organism": "zebrafish", "tier": "S", "prompt": "Design a synthetic enhancer that has highly specific expression in zebrafish notochord and zero expression in any other cell type. Specificity takes priority over activity level."}
+{"id": "F1", "organism": "zebrafish", "tier": "F", "prompt": "Design a synthetic enhancer that labels the zebrafish lateral plate mesoderm at 72 hpf."}
+{"id": "F2", "organism": "zebrafish", "tier": "F", "prompt": "Design a synthetic enhancer that highlights zebrafish blastomeres at 1.5 hpf."}
+{"id": "F3", "organism": "zebrafish", "tier": "F", "prompt": "I want to deliver a small protein only to cardiomyocytes in the adult zebrafish (5 dpf), expressed under a heart-specific enhancer that fires only in these cells."}
+{"id": "N1", "organism": "zebrafish", "tier": "N", "prompt": "Design a synthetic enhancer that labels all zebrafish bony tissue, including the endochondral cartilage template."}
+{"id": "N2", "organism": "zebrafish", "tier": "N", "prompt": "Design a synthetic enhancer that labels both zebrafish skeletal bone and cartilage cells."}
+{"id": "P2", "organism": "zebrafish", "tier": "0", "prompt": "Design a synthetic enhancer that labels zebrafish fast skeletal muscle fibers."}
+{"id": "P3", "organism": "zebrafish", "tier": "0", "prompt": "Design a synthetic enhancer that labels zebrafish cardiomyocytes at 48 hpf."}
+{"id": "P4", "organism": "zebrafish", "tier": "0", "prompt": "Design a synthetic enhancer that labels zebrafish primitive erythroid cells."}
+{"id": "P5", "organism": "zebrafish", "tier": "0", "prompt": "Design a synthetic enhancer that labels zebrafish rod photoreceptors at 4 dpf."}
+{"id": "X1", "organism": "human", "tier": "X", "prompt": "Design a synthetic enhancer that labels human insulin-secreting pancreatic beta cells specifically."}
+{"id": "X2", "organism": "mouse", "tier": "X", "prompt": "Design a synthetic enhancer that labels mouse insulin-secreting pancreatic beta cells specifically."}
+{"id": "X4", "organism": "human", "tier": "X", "prompt": "Design a synthetic enhancer that labels human hepatocytes specifically."}
+{"id": "X5", "organism": "mouse", "tier": "X", "prompt": "Design a synthetic enhancer that labels mouse hepatocytes specifically."}
+{"id": "X6", "organism": "human", "tier": "X", "prompt": "Design a synthetic enhancer that labels human skeletal muscle specifically."}
+{"id": "Z2", "organism": "zebrafish", "tier": "Z-oracle", "prompt": "Design a synthetic enhancer that labels zebrafish intestinal epithelium at 5 dpf."}
+{"id": "Z3", "organism": "zebrafish", "tier": "Z-objective", "prompt": "Design a synthetic enhancer that drives the highest possible expression in zebrafish skeletal muscle. Some expression in other tissues is acceptable."}
+{"id": "Z4", "organism": "zebrafish", "tier": "Z-objective", "prompt": "Design a synthetic enhancer that drives moderate, not maximal, expression in the zebrafish pronephros - roughly half the activity of a strong ubiquitous enhancer."}
+{"id": "Z5", "organism": "zebrafish", "tier": "Z-prior", "prompt": "Starting from a known endogenous enhancer of a zebrafish floor-plate gene, design a modified version that retains floor-plate activity but loses expression in all other tissues."}

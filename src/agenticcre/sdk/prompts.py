@@ -193,6 +193,174 @@ genuinely not exist. Do not retry blindly, and say so.
 # TIERED REASONING REQUIREMENTS (replaces REASONING_REQUIREMENTS)
 # =============================================================================
 
+# ---------------------------------------------------------------------------
+# Default-optimizer override
+#
+# REASONING_PATTERNS above routes de novo design to `decima_optimize`, i.e. ISM.
+# That routing is what the agent follows, and it is the reason a Phase D pilot
+# ran ISM even though the campaign had chosen Ledidi: prompts.py:435's
+# `{optimizer}` placeholder is display text inside an AskUserQuestion table and
+# has no caller, so there was nothing to set.
+#
+# The choice is a cost decision, and the measured numbers are why it matters.
+# Per-call optimizer duration in the pilot:
+#     decima_optimize             ~33 min   (C2, 4 calls, 39% of its span)
+#     decima_optimize_seeds_wait  ~93 min   (P1, 3 calls, 84% of its span)
+#     mammalian_optimize         ~216 min   (X3, 2 calls, 92% -> wall timeout)
+# Ledidi's 60-110x budget advantage attacks exactly the term that dominates
+# 39-92% of a cell. Without it a large share of the 37 tasks cannot finish
+# inside any reasonable wall.
+#
+# It is also the WEAKEST arm measured on the real-reporter scaffold at n=5
+# (0.993 vs ISM 1.118), so a lower Run4 specificity is the expected consequence
+# of choosing it, not evidence that anything regressed.
+DEFAULT_OPTIMIZER_ENV = "AGENTICCRE_DEFAULT_OPTIMIZER"
+
+_LEDIDI_DIRECTIVE = """
+## DEFAULT OPTIMIZER: Ledidi (overrides the routing above)
+
+This run pins **Ledidi** as the default sequence optimizer. Where the Reasoning
+Patterns section routes de novo design to `decima_optimize`, use the Ledidi path
+instead:
+
+- **De novo design (no sequence)** -> `ledidi_optimize`
+- **Existing sequence to improve** -> `ledidi_edit`
+- Zebrafish and mammalian targets alike: prefer the Ledidi tool over
+  `decima_optimize`, `decima_optimize_seeds`, `grelu_optimize` and
+  `mammalian_optimize`.
+
+WHY, so you can judge when to deviate. Ledidi is a gradient method and costs
+60-110x less compute per run than ISM. In the previous run a single
+`mammalian_optimize` call took 216 minutes and a `decima_optimize_seeds_wait`
+call took 93 minutes, which consumed 84-92% of a cell's wall clock and caused
+timeouts. Ledidi is chosen for that reason, not because it produces better
+sequences: on the real-reporter scaffold it measured 0.993 against ISM's 1.118,
+the weakest of five arms. Report its scores as Ledidi scores and do not compare
+them to an ISM number from another run.
+
+DEVIATE ONLY IF the Ledidi tool errors, or the task explicitly requires ISM
+(a task asking for in-silico mutagenesis per se). If you deviate, say so in one
+line and name the tool you used instead, so the run stays auditable.
+"""
+
+
+_LEDIDI_ROUTING_SUBS = (
+    (
+        "- **Existing sequence to improve** \u2192 `similarity_optimize` (preserves motifs) or `decima_optimize`",
+        "- **Existing sequence to improve** \u2192 `ledidi_edit` (gradient edit, keeps flanking context)",
+    ),
+    (
+        "- **De novo design (no sequence)** \u2192 `decima_optimize` (generates random 200bp start)",
+        "- **De novo design (no sequence)** \u2192 `ledidi_optimize` (gradient design, generates random 200bp start)",
+    ),
+)
+
+# The ai-ml-scientist's Step 2 mandates ONE `decima_optimize_seeds` call and a
+# blocking `_wait`. That mandate, not prompt weight, is why the Phase D pilot
+# logged 206 `decima_optimize_seeds` + 193 `_seeds_wait` calls and zero Ledidi
+# calls: the role agent was obeying an explicit instruction. Ledidi cannot honour
+# the same shape -- `ledidi_optimize` is synchronous and has no `objective_mode`
+# -- so the block is REPLACED rather than contradicted.
+_ISM_STEP2_ANCHOR = "### Step 2 \u2014 Objective sweep at fixed seed(s) (independent of Step 1)"
+_STEP3_ANCHOR = "### Step 3 \u2014 Write the report"
+
+_LEDIDI_STEP2 = """### Step 2 \u2014 Ledidi design runs (independent of Step 1)
+
+This run pins **Ledidi**, a gradient optimizer, as the sequence designer. Run
+TWO `ledidi_optimize` calls. The tool is synchronous: it returns its result
+directly, so there is no `run_id`, no `_wait` call and no SLURM polling.
+
+- Run R: random start \u2014 `ledidi_optimize(target_celltype=..., timepoint=...,
+  n_restarts=3)`, omitting `start_sequence`.
+- Run E: warm start \u2014 the same call with `start_sequence` =
+  `BiologistReport.candidates[0].sequence`.
+- Leave `max_iter` at its default unless a call errors.
+
+Record one `ism_designs` entry per run with `seed_source` (`"random_seed"` or
+`"endogenous_warmstart"`) and `objective` set to `"ledidi_specificity"`.
+`ledidi_optimize` takes no `objective_mode`, so do NOT sweep objectives and do
+NOT report an objective name you did not use.
+
+Do NOT call `decima_optimize`, `decima_optimize_seeds`, `decima_optimize_seeds_wait`,
+`grelu_optimize` or `mammalian_optimize` for design in this run. Ledidi costs
+60-110x less compute per run, and in the previous run single ISM calls took 93 and
+216 minutes and consumed 84-92% of a cell's wall clock, causing timeouts.
+
+Ledidi is chosen for cost, not quality: on the real-reporter scaffold it measured
+0.993 against ISM's 1.118, the weakest of five arms. Report its scores as Ledidi
+scores and never compare them to an ISM number from another run.
+
+DEVIATE ONLY IF a Ledidi call errors. Then say so in one line, name the tool you
+used instead, and continue.
+
+Reasoning before the call: state the two starts and why a gradient method is in
+force for this run.
+
+"""
+
+
+def get_reasoning_patterns(explicit: Optional[str] = None) -> str:
+    """REASONING_PATTERNS with its optimizer routing rewritten when Ledidi is pinned.
+
+    Substitutes rather than appends. An appended override lost to this section for
+    the whole Phase D pilot, and every substitution below raises if its anchor has
+    drifted -- a silent no-op here reinstates ISM without any visible signal.
+    """
+    text = REASONING_PATTERNS
+    if resolve_default_optimizer(explicit) != "ledidi":
+        return text
+    for old, new in _LEDIDI_ROUTING_SUBS:
+        if old not in text:
+            raise RuntimeError(
+                "REASONING_PATTERNS no longer contains the routing line this lever "
+                f"rewrites; anchor drifted: {old!r}"
+            )
+        text = text.replace(old, new, 1)
+    return text
+
+
+def apply_optimizer_to_ml_prompt(prompt: str, explicit: Optional[str] = None) -> str:
+    """Swap the ai-ml-scientist's mandatory ISM sweep for the Ledidi runs.
+
+    Raises if either anchor is missing, so a refactor of the role prompt cannot
+    silently leave the ISM mandate in force.
+    """
+    if resolve_default_optimizer(explicit) != "ledidi":
+        return prompt
+    i, j = prompt.find(_ISM_STEP2_ANCHOR), prompt.find(_STEP3_ANCHOR)
+    if i == -1 or j == -1 or j <= i:
+        raise RuntimeError(
+            "ai-ml-scientist prompt does not contain the Step 2..Step 3 span this "
+            f"lever replaces (found Step2 at {i}, Step3 at {j})"
+        )
+    return prompt[:i] + _LEDIDI_STEP2 + prompt[j:]
+
+
+def resolve_default_optimizer(explicit: Optional[str] = None) -> str:
+    """Return the pinned optimizer family: "ledidi" or "ism" (the default).
+
+    Reads $AGENTICCRE_DEFAULT_OPTIMIZER unless `explicit` is given. Anything
+    other than a recognised value raises, rather than silently falling back to
+    ISM -- a typo'd value that quietly runs the expensive optimizer is exactly
+    the failure this lever exists to prevent.
+    """
+    raw = (explicit if explicit is not None else os.environ.get(DEFAULT_OPTIMIZER_ENV, "")).strip().lower()
+    if not raw:
+        return "ism"
+    if raw in ("ledidi", "ledidi_optimize"):
+        return "ledidi"
+    if raw in ("ism", "decima_optimize", "default"):
+        return "ism"
+    raise ValueError(
+        f"{DEFAULT_OPTIMIZER_ENV}={raw!r} is not recognised; use 'ledidi' or 'ism'"
+    )
+
+
+def get_default_optimizer_directive(explicit: Optional[str] = None) -> str:
+    """The prompt block that pins the optimizer, or "" when ISM is in force."""
+    return _LEDIDI_DIRECTIVE if resolve_default_optimizer(explicit) == "ledidi" else ""
+
+
 TIERED_REASONING_REQUIREMENTS = """
 ## Tiered Reasoning Requirements
 
@@ -1540,6 +1708,10 @@ def get_orchestrator_prompt(
     # Add reasoning patterns (tool selection guidance)
     if include_decision_tree:
         prompt_parts.append(REASONING_PATTERNS)
+        # Must follow REASONING_PATTERNS: it overrides the routing stated there.
+        _opt = get_default_optimizer_directive()
+        if _opt:
+            prompt_parts.append(_opt)
 
     # Add output quality requirements
     if include_output_quality:
