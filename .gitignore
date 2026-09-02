@@ -362,3 +362,7 @@ analysis/designbench-review/scratchpad/engB/verify/__pycache__/
 # Generated beside the page by testrun/build_bundle.sh so the topbar link resolves.
 # Source of truth is testrun/REVIEWER-INSTRUCTIONS.html.
 analysis/designbench-review/INSTRUCTIONS.html
+
+# Per-build page; regenerate with DBRV2_* env vars (see make_review_v2.py).
+analysis/designbench-review/designbench-review-run4.html
+analysis/designbench-review/runs-run4.json

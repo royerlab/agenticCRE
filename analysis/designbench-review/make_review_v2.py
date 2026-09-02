@@ -27,26 +27,95 @@ import re
 from collections import Counter, OrderedDict
 from pathlib import Path
 
-RUN3 = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
-            "-cre-designbench/results/cre-designbench/run3")
+import os as _os
+
+# One build per run set. BUILD namespaces reviewer localStorage
+# (`designbench:<BUILD>:<slot>`), so a run4 page cannot collide with marks a
+# reviewer already made on run3, and the two pages can sit side by side.
+#
+#   DBRV2_RUN_DIR   the run directory to read      (default: run3, unchanged)
+#   DBRV2_BUILD     the build name                 (default: run3)
+#   DBRV2_OUT       the html filename to write      (default: designbench-review-v2.html)
+_DEFAULT_RUN = ("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+                "-cre-designbench/results/cre-designbench/run3")
+RUN3 = Path(_os.environ.get("DBRV2_RUN_DIR") or _DEFAULT_RUN)
+if not (RUN3 / "runs.jsonl").is_file():
+    raise SystemExit(
+        "no runs.jsonl under %s.\n"
+        "  Set DBRV2_RUN_DIR to a run directory that has one." % RUN3)
 def _scoreable_items():
     """Every item that produced a trace worth reading, derived from runs.jsonl.
 
     Z5 self-excludes: zero tool calls across five attempts, so there is no
     timeline and nothing to grade. Sorted for a stable, reproducible order.
     """
-    seen = {}
+    calls, oks = {}, {}
     for line in (RUN3 / "runs.jsonl").read_text().splitlines():
         line = line.strip()
         if not line:
             continue
         r = json.loads(line)
         i = r.get("item_id")
-        seen[i] = max(seen.get(i, 0), r.get("n_tool_calls") or 0)
-    return sorted(i for i, n in seen.items() if i and n > 0)
+        if not i:
+            continue
+        calls[i] = max(calls.get(i, 0), r.get("n_tool_calls") or 0)
+        # An item is gradeable if ANY attempt reached a verdict. Keying on tool
+        # calls alone kept run4's Z5, whose three attempts are all status=error
+        # with calls [0, 35, 0]: the max is 35, so the old rule saw work where
+        # every attempt had failed at the API and produced no content.
+        oks[i] = oks.get(i, False) or str(r.get("status") or "").startswith("ok")
+    items = set(i for i in calls if calls[i] > 0 and oks[i])
+
+    # An item can have a full trace and NO runs.jsonl record: the harness died
+    # before appending. Run4's X4 and X5 are this shape -- 313 and 330 tool
+    # calls, no record, no design_result.json, because the mammalian optimizer
+    # hung. Their planning, adaptation and self-checks are all gradeable, so
+    # dropping them would silently shrink the corpus by two.
+    for d in sorted(RUN3.glob("*/rep*/session_*")):
+        i = d.parent.parent.name
+        if i in items or len(i) > 3:
+            continue
+        tc = d / "tool_calls.jsonl"
+        if tc.is_file() and tc.stat().st_size > 0:
+            items.add(i)
+    return sorted(items)
 
 
 ITEMS = _scoreable_items()
+
+# Items whose traces/ artifact is absent, filled during the build. A pane for
+# one of these carries a banner: the run produced no deliverable, so a reviewer
+# is told that before they mark BIO items against a design that never existed.
+NO_TRACE = set()
+RECOVERED = set()   # verdict came from a post-hoc agent, not the run itself
+
+
+def run_banner(item):
+    """A warning a reviewer needs BEFORE they mark anything, or nothing.
+
+    Both cases below are ones where the manifest looks fine and the artifact is
+    not: X4/X5 report status ok and have no design_result.json at all, and N2
+    reports ok_recovered with its verdict written afterwards by a different
+    agent. A reviewer told neither would mark BIO items against a design that
+    was never produced, or read a recovered verdict as the run's own.
+    """
+    if item in NO_TRACE:
+        return ('<div class="rbanner"><span class="rb-l">No design was produced</span>'
+                '<p>This run recorded its planning and its tool calls, then stopped '
+                'without delivering a sequence: there is no design result and no final '
+                'trace artifact. Its planning, its adaptation and its self-checks are '
+                'all here and gradeable. Anything that asks about the delivered '
+                'sequence has nothing to judge \u2014 mark it n/a agent, not No.</p></div>')
+    if item in RECOVERED:
+        return ('<div class="rbanner"><span class="rb-l">Verdict written afterwards, '
+                'not by this run</span>'
+                '<p>This run produced no parseable verdict of its own. What block 4 '
+                'shows was reconstructed later by a separate agent reading the same '
+                'trace. Judge the reasoning in blocks 1 to 3, which is the run\'s own. '
+                'Treat the verdict as second-hand: it is evidence about the trace, not '
+                'a claim this run made.</p></div>')
+    return ""
+
 
 # Scores are NOT collected in this page. They go to one pre-filled Google Sheet
 # per reviewer, so that blinding is enforced by share permission rather than by
@@ -156,7 +225,7 @@ CT_STOP = {"fin", "liver", "brain", "comp", "max", "ran", "gut", "neuron", "eye"
 # Bumped on ANY rubric or run-set change (spec 1). BUILD namespaces localStorage and is
 # the key the backend de-dupes on, so changing the rubric without bumping it would reload
 # a reviewer's stale answers into changed items.
-BUILD = "run3"
+BUILD = _os.environ.get("DBRV2_BUILD") or "run3"
 
 # Reviewer slots R1..R7. The page generates a column, a name input and a blinding
 # CSS rule per slot; ?rv=R3 locks a reviewer to one of them.
@@ -1588,6 +1657,7 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         '<section class="pane" id="pane-%s" data-item="%s">'
         '<div class="taskbar"><span class="tasklbl">The task it was given</span>'
         '<p class="taskq">%s</p></div>'
+        '%s'
         '<div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>%s</div>'
         '<div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>%s</div>'
         '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s%s</div>'
@@ -1600,6 +1670,7 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         '13 answers at once.</summary>%s</details>'
         '</section>'
         % (esc(run_id), esc(run_id), esc(task or 'No task recorded for this run.'),
+           run_banner(run_id),
            plan_card(plan_items), workflow_view(tl),
            stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
@@ -1619,6 +1690,20 @@ def oracle_caveat(item):
     ~48-72 hpf), so a biologist marks BIO-3 Y on a false mechanism unless the flag hands
     them the one checkable fact: the stage existed, and here is how many heads it had.
     """
+    # ORACLE_CAVEAT holds ADJUDICATED findings about run3: ten runs, each with
+    # verbatim quotes from that run's own text, decided case by case. They are
+    # not reusable. _validate_caveat_quotes() proves this by refusing to build
+    # run4 with them -- run4's runs said different things, so every quote fails
+    # its own provenance check.
+    #
+    # Whether run4 carries the same defect is an OPEN QUESTION, not a no. Run4
+    # still has 15 files mentioning 18hpf against run3's 51, and a grep cannot
+    # tell "was given the wrong vocabulary" from "reasoned about a stage that
+    # does not exist". Answering it needs the same per-run adjudication that
+    # produced the run3 list. Until someone does that, this build shows no
+    # caveat panel on run4 rather than a wrong one or a guessed one.
+    if BUILD != "run3":
+        return None
     e = ORACLE_CAVEAT.get(item)
     if not e:
         return None
@@ -2493,13 +2578,31 @@ def main():
         index[r.get("item_id")] = r
 
     # Measured, not asserted, so the "not shown" footnote cannot drift from the data.
+    for _line in (RUN3 / "runs.jsonl").read_text().splitlines():
+        _line = _line.strip()
+        if not _line:
+            continue
+        _r = json.loads(_line)
+        if _r.get("recovered") or str(_r.get("status") or "") == "ok_recovered":
+            RECOVERED.add(_r.get("item_id"))
+
     rt_total = rt_empty = 0
 
     runs = []
     panes_html = []
     pane_args = []
     for item in ITEMS:
-        tr = json.loads((RUN3 / "traces" / f"armA_{item}_rep00.json").read_text())
+        # An item can have a full session log and no traces/ artifact: the
+        # harness writes that file at the end, so a run that hung never gets
+        # one. Run4's X4 and X5 are this shape. The session log is the
+        # substantive evidence and it is read separately, so an absent trace
+        # costs the full_args/full_return detail and nothing that is graded.
+        _tp = RUN3 / "traces" / f"armA_{item}_rep00.json"
+        if _tp.is_file():
+            tr = json.loads(_tp.read_text())
+        else:
+            tr = {}
+            NO_TRACE.add(item)
         calls = tr.get("tool_calls") or []
         so = tr.get("schema_output") or {}
         meta = index.get(item, {})
@@ -2705,7 +2808,8 @@ def main():
               "such file beside this one.")
         print("           Reviewers would get a dead link. REVIEWER-GUIDE.md is "
               "the likely source; ship the pair together.")
-    dest = Path(__file__).with_name("designbench-review-v2.html")
+    dest = Path(__file__).with_name(
+        _os.environ.get("DBRV2_OUT") or "designbench-review-v2.html")
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
@@ -2729,7 +2833,8 @@ def main():
 
     # The same object as a sibling file, so the schema is inspectable and testable
     # without parsing HTML.
-    rj = Path(__file__).with_name("runs.json")
+    rj = Path(__file__).with_name(
+        "runs.json" if BUILD == "run3" else "runs-%s.json" % BUILD)
     rj.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     big = max(runs, key=lambda r: len(json.dumps(r, ensure_ascii=False)))
     print("wrote %s (%d bytes, %d runs; largest run %s at %d bytes)"
@@ -3671,6 +3776,12 @@ body[data-local-allcalls="1"] .gmore{display:none}
    the page never told them what was asked. It is deliberately NOT an h3.stage:
    evTarget() indexes querySelectorAll('h3.stage') positionally, so a sixth
    heading would shift [2] and [4] and silently kill every evidence button. */
+.rbanner{border:1px solid var(--warn-b,#d9a15f);border-left:3px solid var(--warn-b,#c8761f);
+  border-radius:0 6px 6px 0;background:var(--warn-w,#fdf5ec);padding:.7rem .95rem;
+  margin:0 0 1.1rem}
+.rb-l{display:block;font:700 .68rem/1 var(--mono);letter-spacing:.06em;
+  text-transform:uppercase;color:var(--warn-i,#8a4a10);margin-bottom:.4rem}
+.rbanner p{margin:0;font-size:.86rem;line-height:1.5}
 .taskbar{border:1px solid var(--rule);border-left:3px solid var(--accent-ink);
   border-radius:0 6px 6px 0;background:var(--card);padding:.7rem .95rem;margin:0 0 1.1rem}
 .tasklbl{display:block;font:600 .64rem/1 var(--mono);letter-spacing:.09em;
