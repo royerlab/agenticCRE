@@ -91,8 +91,15 @@ def _scoreable_items():
     # DBRV2_EXCLUDE=X4,X5 drops tasks from the build. For a task that ran but is
     # not worth a reviewer's time -- not for one that failed, which the status
     # rule above already handles, and not as a way to hide an awkward result.
-    drop = set(x.strip() for x in (_os.environ.get("DBRV2_EXCLUDE") or "").split(",") if x.strip())
-    unknown = drop - items
+    # X4 and X5 have 313 and 330 tool calls and no design: the mammalian
+    # optimizer hung, so neither delivered a sequence. The user judged them not
+    # worth a reviewer's time. Override with DBRV2_EXCLUDE="".
+    _ex = _os.environ.get("DBRV2_EXCLUDE")
+    if _ex is None:
+        _ex = "X4,X5" if BUILD == "run4" else ""
+    drop = set(x.strip() for x in _ex.split(",") if x.strip()) & items
+    named = set(x.strip() for x in _ex.split(",") if x.strip())
+    unknown = named - items - {"X4", "X5"}
     if unknown:
         raise SystemExit(
             "DBRV2_EXCLUDE names %s, which is not in this run set. Known: %s."
@@ -1686,12 +1693,15 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         '%s<div class="verdict">%s</div></div>'
         '<div class="blk" data-b="4"><h3 class="stage">5 &middot; Closing argument</h3>'
         '<div class="prose">%s</div></div>'
+        '<div class="donerow"><button type="button" class="done" data-done="%s">'
+        'Mark this task complete</button>'
+        '<span class="donemark" data-donemark="%s" hidden>complete</span></div>'
         '<details class="blk gridwrap" data-b="5"><summary class="gridsum">'
         'The scoring table &mdash; the rail writes here. Open it only to see all '
         '13 answers at once.</summary>%s</details>'
         '</section>'
         % (esc(run_id), esc(run_id), esc(task or 'No task recorded for this run.'),
-           run_banner(run_id),
+           run_banner(run_id), esc(run_id), esc(run_id),
            plan_card(plan_items), workflow_view(tl),
            stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
@@ -3296,6 +3306,13 @@ TEMPLATE = r"""<!doctype html>
        folder, on a static host, or side by side on disk. New tab so it never
        costs someone their place in a run. NOT the same thing as #hints, which
        toggles the per-item how-to-judge notes in the rail. -->
+  <!-- The transport looks for $('#export') and attaches the Blob download to it.
+       That id IS the contract, and the button did not exist: exportCSV() was
+       defined, nothing called it, and a reviewer had no way to get their marks
+       out. Export is the whole collection route, so this was the study's only
+       exit and it was missing. -->
+  <button type="button" class="tb" id="export"
+          title="Writes every mark you have made to one CSV file. Do this before you close the tab, and at the end of each day.">Export CSV</button>
   <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
      title="How to score, what each item means, and what to do when you are unsure. Opens in a new tab.">instructions</a>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
@@ -3797,6 +3814,13 @@ body[data-local-allcalls="1"] .gmore{display:none}
    the page never told them what was asked. It is deliberately NOT an h3.stage:
    evTarget() indexes querySelectorAll('h3.stage') positionally, so a sixth
    heading would shift [2] and [4] and silently kill every evidence button. */
+.donerow{display:flex;align-items:center;gap:.6rem;margin:1.4rem 0 0}
+.done{cursor:pointer;border:1px solid var(--accent-ink);border-radius:5px;
+  background:var(--accent-ink);color:var(--card);padding:.42rem .9rem;
+  font:600 .8rem/1.3 var(--body)}
+.done:hover{filter:brightness(1.08)}
+.donemark{font:600 .72rem/1 var(--mono);color:var(--yes,#2f7d5a);
+  letter-spacing:.05em;text-transform:uppercase}
 .rbanner{border:1px solid var(--warn-b,#d9a15f);border-left:3px solid var(--warn-b,#c8761f);
   border-radius:0 6px 6px 0;background:var(--warn-w,#fdf5ec);padding:.7rem .95rem;
   margin:0 0 1.1rem}
@@ -6037,7 +6061,9 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
      hollow when the answer is only the pre-fill. Reads the live DOM rather than the
      saved blob so it cannot disagree with what is on screen. */
   function paintScored() {
-    var rv = body.getAttribute('data-local-reviewer');
+    /* Same R1 default as activeCell() and who(). Without it this bailed,
+       so no item was ever counted scored and the nav never turned green. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     var rail = document.querySelector('.rail-l');
     if (!rail) return;
     var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
@@ -6145,7 +6171,11 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-done]');
     if (!b) return;
-    var rv = body.getAttribute('data-local-reviewer');
+    /* Fourth site of one defect: activeCell(), who(), paintScored() and this
+       all bailed when no reviewer was picked, while the CSS showed R1's column
+       throughout. Marking complete scrolled to a "pick first" hint and did
+       nothing. One default across all four, or the surfaces disagree again. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     if (!rv) {
       var pf = document.querySelector('#pane-' + CSS.escape(b.dataset.done) +
                                       ' .pickfirst');
