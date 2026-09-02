@@ -36,9 +36,19 @@ import os as _os
 #   DBRV2_RUN_DIR   the run directory to read      (default: run3, unchanged)
 #   DBRV2_BUILD     the build name                 (default: run3)
 #   DBRV2_OUT       the html filename to write      (default: designbench-review-v2.html)
-_DEFAULT_RUN = ("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
-                "-cre-designbench/results/cre-designbench/run3")
-RUN3 = Path(_os.environ.get("DBRV2_RUN_DIR") or _DEFAULT_RUN)
+_RUNS = {
+    "run3": ("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+             "-cre-designbench/results/cre-designbench/run3"),
+    "run4": "/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_ledidi",
+}
+_DEFAULT_BUILD = "run4"
+BUILD = _os.environ.get("DBRV2_BUILD") or _DEFAULT_BUILD
+RUN3 = Path(_os.environ.get("DBRV2_RUN_DIR") or _RUNS.get(BUILD) or "")
+if not str(RUN3):
+    raise SystemExit(
+        "DBRV2_BUILD=%r names no known run set. Known: %s.\n"
+        "  Or set DBRV2_RUN_DIR to a directory holding runs.jsonl."
+        % (BUILD, ", ".join(sorted(_RUNS))))
 if not (RUN3 / "runs.jsonl").is_file():
     raise SystemExit(
         "no runs.jsonl under %s.\n"
@@ -78,7 +88,18 @@ def _scoreable_items():
         tc = d / "tool_calls.jsonl"
         if tc.is_file() and tc.stat().st_size > 0:
             items.add(i)
-    return sorted(items)
+    # DBRV2_EXCLUDE=X4,X5 drops tasks from the build. For a task that ran but is
+    # not worth a reviewer's time -- not for one that failed, which the status
+    # rule above already handles, and not as a way to hide an awkward result.
+    drop = set(x.strip() for x in (_os.environ.get("DBRV2_EXCLUDE") or "").split(",") if x.strip())
+    unknown = drop - items
+    if unknown:
+        raise SystemExit(
+            "DBRV2_EXCLUDE names %s, which is not in this run set. Known: %s."
+            % (", ".join(sorted(unknown)), ", ".join(sorted(items))))
+    if drop:
+        print("  excluded by request: %s" % ", ".join(sorted(drop)))
+    return sorted(items - drop)
 
 
 ITEMS = _scoreable_items()
@@ -225,7 +246,7 @@ CT_STOP = {"fin", "liver", "brain", "comp", "max", "ran", "gut", "neuron", "eye"
 # Bumped on ANY rubric or run-set change (spec 1). BUILD namespaces localStorage and is
 # the key the backend de-dupes on, so changing the rubric without bumping it would reload
 # a reviewer's stale answers into changed items.
-BUILD = _os.environ.get("DBRV2_BUILD") or "run3"
+# BUILD is resolved at the top, beside the run set it selects.
 
 # Reviewer slots R1..R7. The page generates a column, a name input and a blinding
 # CSS rule per slot; ?rv=R3 locks a reviewer to one of them.
