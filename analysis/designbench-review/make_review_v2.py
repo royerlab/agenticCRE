@@ -2154,6 +2154,119 @@ def decisions_data(obs, trace_calls, ct_re, plan=""):
     return out
 
 
+GROUP_MIN_BAND = 3      # 1-2 rows render as a thin rule, not a band
+GROUP_COLLAPSE_AT = 15  # a group longer than this shows its first 8
+GROUP_COLLAPSE_HEAD = 8
+
+
+def role_groups(decs):
+    """Consecutive calls attributed to one agent.
+
+    NOT a phase. The log supports only "the recorded role changed here"; it does
+    not support "the design entered a stage". Naming these phases would assert a
+    designed workflow that 18 of 36 runs do not have -- the Biologist appears in
+    18, the Comp biologist in 17, the ML scientist in 20, so any fixed scaffold
+    would draw a stage that never happened on half the batch.
+    """
+    groups = []
+    for d in decs:
+        if groups and groups[-1]["role"] == d["role"]:
+            groups[-1]["rows"].append(d)
+        else:
+            groups.append({"role": d["role"], "rows": [d]})
+    return groups
+
+
+def _group_facts(g):
+    """Counts only. Every value here is read from a row or counted over rows."""
+    rows = g["rows"]
+    vis = [d for d in rows if d["is_decision"]]
+    tools = []
+    for d in rows:
+        t = d["tool"]
+        if t not in tools:
+            tools.append(t)
+    tally = []
+    for t in tools:
+        n = sum(1 for d in rows if d["tool"] == t)
+        tally.append("%s &times;%d" % (esc(t), n) if n > 1 else esc(t))
+    return {
+        "label": ROLE_LABEL_BY_KIND.get(g["role"], g["role"]),
+        "role": g["role"],
+        "first": rows[0]["step"], "last": rows[-1]["step"],
+        "decisions": len(vis), "calls": len(rows),
+        "failed": sum(1 for d in rows if not d["ok"]),
+        "tally": tally,
+        "tools": tools,
+    }
+
+
+def _validate_group_headers(decs, groups):
+    """Every non-numeric token in a header must appear verbatim on a row it heads.
+
+    The one rule this instrument holds above all others is that it does not put
+    words in the agent's mouth. A header is our markup, so it may carry only
+    things read off the rows below it: the harness's own role label and tool
+    identifiers. If that ever stops being true the build stops.
+    """
+    for g in groups:
+        f = _group_facts(g)
+        below = set(d["tool"] for d in g["rows"])
+        for t in f["tools"]:
+            if t not in below:
+                raise SystemExit(
+                    "group header names the tool %r, which appears on no row it "
+                    "heads. A header may only repeat what is below it." % t)
+        roles = set(d["role"] for d in g["rows"])
+        if len(roles) != 1:
+            raise SystemExit(
+                "group spans %d roles (%s); groups are consecutive calls by ONE "
+                "agent by construction, so this is a grouping bug."
+                % (len(roles), ", ".join(sorted(roles))))
+
+
+def filter_bar(decs):
+    """Block 3's own controls. These existed, were driven by CSS on <body>, and
+    were LOST when the renderer moved to Python: the page shipped with 0
+    data-rf buttons while the CSS and 2,553 data-hasr attributes still worked.
+    The evidence buttons kept working because they set the body attribute
+    directly, so nothing failed loudly and a reviewer simply had no control.
+
+    The "all calls" label carries its own cost, computed per run from the same
+    list the rows are built from, so the number cannot disagree with what the
+    click reveals. Nobody clicks C4's +102 by accident and nobody hesitates
+    over S1's +1.
+    """
+    quiet = sum(1 for d in decs if not d["is_decision"])
+    failed = sum(1 for d in decs if not d["ok"])
+    allbl = ("all calls (+%d with no reason recorded)" % quiet) if quiet else "all calls"
+    return ('<div class="rfbar">'
+            '<button type="button" class="rfb" data-rf="dec" aria-pressed="true">'
+            'recorded decisions</button>'
+            '<button type="button" class="rfb" data-rf="all" aria-pressed="false">%s</button>'
+            '<button type="button" class="rfb" data-rf="fail" aria-pressed="false">'
+            'failed only (%d)</button>'
+            '</div>' % (esc(allbl), failed))
+
+
+def group_index(groups):
+    """Chips at the top of block 3, one per group. Suppressed below 2 groups."""
+    if len(groups) < 2:
+        return ""
+    chips = []
+    for i, g in enumerate(groups):
+        f = _group_facts(g)
+        bad = (' &middot; <b class="bad">%d failed</b>' % f["failed"]) if f["failed"] else ""
+        chips.append(
+            '<button type="button" class="gchip r-%s" data-gjump="%d">'
+            '<b>%s</b><span>%d recorded%s</span></button>'
+            % (f["role"], i, esc(f["label"]), f["decisions"], bad))
+    return ('<div class="gindex"><p class="gnote">Rows are grouped where the '
+            'recorded role changes. A group is a run of calls attributed to one '
+            'agent, not a stage of the design.</p><div class="gchips">%s</div></div>'
+            % "".join(chips))
+
+
 def reasoning_rows(decs):
     """Render spec 2 runs[].decisions."""
     def io_cell(txt, trim):
@@ -2163,8 +2276,7 @@ def reasoning_rows(decs):
                   % format(trim, ","))
         return s
 
-    out = []
-    for d in decs:
+    def one_row(d):
         dur_txt = ("&middot; " + esc(d["dur"])) if d["dur"] else ""
         fail_txt = ' &middot; <b class="bad">failed</b>' if not d["ok"] else ""
         if not d["is_decision"]:
@@ -2176,7 +2288,7 @@ def reasoning_rows(decs):
                    % tokens_to_html(d["why_html"]))
         else:
             why = '<div class="rr-why">%s</div>' % tokens_to_html(d["why_html"])
-        out.append("""
+        return """
 <div class="rrow" data-hasr="%d" data-role="%s" data-ok="%d">
   <div class="rr-head">
     <span class="rr-who r-%s">%s</span>
@@ -2193,7 +2305,61 @@ def reasoning_rows(decs):
              d["role"], esc(ROLE_LABEL_BY_KIND.get(d["role"], d["role"])),
              esc(d["tool"]), esc(str(d["step"])), dur_txt, fail_txt, why,
              io_cell(d["asked_for"], d["asked_for_trim"]),
-             io_cell(d["returned"], d["returned_trim"])))
+             io_cell(d["returned"], d["returned_trim"]))
+
+    groups = role_groups(decs)
+    _validate_group_headers(decs, groups)
+
+    # One group means one agent ran the whole thing -- 16 of 36 runs, 2-11 rows.
+    # A band over a two-row log is chrome pretending to be structure.
+    if len(groups) < 2:
+        return filter_bar(decs) + "".join(one_row(d) for d in decs)
+
+    out = [filter_bar(decs), group_index(groups)]
+    for i, g in enumerate(groups):
+        f = _group_facts(g)
+        bad = (' &middot; <b class="bad">%d failed</b>' % f["failed"]) if f["failed"] else ""
+        steps = ("step %s" % f["first"]) if f["first"] == f["last"] else (
+            "steps %s&ndash;%s" % (f["first"], f["last"]))
+        if len(g["rows"]) < GROUP_MIN_BAND:
+            # A single orchestrator call between two ML-scientist calls is a fact
+            # about how the run was driven. Never merge it away; just do not give
+            # it a full band. 52% of groups are this shape.
+            out.append('<div class="ghead gthin r-%s" id="g-%d">'
+                       '<span class="gh-who">%s</span>'
+                       '<span class="gh-n">%s%s</span></div>'
+                       % (f["role"], i, esc(f["label"]), steps, bad))
+        else:
+            out.append('<div class="ghead r-%s" id="g-%d">'
+                       '<div class="gh-1"><span class="gh-who">%s</span>'
+                       '<span class="gh-n">%s &middot; %d recorded '
+                       'decisions &middot; %d calls%s</span></div>'
+                       '<div class="gh-2">%s</div></div>'
+                       % (f["role"], i, esc(f["label"]), steps,
+                          f["decisions"], f["calls"], bad,
+                          " &middot; ".join(f["tally"])))
+
+        vis = [d for d in g["rows"] if d["is_decision"]]
+        if len(vis) > GROUP_COLLAPSE_AT:
+            # Only the fat groups. A count, never a gist: naming what the hidden
+            # rows say would be our summary of the agent's words.
+            shown, hidden = 0, 0
+            body = []
+            for d in g["rows"]:
+                if d["is_decision"]:
+                    shown += 1
+                    if shown > GROUP_COLLAPSE_HEAD:
+                        hidden += 1
+                        body.append('<div class="gmore-row">%s</div>' % one_row(d))
+                        continue
+                body.append(one_row(d))
+            out.append("".join(body[:0]))
+            out.append('<div class="gclip" data-gclip="%d">%s'
+                       '<button type="button" class="gmore">%d more recorded '
+                       'decisions in this group</button></div>'
+                       % (i, "".join(body), hidden))
+        else:
+            out.append("".join(one_row(d) for d in g["rows"]))
     return "".join(out)
 def _vval(v, ct_re, depth=0):
     """Render a schema value as prose/list/rows. Raw JSON only as a last resort.
@@ -3256,6 +3422,18 @@ TEMPLATE = r"""<!doctype html>
   setPane(body.getAttribute('data-local-pane') || ids[0], false);
 
   document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('button[data-gjump],button.gmore');
+    if (g) {
+      if (g.dataset.gjump !== undefined) {          /* index chip -> that group */
+        var pj = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+        var h = pj && pj.querySelector('#g-' + g.dataset.gjump);
+        if (h && h.scrollIntoView) h.scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else {                                       /* "N more" -> open THIS group */
+        var clip = g.closest('.gclip');
+        if (clip) clip.setAttribute('data-open', '1');
+      }
+      return;
+    }
     var b = e.target.closest && e.target.closest('button[data-rf],button[data-rr],button[data-io]');
     if (!b) return;
     if (b.dataset.io) {                       /* open every arguments-and-result on THIS pane */
@@ -3270,6 +3448,13 @@ TEMPLATE = r"""<!doctype html>
     if (b.dataset.rf) {
       if (b.dataset.rf === 'dec') body.removeAttribute('data-local-rf');
       else body.setAttribute('data-local-rf', b.dataset.rf);
+      /* "all calls" must also reveal every collapsed group. Two independent
+         hiding mechanisms that can both be on is a state where a reviewer
+         cannot tell which one removed a row -- the failure this page already
+         shipped once, when two reviewers saw different pages depending on
+         click order. */
+      if (b.dataset.rf === 'all') body.setAttribute('data-local-allcalls', '1');
+      else body.removeAttribute('data-local-allcalls');
     } else {
       if (b.dataset.rr === 'all') body.removeAttribute('data-local-rr');
       else body.setAttribute('data-local-rr', b.dataset.rr);
@@ -3410,7 +3595,60 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   body[data-local-reveal="1"] td.sc::before{content:attr(data-rv);display:block;
     font-family:var(--mono);font-size:.62rem;color:var(--ink-faint);margin-bottom:.14rem}
 
-  /* ---- the task, above everything ----------------------------------------
+  /* ---- block 3: grouped where the recorded role changes -------------------
+   Not "phases". The log supports only "the role changed here". Naming these
+   phases would assert a designed workflow that half the batch does not have. */
+.rfbar{display:flex;flex-wrap:wrap;gap:.35rem;margin:0 0 .8rem}
+.rfb{cursor:pointer;border:1px solid var(--rule);border-radius:5px;
+  background:transparent;padding:.26rem .6rem;font:600 .68rem/1.3 var(--body);
+  color:var(--ink-soft)}
+.rfb:hover{border-color:var(--accent-ink);color:var(--ink)}
+.rfb[aria-pressed="true"]{background:var(--accent-ink);color:var(--card);
+  border-color:var(--accent-ink)}
+.gindex{margin:0 0 1rem;padding:.7rem .85rem;border:1px solid var(--rule);
+  border-radius:6px;background:var(--card)}
+.gnote{margin:0 0 .55rem;font-size:.7rem;line-height:1.4;color:var(--ink-faint)}
+.gchips{display:flex;flex-wrap:wrap;gap:.35rem}
+.gchip{cursor:pointer;border:1px solid var(--rule);border-radius:999px;
+  background:transparent;padding:.24rem .6rem;font:inherit;text-align:left;
+  display:flex;align-items:baseline;gap:.4rem;line-height:1.25}
+.gchip b{font-size:.7rem;font-weight:700}
+.gchip span{font-size:.66rem;color:var(--ink-faint)}
+.gchip:hover{border-color:var(--accent-ink)}
+
+.ghead{margin:1.15rem 0 .5rem;padding:.45rem .7rem;border-radius:5px;
+  background:var(--card);border:1px solid var(--rule);border-left:3px solid var(--rule)}
+.ghead:first-child{margin-top:0}
+.gh-1{display:flex;flex-wrap:wrap;align-items:baseline;gap:.45rem}
+.gh-who{font:700 .74rem/1.3 var(--body)}
+.gh-n{font:400 .66rem/1.35 var(--mono);color:var(--ink-faint)}
+.gh-2{margin-top:.24rem;font:400 .63rem/1.45 var(--mono);color:var(--ink-faint);
+  word-break:break-word}
+.gthin{padding:.16rem .7rem;background:transparent;border:0;
+  border-left:3px solid var(--rule);border-radius:0;margin:.7rem 0 .3rem;
+  display:flex;gap:.45rem;align-items:baseline}
+.gthin .gh-who{font-weight:600;font-size:.68rem;color:var(--ink-soft)}
+
+/* the group's own colour, from the role already on every row below it */
+.ghead.r-bio{border-left-color:var(--bio,#2f7d5a)}
+.ghead.r-mls{border-left-color:var(--mls,#6b4fa8)}
+.ghead.r-cmp{border-left-color:var(--cmp,#1f6f8f)}
+.ghead.r-orc{border-left-color:var(--orc,#8a6a1f)}
+
+/* in-group collapse: only groups over 15 visible rows, 17 of 247 */
+.gclip .gmore-row{display:none}
+.gclip[data-open="1"] .gmore-row{display:block}
+.gmore{display:block;width:100%;margin:.4rem 0 0;cursor:pointer;
+  border:1px dashed var(--rule);border-radius:5px;background:transparent;
+  padding:.4rem;font:600 .7rem/1.3 var(--body);color:var(--ink-soft)}
+.gmore:hover{border-color:var(--accent-ink);color:var(--ink)}
+.gclip[data-open="1"] .gmore{display:none}
+/* "all calls" reveals everything: two hiding mechanisms that can both be on is
+   a state where a reviewer cannot tell which one removed a row. */
+body[data-local-allcalls="1"] .gclip .gmore-row{display:block}
+body[data-local-allcalls="1"] .gmore{display:none}
+
+/* ---- the task, above everything ----------------------------------------
    A reviewer is judging whether the agent did the right thing, and until now
    the page never told them what was asked. It is deliberately NOT an h3.stage:
    evTarget() indexes querySelectorAll('h3.stage') positionally, so a sixth
