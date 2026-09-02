@@ -2638,10 +2638,15 @@ def main():
     # corpus, and passed down -- not guessed per pane.
     _scopes = note_scope(runs)
     _pre = dict((r["id"], r.get("prescore") or {}) for r in runs)
+    # Keyed by run id, like _pre. Writing r.get("task") here instead read a
+    # LEAKED loop variable from the line above, so all 36 panes showed the
+    # last run's task -- a bug that looks like a layout choice.
+    _task = dict((r["id"], r.get("task") or "") for r in runs)
     for _a in pane_args:
         panes_html.append(pane_html(
             _a[0], _a[1], _a[2], _a[3], _a[4], ct_re, oc=_a[5], closing=_a[6],
-            prescore=_pre.get(_a[0]), scopes=_scopes, task=r.get('task') or ''))
+            prescore=_pre.get(_a[0]), scopes=_scopes,
+            task=_task.get(_a[0], '')))
 
     # Measured on every build, both ways, so the em-dash fix cannot silently
     # regress: reading only `count` leaves decima_filter_tasks rows unreadable
@@ -2671,6 +2676,19 @@ def main():
            .replace("{{RENDERER}}", RENDERER_JS)
            .replace("{{TRANSPORT}}", TRANSPORT_JS)
            .replace("{{GLUE}}", GLUE_JS))
+    # The CSS default slot and the JS default slot must name the SAME reviewer.
+    # They disagreed once: CSS showed R1's column while activeCell() returned
+    # null, so every answer button looked live, wrote nothing, and said nothing.
+    _css = re.search(r'body:not\(\[data-local-reviewer\]\) td\.sc\[data-rv="([^"]+)"\]', out)
+    _js = set(re.findall(r"getAttribute\('data-local-reviewer'\) \|\| '([^']+)'", out))
+    if not _css:
+        raise SystemExit("no CSS rule shows a default reviewer column; a bare "
+                         "page would show no answer cells at all.")
+    if _js != set([_css.group(1)]):
+        raise SystemExit(
+            "default reviewer disagrees: CSS shows %r, JS defaults to %s. A mark "
+            "would write to one slot and save under another."
+            % (_css.group(1), sorted(_js) or "nothing"))
     if "{{" in out:
         raise SystemExit("unfilled placeholder survived into the build: %r"
                          % out[out.find("{{"):out.find("{{") + 60])
@@ -4891,7 +4909,10 @@ TRANSPORT_JS = r"""/* ==========================================================
   }
   function txt(el) { return el ? String(el.textContent).trim() : ''; }
 
-  function who() { return document.body.getAttribute('data-local-reviewer'); }
+  /* Same default as activeCell(), and it has to be the same or marks write to
+     the page and save under a null key -- worse than not writing at all,
+     because the loss only shows up on reload. One default, both surfaces. */
+  function who() { return document.body.getAttribute('data-local-reviewer') || 'R1'; }
   function keyFor(rv) { return 'designbench:' + BUILD + ':' + rv; }
   function endpointReady() {
     return !!ENDPOINT && String(ENDPOINT).indexOf('__ENDPOINT__') !== 0;
@@ -6070,9 +6091,17 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
      block 6's own display -- behaves exactly as if the reviewer had clicked in
      block 6. Nothing is kept in step by hand. */
   function activeCell(code) {
-    var rv = body.getAttribute('data-local-reviewer');
+    /* No reviewer picked resolves to R1, because the CSS ALREADY shows R1's
+       column in that state:
+         body:not([data-local-reviewer]) td.sc[data-rv="R1"]{display:table-cell}
+       Returning null here made the stylesheet and the script disagree, and the
+       script won silently: every Y/N/NA button looked live, wrote nothing, and
+       gave no feedback. A reviewer opening the page without ?rv= could not
+       grade and was not told why. Reviewers get ?rv= links, so this default
+       only ever applies to whoever opens the page bare. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     var pane = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
-    if (!rv || !pane) return null;
+    if (!pane) return null;
     var tr = pane.querySelector('tr[data-code="' + CSS.escape(code) + '"]');
     return tr ? tr.querySelector('td.sc[data-rv="' + rv + '"]') : null;
   }
