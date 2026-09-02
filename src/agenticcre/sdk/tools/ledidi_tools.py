@@ -808,7 +808,12 @@ def ledidi_optimize(
     learning_rate: float = 1.0,
     tau: float = 1.0,
     l: float = 0.1,
-    batch_size: int = 16,
+    # MUST match ledidi_edit's default of 2. This wrapper shipped 16, which
+    # overrode a limit that exists because the genomic context is 524 kb, and
+    # every random-start call died with "RuntimeError: integer out of range"
+    # while ledidi_edit at the default succeeded on the same target. Measured
+    # on gpu-f-1: bs=16 raises, bs=2 returns best_score=-0.00099.
+    batch_size: int = 2,
     n_restarts: int = 1,
     verbose: bool = True,
     output_csv: Optional[str] = None,
