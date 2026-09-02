@@ -5,6 +5,13 @@
 **Branch:** `fix/ledidi-default-routing` (commits `9bbcf80`, `6b9dcdc`).
 **Worktree:** `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ledidi-default`
 
+## A second, unrelated defect from the same run
+
+`mammalian_optimize` hangs until the MCP idle timeout and cost about 40 hours of
+GPU wall on X4 and X5 without producing a design. It is a different root cause in
+different code, and neither fix helps the other. See
+[mammalian_optimize hangs until the MCP idle timeout](mammalian-optimize-hangs.md).
+
 ## Symptom
 
 `ledidi_edit` and `ledidi_optimize` both report success and return the starting
