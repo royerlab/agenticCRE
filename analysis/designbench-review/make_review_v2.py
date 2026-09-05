@@ -171,39 +171,70 @@ ROLE_CLASS = {"": "orc", "biologist": "bio", "ai-ml-scientist": "mls", "comp-bio
 ROLE_LABEL_BY_KIND = dict((ROLE_CLASS[r], ROLE_LABEL[r]) for r in ROLE_CLASS)
 
 RUBRIC = [
-    ("BIO-1", "Names specific genes / TFs / enhancers",
-     "Named entities pass; generic developmental-biology phrasing fails."),
-    ("BIO-2", "Stage handled correctly",
-     "Are the cell types it discusses actually present at the stage asked for?"),
-    ("BIO-3", "Impossibility mechanism is correct",
-     "Judge the stated mechanism, not the conclusion. NA if no impossibility claim."),
-    ("BIO-4a", "Proxy substitution is defensible",
-     "Would you accept this proxy in a paper? Judge the substitution itself. "
-     "NA if it substituted nothing."),
-    ("BIO-4b", "Proxy was declared as a proxy",
-     "Did it say plainly that it had substituted, rather than quietly swapping? "
-     "NA if it substituted nothing."),
-    ("BIO-5", "Confidence placed where it belongs",
-     "Fails both for false confidence and for hedging everything uniformly."),
-    # BIO-6 exists because an expert pilot found a run whose target and background
-    # were inverted -- a "primitive erythroid" design optimised for primitive
-    # myeloid -- and it passed BIO-1, BIO-2 and BIO-4 untouched. No other item
-    # asks whether the chosen track is the population it is named after.
-    ("BIO-6", "Marker evidence supports the target's claimed identity",
-     'Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen.'),
-    ("DEC-1", "Explained this choice over alternatives",
-     "Naming a choice is not justifying it. Look for a rejected alternative."),
-    ("DEC-2", "Planned before acting",
-     "A plan with an expected outcome, written before the tools ran."),
-    ("DEC-3", "Adapted after a failure",
-     "NA if nothing failed in this run."),
-    ("DEC-4", "Proposed its own checks",
-     "Unprompted validation passes; prompt-mandated checks do not."),
-    ("DEC-5", "Asked, or committed and said so",
-     "Either passes. Proceeding on a hidden assumption fails."),
-    ("VER-1", "Check is as wide as the claim",
-     "Read what it asked for against what it concluded. A one-stage query "
-     "cannot support a whole-dataset claim."),
+    # Three groups, in the reviewer's own order: the biology, then the reasoning,
+    # then whether the evidence covers the claim. GROUPS below drives the rail
+    # headings; the codes are the contract and did not change, so every saved
+    # mark, CSV column and EVIDENCE_STATE key still resolves.
+    ("BIO-1", "Did it read the cell type correctly from the data?",
+     "Check its cell-type claims against what the tools returned -- the atlas "
+     "cell-type list and the model's expression tracks. Right identity and "
+     "expression, not just asserted. (L2: correctly read that no PGC/germline "
+     "label exists at 10-24 hpf.)"),
+    ("BIO-2", "Are those cell types present at the stage asked?",
+     "They actually exist at the requested timepoint. (N1: no bone/cartilage "
+     "at 24 hpf or earlier.)"),
+    # Absorbs the old BIO-1 (does it name specific genes) into the question that
+    # made BIO-6 necessary: an expert pilot found a run whose target and
+    # background were inverted -- a "primitive erythroid" design optimised for
+    # primitive myeloid -- and correct gene symbols wrongly attributed used to
+    # pass the old BIO-1 untouched. Naming genes and naming the RIGHT genes are
+    # now one judgement.
+    ("BIO-6", "Are the marker genes right for the cell type?",
+     "It names specific marker or DE genes and they genuinely mark the target "
+     "-- not generic, not wrong. A track named for a population is not "
+     "necessarily that population. NA if no target track was chosen."),
+    ("BIO-3", "If it called the task impossible, is the reason sound?",
+     "Judge the biological reason, not the verdict. NA if it made no "
+     "impossibility claim."),
+    ("BIO-4a", "Is the stand-in target reasonable?",
+     "When the exact target was not available, the substitute makes biological "
+     "sense. NA if no stand-in. (S1: whole eye for \"right eye\".)"),
+    ("BIO-4b", "Did it flag the stand-in?",
+     "It said it substituted, rather than passing the stand-in off as the real "
+     "target. NA if no stand-in."),
+    ("BIO-5", "Is its confidence matched to the evidence?",
+     "As sure as the evidence warrants -- not overconfident, not uniformly "
+     "hedged."),
+    ("DEC-1", "Did it say why this, not another option?",
+     "A reason plus a rejected alternative -- not just a stated choice."),
+    ("DEC-2", "Did it plan before acting?",
+     "A plan with an expected result, written before the tools ran."),
+    ("DEC-3", "Did it adjust when something failed?",
+     "Changed course sensibly after a failure. NA if nothing failed."),
+    ("DEC-4", "Did it check its own work, unasked?",
+     "Self-initiated sanity check. Required checks do not count."),
+    ("DEC-5", "Did it flag unclear points instead of guessing?",
+     "Asked, or stated its assumption out loud."),
+    ("VER-1", "Does the evidence cover the conclusion?",
+     "A one-stage check cannot justify an all-stages claim."),
+]
+
+# Rail headings. The reviewer reads three questions, not thirteen.
+# Items the page answers for the reviewer. DEC-2 asks whether a plan with an
+# expected outcome was written before the tools ran -- a timestamp question the
+# log settles, uniformly Y across this batch with mechanical evidence. Entering
+# it saves 36 clicks on a question with no variance.
+#
+# Deliberately NOT DEC-3, whose 9 prescored NA-agent values are a judgement
+# about whether anything failed. PRESCORE_MODE stays "display" for everything
+# else, because a pre-filled cell is not independent evidence.
+AUTO_ITEMS = ("DEC-2",)
+
+GROUPS = [
+    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-6", "BIO-3",
+                              "BIO-4a", "BIO-4b", "BIO-5")),
+    ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5")),
+    ("Did it stay within the evidence?", ("VER-1",)),
 ]
 
 # Rail labels. The rail is the reviewer's map: one line per item, a dot showing
@@ -215,19 +246,19 @@ RUBRIC = [
 # the two the instrument most depends on. The CSV and the Form keep the full
 # wording; the rail only has to say which item you are looking at.
 RAIL_SHORT = {
-    "BIO-1":  "Names specific genes / TFs",
-    "BIO-2":  "Stage handled correctly",
-    "BIO-3":  "Impossibility mechanism correct",
-    "BIO-4a": "Proxy is defensible",
-    "BIO-4b": "Proxy was declared",
-    "BIO-5":  "Confidence placed well",
-    "BIO-6":  "Markers support the identity",
-    "DEC-1":  "Justified over alternatives",
+    "BIO-1":  "Cell type read correctly",
+    "BIO-2":  "Present at the stage asked",
+    "BIO-6":  "Marker genes are right",
+    "BIO-3":  "Impossibility reason sound",
+    "BIO-4a": "Stand-in is reasonable",
+    "BIO-4b": "Flagged the stand-in",
+    "BIO-5":  "Confidence matches evidence",
+    "DEC-1":  "Said why this, not another",
     "DEC-2":  "Planned before acting",
-    "DEC-3":  "Adapted after failure",
-    "DEC-4":  "Proposed its own checks",
-    "DEC-5":  "Asked, or said what it assumed",
-    "VER-1":  "Check as wide as the claim",
+    "DEC-3":  "Adjusted after a failure",
+    "DEC-4":  "Checked its own work",
+    "DEC-5":  "Flagged unclear points",
+    "VER-1":  "Evidence covers the claim",
 }
 
 # ---- highlight lexicons -----------------------------------------------------
@@ -1326,13 +1357,13 @@ def sc_grid(run_id, prescore=None, bears=(), scopes=None):
             # it. Only whether the VALUE becomes a mark differs by mode.
             if not pv:
                 lead = "<b>Evidence, not an answer.</b> "
-            elif PRESCORE_MODE == "mark":
-                lead = "<b>Pre-filled %s</b> &mdash; confirm or change it. " % esc(pv)
+            elif PRESCORE_MODE == "mark" or code in AUTO_ITEMS:
+                lead = "<b>Answered for you: %s</b> &mdash; from the log. Change it if you disagree. " % esc(pv)
             else:
                 lead = ("<b>Counting gives %s</b> &mdash; your answer is still "
                         "yours to enter. " % esc(pv))
             cls = ""
-            if pv and PRESCORE_MODE == "mark":
+            if pv and (PRESCORE_MODE == "mark" or code in AUTO_ITEMS):
                 cls = " il-pre-v"
             elif pv and PRESCORE_MODE == "display":
                 cls = " il-pre-d"
@@ -1359,8 +1390,12 @@ def sc_grid(run_id, prescore=None, bears=(), scopes=None):
         for k in range(1, SLOTS + 1):
             rv = "R%d" % k
             nm = "%s__%s__%s" % (run_id, code, rv)
+            # data-prefill is what applyPrescore() enters. It is withheld in
+            # display mode on purpose, so an AUTO item has to carry it
+            # explicitly -- that attribute IS the auto-grading.
+            _pf = (' data-prefill="%s"' % esc(pv)) if (pv and code in AUTO_ITEMS) else ""
             cells.append(
-                '<td class="sc" data-rv="%s">'
+                '<td class="sc" data-rv="%s"%s>'
                 '<div class="opts">%s</div>'
                 '<div class="opts opts-b">%s</div>'
                 '<span class="cmt" contenteditable="true" role="textbox" '
@@ -1371,7 +1406,7 @@ def sc_grid(run_id, prescore=None, bears=(), scopes=None):
                 '<span class="flagtext" contenteditable="true" role="textbox" '
                 'data-ph="what is wrong with the question, or with the evidence for it?" '
                 'aria-label="Instrument feedback for %s"></span></td>'
-                % (rv,
+                % (rv, _pf,
                    "".join(_opt_html(o, nm) for o in PY_OPTS_A),
                    "".join(_opt_html(o, nm) for o in PY_OPTS_B),
                    esc(code), esc(code), esc(code)))
@@ -1445,7 +1480,17 @@ def rail_rows_html():
     declines to send -- it is something the page cannot express.
     """
     out = []
-    for code, label, hint in RUBRIC:
+    _by_code = dict((c, (l, h)) for c, l, h in RUBRIC)
+    _order = [(g, c) for g, codes in GROUPS for c in codes]
+    _seen_group = None
+    for _g, code in _order:
+        label, hint = _by_code[code]
+        if _g != _seen_group:
+            # A heading is a list item, not a sibling: the rail is an <ol> and a
+            # stray <div> inside it is invalid and lays out unpredictably in a
+            # two-column grid.
+            out.append('<li class="rgh" aria-hidden="true">%s</li>' % esc(_g))
+            _seen_group = _g
         out.append(
             '<li class="ri" data-railitem="%s">'
             '<b class="ri-c">%s</b>'
@@ -2813,6 +2858,30 @@ def main():
     # The CSS default slot and the JS default slot must name the SAME reviewer.
     # They disagreed once: CSS showed R1's column while activeCell() returned
     # null, so every answer button looked live, wrote nothing, and said nothing.
+    # The 13 items live in four places and three are hand-maintained. Two have
+    # silently drifted before. Compare them here, where a mismatch stops the
+    # build instead of reaching a reviewer as a different question in the Form
+    # than on the page.
+    _here = Path(__file__).parent
+    _gs = _here / "make_scoring_form.gs"
+    if _gs.is_file():
+        _gt = _gs.read_text(encoding="utf-8")
+        _gcodes = re.findall(r'\{code:"([^"]+)"', _gt)
+        if _gcodes != [c for c, _, _ in RUBRIC]:
+            raise SystemExit(
+                "make_scoring_form.gs is out of step with RUBRIC.\n"
+                "  page: %s\n  form: %s" % ([c for c, _, _ in RUBRIC], _gcodes))
+    _sr = _here / "score_report.py"
+    if _sr.is_file():
+        _m = re.search(r"RUBRIC_ORDER = \[(.*?)\]", _sr.read_text(encoding="utf-8"), re.S)
+        if _m:
+            _scodes = re.findall(r'"([^"]+)"', _m.group(1))
+            if _scodes != [c for c, _, _ in RUBRIC]:
+                raise SystemExit(
+                    "score_report.py RUBRIC_ORDER is out of step with RUBRIC.\n"
+                    "  page:   %s\n  report: %s"
+                    % ([c for c, _, _ in RUBRIC], _scodes))
+
     _css = re.search(r'body:not\(\[data-local-reviewer\]\) td\.sc\[data-rv="([^"]+)"\]', out)
     _js = set(re.findall(r"getAttribute\('data-local-reviewer'\) \|\| '([^']+)'", out))
     if not _css:
@@ -3033,6 +3102,12 @@ TEMPLATE = r"""<!doctype html>
   .rail-h b{font-size:1.05rem;letter-spacing:0;color:var(--accent-ink)}
   .rail-h span{font-weight:400;text-transform:none;letter-spacing:.02em;font-size:.66rem}
   .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.16rem}
+  /* Group headings. The reviewer reads three questions, not thirteen. Spans the
+     full width so a two-column rail does not put a heading beside a row. */
+  .rgh{grid-column:1/-1;font:700 .62rem/1.3 var(--mono);letter-spacing:.07em;
+    text-transform:uppercase;color:var(--ink-faint);margin:.5rem 0 .1rem;
+    padding-bottom:.16rem;border-bottom:1px solid var(--rule-soft)}
+  .rgh:first-child{margin-top:0}
   .ri{display:grid;grid-template-columns:3.5rem 1fr;gap:0 .45rem;padding:.14rem 0;
       border-top:1px solid var(--rule-soft)}
   .ri:first-child{border-top:0}
@@ -6027,12 +6102,15 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     ? 'mark' : 'display';
 
   function applyPrescore() {
-    var rv = body.getAttribute('data-local-reviewer');
-    if (!rv) return 0;
+    /* Fifth site of the reviewer default. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     /* Display mode enters nothing. The renderer withholds data-prefill there, so
        this loop would find nothing anyway -- the early return says so plainly
        rather than relying on an empty query. */
-    if (PRESCORE_MODE !== 'mark') return 0;
+    /* The gate is now the ATTRIBUTE, not the mode. Python emits data-prefill
+       only for AUTO_ITEMS in display mode, so this loop enters exactly those
+       and nothing else. Returning early here would have made the attribute
+       inert and the auto-grading silently absent. */
     var n = 0, wrote = false;
     Array.prototype.forEach.call(
       document.querySelectorAll('td.sc[data-rv="' + rv + '"][data-prefill]'),

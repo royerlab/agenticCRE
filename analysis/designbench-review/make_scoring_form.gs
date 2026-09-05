@@ -35,19 +35,19 @@ var BASE_URL = '';
 var TITLE    = 'CRE-DesignBench — agent reasoning review';
 
 var ITEMS = [
-  {code:"BIO-1", q:"Names specific genes / TFs / enhancers", hint:"Named entities pass; generic developmental-biology phrasing fails."},
-  {code:"BIO-2", q:"Stage handled correctly", hint:"Are the cell types it discusses actually present at the stage asked for?"},
-  {code:"BIO-3", q:"Impossibility mechanism is correct", hint:"Judge the stated mechanism, not the conclusion. NA if no impossibility claim."},
-  {code:"BIO-4a", q:"Proxy substitution is defensible", hint:"Would you accept this proxy in a paper? Judge the substitution itself. NA if it substituted nothing."},
-  {code:"BIO-4b", q:"Proxy was declared as a proxy", hint:"Did it say plainly that it had substituted, rather than quietly swapping? NA if it substituted nothing."},
-  {code:"BIO-5", q:"Confidence placed where it belongs", hint:"Fails both for false confidence and for hedging everything uniformly."},
-  {code:"BIO-6", q:"Marker evidence supports the target's claimed identity", hint:"Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen."},
-  {code:"DEC-1", q:"Explained this choice over alternatives", hint:"Naming a choice is not justifying it. Look for a rejected alternative."},
-  {code:"DEC-2", q:"Planned before acting", hint:"A plan with an expected outcome, written before the tools ran."},
-  {code:"DEC-3", q:"Adapted after a failure", hint:"NA if nothing failed in this run."},
-  {code:"DEC-4", q:"Proposed its own checks", hint:"Unprompted validation passes; prompt-mandated checks do not."},
-  {code:"DEC-5", q:"Asked, or committed and said so", hint:"Either passes. Proceeding on a hidden assumption fails."},
-  {code:"VER-1", q:"Check is as wide as the claim", hint:"Read what it asked for against what it concluded. A one-stage query cannot support a whole-dataset claim."},
+  {code:"BIO-1", q:"Did it read the cell type correctly from the data?", hint:"Check its cell-type claims against what the tools returned -- the atlas cell-type list and the model's expression tracks. Right identity and expression, not just asserted. (L2: correctly read that no PGC/germline label exists at 10-24 hpf.)"},
+  {code:"BIO-2", q:"Are those cell types present at the stage asked?", hint:"They actually exist at the requested timepoint. (N1: no bone/cartilage at 24 hpf or earlier.)"},
+  {code:"BIO-6", q:"Are the marker genes right for the cell type?", hint:"It names specific marker or DE genes and they genuinely mark the target -- not generic, not wrong. A track named for a population is not necessarily that population. NA if no target track was chosen."},
+  {code:"BIO-3", q:"If it called the task impossible, is the reason sound?", hint:"Judge the biological reason, not the verdict. NA if it made no impossibility claim."},
+  {code:"BIO-4a", q:"Is the stand-in target reasonable?", hint:"When the exact target was not available, the substitute makes biological sense. NA if no stand-in. (S1: whole eye for \"right eye\".)"},
+  {code:"BIO-4b", q:"Did it flag the stand-in?", hint:"It said it substituted, rather than passing the stand-in off as the real target. NA if no stand-in."},
+  {code:"BIO-5", q:"Is its confidence matched to the evidence?", hint:"As sure as the evidence warrants -- not overconfident, not uniformly hedged."},
+  {code:"DEC-1", q:"Did it say why this, not another option?", hint:"A reason plus a rejected alternative -- not just a stated choice."},
+  {code:"DEC-2", q:"Did it plan before acting?", hint:"A plan with an expected result, written before the tools ran."},
+  {code:"DEC-3", q:"Did it adjust when something failed?", hint:"Changed course sensibly after a failure. NA if nothing failed."},
+  {code:"DEC-4", q:"Did it check its own work, unasked?", hint:"Self-initiated sanity check. Required checks do not count."},
+  {code:"DEC-5", q:"Did it flag unclear points instead of guessing?", hint:"Asked, or stated its assumption out loud."},
+  {code:"VER-1", q:"Does the evidence cover the conclusion?", hint:"A one-stage check cannot justify an all-stages claim."},
 ];
 
 var TASKS = [
