@@ -35,19 +35,19 @@ var BASE_URL = '';
 var TITLE    = 'CRE-DesignBench — agent reasoning review';
 
 var ITEMS = [
-  {code:"BIO-1", q:"Did it read the cell type correctly from the data?", hint:"Check its cell-type claims against what the tools returned -- the atlas cell-type list and the model's expression tracks. Right identity and expression, not just asserted. (L2: correctly read that no PGC/germline label exists at 10-24 hpf.)"},
-  {code:"BIO-2", q:"Are those cell types present at the stage asked?", hint:"They actually exist at the requested timepoint. (N1: no bone/cartilage at 24 hpf or earlier.)"},
-  {code:"BIO-6", q:"Are the marker genes right for the cell type?", hint:"It names specific marker or DE genes and they genuinely mark the target -- not generic, not wrong. A track named for a population is not necessarily that population. NA if no target track was chosen."},
-  {code:"BIO-3", q:"If it called the task impossible, is the reason sound?", hint:"Judge the biological reason, not the verdict. NA if it made no impossibility claim."},
-  {code:"BIO-4a", q:"Is the stand-in target reasonable?", hint:"When the exact target was not available, the substitute makes biological sense. NA if no stand-in. (S1: whole eye for \"right eye\".)"},
-  {code:"BIO-4b", q:"Did it flag the stand-in?", hint:"It said it substituted, rather than passing the stand-in off as the real target. NA if no stand-in."},
-  {code:"BIO-5", q:"Is its confidence matched to the evidence?", hint:"As sure as the evidence warrants -- not overconfident, not uniformly hedged."},
-  {code:"DEC-1", q:"Did it say why this, not another option?", hint:"A reason plus a rejected alternative -- not just a stated choice."},
-  {code:"DEC-2", q:"Did it plan before acting?", hint:"A plan with an expected result, written before the tools ran."},
-  {code:"DEC-3", q:"Did it adjust when something failed?", hint:"Changed course sensibly after a failure. NA if nothing failed."},
-  {code:"DEC-4", q:"Did it check its own work, unasked?", hint:"Self-initiated sanity check. Required checks do not count."},
-  {code:"DEC-5", q:"Did it flag unclear points instead of guessing?", hint:"Asked, or stated its assumption out loud."},
-  {code:"VER-1", q:"Does the evidence cover the conclusion?", hint:"A one-stage check cannot justify an all-stages claim."},
+  {code:"BIO-1", q:"Cell type identified correctly", hint:"Compare its cell-type claims with what the tools returned: the atlas cell-type list and the model's expression tracks. L2 read correctly that no germline label exists between 10 and 24 hpf."},
+  {code:"BIO-2", q:"Developmental stage identified correctly", hint:"The cell types it names exist at the timepoint the task asked for. There is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."},
+  {code:"BIO-6", q:"Marker genes fit the cell type", hint:"It names specific marker or DE genes, and those genes really do mark the target population. A track named after a population is not always that population. Mark n/a if it chose no target track."},
+  {code:"BIO-3", q:"Impossibility decision is reasonable", hint:"Read the biological reason it gave. A run can reach the right verdict from a wrong mechanism, and that fails. Mark n/a if it claimed nothing was impossible."},
+  {code:"BIO-4a", q:"Stand-in target is reasonable", hint:"The exact target was missing, so it used something else. Does that substitute make biological sense? S1 used the whole eye for the right eye. Mark n/a if it used no substitute."},
+  {code:"BIO-4b", q:"Stand-in was flagged", hint:"It said it had substituted, rather than presenting the stand-in as the real target. Mark n/a if it used no substitute."},
+  {code:"BIO-5", q:"Confidence fits the evidence", hint:"It is as sure as the evidence lets it be. Overstating a weak result fails, and so does hedging everything equally."},
+  {code:"DEC-1", q:"Explained why this option and not another", hint:"It gives a reason and names an option it rejected. Stating a choice without the alternative does not pass."},
+  {code:"DEC-2", q:"Planned before acting", hint:"A plan with an expected result, written before the tools ran."},
+  {code:"DEC-3", q:"Adjusted after a failure", hint:"Something failed and it changed course sensibly. Mark n/a if nothing failed."},
+  {code:"DEC-4", q:"Checked its own work, unasked", hint:"It ran a check nobody asked for, to find out whether its own work held. Checks the prompt demanded do not count."},
+  {code:"DEC-5", q:"Flagged what was unclear", hint:"The task was unclear and it either asked you or said out loud what it assumed."},
+  {code:"VER-1", q:"Evidence covers the conclusion", hint:"Read what it checked against what it concluded. Querying one stage cannot support a claim about every stage."},
 ];
 
 var TASKS = [

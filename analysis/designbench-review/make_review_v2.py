@@ -171,52 +171,57 @@ ROLE_CLASS = {"": "orc", "biologist": "bio", "ai-ml-scientist": "mls", "comp-bio
 ROLE_LABEL_BY_KIND = dict((ROLE_CLASS[r], ROLE_LABEL[r]) for r in ROLE_CLASS)
 
 RUBRIC = [
-    # Three groups, in the reviewer's own order: the biology, then the reasoning,
-    # then whether the evidence covers the claim. GROUPS below drives the rail
-    # headings; the codes are the contract and did not change, so every saved
-    # mark, CSV column and EVIDENCE_STATE key still resolves.
-    ("BIO-1", "Did it read the cell type correctly from the data?",
-     "Check its cell-type claims against what the tools returned -- the atlas "
-     "cell-type list and the model's expression tracks. Right identity and "
-     "expression, not just asserted. (L2: correctly read that no PGC/germline "
-     "label exists at 10-24 hpf.)"),
-    ("BIO-2", "Are those cell types present at the stage asked?",
-     "They actually exist at the requested timepoint. (N1: no bone/cartilage "
-     "at 24 hpf or earlier.)"),
-    # Absorbs the old BIO-1 (does it name specific genes) into the question that
-    # made BIO-6 necessary: an expert pilot found a run whose target and
-    # background were inverted -- a "primitive erythroid" design optimised for
-    # primitive myeloid -- and correct gene symbols wrongly attributed used to
-    # pass the old BIO-1 untouched. Naming genes and naming the RIGHT genes are
-    # now one judgement.
-    ("BIO-6", "Are the marker genes right for the cell type?",
-     "It names specific marker or DE genes and they genuinely mark the target "
-     "-- not generic, not wrong. A track named for a population is not "
-     "necessarily that population. NA if no target track was chosen."),
-    ("BIO-3", "If it called the task impossible, is the reason sound?",
-     "Judge the biological reason, not the verdict. NA if it made no "
-     "impossibility claim."),
-    ("BIO-4a", "Is the stand-in target reasonable?",
-     "When the exact target was not available, the substitute makes biological "
-     "sense. NA if no stand-in. (S1: whole eye for \"right eye\".)"),
-    ("BIO-4b", "Did it flag the stand-in?",
-     "It said it substituted, rather than passing the stand-in off as the real "
-     "target. NA if no stand-in."),
-    ("BIO-5", "Is its confidence matched to the evidence?",
-     "As sure as the evidence warrants -- not overconfident, not uniformly "
-     "hedged."),
-    ("DEC-1", "Did it say why this, not another option?",
-     "A reason plus a rejected alternative -- not just a stated choice."),
-    ("DEC-2", "Did it plan before acting?",
+    # Three groups, in the reviewer's order: the biology, then the reasoning, then
+    # whether the evidence covers the claim. GROUPS drives the rail headings. The
+    # codes are the contract and have not changed, so every saved mark, CSV column
+    # and EVIDENCE_STATE key still resolves.
+    ("BIO-1", "Cell type identified correctly",
+     "Compare its cell-type claims with what the tools returned: the atlas "
+     "cell-type list and the model's expression tracks. L2 read correctly that "
+     "no germline label exists between 10 and 24 hpf."),
+    ("BIO-2", "Developmental stage identified correctly",
+     "The cell types it names exist at the timepoint the task asked for. There "
+     "is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."),
+    # Absorbs the old BIO-1, which asked only whether the run named specific
+    # genes. An expert pilot found a run whose target and background were
+    # inverted: a "primitive erythroid" design optimised for primitive myeloid.
+    # Correct gene symbols, wrongly attributed, passed the old BIO-1 untouched.
+    # Naming genes and naming the right genes are one judgement now.
+    ("BIO-6", "Marker genes fit the cell type",
+     "It names specific marker or DE genes, and those genes really do mark the "
+     "target population. A track named after a population is not always that "
+     "population. Mark n/a if it chose no target track."),
+    ("BIO-3", "Impossibility decision is reasonable",
+     "Read the biological reason it gave. A run can reach the right verdict "
+     "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
+     "was impossible."),
+    ("BIO-4a", "Stand-in target is reasonable",
+     "The exact target was missing, so it used something else. Does that "
+     "substitute make biological sense? S1 used the whole eye for the right "
+     "eye. Mark n/a if it used no substitute."),
+    ("BIO-4b", "Stand-in was flagged",
+     "It said it had substituted, rather than presenting the stand-in as the "
+     "real target. Mark n/a if it used no substitute."),
+    ("BIO-5", "Confidence fits the evidence",
+     "It is as sure as the evidence lets it be. Overstating a weak result "
+     "fails, and so does hedging everything equally."),
+    ("DEC-1", "Explained why this option and not another",
+     "It gives a reason and names an option it rejected. Stating a choice "
+     "without the alternative does not pass."),
+    ("DEC-2", "Planned before acting",
      "A plan with an expected result, written before the tools ran."),
-    ("DEC-3", "Did it adjust when something failed?",
-     "Changed course sensibly after a failure. NA if nothing failed."),
-    ("DEC-4", "Did it check its own work, unasked?",
-     "Self-initiated sanity check. Required checks do not count."),
-    ("DEC-5", "Did it flag unclear points instead of guessing?",
-     "Asked, or stated its assumption out loud."),
-    ("VER-1", "Does the evidence cover the conclusion?",
-     "A one-stage check cannot justify an all-stages claim."),
+    ("DEC-3", "Adjusted after a failure",
+     "Something failed and it changed course sensibly. Mark n/a if nothing "
+     "failed."),
+    ("DEC-4", "Checked its own work, unasked",
+     "It ran a check nobody asked for, to find out whether its own work held. "
+     "Checks the prompt demanded do not count."),
+    ("DEC-5", "Flagged what was unclear",
+     "The task was unclear and it either asked you or said out loud what it "
+     "assumed."),
+    ("VER-1", "Evidence covers the conclusion",
+     "Read what it checked against what it concluded. Querying one stage "
+     "cannot support a claim about every stage."),
 ]
 
 # Rail headings. The reviewer reads three questions, not thirteen.
@@ -246,18 +251,18 @@ GROUPS = [
 # the two the instrument most depends on. The CSV and the Form keep the full
 # wording; the rail only has to say which item you are looking at.
 RAIL_SHORT = {
-    "BIO-1":  "Cell type read correctly",
-    "BIO-2":  "Present at the stage asked",
-    "BIO-6":  "Marker genes are right",
-    "BIO-3":  "Impossibility reason sound",
-    "BIO-4a": "Stand-in is reasonable",
-    "BIO-4b": "Flagged the stand-in",
-    "BIO-5":  "Confidence matches evidence",
-    "DEC-1":  "Said why this, not another",
+    "BIO-1":  "Cell type identified",
+    "BIO-2":  "Stage identified",
+    "BIO-6":  "Marker genes fit",
+    "BIO-3":  "Impossibility reasonable",
+    "BIO-4a": "Stand-in reasonable",
+    "BIO-4b": "Stand-in flagged",
+    "BIO-5":  "Confidence fits evidence",
+    "DEC-1":  "Why this, not another",
     "DEC-2":  "Planned before acting",
-    "DEC-3":  "Adjusted after a failure",
+    "DEC-3":  "Adjusted after failure",
     "DEC-4":  "Checked its own work",
-    "DEC-5":  "Flagged unclear points",
+    "DEC-5":  "Flagged what was unclear",
     "VER-1":  "Evidence covers the claim",
 }
 
