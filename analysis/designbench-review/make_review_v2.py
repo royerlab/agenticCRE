@@ -339,7 +339,15 @@ SLOTS = 7
 
 # Apps Script /exec URL. While it is the placeholder the page disables Submit and
 # leaves Export CSV working, so the instrument is usable before a backend exists.
-ENDPOINT = "__ENDPOINT__"
+ENDPOINT = _os.environ.get("DBRV2_ENDPOINT") or (
+    "https://script.google.com/macros/s/"
+    "AKfycbw7y3hOxBqLzndddBn-KwZhWW-aq5LfWwoq1Sn9_V-QCAbb7PVAFgsULPoEAL7nzeSF"
+    "/exec")
+# Verified live 2026-09-08: GET returns ok:true bound to "CRE-DesignBench
+# scoring - PILOT (self-test)", and a two-row POST created both sheets with
+# header_ok true. Access is "Anyone", so anyone holding this URL can post
+# marks -- see HOSTING-SETUP.md. Override with DBRV2_ENDPOINT, or set it to
+# __ENDPOINT__ to go back to export-only.
 
 # What `prescore` does to the reviewer's answers. Named for its effect on the DATA
 # rather than for the audience, because a flag called "solo" would be wrong the
@@ -3643,9 +3651,13 @@ TEMPLATE = r"""<!doctype html>
     <h3 class="g-sh">The {{NITEMS}} questions</h3>
     <div class="g-q">{{GUIDEQ}}</div>
 
-    <p class="g-n g-warn"><b>Your marks live in this browser.</b> They do not
-    follow you to another machine or a private window. Press <b>Export CSV</b>
-    before you close the tab, and at the end of each day.</p>
+    <p class="g-n"><b>Your marks send themselves.</b> Each one goes to the
+    organiser's sheet as you make it, and a copy stays in this browser. You do
+    not have to send anything.</p>
+    <p class="g-n g-warn"><b>If the page says it could not save or send</b>,
+    that is real: press <b>Export CSV</b> and mail the file. The browser copy
+    also does not follow you to another machine or a private window, so export
+    before you switch machines.</p>
 
     <button type="button" class="g-go" id="guidego">Start grading</button>
   </section>
