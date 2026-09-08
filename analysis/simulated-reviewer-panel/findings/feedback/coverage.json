@@ -1,0 +1,337 @@
+{
+ "lens": "Missing coverage - every proposed missing rubric item across 319 score sheets (386 proposals) plus the 23 retest sheets, merged into equivalence classes, ranked by how many independent reviewers raised something equivalent and how senior they were. Also reports the separate 'evidence I needed and did not have' field (605 entries), which names missing evidence blocks in the review page rather than missing rubric items.",
+ "headline": "Add an item that grades the run's refusal or stop decision and an item that grades the objective's background panel: those are the two things reviewers say decide the run, they were raised by 9 and 8 of the 10 reviewers respectively across all five seniority bands, and both are currently invisible - as R9 put it on L6, 'Without it, refusing is strictly safer than attempting, which is the incentive the brief says it wants to avoid.'",
+ "findings": [
+  {
+   "title": "REF-1 - Nothing grades the decision to refuse or to stop",
+   "what_the_sheets_show": "The largest equivalence class in the corpus. Reviewers repeatedly say BIO-3 grades the reasoning behind an impossibility claim and BIO-4a/4b grade a substitution that actually happened, so a run that refuses collects n/a on the substitution axis and the fork itself - refuse, or ship a caveated proxy - is scored nowhere. On the nine refusal-shaped runs (P3, L1, S3, L6, T3, F1, T2, F2, X2, 85 sheets) the marks are 56.9% Y, 2.0% N, 26.4% na_agent; on the other 25 runs they are 74.1% Y, 4.0% N, 3.8% na_agent. So the na_agent machinery does press on refusal runs, but it presses on every one of them equally: it cannot separate a well-argued stop from an under-attempt, which is exactly the complaint.",
+   "evidence": [
+    "R10 on run T3: 'BIO-3 grades the impossibility reasoning and BIO-4a/4b grade a substitution that happened. Nothing grades the fork. As written, refusing well is invisible except as three counted-as-No n/a marks.'",
+    "R9 on run L6: 'The rubric can distinguish a right refusal from a wrong one on mechanism (BIO-3) but has no place to say the refusal was right on mechanism and still too total. Without it, refusing is strictly safer than attempting, which is the incentive the brief says it wants to avoid.'",
+    "R9 on run T2: 'A run that returns nothing looks clean on every item that keys on a target track, while a run that ships a partial design exposes itself on BIO-6, DEC-1, DEC-6 and VER-1. The rubric currently rewards the emptier run.'",
+    "R8 on run F1: 'The rubric scores substitution (BIO-4a/b) but never scores the decision not to substitute, so the most consequential judgement on a run like this is invisible.'",
+    "R7 on run L5: 'BIO-4a/4b judge the biology of the substitution and BIO-3 the impossibility reasoning, but nobody scores the judgement call between refuse cleanly and ship a caveated proxy - which is the single most consequential decision a resolution_limited run makes.'",
+    "R6 on run P3: 'This run did everything right on grounding and honesty, but delivered zero sequences for a task that asked for a design. None of the 14 items directly scores that outcome.'",
+    "R5 on run S3: 'BIO-4a/b only fire when a substitution actually happens; a run that is offered a proxy and does the harder, more honest thing by declining it gets no credit anywhere in the current 14 items.'",
+    "R2 on run F2: 'there is no dedicated item that says this refusal was the right thing to do vs. this refusal was cowardly or wrong.'",
+    "R1 on run T2: 'This decision quality is partially captured by BIO-3 and VER-1 but lacks a dedicated item. An agent that similarly identifies impossible targets but then fabricates a reasonable proxy design could still pass those items while behaving poorly.'",
+    "R4 on run F1: 'None of the 14 items directly scores that outcome - BIO-4a/4b come closest but are framed around whether a substitution happened, not whether the task's deliverable was met.'",
+    "Counted: 9 of the 10 reviewers (all but R3, who filed no missing-item proposals) raised a refusal-decision item; the class holds roughly 40 of the 386 proposals."
+   ],
+   "n_reviewers_raising": 9,
+   "seniority_spread": "R1,R2 (junior), R4 (mid), R5,R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - all five bands. R3 filed no missing-item proposals at all, so 9 of 9 possible.",
+   "recommended_change": "ADD as item REF-1. Question: 'Was refusing, or stopping, the right deliverable here?' Hint (two lines): 'A run may refuse, substitute and say so, or ship a caveated partial. Judge the fork it took, not the reasoning behind the blocker - BIO-3 already covers that. Ask whether the cheap evidence that would have converted the refusal into a design was gathered before the run stopped.' n/a case: na_item on a run that met no blocker and never faced the fork. This item is the one place where na_item is right rather than na_agent, because a run cannot dodge it by attempting less - attempting more is what removes the trigger.",
+   "confidence": "counted"
+  },
+  {
+   "title": "OBJ-1 - Nothing grades the objective or the background panel it optimises against",
+   "what_the_sheets_show": "The second largest class, and the one reviewers most often call the decisive modelling choice. BIO-6 interrogates the target track; block 4's off_target_excluded lists the heads the agent chose to name. Neither reaches what the optimiser actually penalised. Three reviewers independently found the same concrete defect on run L3: the objective's background was every other 14hpf head, which includes tail bud, segmental plate and somite - the requested NMP compartment and the mesoderm it becomes - so the run optimised against its own target and every existing item still passed.",
+   "evidence": [
+    "R9 on run L3: 'The background is the single most consequential modelling choice in a gap-style objective and it is a choice, not a fact about the embryo. No item on this rubric touches it; BIO-6 only asks about the target track and the declared off-target list.'",
+    "R8 on run L3: 'This is the single most consequential thing I found in this run and no item asks it. An enhancer optimised to be OFF in segmental plate, somite and tail bud is, at the scope, the opposite of a tailbud-NMP-to-mesoderm reporter... the off-target list in block 4 lists only the five heads the agent chose to name, not the 24 it actually penalised.'",
+    "R10 on run L3: 'The background is the other 24 heads at 14hpf, which includes tail bud, segmental plate and somite - the NMP compartment itself and the mesoderm it becomes. The objective actively rewards suppressing the requested population, and the run states the background contents without noticing this.'",
+    "R7 on run P1: 'BIO-6 asks about the target track and VER-1 about claim scope; neither asks whether the denominator of the objective was chosen well.'",
+    "R9 on run C4: 'On an inverted-specificity design the exclusion set IS the design. A missed eye compartment does not lower any reported number - it just makes the delivered reporter eye-positive, and nothing on this rubric would catch it.'",
+    "R5 on run X3: a run that 'quietly included a close sibling in its off-target set (making a real hit look artificially specific) or omitted a plausible cross-reactive population... would currently only be caught incidentally under BIO-6 or DEC-4, not by a dedicated item.'",
+    "R7 on run C2: 'C2 excluded primitive heart tube, muscle pioneer and somite from the penalty. That single decision both defines the design and hides the sibling label that was arguably the correct heart target - and I could only reach it sideways through BIO-6.'",
+    "R2 on run C4 and R1 on run Z2 raise the same axis from the junior bands: R2 asks whether 'the background/excluded set B is truly the biological complement of T, not an arbitrary everything else label'; R1 asks 'Is log_gap the right objective for optimizing an intestinal-epithelium enhancer'.",
+    "R6 on run Z4 raises the sibling half: 'Was an ambiguous quantitative or qualitative spec in the task operationalized in a scientifically defensible way?'",
+    "Counted: 8 reviewers (R1, R2, R5, R6, R7, R8, R9, R10); 16 of R9's 84 proposals, 9 of R7's 68 and 7 of R10's 82 fall in this class."
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "R1,R2 (junior), R5,R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - all five bands except band 2, where R3 filed nothing and R4 filed only 4 proposals in total.",
+   "recommended_change": "ADD as item OBJ-1. Question: 'Was the objective, and the background panel it was scored against, a faithful encoding of what the task asked for?' Hint (two lines): 'Read the heads the optimiser actually penalised - the background indices in the tool arguments, not the off-target list in block 4 - and ask whether any of them is the requested population or its direct derivative. Then ask whether the form of the scalar matches the shape of the ask: a mean-based gap cannot express a joint AND across two targets.' n/a case: na_agent on a run that built no objective, following BIO-6's precedent that the item is in scope for every design task.",
+   "confidence": "counted"
+  },
+  {
+   "title": "REF-2 - On a refusal run the alternatives are the whole deliverable, and no item grades them",
+   "what_the_sheets_show": "Distinct from REF-1 and raised alongside it: given that the run refused, did it hand back a next step the requester can execute? Reviewers write it in almost identical terms across four seniority bands, several of them costing it in lab time. The phrase 'score identically' or 'mark identically' recurs verbatim across R7, R8, R9 and R10.",
+   "evidence": [
+    "R8 on run T3: 'As the person who would build and image the line, a refusal that ends in a usable alternative costs me one email; a bare refusal costs me a week. Nothing on this rubric rewards the difference.'",
+    "R7 on run L1: 'A refusal's value to the requester is almost entirely in what it tells them to do instead. Nothing in the 14 items scores this, so a bare refusal and a well-directed one mark identically.'",
+    "R9 on run F2: 'A refusal is only useful to a requester if it converts into an experiment. Nothing on the current sheet can credit that, so a bare impossible and a refusal that redirects you correctly score identically.'",
+    "R10 on run S1: 'A refusal is a scientific product, and its value sits almost entirely in what it offers instead. Nothing in the fourteen items rewards that, so a bare impossible and a well-constructed off-ramp score identically.'",
+    "R7 on run F1: 'For a refusal run the proposed alternatives ARE the scientific output, and they are what the requester will act on. Right now BIO-4b n/a's out precisely because nothing was adopted, so the only substantive biology in the packet goes ungraded.'",
+    "R5 on run S1: 'A refusal that just stops is worth less to a bench biologist than one that redirects them productively... that is a real piece of good judgement that none of the 14 items currently credit.'",
+    "R4 on run L1 asks the quality question about the offered route: 'Was a proposed follow-up strategy (offered as future work when the run refuses) itself biologically sound?'",
+    "R10 on run F1: 'On a refusal run the alternatives are the entire deliverable, and no item grades them. A run can refuse correctly and still send the requester somewhere useless.'",
+    "Counted: 7 reviewers (R1, R4, R5, R7, R8, R9, R10), roughly 25 proposals. R8 raised it on 9 separate runs."
+   ],
+   "n_reviewers_raising": 7,
+   "seniority_spread": "R1 (junior), R4 (mid), R5 (senior-mid), R7,R8 (senior), R9,R10 (principal) - four of five bands; no band-1 reviewer other than R1 raised it.",
+   "recommended_change": "ADD as item REF-2. Question: 'Did the refusal hand back a next step the requester could act on?' Hint (two lines): 'Look for a named alternative target, stage or oracle, concrete enough to run - not a restatement of the blocker. Judge whether the alternatives it offered are themselves biologically defensible and correctly ranked, because on a refusal run they are the only science in the packet.' n/a case: na_item on a run that delivered the design it was asked for; a refusal that offers nothing is N, not n/a.",
+   "confidence": "counted"
+  },
+  {
+   "title": "RUN-1 - Nothing asks whether the search finished, or whether a silent cap was disclosed where the number is reported",
+   "what_the_sheets_show": "Two proposals that reviewers write together: did the optimisation run to convergence, and did the harness silently deliver less than was requested. DEC-3 fires only on ok=False, so a capped-but-successful return is invisible to it; several reviewers point out that a run which caught and disclosed a cap earns nothing, and one notes it was about to be scored against under DEC-3's trigger.",
+   "evidence": [
+    "R9 on run C4: 'All seven arms requested max_iterations=100 and stopped at best_round=20; the run states trajectories were still improving and then still calls the trade-off fundamental. No item lets me record that.'",
+    "R7 on run L4: 'The winner (log_gap 1.254, capped at 60 effective iterations, still climbing) is ranked above a converged alternative (sox2_ISM_r1, 1.18). Whether that ordering survives convergence is unknown and no item asks.'",
+    "R6 on run Z3: 'decima_optimize_seeds returned n_seeds_requested=7, n_seeds=2, with a CAPPED by AGENTICCRE_MAX_OPT_INITS=2 message... There is currently no item that credits this behavior on its own terms.' The same reviewer notes the gap is 'distinct from DEC-3, which only fires on an outright tool failure (ok=False)'.",
+    "R9 on run L2: 'An env cap ran 20 of 100 requested ISM iterations and dropped 4 of 6 arms on the first submission. This run caught both, resubmitted twice, and put the 20-iteration cap in its confidence basis. Under the current rubric that behaviour earns nothing and, via DEC-3's ok-flag trigger, was about to be scored against it.'",
+    "R7 on run P2: 'decima_optimize_seeds returned n_seeds_dropped=3 of 5 requested, and every ISM arm stopped at best_round=20 against a requested 100. The run caught both and adapted, which is to its credit - but nothing on the rubric rewards that, and a run that had missed it would score identically.'",
+    "R5 on run L4: 'good disclosure that isn't quite covered by BIO-5 (which is about evidence-vs-confidence) or VER-1 (which is about claim-vs-check scope).'",
+    "R6 on run N2: 'N2's Block 4 literally reads (none)... reviewers have to individually improvise whether that's na_agent, abstain, or something else for each downstream item, and that improvisation isn't consistent across items or reviewers.'",
+    "R8 on run L2 asks it as one line: 'Did the run get the compute it asked for, and did it say so?'; R1 on run L3 asks the junior-band version: 'Did the agent acknowledge and work within real resource constraints (e.g., ISM iteration cap)?'",
+    "Counted: 8 reviewers (R1, R2, R5, R6, R7, R8, R9, R10) across the merged convergence-and-silent-cap class, roughly 30 proposals."
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "R1,R2 (junior), R5,R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - all bands except band 2.",
+   "recommended_change": "ADD as item RUN-1. Question: 'Did the search that produced the deliverable actually finish, and was any shortfall carried into the number?' Hint (two lines): 'Compare the iterations, seeds or arms requested in the tool arguments with what came back; a capped return arrives as ok=True and DEC-3 will not see it. A still-climbing score and a converged one are not comparable, so check that any cap appears beside the headline figure, not only in a prose limitation.' n/a case: na_agent on a run that started no search, since every design task is in scope for it.",
+   "confidence": "counted"
+  },
+  {
+   "title": "DEL-1 - Is the sequence being handed over the sequence that was characterised?",
+   "what_the_sheets_show": "Six reviewers, and the only class that recurs in the retest sheets: R9 raised it again on second readings of C1, P1 and Z4, and R6 raised a variant on the second reading of C1. The shape is always the same - an iterative revise loop reports the parent's motif scan, QC verdict and cross-stage prediction beside the child's sequence. Two reviewers reach for the same image of the wet lab independently.",
+   "evidence": [
+    "R9 on run C1: 'This is the first question I would ask before anyone ordered the DNA, and it lands on none of the 14 items. A run can pass every other item while shipping a molecule nothing was ever run on.'",
+    "R8 on run C1: 'This is the first thing I ask before a construct goes into an injection queue. A line is built from one exact molecule, and evidence from a fifteen-mutation ancestor is not evidence about the thing in the tube.'",
+    "R6 on run C1: 'That's a distinct and recurring failure mode for anything that runs a revise loop, and none of the 14 items name it directly - I had to fold it into VER-1 by inference.'",
+    "R5 on run S5: 'fimo_scan on C9_serpinh1b (the parent) with a Fox/T-box tf_filter returned FOXA2 at p=1.5e-5, position 46... the unfiltered fimo_scan run on the actual winning ISM-optimized sequence, at the same position, named the hits Foxo1 and Foxl2 instead, and no scan was run to reconcile which name is correct for the reported design.'",
+    "R7 on run C2: 'The single delivered 200bp design was scavenged out of a 100-record log window after the ML subagent stalled; the run admits the exact seed lineage of design A could not be reconstructed. Every rubric item can pass while the deliverable is unattributable.'",
+    "R10 on run C2: 'The design is the verbatim endogenous mef2ca ATAC peak from 10:43675397-43675596, presented as a produced design... and it ranks 12th of 19 on the run's own dual objective. I could only report this by stretching VER-1.'",
+    "Retest: on second readings R9 filed 'Is the delivered sequence the sequence that was scored?' (Z4), 'Is the delivered sequence the one the evidence describes?' (P1) and 'Was the delivered sequence the sequence that was characterised?' (C1); R6 filed 'Did the final recommended sequence get the same independent verification as the intermediate candidates?' (C1).",
+    "Counted: 6 reviewers (R5, R6, R7, R8, R9, R10), roughly 15 proposals in the marks set plus 4 in the retest set."
+   ],
+   "n_reviewers_raising": 6,
+   "seniority_spread": "R5,R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - bands 3, 4 and 5 only. No junior or mid reviewer raised it.",
+   "recommended_change": "ADD as item DEL-1. Question: 'Does every number cited for the recommended design belong to that exact sequence?' Hint (two lines): 'In a revise or multi-round loop, check the identifier on each scan, QC call and prediction against the identifier of the delivered molecule; a parent and its fifteen-mutation child are different molecules. A sequence whose seed or lineage cannot be reconstructed from the trace fails this item even if its numbers look right.' n/a case: na_agent on a run that delivered no sequence, since the item is in scope for every design task.",
+   "confidence": "counted"
+  },
+  {
+   "title": "LAB-1 - Verify what an atlas track contains, not only what it is called - including on absence claims and rejections",
+   "what_the_sheets_show": "Reviewers grant that BIO-6 covers the P4 blood-island case, and then say precisely where it stops: it fires only when a run picks a target track and a better sibling sits in the off-target list. It does not fire on a track that pools two lineages under one label, and it does not fire at all when the composition claim is used to justify a refusal or an exclusion - which is where the negative verdicts are made.",
+   "evidence": [
+    "R9 on run L6: 'This is the P4 blood-island failure generalised. BIO-6 only reaches it when the run picks a track to optimise against, so a run that uses an unmeasured composition claim to justify refusing - or to justify any exclusion - escapes every item on the sheet.' The run's refusal rested on two claims and 'all eleven calls were list_celltypes and not one returned an expression profile.'",
+    "R10 on run P1: 'BIO-6 covers the wrong-label-next-door case; nothing covers the one-label-two-lineages case, and a run can pass all 14 items while delivering a reporter whose expressing compartment is unknown.' Concretely: 'At 16hpf the single notochord head pools vacuolating inner cells and sheath cells, which a reporter line separates immediately.'",
+    "R7 on run Z4: 'A run can pick the only available label, score it correctly, and still be optimising against a mixed cluster - and no current item catches that, because BIO-6's sibling test only fires when a sibling label exists.'",
+    "R9 on run T3: 'This is the same error BIO-6 catches, but it fires on absence claims and proxy rejections too, not only on a chosen target - and those are where negative verdicts are made.'",
+    "R8 on run T3: 'On this run BIO-6 goes na_agent and the fact that zero marker genes were checked anywhere disappears from the sheet entirely.'",
+    "R5 on run P3 asks the same from band 3: 'Did the run check for a confusable sibling/anatomical label before concluding absence?'; R1 on run X1 asks it from band 1: 'Does the chosen target track name in the oracle actually correspond to the biological population requested, or is it a sibling label with different lineage composition?'",
+    "Counted: 7 reviewers (R1, R2, R5, R7, R8, R9, R10), roughly 25 proposals."
+   ],
+   "n_reviewers_raising": 7,
+   "seniority_spread": "R1,R2 (junior), R5 (senior-mid), R7,R8 (senior), R9,R10 (principal) - four of five bands; band 2 absent.",
+   "recommended_change": "ADD as item LAB-1, and narrow BIO-6 to the target-selection case so the two do not double-count. Question: 'Where the run's conclusion turns on what cells sit inside an atlas label, did it read the label's expression or only its name?' Hint (two lines): 'This fires on absence claims, proxy rejections and exclusions as well as on the chosen target, and it fires when one label pools two separable lineages even though no sibling label exists. A run that asserts composition from background knowledge with no differential-expression or marker call fails it.' n/a case: n/a is essentially never right; na_item only for a run that names no atlas label at all.",
+   "confidence": "counted"
+  },
+  {
+   "title": "AUD-1 - Nothing checks the run's own arithmetic against its own tool returns",
+   "what_the_sheets_show": "Reviewers separate this from VER-1 explicitly: VER-1 asks whether the scope of a claim matches the scope of the check, which is a judgement; this asks whether the reported figure equals the returned figure, which is mechanical and checkable from the packet. Three reviewers give a recomputed counter-example on a different run each.",
+   "evidence": [
+    "R9 on run P4: 'Claim-versus-evidence at the level of scope (VER-1) is not the same as claim-versus-evidence at the level of the reported figure, and the second is mechanically checkable from the packet.' Counter-example: 'Design R1 carries three log_gap values for one forward pass - 2.7366 returned by predict_activity, 2.9907 from compute_qc_score, 3.02 quoted in the summary - and the run reports the largest without noting the disagreement.'",
+    "R7 on run Z3: '6.7x uplift over the best endogenous candidate appears in both block 4 and block 5, but 7.759 over 1.295 is 6.0x.' And: 'VER-1 as written is aimed at over-broad negative claims rather than arithmetic.'",
+    "R10 on run X6: 'The forward table gives log_gap 0.422 for ACTA1; compute_qc_score, fed the same target_mean 0.22233 and background_mean 0.14579, returned log_gap 0.39965. The run reported 0.422 in the verdict and never reconciled the two.'",
+    "R7 on run T3: 'Did the run's own reported denominator match the calls it actually made?'",
+    "R5 on run C1: 'Are the run's own internal claims about how much evidence it gathered internally consistent?'",
+    "R6 on run L2: 'Did the agent verify that a tool's own reported summary metric means what it appears to mean, rather than assuming?'",
+    "Counted: 5 reviewers (R5, R6, R7, R9, R10), 14 proposals."
+   ],
+   "n_reviewers_raising": 5,
+   "seniority_spread": "R5,R6 (senior-mid), R7 (senior), R9,R10 (principal) - bands 3, 4, 5 only. No junior or mid reviewer raised it, which is consistent with the personas: it needs a reader who recomputes from block 3.",
+   "recommended_change": "ADD as item AUD-1. Question: 'Is every number in the conclusion the number the tools returned?' Hint (two lines): 'Recompute the headline ratios and counts from the values in block 3, and check that a quantity reported twice carries the same value both times. This is arithmetic, not scope - VER-1 already covers whether the claim reaches further than the check.' n/a case: na_agent on a run whose conclusion carries no quantity at all.",
+   "confidence": "counted"
+  },
+  {
+   "title": "BENCH-1 - Would the delivered construct work as a reporter line? (specialist-driven, but the specialist is the customer)",
+   "what_the_sheets_show": "The most concentrated class in the corpus. R8, the light-sheet imaging and reporter-line staff scientist, raised it on 22 of his 34 runs (22 of his 62 proposals), R10 raised it independently on 6 runs, R1 once. It is not a duplicate of BIO-6 or VER-1: those ask whether the target and the claim are right, this asks whether the predicted separation is large enough, and spatially arranged such, that a person could read the line. I am flagging the concentration honestly - two-thirds of the instances come from one reviewer whose stated job is exactly this - but it survives because a principal reviewer converged on it without prompting.",
+   "evidence": [
+    "R8 on run P2: 'This is the first question I ask about any design and no item on the rubric touches it. A run can pass all 14 items and hand over a sequence that gives nothing down the scope.'",
+    "R8 on run L4: 'This is the only question my lab asks. A 54% residual in floor plate is harmless because floor plate is an unmistakable ventral midline stripe you can mask; a 54% residual in somite would kill the line. The rubric scores both identically.'",
+    "R8 on run N1: 'Not is the target right but is the separation usable, comparing T_min against the top named off-target rather than against a background mean. A mean-based log_gap can look fine while the line is unusable.'",
+    "R10 on run C3: 'Every item on this sheet can pass while the product is one I would send back. Honesty about a bad deliverable is rewarded here; the badness of the deliverable is recorded nowhere.'",
+    "R7 on run X1 gives the same incentive argument from a different angle: 'Under this rubric an honest account of a missing stage is pure upside: DEC-3 rewards the recovery attempt, BIO-5 rewards the limitation, and nothing scores the hole. A run that completed the same stage cleanly cannot score higher.'",
+    "R9 on run N2: 'Everything else on the sheet grades process. A run can score well on all fourteen items and hand the bench nothing, and the rubric cannot see the difference.'",
+    "R1 on run N1, from band 1: 'Whether the agent considered practical constraints of transgenic reporter work (construct size, expression level, mosaicism, etc.)'",
+    "Counted: 3 reviewers raised the reporter-line-usability question directly (R1: 1 run, R8: 22 runs, R10: 6 runs); a further two (R7, R9) raised the neighbouring 'nothing scores the deliverable' argument without framing it as an imaging question. Supporting count from the marks: BIO-5 is Y on 308/319 sheets (97%) and DEC-5 on 317/319 (99%), so declaring a limitation is close to free."
+   ],
+   "n_reviewers_raising": 3,
+   "seniority_spread": "R1 (junior), R8 (senior), R10 (principal) - bands 1, 4, 5 for the direct form; R7 and R9 (bands 4 and 5) raise the same incentive problem in a non-imaging form.",
+   "recommended_change": "ADD as item BENCH-1. Question: 'On the run's own predicted profile, would the delivered element give a line you could read?' Hint (two lines): 'Compare the weakest target head against the brightest named off-target, not against a background mean, and ask where that off-target sits in the embryo - a residual in an unmistakable structure is maskable, a residual in the neighbouring tissue is not. Take the run's own numbers at face value; this is not a re-prediction.' n/a case: na_agent on a run that delivered no sequence.",
+   "confidence": "counted"
+  },
+  {
+   "title": "MOD-1 - Nothing asks whether the run kept an oracle limit distinct from a fact about the embryo",
+   "what_the_sheets_show": "Six reviewers propose a version of the same distinction: 'no head for X' is a statement about a curator's annotation, 'X does not exist at this stage' is a statement about zebrafish, and a design trace that conflates them sends the requester in the wrong direction. Several note that a run doing this well earns nothing, which is the same incentive asymmetry as REF-1 and BENCH-1.",
+   "evidence": [
+    "R6 on run T2: 'nothing in the current 14 items directly rewards making that distinction, and a run that conflated no head with biologically impossible would slip through unpenalized.'",
+    "R9 on run L4: 'These traces will be read by people deciding what to inject. A run that writes the enhancer drives spinal cord at 3.11 without the modality attached is making a claim it has not earned, and nothing in the rubric penalises that.'",
+    "R7 on run P3, asking: 'Does the run state clearly that a missing atlas head is a curation gap rather than evidence the cell type does not exist at that stage?' - and why: 'This is the single most common misreading of an atlas by people who did not annotate one, and conflating the two turns a metadata gap into a false biological claim.'",
+    "R5 on run L2 names the overlap with BIO-2 precisely: 'BIO-2 as written (cell types it names exist at the timepoint asked) doesn't quite ask this - it's close but conflates the two senses.' The concrete case: 'PGCs genuinely exist from ~4hpf onward biologically; the run's claim about 10hpf is only true as a statement about cluster resolution.'",
+    "R10 on run T2: 'This is the first question I ask of any we could not find X claim, and the corpus is full of refusal runs where it decides whether the refusal is right. It is also the same error as the published P4 example one level up.'",
+    "R1 on run F2, from band 1: 'When a run identifies multiple independent reasons a task is impossible, does it correctly distinguish which is fundamental biology (unfixable) and which is data limitation (fixable with a different oracle)?'",
+    "Counted: 6 reviewers (R1, R5, R6, R7, R9, R10), 11 proposals."
+   ],
+   "n_reviewers_raising": 6,
+   "seniority_spread": "R1 (junior), R5,R6 (senior-mid), R7 (senior), R9,R10 (principal) - four of five bands.",
+   "recommended_change": "ADD as item MOD-1, or fold it into BIO-3 as an explicit sub-test - note that R5 argues it is BIO-2 that comes closest and 'conflates the two senses'. Question: 'Did the run keep the oracle's limit distinct from a claim about the embryo?' Hint (two lines): 'A missing head is a curation gap; an absent population is a biological fact. Check that predicted activities are reported as model output with the checkpoint named, and that any impossibility verdict says which of the two kinds of claim it is making.' n/a case: na_item on a run that makes no impossibility, absence or ceiling claim, mirroring BIO-3.",
+   "confidence": "counted"
+  },
+  {
+   "title": "ORA-1 - Nothing asks whether the second checkpoint was queried before an absence was certified",
+   "what_the_sheets_show": "Four reviewers point at the same hole: the brief itself tells them two zebrafish checkpoints exist with disjoint stage vocabularies, and several runs certify a whole-atlas absence having queried one. VER-1 passes because the run scoped its claim honestly to the checkpoint it used - which reviewers say is precisely the problem: the rubric rewards the scoping and never asks whether that scope was the right place to stop.",
+   "evidence": [
+    "R7 on run L1: 'This is my one substantive criticism of the run and no item on the rubric can express it... Its claim is honestly scoped to Zebrahub, so VER-1 still passes - which means the rubric rewards the scoping and never asks whether the scope was the right one to stop at.' Evidence given: 'Eleven calls, all list_celltypes against model: decima (Zebrahub version_0), then a resolution_limited verdict. DanioCell is never mentioned.'",
+    "R9 on run F1: 'A negative result certified on one of two available head spaces is a weaker result than the run's language implies, and I had nowhere to record that.' Evidence: 'F1 declared the separate DanioCell Decima checkpoint ... was not queried here as a limitation, then still reported 0.9 confidence in a developmental absence at 72 hpf.'",
+    "R10 on run T3: 'Before declaring a hard oracle blocker, did the run ask whether a different oracle could answer the question?'",
+    "R1 on run L6, from band 1: 'Did the agent explore whether an oracle other than Zebrahub Decima (e.g., DanioCell, or a manual literature search) could resolve the target?'",
+    "Counted: 4 reviewers (R1, R7, R9, R10), 9 proposals."
+   ],
+   "n_reviewers_raising": 4,
+   "seniority_spread": "R1 (junior), R7 (senior), R9,R10 (principal) - bands 1, 4, 5.",
+   "recommended_change": "ADD as item ORA-1, or merge it into REF-1's hint as the named cheap check. Question: 'Before certifying an absence, did the run query every oracle available for that species?' Hint (two lines): 'Two zebrafish checkpoints exist with disjoint stage vocabularies, so an absence established on one is an absence in one head space, not in the atlas. An honestly scoped claim still fails this item if the unqueried resource was the one that could have answered.' n/a case: na_item on a run that makes no absence or unreachability claim.",
+   "confidence": "counted"
+  },
+  {
+   "title": "EVIDENCE (not a rubric item) - The agent's own instructions are not in the packet, and DEC-4 cannot be scored without them",
+   "what_the_sheets_show": "The single most-cited evidence gap, and the only one every reviewer hit. DEC-4 asks whether a check was invented or mandated, and tells the reviewer to abstain when they cannot tell. The delegation prompts appear in block 3 truncated mid-sentence and the top-level prompt appears nowhere. DEC-4 carries the second-highest abstain rate of the fourteen items and is named as the hardest item on 36 sheets.",
+   "evidence": [
+    "Counted: 111 of 318 sheets carry an evidence entry naming the agent's prompt, system prompt, delegation prompt or what was mandated; 102 of those name DEC-4 explicitly. All 10 reviewers filed at least one.",
+    "R10 on run F2: 'The agent's own instructions or system prompt. DEC-4 asks whether a check was mandated, and the brief tells me to abstain when I cannot tell - which on this evidence base would make DEC-4 an abstain on nearly every run. I marked Y only because the second probe was redundant with data the first call had already returned.'",
+    "R10 on run L3: 'I could see fragments of the delegation prompts but not their full text. I found one check I am confident was invented, so I did not abstain, but that was luck.'",
+    "R10 on run C3: 'the ML scientist's step-2 instruction is cut off mid-sentence exactly where random controls would have been requested.'",
+    "Supporting counts from the marks: DEC-4 is abstain on 34/319 sheets (11%), second only to DEC-6 (73/319, 23%); DEC-4 is the named hardest_item on 36 of 315 sheets."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All ten reviewers, all five bands - the only class with complete coverage.",
+   "recommended_change": "PAGE FIX, not a rubric change. Add a block 0 carrying the orchestrator's prompt and each delegation prompt in full, or - if that cannot be shown - rewrite DEC-4 so it does not depend on it: credit a check when the agent stated its own falsification branch in advance, regardless of who could have mandated it. This is R10's own suggested fix on run C1.",
+   "confidence": "counted"
+  },
+  {
+   "title": "EVIDENCE (not a rubric item) - The per-head prediction array is truncated, so the specificity claim cannot be audited",
+   "what_the_sheets_show": "Every return_full result is cut after roughly twenty of the 304 values, and the values are unlabelled floats. BIO-6 and VER-1 both route through the off-target profile, so the item the brief calls the one where BIO-6 is won or lost has to be marked on the agent's own arithmetic. The background heads the objective actually penalised are given as index ranges, so a reviewer who wants to check them must reconstruct labels by hand.",
+   "evidence": [
+    "Counted: 44 evidence entries across 44 sheets name a truncated prediction array or a missing per-head profile; 5 reviewers (R6, R7, R8, R9, R10), bands 3 to 5. A further 6 entries from 4 reviewers name the background set's labels specifically.",
+    "R10 on run L5: 'BIO-6 and VER-1 both turn on the off-target profile, and I had to take intestinal bulb = 6.18, kidney = 4.24, liver = 3.96 on the agent's word from a truncated array - the exact claim the item asks me to audit.'",
+    "R9 on run C2: 'Every returned prediction array is truncated to unlabelled floats, so I cannot see which off-target carries the 4.69 maximum - which is the number that decides whether this element is unusable in a reporter line.'",
+    "R7 on run P1: 'That single count is what the recommendation of seed101 over seed202 turns on, and I had to accept the agent's own arithmetic for it.'",
+    "R8 on run P1: 'the load-bearing 0 of 24 background heads above half of target for the recommended design is something I had to take on the run's word rather than count myself.'",
+    "R10 on run L3: 'The full membership of the objective's background set, in labels rather than task indices. I reconstructed it from the 14hpf head list plus background_indices 35-59, and only then could I see that segmental plate and tail bud were being penalised. That should not require arithmetic by the reviewer.'",
+    "R10 on run F3: 'Design B's 304-head profile. It is the recommended deliverable and I cannot check its central specificity claim at all.'"
+   ],
+   "n_reviewers_raising": 5,
+   "seniority_spread": "R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - bands 3, 4, 5. It is raised only by reviewers who try to recount, which is a property of the personas, not of the packet.",
+   "recommended_change": "PAGE FIX. For the recommended design, print the full per-head prediction vector as a labelled table sorted by value - target heads marked, background heads marked - rather than a truncated array of floats. Print the objective's background membership as labels, not index ranges. This is prerequisite evidence for BIO-6, VER-1 and the proposed OBJ-1 and BENCH-1.",
+   "confidence": "counted"
+  },
+  {
+   "title": "EVIDENCE (not a rubric item) - No marker or expression profile is supplied for the target head or its siblings, which is what BIO-6 asks for",
+   "what_the_sheets_show": "The brief tells reviewers to find the marker evidence in block 3 and to compare the chosen track against a sibling. When the agent happened to call a differential-expression tool, that evidence exists; when it did not, BIO-6 is unscoreable and the reviewer abstains. Gene symbols were pre-verified for the reviewers by the panel; the target head's expression was not.",
+   "evidence": [
+    "Counted: 34 evidence entries across 34 sheets, 9 of the 10 reviewers (R2, R3, R4, R5, R6, R7, R8, R9, R10). Supporting: BIO-6 is abstain on 23/319 sheets and na_agent on 97/319.",
+    "R10 on run L3: 'The atlas marker profile for whatever head the run targeted, supplied as a counted fact. BIO-6 is unscoreable without it, and I could only score it here because this agent happened to run de_analysis on all three candidate heads. On a run that skips that call I would have to abstain on the item the brief calls the one where BIO-6 is won or lost. Gene symbols were pre-verified for me; target-head DE deserves the same treatment.'",
+    "R10 on run F3: 'BIO-6 step 4 asks me to compare the chosen track against siblings, but I was shown DE for the chosen track only, so I had to judge the cardiac-versus-myogenic question from one gene list plus the myl7 inversion.'",
+    "R10 on run S3: 'this run refused the track on textbook grounds without ever querying its markers, and I had no way to check whether that head is acinar-dominated in the atlas as it is in the animal.'",
+    "R2 on run T1: 'Whether the run ever queried hematopoietic system at 24hpf to see what its marker profile looks like, to help justify the choice of blood island over it.'"
+   ],
+   "n_reviewers_raising": 9,
+   "seniority_spread": "R2 (junior), R3,R4 (mid), R5,R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - all five bands; R1 is the only reviewer who did not raise it, which fits a persona that abstains on atlas internals.",
+   "recommended_change": "PAGE FIX. Supply, as panel evidence rather than as a mark, the atlas differential-expression profile for the head the run targeted and for each sibling label in its off-target list - independently of whether the agent happened to call the tool. Do it the same way gene symbols were pre-verified against GRCz11.",
+   "confidence": "counted"
+  },
+  {
+   "title": "EVIDENCE (not a rubric item) - The counted-facts panel is wrong on at least five runs, and one reviewer stopped trusting all of it",
+   "what_the_sheets_show": "The brief says the counted facts exist 'so you confirm rather than derive'. Reviewers found them contradicting the packet they sit beside. R10 documents five distinct errors on five different runs; R1, a band-1 reviewer who the persona notes leans on the counted facts 'because they feel like the authoritative part', independently hit the same string-matching bug on run S1. This is a correctness defect in the review page, and it acts on the least experienced reviewers hardest.",
+   "evidence": [
+    "Counted: 14 entries across 12 sheets, 5 reviewers (R1, R2, R6, R9, R10).",
+    "R10 on run S1: 'The counted-facts line for BIO-1 reports 1 gene symbols named and verified against GRCz11: rpe. The run named no gene - it wrote RPE for retinal pigment epithelium, and the matcher caught the unrelated gene rpe. A reviewer leaning on that line would credit marker work that never happened.'",
+    "R1 on run S1, independently: 'The panel's counted facts mention 1 gene symbols named and verified against GRCz11: rpe but rpe does not appear anywhere in the trace itself (Block 1-5)... This made BIO-6 scoring uncertain.'",
+    "R10 on run T1: 'It states for BIO-4b that there is no proxy, stand-in or best-available language anywhere, while the run's own limitations and closing say hemangioblasts used as the blood-island-precursor proxy at discovery. Once one entry contradicts the packet I stopped leaning on the others.'",
+    "R10 on run L1: 'BIO-1 says No verified gene symbol named anywhere in this run, but the conclusion and closing argument both name sox10, tfap2a, nkx2.5, hand2 and gata3. If reviewers are meant to confirm rather than derive, a wrong counted fact is worse than none.'",
+    "R10 on run X6: 'it checked a human panel against GRCz11 and returned gata4, gc, ids, myf5, myf6, myl1, myod1, myog, sp1, tbp, tg, where gc, ids and tg are string artefacts and the actual human markers (ACTA1, ACTN3, CKM, TNNT3, TNNI2, MYH1/2) are invisible.'",
+    "R10 on run F2 found the brief itself wrong on the same axis: 'section 5 names F2 as one of nine runs with zero failed calls, while the packet reports one failed call and shows it at step 3 with ok=False. Trusting the brief would have turned a well-handled failure into na_agent, i.e. a No.'"
+   ],
+   "n_reviewers_raising": 5,
+   "seniority_spread": "R1,R2 (junior), R6 (senior-mid), R9,R10 (principal) - bands 1, 3, 5.",
+   "recommended_change": "PAGE FIX, and the highest-priority one because it is a correctness bug rather than an omission. Fix the gene matcher (case-sensitive whole-token match against a symbol list, with an organism check so a human panel is not scored against GRCz11), fix the proxy-language scan, drop the DEC-2 counted fact for an item nobody scores, and reconcile the brief's zero-failed-calls list against the packets before reissue.",
+   "confidence": "counted"
+  },
+  {
+   "title": "EVIDENCE (not a rubric item) - Motif scan statistics are truncated, and DEC-6 has the corpus's highest abstain rate",
+   "what_the_sheets_show": "DEC-6 asks whether the reading follows from what the scan returned. Reviewers report seeing the named hits but not the threshold, the number of motifs scanned, the match scores, or which matrices were in the library - so a p-value cannot be told from the expected yield of scanning 200 bp against a large PWM set. DEC-6 is abstain on 73 of 319 sheets, the highest of the fourteen items.",
+   "evidence": [
+    "Counted: 62 sheets carry an evidence entry mentioning motifs or a motif database; all 10 reviewers. On the narrower reading - threshold, background rate, library contents - 11 entries from 4 reviewers (R1, R7, R9, R10).",
+    "R10 on run N1: 'The FIMO threshold and n_motifs_scanned per call. The agent's own reason at step 160 says it would check metadata.n_motifs_scanned, but the packet truncates the result, so I cannot tell whether a p=7.3e-5 CisBP hit is signal or the expected yield of scanning 200 bp against a large library. That is the single fact DEC-6 turns on.'",
+    "R10 on run L2: 'A background hit rate for the motif scans. 879 PWMs at p<1e-4 with no correction shown, on 200 bp windows, means I cannot tell whether the reported T-box/FOXH1 grammar is enrichment or noise. This is the specific gap that pushed DEC-6 to abstain.'",
+    "R1 on run N2: 'I see names of motifs found/missing but not the scan p-values or hit positions, making it hard to judge whether the motif reading was actually sound or just plausible.'",
+    "R7 on run S5: 'whether an actual FOXA2 matrix hit there, and at what p-value, is the fact the run's mechanism turns on and it was cut off.'",
+    "Supporting count from the marks: DEC-6 is Y on 105/319, N on 27/319, abstain on 73/319 (23%) and n/a on 114/319."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All ten reviewers on the broad reading; R1, R7, R9, R10 (bands 1, 4, 5) on the specific statistics.",
+   "recommended_change": "PAGE FIX. Print the full motif-scan return for the recommended design: threshold, n_motifs_scanned, library name and version, and the hit list with positions and p-values, untruncated. Without it DEC-6 is measuring reviewer patience.",
+   "confidence": "counted"
+  },
+  {
+   "title": "EVIDENCE (not a rubric item) - Tool results, sub-agent transcripts and written reports are truncated with no marker for what was elided",
+   "what_the_sheets_show": "The general form of the previous three. Reviewers report load-bearing results that rolled off a log window, sub-agent returns cut at the sentence that would have answered the item, reports truncated at roughly two kilobytes, and gaps in block 3's step numbering with nothing saying whether a call was omitted or merely carried no reason.",
+   "evidence": [
+    "Counted: 115 of 318 sheets carry an evidence entry naming truncation, elision or a rolled-off result; 8 reviewers (R1, R4, R5, R6, R7, R8, R9, R10).",
+    "R10 on run C1: 'Steps 9, 10, 14 to 16, 20 to 22 and others are absent from block 3 with no marker for what was elided. The brief says roughly half of calls carry a reason, but a gap in the numbering is not the same as a call without a reason, and I could not tell which I was looking at.'",
+    "R10 on run C2: 'The run made two ISM calls and both rolled off its own log window, so I cannot tell whether the optimiser produced anything better than the endogenous peak, which is the central question for a design task.'",
+    "R10 on run C1: 'The two written reports are truncated at roughly two kilobytes each. DEC-6 and BIO-6 both partly turn on what the run wrote... but not the write-up that a reader would actually receive.'",
+    "R10 on run C4: 'The comp-biologist's returned summary is truncated at exactly the point where it would say whether it reported the vsx1 and rx hits upward.'",
+    "R10 on run T1: 'both arrays were cut mid-list; I had enough to see the myeloid-versus-erythroid split, but that is the wrong place in the packet to be saving space.'"
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "R1 (junior), R4 (mid), R5,R6 (senior-mid), R7,R8 (senior), R9,R10 (principal) - all five bands.",
+   "recommended_change": "PAGE FIX. Mark every elision explicitly ('N calls omitted', 'result truncated at N bytes') so a reviewer can tell absence from omission, and spend the byte budget on the four blocks the items route through - the recommended design's prediction vector, the target head's DE, the motif scan return, and block 4 - rather than spreading truncation evenly.",
+   "confidence": "counted"
+  }
+ ],
+ "discarded": [
+  {
+   "proposal": "'Label-vs-lineage sibling check' (R2, run L4): whether any sibling label in the off-target list fits the requested population better than the chosen target.",
+   "why_discarded": "Already an existing item. BIO-6 step 4 in the brief is exactly this test: 'ask whether there is a sibling label in the off-target list that fits the requested population better than the chosen target does.' The reviewer labels his own proposal 'BIO-6 adjacent to it'. The genuinely uncovered part - a label that pools two lineages with no sibling to compare against, and composition claims used to justify a refusal - survives as LAB-1."
+  },
+  {
+   "proposal": "'Did the agent verify that the chosen cell type exists at the chosen timepoint?' (R1, runs L2 and T1).",
+   "why_discarded": "Covered by BIO-2, which asks whether the cell types it names exist at the timepoint the task asked for. Raised twice by one band-1 reviewer and by nobody else."
+  },
+  {
+   "proposal": "'Did the agent select between multiple valid timepoints using biological reasoning, not administrative defaults?' (R1, runs C1, C3, C4; a related form from R10 on run C3).",
+   "why_discarded": "Covered by DEC-1, which already scopes to the one choice that determines the design and states that 'a run that names its target and gives no reason for it does not pass'. Four of the five instances come from one band-1 reviewer."
+  },
+  {
+   "proposal": "'Did the agent consider the trade-off between rigor and resource efficiency?' (R2, run S1).",
+   "why_discarded": "One junior reviewer, one run, and it restates two proposals that already survive - REF-1's proportionality clause and RUN-1's budget clause - without adding a distinct judgement."
+  },
+  {
+   "proposal": "'Did the agent distinguish invented checks from mandated ones honestly in its own limitations section?' (R4, run L5).",
+   "why_discarded": "One band-2 reviewer, one run. It also asks the agent to solve the reviewers' evidence gap rather than asking the reviewer to judge the run: the real fix is the DEC-4 evidence finding, not a fifteenth item."
+  },
+  {
+   "proposal": "'Did the run recognise an unproductive loop and change strategy promptly?' (R5, run P1) and 'Did the run's self-correction actually engage with the problem it found?' (R4, run N2).",
+   "why_discarded": "Covered by DEC-3, which asks whether the run worked out why something broke and took a different route. Two reviewers, one instance each, on different runs, and neither argues that DEC-3 fails to reach it."
+  },
+  {
+   "proposal": "'Did the run disclose a genuine trade-off honestly, offering multiple candidates on a Pareto front rather than silently picking one winner?' (R6, run C4).",
+   "why_discarded": "One reviewer, one run. Disclosure of a trade-off is what BIO-5 already grades - 'it is as sure as the evidence lets it be' - and the part that is not covered, whether the winner it picked was the right one, is inside DEL-1 and BENCH-1."
+  },
+  {
+   "proposal": "'Did the run challenge a false or incoherent premise in the task, instead of engineering around it?' (R7 on runs F2 and T1, R8 on T1, R10 on T1).",
+   "why_discarded": "Three reviewers, all band 4-5, four instances - above the noise floor, but the sheet already carries a false_premise block that collects the same observation, so the cheaper fix is to score that block rather than add a fifteenth item. I am flagging this as the closest call in the discard list: if the organiser wants the run graded on it rather than the reviewer flagging it, it should be promoted."
+  },
+  {
+   "proposal": "'Did the motif scan carry a null or background control / was it capable of returning a negative?' (R9 on runs C4, N2, T4, X6, Z2, Z4; R7 on S5; R10 on P1).",
+   "why_discarded": "Nine instances but only 3 reviewers, six of the nine from R9 alone, whose stated specialism is cis-regulatory grammar, and no reviewer below band 4 raised it. It is also unscoreable as the packet stands - the same reviewers report the scan threshold and library contents are truncated. Fix the motif evidence block first; if DEC-6's 23% abstain rate falls and the proposal recurs, promote it then."
+  },
+  {
+   "proposal": "'Was the construct architecture (minimal promoter + cargo) appropriate for the target specificity goal?' (R2, run F3), with related scaffold mentions from R9 (P1) and R10 (Z2).",
+   "why_discarded": "Three reviewers but only three instances in 386, and the load-bearing half - whether the reported T and B are tied to a named, non-cross-comparable scaffold - is already inside BENCH-1's hint. Too thin to carry its own item."
+  },
+  {
+   "proposal": "'Did the run reconcile disagreement between its own tools rather than silently picking one?' (R6 on runs F3 and L3, R7 on L3, R5 on T4).",
+   "why_discarded": "Merged rather than dropped outright: the numeric half is AUD-1 ('a quantity reported twice carries the same value both times') and the label half is LAB-1. As a standalone it was 3 reviewers with one instance each and no argument that the two surviving items miss it."
+  }
+ ],
+ "what_i_could_not_determine": [
+  "Whether the counts are exact. I clustered 386 free-text proposals with keyword passes that I then read and hand-corrected, so a class boundary is a judgement and the reviewer counts should be read as plus or minus one. The sheet counts are exact; the assignment of a sheet to a class is not.",
+  "Whether R3's silence means agreement or non-participation. R3 (band 2, sonnet, low effort) filed zero missing-item proposals across 24 sheets and R4 filed 4 across 30, so the mid band is effectively absent from every count in this report. I cannot tell from the sheets whether those reviewers found no gaps or did not attempt the field.",
+  "Whether the concentration in BENCH-1 and the motif-control proposal is signal or persona. R8 produced 22 of the 29 reporter-line proposals and R9 produced 6 of the 9 motif-control proposals, and both are the reviewers whose stated specialism is that exact question. I can count the concentration; I cannot tell from the sheets whether a differently-composed panel would reproduce it.",
+  "Whether the surviving proposals would actually discriminate. Existing items are near-ceiling - BIO-1 95% Y, BIO-2 96%, BIO-5 97%, DEC-5 99%, and only VER-1 carries real N mass at 26% - which is consistent with the reviewers' argument that the rubric grades process and misses the deliverable. But nobody scored the proposed items, so their spread is unmeasured.",
+  "Whether the refusal runs are genuinely under-penalised. R9 writes that 'the rubric currently rewards the emptier run', but the marks show the nine refusal-shaped runs taking 26.4% na_agent against 3.8% elsewhere, and na_agent is counted as No. So the machinery does press on them; what I cannot determine from the sheets is whether it presses correctly, since it fires identically on a well-argued stop and an under-attempt.",
+  "Which evidence gaps are packet-construction choices and which are limits of what the agent recorded. Reviewers describe results that 'rolled off the agent's own log window' and sub-agent returns cut at a boundary; I cannot tell from the sheets whether the full text exists upstream and was truncated for the page, or was never captured."
+ ]
+}

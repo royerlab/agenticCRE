@@ -228,8 +228,9 @@ def main():
                             abstain_rate=sum(1 for p in PERSONAS for i in ITEMS
                                              if (p, r) in sheets and sheets[(p, r)]["marks"][i]["value"] == 'abstain')
                                         / max(1, sum(len(ITEMS) for p in PERSONAS if (p, r) in sheets)),
-                            mean_self_confidence=(sum(sheets[(p, r)].get("self_confidence_1_5") or 0 for p in PERSONAS if (p, r) in sheets)
-                                                  / max(1, sum(1 for p in PERSONAS if (p, r) in sheets))),
+                            mean_self_confidence=(lambda c: (sum(c) / len(c)) if c else float('nan'))(
+                                [sheets[(p, r)]["self_confidence_1_5"] for p in PERSONAS
+                                 if (p, r) in sheets and sheets[(p, r)].get("self_confidence_1_5") is not None]),
                             false_premise_flags=[p for p in PERSONAS if (p, r) in sheets
                                                  and (sheets[(p, r)].get("false_premise") or {}).get("flag")])
     res["runs"] = run_stats
@@ -250,7 +251,8 @@ def main():
                             n_scored=len(sc),
                             abstain_rate=allv.count('abstain') / max(1, len(allv)),
                             per_item_abstain=per_item_abst,
-                            mean_self_confidence=sum(d.get("self_confidence_1_5") or 0 for d in mine) / max(1, len(mine)),
+                            mean_self_confidence=(lambda c: (sum(c) / len(c)) if c else float('nan'))(
+                                [d["self_confidence_1_5"] for d in mine if d.get("self_confidence_1_5") is not None]),
                             mean_reason_chars=sum(len(d["marks"][i].get("reason") or "") for d in mine for i in ITEMS) / max(1, len(mine) * len(ITEMS)),
                             bio4_rule_violations=[r for r in RUNS if (p, r) in sheets
                                                   and (sheets[(p, r)]["marks"]['BIO-4a']["value"].startswith('na_')
@@ -258,7 +260,7 @@ def main():
                                                        or (sheets[(p, r)]["marks"]['BIO-4a']["value"].startswith('na_')
                                                            and sheets[(p, r)]["marks"]['BIO-4a']["value"] != sheets[(p, r)]["marks"]['BIO-4b']["value"]))],
                             n_false_premise=sum(1 for d in mine if (d.get("false_premise") or {}).get("flag")),
-                            n_feedback_items=sum(len(d["instrument_feedback"].get(k) or [])
+                            n_feedback_items=sum(len((d.get("instrument_feedback") or {}).get(k) or [])
                                                  for d in mine for k in ("unclear_items","overlapping_items","missing_items",
                                                                           "five_answer_problems","evidence_i_needed_and_did_not_have")))
     res["reviewers"] = rev_stats

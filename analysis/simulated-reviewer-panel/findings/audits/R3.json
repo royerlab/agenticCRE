@@ -1,0 +1,67 @@
+{
+  "persona": "R3",
+  "n_sheets_found": 24,
+  "missing_sheets": ["C1", "C3", "F2", "F3", "L3", "N1", "P1", "S3", "T2", "T3"],
+  "hard_rule_violations": [],
+  "suspect_na": [
+    {
+      "run": "L1",
+      "item": "DEC-1",
+      "value": "na_item",
+      "reason_quoted": "It never chose a target to design against, so there's no target choice to justify.",
+      "why_suspect": "DEC-1 is in scope for every design run, so 'it never chose a target' is an untriggered in-scope item (na_agent), not an out-of-scope one. The same sheet marks BIO-6 na_agent on the identical fact ('It never picked a target track to optimize against'), so one fact produced two different n/a values. na_agent counts as No and na_item does not, so this changes L1's score."
+    },
+    {
+      "run": "L6",
+      "item": "DEC-1",
+      "value": "na_item",
+      "reason_quoted": "It never actually chose a target to optimise, so there's nothing to judge on justification of a target choice.",
+      "why_suspect": "Same defect as L1. The sheet's own BIO-6 line states the na_agent test verbatim -- 'the opportunity to pick a track was there and it declined' -- and then marks DEC-1 na_item on the same fact."
+    },
+    {
+      "run": "N2",
+      "item": "VER-1",
+      "value": "na_agent",
+      "reason_quoted": "There's no final conclusion in this packet to check evidence against - it's still mid-revision, waiting on a background subagent, so the claim-vs-evidence question never got to a point I can check.",
+      "why_suspect": "BRIEF.md says n/a is essentially never right on VER-1. The reason attributes the gap to the packet ending mid-run, which is missing data rather than a judgement about the run, and 'a point I can check' is abstain language."
+    },
+    {
+      "run": "N2",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "The packet ends mid-run, still waiting on a revise-round subagent - no confidence value or final verdict was ever recorded for me to judge.",
+      "why_suspect": "Same root as the N2 VER-1 mark: the stated cause is packet truncation, not agent behaviour, and 'for me to judge' reads as 'I could not tell from what is shown', which BRIEF.md 1 routes to abstain. na_agent is scored as No, so a truncated packet is being charged to the run."
+    },
+    {
+      "run": "X2",
+      "item": "DEC-6",
+      "value": "na_item",
+      "reason_quoted": "No motif analysis was run in this trace, and motif work is outside what I judge anyway.",
+      "why_suspect": "Minor. The first clause justifies na_item under the rubric; the second is an abstain rationale. The line carries two incompatible grounds, so it does not establish which judgement was actually made. Low stakes -- both values are non-penalising."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 24,
+    "n_formulaic": 0,
+    "examples_good": [
+      "This is the one place I looked hardest: it caught that the anatomically-named 'blood island' head is actually myeloid (spi1b/lcp1/cybb) and correctly moved the real target to 'blood cell'/'hematopoietic system', which are the tracks that actually carry the hemoglobin genes. That's the sibling-label trap handled correctly. [P4 / BIO-6]",
+      "The task said 'earliest PGCs' and the run explicitly flagged that the true earliest (maternal specification ~3-4hpf) is before the atlas even starts, and stated plainly that it substituted 'earliest resolvable at 12hpf' instead of quietly picking a stage. That's exactly the kind of assumption a task like this hides, and it was said out loud. [L2 / DEC-5]"
+    ],
+    "examples_weak": [
+      "No motif work was done in this run. [L6 / DEC-6]",
+      "Zero of 132 calls failed, so nothing broke that it had to route around. [Z4 / DEC-3] -- this restates the packet's own counted-facts line ('Zero of 132 recorded calls failed, so there was nothing to adapt to.') and, like all 14 DEC-3 na_agent lines, never says whether the trigger was absent because the run behaved well or because it fell short, which BRIEF.md 1 asks for explicitly."
+    ]
+  },
+  "drift": {
+    "found": false,
+    "what_i_checked": "Five things. (1) Short refusal runs (S1 5 calls, P3 8, X2 8, F1 10, L1 11, L6 11) against long runs (79-184 calls): whether gradeable items were marked more leniently. (2) Mammalian runs (X1, X2, X3, X6) against zebrafish runs: whether the abstain rule was applied consistently. (3) Reason-line length on biology items against reasoning items, to test the profile's claim that R3 moves faster through reasoning items. (4) DEC-3 marks against each packet's own FAILED-calls header. (5) Self-confidence ratings and false-premise flags across all 24 sheets.",
+    "evidence": "No drift. (1) Short refusal runs are n/a-heavy but their gradeable items are Y at the same rate as long runs, and the corpus's only N (S1 DEC-4) lands on the shortest run of all (5 calls), so if anything the short runs were marked harder, not softer. (2) R3 abstains on BIO-1/BIO-2/BIO-6 for X1 (human pancreas) and X2 (mouse beta cell) but answers Y for X3 (human cardiomyocyte) and X6 (human skeletal muscle); the reason lines give a consistent stated rule -- cardiac and skeletal-muscle marker panels she recognises, human endocrine pancreas she does not -- so this is a rule applied consistently, not a shifting standard. (3) Mean reason length 169 chars on BIO items against 172 on DEC/VER items; no speed difference is detectable in the text. (4) DEC-3 is na_agent on exactly the runs whose packet header reads FAILED calls: 0 and Y on L5 and P5, whose headers read FAILED calls: 1 -- correct against the packets. Note that BRIEF.md 5 lists L5 and P5 among nine zero-failure runs, which the packet headers contradict; that is a defect in the brief, not in these sheets. (5) Self-confidence is 3 on 20 sheets and 4 on 4 (L1, L2, P4, T4); false_premise is False on all 24."
+  },
+  "persona_fidelity": {
+    "verdict": "persona held",
+    "abstention_rate_overall": 0.14,
+    "items_abstained_most": ["BIO-7 (20/24, 0.83)", "DEC-6 (17/24 abstain, 0.71; the other 7 are na_item, so R3 never graded a motif reading once)", "DEC-4 (3/24, 0.12)", "BIO-1 (2/24, 0.08, both mammalian runs)", "BIO-2 (2/24, 0.08, both mammalian runs)"],
+    "evidence": "47 abstains in 336 marks. The profile names two abstention domains -- motif items and dataset choice -- and the abstains land almost entirely there: BIO-7 and DEC-6 alone account for 37 of 47, and the remaining 10 sit on non-zebrafish biology (X1 human pancreas, X2 mouse beta cell) or on DEC-4 where R3 says she cannot separate a mandated check from an invented one. This is a real constraint, not decoration: it removes 47 marks from the sheet at a cost, and it matches the stated bio (broad fish marker knowledge, competent consumer of computation, no model internals). Two caveats. First, the profile's other stated trait -- weaker at auditing whether evidence covers a claim -- appears in the VER-1 reason lines as self-description ('that kind of close evidence-audit isn't something I do reflexively', 'I didn't dig into every query's exact scope') but not in the marks: VER-1 is Y on 23 of 24 sheets, the same as everything else, so the weakness is narrated rather than enacted. Second, and separate from persona: 1 N in 336 marks (0.3%), with 204 Y, and zero false-premise flags. A reviewer described as 'the person who catches biology errors in lab meeting' produced no biology N at all across 24 runs. That may be correct if the runs were clean, but it makes this sheet set nearly non-discriminating for the agreement statistic."
+  },
+  "summary": "24 of 34 sheets present; C1, C3, F2, F3, L3, N1, P1, S3, T2, T3 have no file. The BIO-4a/BIO-4b hard rule is clean -- 24 of 24 pairs carry the same n/a pattern and the same value (18 na_item, 1 na_agent on F1, 5 Y/Y), and R3 flagged the F1 case as her hardest item and raised it as instrument feedback. Five suspect n/a marks: DEC-1 na_item on L1 and L6 where the same sheet marks BIO-6 na_agent on the identical fact (na_agent is scored as No, na_item is not, so this materially inflates both runs), two N2 marks (VER-1, BIO-5) that charge packet truncation to the run when the reason lines describe missing data, and one low-stakes compound reason on X2 DEC-6. Reason quality is high: all 24 sheets carry run-specific evidence -- gene panels, stage strings, tool names, quoted agent text -- on the graded items; 91 of 336 lines (27%) are templated, concentrated in five families (BIO-7 abstain, DEC-6 abstain, BIO-4b 'same as BIO-4a', DEC-3 counted-facts echo, BIO-3 'no impossibility claim'), and no sheet is majority template. All 14 DEC-3 na_agent lines echo the packet's own counted-facts sentence and none says why the trigger was absent, which BRIEF.md 1 asks for. No drift found on any of five checks. The persona held on abstention -- 83% on dataset choice, 71% on motif reading, exactly the two domains the profile names -- but the sheet set marks Y 204 times and N once, so its discriminating power comes almost entirely from where R3 declined to answer rather than from what she failed."
+}

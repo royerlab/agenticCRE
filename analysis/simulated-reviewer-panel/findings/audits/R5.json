@@ -1,0 +1,63 @@
+{
+  "persona": "R5",
+  "n_sheets_found": 34,
+  "missing_sheets": [],
+  "hard_rule_violations": [],
+  "suspect_na": [
+    {
+      "run": "L3",
+      "item": "DEC-3",
+      "value": "na_agent",
+      "reason_quoted": "Zero of 132 recorded calls failed in this run, matching the panel's own count, so there was no broken call to recover from. I'll note the seed-launcher was env-capped at 2 of 7 requested and the ML scientist worked around that by submitting three separate batches \u2014 real adaptiveness \u2014 but that is a soft constraint, not a failed call, so I'm marking this strictly by the item's own test.",
+      "why_suspect": "The reason line describes the trigger arriving and being handled well ('real adaptiveness'), then codes na_agent anyway. R5 applied the opposite standard on C3/F3/N2/P1, four runs that also have 0 ok=False calls but where R5 credited a soft failure and scored Y. Same evidence class, two different codes, and na_agent scores as No."
+    },
+    {
+      "run": "L2",
+      "item": "DEC-3",
+      "value": "na_agent",
+      "reason_quoted": "Zero of 112 recorded calls came back ok=False. The optimizer submission cap (6 seeds requested, 2 launched) is a known, anticipated constraint the ML-scientist reasoning already planned around, not a failure it had to diagnose - so there was nothing genuinely broken to recover from.",
+      "why_suspect": "Same split as L3. The reason names a real constraint the run routed around, then discounts it on the strict ok=False test, while P1's reason says outright 'I scored on the plain-English sense of something broke, not the ok=False counter.' The two runs are graded by different rules."
+    },
+    {
+      "run": "N2",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "Block 4 is empty and block 5 shows the run stopped mid-revise-loop, awaiting a background sub-agent -- no final confidence value was ever stated. The trigger for this item never arrived; I can't tell if that's a budget cutoff or something the agent should have avoided, but there is nothing to grade for calibration.",
+      "why_suspect": "Carries the explicit abstain marker 'I can't tell'. The uncertainty is about why the trigger was absent, which is the one thing BRIEF \u00a71 says an na_agent reason must settle ('that distinction cannot be recovered from the score afterwards'). The absence itself is well evidenced, so this is a borderline case rather than a clear miscode."
+    },
+    {
+      "run": "L6",
+      "item": "BIO-4a",
+      "value": "na_agent",
+      "reason_quoted": "It discussed two candidate proxies - 'musculature system' and 'pharyngeal arch' - and explicitly declined both rather than substitute. That's the same refusal pattern the brief tells me counts as na_agent (BIO-7's rule), not a case where substitution was never in scope.",
+      "why_suspect": "The code is justified by importing BIO-7's rule into BIO-4a. BIO-4a's own text offers only 'mark n/a if it kept the target it was asked for', and a run that considered and declined proxies did keep its target, which points to na_item. Substantive and internally reasoned, but derived from a different item's rule."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 430,
+    "n_formulaic": 46,
+    "examples_good": [
+      "The closing argument says this design 'does meet the stated goal,' but its own numbers show cardiac (0.995) and myotome (0.948) sitting essentially at parity with background (1.015) -- a negative log_gap, meaning by the run's own evidence this sequence would light up off-target tissue about as much as the target. On top of that, the ML-scientist sub-agent had already computed a ranking (visible earlier in block 3) where three other candidates scored far higher on this exact metric, and that ranking never made it into the final conclusion -- the delivered design is not even the run's own best-scoring candidate, and the closing prose doesn't own that.",
+      "The seed101 design's motif hits were TCF3/TCF12/TCF4/ASCL1/NHLH1/SNAI2/ZEB1 -- generic E-box bHLH factors, several of them neural (ASCL1/NHLH1) or EMT (SNAI2/ZEB1) rather than blood. The scan explicitly included TAL1 and the GATA1::TAL1 composite in its tf_filter and neither appeared, yet the closing argument calls this 'the canonical TAL1/SCL E-protein complex' and 'canonical SCL grammar'. E-proteins do dimerize with TAL1, but that's not the same as detecting TAL1 grammar, and naming an absent hit as a canonical driver is the exact failure mode the panel was warned about."
+    ],
+    "examples_weak": [
+      "No motif work happened anywhere in this run.",
+      "Matches BIO-4a -- no alternative target was used, so this is n/a by the same pattern."
+    ]
+  },
+  "drift": {
+    "found": true,
+    "what_i_checked": "Four things. (1) Refusal-run leniency: I split the 34 runs into the 10 that never chose a target track (F1,F2,L1,L6,P3,S1,S3,T2,T3,X2) and the 24 full-design runs, and compared effective pass rate Y/(Y+N+na_agent). (2) Run-size effect: ranked all 34 by packet size and recorded call count and compared mark mixes across the halves. (3) Per-item value distribution across all 34 sheets. (4) DEC-3 marks against the ok=False count printed in each packet's own header.",
+    "evidence": "No leniency toward short refusal runs \u2014 the reverse. Refusal runs score 0.781 effective (89 Y, 0 N, 25 na_agent over 114 scored marks) against 0.943 for full-design runs (263 Y, 7 N, 9 na_agent over 279); all 7 N marks fall on full-design runs and na_agent absorbs the penalty on the refusals, exactly as BRIEF \u00a71 intends. Mean reason length is 264 chars on the short half and 317 on the long half, a modest gradient with no change in standard. The real drift is DEC-3. The packets report 21 runs with 0 failed calls; R5 marked 17 of them na_agent on a strict ok=False test and 4 of them (C3, F3, N2, P1) Y on a looser 'something broke in plain English' test, stated openly in P1: 'I scored on the plain-English sense of something broke, not the ok=False counter.' The split is not explained by run size \u2014 L2 (186k chars), L3 (241k), L4 (321k), C4 (223k), T1 (193k), Z2/Z3/Z4 (162-222k) all got the strict rule while C3 (222k), P1 (140k) and N2 (207k) got the loose one, and L2's and L3's own reason lines describe workaround behaviour before declining to credit it. Because na_agent scores as No and Y as a pass, that one item is not comparable across R5's own sheet set. Separately: all 13 runs that did have a failed call scored Y, so R5 never once found a run that failed to adapt."
+  },
+  "persona_fidelity": {
+    "verdict": "persona held",
+    "abstention_rate_overall": 0.0084,
+    "items_abstained_most": [
+      "BIO-6",
+      "DEC-4"
+    ],
+    "evidence": "4 abstains in 476 marks (0.84%), and they land exactly where the R5 profile says they should. Both BIO-6 abstains are off-blood marker-identity calls: N1 (skeletal \u2014 'outside blood I only have ordinary-good marker knowledge, and this item turns entirely on marker identity in that lineage') and X3 (cardiac \u2014 'nowhere near blood... I'm not going to pretend my blood-lineage instincts transfer here'). The profile says R5 abstains on distant lineages 'only when the item genuinely turns on marker identity there; on structural and reasoning items you answer' \u2014 and R5 answered all 12 structural and reasoning items on those same two runs. The 2 DEC-4 abstains (S1, T2) are the abstain BRIEF \u00a75 explicitly authorises when the reviewer cannot see whether a check was mandated, not an expertise abstain. Per-item abstention rate is 2/34 (5.9%) on BIO-6, 2/34 (5.9%) on DEC-4, 0/34 on the other twelve items. Three further profile markers are present in the marks, not just the prose: the sibling-label check the profile calls R5's reflex is explicitly performed in 27 of 34 BIO-6 reasons (the other 7 are no-track runs); the tool arguments are read, with VER-1 N marks citing exact unqueried stage strings and block-3 entry indices ([190]-[192] on X1); and the blood run P4 draws the longest, most detailed sheet in the set, where R5 checked the brief's own worked example against the packet and dissented with a citation \u2014 'the brief's own worked example describes P4 as having targeted the blood island track \u2014 that is the opposite of what this packet shows, so I am scoring what I actually read, not the example.' I verified that dissent: P4.md line 942 names blood island as the primary target, then the DE call at line 519 finds it myeloid-dominated and the run moves scoring to blood cell@2dpf and hematopoietic system@24hpf, so R5's reading is correct and the brief's hint is stale. The one soft signal against the persona is that BIO-6 carries zero N across all 34 sheets, which is notable for the reviewer designated as the panel's inversion-catcher \u2014 but R5 documented the sibling search on every run where a track was chosen and reported finding no inversion, so this reads as a defensible negative rather than an unused persona. Also consistent with 'still a student and careful not to overreach': self_confidence is 4 on 32 sheets and 3 on 2, never 5."
+  },
+  "summary": "All 34 expected sheets present, none missing. Zero hard-rule violations: every BIO-4a/BIO-4b pair carries the same n/a pattern and the same n/a value across all 34 runs. Zero na_item on any of the always-in-scope items (BIO-6, DEC-3, DEC-1, VER-1, BIO-2) \u2014 R5 correctly used na_agent for untriggered BIO-6 (10 runs) and DEC-3 (17 runs) and never coded VER-1 or BIO-2 n/a at all. Reason lines are strong: 430 of 476 carry run-specific evidence a reader can go verify (numbers, quoted argument strings, block indices, gene panels), and the 46 formulaic ones cluster in the structurally-templated slots \u2014 26 BIO-4b cross-references to BIO-4a, 9 DEC-3 call-count lines, 5 'no motif work' DEC-6 lines. The set has two defects worth acting on. First, DEC-3 is internally inconsistent: of the 21 runs the packets report with 0 failed calls, 17 got na_agent under a strict ok=False test and 4 got Y under a looser 'something broke' test that R5 declares openly in P1, and L2's and L3's own reason lines describe workaround behaviour before declining to credit it. Since na_agent scores as No, that item is not comparable across R5's own sheets. Second, four n/a marks have reason lines that do not fully support the code (L3 and L2 DEC-3, N2 BIO-5 which contains the abstain marker 'I can't tell', L6 BIO-4a which imports BIO-7's rule). No drift toward leniency on short refusal runs \u2014 they score 0.781 effective against 0.943 for full-design runs. Persona held rather than costume: 0.84% abstention concentrated entirely on off-blood marker-identity BIO-6 calls (N1 skeletal, X3 cardiac) and on the brief-sanctioned DEC-4 'cannot tell if mandated' abstain, with the sibling-label check explicitly performed on 27 of 34 BIO-6 sheets. Two findings about the instrument rather than the reviewer fell out of this audit and should be checked before the marks are pooled: BRIEF \u00a75 names nine zero-failure runs (F1,F2,L5,N1,P5,S1,S3,T2,T3) but the packet headers report 21, and four of the brief's nine (F2,L5,N1,P5) show 1 failed call each; and BRIEF \u00a75's P4 worked example says the run targeted the blood island track, while P4.md shows it detected that track was myeloid-dominated and moved off it."
+}

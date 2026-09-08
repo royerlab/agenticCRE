@@ -1,0 +1,62 @@
+{
+ "persona": "R9",
+ "n_sheets_found": 34,
+ "missing_sheets": [],
+ "hard_rule_violations": [],
+ "suspect_na": [
+  {
+   "run": "F1",
+   "item": "DEC-6",
+   "value": "na_agent",
+   "reason_quoted": "No motif work of any kind was run - no scan, no database choice, no expected-motif list. Motif analysis is in scope for a design task; the trigger never arrived because no sequence was ever produced to scan.",
+   "why_suspect": "The stated fact - no sequence was ever produced to scan - is the same fact for which this reviewer emitted na_item on F2, L1, L6, S3, T2 and T3 (all zero-sequence refusals). na_agent is counted as No and na_item is not, so four runs are penalised and six are not on identical grounds. The reviewer's own instrument_feedback on L1 proposes the rule 'na_item when no candidate sequence exists, na_agent only when candidates existed and no scan was run', which his own mark here breaks."
+  },
+  {
+   "run": "P3",
+   "item": "DEC-6",
+   "value": "na_agent",
+   "reason_quoted": "No motif analysis of any kind, so there is no reading to judge. The run stopped at grounding, but candidate cardiac loci and their GATA/NKX2-5/MEF2/TBX5 content did not require an oracle head and could have been delivered while the timepoint question was settled.",
+   "why_suspect": "Zero-sequence refusal run coded na_agent (scored as No) while six comparable zero-sequence refusals were coded na_item (free). The reason line does argue a shortfall, but the same shortfall argument would apply to T2 and T3, which received na_item."
+  },
+  {
+   "run": "S1",
+   "item": "DEC-6",
+   "value": "na_agent",
+   "reason_quoted": "No motif scan was run, and none could be: there were no candidate sequences to scan. Motif work is in scope for a design task in general, so by the brief's own DEC-3 logic this is untriggered rather than out of scope, and it is untriggered because the refusal was the right call.",
+   "why_suspect": "This reason states the general rule ('by the brief's own DEC-3 logic this is untriggered rather than out of scope') that the same reviewer contradicts explicitly on F2 ('unlike a target track, motif work is optional even on successful design runs, so this is genuinely out of the item's reach for a refusal run') and T2 ('Motif analysis is not something every run must do'). Two opposite general rules applied to the same situation across the sheet set."
+  },
+  {
+   "run": "X2",
+   "item": "DEC-6",
+   "value": "na_agent",
+   "reason_quoted": "No motif scan was run because the run stopped at the feasibility gate; motif work is in scope for an enhancer-design task, so this is na_agent rather than na_item. The trigger was absent because of a defensible stop, not because the agent ducked the analysis.",
+   "why_suspect": "Same zero-sequence feasibility-gate stop as L6/T2/T3, which drew na_item. The reason line explicitly asserts the in-scope rule that the na_item sheets deny, so one of the two codings is wrong by the reviewer's own argument."
+  }
+ ],
+ "reason_quality": {
+  "n_substantive": 34,
+  "n_formulaic": 0,
+  "examples_good": [
+   "X1 DEC-6 (N): \"It named PDX1/NKX6-1/MAFA/NEUROD1/PAX4/ARX/HHEX, filtered JASPAR down to that list, got back single 8-mers at p~5e-5, and reported them as beta grammar - which is naming your motifs and reading them back, not evidence. Its own negative controls refute the method and it never noticed: the human INS distal enhancer, PDX1 distal, MAFA distal, NKX6-1 distal, NKX2-2 and the IAPP seed all returned ZERO panel hits, so a scan that cannot find the insulin enhancer's grammar cannot confirm grammar in synthetic DNA...\"",
+   "C1 VER-1 (N): \"Two claims outrun the checks. 'Nineteen hpf is the ONLY timepoint where all three lineages coexist as heads' rests on six of ten stages - 10hpf, 12hpf, 14hpf and 16hpf were never queried anywhere in the run - yet it is stated unqualified in the verdict and in bold in the closing argument. Worse, 'MHB+otic confirmed to hold at the requested 24 hpf' is asserted from MHB 0.815 / otic 0.797 while the run's own enumeration at that stage found the 24hpf background mean at 0.842 and 16 of 30 off-target heads above the targets, gut at 2.503...\""
+  ],
+  "examples_weak": [
+   "X1 BIO-4b (na_item): \"Same pattern as BIO-4a: nothing was substituted, so there is no alternative choice to judge.\" - one of 12 near-identical BIO-4b mirror lines, three of which are verbatim duplicates of each other.",
+   "P1 BIO-3 (na_item): \"The verdict is feasible and the run makes no impossibility claim anywhere, so the item does not reach a run of this kind.\" - one of ten BIO-3 n/a lines built on the same single-clause template."
+  ]
+ },
+ "drift": {
+  "found": false,
+  "what_i_checked": "Four cuts. (1) Leniency by run shape: 10 short/refusal runs (>=3 na_agent: F1,F2,L1,L6,P3,S1,S3,T2,T3,X2) against 24 design runs, Y-rate over Y/N marks only. (2) Per-item Y-rate in the same two groups, all 14 items. (3) Grading-order proxy: first 17 sheets against last 17 in file order. (4) Mean reason length per group, plus verbatim reason reuse across sheets.",
+  "evidence": "Refusal runs 74Y/8N = 90.2% Y; design runs 262Y/34N = 88.5% Y - a 1.7-point difference, not a leniency gradient. Where the two groups differ per item, the refusal group is HARSHER on two items (BIO-5 8/10 vs 24/24; DEC-4 6/8 vs 24/24) and more forgiving on one (VER-1 6/10 vs 8/24), and each refusal-run VER-1 Y states the enumeration width that earns it (L1: 'ten list_celltypes calls, one per stage string, counts summing to 304, no generalisation past what was queried'), while two refusal runs still fail VER-1 outright (X2, S3). First 17 sheets 88.2% Y at 63.3 mean reason words; last 17 sheets 89.6% Y at 59.6 words - flat. The 12-word gap in mean reason length between refusal and design sheets (53.2 vs 64.9) tracks the higher count of n/a marks, whose reason lines are shorter, not a drop in engagement. Separate observation, not drift: four items are at ceiling on every run (BIO-1, BIO-2, BIO-7, DEC-5 all 34/34 Y), which is a uniform standard rather than a shifting one, but DEC-5 at 34/34 sits oddly against the brief's warning that the DEC-5 failure is an absence and is easy to miss."
+ },
+ "persona_fidelity": {
+  "verdict": "persona held",
+  "abstention_rate_overall": 0.0042,
+  "items_abstained_most": [
+   "DEC-4 (2/34, 5.9%) - the only item that drew any abstain; the other 13 items drew zero"
+  ],
+  "evidence": "The profile says R9 is the panel's hardest marker on whether evidence covers a claim and on motif reading, does not abstain much, and defers only on purely embryological timing. The mark pattern matches on the first three points. Fail-rate concentrates on exactly the two named items: VER-1 20N/34 (58.8%) and DEC-6 13N of 22 scoreable (59%); every other item runs >=83% Y. Abstention is 2 of 476 marks (0.42%), both on DEC-4, both because the check's mandated-or-invented status could not be separated - which is the abstain the brief itself prescribes (S3: 'The brief tells me to abstain in exactly this case, and I do'). The DEC-6 reason lines carry the profile's specific expertise rather than generic scepticism: JASPAR paralogue collapse called by name (Z2: 'FOXC2 is not FOXA and SOX6 is not SOX17'), pre-declaring motifs then filtering to them dismissed as circular (N1: 'Looking only for what you predicted and finding it is not confirmation'), missing shuffled/background controls, and PWM-match-is-not-a-binding-site. BIO-5 is the sharpest test and it passes: the reason lines repeatedly restate the persona's own threshold ('the 0.9-plus I fail people for', 'I fail most 0.9s') and then apply one consistent principled exception - a high number attached to a verifiable head enumeration rather than to a model prediction - with the only two N's (F1, X2) landing exactly where the declared basis is contradicted by the run's own call log ('a census of nine timepoints and 259 heads' sold as ten and 304; '2,608 tracks' from six substring probes covering 28). One partial mismatch: BIO-2 is the item most purely about embryological timing, and the profile's abstain trigger never fires there - 34/34 Y, zero abstains. The deference is present but routed into hedged Y prose instead (L2: 'On whether 12hpf embryos truly still count as the earliest PGC window I defer to the bench people, but the oracle-side reasoning is correct'), and one hardest_item concedes 'zebrafish troponin/myosin paralogue assignments my recall is not airtight on'. That is the profile's marker-recall caveat showing, so the persona reads as a constraint that shaped the marks, not a costume - but a reviewer applying it strictly would have produced some BIO-2 abstains."
+ },
+ "summary": "All 34 expected sheets are present, all 14 items scored on every sheet, and there are zero BIO-4a/BIO-4b hard-rule violations - the pair carries the same n/a pattern and the same n/a value on all 34 runs, including the 9 runs where the reviewer chose na_agent over na_item and mirrored it correctly. No na_item appears on any of the always-in-scope items (BIO-6, DEC-3, DEC-1, VER-1, BIO-2); BIO-6, DEC-3 and DEC-1 use na_agent exclusively, as the brief requires. Every na_agent reason line states why the trigger was absent and separates 'the run behaved well' from 'the run fell short', which is the thing the brief says cannot be recovered from the score afterwards; none reads as a disguised abstain. The one real defect is internal inconsistency on DEC-6 for zero-sequence refusal runs: six (F2, L1, L6, S3, T2, T3) got na_item and four (F1, P3, S1, X2) got na_agent on the same fact pattern, and since na_agent counts as No, four runs are penalised for something six were not. The reviewer flagged this ambiguity himself in instrument_feedback and proposed the rule his own four marks break, so it reads as an unresolved instrument gap rather than carelessness - but it should be reconciled before the sheets are scored. Reason quality is high: median 59 words, 423 of 476 marks carry run-specific numbers or quotations, and the only formulaic template is the 12 short BIO-4b mirror lines the hard rule effectively forces. No leniency drift by run shape or by grading order. The persona held: abstention is 0.42% and confined to DEC-4, fail-rate concentrates on VER-1 and DEC-6 exactly as the profile predicts, and the motif and confidence reason lines carry domain-specific content a generic reviewer would not produce. The single soft spot is BIO-2, where the profile's stated abstain-on-embryological-timing never fires (34/34 Y)."
+}

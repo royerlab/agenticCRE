@@ -56,26 +56,50 @@ ceiling that between-reviewer agreement can be judged against.
 
 ---
 
+## What it found
+
+Full detail in [`findings/REPORT.md`](findings/REPORT.md) and
+[`findings/INSTRUMENT-DEFECTS.md`](findings/INSTRUMENT-DEFECTS.md).
+
+1. **The scoring rule inverts the run ranking.** `na_agent` counted as No explains 93% of the
+   between-run variance (r = −0.964), and the brief's score correlates with the reviewers' actual
+   `Y`-versus-`No` judgements at r = +0.09. Two runs drew zero `No` marks from any reviewer and
+   still rank near the bottom.
+2. **Six of the fourteen items carry no information.** BIO-7 never varies at all. VER-1 and DEC-6
+   carry 71% of every adverse judgement in the study.
+3. **The reviewer instructions in the Drive bundle were written for build `run3`** and shipped with
+   `run4` unchanged — a defect list for a defect this batch does not have, and worked examples
+   describing events that did not occur. The panel independently refuted two of them from the
+   traces.
+4. **BIO-6 is the best item on the sheet** (α = 0.82) and it is the newest. VER-1 carries the most
+   signal and is the least reliable (α = 0.18).
+5. **Two items are missing**, named by nine and eight of the ten reviewers across all five bands:
+   one grading the decision to refuse, one grading the objective's background panel.
+
 ## Layout
 
 ```
 harness/
-  mkpackets.py    turns runs-run4.json into one readable text packet per run
-  BRIEF.md        the reviewer brief every grader was given (the instrument under test)
-  personas.json   the ten reviewers: expertise, blind spots, marking behaviour, model tier
-  panel.wf.js     the orchestration workflow — grade, retest, audit, feedback synthesis
-  analyse.py      reliability, discrimination, expertise gradient, test-retest
-  figure.py       the evaluation figures
-findings/    reports: instrument defects, the panel findings, feedback to the organiser
-figures/     the evaluation figures (png + pdf)
-
+  mkpackets.py           turns runs-run4.json into one readable text packet per run
+  BRIEF.md               the reviewer brief every grader was given (the instrument under test)
+  personas.json          the ten reviewers: expertise, blind spots, marking behaviour, model tier
+  panel.wf.js            the orchestration workflow: grade, retest, audit, feedback synthesis
+  analyse.py             reliability, discrimination, expertise gradient, test-retest
+  scoring_rule.py        the run ranking under the brief's rule and under judgement alone
+  figure.py              the evaluation figures
 findings/
-  marks_long.csv  every mark with the reviewer's reason, one row per (reviewer, run, item)
-  stats.json      all computed statistics
-  *.png / *.pdf   the figures
-  REPORT.md       findings, including the feedback on the instrument itself
-outputs/          gitignored: run packets and raw score sheets
+  INSTRUMENT-DEFECTS.md  defects found in the shipped instrument, before any grading
+  REPORT.md              what the panel found, and the feedback for the organiser
+  marks_long.csv         all 4,760 marks with the reviewer's reason, one row per (reviewer, run, item)
+  stats.json             reliability, discrimination, per-run and per-reviewer statistics
+  scoring_rule.json      the run ranking under both rules
+  feedback/              three lenses over the reviewers' feedback on the rubric itself
+  audits/                one per reviewer: consistency, drift, and whether the persona held
+figures/                 the evaluation figures (png + pdf)
+outputs/                 gitignored: run packets and raw score sheets
 ```
+
+`results/` is not used as a directory name here — a rule at the root of the repo ignores it.
 
 ## Reproducing
 

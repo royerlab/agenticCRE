@@ -10,6 +10,7 @@ from matplotlib.patches import Patch
 EV = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(EV, "results")
 S = json.load(open(os.path.join(OUT, "stats.json")))
+SR = json.load(open(os.path.join(OUT, "scoring_rule.json")))
 
 ITEMS = ['BIO-1','BIO-2','BIO-7','BIO-3','BIO-4a','BIO-4b','BIO-5','BIO-6',
          'DEC-1','DEC-3','DEC-4','DEC-5','DEC-6','VER-1']
@@ -69,8 +70,8 @@ def main():
     axB.axvline(0, color="black", lw=0.8)
     nanmask = np.isnan(al)
     for yy in y[nanmask]:
-        axB.text(0.02, yy, "undefined — every reviewer gave the same answer",
-                 fontsize=6, va="center", color="#666666", style="italic")
+        axB.text(0.03, yy, "$\\alpha$ undefined — no reviewer ever disagreed",
+                 fontsize=6.5, va="center", ha="left", color="#B84A00", style="italic")
     axB.set_yticks(y); axB.set_yticklabels(ITEMS)
     lo = min(-0.15, np.nanmin(al) - 0.1) if not np.all(nanmask) else -0.15
     axB.set_xlim(lo, 1.0)
@@ -89,7 +90,8 @@ def main():
     im = axC.imshow(M, aspect="auto", cmap="magma_r", vmin=0, vmax=max(1, M.max()))
     axC.set_xticks(range(len(ITEMS))); axC.set_xticklabels(ITEMS, rotation=45, ha="right")
     axC.set_yticks(range(len(bands)))
-    axC.set_yticklabels([f"band {b}\n{S['bands'][b]['personas'][0]}–{S['bands'][b]['personas'][-1]}" for b in bands])
+    axC.set_yticklabels([f"band {b}  {S['bands'][b]['personas'][0]}–{S['bands'][b]['personas'][-1]}" for b in bands],
+                        fontsize=6.5)
     for bi in range(len(bands)):
         for ii in range(len(ITEMS)):
             if M[bi, ii] > 0.5:
@@ -99,25 +101,34 @@ def main():
     axC.set_ylabel("junior $\\rightarrow$ senior")
     fig.colorbar(im, ax=axC, pad=0.012, fraction=0.03).set_label("% abstained", fontsize=7)
 
-    # ---------------- D: per-run pass rate
+    # ---------------- D: the scoring rule inverts the ranking
     axD = fig.add_subplot(gs[1, 3:6])
-    runs = sorted(S["runs"], key=lambda r: f(S["runs"][r]["mean_pass"]))
-    mp = np.array([f(S["runs"][r]["mean_pass"]) for r in runs])
-    lo_ = np.array([f(S["runs"][r]["min_reviewer"]) for r in runs])
-    hi_ = np.array([f(S["runs"][r]["max_reviewer"]) for r in runs])
+    runs = sorted(SR, key=lambda r: SR[r]["judgement_score"])
+    jsr = np.array([SR[r]["judgement_score"] for r in runs])
+    bsr = np.array([SR[r]["brief_score"] for r in runs])
+    nA  = np.array([SR[r]["na_agent_rate"] for r in runs])
     x = np.arange(len(runs))
-    dc = {0: "#56B4E9", 1: "#D55E00", 2: "#E69F00"}
-    c = [dc[S["runs"][r]["defect_tier"]] for r in runs]
-    axD.vlines(x, lo_, hi_, color="#AAAAAA", lw=1.1, zorder=1)
-    axD.scatter(x, mp, c=c, s=26, zorder=3, edgecolor="black", linewidth=0.4)
+    axD.vlines(x, np.minimum(jsr, bsr), np.maximum(jsr, bsr), color="#CCCCCC", lw=1.0, zorder=1)
+    axD.scatter(x, jsr, s=30, marker="o", facecolor="#009E73", edgecolor="black",
+                linewidth=0.4, zorder=3, label="judgement only (Y vs N)")
+    axD.scatter(x, bsr, s=30, marker="v", facecolor="#D55E00", edgecolor="black",
+                linewidth=0.4, zorder=3, label="the brief's rule (n/a agent = No)")
+    worst = [r for r in runs if SR[r]["na_agent_rate"] > 0.15]
+    for r in worst:
+        i = runs.index(r)
+        axD.annotate("", xy=(i, bsr[i]), xytext=(i, jsr[i]),
+                     arrowprops=dict(arrowstyle="-|>", color="#D55E00", lw=1.0, alpha=0.75), zorder=2)
     axD.set_xticks(x); axD.set_xticklabels(runs, rotation=90, fontsize=6)
-    axD.set_ylim(-0.03, 1.03); axD.set_ylabel("fraction of scored items passed")
-    axD.set_xlabel("run (bar = spread across the 10 reviewers)")
-    axD.set_title("D · How each run scored, and how much reviewers differed")
-    axD.legend(handles=[Patch(facecolor=dc[0], label="no tooling defect"),
-                        Patch(facecolor=dc[1], label="defect tier 1 (conclusion false)"),
-                        Patch(facecolor=dc[2], label="defect tier 2 (search narrow)")],
-               loc="upper left", frameon=False)
+    axD.set_ylim(0.55, 1.04); axD.set_ylabel("fraction of marks passed")
+    axD.set_xlabel("run, ordered by what reviewers actually judged")
+    axD.set_title("D · The scoring rule inverts the ranking")
+    axD.legend(loc="lower left", frameon=False)
+    axD.text(0.99, 0.03,
+             "r(the two scores) = +0.09\n"
+             "r(brief score, n/a agent rate) = $-$0.96, $R^2$ = 0.93\n"
+             "L1 and X3 drew zero No marks from any reviewer",
+             transform=axD.transAxes, ha="right", va="bottom", fontsize=6.5,
+             bbox=dict(boxstyle="round,pad=0.3", fc="#FFF6EC", ec="#D55E00", lw=0.6))
 
     # ---------------- E: strictness by band
     axE = fig.add_subplot(gs[2, 0:2])
@@ -163,21 +174,33 @@ def main():
     al2 = np.nan_to_num(al, nan=0.0)
     sc = axG.scatter(pr_i, sd, c=al2, cmap="viridis", s=48, edgecolor="black", linewidth=0.5,
                      vmin=min(0, np.nanmin(al)), vmax=1)
-    for i, it in enumerate(ITEMS):
-        axG.annotate(it, (pr_i[i], sd[i]), fontsize=6, xytext=(3.5, 3.5), textcoords="offset points")
+    order = np.argsort(sd)
+    for k, i in enumerate(order):
+        if sd[i] < 0.06:                       # the dead cluster: fan the labels out
+            dy = (k % 6) * 11 - 4
+            axG.annotate(ITEMS[i], (pr_i[i], sd[i]), fontsize=6, ha="right", va="center",
+                         xytext=(-30, dy), textcoords="offset points",
+                         arrowprops=dict(arrowstyle="-", lw=0.4, color="#999999",
+                                         shrinkA=1, shrinkB=2))
+        else:
+            axG.annotate(ITEMS[i], (pr_i[i], sd[i]), fontsize=6,
+                         xytext=(4, 4), textcoords="offset points")
+    axG.axhspan(-0.02, 0.10, color="#D55E00", alpha=0.06, zorder=0)
     axG.axhline(0.10, color="#D55E00", lw=0.9, ls="--")
-    axG.text(0.02, 0.105, "below: item barely separates runs", fontsize=6, color="#D55E00")
+    axG.text(0.02, 0.112, "below the line: the item barely separates one run from another",
+             fontsize=6, color="#D55E00")
     axG.set_xlabel("item pass rate (pooled over runs and reviewers)")
     axG.set_ylabel("SD of pass rate across the 34 runs")
     axG.set_title("G · Which items carry information?")
-    axG.set_xlim(-0.03, 1.03)
+    axG.set_xlim(-0.12, 1.10); axG.set_ylim(-0.03, 0.50)
     fig.colorbar(sc, ax=axG, pad=0.012, fraction=0.04).set_label("$\\alpha$", fontsize=7)
 
     n_sheets = S["n_sheets"]; n_marks = S["n_marks"]
     fig.suptitle(
         "CRE-DesignBench run4 — ten simulated zebrafish-biologist reviewers, graded independently\n"
-        f"{n_sheets} score sheets · {n_marks} marks · 34 agent traces × 14 rubric items × 10 reviewers "
-        f"· pooled $\\alpha$ = {f(S['overall']['alpha_pooled']):.2f}",
+        f"{n_sheets} score sheets · {n_marks} marks · 34 traces × 14 items × 10 reviewers · "
+        f"pooled $\\alpha$ = {f(S['overall']['alpha_pooled']):.2f} · "
+        f"only {sum(v['N_count'] for v in SR.values())} marks ({100*sum(v['N_count'] for v in SR.values())/n_marks:.1f}%) are No",
         fontsize=11, fontweight="bold", y=0.985)
 
     for ext in ("png", "pdf"):
