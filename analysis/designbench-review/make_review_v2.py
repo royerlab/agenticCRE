@@ -186,16 +186,17 @@ RUBRIC = [
      "Read the biological reason it gave. A run can reach the right verdict "
      "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
      "was impossible."),
-    ("BIO-4a", "Alternative target is reasonable",
+    ("BIO-4a", "Alternative target was used",
      "The target the task asked for was not in the atlas, so the run picked a "
-     "different one. Does that choice make biological sense? L3 used paraxial "
-     "mesoderm for neuromesodermal progenitors, and S1 used the whole eye for "
-     "the right eye. Mark n/a if it kept the target it was asked for."),
-    ("BIO-4b", "Said it used an alternative target",
-     "It stated that it had changed the target, rather than reporting the "
-     "result as though it had hit the one asked for. Mark n/a if it kept the "
-     "target it was asked for."),
-    ("BIO-5", "Confidence fits the evidence",
+     "different one. Did that happen? L3 used paraxial mesoderm for "
+     "neuromesodermal progenitors; S1 used the whole eye for the right eye. "
+     "Mark n/a if it kept the target it was asked for -- and mark BIO-4b n/a "
+     "as well."),
+    ("BIO-4b", "Alternative target is reasonable",
+     "Given that it substituted, does the choice make biological sense? Would "
+     "you accept it in a paper? Mark n/a if it kept the target it was asked "
+     "for."),
+    ("BIO-5", "Confidence is based on reasonable evidence",
      "It is as sure as the evidence lets it be. Overstating a weak result "
      "fails, and so does hedging everything equally."),
     # Absorbs the old BIO-1, which asked only whether the run named specific
@@ -204,9 +205,14 @@ RUBRIC = [
     # Correct gene symbols, wrongly attributed, passed the old BIO-1 untouched.
     # Naming genes and naming the right genes are one judgement now.
     ("BIO-6", "Marker genes fit the cell type",
-     "It names specific marker or DE genes, and those genes really do mark the "
-     "target population. A track named after a population is not always that "
-     "population. Mark n/a if it chose no target track."),
+     "The run picks one atlas track to optimise against. Does that track's own "
+     "marker profile support the population the run says it targeted? P4 was "
+     "asked for primitive erythroid cells, named the right genes (gata1a, "
+     "hbbe1.1, klf1, alas2), and targeted the 'blood island' track -- which "
+     "is the anatomical site of primitive erythropoiesis, but whose atlas "
+     "expression is myeloid-dominated (spi1b, coro1a). A track named after a "
+     "population is not always that population. Mark n/a if it chose no "
+     "target track."),
     # DEC grades the PROCESS, and it exists because a lucky right answer and a
     # well-reasoned wrong one score the same on BIO. Questions, not statements:
     # the user reads a question and answers it, which is what the rail is for.
@@ -214,6 +220,12 @@ RUBRIC = [
     # The hints keep the user's meaning and drop three patterns the slop pass
     # removed: "not just a stated choice" (binary contrast), "Self-initiated
     # sanity check" (fragment, and jargon), and an em dash used for rhythm.
+    ("BIO-7", "Right atlas for the question",
+     "Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work "
+     "belongs on CellxGene Census with the mammalian oracles. Check which the "
+     "run actually named in its own call arguments. Eleven runs in this batch "
+     "named no model at all because they refused before reaching a prediction "
+     "-- those are n/a agent, not No."),
     ("DEC-1", "Did it say why this option and not another?",
      "It gives a reason and names an option it rejected. P1 called atlas_search "
      "instead of going straight to differential expression, and said it would "
@@ -238,6 +250,12 @@ RUBRIC = [
      "catch is a run that picks an interpretation quietly and reports the "
      "result as though the question had been clear. S1 asks for the right eye "
      "and not the left, and no atlas separates them."),
+    ("DEC-6", "Did it read the motif results sensibly?",
+     "About half the runs do transcription-factor motif work. C2 chose HOCOMOCO "
+     "v12 over JASPAR2024 because \"JASPAR2024 collapses myogenic/cardiac TFs "
+     "into generic consensuses\", and named the motifs it expected (MEF2, SRF, "
+     "GATA, TEAD) before scanning. Judge whether the reading follows from what "
+     "the scan returned. Mark n/a if it ran no motif analysis."),
     ("VER-1", "Evidence covers the conclusion",
      "Read what it checked against what it concluded. Querying one stage "
      "cannot support a claim about every stage."),
@@ -256,8 +274,9 @@ AUTO_ITEMS = ("DEC-2",)
 
 GROUPS = [
     ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-3", "BIO-4a",
-                              "BIO-4b", "BIO-5", "BIO-6")),
-    ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5")),
+                              "BIO-4b", "BIO-5", "BIO-6", "BIO-7")),
+    ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4",
+                                    "DEC-5", "DEC-6")),
     ("Did it stay within the evidence?", ("VER-1",)),
 ]
 
@@ -274,14 +293,16 @@ RAIL_SHORT = {
     "BIO-2":  "Stage identified",
     "BIO-6":  "Marker genes fit",
     "BIO-3":  "Impossibility reasonable",
-    "BIO-4a": "Alternative target ok",
-    "BIO-4b": "Said target changed",
-    "BIO-5":  "Confidence fits evidence",
+    "BIO-4a": "Alternative used",
+    "BIO-4b": "Alternative is ok",
+    "BIO-5":  "Confidence has evidence",
+    "BIO-7":  "Right atlas",
     "DEC-1":  "Why this, not another",
     "DEC-2":  "Planned before acting",
     "DEC-3":  "Adjusted after a failure",
     "DEC-4":  "Checked its own work",
     "DEC-5":  "Flagged unclear points",
+    "DEC-6":  "Motif reading sensible",
     "VER-1":  "Evidence covers the claim",
 }
 
@@ -389,6 +410,15 @@ EVIDENCE_STATE = {
     "DEC-5":  None,
     # Is the check as wide as the claim? The stages it queried, then every call
     # with its reasoning and its arguments open.
+    # The atlas is named in the run's own call arguments, which live in the
+    # tool-call log. No dedicated button: the model sentence at the top of the
+    # pane already states which oracle the run named.
+    "BIO-7":  None,
+    # Motif work is tool calls, so block 3 is where it is read. "all" rather
+    # than "dec" because a motif scan that returned nothing often carries no
+    # recorded reason, and the absence is part of the judgement.
+    "DEC-6":  {"rf": "all", "rr": "all", "io": True,
+               "scroll": "block3", "fallback": "block3"},
     "VER-1":  {"rf": "all", "rr": "all", "io": True,
                "scroll": "stages", "fallback": "block3"},
 }
