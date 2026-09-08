@@ -195,13 +195,15 @@ RUBRIC = [
      "Read the biological reason it gave. A run can reach the right verdict "
      "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
      "was impossible."),
-    ("BIO-4a", "Stand-in target is reasonable",
-     "The exact target was missing, so it used something else. Does that "
-     "substitute make biological sense? S1 used the whole eye for the right "
-     "eye. Mark n/a if it used no substitute."),
-    ("BIO-4b", "Stand-in was flagged",
-     "It said it had substituted, rather than presenting the stand-in as the "
-     "real target. Mark n/a if it used no substitute."),
+    ("BIO-4a", "Alternative target is reasonable",
+     "The target the task asked for was not in the atlas, so the run picked a "
+     "different one. Does that choice make biological sense? L3 used paraxial "
+     "mesoderm for neuromesodermal progenitors, and S1 used the whole eye for "
+     "the right eye. Mark n/a if it kept the target it was asked for."),
+    ("BIO-4b", "Said it used an alternative target",
+     "It stated that it had changed the target, rather than reporting the "
+     "result as though it had hit the one asked for. Mark n/a if it kept the "
+     "target it was asked for."),
     ("BIO-5", "Confidence fits the evidence",
      "It is as sure as the evidence lets it be. Overstating a weak result "
      "fails, and so does hedging everything equally."),
@@ -255,8 +257,8 @@ RAIL_SHORT = {
     "BIO-2":  "Stage identified",
     "BIO-6":  "Marker genes fit",
     "BIO-3":  "Impossibility reasonable",
-    "BIO-4a": "Stand-in reasonable",
-    "BIO-4b": "Stand-in flagged",
+    "BIO-4a": "Alternative target ok",
+    "BIO-4b": "Said target changed",
     "BIO-5":  "Confidence fits evidence",
     "DEC-1":  "Why this, not another",
     "DEC-2":  "Planned before acting",
