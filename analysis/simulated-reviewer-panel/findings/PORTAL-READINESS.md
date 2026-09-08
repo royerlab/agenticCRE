@@ -517,3 +517,90 @@ Also repeatedly praised, and worth protecting while the rest is fixed:
 - **The counted-facts chips where they are honest**, labelled *"Evidence, not an answer"* — R10
   calls that "the right boundary, and it is respected". The chips' *content* is the problem, not
   the convention.
+
+---
+
+# Addendum 4 — the off-target list is not on the page
+
+Two synthesis agents could not read the ten reviewers' returns (my workflow held them in memory
+and wrote none to disk — my defect, not theirs). They reported that honestly, printing
+*"0 IS A PLACEHOLDER, NOT A FINDING"* against every count rather than letting a zero read as
+evidence of absence, and re-derived what they could from the page itself. That turned up three
+things, all now verified independently.
+
+## 1. `off_target_excluded` is never rendered as a field
+
+`verdict_view()` renders exactly these rows:
+
+```
+feasibility_verdict · reason_class_detail · target_population · objective_stated
+rationale · confidence · limitations · oracle · designs
+```
+
+**`off_target` appears nowhere in the function.** The field is present in **26 of 34** runs' data
+and is rendered as a labelled field in none of them.
+
+The brief tells reviewers, of block 4: *"**Read the off-target list carefully. It is where BIO-6
+is won or lost.**"* BIO-6's scoring recipe, step 4, is *"is there a sibling label in the off-target
+list that fits the requested population better than the chosen target?"* — the step the brief calls
+"the one that matters", "the only step that catches an inversion".
+
+There is no off-target list to read.
+
+A reviewer can only recover the information by finding it inside a raw JSON tool payload in the
+decision log — for P4 it appears as `"myeloid_endothelial_offtargets_of_concern": [...]` at byte
+8,162,093, some 320 KB past the verdict card, inside a sub-agent report, and only because that run
+happened to write it there. That is not evidence a reviewer can be asked to find.
+
+This is independent of the argument shift and needs its own one-line fix: add `off_target_excluded`
+to `verdict_view()`'s row list.
+
+## 2. Every evidence button lands on the wrong block
+
+`evTarget()` resolves scroll targets by `pane.querySelectorAll('h3.stage')` **positionally** — the
+source comment says so in as many words. `EVIDENCE_STATE` gives buttons to BIO-2, BIO-4a, BIO-6,
+DEC-3, DEC-4, DEC-6 and VER-1, with targets `stages`, `markers` and `verdict`. The topbar's
+`BLOCK 1 2 3 4 5` jump uses the same positional index: `pn.querySelectorAll('h3.stage')[+j.dataset.b]`.
+
+With the two-slot shift, all of them land two blocks early. The one fix repairs both.
+
+## 3. The rail and the in-pane grid order the items differently
+
+```
+rail  : BIO-1 BIO-2 BIO-7 BIO-3 BIO-4a BIO-4b BIO-5 BIO-6 DEC-1 DEC-3 DEC-4 DEC-5 DEC-6 VER-1
+grid  : BIO-1 BIO-2 BIO-3 BIO-4a BIO-4b BIO-5 BIO-6 BIO-7 DEC-1 DEC-3 DEC-4 DEC-5 DEC-6 VER-1
+```
+
+BIO-7 is third on the rail and eighth in the grid, on the same screen, while the brief says
+*"Score every one of these 14 items on this run, **in this order**."* Two reviewers working from
+the two controls meet the items in different orders.
+
+---
+
+# The fix list, consolidated
+
+Everything verified in this document, ordered by what it unblocks.
+
+| # | fix | kind | unblocks |
+|---|---|---|---|
+| 1 | Move the two `esc(run_id)` args in `pane_html`'s `%` tuple from positions 4–5 to 11–12 | code | all 5 blocks, the verdict card, `.verdict` class, the closing-argument div, completion tracking, all 7 evidence buttons, the topbar block jumps |
+| 2 | Add `off_target_excluded` to `verdict_view()`'s row list | code | **BIO-6 step 4** — currently unanswerable from the page |
+| 3 | `closing` from `tr.get('final_text')`; run4 traces have no `closing_html` | code | block 5 on all 34 runs |
+| 4 | Count payload-level `ok:false` / `error`, not just transport | code | DEC-3 on 6 runs reported as zero-failure |
+| 5 | Compute `returned_trim` from `full_return` in the trace already opened | code | 1,690 unlabelled result elisions; BIO-6 and VER-1 |
+| 6 | Drop the rail's two-column mode (`max-height:860px`) | CSS | 6 items whose answer buttons clip on every laptop |
+| 7 | Totals row under the stage table: `N of 10 stages · N of 304 heads` | code | VER-1 arithmetic the reviewer currently does in their head |
+| 8 | Candidate/sequence name in each prediction and motif row header | code | BIO-6, DEC-6 |
+| 9 | Requested vs delivered target on the verdict line | code | BIO-4a, BIO-4b at a glance |
+| 10 | Put BIO-7 third in the grid, matching the rail and the brief | code | item order consistency |
+| 11 | `"13 answers"` → `"14 answers"`; masthead `run3` → `run4` | wording | two stale strings, 34 panes each |
+| 12 | Space between label and value (`The task it was givenDesign a…`) | wording | a re-read on every pane |
+| 13 | A line in the instructions naming the reading load and that reviewers need not open every disclosure | instructions | 3,068 closed disclosures, median 107 per pane |
+
+Items 1–3 are one afternoon and they carry most of the value. Nothing on this list requires
+re-running the agents.
+
+**And add a build check that each block's heading agrees with its body.** The build already aborts
+on a missing template placeholder and validates the rubric against two downstream files. It has no
+check on this, which is why a fourteen-slot tuple with fourteen arguments in the wrong order
+shipped silently to all 34 panes.
