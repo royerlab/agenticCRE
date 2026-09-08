@@ -26,6 +26,16 @@ ok(TERMS.every(e => e.d && e.d.length > 40), 'every term has a real definition',
    'shortest ' + Math.min(...TERMS.map(e => e.d.length)) + ' chars');
 
 const tt = html.match(/function termTable\(\) \{[\s\S]*?\n  \}/);
+// The terms strip is DEFERRED, and termTable() went with the 1,220-line dead
+// renderer deletion. This file then crashed on a null match and reported exit
+// 1, which reads as "the terms strip is broken" rather than "it is not in this
+// build". Exit 2 is the convention for a check that did not run.
+if (!tt) {
+  console.error('USAGE ERROR: no termTable() in this build. The terms strip is ' +
+                'deferred (see PASS-2-HANDOFF.md), so there is nothing here to ' +
+                'check. NOTHING WAS EVALUATED.');
+  process.exit(2);
+}
 ok(!!tt, 'termTable reads window.DBCONFIG',
    tt && /window\.DBCONFIG/.test(tt[0]) ? 'yes' : 'NO - a local would read undefined');
 global.window = { DBCONFIG: CONFIG };

@@ -2492,6 +2492,36 @@ def group_index(groups):
             % "".join(chips))
 
 
+_GLOSS_CACHE = {}
+
+
+def _gloss():
+    """The glossary, loaded once. Its own build gate already refuses a missing
+    file, so an empty dict here would mean the gate had been removed."""
+    if not _GLOSS_CACHE:
+        _GLOSS_CACHE.update(json.loads(GLOSSARY_PATH.read_text(encoding="utf-8")))
+    return _GLOSS_CACHE
+
+
+def _tool_plain(name):
+    """What the run DID, in plain English, instead of the tool's identifier.
+
+    A biologist reviewer has no reason to know that `predict_activity` predicts
+    expression or that `fimo_scan` scans motifs, and 43 distinct identifiers
+    appeared in the header. The glossary already holds an `act` phrase for each;
+    it was built for the terms strip and never applied here.
+
+    The raw name stays in the title attribute, so nothing is hidden from anyone
+    who wants it, and a tool with no gloss keeps its name rather than getting a
+    guessed one.
+    """
+    for sec in ("sci", "plumbing"):
+        e = (_gloss().get(sec) or {}).get(name)
+        if e and e.get("act"):
+            return e["act"]
+    return name
+
+
 def reasoning_rows(decs):
     """Render spec 2 runs[].decisions."""
     def io_cell(txt, trim):
@@ -2517,7 +2547,7 @@ def reasoning_rows(decs):
 <div class="rrow" data-hasr="%d" data-role="%s" data-ok="%d">
   <div class="rr-head">
     <span class="rr-who r-%s">%s</span>
-    <span class="rr-tool">%s</span>
+    <span class="rr-tool" title="%s">%s</span>
     <span class="rr-meta">step %s
       %s%s</span>
   </div>
@@ -2528,7 +2558,8 @@ def reasoning_rows(decs):
   </details>
 </div>""" % (1 if d["is_decision"] else 0, d["role"], 1 if d["ok"] else 0,
              d["role"], esc(ROLE_LABEL_BY_KIND.get(d["role"], d["role"])),
-             esc(d["tool"]), esc(str(d["step"])), dur_txt, fail_txt, why,
+             esc(d["tool"]), esc(_tool_plain(d["tool"])),
+             esc(str(d["step"])), dur_txt, fail_txt, why,
              io_cell(d["asked_for"], d["asked_for_trim"]),
              io_cell(d["returned"], d["returned_trim"]))
 
@@ -3375,7 +3406,9 @@ TEMPLATE = r"""<!doctype html>
   .rr-who{font-family:var(--mono);font-size:.7rem;font-weight:700;padding:.1rem .35rem;
           border-radius:2px;background:var(--sunk);color:var(--orc)}
   .rr-who.r-bio{color:var(--bio)} .rr-who.r-mls{color:var(--mls)} .rr-who.r-cmp{color:var(--cmp)}
-  .rr-tool{font-family:var(--mono);font-size:.82rem;font-weight:600;color:var(--accent-ink)}
+  /* Plain English, so not the mono face -- monospace signals "identifier" and
+     the whole point of the gloss is that this is no longer one. */
+  .rr-tool{font-size:.84rem;font-weight:600;color:var(--accent-ink)}
   .rr-meta{font-family:var(--mono);font-size:.71rem;color:var(--ink-faint);margin-left:auto}
   .bad{color:var(--no)}
   .rr-why{max-width:92ch}
