@@ -2511,6 +2511,14 @@ def filter_bar(decs):
     """
     quiet = sum(1 for d in decs if not d["is_decision"])
     failed = sum(1 for d in decs if not d["ok"])
+    # How much prose the lead-sentence view withholds on THIS run, printed on
+    # the button so the cost of opening it is visible before the click. Same
+    # rule as the "all calls" label.
+    trimmed = 0
+    for d in decs:
+        if d["is_decision"] and not d["dup"]:
+            _l, _r = _lead_and_rest(tokens_to_html(d["why_html"]))
+            trimmed += len(re.sub(r"<[^>]+>", " ", _r).split())
     allbl = ("all calls (+%d with no reason recorded)" % quiet) if quiet else "all calls"
     return ('<div class="rfbar">'
             '<button type="button" class="rfb" data-rf="dec" aria-pressed="true">'
@@ -2518,7 +2526,10 @@ def filter_bar(decs):
             '<button type="button" class="rfb" data-rf="all" aria-pressed="false">%s</button>'
             '<button type="button" class="rfb" data-rf="fail" aria-pressed="false">'
             'failed only (%d)</button>'
-            '</div>' % (esc(allbl), failed))
+            '<button type="button" class="rfb" id="expandall" data-expand="1" '
+            'aria-pressed="false">show every reason in full (%d more words)'
+            '</button>'
+            '</div>' % (esc(allbl), failed, trimmed))
 
 
 def group_index(groups):
@@ -2569,6 +2580,59 @@ def _tool_plain(name):
     return name
 
 
+def _lead_and_rest(html):
+    """Split rendered reasoning into its first sentence and the remainder.
+
+    Block 3 is the longest thing a reviewer reads: 1,773 words of agent prose at
+    the median and 4,925 on P1 -- 27 minutes on one block against a 45-55 minute
+    budget for the whole run. Leading with the first sentence cuts it by 72%.
+
+    The summary is the agent's OWN first sentence, never our description of it.
+    That is the only summary this page can carry: BIO-3, BIO-5 and VER-1 grade
+    these fields, so our prose inside them would be graded as the agent's.
+
+    A paragraph boundary alone is not enough -- 1,090 of about 1,280 reasoning
+    blocks are a single paragraph, so a paragraph split correctly returns them
+    whole and saves nothing. So this splits INSIDE a paragraph, at a sentence
+    end, and only where it is safe:
+
+      * it scans tags to track which elements are open;
+      * it splits only where the sole open element is the paragraph itself, so
+        a cut can never fall inside a <mark> a highlight injected, or inside
+        <strong>, <em> or <code>;
+      * it closes and reopens that paragraph across the cut, so both halves are
+        well-formed and the tag balance the build asserts still holds;
+      * if no safe boundary exists it returns the whole thing and hides nothing.
+    """
+    h = html or ""
+    if not h:
+        return "", ""
+    depth, stack, i = 0, [], 0
+    void = ("br", "img", "hr", "input", "meta", "link")
+    # walk the string once, tracking open elements and looking for a sentence
+    # end that sits at paragraph level
+    for m in re.finditer(r'<(/?)([a-z0-9]+)[^>]*?(/?)>|([.;])(\s)', h):
+        if m.group(4):                       # a sentence end
+            # safe only when exactly one element is open and it is a <p>
+            if len(stack) == 1 and stack[0] == "p":
+                cut = m.end(4)
+                lead = h[:cut] + "</p>"
+                rest = "<p>" + h[m.end(5):]
+                if len(re.sub(r"<[^>]+>", " ", rest).split()) < 8:
+                    return h, ""             # not worth a disclosure
+                return lead, rest
+            continue
+        closing, name, selfclose = m.group(1), m.group(2), m.group(3)
+        if selfclose or name in void:
+            continue
+        if closing:
+            if stack and stack[-1] == name:
+                stack.pop()
+        else:
+            stack.append(name)
+    return h, ""
+
+
 def reasoning_rows(decs):
     """Render spec 2 runs[].decisions."""
     def io_cell(txt, trim):
@@ -2589,7 +2653,18 @@ def reasoning_rows(decs):
                    '</summary><div class="rr-why">%s</div></details>'
                    % tokens_to_html(d["why_html"]))
         else:
-            why = '<div class="rr-why">%s</div>' % tokens_to_html(d["why_html"])
+            _full = tokens_to_html(d["why_html"])
+            _lead, _rest = _lead_and_rest(_full)
+            if _rest:
+                # The count is what makes the truncation honest: a reviewer can
+                # see how much is withheld before deciding to open it.
+                _n = len(re.sub(r'<[^>]+>', ' ', _rest).split())
+                why = ('<div class="rr-why">%s'
+                       '<details class="rr-more"><summary>%d more words of this '
+                       'reason</summary>%s</details></div>'
+                       % (_lead, _n, _rest))
+            else:
+                why = '<div class="rr-why">%s</div>' % _full
         return """
 <div class="rrow" data-hasr="%d" data-role="%s" data-ok="%d">
   <div class="rr-head">
@@ -3907,7 +3982,7 @@ TEMPLATE = r"""<!doctype html>
       }
       return;
     }
-    var b = e.target.closest && e.target.closest('button[data-rf],button[data-rr],button[data-io]');
+    var b = e.target.closest && e.target.closest('button[data-rf],button[data-rr],button[data-io],button[data-expand]');
     if (!b) return;
     if (b.dataset.io) {                       /* open every arguments-and-result on THIS pane */
       var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
@@ -3928,6 +4003,19 @@ TEMPLATE = r"""<!doctype html>
          click order. */
       if (b.dataset.rf === 'all') body.setAttribute('data-local-allcalls', '1');
       else body.removeAttribute('data-local-allcalls');
+    } else if (b.dataset.expand) {
+      /* Open or close every trimmed reason on THIS pane. `open` is set on the
+         element, not by CSS: a disclosure opened by a CSS rule cannot then be
+         closed by its own summary. (Do not write the tag name here -- it is
+         counted as markup by check_static's script-payload balance.) */
+      var on2 = b.getAttribute('aria-pressed') !== 'true';
+      var pn2 = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+      if (pn2) {
+        Array.prototype.forEach.call(pn2.querySelectorAll('details.rr-more'),
+          function (x) { x.open = on2; });
+      }
+      b.setAttribute('aria-pressed', String(on2));
+      return;
     } else {
       if (b.dataset.rr === 'all') body.removeAttribute('data-local-rr');
       else body.setAttribute('data-local-rr', b.dataset.rr);
@@ -4076,6 +4164,15 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   background:transparent;padding:.26rem .6rem;font:600 .68rem/1.3 var(--body);
   color:var(--ink-soft)}
 .rfb:hover{border-color:var(--accent-ink);color:var(--ink)}
+/* A trimmed reason. The summary is the agent's own first sentence, and the
+   count says what is withheld, so nothing is hidden silently. */
+.rr-more{margin-top:.3rem}
+.rr-more>summary{cursor:pointer;font:600 .72rem/1.4 var(--body);
+  color:var(--ink-faint);list-style:none;padding:.1rem 0}
+.rr-more>summary::-webkit-details-marker{display:none}
+.rr-more>summary::before{content:"\25B8 ";color:var(--ink-faint)}
+.rr-more[open]>summary::before{content:"\25BE "}
+.rr-more>summary:hover{color:var(--ink)}
 .rfb[aria-pressed="true"]{background:var(--accent-ink);color:var(--card);
   border-color:var(--accent-ink)}
 .gindex{margin:0 0 1rem;padding:.7rem .85rem;border:1px solid var(--rule);
