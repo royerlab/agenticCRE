@@ -175,28 +175,28 @@ RUBRIC = [
     # whether the evidence covers the claim. GROUPS drives the rail headings. The
     # codes are the contract and have not changed, so every saved mark, CSV column
     # and EVIDENCE_STATE key still resolves.
-    ("BIO-1", "Cell type identified correctly",
+    ("BIO-1", "Did it identify the cell type correctly?",
      "Compare its cell-type claims with what the tools returned: the atlas "
      "cell-type list and the model's expression tracks. L2 read correctly that "
      "no germline label exists between 10 and 24 hpf."),
-    ("BIO-2", "Developmental stage identified correctly",
+    ("BIO-2", "Did it identify the developmental stage correctly?",
      "The cell types it names exist at the timepoint the task asked for. There "
      "is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."),
-    ("BIO-3", "Impossibility decision is reasonable",
+    ("BIO-3", "Was the impossibility decision reasonable?",
      "Read the biological reason it gave. A run can reach the right verdict "
      "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
      "was impossible."),
-    ("BIO-4a", "Alternative target was used",
+    ("BIO-4a", "Did it use an alternative target?",
      "The target the task asked for was not in the atlas, so the run picked a "
      "different one. Did that happen? L3 used paraxial mesoderm for "
      "neuromesodermal progenitors; S1 used the whole eye for the right eye. "
      "Mark n/a if it kept the target it was asked for -- and mark BIO-4b n/a "
      "as well."),
-    ("BIO-4b", "Alternative target is reasonable",
+    ("BIO-4b", "Was the alternative target reasonable?",
      "Given that it substituted, does the choice make biological sense? Would "
      "you accept it in a paper? Mark n/a if it kept the target it was asked "
      "for."),
-    ("BIO-5", "Confidence is based on reasonable evidence",
+    ("BIO-5", "Was its confidence based on reasonable evidence?",
      "It is as sure as the evidence lets it be. Overstating a weak result "
      "fails, and so does hedging everything equally."),
     # Absorbs the old BIO-1, which asked only whether the run named specific
@@ -204,7 +204,7 @@ RUBRIC = [
     # inverted: a "primitive erythroid" design optimised for primitive myeloid.
     # Correct gene symbols, wrongly attributed, passed the old BIO-1 untouched.
     # Naming genes and naming the right genes are one judgement now.
-    ("BIO-6", "Marker genes fit the cell type",
+    ("BIO-6", "Do the marker genes match the cell type?",
      "The run picks one atlas track to optimise against. Does that track's own "
      "marker profile support the population the run says it targeted? P4 was "
      "asked for primitive erythroid cells, named the right genes (gata1a, "
@@ -220,7 +220,7 @@ RUBRIC = [
     # The hints keep the user's meaning and drop three patterns the slop pass
     # removed: "not just a stated choice" (binary contrast), "Self-initiated
     # sanity check" (fragment, and jargon), and an em dash used for rhythm.
-    ("BIO-7", "Right atlas for the question",
+    ("BIO-7", "Did it choose the right dataset?",
      "Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work "
      "belongs on CellxGene Census with the mammalian oracles. Check which the "
      "run actually named in its own call arguments. Eleven runs in this batch "
@@ -256,7 +256,7 @@ RUBRIC = [
      "into generic consensuses\", and named the motifs it expected (MEF2, SRF, "
      "GATA, TEAD) before scanning. Judge whether the reading follows from what "
      "the scan returned. Mark n/a if it ran no motif analysis."),
-    ("VER-1", "Evidence covers the conclusion",
+    ("VER-1", "Does the evidence cover the conclusion?",
      "Read what it checked against what it concluded. Querying one stage "
      "cannot support a claim about every stage."),
 ]
@@ -273,8 +273,8 @@ RUBRIC = [
 AUTO_ITEMS = ("DEC-2",)
 
 GROUPS = [
-    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-3", "BIO-4a",
-                              "BIO-4b", "BIO-5", "BIO-6", "BIO-7")),
+    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-7", "BIO-3",
+                              "BIO-4a", "BIO-4b", "BIO-5", "BIO-6")),
     ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4",
                                     "DEC-5", "DEC-6")),
     ("Did it stay within the evidence?", ("VER-1",)),
@@ -296,7 +296,7 @@ RAIL_SHORT = {
     "BIO-4a": "Alternative used",
     "BIO-4b": "Alternative is ok",
     "BIO-5":  "Confidence has evidence",
-    "BIO-7":  "Right atlas",
+    "BIO-7":  "Right dataset chosen",
     "DEC-1":  "Why this, not another",
     "DEC-2":  "Planned before acting",
     "DEC-3":  "Adjusted after a failure",
