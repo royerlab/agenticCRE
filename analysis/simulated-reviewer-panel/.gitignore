@@ -1,0 +1,6 @@
+# Heavy, regenerable: the 34 run packets (4.9 MB) and every raw score sheet.
+# Regenerate with harness/mkpackets.py; re-run the panel with harness/panel.wf.js.
+outputs/
+packets/
+marks/
+retest/
