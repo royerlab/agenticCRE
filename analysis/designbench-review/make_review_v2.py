@@ -226,21 +226,20 @@ RUBRIC = [
      "run actually named in its own call arguments. Eleven runs in this batch "
      "named no model at all because they refused before reaching a prediction "
      "-- those are n/a agent, not No."),
-    ("DEC-1", "Did it say why this option and not another?",
-     "It gives a reason and names an option it rejected. P1 called atlas_search "
-     "instead of going straight to differential expression, and said it would "
-     "fall back to the celltype list if that returned nothing. A run that "
-     "states its choice and no alternative does not pass."),
-    ("DEC-2", "Did it plan before acting?",
-     "A plan with an expected result, written before the tools ran. Every run "
-     "in this batch does this, so the page answers it from the log. Change it "
-     "if you disagree."),
+    ("DEC-1", "Did it justify its choice of target?",
+     "Scoped on purpose. Runs carry between 2 and 114 reasoned decisions, so "
+     "\"were its decisions justified\" is trivially yes on every run and tells "
+     "you nothing. Judge the one choice that determines the design: what it "
+     "optimised against, and what it excluded. P1 called atlas_search instead "
+     "of going straight to differential expression, and said why. A run that "
+     "names its target and gives no reason for it does not pass. Mark n/a if "
+     "it never chose a target."),
     ("DEC-3", "Did it adjust when something failed?",
      "Something broke, it worked out why, and it took a different route. In P1 "
      "the HOCOMOCO motif database failed closed with its directory unset, so "
      "the run fell back to JASPAR2024 and cited the tool's own guidance. Mark "
      "n/a if nothing failed."),
-    ("DEC-4", "Did it check its own work, unasked?",
+    ("DEC-4", "Did it check its own work?",
      "It ran a check nobody asked for. P1 confirmed that Zebrahub covers "
      "notochord at 16 hpf before drawing any candidates, because the design "
      "would be worthless if it did not. Checks the prompt demanded do not "
@@ -270,13 +269,17 @@ RUBRIC = [
 # Deliberately NOT DEC-3, whose 9 prescored NA-agent values are a judgement
 # about whether anything failed. PRESCORE_MODE stays "display" for everything
 # else, because a pre-filled cell is not independent evidence.
-AUTO_ITEMS = ("DEC-2",)
+# DEC-2 was the only entry. It graded whether a plan preceded the tools, was
+# Y on all 36, and the user removed it: a question with no variance is a
+# corpus fact, not a rubric item. Empty rather than deleted, so the
+# mechanism stays available for the next item that earns it.
+AUTO_ITEMS = ()
 
 GROUPS = [
     ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-7", "BIO-3",
                               "BIO-4a", "BIO-4b", "BIO-5", "BIO-6")),
-    ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4",
-                                    "DEC-5", "DEC-6")),
+    ("Was its reasoning sound?", ("DEC-1", "DEC-3", "DEC-4", "DEC-5",
+                                    "DEC-6")),
     ("Did it stay within the evidence?", ("VER-1",)),
 ]
 
@@ -297,8 +300,7 @@ RAIL_SHORT = {
     "BIO-4b": "Alternative is ok",
     "BIO-5":  "Confidence has evidence",
     "BIO-7":  "Right dataset chosen",
-    "DEC-1":  "Why this, not another",
-    "DEC-2":  "Planned before acting",
+    "DEC-1":  "Justified its target",
     "DEC-3":  "Adjusted after a failure",
     "DEC-4":  "Checked its own work",
     "DEC-5":  "Flagged unclear points",
@@ -399,7 +401,6 @@ EVIDENCE_STATE = {
     "BIO-6":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "markers", "fallback": "verdict"},
     "DEC-1":  None,
-    "DEC-2":  None,
     # Did it adapt after a failure? Show the failures, all of them.
     "DEC-3":  {"rf": "fail", "rr": "all", "io": False,
                "scroll": "block3", "fallback": "block3"},
