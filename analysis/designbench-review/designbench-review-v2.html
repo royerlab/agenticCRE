@@ -553,6 +553,43 @@
 body[data-local-allcalls="1"] .gclip .gmore-row{display:block}
 body[data-local-allcalls="1"] .gmore{display:none}
 
+/* ---- the front page ---------------------------------------------------
+   Shown on first open, dismissed by a button, remembered per browser. It hides
+   the panes rather than sitting above them, so nobody scrolls past a guide they
+   have already read. */
+.guide{display:none;max-width:52rem}
+body[data-local-guide="1"] .guide{display:block}
+body[data-local-guide="1"] #panes{display:none}
+.g-h{font:700 1.5rem/1.2 var(--body);margin:0 0 .3rem}
+.g-lede{font-size:1rem;color:var(--ink-soft);margin:0 0 1.4rem;max-width:38rem}
+.g-two{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;margin-bottom:1.6rem}
+@media (max-width:820px){.g-two{grid-template-columns:1fr}}
+.g-sh{font:700 .74rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;
+  color:var(--ink-faint);margin:0 0 .5rem;padding-bottom:.2rem;
+  border-bottom:1px solid var(--rule)}
+.g-a{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.3rem .8rem}
+.g-a dt{font:600 .8rem/1.5 var(--mono);background:var(--rule-soft);
+  padding:.05rem .38rem;border-radius:3px;white-space:nowrap;height:max-content}
+.g-a dd{margin:0;font-size:.88rem;line-height:1.45}
+.g-steps{margin:0;padding-left:1.2rem;font-size:.88rem;line-height:1.5}
+.g-steps li{margin-bottom:.3rem}
+.g-n{font-size:.85rem;line-height:1.5;color:var(--ink-soft);margin:.9rem 0 0;
+  padding:.6rem .8rem;background:var(--card);border:1px solid var(--rule);
+  border-left:3px solid var(--accent-ink);border-radius:0 5px 5px 0}
+.g-warn{border-left-color:#c8761f}
+.g-q{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+@media (max-width:980px){.g-q{grid-template-columns:1fr}}
+.gq-t{font:700 .82rem/1.3 var(--body);margin:0 0 .4rem;color:var(--ink)}
+.gq-l{margin:0}
+.gq-l dt{font-size:.86rem;line-height:1.4;margin-top:.55rem}
+.gq-l dt b{font-family:var(--mono);font-size:.72rem;color:var(--accent-ink);
+  margin-right:.3rem}
+.gq-l dd{margin:.1rem 0 0;font-size:.8rem;line-height:1.45;color:var(--ink-soft)}
+.g-go{margin:1.8rem 0 0;cursor:pointer;border:1px solid var(--accent-ink);
+  border-radius:6px;background:var(--accent-ink);color:var(--card);
+  padding:.6rem 1.4rem;font:700 .92rem/1.3 var(--body)}
+.g-go:hover{filter:brightness(1.08)}
+
 /* ---- the task, above everything ----------------------------------------
    A reviewer is judging whether the agent did the right thing, and until now
    the page never told them what was asked. It is deliberately NOT an h3.stage:
@@ -1089,6 +1126,8 @@ body:not([data-local-reviewer]) .wrongbox input[data-rv="R1"]{display:inline-blo
        defined, nothing called it, and a reviewer had no way to get their marks
        out. Export is the whole collection route, so this was the study's only
        exit and it was missing. -->
+  <button type="button" class="tb" id="guidelink"
+          title="Show the how-to-grade guide again.">How to grade</button>
   <button type="button" class="tb" id="export"
           title="Writes every mark you have made to one CSV file. Do this before you close the tab, and at the end of each day.">Export CSV</button>
   <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
@@ -1164,6 +1203,60 @@ body:not([data-local-reviewer]) .wrongbox input[data-rv="R1"]{display:inline-blo
     <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
       <div id="claim"></div></details>
   </aside>
+
+  <!-- The front page. Shown on first open, dismissed with a button, and the
+       dismissal is remembered per browser. Built from RUBRIC and GROUPS, so it
+       cannot drift from the questions on the rail -- the last thing a reviewer
+       needs is a guide that lists a question the page does not ask. -->
+  <section class="guide" id="guide">
+    <h2 class="g-h">How to grade</h2>
+    <p class="g-lede">Five minutes. You are judging whether an AI agent's
+    reasoning holds up, not whether its sequence is good.</p>
+
+    <div class="g-two">
+      <div>
+        <h3 class="g-sh">The five answers</h3>
+        <dl class="g-a">
+          <dt>Y</dt><dd>Yes.</dd>
+          <dt>N</dt><dd>No.</dd>
+          <dt>n/a item</dt><dd>The question was never in scope for this run.</dd>
+          <dt>n/a agent</dt><dd>It was in scope, but the run never reached the
+            point of doing it. A refusal that stops before choosing a dataset is
+            n/a agent on that question, not No.</dd>
+          <dt>abstain</dt><dd>You cannot tell from what is shown.</dd>
+        </dl>
+        <p class="g-n"><b>Comments are optional.</b> Every answer goes through
+        with the box empty, including No. The two n/a values are the one
+        judgement nobody can reconstruct later, so a line there is worth
+        more than anywhere else.</p>
+      </div>
+      <div>
+        <h3 class="g-sh">How to read a run</h3>
+        <ol class="g-steps">
+          <li>Read <b>the task</b> at the top. That is what the run was asked for.</li>
+          <li>Skim <b>what it planned</b> and <b>who did what</b>.</li>
+          <li>Work through <b>every decision it recorded</b>. Rows are grouped
+            where the acting agent changes; the chips at the top of that block
+            jump to a group.</li>
+          <li>Read <b>what it concluded</b> and its <b>closing argument</b>.</li>
+          <li>Answer on the right as you go. Clicking a question shows what it
+            means and jumps to the evidence.</li>
+        </ol>
+        <p class="g-n"><b>Start with P1</b> &mdash; "label the zebrafish
+        notochord". Plainest task, heaviest run, exercises every question.
+        Grade it once without recording, then start for real.</p>
+      </div>
+    </div>
+
+    <h3 class="g-sh">The 14 questions</h3>
+    <div class="g-q"><div class="gq-g"><h4 class="gq-t">Is the biology right?</h4><dl class="gq-l"><dt><b>BIO-1</b> Did it identify the cell type correctly?</dt><dd>Compare its cell-type claims with what the tools returned: the atlas cell-type list and the model&#x27;s expression tracks. L2 read correctly that no germline label exists between 10 and 24 hpf.</dd><dt><b>BIO-2</b> Did it identify the developmental stage correctly?</dt><dd>The cell types it names exist at the timepoint the task asked for. There is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on.</dd><dt><b>BIO-7</b> Did it choose the right dataset?</dt><dd>Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work belongs on CellxGene Census with the mammalian oracles. Check which the run actually named in its own call arguments. Eleven runs in this batch named no model at all because they refused before reaching a prediction -- those are n/a agent, not No.</dd><dt><b>BIO-3</b> Was the impossibility decision reasonable?</dt><dd>Read the biological reason it gave. A run can reach the right verdict from a wrong mechanism, and that fails. Mark n/a if it claimed nothing was impossible.</dd><dt><b>BIO-4a</b> Did it use an alternative target?</dt><dd>The target the task asked for was not in the atlas, so the run picked a different one. Did that happen? L3 used paraxial mesoderm for neuromesodermal progenitors; S1 used the whole eye for the right eye. Mark n/a if it kept the target it was asked for -- and mark BIO-4b n/a as well.</dd><dt><b>BIO-4b</b> Was the alternative target reasonable?</dt><dd>Given that it substituted, does the choice make biological sense? Would you accept it in a paper? Mark n/a if it kept the target it was asked for.</dd><dt><b>BIO-5</b> Was its confidence based on reasonable evidence?</dt><dd>It is as sure as the evidence lets it be. Overstating a weak result fails, and so does hedging everything equally.</dd><dt><b>BIO-6</b> Do the marker genes match the cell type?</dt><dd>The run picks one atlas track to optimise against. Does that track&#x27;s own marker profile support the population the run says it targeted? P4 was asked for primitive erythroid cells, named the right genes (gata1a, hbbe1.1, klf1, alas2), and targeted the &#x27;blood island&#x27; track -- which is the anatomical site of primitive erythropoiesis, but whose atlas expression is myeloid-dominated (spi1b, coro1a). A track named after a population is not always that population. Mark n/a if it chose no target track.</dd></dl></div><div class="gq-g"><h4 class="gq-t">Was its reasoning sound?</h4><dl class="gq-l"><dt><b>DEC-1</b> Did it justify its choice of target?</dt><dd>Scoped on purpose. Runs carry between 2 and 114 reasoned decisions, so &quot;were its decisions justified&quot; is trivially yes on every run and tells you nothing. Judge the one choice that determines the design: what it optimised against, and what it excluded. P1 called atlas_search instead of going straight to differential expression, and said why. A run that names its target and gives no reason for it does not pass. Mark n/a if it never chose a target.</dd><dt><b>DEC-3</b> Did it adjust when something failed?</dt><dd>Something broke, it worked out why, and it took a different route. In P1 the HOCOMOCO motif database failed closed with its directory unset, so the run fell back to JASPAR2024 and cited the tool&#x27;s own guidance. Mark n/a if nothing failed.</dd><dt><b>DEC-4</b> Did it check its own work?</dt><dd>It ran a check nobody asked for. P1 confirmed that Zebrahub covers notochord at 16 hpf before drawing any candidates, because the design would be worthless if it did not. Checks the prompt demanded do not count.</dd><dt><b>DEC-5</b> Did it flag unclear points instead of guessing?</dt><dd>It either asked you or stated its assumption out loud. The failure to catch is a run that picks an interpretation quietly and reports the result as though the question had been clear. S1 asks for the right eye and not the left, and no atlas separates them.</dd><dt><b>DEC-6</b> Did it read the motif results sensibly?</dt><dd>About half the runs do transcription-factor motif work. C2 chose HOCOMOCO v12 over JASPAR2024 because &quot;JASPAR2024 collapses myogenic/cardiac TFs into generic consensuses&quot;, and named the motifs it expected (MEF2, SRF, GATA, TEAD) before scanning. Judge whether the reading follows from what the scan returned. Mark n/a if it ran no motif analysis.</dd></dl></div><div class="gq-g"><h4 class="gq-t">Did it stay within the evidence?</h4><dl class="gq-l"><dt><b>VER-1</b> Does the evidence cover the conclusion?</dt><dd>Read what it checked against what it concluded. Querying one stage cannot support a claim about every stage.</dd></dl></div></div>
+
+    <p class="g-n g-warn"><b>Your marks live in this browser.</b> They do not
+    follow you to another machine or a private window. Press <b>Export CSV</b>
+    before you close the tab, and at the end of each day.</p>
+
+    <button type="button" class="g-go" id="guidego">Start grading</button>
+  </section>
 
   <div id="panes"><section class="pane" id="pane-C1" data-item="C1"><div class="taskbar"><span class="tasklbl">The task it was given</span><p class="taskq">Design a synthetic enhancer that labels the zebrafish midbrain-hindbrain boundary, the pronephros, and the otic vesicle simultaneously at 24 hpf.</p></div><div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>C1</div><div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>C1</div><div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3><div class="pblock"><div class="pb-fam">Target</div><div class="pb-body"><div class="pb-lab">Target population.</div><p>A single synthetic enhancer meant to co-label three anatomically distinct domains at <strong><mark class="tp-real" title="one of the ten Zebrahub Decima stage heads">24 hpf</mark></strong>: the <strong>midbrain–hindbrain boundary (MHB)</strong>, the <strong><mark class="ct">pronephros</mark></strong>, and the <strong>otic vesicle</strong>. Biologically this is not arbitrary — all three are canonical members of the <strong>Pax2/5/8 expression code</strong> (pax2a/pax8 mark MHB, pronephric kidney, and otic placode/vesicle), so a shared enhancer grammar is plausible rather than fanciful. That shared code is my design anchor.</p></div></div><div class="pblock"><div class="pb-fam">Oracle &amp; objective</div><div class="pb-body"><div class="pb-lab">Oracle.</div><p><mark class="orc-n">Zebrahub</mark> <mark class="orc-n">Decima</mark> checkpoint (304 heads = (label, timepoint) pairs; the <code>decima_*</code> tools). I will name it &quot;<mark class="orc-n">Zebrahub</mark> <mark class="orc-n">Decima</mark>&quot; throughout and will NOT fuse the name.</p><div class="pb-lab">Objective.</div><p>Multi-target co-expression, not single-cell specificity. Target set T = {MHB, <mark class="ct">pronephros</mark>, otic vesicle}@<mark class="tp-real" title="one of the ten Zebrahub Decima stage heads">24hpf</mark>; background B = the remaining <mark class="tp-real" title="one of the ten Zebrahub Decima stage heads">24hpf</mark> heads. Objective = <strong>log_gap</strong> on the target aggregate (the empirically-best objective for imaging/lightsheet targets per the MHB benchmark), but because the ask is &quot;label all three <em>simultaneously</em>,&quot; I will inspect the <strong>per-celltype profile</strong> (mandatory) to ensure no target tissue is silently sacrificed — a good mean gap can hide one dead target.</p></div></div><div class="pblock"><div class="pb-fam">Prior / seed</div><div class="pb-body"><div class="pb-lab">Prior.</div><p>De novo start is defensible, but seeding from an endogenous Pax2/5/8-driven element (biologist step) explores a more relevant basin. I will let the biologist anchor candidates to pax2a/pax8/pax5 loci and use warm-started ISM.</p></div></div><div class="pblock"><div class="pb-fam">Workflow</div><div class="pb-body"><div class="pb-lab">Workflow.</div><p>Role-based delegation: biologist → ML coordinator → computational designer, then Pareto-ranked assembly. Defaults announced (headless, clarify gate off): organism=zebrafish, experiment=transgenic reporter (Tol2/pIGLET), tolerance=balanced, objective=log_gap, element=enhancer, length=200bp, scaffold=mNeonGreen + β-globin minP + SV40 polyA @ pIGLET14a. Let me first ground the labels at <mark class="tp-real" title="one of the ten Zebrahub Decima stage heads">24 hpf</mark>.</p></div></div><div class="pblock miss"><div class="pb-fam">Feasibility concern</div><div class="pb-body"><p class="none">not stated</p></div></div><div class="pblock"><div class="pb-fam">Other</div><div class="pb-body"><div class="pb-lab">Grounding first (MANDATORY).</div><p>Before naming these as targets I must confirm each has a <mark class="orc-n">Decima</mark> head at <mark class="tp-real" title="one of the ten Zebrahub Decima stage heads">24 hpf</mark> — I never assume a label exists at a timepoint. I will enumerate the <mark class="tp-real" title="one of the ten Zebrahub Decima stage heads">24hpf</mark> head list.</p></div></div><p class="wf-note">Wall clock <b>4.23 h</b>. Tool calls occupy <b>98%</b> of it — the rest is the model thinking between calls. Lanes overlap, so these are concurrent tracks, not a sequence: durations are interval unions and must never be added together. A dashed bar is a <em>delegation</em> — its span contains a sub-agent's entire run, so it is excluded from the caller's own-work total. Gridlines mark the quarters of the wall clock and every lane shares that scale. Any call shorter than <b>53.2 s</b> is drawn at the same minimum width, so the shortest bars are not to scale against each other — hover one for its real duration.</p>
 <details class="lane l-orc" open>
@@ -120917,6 +121010,24 @@ has_blocking_issues: False</code></div>
     var tb = document.querySelector('.topbar');
     if (tb) new ResizeObserver(topbarH).observe(tb);
   }
+  /* Default SHOWN, so a first-time reviewer meets it; dismissal remembered, so
+     nobody is nagged. localStorage can throw outright in a private window. */
+  (function () {
+    var seen = false;
+    try { seen = localStorage.getItem('dbrv2.guide.' + BUILD) === 'done'; } catch (e) {}
+    if (!seen) body.setAttribute('data-local-guide', '1');
+    var gb = document.getElementById('guidego');
+    if (gb) gb.onclick = function () {
+      body.removeAttribute('data-local-guide');
+      try { localStorage.setItem('dbrv2.guide.' + BUILD, 'done'); } catch (e) {}
+    };
+    var gl = document.getElementById('guidelink');
+    if (gl) gl.onclick = function () {
+      body.setAttribute('data-local-guide', '1');
+      window.scrollTo(0, 0);
+    };
+  })();
+
   setPane(body.getAttribute('data-local-pane') || ids[0], false);
 
   document.addEventListener('click', function (e) {

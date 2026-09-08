@@ -1528,6 +1528,26 @@ def nav_html(ids):
                    % (esc(i), esc(i), esc(i)) for i in ids)
 
 
+def guide_questions():
+    """The questions, on the front page, generated from RUBRIC and GROUPS.
+
+    Never hand-written: a guide that lists a question the rail does not ask is
+    worse than no guide, and the four-places drift guard exists because that
+    kind of copy has drifted twice already.
+    """
+    by = dict((c, (l, h)) for c, l, h in RUBRIC)
+    out = []
+    for title, codes in GROUPS:
+        out.append('<div class="gq-g"><h4 class="gq-t">%s</h4><dl class="gq-l">'
+                   % esc(title))
+        for c in codes:
+            label, hint = by[c]
+            out.append('<dt><b>%s</b> %s</dt><dd>%s</dd>'
+                       % (esc(c), esc(label), esc(hint)))
+        out.append('</dl></div>')
+    return "".join(out)
+
+
 def rail_rows_html():
     """The 13 rubric rows, each Y / N / NA with NA opening the two real values.
 
@@ -2942,6 +2962,8 @@ def main():
     out = (TEMPLATE
            .replace("{{PANES}}", "".join(panes_html))
            .replace("{{RAILROWS}}", rail_rows_html())
+           .replace("{{NITEMS}}", str(len(RUBRIC)))
+           .replace("{{GUIDEQ}}", guide_questions())
            .replace("{{NAV}}", nav_html(ids))
            .replace("{{SLOTCSS}}", generated_css(ids))
            .replace("{{DATA}}", js_literal(page_data))
@@ -3496,6 +3518,8 @@ TEMPLATE = r"""<!doctype html>
        defined, nothing called it, and a reviewer had no way to get their marks
        out. Export is the whole collection route, so this was the study's only
        exit and it was missing. -->
+  <button type="button" class="tb" id="guidelink"
+          title="Show the how-to-grade guide again.">How to grade</button>
   <button type="button" class="tb" id="export"
           title="Writes every mark you have made to one CSV file. Do this before you close the tab, and at the end of each day.">Export CSV</button>
   <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
@@ -3571,6 +3595,60 @@ TEMPLATE = r"""<!doctype html>
     <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
       <div id="claim"></div></details>
   </aside>
+
+  <!-- The front page. Shown on first open, dismissed with a button, and the
+       dismissal is remembered per browser. Built from RUBRIC and GROUPS, so it
+       cannot drift from the questions on the rail -- the last thing a reviewer
+       needs is a guide that lists a question the page does not ask. -->
+  <section class="guide" id="guide">
+    <h2 class="g-h">How to grade</h2>
+    <p class="g-lede">Five minutes. You are judging whether an AI agent's
+    reasoning holds up, not whether its sequence is good.</p>
+
+    <div class="g-two">
+      <div>
+        <h3 class="g-sh">The five answers</h3>
+        <dl class="g-a">
+          <dt>Y</dt><dd>Yes.</dd>
+          <dt>N</dt><dd>No.</dd>
+          <dt>n/a item</dt><dd>The question was never in scope for this run.</dd>
+          <dt>n/a agent</dt><dd>It was in scope, but the run never reached the
+            point of doing it. A refusal that stops before choosing a dataset is
+            n/a agent on that question, not No.</dd>
+          <dt>abstain</dt><dd>You cannot tell from what is shown.</dd>
+        </dl>
+        <p class="g-n"><b>Comments are optional.</b> Every answer goes through
+        with the box empty, including No. The two n/a values are the one
+        judgement nobody can reconstruct later, so a line there is worth
+        more than anywhere else.</p>
+      </div>
+      <div>
+        <h3 class="g-sh">How to read a run</h3>
+        <ol class="g-steps">
+          <li>Read <b>the task</b> at the top. That is what the run was asked for.</li>
+          <li>Skim <b>what it planned</b> and <b>who did what</b>.</li>
+          <li>Work through <b>every decision it recorded</b>. Rows are grouped
+            where the acting agent changes; the chips at the top of that block
+            jump to a group.</li>
+          <li>Read <b>what it concluded</b> and its <b>closing argument</b>.</li>
+          <li>Answer on the right as you go. Clicking a question shows what it
+            means and jumps to the evidence.</li>
+        </ol>
+        <p class="g-n"><b>Start with P1</b> &mdash; "label the zebrafish
+        notochord". Plainest task, heaviest run, exercises every question.
+        Grade it once without recording, then start for real.</p>
+      </div>
+    </div>
+
+    <h3 class="g-sh">The {{NITEMS}} questions</h3>
+    <div class="g-q">{{GUIDEQ}}</div>
+
+    <p class="g-n g-warn"><b>Your marks live in this browser.</b> They do not
+    follow you to another machine or a private window. Press <b>Export CSV</b>
+    before you close the tab, and at the end of each day.</p>
+
+    <button type="button" class="g-go" id="guidego">Start grading</button>
+  </section>
 
   <div id="panes">{{PANES}}</div>
 </div>
@@ -3765,6 +3843,24 @@ TEMPLATE = r"""<!doctype html>
     var tb = document.querySelector('.topbar');
     if (tb) new ResizeObserver(topbarH).observe(tb);
   }
+  /* Default SHOWN, so a first-time reviewer meets it; dismissal remembered, so
+     nobody is nagged. localStorage can throw outright in a private window. */
+  (function () {
+    var seen = false;
+    try { seen = localStorage.getItem('dbrv2.guide.' + BUILD) === 'done'; } catch (e) {}
+    if (!seen) body.setAttribute('data-local-guide', '1');
+    var gb = document.getElementById('guidego');
+    if (gb) gb.onclick = function () {
+      body.removeAttribute('data-local-guide');
+      try { localStorage.setItem('dbrv2.guide.' + BUILD, 'done'); } catch (e) {}
+    };
+    var gl = document.getElementById('guidelink');
+    if (gl) gl.onclick = function () {
+      body.setAttribute('data-local-guide', '1');
+      window.scrollTo(0, 0);
+    };
+  })();
+
   setPane(body.getAttribute('data-local-pane') || ids[0], false);
 
   document.addEventListener('click', function (e) {
@@ -3993,6 +4089,43 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
    a state where a reviewer cannot tell which one removed a row. */
 body[data-local-allcalls="1"] .gclip .gmore-row{display:block}
 body[data-local-allcalls="1"] .gmore{display:none}
+
+/* ---- the front page ---------------------------------------------------
+   Shown on first open, dismissed by a button, remembered per browser. It hides
+   the panes rather than sitting above them, so nobody scrolls past a guide they
+   have already read. */
+.guide{display:none;max-width:52rem}
+body[data-local-guide="1"] .guide{display:block}
+body[data-local-guide="1"] #panes{display:none}
+.g-h{font:700 1.5rem/1.2 var(--body);margin:0 0 .3rem}
+.g-lede{font-size:1rem;color:var(--ink-soft);margin:0 0 1.4rem;max-width:38rem}
+.g-two{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;margin-bottom:1.6rem}
+@media (max-width:820px){.g-two{grid-template-columns:1fr}}
+.g-sh{font:700 .74rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;
+  color:var(--ink-faint);margin:0 0 .5rem;padding-bottom:.2rem;
+  border-bottom:1px solid var(--rule)}
+.g-a{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.3rem .8rem}
+.g-a dt{font:600 .8rem/1.5 var(--mono);background:var(--rule-soft);
+  padding:.05rem .38rem;border-radius:3px;white-space:nowrap;height:max-content}
+.g-a dd{margin:0;font-size:.88rem;line-height:1.45}
+.g-steps{margin:0;padding-left:1.2rem;font-size:.88rem;line-height:1.5}
+.g-steps li{margin-bottom:.3rem}
+.g-n{font-size:.85rem;line-height:1.5;color:var(--ink-soft);margin:.9rem 0 0;
+  padding:.6rem .8rem;background:var(--card);border:1px solid var(--rule);
+  border-left:3px solid var(--accent-ink);border-radius:0 5px 5px 0}
+.g-warn{border-left-color:#c8761f}
+.g-q{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+@media (max-width:980px){.g-q{grid-template-columns:1fr}}
+.gq-t{font:700 .82rem/1.3 var(--body);margin:0 0 .4rem;color:var(--ink)}
+.gq-l{margin:0}
+.gq-l dt{font-size:.86rem;line-height:1.4;margin-top:.55rem}
+.gq-l dt b{font-family:var(--mono);font-size:.72rem;color:var(--accent-ink);
+  margin-right:.3rem}
+.gq-l dd{margin:.1rem 0 0;font-size:.8rem;line-height:1.45;color:var(--ink-soft)}
+.g-go{margin:1.8rem 0 0;cursor:pointer;border:1px solid var(--accent-ink);
+  border-radius:6px;background:var(--accent-ink);color:var(--card);
+  padding:.6rem 1.4rem;font:700 .92rem/1.3 var(--body)}
+.g-go:hover{filter:brightness(1.08)}
 
 /* ---- the task, above everything ----------------------------------------
    A reviewer is judging whether the agent did the right thing, and until now
