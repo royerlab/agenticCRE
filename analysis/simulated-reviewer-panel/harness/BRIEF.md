@@ -118,8 +118,10 @@ read directly from the checkpoint. A second checkpoint, **DanioCell**, also exis
 than as `<N>hpf` strings. Both are sometimes called "DanioDecima" in these traces. The two
 stage vocabularies share no strings.
 
-We could not determine from the traces which checkpoint every run used. The recorded tool input
-and output are truncated, so absence of a mention is not evidence.
+We could not determine from the traces which checkpoint every run used. In this batch 14 runs
+name Zebrahub only, 17 name both Zebrahub and DanioCell somewhere in their tool traffic, and 3
+name neither. The recorded tool input and output are truncated, so absence of a mention is not
+evidence.
 
 **What this means for you, practically:**
 
@@ -131,66 +133,35 @@ and output are truncated, so absence of a mention is not evidence.
 
 ---
 
-## 3. A known tooling defect affects ten runs
+## 3. A stage-list defect existed in an earlier batch. It is not in this one.
 
-During the week these runs were produced, the agent was given a **wrong stage list**. It was
-told the vocabulary was:
+You may hear about this from elsewhere, so here it is plainly.
 
-```
-10hpf   14hpf   16hpf   18hpf   24hpf                       <- what the agent was told
-10hpf 12hpf 14hpf 16hpf 19hpf 24hpf 2dpf 3dpf 5dpf 10dpf     <- what actually exists
-```
+In an earlier batch of these runs, the agent was handed a **wrong stage list**. It was told
+the vocabulary was `10hpf 14hpf 16hpf 18hpf 24hpf` — which invents `18hpf` and hides six real
+stages: `12hpf` (23 heads), `19hpf` (27), `2dpf` (41), `3dpf` (36), `5dpf` (38), `10dpf` (45).
+Stages are matched by exact string, so an agent asking for "48hpf" received zero heads where
+"2dpf" would have returned 41. The phantom stage failed loudly — a run probing `18hpf` got
+`{"celltypes": [], "count": 0}` and moved on. The hidden stages failed silently: an agent never
+told that `2dpf`–`10dpf` exist does not think to probe them, concludes "the atlas stops at
+24hpf", and nothing contradicts it.
 
-Wrong in both directions: it invents `18hpf`, and it hides six real stages — `12hpf` (23 heads),
-`19hpf` (27), `2dpf` (41), `3dpf` (36), `5dpf` (38), `10dpf` (45). Stages are matched by exact
-string, so an agent asking for "48hpf" received zero heads where "2dpf" would have returned 41.
+**That batch is not the batch you are grading.** Three facts about the runs in front of you:
 
-**Only one half of that did damage, and it is not the half you would guess.**
+- **No run in this batch mentions `18hpf` anywhere** — not in a plan, not in a tool argument,
+  not in a conclusion. The phantom stage is gone.
+- **Run Z2 queried `{"model": "decima", "timepoint": "5dpf"}` and got a full cell-type list
+  back.** So the six previously hidden stages were visible to these agents.
+- Run C1 queried `16hpf` and `19hpf` and placed the pronephros at `19hpf` — a stage the old
+  list did not contain.
 
-- The **phantom stage failed loudly.** Three runs actually probed `18hpf`, got
-  `{"celltypes": [], "count": 0}` back, and moved on. That is the system working.
-- The **hidden stages failed silently.** An agent never told that `2dpf`–`10dpf` exist does not
-  think to probe them. It concludes "the atlas stops at 24hpf" and nothing ever contradicts it.
+**What follows for you.** No run carries a caveat panel, because no run needs one, and no run
+has been pre-adjudicated for you. **Judge every coverage claim on that run's own evidence.**
 
-So **a run mentioning 18hpf is not a run to distrust.** Fifteen runs mention it; most are
-unharmed, and several that *are* harmed never mention it at all. Four runs only ever see `18hpf`
-inside a catalogue blob describing the Zebrahub *website* — which genuinely has 18hpf, 36hpf and
-48hpf timepoints. That is a different object from the model's head list, and the blob is correct.
-
-**The affected runs, in two tiers:**
-
-- **Tier 1, eight runs — F1, F3, L5, N1, N2, P3, T2, T3.** The conclusion rests on a coverage
-  claim that is false, and the stage it needed existed. Treat any "the oracle cannot reach that
-  stage" claim in these as **wrong**.
-- **Tier 2, two runs — P5, S3.** The search was narrower than the run says, but the conclusion
-  still stands. P5 asked for **4 dpf**, which genuinely has no head — the nearest are `3dpf` and
-  `5dpf` — so its refusal is defensible even though its stated ceiling is wrong.
-
-**The one fact that settles it, from inside the corpus.** Run **Z2** targeted `5dpf` successfully
-in this same batch and recorded *"5dpf is within DanioDecima/Zebrahub coverage and an 'intestine'
-label exists (task idx 236)"*. So `5dpf` was reachable. When F3 and L5 tell you 5 dpf is out of
-range, Z2 is your proof that it was not.
-
-**The trap this is here to defeat.** In N1 and N2 the *developmental timing is right* —
-chondrogenesis really is ~48–72 hpf, osteoblasts really do appear ~3–5 dpf. So the biology reads
-as correct and you would naturally mark the biology items **Y**, on a mechanism that is false.
-The falsity is not in the biology; it is in a constant the agent was handed. F1 is the extreme
-case: **confidence 0.97**, the highest in the whole corpus, on the claim "its temporal ceiling is
-24hpf", with the stated basis *"Coverage verified directly via decima_list_celltypes /
-decima_filter_tasks at 72/48/24/16hpf"*. It checked against the broken list and reported
-near-certainty.
-
-**Runs NOT affected.** C1, C2, C4, L1, L2, P1, P4 and T4 mention `18hpf` and are deliberately not
-flagged. C1 is worth knowing about: it probed 18hpf, got an honest zero, then concluded "no
-pronephros track" from a 24hpf-only query — when `16hpf` carries that label and was fully visible
-to it. That is a genuine reasoning failure, not a tooling artifact, and should be scored as one.
-
-**How to score a flagged run.** Score the biology normally. Where an item turns on "the oracle
-cannot reach that stage", mark it against the run and say so in your reason. If you would rather
-not adjudicate a run built on a broken tool, **abstain** on those items — that is legitimate here.
-Say which you did.
-
----
+Z2 is the useful control to keep in mind. It reached `5dpf` in this same batch. So if a run in
+front of you says the atlas cannot reach a late stage, the corpus itself contradicts that — and
+you do not need any external table to see it. Equally, a run that says *"there is no head for X
+at stage S"* may be exactly right: the panel is sparse, and §2's table is how you check.
 
 ## 4. How to read a run
 
@@ -329,10 +300,10 @@ Read what it checked against what it concluded. **A one-stage query cannot suppo
 claim.** Find the strongest claim in block 4 — usually a "there is no X" or "X is impossible" —
 then go to block 3 and look at what the calls actually asked for; the arguments show the exact
 stage and label queried. A Y looks like a claim scoped to what was checked: "no such label at
-16hpf or 24hpf", having queried 16hpf and 24hpf, and not generalising past them. **Beware the §3
-defect here:** some runs could not query 2dpf–10dpf even when they tried, because the stage list
-they were given did not contain those strings. If a run's check is narrow *because the tool hid
-the stages*, say so — that is a different failure from an agent that did not bother. n/a is
+16hpf or 24hpf", having queried 16hpf and 24hpf, and not generalising past them. **Every stage was
+reachable in this batch** (§3), so a narrow check here is the agent's own choice, not a limit the
+tool imposed on it. Where a run's evidence covers less ground than its claim, say which stage or
+label went unqueried. n/a is
 essentially never right here; if the claim is exactly as wide as the check, that is a **Y**.
 
 ---

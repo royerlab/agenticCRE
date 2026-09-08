@@ -66,7 +66,10 @@ harness/
   panel.wf.js     the orchestration workflow — grade, retest, audit, feedback synthesis
   analyse.py      reliability, discrimination, expertise gradient, test-retest
   figure.py       the evaluation figures
-results/
+findings/    reports: instrument defects, the panel findings, feedback to the organiser
+figures/     the evaluation figures (png + pdf)
+
+findings/
   marks_long.csv  every mark with the reviewer's reason, one row per (reviewer, run, item)
   stats.json      all computed statistics
   *.png / *.pdf   the figures
