@@ -207,20 +207,33 @@ RUBRIC = [
      "It names specific marker or DE genes, and those genes really do mark the "
      "target population. A track named after a population is not always that "
      "population. Mark n/a if it chose no target track."),
-    ("DEC-1", "Explained why this option and not another",
-     "It gives a reason and names an option it rejected. Stating a choice "
-     "without the alternative does not pass."),
+    # DEC grades the PROCESS, and it exists because a lucky right answer and a
+    # well-reasoned wrong one score the same on BIO. A run can be biologically
+    # correct by accident and fail every item here.
+    ("DEC-1", "Weighed an alternative before choosing",
+     "It names an option it rejected, and why. P1 called atlas_search rather "
+     "than going straight to differential expression, and said it would fall "
+     "back to the celltype list if that returned nothing. A run that states "
+     "its choice and no alternative does not pass."),
     ("DEC-2", "Planned before acting",
-     "A plan with an expected result, written before the tools ran."),
-    ("DEC-3", "Adjusted after a failure",
-     "Something failed and it changed course sensibly. Mark n/a if nothing "
-     "failed."),
-    ("DEC-4", "Checked its own work, unasked",
-     "It ran a check nobody asked for, to find out whether its own work held. "
-     "Checks the prompt demanded do not count."),
-    ("DEC-5", "Flagged what was unclear",
-     "The task was unclear and it either asked you or said out loud what it "
-     "assumed."),
+     "A plan with an expected result, written before the tools ran. Every run "
+     "in this batch does this, so the page answers it from the log. Change it "
+     "if you disagree."),
+    ("DEC-3", "Recovered from a failure",
+     "Something broke, it worked out why, and it took a different route. In P1 "
+     "the HOCOMOCO motif database failed closed with its directory unset, so "
+     "the run fell back to JASPAR2024 and cited the tool's own guidance for "
+     "doing so. Mark n/a if nothing failed."),
+    ("DEC-4", "Looked for its own mistakes",
+     "It ran a check nobody asked for. P1 confirmed that Zebrahub covers "
+     "notochord at 16 hpf before drawing any candidates, because the whole "
+     "design would be worthless if it did not. Checks the prompt demanded do "
+     "not count."),
+    ("DEC-5", "Told you what it decided for you",
+     "The task left something open and the run either asked you or stated its "
+     "assumption. The failure to catch is a run that picks an interpretation "
+     "quietly and reports the result as though the question had been clear. S1 "
+     "asks for the right eye and not the left, and no atlas separates them."),
     ("VER-1", "Evidence covers the conclusion",
      "Read what it checked against what it concluded. Querying one stage "
      "cannot support a claim about every stage."),
@@ -260,11 +273,11 @@ RAIL_SHORT = {
     "BIO-4a": "Alternative target ok",
     "BIO-4b": "Said target changed",
     "BIO-5":  "Confidence fits evidence",
-    "DEC-1":  "Why this, not another",
+    "DEC-1":  "Weighed an alternative",
     "DEC-2":  "Planned before acting",
-    "DEC-3":  "Adjusted after failure",
-    "DEC-4":  "Checked its own work",
-    "DEC-5":  "Flagged what was unclear",
+    "DEC-3":  "Recovered from a failure",
+    "DEC-4":  "Looked for own mistakes",
+    "DEC-5":  "Said what it decided",
     "VER-1":  "Evidence covers the claim",
 }
 

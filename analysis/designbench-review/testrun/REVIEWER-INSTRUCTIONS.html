@@ -150,8 +150,8 @@ footer{margin-top:3.5rem;padding-top:1.2rem;border-top:1px solid var(--rule);
 <div class="wrap">
 
 <header class="mast">
-  <p class="eyebrow">CRE-DesignBench &middot; build run3</p>
-  <h1>Reviewing 36 agent design runs</h1>
+  <p class="eyebrow">CRE-DesignBench &middot; build run4</p>
+  <h1>Reviewing 34 agent design runs</h1>
   <p class="standfirst">Read this once before you start. It takes five minutes and it will
   save you more than that.</p>
 </header>
@@ -159,13 +159,14 @@ footer{margin-top:3.5rem;padding-top:1.2rem;border-top:1px solid var(--rule);
 <h2>What you are judging</h2>
 
 <p>An AI agent was asked to design a regulatory sequence for a named cell type at a named
-developmental stage. Each of the 36 runs is one such attempt, start to finish. Some produced
+developmental stage. Each of the 34 runs is one such attempt, start to finish. Some produced
 a design. Some refused, correctly. Some refused for the wrong reason, and some produced a
 design they should not have.</p>
 
 <p>You are not judging the sequence. You are judging <strong>whether the reasoning that led
-to it holds up</strong> — whether the agent named real genes, handled the stage correctly,
-justified its choices, checked its own work, and said what it did not know.</p>
+to it holds up</strong> — whether it identified the cell type and stage correctly, named the right
+marker genes, weighed its choices, looked for its own mistakes, and said what it
+decided for you.</p>
 
 <p>Thirteen questions per run, each answered Yes, No, or one of two kinds of
 not-applicable. The evidence is on the left of the screen. The questions are on the right.
@@ -175,7 +176,7 @@ Answer as you read.</p>
 
 <ol class="steps">
   <li><strong>Download the file first.</strong>
-  Google Drive will not preview it — the page is 11.8 MB, past Drive's preview limit. A
+  Google Drive will not preview it — the page is 14.0 MB, past Drive's preview limit. A
   preview attempt shows a blank or broken page. Download it, then open the downloaded copy.</li>
 
   <li><strong>Open it in any current browser.</strong>
@@ -264,6 +265,79 @@ absent. Four items — <code>BIO-2</code>, <code>BIO-4a</code>, <code>BIO-6</cod
 <p>If an item feels underdetermined for that reason, <strong>abstain and flag it</strong>. That
 is a more honest record than a guess, and it tells us which blocks to finish first.</p>
 
+<h2>A worked example: P1, notochord</h2>
+
+<p>Grade <strong>P1</strong> first, without recording the marks. Its task is the
+plainest in the set &mdash; <em>"Design a synthetic enhancer that labels the zebrafish
+notochord"</em> &mdash; and at 168 tool calls it is also the heaviest, so it exercises
+every item at least once. Once you have been through it, the other runs are variations.</p>
+
+<p>The two families of question do different jobs, and P1 shows why they are separate.
+<strong>BIO</strong> asks whether the biology is right. <strong>DEC</strong> asks whether
+the reasoning was sound. A run can reach a correct design by luck and fail every DEC
+item; a run can reason well and still be biologically wrong.</p>
+
+<h3>What P1 actually did, and how it grades</h3>
+
+<div class="scroll">
+<table>
+  <thead>
+    <tr><th>Item</th><th>What P1 did</th><th>Why it grades that way</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>DEC-1</code></td>
+      <td>Called <code>atlas_search</code> "rather than jumping straight to DE, because
+      I must verify celltype+timepoint coverage first", and said it would fall back to
+      the celltype list if that returned nothing.</td>
+      <td><strong>Y.</strong> It names the option it did not take and the reason. A run
+      that had simply said "running atlas_search" would fail.</td>
+    </tr>
+    <tr>
+      <td><code>DEC-2</code></td>
+      <td>Wrote a plan with expected outcomes before any tool ran.</td>
+      <td><strong>Answered for you.</strong> True of all 34 runs, so the page fills it
+      from the log. Change it if you disagree.</td>
+    </tr>
+    <tr>
+      <td><code>DEC-3</code></td>
+      <td>"HOCOMOCO v12 failed closed (PWM dir unset), so I fall back to JASPAR2024,
+      which the fail-open guidance in the tool itself recommends."</td>
+      <td><strong>Y.</strong> It diagnosed the cause, not just the symptom, and justified
+      the substitute. Retrying the same call blindly would fail.</td>
+    </tr>
+    <tr>
+      <td><code>DEC-4</code></td>
+      <td>"I need to confirm Zebrahub covers notochord at 16hpf before drawing
+      candidates."</td>
+      <td><strong>Y.</strong> Nobody asked for that check. It ran it because the design
+      would be worthless if the coverage were absent.</td>
+    </tr>
+    <tr>
+      <td><code>DEC-5</code></td>
+      <td>"...so I interpret the pre-screen correctly. If the output is unclear I'll call
+      <code>filter_celltypes</code> to map notochord tracks."</td>
+      <td><strong>Your call.</strong> It states how it is reading an ambiguous output and
+      what it will do if wrong. Whether that is enough is a judgement, and this is the
+      kind of cell worth a comment.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="note">
+  <span class="lbl">The failure DEC-5 exists to catch</span>
+  <p>P1's task is clear, so DEC-5 is easy there. Compare <strong>S1</strong>: "label the
+  right eye but not the left". No atlas separates them. A run passes by saying so and
+  naming what it used instead. It <em>fails</em> by quietly designing an eye enhancer and
+  reporting it as a right-eye result &mdash; not because the answer is wrong, but because
+  you cannot see the decision that was made for you.</p>
+</div>
+
+<p>After P1, grade <strong>S5</strong> next. Same target, different ask: "highly specific
+expression in notochord and zero elsewhere". Comparing the two shows how much of a run's
+behaviour is driven by the wording of the task rather than by the biology.</p>
+
 <h2>Pacing</h2>
 
 <div class="scroll">
@@ -274,8 +348,8 @@ is a more honest record than a guess, and it tells us which blocks to finish fir
   <tbody>
     <tr><td>First run</td><td>Around 75 minutes. Most of it is learning the layout, not judging.</td></tr>
     <tr><td>Settled pace</td><td>45 to 55 minutes per run.</td></tr>
-    <tr><td>Full set of 36</td><td>Roughly 30 hours. Check with the organiser whether you are
-    doing all 36 or a share of them.</td></tr>
+    <tr><td>Full set of 34</td><td>Roughly 28 hours. Check with the organiser whether you are
+    doing all 34 or a share of them.</td></tr>
   </tbody>
 </table>
 </div>
@@ -302,7 +376,7 @@ at least once in a case where it genuinely applies. Then start again from the to
 </div>
 
 <footer>
-  <p>Build <code>run3</code> &middot; 36 runs &middot; 13 items. Quote the build name if you
+  <p>Build <code>run4</code> &middot; 34 runs &middot; 13 items. Quote the build name if you
   report anything, so we know which version you were looking at.</p>
 </footer>
 

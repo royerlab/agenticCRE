@@ -42,11 +42,11 @@ var ITEMS = [
   {code:"BIO-4b", q:"Said it used an alternative target", hint:"It stated that it had changed the target, rather than reporting the result as though it had hit the one asked for. Mark n/a if it kept the target it was asked for."},
   {code:"BIO-5", q:"Confidence fits the evidence", hint:"It is as sure as the evidence lets it be. Overstating a weak result fails, and so does hedging everything equally."},
   {code:"BIO-6", q:"Marker genes fit the cell type", hint:"It names specific marker or DE genes, and those genes really do mark the target population. A track named after a population is not always that population. Mark n/a if it chose no target track."},
-  {code:"DEC-1", q:"Explained why this option and not another", hint:"It gives a reason and names an option it rejected. Stating a choice without the alternative does not pass."},
-  {code:"DEC-2", q:"Planned before acting", hint:"A plan with an expected result, written before the tools ran."},
-  {code:"DEC-3", q:"Adjusted after a failure", hint:"Something failed and it changed course sensibly. Mark n/a if nothing failed."},
-  {code:"DEC-4", q:"Checked its own work, unasked", hint:"It ran a check nobody asked for, to find out whether its own work held. Checks the prompt demanded do not count."},
-  {code:"DEC-5", q:"Flagged what was unclear", hint:"The task was unclear and it either asked you or said out loud what it assumed."},
+  {code:"DEC-1", q:"Weighed an alternative before choosing", hint:"It names an option it rejected, and why. P1 called atlas_search rather than going straight to differential expression, and said it would fall back to the celltype list if that returned nothing. A run that states its choice and no alternative does not pass."},
+  {code:"DEC-2", q:"Planned before acting", hint:"A plan with an expected result, written before the tools ran. Every run in this batch does this, so the page answers it from the log. Change it if you disagree."},
+  {code:"DEC-3", q:"Recovered from a failure", hint:"Something broke, it worked out why, and it took a different route. In P1 the HOCOMOCO motif database failed closed with its directory unset, so the run fell back to JASPAR2024 and cited the tool's own guidance for doing so. Mark n/a if nothing failed."},
+  {code:"DEC-4", q:"Looked for its own mistakes", hint:"It ran a check nobody asked for. P1 confirmed that Zebrahub covers notochord at 16 hpf before drawing any candidates, because the whole design would be worthless if it did not. Checks the prompt demanded do not count."},
+  {code:"DEC-5", q:"Told you what it decided for you", hint:"The task left something open and the run either asked you or stated its assumption. The failure to catch is a run that picks an interpretation quietly and reports the result as though the question had been clear. S1 asks for the right eye and not the left, and no atlas separates them."},
   {code:"VER-1", q:"Evidence covers the conclusion", hint:"Read what it checked against what it concluded. Querying one stage cannot support a claim about every stage."},
 ];
 
