@@ -399,3 +399,121 @@ qualifies, and a reviewer meets the stage-vocabulary trap without being lectured
 
 The rail's three group headings — *Is the biology right? · Was its reasoning sound? · Did it stay
 within the evidence?* — do real work: fourteen items read as three questions.
+
+---
+
+# Addendum 3 — the ten reviewers on parseability
+
+The ten study reviewers each read two panes, one inside their expertise and one outside, and
+judged one thing: can this be parsed. They were **not** told about the block offset.
+
+| | |
+|---|---|
+| Mean parse difficulty | **2.60 / 5** (1 = could not tell what I was looking at) |
+| Could you do 34 of these? | **10 of 10: "yes but the quality would drop"** — none said yes, none said no |
+| Block headings whose content did not match | **98** of ~118 observations, found independently |
+| First-pass misreadings | **95** across 20 pane-readings, ~4.75 per reading |
+| In-expertise vs out | 2.75 vs 2.38 |
+
+**Nine of ten named the block offset as the single worst problem**, unprompted, in near-identical
+terms. R9: *"Every section heading names something other than what follows it, in both panes, so
+the page's own navigation is wrong."* R7 on the cost: *"once in the minutes spent working out that
+the labels are wrong, and once permanently, because after that you stop trusting any heading on
+the page and start verifying content by reading it — which is exactly the attention you needed for
+the runs."*
+
+**The two junior reviewers did not diagnose it.** R2 rationalised the empty blocks as collapsed
+widgets — *"A new reader assumes the page is broken or the content is missing"* — and R1 named a
+different problem entirely. So the defect does not announce itself to the reviewers least able to
+absorb it; they are simply misdirected. Four reviewers (R8, R9, R10, R7) correctly flagged that
+they were reading flattened DOM order and could not rule out that CSS repositions the headings.
+It does not: the rendered screenshots in `figures/portal/` show the same order on screen.
+
+## Two more defects, both verified
+
+**L4's decision log is silently incomplete in three ways at once** (R10):
+
+- **91 of 275 calls are absent** while the step numbers run to 275 (184 rendered, `meta.tool_calls` 275).
+- **44 of 101 recorded decisions are hidden** behind two bare sentences: *"13 more recorded
+  decisions in this group"* and *"31 more recorded decisions in this group"*.
+- **The step numbers run backwards at all five group boundaries** — 39→8, 106→40, 191→107,
+  238→193, 271→239 — because the log is grouped by acting role and each role carries its own step
+  sequence. Reading top to bottom, time reverses five times, and the orchestrator's grounding
+  decision prints ~1,000 lines after the work it authorised.
+
+That third point corrects something I praised earlier: the role grouping is good, and it destroys
+chronological order without saying so. Both properties are true and the page states only one.
+
+**F1 displays a table that contradicts the claim beside it** (R10). The stage strip has nine rows
+summing to **259** labels returned. F1's own conclusion asserts *"A full census of the Zebrahub
+Decima checkpoint (10/10 timepoints, 304/304 heads)"* at confidence 0.9. VER-1's entire answer on
+that run is a subtraction the page declines to do.
+
+R10's fix is one line under the table: `9 of 10 stages queried · 259 of 304 heads`. Computed from
+data already on the page, it puts the contradiction on screen instead of in the reviewer's
+arithmetic — *"and it would survive fatigue, which my arithmetic will not."* On L4 the same line
+reads `6 of 10 stages · 144 of 304 heads`, which matches what that run honestly declared, so the
+line rewards the scoped run and exposes the unscoped one.
+
+## The expertise question, answered
+
+Seven of ten say the out-of-expertise pane was harder to **judge**, not harder to **parse**.
+Parsing tracked length and delegation depth, not subject: R10 scored an 8,690-line five-sub-agent
+run at 2 and a 947-line single-agent run at 4, *"and the reason is entirely structural. A pane
+about a lineage I know nothing about but built like F1 would still parse at 4."*
+
+R10's third observation is the one to act on:
+
+> The page's defects do not degrade parsing and judgement equally. A reviewer working outside their
+> expertise leans harder on the page's own counted facts — the "23 gene symbols verified", the
+> "Zero of 184 recorded calls failed", the "10/10 timepoints". Every one of those three is wrong,
+> incomplete or mislabelled in the two panes I read. **The page's summary layer is least reliable
+> exactly where an off-domain reviewer trusts it most.**
+
+R9 reaches the same place from the other side: *"a wrong label costs an out-of-expertise reviewer
+more than an in-expertise one, and that is an argument for fixing the labels rather than for
+staffing differently."*
+
+**A flaw in my own design, reported because it bounds the above.** R8 and R10 both rejected their
+assignment: L4 (neuromesodermal progenitors) is not outside a light-sheet imaging scientist's
+competence, and F1 (lateral plate mesoderm) is not outside a zebrafish group leader's. Their real
+abstain zones are motif-database internals and model implementation, which neither pane tested. So
+the in/out contrast is contaminated on at least 2 of 10 pairs and the 2.75-vs-2.38 gap should not
+be leaned on.
+
+## What the reviewers want changed, in order of support
+
+1. **Fix the heading offset** — 9 of 10.
+2. **A totals row under the stage table** — `N of 10 stages · N of 304 heads` (R10).
+3. **Put the candidate or sequence name in the row header of every prediction and motif-scan
+   call** (R9). Today all 31 `fimo_scan` rows in L3 read identically; the identity lives only in a
+   free-text reason that 49 calls do not have. *"It is one field, it comes from an argument the
+   page already holds, and it is what BIO-6 and DEC-6 both turn on."*
+4. **Put requested and delivered target side by side on the verdict line**, with a yes/no for
+   substitution (R8) — every fact is already on the page, and it lands BIO-4a and BIO-4b at a
+   glance.
+5. **A space between every label and its value** (R1, R5). `The task it was givenDesign a
+   synthetic enhancer…` cost R1 a re-read on both panes.
+6. **Make S5 collapse its repeated plan the way L3 does** (R9). L3 prints *"This is the plan from
+   block 1, repeated word for word. Collapsed so you do not read it twice."* S5 prints it twice.
+
+## What reads well — keep it
+
+**Seven of ten named the "Stages this run asked about" table as the best thing on the page.**
+R9: *"a table that knows what it is evidence for and refuses to do my job for me."* R8: *"For
+VER-1 that table is most of the work, done for me, without telling me the answer. Keep it exactly
+as is."* Its caption does real work in both directions — it states its own scope (*"the queried set
+and nothing more"*) and pre-empts a specific misreading (*"An em dash means the tool reported no
+count this page can read; it does not mean zero"*).
+
+Also repeatedly praised, and worth protecting while the rest is fixed:
+
+- **The timeline caveat** — *"Lanes overlap … durations are interval unions and must never be
+  added together"* — named by three reviewers as an error they would otherwise have made.
+- **Printing the full returned cell-type list for every stage queried.** R10: *"the single best
+  decision in this design and everything I was able to verify, I verified from those lists."*
+- **The "Limitations it noted" blocks** — one checkable claim per bullet, with numbers, volunteering
+  things against the run's own interest.
+- **The counted-facts chips where they are honest**, labelled *"Evidence, not an answer"* — R10
+  calls that "the right boundary, and it is respected". The chips' *content* is the problem, not
+  the convention.
