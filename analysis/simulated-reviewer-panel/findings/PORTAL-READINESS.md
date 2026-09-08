@@ -202,3 +202,106 @@ distance are all invisible here**, and they are exactly what `OPERATING.md` §8 
 unmeasured. Headless Chrome renders a single extracted pane in seconds but **exits 0 without
 writing a file on the full 14.5 MB page**, and times out at 300 s using 6 s of CPU — so the
 whole-page render remains unverified, and an exit code of 0 from that command is not a pass.
+
+---
+
+# Addendum — the reader panel
+
+Twelve runs read off the built portal by three reader types (research associate, postdoc, group
+leader), 36 reports; plus four packet-vs-portal transfer checks and three synthesis lenses.
+43 agents, no errors. They read the *content in DOM order*; they could not see layout.
+
+## Verdict
+
+| | |
+|---|---|
+| Mean readability | **2.72 / 5** (junior 2.75, postdoc 2.58, group leader 2.83) |
+| "Would you finish 34 of these?" | **34 of 36 said "yes but not well"**, 2 said yes, none said no |
+| Reading time | junior 15 min, postdoc 28 min, group leader 42 min (range 7–80) |
+| Worst-read runs | X3 (2.00), C1 (2.33), Z2 (2.33) |
+| Lens verdicts | blocking: *send after layout fixes* · cost: **not ready** · misleading: *send after layout fixes* |
+
+The readers' 28 min/run mean and the 26 min/run I measured from the markup were arrived at
+independently and agree. That is the one number here with two methods behind it.
+
+**All three readers found the block misalignment without being told about it**, and the group
+leader on N1 diagnosed the mechanism unprompted, down to the `data-done` spill and the dead
+completion tracker. That is the strongest evidence in this report that the defect is not subtle
+in effect, only in cause.
+
+## Two defects the readers found that I had not
+
+**1. The failure counter is wrong on six runs.** DEC-3's counted fact reads *"zero of N recorded
+calls failed"*, and the "failed only (0)" chip agrees. Both count transport status only. A call
+can return transport `ok=True` carrying `{"ok": false, "error": …}` — and the agent then adapts to
+it, which is exactly what DEC-3 rewards.
+
+```bash
+python3 -c "
+import json,re
+d={r['id']:r for r in json.load(open('runs-run4.json'))['runs']}
+P=re.compile(r'\"(?:ok|success)\"\s*:\s*false|\"error\"\s*:\s*\"[^\"]')
+for rid,r in sorted(d.items()):
+    hid=[x['step'] for x in r['decisions'] if x.get('ok') and P.search(str(x.get('returned') or ''))]
+    if hid and r['counts']['failed']==0: print(rid,'page says 0 failures, payload failures at',hid)"
+```
+
+**24 payload-level failures across 3,006 calls in 13 of 34 runs. Six runs are reported as having
+zero failures when they do not: C4, L2, L3, L4, N2, T1.** On those six, DEC-3's counted fact
+points the reviewer at `na_agent` — which the scoring rule counts as **No**. L4 is the clean case:
+step 186 `get_known_markers` returns `{"ok": false, "error": "No curated marker panel for cell type
+'tail bud'…", "nearest_celltypes": ["tailbud", …]}` and the agent adapted to it.
+
+**2. On C1, recorded reasons are attached to calls whose arguments contradict them.** Steps 63–73
+are eleven consecutive `decima_predict` calls. All eleven carry identical arguments —
+`target_celltype: "midbrain hindbrain boundary", timepoint: "19hpf"`, with `asked_for_trim = 0`, so
+nothing is hidden — while their reasons announce six different heads: MHB@19hpf, pronephros@19hpf,
+otic placode@19hpf, MHB@24hpf, otic vesicle@24hpf, cranial ganglion@19hpf. The next **76** calls
+carry no reason at all.
+
+The run really did score all six heads: its 123 `decima_predict` calls hold six distinct
+(celltype, timepoint) pairs, 24 each. So the reasons are true descriptions of six real batches,
+bunched onto the wrong eleven rows.
+
+**This is not the page's doing.** The raw `observation_log.jsonl` already pairs them this way —
+step 64's `args_summary` says `midbrain hindbrain boundary` and its `reasoning` says *"scoring
+pronephros@19hpf"*. The page renders the log faithfully.
+
+It matters because VER-1 asks the reviewer to do exactly this comparison: read what the agent said
+it was doing against what it actually queried. A reviewer following that instruction on C1 sees
+eleven consecutive contradictions on the calls the whole verdict rests on, and would fail the run
+for something it did not do. As the group-leader reader put it: *"Everything else on this page
+costs a reviewer time; this one costs them a mark."*
+
+**Rate not established.** A conservative automated check confirms 4 (only 27% of recorded reasons
+carry parseable arguments, and the phrasing varies), the reader found 11 by hand in one run. Treat
+4 as a floor.
+
+## The truncation fix is cheaper than I thought
+
+The magnitude of every cut result **is already on disk**, in the trace file the builder opens at
+`make_review_v2.py:2801`. `full_return` is present on all 275 tool calls in L4's trace, p90 15,406
+characters, max 54,079; 115 of 275 exceed the 1,000-character result cap.
+
+So `returned_trim` can be computed from the trace instead of from the pre-cut `result_summary`, and
+results get the same `… N more characters, trimmed` label arguments already have. The full text is
+there too, if you would rather raise the cap for the calls BIO-6 and VER-1 route to.
+
+## The schedule, from the readers
+
+The cost lens returns **not ready** and argues the shipped *"roughly 28 hours"* is the **writing**
+time alone — 26 of 34 runs exceed the 55-minute ceiling once reading is counted, with N1, L4 and C1
+at 2.2–2.3× it. That is consistent with my markup measurement: the default view fits the estimate,
+and it stops fitting the moment a reviewer opens a disclosure, which VER-1's own instruction tells
+them to do.
+
+## Two more edits the readers asked for
+
+- **The verdict card has no off-target row.** BIO-6 is scored on the off-target list, and the
+  readers had to assemble it from the biologist's gene list, a comp-biologist motif note and the
+  closing percentage, none cross-referenced. It also sits, in the blocking lens's measurement, a
+  median 214,000 visible characters below the heading that promises it.
+- **P4's BIO-6 hint is on the scoring card itself**, first thing on the row, asserting the run
+  "targeted the 'blood island' track" — which this run demonstrably did not. Two readers called it
+  the highest-risk item on the page because it is an assertion at the point of marking, not a
+  difficulty. The panel marked it 9 Y / 1 abstain / 0 N anyway; a human under time pressure may not.
