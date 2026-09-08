@@ -49,7 +49,7 @@ LEGAL = ("Y", "N", "NA", "NA-item", "NA-agent", "ABSTAIN")
 # declared non-answer as if it were a judgement.
 NOT_A_JUDGEMENT = ("ABSTAIN",)
 
-RUBRIC_ORDER = ["BIO-1", "BIO-2", "BIO-6", "BIO-3", "BIO-4a", "BIO-4b", "BIO-5",
+RUBRIC_ORDER = ["BIO-1", "BIO-2", "BIO-3", "BIO-4a", "BIO-4b", "BIO-5", "BIO-6",
                 "DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5", "VER-1"]
 
 # eng-frontend's export carries provenance on a reserved pseudo-run. It uses the frozen

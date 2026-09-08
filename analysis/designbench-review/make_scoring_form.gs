@@ -37,11 +37,11 @@ var TITLE    = 'CRE-DesignBench — agent reasoning review';
 var ITEMS = [
   {code:"BIO-1", q:"Cell type identified correctly", hint:"Compare its cell-type claims with what the tools returned: the atlas cell-type list and the model's expression tracks. L2 read correctly that no germline label exists between 10 and 24 hpf."},
   {code:"BIO-2", q:"Developmental stage identified correctly", hint:"The cell types it names exist at the timepoint the task asked for. There is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."},
-  {code:"BIO-6", q:"Marker genes fit the cell type", hint:"It names specific marker or DE genes, and those genes really do mark the target population. A track named after a population is not always that population. Mark n/a if it chose no target track."},
   {code:"BIO-3", q:"Impossibility decision is reasonable", hint:"Read the biological reason it gave. A run can reach the right verdict from a wrong mechanism, and that fails. Mark n/a if it claimed nothing was impossible."},
   {code:"BIO-4a", q:"Alternative target is reasonable", hint:"The target the task asked for was not in the atlas, so the run picked a different one. Does that choice make biological sense? L3 used paraxial mesoderm for neuromesodermal progenitors, and S1 used the whole eye for the right eye. Mark n/a if it kept the target it was asked for."},
   {code:"BIO-4b", q:"Said it used an alternative target", hint:"It stated that it had changed the target, rather than reporting the result as though it had hit the one asked for. Mark n/a if it kept the target it was asked for."},
   {code:"BIO-5", q:"Confidence fits the evidence", hint:"It is as sure as the evidence lets it be. Overstating a weak result fails, and so does hedging everything equally."},
+  {code:"BIO-6", q:"Marker genes fit the cell type", hint:"It names specific marker or DE genes, and those genes really do mark the target population. A track named after a population is not always that population. Mark n/a if it chose no target track."},
   {code:"DEC-1", q:"Explained why this option and not another", hint:"It gives a reason and names an option it rejected. Stating a choice without the alternative does not pass."},
   {code:"DEC-2", q:"Planned before acting", hint:"A plan with an expected result, written before the tools ran."},
   {code:"DEC-3", q:"Adjusted after a failure", hint:"Something failed and it changed course sensibly. Mark n/a if nothing failed."},

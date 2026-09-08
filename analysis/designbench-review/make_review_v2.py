@@ -182,15 +182,6 @@ RUBRIC = [
     ("BIO-2", "Developmental stage identified correctly",
      "The cell types it names exist at the timepoint the task asked for. There "
      "is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."),
-    # Absorbs the old BIO-1, which asked only whether the run named specific
-    # genes. An expert pilot found a run whose target and background were
-    # inverted: a "primitive erythroid" design optimised for primitive myeloid.
-    # Correct gene symbols, wrongly attributed, passed the old BIO-1 untouched.
-    # Naming genes and naming the right genes are one judgement now.
-    ("BIO-6", "Marker genes fit the cell type",
-     "It names specific marker or DE genes, and those genes really do mark the "
-     "target population. A track named after a population is not always that "
-     "population. Mark n/a if it chose no target track."),
     ("BIO-3", "Impossibility decision is reasonable",
      "Read the biological reason it gave. A run can reach the right verdict "
      "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
@@ -207,6 +198,15 @@ RUBRIC = [
     ("BIO-5", "Confidence fits the evidence",
      "It is as sure as the evidence lets it be. Overstating a weak result "
      "fails, and so does hedging everything equally."),
+    # Absorbs the old BIO-1, which asked only whether the run named specific
+    # genes. An expert pilot found a run whose target and background were
+    # inverted: a "primitive erythroid" design optimised for primitive myeloid.
+    # Correct gene symbols, wrongly attributed, passed the old BIO-1 untouched.
+    # Naming genes and naming the right genes are one judgement now.
+    ("BIO-6", "Marker genes fit the cell type",
+     "It names specific marker or DE genes, and those genes really do mark the "
+     "target population. A track named after a population is not always that "
+     "population. Mark n/a if it chose no target track."),
     ("DEC-1", "Explained why this option and not another",
      "It gives a reason and names an option it rejected. Stating a choice "
      "without the alternative does not pass."),
@@ -238,8 +238,8 @@ RUBRIC = [
 AUTO_ITEMS = ("DEC-2",)
 
 GROUPS = [
-    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-6", "BIO-3",
-                              "BIO-4a", "BIO-4b", "BIO-5")),
+    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-3", "BIO-4a",
+                              "BIO-4b", "BIO-5", "BIO-6")),
     ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5")),
     ("Did it stay within the evidence?", ("VER-1",)),
 ]
@@ -1496,7 +1496,14 @@ def rail_rows_html():
             # A heading is a list item, not a sibling: the rail is an <ol> and a
             # stray <div> inside it is invalid and lays out unpredictably in a
             # two-column grid.
+            if _seen_group is not None:
+                out.append('</ul></li>')
             out.append('<li class="rgh" aria-hidden="true">%s</li>' % esc(_g))
+            # Each group's items sit in their own full-width cell. That is what
+            # lets them fill DOWN then ACROSS while the heading still spans both
+            # columns. Nesting is safe: every JS selector reaching a row is a
+            # descendant selector, and none is a direct-child selector.
+            out.append('<li class="rgrp"><ul class="rgi">')
             _seen_group = _g
         out.append(
             '<li class="ri" data-railitem="%s">'
@@ -1519,6 +1526,8 @@ def rail_rows_html():
             % (esc(code), esc(code), esc(label),
                esc(RAIL_SHORT.get(code, label)),
                esc(PY_OPTS_B[0][3]), esc(PY_OPTS_B[1][3]), esc(hint)))
+    if _seen_group is not None:
+        out.append('</ul></li>')
     return "".join(out)
 
 
@@ -3111,6 +3120,13 @@ TEMPLATE = r"""<!doctype html>
   .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.16rem}
   /* Group headings. The reviewer reads three questions, not thirteen. Spans the
      full width so a two-column rail does not put a heading beside a row. */
+  /* A group's items live in one full-width cell. In single-column mode it is a
+     plain stack. In two-column mode `columns:2` fills DOWN the left, then down
+     the right -- which is what CSS multi-column does by definition, and what a
+     grid with row-first auto-flow will not do. The heading keeps spanning both
+     columns above it. */
+  .rgrp{grid-column:1/-1;margin:0;padding:0;list-style:none}
+  .rgi{margin:0;padding:0;list-style:none;display:grid;gap:.16rem}
   .rgh{grid-column:1/-1;font:700 .62rem/1.3 var(--mono);letter-spacing:.07em;
     text-transform:uppercase;color:var(--ink-faint);margin:.5rem 0 .1rem;
     padding-bottom:.16rem;border-bottom:1px solid var(--rule-soft)}
@@ -3160,7 +3176,10 @@ TEMPLATE = r"""<!doctype html>
      recommendation is to remove the cliff instead: pin the panel to the bottom
      edge below the floor so there is no width at which it disappears. */
   @media (max-width:979px){
-    .rail-l{grid-template-columns:1fr 1fr;gap:.3rem .9rem}
+    .rail-l{grid-template-columns:1fr;gap:.3rem .9rem}
+    /* down the left, then down the right, within each group */
+    .rgi{display:block;columns:2;column-gap:.9rem}
+    .rgi>.ri{break-inside:avoid}
   }
   @media (min-width:980px){
     :root{--rail-w:clamp(17rem,20vw,21rem)}
@@ -3175,7 +3194,10 @@ TEMPLATE = r"""<!doctype html>
      the list goes two-column and the rail widens to carry it. */
   @media (min-width:980px) and (max-height:860px){
     :root{--rail-w:clamp(22rem,30vw,28rem)}
-    .rail-l{grid-template-columns:1fr 1fr;gap:.14rem .85rem}
+    .rail-l{grid-template-columns:1fr;gap:.14rem .85rem}
+    /* down the left, then down the right, within each group */
+    .rgi{display:block;columns:2;column-gap:.9rem}
+    .rgi>.ri{break-inside:avoid}
     .ri{grid-template-columns:3.3rem 1fr}
   }
   .legend{display:flex;flex-wrap:wrap;gap:.35rem .9rem;align-items:center;font-size:.83rem;
