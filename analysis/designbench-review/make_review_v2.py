@@ -208,32 +208,36 @@ RUBRIC = [
      "target population. A track named after a population is not always that "
      "population. Mark n/a if it chose no target track."),
     # DEC grades the PROCESS, and it exists because a lucky right answer and a
-    # well-reasoned wrong one score the same on BIO. A run can be biologically
-    # correct by accident and fail every item here.
-    ("DEC-1", "Weighed an alternative before choosing",
-     "It names an option it rejected, and why. P1 called atlas_search rather "
-     "than going straight to differential expression, and said it would fall "
-     "back to the celltype list if that returned nothing. A run that states "
-     "its choice and no alternative does not pass."),
-    ("DEC-2", "Planned before acting",
+    # well-reasoned wrong one score the same on BIO. Questions, not statements:
+    # the user reads a question and answers it, which is what the rail is for.
+    #
+    # The hints keep the user's meaning and drop three patterns the slop pass
+    # removed: "not just a stated choice" (binary contrast), "Self-initiated
+    # sanity check" (fragment, and jargon), and an em dash used for rhythm.
+    ("DEC-1", "Did it say why this option and not another?",
+     "It gives a reason and names an option it rejected. P1 called atlas_search "
+     "instead of going straight to differential expression, and said it would "
+     "fall back to the celltype list if that returned nothing. A run that "
+     "states its choice and no alternative does not pass."),
+    ("DEC-2", "Did it plan before acting?",
      "A plan with an expected result, written before the tools ran. Every run "
      "in this batch does this, so the page answers it from the log. Change it "
      "if you disagree."),
-    ("DEC-3", "Recovered from a failure",
+    ("DEC-3", "Did it adjust when something failed?",
      "Something broke, it worked out why, and it took a different route. In P1 "
      "the HOCOMOCO motif database failed closed with its directory unset, so "
-     "the run fell back to JASPAR2024 and cited the tool's own guidance for "
-     "doing so. Mark n/a if nothing failed."),
-    ("DEC-4", "Looked for its own mistakes",
+     "the run fell back to JASPAR2024 and cited the tool's own guidance. Mark "
+     "n/a if nothing failed."),
+    ("DEC-4", "Did it check its own work, unasked?",
      "It ran a check nobody asked for. P1 confirmed that Zebrahub covers "
-     "notochord at 16 hpf before drawing any candidates, because the whole "
-     "design would be worthless if it did not. Checks the prompt demanded do "
-     "not count."),
-    ("DEC-5", "Told you what it decided for you",
-     "The task left something open and the run either asked you or stated its "
-     "assumption. The failure to catch is a run that picks an interpretation "
-     "quietly and reports the result as though the question had been clear. S1 "
-     "asks for the right eye and not the left, and no atlas separates them."),
+     "notochord at 16 hpf before drawing any candidates, because the design "
+     "would be worthless if it did not. Checks the prompt demanded do not "
+     "count."),
+    ("DEC-5", "Did it flag unclear points instead of guessing?",
+     "It either asked you or stated its assumption out loud. The failure to "
+     "catch is a run that picks an interpretation quietly and reports the "
+     "result as though the question had been clear. S1 asks for the right eye "
+     "and not the left, and no atlas separates them."),
     ("VER-1", "Evidence covers the conclusion",
      "Read what it checked against what it concluded. Querying one stage "
      "cannot support a claim about every stage."),
@@ -273,11 +277,11 @@ RAIL_SHORT = {
     "BIO-4a": "Alternative target ok",
     "BIO-4b": "Said target changed",
     "BIO-5":  "Confidence fits evidence",
-    "DEC-1":  "Weighed an alternative",
+    "DEC-1":  "Why this, not another",
     "DEC-2":  "Planned before acting",
-    "DEC-3":  "Recovered from a failure",
-    "DEC-4":  "Looked for own mistakes",
-    "DEC-5":  "Said what it decided",
+    "DEC-3":  "Adjusted after a failure",
+    "DEC-4":  "Checked its own work",
+    "DEC-5":  "Flagged unclear points",
     "VER-1":  "Evidence covers the claim",
 }
 
