@@ -305,3 +305,97 @@ them to do.
   "targeted the 'blood island' track" — which this run demonstrably did not. Two readers called it
   the highest-risk item on the page because it is an assertion at the point of marking, not a
   difficulty. The panel marked it 9 Y / 1 abstain / 0 N anyway; a human under time pressure may not.
+
+---
+
+# Addendum 2 — the layout, finally measured
+
+The file is unchanged since the analysis above: `md5 98a45a2757c1ce4b0177ab6e66133642`, mtime
+Sep 8 01:22. Every defect listed above is still present — 34 of 34 panes have an empty block 1,
+"No closing argument recorded" appears 34 times, and `data-done` still opens with
+`<div class="vrow vd-head">`.
+
+`OPERATING.md` §8 says *"Whether the rail fits is unmeasured. It was measured for 13 items and now
+carries 14."* **It is now measured.** Chrome renders the real rail and the real CSS in a standalone
+harness (topbar + `aside.rail` + one pane, all `<style>` blocks intact) in a few seconds, at any
+viewport.
+
+## The rail fits vertically and clips horizontally, and the detector cannot see it
+
+| viewport | rail layout | all 14 items answerable? |
+|---|---|---|
+| 1920 × 1080 | one column | **yes** — ends ~700 px of 1080 |
+| 1440 × 1000 | one column | **yes** — ends ~810 px |
+| 1440 × 900 | **two columns** | **no** |
+| 1366 × 768 | **two columns** | **no** |
+
+The breakpoint is `@media (min-width:980px) and (max-height:860px)`, which widens the rail to
+`clamp(22rem,30vw,28rem)` and sets `.rgi { columns: 2 }`. In that mode the **right-hand column's
+`Y` / `N` / `NA` buttons are cut off at the rail's edge**, on six of the fourteen items:
+
+> **BIO-4a, BIO-4b, BIO-5, BIO-6, DEC-5, DEC-6**
+
+`.rail { overflow:auto }`, so they are reachable by scrolling inside the panel — but nothing
+indicates there is anything to scroll to.
+
+**This is the common case, not the edge case.** Viewport height is screen height minus browser
+chrome: a 1366×768 laptop gives roughly 640 px, a 1440×900 MacBook about 750 px, a 1512×982
+MacBook Pro 14" about 830 px. All three are under 860 and land in the two-column mode. A reviewer
+needs an external monitor to see all fourteen sets of controls.
+
+**BIO-6 is in the clipped column** — the item with the best inter-reviewer agreement in the grading
+study (α = 0.82) and the one the guide calls the newest and most demanding.
+
+```bash
+# reproduce: extract topbar + rail + one pane with the page's own CSS, render at two heights
+google-chrome --headless --disable-gpu --no-sandbox --window-size=1366,768 \
+  --screenshot=clipped.png  file://$PWD/rail_P1.html     # six items lose their buttons
+google-chrome --headless --disable-gpu --no-sandbox --window-size=1440,1000 \
+  --screenshot=ok.png       file://$PWD/rail_P1.html     # single column, all fourteen fine
+```
+
+Screenshots: `figures/portal/rail_1366x768_clipped.png`, `figures/portal/rail_1440x1000_ok.png`.
+
+**The page instruments the wrong axis.** The red clip bar exists for exactly this question, and its
+detector is:
+
+```js
+var over = rail.scrollHeight - rail.clientHeight;
+var floor = rail.scrollTop + rail.clientHeight, n = 0;
+```
+
+Height only. There is no `scrollWidth` or `clientWidth` check anywhere on the rail. The two-column
+mode is triggered by a *short* viewport — the case the vertical detector was built for — and the
+fix for the vertical problem created a horizontal one the detector is blind to. The `vpread`
+readout carries the same limitation, so a reviewer quoting it would report a rail that fits.
+
+**Fix:** either drop the two-column mode and let the rail scroll vertically, which the detector
+already handles, or add `rail.scrollWidth > rail.clientWidth` to the clip check. The first is
+smaller and removes the failure rather than reporting it.
+
+## Three things visible in the render that the source alone did not make obvious
+
+**The masthead says `CRE-DESIGNBENCH · RUN3` on a run4 build**, and the instructions tell reviewers
+*"Quote the build name if you report anything, so we know which version you were looking at."* They
+would all quote `run3`.
+
+**The block jump buttons read `BLOCK 1 2 3 4 5`** in the top bar. Given the heading offset, each
+lands on the previous block's content.
+
+**The false-premise banner routes VER-1 to the wrong block.** It reads: *"In block 3, read what
+each call asked for against what the run concluded … That is VER-1."* With the offset, the call log
+sits under heading **4**. The page's own standing instruction points at the wrong place.
+
+Also confirmed on screen: *"Open it only to see all 13 answers at once"* beneath a rail showing 14.
+
+## What reads well, seen rather than inferred
+
+The highlighting is the strongest thing on the page. `16hpf` renders blue as *"one of the ten
+Zebrahub Decima stage heads"*, `48hpf` amber as *"outside that list"*, `DanioDecima` boxed as the
+model, `notochord` green as the run's target cell type — with a standing legend that says the marks
+are checked against one fixed list, *"not against whatever checkpoint the run itself used"*, and
+that on human and mouse runs nothing is marked. That is an honest caveat attached to the aid it
+qualifies, and a reviewer meets the stage-vocabulary trap without being lectured about it.
+
+The rail's three group headings — *Is the biology right? · Was its reasoning sound? · Did it stay
+within the evidence?* — do real work: fourteen items read as three questions.
