@@ -385,30 +385,36 @@ EVIDENCE_DOMAINS = {
     "rf": ("dec", "all", "fail"),          # block-3 decisions filter
     "rr": ("all", "orc", "bio", "mls", "cmp"),   # block-3 role filter
     "io": (True, False),                   # every arguments-and-result disclosure
-    "scroll": ("markers", "stages", "verdict", "block3", "block5"),
-    "fallback": ("markers", "stages", "verdict", "block3", "block5"),
+    "scroll": ("markers", "stages", "verdict",
+                   "block1", "block2", "block3", "block5"),
+    "fallback": ("markers", "stages", "verdict",
+                 "block1", "block2", "block3", "block5"),
 }
 
 # `None` means "this item gets no button", stated explicitly so the table is TOTAL
 # over the rubric. A code that is simply absent would fall through to a default,
 # and a default is how inheritance gets back in.
 EVIDENCE_STATE = {
-    "BIO-1":  None,
+    "BIO-1":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "block1"},
     # Are the cell types it discusses present at the stage asked for? The queried
     # stages first, then what it concluded about the target population.
     "BIO-2":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "stages", "fallback": "verdict"},
-    "BIO-3":  None,
+    "BIO-3":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
     # Both proxy items are judged from the marker evidence per label.
     "BIO-4a": {"rf": "dec", "rr": "all", "io": False,
                "scroll": "markers", "fallback": "verdict"},
     "BIO-4b": None,
-    "BIO-5":  None,
+    "BIO-5":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
     # BIO-6 is the marker block and nothing else. "No other state change" means
     # the log is put BACK to its default, not left wherever the last click put it.
     "BIO-6":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "markers", "fallback": "verdict"},
-    "DEC-1":  None,
+    "DEC-1":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "block3", "fallback": "block1"},
     # Did it adapt after a failure? Show the failures, all of them.
     "DEC-3":  {"rf": "fail", "rr": "all", "io": False,
                "scroll": "block3", "fallback": "block3"},
@@ -416,13 +422,18 @@ EVIDENCE_STATE = {
     # The old button pointed nowhere near it and cost ten minutes.
     "DEC-4":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "block5", "fallback": "block5"},
-    "DEC-5":  None,
+    "DEC-5":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
     # Is the check as wide as the claim? The stages it queried, then every call
     # with its reasoning and its arguments open.
     # The atlas is named in the run's own call arguments, which live in the
     # tool-call log. No dedicated button: the model sentence at the top of the
     # pane already states which oracle the run named.
-    "BIO-7":  None,
+    # Every item now names where to look. Six had a target and eight had none,
+    # so clicking those eight moved the reader nowhere. block0 is the plan,
+    # block1 the execution timeline; both are back on the page now.
+    "BIO-7":  {"rf": "dec", "rr": "all", "io": True,
+               "scroll": "block3", "fallback": "block1"},
     # Motif work is tool calls, so block 3 is where it is read. "all" rather
     # than "dec" because a motif scan that returned nothing often carries no
     # recorded reason, and the absence is part of the judgement.
@@ -1837,12 +1848,20 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         'The scoring table &mdash; the rail writes here. Open it only to see all '
         '13 answers at once.</summary>%s</details>'
         '</section>'
+        # ORDER MATTERS AND WAS WRONG. The done-row's two run_id args were
+        # inserted here, at positions 5 and 6, instead of before sc_grid. Every
+        # argument after them shifted by two: blocks 1 and 2 rendered the string
+        # "C1", block 4 rendered the decision log at 334,213 characters, and
+        # data-done carried a 300 KB verdict blob, which broke Mark complete.
+        # Nothing failed -- the counts matched, so % succeeded and the page
+        # built green. _validate_blocks() below now checks the CONTENT.
         % (esc(run_id), esc(run_id), esc(task or 'No task recorded for this run.'),
-           run_banner(run_id), esc(run_id), esc(run_id),
+           run_banner(run_id),
            plan_card(plan_items), workflow_view(tl),
            stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
            closing or '<p class="none">No closing argument recorded.</p>',
+           esc(run_id), esc(run_id),
            sc_grid(run_id, prescore=prescore,
                    bears=tuple((oc or {}).get('bears_on') or ()),
                    scopes=scopes)))
@@ -3858,6 +3877,13 @@ TEMPLATE = r"""<!doctype html>
     if (gb) gb.onclick = function () {
       body.removeAttribute('data-local-guide');
       try { localStorage.setItem('dbrv2.guide.' + BUILD, 'done'); } catch (e) {}
+      /* Land at the TOP of the first task. Without this the browser keeps the
+         guide's scroll offset and the reviewer arrives mid-pane. */
+      window.scrollTo(0, 0);
+      var first = document.querySelector('#panes .pane');
+      if (first && first.scrollIntoView) {
+        first.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
     };
     var gl = document.getElementById('guidelink');
     if (gl) gl.onclick = function () {
@@ -4102,6 +4128,11 @@ body[data-local-allcalls="1"] .gmore{display:none}
 .guide{display:none;max-width:52rem}
 body[data-local-guide="1"] .guide{display:block}
 body[data-local-guide="1"] #panes{display:none}
+/* Its own page. The topbar showed "BLOCK 1 2 3 4 5" with C1 selected above a
+   guide that has no blocks, which read as a half-loaded task. */
+body[data-local-guide="1"] .topbar,
+body[data-local-guide="1"] .rail{display:none}
+body[data-local-guide="1"] .wrap{padding-right:1.5rem;padding-top:2.5rem}
 .g-h{font:700 1.5rem/1.2 var(--body);margin:0 0 .3rem}
 .g-lede{font-size:1rem;color:var(--ink-soft);margin:0 0 1.4rem;max-width:38rem}
 .g-two{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;margin-bottom:1.6rem}
@@ -5236,6 +5267,11 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
     if (name === 'stages') return pane.querySelector('.ssblock');
     if (name === 'verdict') return pane.querySelector('.verdict');
     var heads = pane.querySelectorAll('h3.stage');
+    /* heads[] is the h3.stage list in pane order: 0 plan, 1 who-did-what,
+       2 decisions, 3 conclusion, 4 closing. Blocks 0 and 1 were empty for
+       weeks because of an argument-order bug, so nothing pointed at them. */
+    if (name === 'block1') return heads[0] || null;
+    if (name === 'block2') return heads[1] || null;
     if (name === 'block3') return heads[2] || null;
     if (name === 'block5') return heads[4] || null;
     return null;
