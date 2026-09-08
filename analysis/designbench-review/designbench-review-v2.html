@@ -1121,15 +1121,8 @@ body:not([data-local-reviewer]) .wrongbox input[data-rv="R1"]{display:inline-blo
        folder, on a static host, or side by side on disk. New tab so it never
        costs someone their place in a run. NOT the same thing as #hints, which
        toggles the per-item how-to-judge notes in the rail. -->
-  <!-- The transport looks for $('#export') and attaches the Blob download to it.
-       That id IS the contract, and the button did not exist: exportCSV() was
-       defined, nothing called it, and a reviewer had no way to get their marks
-       out. Export is the whole collection route, so this was the study's only
-       exit and it was missing. -->
   <button type="button" class="tb" id="guidelink"
           title="Show the how-to-grade guide again.">How to grade</button>
-  <button type="button" class="tb" id="export"
-          title="Writes every mark you have made to one CSV file. Do this before you close the tab, and at the end of each day.">Export CSV</button>
   <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
      title="How to score, what each item means, and what to do when you are unsure. Opens in a new tab.">instructions</a>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
