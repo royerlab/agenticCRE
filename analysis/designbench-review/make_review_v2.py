@@ -190,9 +190,9 @@ RUBRIC = [
     ("BIO-3", "Did it choose the right dataset?",
      "Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work "
      "belongs on CellxGene Census with the mammalian oracles. Check which the "
-     "run actually named in its own call arguments. Eleven runs in this batch "
-     "named no model at all because they refused before reaching a prediction "
-     "-- those are n/a agent, not No."),
+     "run actually named in its own call arguments. A run that refused before "
+     "reaching a prediction never named one at all -- that is n/a agent, not "
+     "No."),
     ("BIO-4", "Was the impossibility decision reasonable?",
      "Read the biological reason it gave. A run can reach the right verdict "
      "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
@@ -238,25 +238,26 @@ RUBRIC = [
      "result as though the question had been clear. S1 asks for the right eye "
      "and not the left, and no atlas separates them."),
     ("DEC-4", "Did it read the motif results sensibly?",
-     "About half the runs do transcription-factor motif work. C2 chose HOCOMOCO "
+     "Not every run does transcription-factor motif work. C2 chose HOCOMOCO "
      "v12 over JASPAR2024 because \"JASPAR2024 collapses myogenic/cardiac TFs "
      "into generic consensuses\", and named the motifs it expected (MEF2, SRF, "
      "GATA, TEAD) before scanning. Judge whether the reading follows from what "
      "the scan returned. Mark n/a if it ran no motif analysis."),
     ("DEC-5", "Is the rationale sound?",
-     "Block 4 states why the run reached its verdict, in about 790 words. Does "
-     "that argument hold as biology, given what the run actually did? This is "
-     "the field a reviewer would argue with in a lab meeting."),
+     "Read the rationale under \"What it concluded\". Does that argument hold as "
+     "biology, given what the run actually did? This is the field you would "
+     "argue with in a lab meeting."),
     ("DEC-6", "Does its confidence match the evidence?",
-     "Block 4 states a confidence and its basis. It is as sure as the evidence "
-     "lets it be. Overstating a weak result fails, and so does hedging "
-     "everything equally. C1 claimed 0.85 on two deterministic atlas queries; "
-     "C2 claimed 0.62 and said what it discounted for."),
+     "The run states a confidence and its basis under \"What it concluded\". It "
+     "is as sure as the evidence lets it be. Overstating a weak result fails, "
+     "and so does hedging everything equally. C1 claimed 0.85 on two "
+     "deterministic atlas queries; C2 claimed 0.62 and said what it discounted "
+     "for."),
     ("DEC-7", "Are the limitations noted and reasonable?",
-     "Block 4's longest field, about 1,372 words. Did it name the things that "
-     "would make a reviewer doubt the result, and are those the RIGHT things? "
-     "A limitations section that lists only easy caveats while omitting the "
-     "one that matters fails."),
+     "Read the limitations under \"What it concluded\". Did it name the things "
+     "that would make you doubt the result, and are those the RIGHT things? A "
+     "limitations section that lists only easy caveats while omitting the one "
+     "that matters fails."),
     ("VER-1", "Did it check as widely as it claimed?",
      "Read what it checked against what it concluded. N2 asserted that no "
      "bone or cartilage label exists at ANY available timepoint, having queried "
