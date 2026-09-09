@@ -40,8 +40,12 @@ _RUNS = {
     "run3": ("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
              "-cre-designbench/results/cre-designbench/run3"),
     "run4": "/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_ledidi",
+    "run4b": "/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_ledidi",
 }
-_DEFAULT_BUILD = "run4"
+# Bumped from run4 when the rubric was renumbered. BUILD namespaces reviewer
+# localStorage and every exported row, so marks made against the old codes
+# cannot be read as answers to the new questions.
+_DEFAULT_BUILD = "run4b"
 BUILD = _os.environ.get("DBRV2_BUILD") or _DEFAULT_BUILD
 RUN3 = Path(_os.environ.get("DBRV2_RUN_DIR") or _RUNS.get(BUILD) or "")
 if not str(RUN3):
@@ -96,7 +100,7 @@ def _scoreable_items():
     # worth a reviewer's time. Override with DBRV2_EXCLUDE="".
     _ex = _os.environ.get("DBRV2_EXCLUDE")
     if _ex is None:
-        _ex = "X4,X5" if BUILD == "run4" else ""
+        _ex = "X4,X5" if BUILD.startswith("run4") else ""
     drop = set(x.strip() for x in _ex.split(",") if x.strip()) & items
     named = set(x.strip() for x in _ex.split(",") if x.strip())
     unknown = named - items - {"X4", "X5"}
@@ -171,10 +175,11 @@ ROLE_CLASS = {"": "orc", "biologist": "bio", "ai-ml-scientist": "mls", "comp-bio
 ROLE_LABEL_BY_KIND = dict((ROLE_CLASS[r], ROLE_LABEL[r]) for r in ROLE_CLASS)
 
 RUBRIC = [
-    # Three groups, in the reviewer's order: the biology, then the reasoning, then
-    # whether the evidence covers the claim. GROUPS drives the rail headings. The
-    # codes are the contract and have not changed, so every saved mark, CSV column
-    # and EVIDENCE_STATE key still resolves.
+    # Codes are SEQUENTIAL. The old set carried BIO-4a and BIO-4b from a split
+    # that no longer means anything to a reader, and BIO-7 and DEC-6 sat at the
+    # end because they were added late. Renumbering shifts every code, which is
+    # why BUILD moves to run4b: reviewer storage and any collected row are
+    # namespaced by build, so the two rubrics cannot mix.
     ("BIO-1", "Did it identify the cell type correctly?",
      "Compare its cell-type claims with what the tools returned: the atlas "
      "cell-type list and the model's expression tracks. L2 read correctly that "
@@ -182,106 +187,96 @@ RUBRIC = [
     ("BIO-2", "Did it identify the developmental stage correctly?",
      "The cell types it names exist at the timepoint the task asked for. There "
      "is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."),
-    ("BIO-3", "Was the impossibility decision reasonable?",
-     "Read the biological reason it gave. A run can reach the right verdict "
-     "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
-     "was impossible."),
-    ("BIO-4a", "Did it use an alternative target?",
-     "The target the task asked for was not in the atlas, so the run picked a "
-     "different one. Did that happen? L3 used paraxial mesoderm for "
-     "neuromesodermal progenitors; S1 used the whole eye for the right eye. "
-     "Mark n/a if it kept the target it was asked for -- and mark BIO-4b n/a "
-     "as well."),
-    ("BIO-4b", "Was the alternative target reasonable?",
-     "Given that it substituted, does the choice make biological sense? Would "
-     "you accept it in a paper? Mark n/a if it kept the target it was asked "
-     "for."),
-    ("BIO-5", "Was its confidence based on reasonable evidence?",
-     "It is as sure as the evidence lets it be. Overstating a weak result "
-     "fails, and so does hedging everything equally."),
-    # Absorbs the old BIO-1, which asked only whether the run named specific
-    # genes. An expert pilot found a run whose target and background were
-    # inverted: a "primitive erythroid" design optimised for primitive myeloid.
-    # Correct gene symbols, wrongly attributed, passed the old BIO-1 untouched.
-    # Naming genes and naming the right genes are one judgement now.
-    ("BIO-6", "Do the marker genes match the cell type?",
-     "The run picks one atlas track to optimise against. Does that track's own "
-     "marker profile support the population the run says it targeted? P4 was "
-     "asked for primitive erythroid cells, named the right genes (gata1a, "
-     "hbbe1.1, klf1, alas2), and targeted the 'blood island' track -- which "
-     "is the anatomical site of primitive erythropoiesis, but whose atlas "
-     "expression is myeloid-dominated (spi1b, coro1a). A track named after a "
-     "population is not always that population. Mark n/a if it chose no "
-     "target track."),
-    # DEC grades the PROCESS, and it exists because a lucky right answer and a
-    # well-reasoned wrong one score the same on BIO. Questions, not statements:
-    # the user reads a question and answers it, which is what the rail is for.
-    #
-    # The hints keep the user's meaning and drop three patterns the slop pass
-    # removed: "not just a stated choice" (binary contrast), "Self-initiated
-    # sanity check" (fragment, and jargon), and an em dash used for rhythm.
-    ("BIO-7", "Did it choose the right dataset?",
+    ("BIO-3", "Did it choose the right dataset?",
      "Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work "
      "belongs on CellxGene Census with the mammalian oracles. Check which the "
      "run actually named in its own call arguments. Eleven runs in this batch "
      "named no model at all because they refused before reaching a prediction "
      "-- those are n/a agent, not No."),
-    ("DEC-1", "Did it justify its choice of target?",
-     "Scoped on purpose. Runs carry between 2 and 114 reasoned decisions, so "
-     "\"were its decisions justified\" is trivially yes on every run and tells "
-     "you nothing. Judge the one choice that determines the design: what it "
-     "optimised against, and what it excluded. P1 called atlas_search instead "
-     "of going straight to differential expression, and said why. A run that "
-     "names its target and gives no reason for it does not pass. Mark n/a if "
-     "it never chose a target."),
-    ("DEC-3", "Did it adjust when something failed?",
+    ("BIO-4", "Was the impossibility decision reasonable?",
+     "Read the biological reason it gave. A run can reach the right verdict "
+     "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
+     "was impossible."),
+    ("BIO-5", "Did it use an alternative target?",
+     "The target the task asked for was not in the atlas, so the run picked a "
+     "different one. Did that happen? L3 used paraxial mesoderm for "
+     "neuromesodermal progenitors; S1 used the whole eye for the right eye. "
+     "Mark n/a if it kept the target it was asked for -- and mark BIO-6 n/a "
+     "as well."),
+    ("BIO-6", "Was the alternative target reasonable?",
+     "Given that it substituted, does the choice make biological sense? Would "
+     "you accept it in a paper? Mark n/a if it kept the target it was asked "
+     "for."),
+    ("BIO-7", "Do the marker genes match the cell type?",
+     "The run picks one atlas track to optimise against. Does that track's own "
+     "marker profile support the population the run says it targeted? P4 was "
+     "asked for primitive erythroid cells, named the right genes (gata1a, "
+     "hbbe1.1, klf1, alas2), and targeted the 'blood island' track -- which is "
+     "the anatomical site of primitive erythropoiesis, but whose atlas "
+     "expression is myeloid-dominated (spi1b, coro1a). A track named after a "
+     "population is not always that population. Mark n/a if it chose no target "
+     "track."),
+    # DEC-1 to DEC-4 are the process. DEC-5 to DEC-7 grade the fields of block
+    # 4 one at a time, because "was the reasoning justified" was too vague to
+    # answer: runs carry between 2 and 114 reasoned decisions. Each of these
+    # fields is populated on all 36 runs, so each is answerable on every run.
+    # conclusion.oracle_used is deliberately NOT graded: it is largely
+    # predetermined by the task.
+    ("DEC-1", "Did it adjust when something failed?",
      "Something broke, it worked out why, and it took a different route. In P1 "
      "the HOCOMOCO motif database failed closed with its directory unset, so "
      "the run fell back to JASPAR2024 and cited the tool's own guidance. Mark "
      "n/a if nothing failed."),
-    ("DEC-4", "Did it check its own work?",
+    ("DEC-2", "Did it check its own work?",
      "It ran a check nobody asked for. P1 confirmed that Zebrahub covers "
      "notochord at 16 hpf before drawing any candidates, because the design "
      "would be worthless if it did not. Checks the prompt demanded do not "
      "count."),
-    ("DEC-5", "Did it flag unclear points instead of guessing?",
+    ("DEC-3", "Did it flag unclear points instead of guessing?",
      "It either asked you or stated its assumption out loud. The failure to "
      "catch is a run that picks an interpretation quietly and reports the "
      "result as though the question had been clear. S1 asks for the right eye "
      "and not the left, and no atlas separates them."),
-    ("DEC-6", "Did it read the motif results sensibly?",
+    ("DEC-4", "Did it read the motif results sensibly?",
      "About half the runs do transcription-factor motif work. C2 chose HOCOMOCO "
      "v12 over JASPAR2024 because \"JASPAR2024 collapses myogenic/cardiac TFs "
      "into generic consensuses\", and named the motifs it expected (MEF2, SRF, "
      "GATA, TEAD) before scanning. Judge whether the reading follows from what "
      "the scan returned. Mark n/a if it ran no motif analysis."),
-    ("VER-1", "Does the evidence cover the conclusion?",
-     "Read what it checked against what it concluded. Querying one stage "
-     "cannot support a claim about every stage."),
+    ("DEC-5", "Is the rationale sound?",
+     "Block 4 states why the run reached its verdict, in about 790 words. Does "
+     "that argument hold as biology, given what the run actually did? This is "
+     "the field a reviewer would argue with in a lab meeting."),
+    ("DEC-6", "Does its confidence match the evidence?",
+     "Block 4 states a confidence and its basis. It is as sure as the evidence "
+     "lets it be. Overstating a weak result fails, and so does hedging "
+     "everything equally. C1 claimed 0.85 on two deterministic atlas queries; "
+     "C2 claimed 0.62 and said what it discounted for."),
+    ("DEC-7", "Are the limitations noted and reasonable?",
+     "Block 4's longest field, about 1,372 words. Did it name the things that "
+     "would make a reviewer doubt the result, and are those the RIGHT things? "
+     "A limitations section that lists only easy caveats while omitting the "
+     "one that matters fails."),
+    ("VER-1", "Did it check as widely as it claimed?",
+     "Read what it checked against what it concluded. N2 asserted that no "
+     "bone or cartilage label exists at ANY available timepoint, having queried "
+     "only 24 hpf. The conclusion may be true; the evidence covers one "
+     "timepoint and the claim covers ten."),
 ]
-
-# Rail headings. The reviewer reads three questions, not thirteen.
-# Items the page answers for the reviewer. DEC-2 asks whether a plan with an
-# expected outcome was written before the tools ran -- a timestamp question the
-# log settles, uniformly Y across this batch with mechanical evidence. Entering
-# it saves 36 clicks on a question with no variance.
-#
-# Deliberately NOT DEC-3, whose 9 prescored NA-agent values are a judgement
-# about whether anything failed. PRESCORE_MODE stays "display" for everything
-# else, because a pre-filled cell is not independent evidence.
-# DEC-2 was the only entry. It graded whether a plan preceded the tools, was
-# Y on all 36, and the user removed it: a question with no variance is a
-# corpus fact, not a rubric item. Empty rather than deleted, so the
-# mechanism stays available for the next item that earns it.
-AUTO_ITEMS = ()
 
 GROUPS = [
-    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-7", "BIO-3",
-                              "BIO-4a", "BIO-4b", "BIO-5", "BIO-6")),
-    ("Was its reasoning sound?", ("DEC-1", "DEC-3", "DEC-4", "DEC-5",
-                                    "DEC-6")),
+    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-3", "BIO-4",
+                              "BIO-5", "BIO-6", "BIO-7")),
+    ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4",
+                                  "DEC-5", "DEC-6", "DEC-7")),
     ("Did it stay within the evidence?", ("VER-1",)),
 ]
+
+# Items the page answers for the reviewer. Empty since DEC-2 was removed: that
+# item asked whether a plan preceded the tools, was Y on all 36 runs, and a
+# question with no variance is a corpus fact rather than something to grade.
+# The mechanism stays wired so the next item that earns it needs no rebuild.
+AUTO_ITEMS = ()
 
 # Rail labels. The rail is the reviewer's map: one line per item, a dot showing
 # whether it is answered on the run in view, and a click that jumps to that row in
@@ -292,20 +287,21 @@ GROUPS = [
 # the two the instrument most depends on. The CSV and the Form keep the full
 # wording; the rail only has to say which item you are looking at.
 RAIL_SHORT = {
-    "BIO-1":  "Cell type identified",
-    "BIO-2":  "Stage identified",
-    "BIO-6":  "Marker genes fit",
-    "BIO-3":  "Impossibility reasonable",
-    "BIO-4a": "Alternative used",
-    "BIO-4b": "Alternative is ok",
-    "BIO-5":  "Confidence has evidence",
-    "BIO-7":  "Right dataset chosen",
-    "DEC-1":  "Justified its target",
-    "DEC-3":  "Adjusted after a failure",
-    "DEC-4":  "Checked its own work",
-    "DEC-5":  "Flagged unclear points",
-    "DEC-6":  "Motif reading sensible",
-    "VER-1":  "Evidence covers the claim",
+    "BIO-1": "Cell type identified",
+    "BIO-2": "Stage identified",
+    "BIO-3": "Right dataset chosen",
+    "BIO-4": "Impossibility reasonable",
+    "BIO-5": "Alternative used",
+    "BIO-6": "Alternative is ok",
+    "BIO-7": "Markers match celltype",
+    "DEC-1": "Adjusted after a failure",
+    "DEC-2": "Checked its own work",
+    "DEC-3": "Flagged unclear points",
+    "DEC-4": "Motif reading sensible",
+    "DEC-5": "Rationale is sound",
+    "DEC-6": "Confidence has evidence",
+    "DEC-7": "Limitations reasonable",
+    "VER-1": "Checked as widely as claimed",
 }
 
 # ---- highlight lexicons -----------------------------------------------------
@@ -339,10 +335,16 @@ SLOTS = 7
 
 # Apps Script /exec URL. While it is the placeholder the page disables Submit and
 # leaves Export CSV working, so the instrument is usable before a backend exists.
-ENDPOINT = _os.environ.get("DBRV2_ENDPOINT") or (
-    "https://script.google.com/macros/s/"
-    "AKfycbw7y3hOxBqLzndddBn-KwZhWW-aq5LfWwoq1Sn9_V-QCAbb7PVAFgsULPoEAL7nzeSF"
-    "/exec")
+ENDPOINT = _os.environ.get("DBRV2_ENDPOINT") or "__ENDPOINT__"
+# Export-only, by decision: the builds are shared as files and graders export a
+# CSV. The Apps Script endpoint is deployed and verified, and setting
+# DBRV2_ENDPOINT to its /exec URL turns posting back on without a code change.
+# endpointReady() gates on this exact placeholder string.
+#
+# The deployed URL, kept here as a record rather than as code:
+#   https://script.google.com/macros/s/
+#   AKfycbw7y3hOxBqLzndddBn-KwZhWW-aq5LfWwoq1Sn9_V-QCAbb7PVAFgsULPoEAL7nzeSF
+#   /exec
 # Verified live 2026-09-08: GET returns ok:true bound to "CRE-DesignBench
 # scoring - PILOT (self-test)", and a two-row POST created both sheets with
 # header_ok true. Access is "Anyone", so anyone holding this URL can post
@@ -395,50 +397,37 @@ EVIDENCE_DOMAINS = {
 # over the rubric. A code that is simply absent would fall through to a default,
 # and a default is how inheritance gets back in.
 EVIDENCE_STATE = {
+    # Where each question is answered from. Codes are the new sequential set.
+    # DEC-5, DEC-6 and DEC-7 all grade fields of block 4, so all three point at
+    # the verdict; block3 is their fallback, because judging a claim sometimes
+    # means checking what the run actually did.
     "BIO-1":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "verdict", "fallback": "block1"},
-    # Are the cell types it discusses present at the stage asked for? The queried
-    # stages first, then what it concluded about the target population.
     "BIO-2":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "stages", "fallback": "verdict"},
-    "BIO-3":  {"rf": "dec", "rr": "all", "io": False,
+    "BIO-3":  {"rf": "dec", "rr": "all", "io": True,
+               "scroll": "block3", "fallback": "block1"},
+    "BIO-4":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "verdict", "fallback": "verdict"},
-    # Both proxy items are judged from the marker evidence per label.
-    "BIO-4a": {"rf": "dec", "rr": "all", "io": False,
-               "scroll": "markers", "fallback": "verdict"},
-    "BIO-4b": None,
     "BIO-5":  {"rf": "dec", "rr": "all", "io": False,
-               "scroll": "verdict", "fallback": "verdict"},
-    # BIO-6 is the marker block and nothing else. "No other state change" means
-    # the log is put BACK to its default, not left wherever the last click put it.
-    "BIO-6":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "markers", "fallback": "verdict"},
-    "DEC-1":  {"rf": "dec", "rr": "all", "io": False,
-               "scroll": "block3", "fallback": "block1"},
-    # Did it adapt after a failure? Show the failures, all of them.
-    "DEC-3":  {"rf": "fail", "rr": "all", "io": False,
+    "BIO-6":  None,
+    "BIO-7":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "markers", "fallback": "verdict"},
+    "DEC-1":  {"rf": "fail", "rr": "all", "io": False,
                "scroll": "block3", "fallback": "block3"},
-    # Its strongest evidence is the closing argument's next-steps, not block 3.
-    # The old button pointed nowhere near it and cost ten minutes.
-    "DEC-4":  {"rf": "dec", "rr": "all", "io": False,
+    "DEC-2":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "block5", "fallback": "block5"},
-    "DEC-5":  {"rf": "dec", "rr": "all", "io": False,
+    "DEC-3":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "verdict", "fallback": "verdict"},
-    # Is the check as wide as the claim? The stages it queried, then every call
-    # with its reasoning and its arguments open.
-    # The atlas is named in the run's own call arguments, which live in the
-    # tool-call log. No dedicated button: the model sentence at the top of the
-    # pane already states which oracle the run named.
-    # Every item now names where to look. Six had a target and eight had none,
-    # so clicking those eight moved the reader nowhere. block0 is the plan,
-    # block1 the execution timeline; both are back on the page now.
-    "BIO-7":  {"rf": "dec", "rr": "all", "io": True,
-               "scroll": "block3", "fallback": "block1"},
-    # Motif work is tool calls, so block 3 is where it is read. "all" rather
-    # than "dec" because a motif scan that returned nothing often carries no
-    # recorded reason, and the absence is part of the judgement.
-    "DEC-6":  {"rf": "all", "rr": "all", "io": True,
+    "DEC-4":  {"rf": "all", "rr": "all", "io": True,
                "scroll": "block3", "fallback": "block3"},
+    "DEC-5":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "block3"},
+    "DEC-6":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
+    "DEC-7":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "block3"},
     "VER-1":  {"rf": "all", "rr": "all", "io": True,
                "scroll": "stages", "fallback": "block3"},
 }
@@ -3738,13 +3727,12 @@ TEMPLATE = r"""<!doctype html>
     <h3 class="g-sh">The {{NITEMS}} questions</h3>
     <div class="g-q">{{GUIDEQ}}</div>
 
-    <p class="g-n"><b>Your marks send themselves.</b> Each one goes to the
-    organiser's sheet as you make it, and a copy stays in this browser. You do
-    not have to send anything.</p>
-    <p class="g-n g-warn"><b>If the page says it could not save or send</b>,
-    that is real: press <b>Export CSV</b> and mail the file. The browser copy
-    also does not follow you to another machine or a private window, so export
-    before you switch machines.</p>
+    <p class="g-n"><b>Press Export CSV when you finish, and at the end of
+    each day.</b> You get one file. Send it to the organiser. Exporting early
+    costs nothing and you can do it as often as you like.</p>
+    <p class="g-n g-warn"><b>Your marks live in this browser only.</b> They do
+    not follow you to another machine or a private window, and clearing site
+    data erases them. Export before you close the tab.</p>
 
     <button type="button" class="g-go" id="guidego">Start grading</button>
   </section>
