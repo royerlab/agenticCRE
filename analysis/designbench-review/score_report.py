@@ -35,6 +35,7 @@ import argparse
 import csv
 import io
 import json
+import glob
 import os
 import sys
 from collections import Counter, OrderedDict
@@ -737,6 +738,64 @@ def flags_section(flags, runs, items):
               ", ".join(f["code"] or "whole run" for f in fs)))
 
 
+def _peek_build(paths):
+    """The build the scorecards say they came from, or None.
+
+    Every exported row carries it, so the scorecards themselves name the
+    corpus they were graded against. Reading it here is what stops a run3
+    export being scored against run4 metadata.
+    """
+    for p in paths:
+        try:
+            with io.open(p, encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    b = (row.get("build") or "").strip()
+                    if b:
+                        return b
+        except Exception:
+            continue
+    return None
+
+
+def _find_meta(csv_paths):
+    """Locate runs-<build>.json for these scorecards, or explain why not."""
+    dirs = []
+    for d in [os.path.dirname(os.path.abspath(csv_paths[0])),
+              os.path.dirname(os.path.abspath(__file__))]:
+        if d not in dirs:
+            dirs.append(d)
+        up = os.path.dirname(d)          # scorecards usually sit in testrun/inbox/
+        if up and up not in dirs:
+            dirs.append(up)
+        up2 = os.path.dirname(up) if up else ""
+        if up2 and up2 not in dirs:
+            dirs.append(up2)
+
+    build = _peek_build(csv_paths)
+    if build:
+        for d in dirs:
+            hit = os.path.join(d, "runs-%s.json" % build)
+            if os.path.exists(hit):
+                return hit
+        raise Bad("these scorecards say build %s, but runs-%s.json is not "
+                  "beside them or beside this script.\n"
+                  "  Rebuild that build, or pass --meta explicitly." % (build, build))
+
+    # No build column: fall back to a single unambiguous export.
+    for d in dirs:
+        cands = sorted(glob.glob(os.path.join(d, "runs-*.json")))
+        if len(cands) == 1:
+            return cands[0]
+        if len(cands) > 1:
+            raise Bad("several run exports in %s (%s).\n"
+                      "  The scorecards do not name a build, so pass --meta."
+                      % (d, ", ".join(os.path.basename(c) for c in cands)))
+        if os.path.exists(os.path.join(d, "runs.json")):
+            raise Bad("only the legacy runs.json is here, which is run3.\n"
+                      "  Rebuild to get runs-<build>.json, or pass --meta.")
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Report on exported reviewer score CSVs.")
     ap.add_argument("csv", nargs="+", help="one or more exported CSV files")
@@ -754,11 +813,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     meta_path = a.meta
-    if meta_path is None:
-        guess = os.path.join(os.path.dirname(os.path.abspath(a.csv[0])), "runs.json")
-        if os.path.exists(guess):
-            meta_path = guess
+
     try:
+        if meta_path is None:
+            meta_path = _find_meta(a.csv)
         meta = load_meta(meta_path)
         all_marks, all_notes, all_flags, per_file = [], [], [], []
         # Built from the live rubric, so a code added later cannot leave this stale.

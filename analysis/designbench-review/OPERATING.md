@@ -37,8 +37,9 @@ works in it.
 python3 make_review_v2.py
 ```
 
-That writes `designbench-review-v2.html` (about 14.5 MB), `runs.json` and
-`scores_template.csv`. It takes under a minute.
+That writes `designbench-review-v2.html` (about 15 MB), `runs-run4b.json` and
+`scores_template.csv`. It takes under a minute. The run export is named for
+the build, so a scorecard is never read against another corpus's metadata.
 
 The build **aborts and writes nothing** if any of seven validators fail. An
 abort is the build protecting you, not a problem to work around.

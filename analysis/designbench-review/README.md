@@ -127,11 +127,13 @@ Nothing else reads the CSV the page exports. This does.
 ```bash
 python3 score_report.py mine.csv                 # your own pass
 python3 score_report.py R1.csv R2.csv R3.csv     # the study, same invocation
-python3 score_report.py --meta runs.json R*.csv  # + caveat and pre-score context
+python3 score_report.py R*.csv                   # metadata found from the build in the CSVs
 ```
 
-`--meta runs.json` is picked up automatically when it sits beside the CSV. With it, the
-report tags the 10 `oracle_caveat` runs and separates marks a reviewer actually made from
+The metadata file is found from the `build` column the scorecards carry: run4b
+scorecards load `runs-run4b.json`. If that file is missing, or the CSVs name a build
+that is not here, the report stops rather than scoring against the wrong corpus.
+Run4 has no `oracle_caveat` runs. The report still separates marks a reviewer actually made from
 confirmations of a pre-filled DEC-2/DEC-3 value — a confirmation is not independent
 evidence, so lumping them together would inflate agreement.
 
@@ -192,7 +194,7 @@ Matched as an **exact set** of 14 strings built from the live rubric, not by pre
 `FLAGGED` is not a flag, and a malformed `FLAG:BIO-99` fails the rubric gate loudly instead
 of being swallowed.
 
-**The anchored set comes from `runs.json`, not from the CSV.** The anchor is what the
+**The anchored set comes from `runs-<build>.json`, not from the CSV.** The anchor is what the
 reviewer was *shown*, and both builds show it on the same 45 cells — so keying the bucket on
 the exported mark would empty it in `display` mode and put every anchored cell back into the
 headline. `--meta` is therefore required for the split: **without it the split is refused**
