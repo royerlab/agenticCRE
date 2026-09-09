@@ -117,11 +117,12 @@ instructions by relative path, so separating them breaks the link.
 
 Tell each reviewer three things.
 
-1. **Download both files.** Drive cannot preview a 14.5 MB file. A preview
+1. **Download both files.** Drive cannot preview a 10 MB file. A preview
    attempt looks like a broken page.
 2. **Open the downloaded page.** Any current browser works.
-3. **Click your slot in the top bar, then type your name.** Give each reviewer a
-   different slot, R1 to R7, in your message.
+3. **Type your name in the top bar.** There are no slots to pick any more. The
+   name identifies the reviewer and names the exported file, and Export refuses
+   until it is filled in, so two reviewers cannot send back the same filename.
 
 The page opens on a how-to-grade guide. One button dismisses it.
 
@@ -151,16 +152,19 @@ and must not reach a public repository.
 
 ## 7. Simulate the grading yourself
 
-Build the page, serve it, and grade as a slot nobody else will use.
+Build the page, serve it, and grade under a name nobody else will use.
 
 ```bash
-python3 -m http.server 8903 &
+bash testrun/serve.sh
 ```
 
-Then open `http://localhost:8903/designbench-review-v2.html?rv=R7`.
+Then open `http://localhost:8903/designbench-review-v2.html` and type a name
+such as `dry-run` in the top bar. Use `serve.sh` rather than plain
+`http.server`: it sends `Cache-Control: no-store`, and without that a browser
+serves a stale copy of a 10 MB page without revalidating.
 
-`?rv=R7` locks you to slot R7 and hides the picker. Your marks go to the Sheet
-under R7, so pick a slot you have given to nobody.
+Your marks are stored under the same browser key as a real reviewer's, so clear
+the storage afterwards (below) before grading for real.
 
 **To start over**, clear the page's storage for that build. Open the browser
 console and run:
@@ -179,8 +183,8 @@ starts, or set `DBRV2_ENDPOINT=__ENDPOINT__` and rebuild to grade offline.
 
 ## 8. Known limits
 
-**The slot is a button, not a login.** A reviewer clicks their own name and
-nothing stops them clicking another. Anyone holding the endpoint URL can post
+**The name is a text box, not a login.** A reviewer types whatever they like,
+and nothing checks it. Anyone holding the endpoint URL can post
 marks. For named colleagues this is the trade
 `designbench-prototype/HOSTING-SETUP.md` recommends. It is not identity.
 

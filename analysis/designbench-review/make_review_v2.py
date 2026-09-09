@@ -334,7 +334,12 @@ CT_STOP = {"fin", "liver", "brain", "comp", "max", "ran", "gut", "neuron", "eye"
 
 # Reviewer slots R1..R7. The page generates a column, a name input and a blinding
 # CSS rule per slot; ?rv=R3 locks a reviewer to one of them.
-SLOTS = 7
+# One slot. Reviewers are told apart by the name they type, not by picking R1
+# to R7: two people who both chose R1 came back from the report as a single
+# reviewer, six marks collapsed to three, no warning. The slot stays as the
+# storage key so that fixing a typo in your name cannot orphan your marks.
+# Identity for collation comes from the name, which travels in the CSV.
+SLOTS = 1
 
 # Apps Script /exec URL. While it is the placeholder the page disables Submit and
 # leaves Export CSV working, so the instrument is usable before a backend exists.
@@ -5241,25 +5246,36 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
     if (!host) return;
     var pick = '';
     var names = '';
+    var single = (SLOTS === 1);
     for (var s = 1; s <= SLOTS; s++) {
       var rv = 'R' + s;
-      pick += '<button type="button" data-rv="' + rv + '" aria-pressed="false">' + rv +
-              '</button>';
+      if (!single) {
+        pick += '<button type="button" data-rv="' + rv + '" aria-pressed="false">' + rv +
+                '</button>';
+      }
       /* All SLOTS name inputs exist because the contract names them, but only the
          active reviewer's is shown: seven visible 6rem inputs added a whole row to
          the topbar, and the rail's height budget is 100vh minus the topbar. */
-      names += '<label class="slot" data-rv="' + rv + '"><span class="sl-k">' + rv +
-               '</span><input class="sl-n" type="text" name="name__' + rv +
+      names += '<label class="slot" data-rv="' + rv + '">' +
+               (single ? '' : '<span class="sl-k">' + rv + '</span>') +
+               '<input class="sl-n" type="text" name="name__' + rv +
                '" placeholder="your name" autocomplete="off"></label>';
     }
     host.innerHTML =
-      '<span class="lab">You are</span><div class="rvpick" id="rvpick">' + pick +
-      '</div>' + names +
+      '<span class="lab">' + (single ? 'Your name' : 'You are') + '</span>' +
+      (single ? '' : '<div class="rvpick" id="rvpick">' + pick + '</div>') + names +
       '<button type="button" class="tb" id="export" title="Download your marks as a CSV ' +
       'file. Works offline and needs no backend.">Export CSV</button>' +
       '<button type="button" class="tb" id="submitbtn">Submit</button>' +
-      '<button type="button" class="tb" id="reveal" aria-pressed="false" ' +
-      'title="Organiser view. Shows every slot\'s column at once.">Reveal all</button>';
+      (single ? '' :
+        '<button type="button" class="tb" id="reveal" aria-pressed="false" ' +
+        'title="Organiser view. Shows every slot\'s column at once.">Reveal all</button>');
+
+      /* With one slot there is nothing to pick, so claim it here. Every
+         body[data-local-reviewer="R1"] rule depends on this attribute: without
+         it the name box stays display:none, the grid renders at 40% opacity,
+         and a "pick a slot first" warning shows with no slots to pick. */
+      if (single) { document.body.setAttribute('data-local-reviewer', 'R1'); }
   }
 
   /* ---- build ------------------------------------------------------------ */
@@ -6032,10 +6048,23 @@ TRANSPORT_JS = r"""/* ==========================================================
       flash('nothing scored yet', true);
       return { ok: false, reason: 'empty', filename: '', rows: 0 };
     }
+    /* The reviewer's own name identifies the file, because the slot no longer
+       does: every export is slot R1 now. Without a name two reviewers send
+       back the same filename and the second overwrites the first in the inbox,
+       so refuse rather than hand over an anonymous file. */
+    var nmEl = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
+    var who_ = nmEl ? String(nmEl.value || '').trim() : '';
+    if (!who_) {
+      flash('type your name first -- it names the file', true);
+      if (nmEl) { nmEl.focus(); }
+      return { ok: false, reason: 'noname', filename: '', rows: rs.length };
+    }
+    var slug = who_.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+                   .replace(/^-+|-+$/g, '').slice(0, 40) || 'reviewer';
     /* The mode is in the filename as well as in the _META row, so it survives
        a glance at a download folder. */
     var name = 'designbench-' + BUILD + '-' + PRESCORE_MODE + '-' +
-               (rv || 'all') + '.csv';
+               slug + '.csv';
     var text = toCSV(rs);
     var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
     var url = URL.createObjectURL(blob);

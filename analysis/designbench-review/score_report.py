@@ -159,14 +159,17 @@ def read_file(path, valid_flags):
             # it never decides membership. Keep those two uses apart.
             code = item[len(FLAG_PREFIX):] if item.startswith(FLAG_PREFIX) else None
             flags.append({"run": run, "code": code, "text": get("comment"),
-                          "row": n, "who": get("slot") or get("name"), "path": path})
+                          "row": n, "who": get("name") or get("slot"), "path": path})
             continue
         if not item:
             raise Bad("%s row %d: no rubric item id" % (path, n))
         if score and score not in LEGAL:
             raise Bad("%s row %d: score %r is not one of %s (run %s, item %s)"
                       % (path, n, score, "/".join(LEGAL), run, item))
-        who = get("slot") or get("name")
+        # Name first. The slot is R1 for everybody now, so keying identity on
+        # it merged every reviewer into one: two files disagreeing on a cell came
+        # back as a single reviewer holding both answers, with no warning.
+        who = get("name") or get("slot")
         if who:
             slots[who] += 1
         marks.append({"run": run, "item": item, "score": score,
