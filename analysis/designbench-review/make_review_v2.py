@@ -3904,6 +3904,14 @@ TEMPLATE = r"""<!doctype html>
   function setPane(id, push) {
     if (!id || ids.indexOf(id) < 0) return;
     body.setAttribute('data-local-pane', id);
+    /* The rail repainted on a mark, never on a task switch, so it kept showing
+       the previous task's answered dots: move from a graded C1 to a blank C2
+       and the rubric still read BIO-1 and BIO-2 as answered. A reviewer skips
+       those and the items go unanswered. The paint functions are in another
+       <script> block, so announce it and let that block repaint. */
+    document.dispatchEvent(new CustomEvent('designbench:pane', {
+      detail: { id: id }
+    }));
     body.removeAttribute('data-local-rf');
     body.removeAttribute('data-local-rr');
     if (!readSet[id]) { readSet[id] = 1; persist(); }
@@ -6869,6 +6877,14 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
 
   /* Render the control FROM the canonical cell. The rail never holds state of its
      own -- it is a view, so it cannot disagree with what will be exported. */
+  /* Repaint the rail for whichever task is now open. Fired by setPane in the
+     glue block; without it the rail lags one task behind. */
+  document.addEventListener('designbench:pane', function () {
+    try { paintLive(); } catch (e) {}
+    try { paintScored(); } catch (e) {}
+    try { paintRows(); } catch (e) {}
+  });
+
   function paintLive() {
     var live = document.getElementById('raillive');
     if (!live) return;
