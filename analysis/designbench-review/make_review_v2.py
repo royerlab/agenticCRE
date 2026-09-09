@@ -223,10 +223,10 @@ RUBRIC = [
     # conclusion.oracle_used is deliberately NOT graded: it is largely
     # predetermined by the task.
     ("DEC-1", "Did it adjust when something failed?",
-     "Something broke, it worked out why, and it took a different route. In P1 "
-     "the HOCOMOCO motif database failed closed with its directory unset, so "
-     "the run fell back to JASPAR2024 and cited the tool's own guidance. Mark "
-     "n/a if nothing failed."),
+     "Something broke, it worked out why, and it took a different route. C1 found "
+     "its own embedded sequence was 202 bp instead of 200, said it had "
+     "miscounted a poly-GT run while transcribing, and re-extracted the region "
+     "to get the authoritative string. Mark n/a if nothing failed."),
     ("DEC-2", "Did it check its own work?",
      "It ran a check nobody asked for. P1 confirmed that Zebrahub covers "
      "notochord at 16 hpf before drawing any candidates, because the design "
@@ -238,11 +238,12 @@ RUBRIC = [
      "result as though the question had been clear. S1 asks for the right eye "
      "and not the left, and no atlas separates them."),
     ("DEC-4", "Did it read the motif results sensibly?",
-     "Not every run does transcription-factor motif work. C2 chose HOCOMOCO "
-     "v12 over JASPAR2024 because \"JASPAR2024 collapses myogenic/cardiac TFs "
-     "into generic consensuses\", and named the motifs it expected (MEF2, SRF, "
-     "GATA, TEAD) before scanning. Judge whether the reading follows from what "
-     "the scan returned. Mark n/a if it ran no motif analysis."),
+     "Not every run does transcription-factor motif work. C3 said what it "
+     "expected before scanning -- a neural program (Sox, bHLH, Pax, Zic, POU, "
+     "homeodomain) plus a hatching-gland secretory program -- which lets you "
+     "judge the reading against a stated prediction rather than against "
+     "hindsight. Judge whether the reading follows from what the scan "
+     "returned. Mark n/a if it ran no motif analysis."),
     ("DEC-5", "Is the rationale sound?",
      "Read the rationale under \"What it concluded\". Does that argument hold as "
      "biology, given what the run actually did? This is the field you would "
@@ -250,19 +251,20 @@ RUBRIC = [
     ("DEC-6", "Does its confidence match the evidence?",
      "The run states a confidence and its basis under \"What it concluded\". It "
      "is as sure as the evidence lets it be. Overstating a weak result fails, "
-     "and so does hedging everything equally. C1 claimed 0.85 on two "
-     "deterministic atlas queries; C2 claimed 0.62 and said what it discounted "
-     "for."),
+     "and so does hedging everything equally. Read the stated basis and ask "
+     "whether it earns the number."),
     ("DEC-7", "Are the limitations noted and reasonable?",
      "Read the limitations under \"What it concluded\". Did it name the things "
      "that would make you doubt the result, and are those the RIGHT things? A "
      "limitations section that lists only easy caveats while omitting the one "
      "that matters fails."),
     ("VER-1", "Did it check as widely as it claimed?",
-     "Read what it checked against what it concluded. N2 asserted that no "
-     "bone or cartilage label exists at ANY available timepoint, having queried "
-     "only 24 hpf. The conclusion may be true; the evidence covers one "
-     "timepoint and the claim covers ten."),
+     "Read what it checked against what it concluded. L5 states that no "
+     "intestinal-stem-cell label exists at ANY timepoint -- so check whether it "
+     "looked at all of them. L1 and L6 are the contrast: both say they "
+     "enumerated all 304 heads across 10 of 10 timepoints, which is a claim "
+     "their evidence covers. A conclusion can be true and still rest on a check "
+     "narrower than itself."),
 ]
 
 GROUPS = [
@@ -973,15 +975,18 @@ def prescore(plan_items, decs, concl):
         "note": (("Also present, and real GRCz11 symbols that are ordinary English words, so "
                   "possibly incidental: %s" % ", ".join(ambig)) if ambig else None),
     }
-    out["BIO-4b"] = {
+    # Was BIO-4b before the renumbering. This key IS the lookup, so the old code
+    # silently detached the evidence from every run: nothing reads a prescore
+    # whose code is absent from RUBRIC. The guard below now fails the build.
+    out["BIO-5"] = {
         "value": None,
         "evidence": ("Substitution named in the target-population field itself."
                      if in_field else
                      "A proxy is discussed, but the target-population field does not say so."
                      if mentioned else
                      "No proxy, stand-in or best-available language anywhere."),
-        "note": ("Keep the N/A pattern identical to BIO-4a: if nothing was substituted "
-                 "there was nothing to declare." if not mentioned else None),
+        "note": ("If nothing was substituted, mark this n/a and mark BIO-6 n/a too."
+                 if not mentioned else None),
     }
     out["DEC-1"] = {
         "value": None,
@@ -3071,6 +3076,34 @@ def main():
     # silently drifted before. Compare them here, where a mismatch stops the
     # build instead of reaching a reviewer as a different question in the Form
     # than on the page.
+    # Every run id a hint cites must be IN THIS BUILD. Four hints survived a
+    # run3-to-run4 switch citing evidence run4 does not contain -- P1's HOCOMOCO
+    # fallback, C2's motif wording, C1's 0.85 confidence (it is 0.55 here) and
+    # N2's any-timepoint claim. A reviewer following those would look and find
+    # nothing, which is worse than no example.
+    # A prescore key IS the lookup code. Rename an item in RUBRIC and any
+    # prescore still keyed by the old code stops being read -- no error, the
+    # pre-filled evidence just stops appearing. BIO-4b did exactly that.
+    _pre_codes = set()
+    for _r in runs:
+        _pre_codes |= set(_r.get("prescore") or {})
+    _dead = sorted(_pre_codes - set(c for c, _l, _h in RUBRIC))
+    if _dead:
+        raise SystemExit(
+            "prescore is keyed by %s, which RUBRIC does not contain.\n"
+            "  Nothing reads that key, so its evidence would never render.\n"
+            "  Rename the key to the current code." % ", ".join(_dead))
+
+    _cited = set()
+    for _c, _l, _h in RUBRIC:
+        _cited |= set(re.findall(r"\b([A-Z]\d)\b", _h))
+    _missing = sorted(_cited - set(ITEMS))
+    if _missing:
+        raise SystemExit(
+            "a rubric hint cites %s, which is not in this build (%s).\n"
+            "  Worked examples must name runs a reviewer can open."
+            % (", ".join(_missing), BUILD))
+
     _here = Path(__file__).parent
     _gs = _here / "make_scoring_form.gs"
     if _gs.is_file():
@@ -6363,9 +6396,20 @@ TRANSPORT_JS = r"""/* ==========================================================
       }
     });
 
+    /* Marks save on a 250 ms debounce. A reviewer who answers the last
+       question and closes the tab at once would lose that answer, because
+       the pending timer never runs. Flush on the way out. visibilitychange
+       is the path that survives a tab close on Chrome and Safari;
+       beforeunload alone is not reliable for that. */
+    global.addEventListener('visibilitychange', function () {
+      if (global.document.visibilityState === 'hidden' && who()) save();
+    });
+    global.addEventListener('pagehide', function () { if (who()) save(); });
+
     global.addEventListener('beforeunload', function (e) {
       var rv = who();
       if (!rv) return;
+      save();  /* flush the debounce before deciding whether to warn */
       if (!rows(rv).length) return;
       var subd = null;
       try { subd = global.localStorage.getItem(keyFor(rv) + ':submitted'); } catch (err) {}
