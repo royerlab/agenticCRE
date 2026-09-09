@@ -118,3 +118,49 @@ def test_fetch_encode_screen_cres_uses_tmpdir_cache(
     assert len(first) == len(second) == 2
     assert call_count == 1
     assert list(tmp_path.glob("screen_*.json"))
+
+
+def test_screen_payload_never_mixes_two_builds():
+    """assembly and genome in one payload must describe the SAME build.
+
+    This used to hardcode genome="mm10" for mouse while window.assembly was
+    GRCm39, so a single request declared two builds and carried GRCm39
+    coordinates. SCREEN would have answered about a locus ~72 kb away and
+    returned real cCREs, not an error. Latent only because SCREEN has been
+    unreachable; this pins it regardless.
+    """
+    from agenticcre.annotations.encode_screen import (
+        SCREEN_ASSEMBLY_BY_SPECIES,
+        _build_payload,
+    )
+    from agenticcre.annotations.gene_coords import GeneWindow
+
+    equivalent = {("GRCh38", "hg38"), ("hg38", "GRCh38")}
+    for species, screen_build in SCREEN_ASSEMBLY_BY_SPECIES.items():
+        window = GeneWindow(
+            gene_symbol="X", species=species, gene_id="1", chrom="chr1",
+            tss=1000, start=1, end=2000, strand="+",
+            accession="NC_TEST", assembly=screen_build,
+        )
+        payload = _build_payload(window)
+        a, g = payload["assembly"], payload["genome"]
+        assert a == g or (a, g) in equivalent, (
+            f"{species}: payload declares assembly={a!r} but genome={g!r}"
+        )
+
+    # And the mouse build SCREEN is asked for must be the one it actually serves.
+    assert SCREEN_ASSEMBLY_BY_SPECIES["mouse"] == "mm10"
+
+
+def test_screen_payload_follows_the_window_not_a_hardcoded_species_map():
+    """Derived from window.assembly, so it cannot drift from the coordinates."""
+    from agenticcre.annotations.encode_screen import _build_payload
+    from agenticcre.annotations.gene_coords import GeneWindow
+
+    window = GeneWindow(
+        gene_symbol="X", species="mouse", gene_id="1", chrom="chr1",
+        tss=1000, start=1, end=2000, strand="+",
+        accession="NC_000067.7", assembly="GRCm39",
+    )
+    # A GRCm39 window must NOT silently claim mm10.
+    assert _build_payload(window)["genome"] == "grcm39"

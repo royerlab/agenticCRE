@@ -31,6 +31,27 @@ from collections import deque
 
 from agenticcre.data import paths
 
+# Objective modes the ISM cascade in optimize_sequence() actually implements.
+# Derived from the `use_*` assignments in optimize_sequence(); "simple" has no
+# `use_*` flag because it is the cascade's final else-branch. Validated once
+# before the loop so an unrecognised name raises instead of silently scoring
+# as `simple` (which mislabels the run in every downstream report).
+ISM_OBJECTIVE_MODES = frozenset({
+    "simple",
+    "log_gap",
+    "target_only",
+    "similarity_weighted",
+    "min_gap",
+    "hybrid_ratio",
+    "hybrid_weighted_ratio",
+    "two_phase",
+    "bent_min_gap",
+    "bent_mean_gap",
+    "bent_offtarget_gap",
+    "temporal_log_gap",
+    "baseline_temporal_log_gap",
+})
+
 # Import temporal objective (lazy to avoid circular imports)
 _TemporalSpecificityObjective = None
 
@@ -90,6 +111,66 @@ def assemble_scaffolded_window(full_seq, element, minimal_promoter_seq, cargo_se
     return inserted, mask
 
 
+def scaffold_layout(element_length, minimal_promoter_seq, cargo_seq,
+                    tss_offset, window_size):
+    """Where the mutable element sits in the window, plus the frozen tail and mask.
+
+    READ BACK OUT of ``assemble_scaffolded_window`` rather than recomputed. The
+    gradient optimizers need the same layout as tensors instead of strings, and a
+    second copy of the placement arithmetic is exactly how the gradient path came
+    to optimize an element-at-TSS construct while the scorer scored a
+    promoter-anchored one.
+
+    Args:
+        element_length: Length of the mutable element, in bp.
+        minimal_promoter_seq: Minimal promoter. '' selects legacy placement.
+        cargo_seq: Transcript body placed downstream of the +1.
+        tss_offset: Offset of the +1 from the window start.
+        window_size: Total model input length.
+
+    Returns:
+        ``(element_start, frozen_tail, mask)``. ``element_start`` is the window
+        offset where the element begins. ``frozen_tail`` is the fixed string that
+        follows it (``minimal_promoter_seq + cargo_seq``). ``mask`` is the insert
+        mask, identical to the one ``assemble_scaffolded_window`` returns.
+
+    Raises:
+        AssertionError: If the placement no longer matches what this function
+            promises, so a change to ``assemble_scaffolded_window`` fails loudly
+            here instead of silently desynchronising the gradient path.
+    """
+    if element_length < 1:
+        raise ValueError(f"element_length must be >= 1, got {element_length}")
+
+    mp_seq = minimal_promoter_seq or ''
+    cargo = cargo_seq or ''
+    probe = 'A' * element_length
+    inserted, mask = assemble_scaffolded_window(
+        'N' * window_size, probe, mp_seq, cargo, tss_offset, window_size)
+
+    marked = np.flatnonzero(mask)
+    element_start = int(marked[0])
+    frozen_tail = mp_seq + cargo
+    tail_start = element_start + element_length
+
+    if inserted[element_start:tail_start] != probe:
+        raise AssertionError(
+            "assemble_scaffolded_window no longer starts the insert with the "
+            "element; scaffold_layout is out of date"
+        )
+    if inserted[tail_start:tail_start + len(frozen_tail)] != frozen_tail:
+        raise AssertionError(
+            "assemble_scaffolded_window no longer places minimal promoter + cargo "
+            "immediately after the element; scaffold_layout is out of date"
+        )
+    if int(marked[-1]) != tail_start + len(frozen_tail) - 1:
+        raise AssertionError(
+            "the insert mask does not end at the end of the frozen tail; "
+            "scaffold_layout is out of date"
+        )
+    return element_start, frozen_tail, mask
+
+
 class ZebrafishDecimaTools:
     """
     Wrapper around zebrafish-specific Decima for genomic context design.
@@ -108,6 +189,11 @@ class ZebrafishDecimaTools:
             cargo_seq='ATGGC...'
         )
     """
+
+    # Class-level default so the counter also works on instances built with
+    # __new__ (several tests and probes bypass __init__). __init__ shadows it
+    # with a per-instance zero.
+    _oracle_calls: int = 0
 
     def __init__(
         self,
@@ -145,9 +231,26 @@ class ZebrafishDecimaTools:
         # Scaffold: minimal promoter placed between the (mutable) enhancer and the
         # TSS. '' => legacy element-at-TSS behavior. predict_activity /
         # predict_activity_batch read it as the per-instance default, so the ISM
-        # optimize_sequence inherits it. NOTE: the gradient/FastSeqProp optimizer
-        # (_build_gradient_input) is scaffold-unaware and uses legacy placement.
+        # optimize_sequence inherits it. The gradient/FastSeqProp optimizer
+        # (_build_gradient_input) reads it too, through scaffold_layout.
         self.minimal_promoter_seq: str = ''
+
+        # Oracle-call counter. Counts SEQUENCES pushed through the model by
+        # predict_activity / predict_activity_batch, so an iso-compute budget can
+        # be MEASURED instead of derived from a formula. Read-only accounting:
+        # nothing in this class branches on it. Gradient-path forward passes
+        # (_build_gradient_input -> model.forward) are deliberately NOT counted;
+        # a gradient step is not a forward-pass equivalent.
+        self._oracle_calls: int = 0
+
+    @property
+    def oracle_calls(self) -> int:
+        """Sequences scored through predict_activity / predict_activity_batch."""
+        return self._oracle_calls
+
+    def reset_oracle_calls(self) -> None:
+        """Zero the oracle-call counter."""
+        self._oracle_calls = 0
 
     @classmethod
     def from_construct(cls, construct, checkpoint_dir: str, **kwargs):
@@ -286,6 +389,7 @@ class ZebrafishDecimaTools:
             Activity predictions, shape: (n_tasks,)
         """
         self._load_model()
+        self._oracle_calls += 1
 
         from grelu.sequence.format import strings_to_one_hot
 
@@ -344,6 +448,7 @@ class ZebrafishDecimaTools:
         n_seqs = len(element_sequences)
         if n_seqs == 0:
             return np.empty((0, 0))
+        self._oracle_calls += n_seqs
 
         # Build full genomic context strings + a shared mask (element length is fixed
         # across the batch, so the scaffolded insert occupies the same span).
@@ -380,24 +485,13 @@ class ZebrafishDecimaTools:
 
         return np.concatenate(all_predictions, axis=0).squeeze()
 
-    def filter_celltypes(
-        self,
-        target_celltype: str,
-        timepoint: str = '16hpf'
-    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    def _task_columns(self) -> Tuple[str, str]:
+        """Resolve the (celltype, timepoint) column names for this checkpoint.
+
+        Supports V1 (cell_type), V2/Zebrahub
+        (zebrafish_anatomy_ontology_class_fine + timepoint) and V3/DanioCell
+        (identity.super + stage.group) schemas.
         """
-        Filter tasks by cell type and timepoint.
-
-        Args:
-            target_celltype: Target cell type name (e.g., 'myotome')
-            timepoint: Developmental timepoint (e.g., '16hpf')
-
-        Returns:
-            Tuple of (target_tasks, background_tasks) DataFrames
-        """
-        self._load_model()
-
-        # Support V1 (cell_type), V2 (zebrafish_anatomy_ontology_class_fine), V3 (identity.super) column names
         if 'zebrafish_anatomy_ontology_class_fine' in self.task_df.columns:
             celltype_col = 'zebrafish_anatomy_ontology_class_fine'
         elif 'identity.super' in self.task_df.columns:
@@ -407,8 +501,249 @@ class ZebrafishDecimaTools:
         else:
             raise ValueError(f"No cell type column found. Available: {list(self.task_df.columns)}")
 
-        # Support both 'timepoint' (Zebrahub) and 'stage.group' (DanioCell) column names
         timepoint_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
+        return celltype_col, timepoint_col
+
+    # Near-miss thresholds. Measured against the real 16hpf vocabulary on
+    # 2026-08-27: string similarity resolves TYPOS reliably (notocord ->
+    # notochord 0.941, somites -> somite 0.923, neural tubes -> neural tube
+    # 0.957) and SYNONYMS catastrophically (cardiomyocyte -> myotome 0.500,
+    # i.e. heart -> skeletal muscle; pancreas -> neural crest 0.500; kidney ->
+    # periderm 0.429 while the correct pronephros does not even rank).
+    #
+    # So auto-substitution is restricted to orthographic matches, and anything
+    # below that is surfaced as a suggestion for a caller with biological
+    # knowledge to judge. Never raise AUTO_SUBSTITUTE_MIN_SCORE's job to
+    # synonym resolution by lowering it.
+    NEAR_MISS_SUGGEST_CUTOFF = 0.45
+    AUTO_SUBSTITUTE_MIN_SCORE = 0.85
+    AUTO_SUBSTITUTE_MIN_MARGIN = 0.10
+
+    def near_misses(
+        self,
+        name: str,
+        vocabulary: List[str],
+        n: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """Rank vocabulary entries by string similarity to `name`.
+
+        Orthographic only. A high score means the strings look alike, NOT that
+        the cell types are related — see the class-level note.
+        """
+        import difflib
+
+        scored = [
+            {
+                "candidate": c,
+                "score": round(
+                    difflib.SequenceMatcher(None, name.lower(), c.lower()).ratio(), 3
+                ),
+            }
+            for c in vocabulary
+        ]
+        scored.sort(key=lambda d: -d["score"])
+        return [d for d in scored[:n] if d["score"] >= self.NEAR_MISS_SUGGEST_CUTOFF]
+
+    def _auto_substitution(
+        self, candidates: List[Dict[str, Any]]
+    ) -> Optional[Dict[str, Any]]:
+        """Decide whether a near-miss list justifies an automatic rename.
+
+        Requires a high absolute score AND a clear margin over the runner-up,
+        so an ambiguous pair is left for the caller instead of being guessed.
+        """
+        if not candidates:
+            return None
+        top = candidates[0]
+        if top["score"] < self.AUTO_SUBSTITUTE_MIN_SCORE:
+            return None
+        runner_up = candidates[1]["score"] if len(candidates) > 1 else 0.0
+        margin = round(top["score"] - runner_up, 3)
+        if margin < self.AUTO_SUBSTITUTE_MIN_MARGIN:
+            return None
+        return {
+            "substituted": top["candidate"],
+            "score": top["score"],
+            "runner_up_score": runner_up,
+            "margin": margin,
+            "match_type": "orthographic",
+        }
+
+    def resolve_targets(
+        self,
+        target_celltypes: Union[str, List[str]],
+        timepoint: str = '16hpf',
+        auto_substitute: bool = True,
+    ) -> Dict[str, Any]:
+        """Resolve K target cell types to head indices, reporting coverage.
+
+        This is the multi-target entry point. It NEVER silently drops a
+        requested cell type: every unresolved name is reported back so a caller
+        (or a downstream summarising agent) cannot claim all K targets were
+        optimized. Absent targets are dropped from the objective rather than
+        substituted with a zero, because an absent head is missing data, not a
+        measurement of zero expression.
+
+        Background excludes EVERY target. With the single-target rule
+        ("all cell types except the one target") the other K-1 targets would sit
+        in the background set and the objective would push them up and down at
+        once; with an off-target max-aggregation the background maximum would be
+        one of the targets, pinning the score at or below zero regardless of
+        sequence quality.
+
+        Args:
+            target_celltypes: One cell type name, or a list of them.
+            timepoint: Developmental timepoint (exact match).
+
+        Returns:
+            Dict with:
+                - target_groups: {name: [head indices]} for resolved targets,
+                  in the caller's requested order.
+                - target_indices: flat sorted list of all target head indices.
+                - background_indices: heads at this timepoint that are in no
+                  target group.
+                - requested / resolved / unresolved: name lists.
+                - n_requested / n_resolved
+                - available_celltypes: the timepoint's full vocabulary, present
+                  only when something failed to resolve (so the error is
+                  actionable without a second tool call).
+        """
+        self._load_model()
+        celltype_col, timepoint_col = self._task_columns()
+
+        if isinstance(target_celltypes, str):
+            requested = [target_celltypes]
+        else:
+            requested = list(target_celltypes)
+
+        if not requested:
+            raise ValueError("target_celltypes must name at least one cell type")
+
+        # Preserve caller order but drop duplicates.
+        seen = set()
+        ordered: List[str] = []
+        for name in requested:
+            if name not in seen:
+                seen.add(name)
+                ordered.append(name)
+
+        at_tp = self.task_df[self.task_df[timepoint_col] == timepoint]
+        vocabulary = sorted(str(c) for c in at_tp[celltype_col].unique())
+
+        target_groups: Dict[str, List[int]] = {}
+        unresolved: List[str] = []
+        for name in ordered:
+            idx = at_tp.index[at_tp[celltype_col] == name].tolist()
+            if idx:
+                target_groups[name] = [int(i) for i in idx]
+            else:
+                unresolved.append(name)
+
+        # Near-miss suggestions for every unresolved name, and an orthographic
+        # auto-substitution where one is unambiguous. A substitution is a
+        # DIFFERENT experiment from the one requested, so it is recorded
+        # separately and never folded silently into the resolved list.
+        near: Dict[str, List[Dict[str, Any]]] = {}
+        substituted: List[Dict[str, Any]] = []
+        needs_judgement: List[Dict[str, Any]] = []
+        still_unresolved: List[str] = []
+
+        duplicates: List[Dict[str, Any]] = []
+
+        for name in unresolved:
+            candidates = self.near_misses(name, vocabulary)
+            if candidates:
+                near[name] = candidates
+            sub = self._auto_substitution(candidates) if auto_substitute else None
+
+            if sub and sub["substituted"] in target_groups:
+                # A second spelling of a label already in the target set. This
+                # needs no biological judgement — it is a duplicate.
+                duplicates.append({"requested": name, "duplicate_of": sub["substituted"]})
+                continue
+
+            if sub:
+                idx = at_tp.index[at_tp[celltype_col] == sub["substituted"]].tolist()
+                target_groups[sub["substituted"]] = [int(i) for i in idx]
+                substituted.append({"requested": name, **sub})
+                continue
+
+            # EVERY remaining unresolved name needs biological judgement,
+            # whether or not it has a similar-LOOKING candidate. Gating this on
+            # the similarity cutoff would use string distance to decide which
+            # names deserve biological attention, which is exactly what string
+            # distance cannot do: measured on the 16hpf vocabulary, kidney
+            # (-> pronephros), eye (-> optic vesicle) and blood
+            # (-> hematopoietic system) all score below the suggestion cutoff,
+            # while cardiomyocyte scores above it and points at the wrong
+            # tissue. `candidates` may therefore be empty.
+            needs_judgement.append({"requested": name, "candidates": candidates})
+            still_unresolved.append(name)
+
+        target_indices = sorted({i for g in target_groups.values() for i in g})
+        background_indices = sorted(
+            int(i) for i in at_tp.index if int(i) not in set(target_indices)
+        )
+
+        out: Dict[str, Any] = {
+            "target_groups": target_groups,
+            "target_indices": target_indices,
+            "background_indices": background_indices,
+            "requested": ordered,
+            "resolved": list(target_groups.keys()),
+            "unresolved": still_unresolved,
+            "n_requested": len(ordered),
+            "n_resolved": len(target_groups),
+            "timepoint": timepoint,
+        }
+        if substituted:
+            out["targets_substituted"] = substituted
+            out["n_targets_substituted"] = len(substituted)
+        if duplicates:
+            out["targets_duplicate"] = duplicates
+        if needs_judgement:
+            # The field name is the instruction: a caller must decide, using
+            # biology rather than string distance.
+            out["needs_biological_judgement"] = needs_judgement
+        if near:
+            out["near_misses"] = near
+        if still_unresolved or needs_judgement:
+            out["available_celltypes"] = vocabulary
+        return out
+
+    def filter_celltypes(
+        self,
+        target_celltype: Union[str, List[str]],
+        timepoint: str = '16hpf'
+    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        Filter tasks by cell type and timepoint.
+
+        Args:
+            target_celltype: Target cell type name (e.g., 'myotome'), or a list
+                             of names for a multi-target design. With a list,
+                             background excludes ALL of them.
+            timepoint: Developmental timepoint (e.g., '16hpf')
+
+        Returns:
+            Tuple of (target_tasks, background_tasks) DataFrames
+        """
+        self._load_model()
+        celltype_col, timepoint_col = self._task_columns()
+
+        if not isinstance(target_celltype, str):
+            res = self.resolve_targets(target_celltype, timepoint)
+            target_tasks = self.task_df.loc[res["target_indices"]]
+            background_tasks = self.task_df.loc[res["background_indices"]]
+            print(
+                f"✓ Filtered tasks for {res['n_resolved']}/{res['n_requested']} "
+                f"targets at {timepoint}"
+            )
+            if res["unresolved"]:
+                print(f"  ⚠ unresolved: {res['unresolved']}")
+            print(f"  Target tasks: {len(target_tasks)}")
+            print(f"  Background tasks: {len(background_tasks)}")
+            return target_tasks, background_tasks
 
         # Filter for target
         target_mask = (
@@ -434,7 +769,7 @@ class ZebrafishDecimaTools:
     def optimize_sequence(
         self,
         start_sequence: str,
-        target_celltype: str,
+        target_celltype: Union[str, List[str]],
         timepoint: str = '16hpf',
         cargo_seq: str = '',
         max_iterations: int = 100,
@@ -452,6 +787,9 @@ class ZebrafishDecimaTools:
         peak_timepoint: Optional[str] = None,
         # Similarity-weighted objective parameters (optional)
         objective_mode: str = "log_gap",
+        # Multi-target: soft-min sharpness over per-target gaps. Ignored for a
+        # single target (soft_min of one value is that value).
+        softmin_beta: float = 4.0,
         similarity_power: float = 2.0,
         # Min-gap objective parameters (Schema 3)
         min_gap_top_k: int = 1,
@@ -546,11 +884,22 @@ class ZebrafishDecimaTools:
                 - num_iterations: Number of iterations run
                 - temporal_diagnostics: (if temporal_pattern set) Detailed temporal breakdown
         """
-        self._load_model()
-        from grelu.sequence.mutate import mutate
-
         # Determine if using temporal objective
         use_temporal = temporal_pattern is not None
+
+        # Fail loud on an unrecognised objective_mode, BEFORE loading the model
+        # or touching a GPU. The scoring cascade below ends in an else-branch
+        # that computes T - B (the `simple` objective), so without this check a
+        # typo'd or drifted mode name silently produces a `simple` run labelled
+        # as the requested one.
+        if not use_temporal and objective_mode not in ISM_OBJECTIVE_MODES:
+            raise ValueError(
+                f"unknown objective_mode {objective_mode!r}; supported: "
+                f"{sorted(ISM_OBJECTIVE_MODES)}"
+            )
+
+        self._load_model()
+        from grelu.sequence.mutate import mutate
 
         if use_temporal:
             # Validate temporal parameters
@@ -588,23 +937,58 @@ class ZebrafishDecimaTools:
             # For temporal mode, we don't use single-timepoint filtering
             target_indices = None
             background_indices = None
+            resolution = None
+            target_groups = None
+            use_multitarget = False
         else:
             # Standard single-timepoint mode
             temporal_objective = None
 
-            # Get task filters
-            target_tasks, background_tasks = self.filter_celltypes(
-                target_celltype, timepoint
-            )
+            # Resolve targets up front, before any scoring, so a dropped target
+            # is reported rather than discovered mid-run.
+            resolution = self.resolve_targets(target_celltype, timepoint)
 
-            if len(target_tasks) == 0:
+            if resolution["n_resolved"] == 0:
                 raise ValueError(
-                    f"No tasks found for {target_celltype} at {timepoint}"
+                    f"No tasks found for {resolution['requested']} at "
+                    f"{timepoint}. Available cell types at {timepoint}: "
+                    f"{resolution.get('available_celltypes', [])}"
                 )
 
-            # Get indices
-            target_indices = target_tasks.index.values
-            background_indices = background_tasks.index.values
+            target_groups = resolution["target_groups"]
+            target_indices = np.array(resolution["target_indices"])
+            background_indices = np.array(resolution["background_indices"])
+
+            if len(background_indices) == 0:
+                raise ValueError(
+                    f"No background heads left at {timepoint} after excluding "
+                    f"{resolution['n_resolved']} target(s). A specificity "
+                    "objective needs at least one off-target head."
+                )
+
+            # K>1 routes through the soft-min path; K==1 keeps the existing
+            # single-target cascade untouched (soft_min of one value is exact).
+            use_multitarget = len(target_groups) > 1
+
+            if use_multitarget and objective_mode not in self.MULTITARGET_OBJECTIVES:
+                raise ValueError(
+                    f"objective_mode {objective_mode!r} does not support "
+                    f"{len(target_groups)} targets; supported: "
+                    f"{sorted(self.MULTITARGET_OBJECTIVES)}."
+                )
+
+            if verbose and resolution["unresolved"]:
+                print(
+                    f"⚠ {len(resolution['unresolved'])} of "
+                    f"{resolution['n_requested']} requested targets have no "
+                    f"head at {timepoint} and were DROPPED (not scored as "
+                    f"zero): {resolution['unresolved']}"
+                )
+            if verbose and use_multitarget:
+                print(
+                    f"Multi-target soft-min over {len(target_groups)} targets "
+                    f"(beta={softmin_beta}): {list(target_groups)}"
+                )
 
         # Determine if using similarity-weighted objective
         use_similarity_weighted = (objective_mode == "similarity_weighted") and not use_temporal
@@ -638,7 +1022,12 @@ class ZebrafishDecimaTools:
                 print(f"  Optimizing against top-{min_gap_top_k} worst off-targets")
 
         # Determine if using hybrid weighted ratio (Schema 5) or two-phase
-        use_hybrid_ratio = (objective_mode == "hybrid_weighted_ratio") and not use_temporal
+        # Accept both spellings: the canonical docs and _compute_objective use
+        # "hybrid_ratio", the MCP enum used "hybrid_weighted_ratio". Matching
+        # only the latter sent "hybrid_ratio" to the simple-objective else.
+        use_hybrid_ratio = (
+            objective_mode in ("hybrid_ratio", "hybrid_weighted_ratio")
+        ) and not use_temporal
         use_two_phase = (objective_mode == "two_phase") and not use_temporal
         hybrid_weights = None
 
@@ -825,6 +1214,19 @@ class ZebrafishDecimaTools:
         results = []
         start_time = time.time()
 
+        # Track the trajectory PEAK, not just the final round. The loop applies
+        # its best per-round mutation unconditionally, so a run that plateaus or
+        # drifts after peaking would otherwise return a worse sequence than it
+        # found. For two_phase the peak is only tracked after the phase switch,
+        # because pre- and post-switch scores are on different scales.
+        peak = {
+            'score': float('-inf'),
+            'element': None,
+            'target_mean': None,
+            'background_mean': None,
+            'round': None,
+        }
+
         if verbose:
             print(f"Starting optimization:")
             print(f"  Element length: {element_length} bp")
@@ -870,7 +1272,20 @@ class ZebrafishDecimaTools:
                         )
 
                     # Calculate score based on objective type
-                    if use_temporal:
+                    if use_multitarget:
+                        # Soft-min over per-target gaps: the worst target
+                        # dominates, so an easy target cannot carry the score.
+                        (
+                            score, target_mean, background_mean, _per_target
+                        ) = self._compute_multitarget_objective(
+                            predictions,
+                            target_groups,
+                            background_indices,
+                            objective_mode=objective_mode,
+                            ratio_epsilon=ratio_epsilon,
+                            softmin_beta=softmin_beta,
+                        )
+                    elif use_temporal:
                         # Use temporal objective
                         score = temporal_objective(predictions)
                         diag = temporal_objective.get_diagnostics(predictions)
@@ -1005,6 +1420,19 @@ class ZebrafishDecimaTools:
             # Track specificity
             specificity_history.append(best_mutation['specificity'])
 
+            # Track the trajectory peak. For two_phase, only rounds at or after
+            # the switch are eligible: earlier rounds were scored by `simple`,
+            # whose values are not comparable with the post-switch objective.
+            peak_eligible = (not use_two_phase) or (round_num >= phase_switch_round)
+            if peak_eligible and best_mutation['specificity'] > peak['score']:
+                peak = {
+                    'score': best_mutation['specificity'],
+                    'element': current_element,
+                    'target_mean': best_mutation['target_mean'],
+                    'background_mean': best_mutation['background_mean'],
+                    'round': round_num + 1,
+                }
+
             # Check convergence
             converged = False
             if len(specificity_history) >= early_stopping_patience:
@@ -1071,15 +1499,112 @@ class ZebrafishDecimaTools:
             print(f"  Final score: {best_mutation['specificity']:.4f}")
             print(f"  Iterations: {len(results)}")
 
-        # Build result dict
+        # Build result dict. `best_*` is the trajectory PEAK; `final_round_*`
+        # preserves what this function returned before the peak fix, so a run
+        # that drifts after peaking no longer reports the drifted sequence as
+        # its best. If no round was peak-eligible (a two_phase run that stopped
+        # before its switch), fall back to the final round and say so.
+        if peak['element'] is None:
+            peak = {
+                'score': best_mutation['specificity'],
+                'element': current_element,
+                'target_mean': best_mutation['target_mean'],
+                'background_mean': best_mutation['background_mean'],
+                'round': len(results),
+            }
+            peak_is_final_round_fallback = True
+        else:
+            peak_is_final_round_fallback = False
+
         result = {
-            'best_sequence': current_element,
-            'best_score': best_mutation['specificity'],
+            'best_sequence': peak['element'],
+            'best_score': peak['score'],
+            'best_round': peak['round'],
             'history': history_df,
             'num_iterations': len(results),
-            'target_mean': best_mutation['target_mean'],
-            'background_mean': best_mutation['background_mean']
+            'target_mean': peak['target_mean'],
+            'background_mean': peak['background_mean'],
+            'final_round_sequence': current_element,
+            'final_round_score': best_mutation['specificity'],
+            'final_round_target_mean': best_mutation['target_mean'],
+            'final_round_background_mean': best_mutation['background_mean'],
+            'peak_is_final_round_fallback': peak_is_final_round_fallback,
         }
+
+        # Multi-target coverage + per-target activity at the PEAK sequence.
+        # These fields exist so a downstream summariser cannot report "optimized
+        # for all K cell types" without contradicting a field it can see.
+        if resolution is not None:
+            result['n_targets_requested'] = resolution['n_requested']
+            result['n_targets_optimized'] = resolution['n_resolved']
+            result['targets_requested'] = resolution['requested']
+            result['targets_optimized'] = resolution['resolved']
+            result['targets_dropped'] = resolution['unresolved']
+            if resolution.get('targets_substituted'):
+                result['targets_substituted'] = resolution['targets_substituted']
+                result['n_targets_substituted'] = resolution['n_targets_substituted']
+            if resolution.get('needs_biological_judgement'):
+                result['needs_biological_judgement'] = (
+                    resolution['needs_biological_judgement']
+                )
+            if resolution.get('near_misses'):
+                result['near_misses'] = resolution['near_misses']
+            if resolution['unresolved']:
+                result['targets_dropped_reason'] = (
+                    f"no head for this cell type at {timepoint} on the loaded "
+                    "checkpoint; dropped from the objective rather than scored "
+                    "as zero"
+                )
+                result['available_celltypes'] = resolution.get(
+                    'available_celltypes', []
+                )
+            result['softmin_beta'] = softmin_beta if use_multitarget else None
+            result['multitarget'] = use_multitarget
+
+            # Re-score the peak sequence to report per-target T honestly. This
+            # is one extra forward pass AFTER the optimization has finished, so
+            # a failure here must not discard a completed run: report the
+            # reason and keep best_sequence / best_score.
+            per_target = None
+            if use_multitarget and peak['element'] is not None:
+                try:
+                    peak_pred = self.predict_activity(
+                        element_sequence=peak['element'], cargo_seq=cargo_seq
+                    )
+                    _s, _t, _b, per_target = self._compute_multitarget_objective(
+                        peak_pred,
+                        target_groups,
+                        background_indices,
+                        objective_mode=objective_mode,
+                        ratio_epsilon=ratio_epsilon,
+                        softmin_beta=softmin_beta,
+                    )
+                except Exception as exc:  # noqa: BLE001 - never lose the run
+                    result['per_target_error'] = (
+                        f"peak re-scoring failed ({type(exc).__name__}: {exc}); "
+                        "best_sequence and best_score are unaffected, but "
+                        "per-target activity is unavailable and the dark-target "
+                        "check could not run"
+                    )
+                    if verbose:
+                        print(f"⚠ {result['per_target_error']}")
+
+            if per_target is not None:
+                result['per_target'] = per_target
+                result['per_target_T'] = {
+                    k: v['target_mean'] for k, v in per_target.items()
+                }
+                t_values = [v['target_mean'] for v in per_target.values()]
+                result['min_target_mean'] = min(t_values)
+                result['max_target_mean'] = max(t_values)
+                # Non-blocking flag: the aggregate floor is the gate (a mean
+                # over similar cell types is the intended use), but a target
+                # far below the group must not pass unnoticed.
+                mean_t = float(np.mean(t_values))
+                result['dark_targets'] = [
+                    k for k, v in per_target.items()
+                    if v['target_mean'] < max(0.5 * mean_t, 0.2)
+                ]
 
         # Add temporal diagnostics if using temporal objective
         if use_temporal:
@@ -1137,6 +1662,15 @@ class ZebrafishDecimaTools:
         elif use_log_gap:
             result['objective_mode'] = 'log_gap'
             result['ratio_epsilon'] = ratio_epsilon
+        elif use_target_only:
+            result['objective_mode'] = 'target_only'
+        else:
+            # Reached by objective_mode == "simple" (the cascade's else-branch)
+            # and by temporal_log_gap / baseline_temporal_log_gap, which have
+            # use_* flags but were never represented in this chain. Stamping
+            # here means every return path carries objective_mode, so a missing
+            # key can no longer hide which objective actually scored the run.
+            result['objective_mode'] = objective_mode
 
         return result
 
@@ -1180,6 +1714,91 @@ class ZebrafishDecimaTools:
             )
 
         return score, target_mean, background_mean
+
+    # ========================================================================
+    # Multi-target objective (soft-min over per-target gaps)
+    # ========================================================================
+
+    # Objectives for which a K-target soft-min is defined. The remaining modes
+    # (min_gap, similarity_weighted, two_phase, bent_*) fold the off-target set
+    # in ways that are not per-target separable, so multi-target is refused for
+    # them rather than approximated.
+    MULTITARGET_OBJECTIVES = frozenset({"log_gap", "simple", "target_only"})
+
+    @staticmethod
+    def soft_min(values: 'np.ndarray', beta: float) -> float:
+        """Differentiable minimum: -(1/beta) * log(sum(exp(-beta * v))).
+
+        beta -> 0 approaches the mean; beta -> inf approaches a hard min.
+        Exact for a single value (returns it unchanged), which is what keeps
+        K=1 runs numerically identical to the single-target path.
+        Computed in a shifted form so exp() cannot overflow.
+        """
+        v = np.asarray(values, dtype=float)
+        if v.size == 1:
+            return float(v[0])
+        if beta <= 0:
+            raise ValueError(f"soft_min beta must be > 0; got {beta}")
+        # logsumexp(-beta*v) computed around its max for numerical stability
+        z = -beta * v
+        zmax = float(np.max(z))
+        lse = zmax + float(np.log(np.sum(np.exp(z - zmax))))
+        return float(-lse / beta)
+
+    def _compute_multitarget_objective(
+        self,
+        predictions: 'np.ndarray',
+        target_groups: Dict[str, List[int]],
+        background_indices: 'np.ndarray',
+        objective_mode: str = "log_gap",
+        ratio_epsilon: float = 0.1,
+        softmin_beta: float = 4.0,
+    ) -> tuple:
+        """Aggregate K per-target gaps with a soft-min.
+
+        Each target's gap is computed against the SAME background mean, so the
+        per-target terms are directly comparable. The soft-min then makes the
+        WORST target dominate the score, which is what stops the optimizer from
+        abandoning a hard target and going tall in an easy one — the failure a
+        mean over targets permits.
+
+        Returns:
+            (score, target_mean, background_mean, per_target)
+            where per_target maps each name to {"target_mean", "gap"} and
+            target_mean is the mean over all target heads (reported for
+            continuity with the single-target path and for the Pareto floor).
+        """
+        if objective_mode not in self.MULTITARGET_OBJECTIVES:
+            raise ValueError(
+                f"objective_mode {objective_mode!r} does not support multiple "
+                f"targets; supported: {sorted(self.MULTITARGET_OBJECTIVES)}. "
+                "Use a single target_celltype for the other modes."
+            )
+        if not target_groups:
+            raise ValueError("target_groups is empty; nothing to optimize")
+
+        background_mean = float(predictions[background_indices].mean())
+
+        per_target: Dict[str, Dict[str, float]] = {}
+        gaps: List[float] = []
+        for name, idx in target_groups.items():
+            t = float(predictions[idx].mean())
+            if objective_mode == "log_gap":
+                gap = float(
+                    np.log(t + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                )
+            elif objective_mode == "simple":
+                gap = t - background_mean
+            else:  # target_only
+                gap = t
+            per_target[name] = {"target_mean": t, "gap": gap}
+            gaps.append(gap)
+
+        score = self.soft_min(np.array(gaps), beta=softmin_beta)
+        all_target_idx = sorted({i for g in target_groups.values() for i in g})
+        target_mean = float(predictions[all_target_idx].mean())
+
+        return score, target_mean, background_mean, per_target
 
     # ========================================================================
     # Simulated Annealing optimizer
@@ -1620,6 +2239,10 @@ class ZebrafishDecimaTools:
         mutations_per_offspring: int = 3,
         recombination_rate: float = 0.1,
         top_k: int = 10,
+        kappa: Optional[float] = 0.05,
+        rollout: bool = True,
+        max_rollout_depth: int = 20,
+        max_oracle_calls: Optional[int] = None,
         objective_mode: str = "log_gap",
         ratio_epsilon: float = 0.1,
         output_csv: Optional[str] = None,
@@ -1628,21 +2251,38 @@ class ZebrafishDecimaTools:
     ) -> Dict[str, Any]:
         """Optimize sequence using AdaLead evolutionary search.
 
-        Maintains a population of N sequences. Each generation:
-          1. Select top-k by fitness score.
-          2. Generate N offspring: mutate a random top-k parent (mutations_per_offspring
-             random base changes); with probability recombination_rate, swap a random
-             segment with a second top-k parent (single-point crossover).
-          3. Batch-score all N offspring in one GPU forward pass.
-          4. Keep the best N sequences from offspring + current population (elitist).
+        Implements Algorithm 1 of Sinai et al. Each generation:
+          1. Select the parent set adaptively: every sequence scoring within
+             ``kappa`` of the current best, so the pool SIZE tracks the score
+             distribution. This relative threshold is the "Ada" in AdaLead.
+          2. Seed one child per population slot: pick a parent, optionally
+             single-point-recombine with a second, then mutate.
+          3. **Greedy rollout.** Keep extending each child while the model says it
+             improved on its own previous score. All lineages advance in lockstep,
+             so each rollout depth costs one batched forward pass. Oracle calls per
+             generation are therefore data dependent, not fixed.
+          4. Keep the best N from the population plus everything the rollout saw
+             (elitist).
 
-        Total GPU calls: n_generations + 1 (initial scoring).
-        Total candidates: n_population * n_generations (default: 600).
-        Wall time: ~(n_generations + 1) * ~50s ≈ 25 min on H200.
+        Oracle-call count is data dependent because of step 3. Use
+        ``max_oracle_calls`` to cap it exactly for a budget-matched comparison; the
+        loop stops mid-generation when the next batch would exceed it, and the
+        returned dict reports ``oracle_calls``.
 
         Based on: Sinai et al. "AdaLead: A simple and robust adaptive greedy
         search algorithm for sequence design." arXiv:2010.02141 (2020).
         Adapted for DanioDecima's batched prediction API.
+
+        Deviation from the paper that remains: mutation applies a fixed count of
+        ``mutations_per_offspring`` distinct positions rather than an independent
+        per-position rate mu, so the realised edit count is constant instead of
+        Binomial(L, mu). Labelled minor in
+        docs/reviews/optimizer-implementation-audit-2026-08-11.md section 6b.
+
+        History: before 2026-08-12 neither the rollout nor the adaptive threshold
+        existed, which left an elitist (mu+lambda) genetic algorithm carrying
+        AdaLead's name. Pass ``kappa=None, rollout=False`` to reproduce that
+        earlier behaviour.
 
         Args:
             start_sequence: Starting sequence(s). Either a single 200bp string, or a
@@ -1657,7 +2297,17 @@ class ZebrafishDecimaTools:
             n_generations: Number of generations (default: 30).
             mutations_per_offspring: Random base changes per offspring (default: 3).
             recombination_rate: Probability of crossover per offspring (default: 0.1).
-            top_k: Parent pool size for recombination (default: 10).
+            top_k: Fixed parent-pool size, used ONLY when kappa is None (default: 10).
+            kappa: Adaptive parent threshold from the paper — parents are every
+                sequence scoring >= best - kappa*|best|, which equals (1-kappa)*best
+                for positive scores and stays well defined for negative ones
+                (log_gap can be negative early). Paper default 0.05. None restores
+                the pre-2026-08-12 fixed top_k selection.
+            rollout: Run the paper's greedy rollout (default: True). False restores
+                the pre-2026-08-12 single-mutant-per-parent behaviour.
+            max_rollout_depth: Safety bound on rollout length (default: 20).
+            max_oracle_calls: Hard cap on total forward passes, for budget-matched
+                comparisons. None means no cap.
             objective_mode: 'log_gap', 'simple', or 'hybrid_ratio'.
             ratio_epsilon: Epsilon for log_gap/ratio objectives.
             output_csv: Path to save per-generation trajectory CSV.
@@ -1760,53 +2410,110 @@ class ZebrafishDecimaTools:
             print(f"  Total candidates: {n_population * n_generations:,}")
             print(f"  Initial best: {best_score:.4f}")
 
-        # ── Evolutionary loop ─────────────────────────────────────────────
-        for gen in range(n_generations):
-            # Rank population by score and select top-k parents
-            ranked_idx = np.argsort(pop_scores)[::-1]
-            parents = [population[i] for i in ranked_idx[:top_k]]
+        def _mutate(seq_list):
+            """Change `mutations_per_offspring` distinct positions to other bases."""
+            child = list(seq_list)
+            positions = rng.choice(element_length, size=mutations_per_offspring,
+                                   replace=False)
+            for pos in positions:
+                child[pos] = rng.choice(bases[bases != child[pos]])
+            return child
 
-            # Generate n_population offspring
-            offspring = []
-            for _ in range(n_population):
-                # Pick random parent from top-k
-                parent = list(rng.choice(parents))
-
-                # Mutate: change mutations_per_offspring random positions
-                positions = rng.choice(element_length, size=mutations_per_offspring,
-                                       replace=False)
-                for pos in positions:
-                    parent[pos] = rng.choice(bases[bases != parent[pos]])
-
-                # Optional single-point crossover with a second parent
-                if recombination_rate > 0 and rng.random() < recombination_rate:
-                    parent2 = list(rng.choice(parents))
-                    xover_pt = rng.randint(1, element_length)
-                    parent = parent[:xover_pt] + parent2[xover_pt:]
-
-                offspring.append(''.join(parent))
-
-            # Batch-score all offspring — cap batch_size to avoid OOM with large populations
-            off_preds = self.predict_activity_batch(offspring, cargo_seq,
-                                                     batch_size=_score_batch_size)
-            if off_preds.ndim == 1:
-                off_preds = off_preds.reshape(1, -1)
-
-            off_scores, off_t, off_b = [], [], []
-            for i in range(n_population):
+        def _score_many(seqs):
+            """Batch-score sequences; returns (scores, targets, backgrounds)."""
+            preds = self.predict_activity_batch(seqs, cargo_seq,
+                                                batch_size=_score_batch_size)
+            if preds.ndim == 1:
+                preds = preds.reshape(1, -1)
+            out_s, out_t, out_b = [], [], []
+            for i in range(len(seqs)):
                 s, t, b = self._compute_objective(
-                    off_preds[i], target_indices, background_indices,
+                    preds[i], target_indices, background_indices,
                     objective_mode, ratio_epsilon,
                 )
-                off_scores.append(s)
-                off_t.append(t)
-                off_b.append(b)
+                out_s.append(s)
+                out_t.append(t)
+                out_b.append(b)
+            return out_s, out_t, out_b
 
-            # Elitist selection: keep best n_population from parents + offspring
-            combined_seqs = population + offspring
-            combined_scores = pop_scores + off_scores
-            combined_t = pop_t + off_t
-            combined_b = pop_b + off_b
+        oracle_calls = n_population          # the initial population scoring above
+        budget_exhausted = False
+
+        # ── Evolutionary loop ─────────────────────────────────────────────
+        for gen in range(n_generations):
+            if budget_exhausted:
+                break
+
+            # ── Parent selection ──────────────────────────────────────────
+            # Paper (Algorithm 1): the parent set is every sequence within kappa of
+            # the current best, so its SIZE adapts to the score distribution. That
+            # relative threshold is the "Ada" in AdaLead. kappa=None restores the
+            # earlier fixed top_k behaviour.
+            if kappa is None:
+                ranked_idx = np.argsort(pop_scores)[::-1]
+                parents = [population[i] for i in ranked_idx[:top_k]]
+            else:
+                best_now = max(pop_scores)
+                # (1 - kappa) * best for positive scores, written sign-safely
+                # because log_gap can be negative early on.
+                threshold = best_now - kappa * abs(best_now)
+                parents = [s for s, sc in zip(population, pop_scores)
+                           if sc >= threshold]
+                if not parents:                     # degenerate (e.g. NaN) — fall back
+                    parents = [population[int(np.argmax(pop_scores))]]
+
+            # ── Seed one child per population slot: recombine, then mutate ──
+            seeds, seed_parent_score = [], []
+            parent_score_of = dict(zip(population, pop_scores))
+            for _ in range(n_population):
+                pick = str(rng.choice(parents))
+                child = list(pick)
+                if (recombination_rate > 0 and len(parents) > 1
+                        and rng.random() < recombination_rate):
+                    other = list(str(rng.choice(parents)))
+                    xover_pt = rng.randint(1, element_length)
+                    child = child[:xover_pt] + other[xover_pt:]
+                seeds.append(_mutate(child))
+                seed_parent_score.append(parent_score_of.get(pick, max(pop_scores)))
+
+            # ── Greedy rollout ────────────────────────────────────────────
+            # Paper: keep extending a child while the MODEL says it improved on the
+            # previous step, so the number of oracle calls per generation is data
+            # dependent. All lineages advance in lockstep so each depth is one
+            # batched forward pass.
+            gen_seqs, gen_scores, gen_t, gen_b = [], [], [], []
+            alive = list(zip([''.join(s) for s in seeds], seed_parent_score))
+            depth = 0
+            while alive:
+                seqs = [s for s, _ in alive]
+                if max_oracle_calls is not None and oracle_calls + len(seqs) > max_oracle_calls:
+                    budget_exhausted = True
+                    break
+                s_list, t_list, b_list = _score_many(seqs)
+                oracle_calls += len(seqs)
+                gen_seqs.extend(seqs)
+                gen_scores.extend(s_list)
+                gen_t.extend(t_list)
+                gen_b.extend(b_list)
+
+                depth += 1
+                if not rollout or depth >= max_rollout_depth:
+                    break
+                # a lineage survives only while it beats its own previous score
+                nxt = []
+                for (seq, prev), sc in zip(alive, s_list):
+                    if sc > prev:
+                        nxt.append((''.join(_mutate(list(seq))), sc))
+                alive = nxt
+
+            if not gen_seqs:                        # budget ran out before any scoring
+                break
+
+            # Elitist selection over the population plus everything the rollout saw
+            combined_seqs = population + gen_seqs
+            combined_scores = pop_scores + gen_scores
+            combined_t = pop_t + gen_t
+            combined_b = pop_b + gen_b
             top_idx = np.argsort(combined_scores)[::-1][:n_population]
             population = [combined_seqs[i] for i in top_idx]
             pop_scores = [combined_scores[i] for i in top_idx]
@@ -1832,6 +2539,10 @@ class ZebrafishDecimaTools:
                 'background_mean': gen_best_b,
                 'pop_mean_score': float(np.mean(pop_scores)),
                 'pop_diversity': len(set(population)),
+                'oracle_calls': oracle_calls,
+                'n_scored_this_gen': len(gen_seqs),
+                'n_parents': len(parents),
+                'rollout_depth': depth,
                 'best_score': best_score,
                 'sequence': population[gen_best_idx],
                 'time_elapsed': elapsed,
@@ -1865,6 +2576,9 @@ class ZebrafishDecimaTools:
             'target_mean': best_t,
             'background_mean': best_b,
             'optimizer': 'adalead',
+            'oracle_calls': oracle_calls,
+            'kappa': kappa,
+            'rollout': rollout,
             'objective_mode': objective_mode,
             'ratio_epsilon': ratio_epsilon,
         }
@@ -1873,111 +2587,128 @@ class ZebrafishDecimaTools:
     # Gradient-based optimization (FastSeqProp)
     # ========================================================================
 
-    def _precompute_background(self, cargo_seq: str = ''):
+    def _precompute_background(
+        self,
+        cargo_seq: str = '',
+        minimal_promoter_seq: str = '',
+        element_length: int = 0,
+    ):
         """
-        Precompute and cache the frozen genomic background tensors.
+        Precompute and cache the frozen (non-differentiable) parts of the input.
 
-        Splits the one-hot encoded genomic sequence into left/right flanking
-        regions around the element+cargo insertion site. These are frozen
-        (no grad) and reused across all gradient steps.
+        The genomic background on either side of the insert, and the fixed
+        ``minimal_promoter_seq + cargo_seq`` tail that follows the element, are
+        one-hot encoded once and reused across every gradient step. The placement
+        comes from ``scaffold_layout``, i.e. from ``assemble_scaffolded_window``,
+        which is the same function the scoring path uses.
+
+        The cache key includes the minimal promoter and the element length,
+        because both move the insert: a promoter-anchored construct starts at
+        ``tss_offset - len(element + minP)``, not at ``tss_offset``.
 
         Args:
-            cargo_seq: Cargo sequence (e.g., EBFP) to include after the element.
+            cargo_seq: Transcript body placed downstream of the +1.
+            minimal_promoter_seq: Minimal promoter. '' selects legacy placement.
+            element_length: Length of the mutable element, in bp.
         """
-        if hasattr(self, '_bg_left') and self._bg_cargo_seq == cargo_seq:
-            return  # Already cached for this cargo
+        key = (cargo_seq, minimal_promoter_seq, int(element_length))
+        if getattr(self, '_bg_key', None) == key:
+            return  # Already cached for this scaffold + element length
 
         from grelu.sequence.format import strings_to_one_hot
 
-        full_seq = self._get_full_sequence()
+        element_start, frozen_tail, mask = scaffold_layout(
+            element_length, minimal_promoter_seq, cargo_seq,
+            self.tss_offset, self.window_size,
+        )
 
         # One-hot encode the full genomic background
         # strings_to_one_hot returns (4, L) without batch axis
-        bg_onehot = strings_to_one_hot(full_seq, add_batch_axis=False).float()
-        bg_onehot = bg_onehot.to(self.device)
+        bg_onehot = strings_to_one_hot(
+            self._get_full_sequence(), add_batch_axis=False
+        ).float().to(self.device)
 
-        # Element is placed at tss_offset; cargo follows immediately
-        cargo_len = len(cargo_seq)
-        insert_end = self.tss_offset + cargo_len  # element will be variable-length
+        # Left context (upstream of the element) and right context (downstream of
+        # the frozen tail). The element itself is the only differentiable block.
+        tail_end = element_start + element_length + len(frozen_tail)
+        self._bg_left = bg_onehot[:, :element_start].detach()
+        self._bg_right = bg_onehot[:, tail_end:].detach()
 
-        # Store left context (upstream of element)
-        self._bg_left = bg_onehot[:, :self.tss_offset].detach()
-
-        # If cargo_seq is provided, one-hot encode it (frozen)
-        if cargo_seq:
-            self._bg_cargo = strings_to_one_hot(
-                cargo_seq, add_batch_axis=False
+        # minP + cargo, one-hot encoded once and frozen.
+        if frozen_tail:
+            self._bg_tail = strings_to_one_hot(
+                frozen_tail, add_batch_axis=False
             ).float().to(self.device).detach()
         else:
-            self._bg_cargo = None
+            self._bg_tail = None
 
-        # Right context starts after element+cargo
-        # (will be set dynamically based on element length in _build_gradient_input)
-        self._bg_right_full = bg_onehot.detach()
-        self._bg_cargo_seq = cargo_seq
+        self._bg_mask = mask
+        self._bg_element_start = element_start
+        self._bg_key = key
 
     def _build_gradient_input(
         self,
         soft_element: torch.Tensor,
         cargo_seq: str = '',
+        minimal_promoter_seq: Optional[str] = None,
     ) -> torch.Tensor:
         """
-        Build full 524kb model input with differentiable element region.
+        Build the full model input with the element region differentiable.
 
-        Concatenates [bg_left | soft_element | cargo | bg_right] along the
-        position dimension, then appends a mask channel (1 where element+cargo,
-        0 elsewhere).
+        Scaffold-aware. With a non-empty minimal promoter the construct is
+        promoter-anchored: ``element + minP`` ends at the +1 and the cargo starts
+        at it. With an empty one it is the legacy element-at-TSS layout. Both come
+        from ``scaffold_layout`` / ``assemble_scaffolded_window``, so the tensor
+        built here decodes to the exact string ``predict_activity`` scores. Before
+        this was wired the gradient path always used legacy placement, so on the
+        real reporter FastSeqProp optimized one construct and was scored on
+        another, 129 bp away.
+
+        Concatenates ``[bg_left | soft_element | minP+cargo | bg_right]`` along the
+        position dimension, then appends the insert mask channel.
 
         Args:
             soft_element: (batch, 4, element_length) - soft one-hot from STE
             cargo_seq: Cargo sequence string
+            minimal_promoter_seq: Minimal promoter. ``None`` reads the instance
+                scaffold, matching what ``predict_activity`` does.
 
         Returns:
-            (batch, 5, 524288) - ready for model.forward()
+            (batch, 5, window_size) - ready for model.forward()
         """
-        self._precompute_background(cargo_seq)
-
+        mp_seq = (
+            self.minimal_promoter_seq if minimal_promoter_seq is None
+            else minimal_promoter_seq
+        ) or ''
         batch_size = soft_element.shape[0]
         elem_len = soft_element.shape[2]
-        cargo_len = len(cargo_seq)
-        total_insert = elem_len + cargo_len
+        self._precompute_background(cargo_seq, mp_seq, elem_len)
 
-        # Expand left background to batch size
-        bg_left = self._bg_left.unsqueeze(0).expand(batch_size, -1, -1)
+        # Build the window: frozen left | differentiable element | frozen tail |
+        # frozen right.
+        parts = [self._bg_left.unsqueeze(0).expand(batch_size, -1, -1), soft_element]
+        if self._bg_tail is not None:
+            parts.append(self._bg_tail.unsqueeze(0).expand(batch_size, -1, -1))
+        parts.append(self._bg_right.unsqueeze(0).expand(batch_size, -1, -1))
 
-        # Build the insertion region
-        parts = [bg_left, soft_element]
-
-        if self._bg_cargo is not None:
-            cargo_expanded = self._bg_cargo.unsqueeze(0).expand(batch_size, -1, -1)
-            parts.append(cargo_expanded)
-
-        # Right background: everything after element+cargo
-        right_start = self.tss_offset + total_insert
-        bg_right = self._bg_right_full[:, right_start:].unsqueeze(0).expand(
-            batch_size, -1, -1
-        )
-        parts.append(bg_right)
-
-        # Concatenate along position dimension
         seq_tensor = torch.cat(parts, dim=2)  # (batch, 4, L)
 
-        # Ensure correct total length (trim or pad if needed)
-        current_len = seq_tensor.shape[2]
-        if current_len > self.window_size:
-            seq_tensor = seq_tensor[:, :, :self.window_size]
-        elif current_len < self.window_size:
-            pad_len = self.window_size - current_len
-            seq_tensor = F.pad(seq_tensor, (0, pad_len), value=0.0)
+        # scaffold_layout already refuses a construct that does not fit, so a
+        # length mismatch here means the pieces were assembled wrongly. The old
+        # code silently trimmed or zero-padded, which turned an overflowing
+        # construct into a plausible-looking wrong input.
+        if seq_tensor.shape[2] != self.window_size:
+            raise AssertionError(
+                f"assembled gradient input is {seq_tensor.shape[2]} bp, expected "
+                f"{self.window_size}"
+            )
 
-        # Build mask channel: 1 where element+cargo, 0 elsewhere
-        mask = torch.zeros(
-            batch_size, 1, self.window_size,
-            device=soft_element.device, dtype=soft_element.dtype
-        )
-        mask[:, :, self.tss_offset:self.tss_offset + total_insert] = 1.0
+        # Insert mask, taken from the same placement as the sequence.
+        mask = torch.as_tensor(
+            self._bg_mask, device=soft_element.device, dtype=soft_element.dtype
+        ).reshape(1, 1, self.window_size).expand(batch_size, -1, -1)
 
-        # Concatenate sequence + mask → (batch, 5, 524288)
+        # Concatenate sequence + mask → (batch, 5, window_size)
         full_input = torch.cat([seq_tensor, mask], dim=1)
 
         return full_input
@@ -2132,13 +2863,32 @@ class ZebrafishDecimaTools:
         # Scale up for peaked initialization (softmax(5*onehot) ≈ 0.99 at correct base)
         logits = torch.nn.Parameter(element_onehot.clone() * 5.0)
 
-        # 2. Precompute genomic background (fixed, detached)
-        self._precompute_background(cargo_seq)
+        # 2. Precompute genomic background (fixed, detached). Same scaffold the
+        # hard evaluation below scores under: predict_activity reads
+        # self.minimal_promoter_seq, and so does _build_gradient_input.
+        self._precompute_background(
+            cargo_seq, self.minimal_promoter_seq or '', element_length
+        )
 
-        # 3. Set model to train mode for gradient flow, but freeze its params
-        # We need train mode so batch norm / dropout behave consistently,
-        # but model params stay frozen — only logits are learnable.
-        self.model.train()
+        # 3. Freeze the model's params. Gradients flow to `logits` regardless of
+        # mode, so the oracle stays in eval() throughout.
+        #
+        # This previously called self.model.train(), on the reasoning that train
+        # mode made "batch norm / dropout behave consistently". That is inverted.
+        # Train mode activates dropout and makes BatchNorm use batch statistics
+        # while MUTATING running_mean / running_var -- buffers, which
+        # requires_grad=False does not protect. Two measured consequences:
+        #   - absolute activity inflated ~95% (T 0.082716 -> 0.161456 on a control).
+        #     That cancels in log_gap only when T and B move together, and it did
+        #     NOT cancel on this optimizer's own output: FSP-STE's log_gap was
+        #     0.535 as recorded and 0.861 when re-measured in eval mode.
+        #   - eval-mode log_gap drifted -0.020359 after 40 train-mode forwards, and
+        #     cumulatively. The periodic hard evaluation below runs INSIDE that
+        #     window, so `best_result` was a max over ~50 evaluations of a moving
+        #     target, and the drifted buffers outlived the call.
+        # See docs/reviews/optimizer-implementation-audit-2026-08-11.md section F1b.
+        _caller_was_training = self.model.training
+        self.model.eval()
         for param in self.model.parameters():
             param.requires_grad = False
 
@@ -2177,145 +2927,151 @@ class ZebrafishDecimaTools:
             print(f"  Gumbel-softmax: {use_gumbel}")
             print(f"  Eval every: {eval_every} steps")
 
-        for step in range(max_iterations):
-            optimizer.zero_grad()
+        try:
+            for step in range(max_iterations):
+                optimizer.zero_grad()
 
-            # --- Logit normalization (FastSeqProp key innovation) ---
-            if logit_normalization:
-                # Per-position centering and scaling across the 4 bases
-                normed = (logits - logits.mean(dim=0, keepdim=True)) / (
-                    logits.std(dim=0, keepdim=True) + 1e-8
-                )
-            else:
-                normed = logits
-
-            # --- Sequence sampling ---
-            soft = torch.softmax(normed / current_temp, dim=0)  # (4, L) for entropy
-
-            if use_gumbel:
-                # Gumbel-softmax: stochastic sampling with STE gradients
-                element_ste = F.gumbel_softmax(normed, tau=current_temp, hard=True, dim=0)
-            else:
-                # Deterministic STE (original FastSeqProp)
-                hard = F.one_hot(soft.argmax(dim=0), 4).T.float()  # (4, L) discrete
-                element_ste = hard.detach() + soft - soft.detach()  # STE trick
-
-            # --- Build full 524kb input ---
-            full_input = self._build_gradient_input(
-                element_ste.unsqueeze(0), cargo_seq
-            )  # (1, 5, 524288)
-
-            # --- Forward pass through Decima ---
-            predictions = self.model.forward(full_input).squeeze()  # (n_tasks,)
-
-            # --- Compute differentiable objective ---
-            loss = self._compute_gradient_objective(
-                predictions, target_indices, background_indices,
-                objective_mode, **obj_kwargs
-            )
-
-            # --- Optional entropy regularization ---
-            if entropy_weight > 0:
-                entropy = -(soft * torch.log(soft + 1e-10)).sum()
-                loss = loss - entropy_weight * entropy  # encourage exploration
-
-            # --- Backward + update ---
-            loss.backward()
-            optimizer.step()
-
-            # --- Temperature annealing ---
-            current_temp *= temperature_anneal
-
-            # --- Periodic hard-sequence evaluation ---
-            if step % eval_every == 0 or step == max_iterations - 1:
-                with torch.no_grad():
-                    # Decode argmax sequence
-                    hard_indices = logits.argmax(dim=0)  # (L,)
-                    bases = ['A', 'C', 'G', 'T']
-                    hard_seq = ''.join(bases[idx.item()] for idx in hard_indices)
-
-                    # Proper hard-sequence evaluation (matches ISM scoring)
-                    hard_preds = self.predict_activity(hard_seq, cargo_seq)
-
-                    target_mean = float(hard_preds[target_indices].mean())
-                    bg_mean = float(hard_preds[background_indices].mean())
-
-                    # Compute hard-eval score using the same objective logic
-                    if objective_mode == "simple":
-                        hard_score = target_mean - bg_mean
-                    elif objective_mode == "log_gap":
-                        hard_score = (
-                            np.log(target_mean + ratio_epsilon) -
-                            np.log(bg_mean + ratio_epsilon)
-                        )
-                    elif objective_mode == "min_gap":
-                        bg_acts = hard_preds[background_indices]
-                        k = min(min_gap_top_k, len(bg_acts))
-                        bg_worst = np.partition(bg_acts, -k)[-k:].mean()
-                        hard_score = target_mean - lambda_offtarget * bg_worst
-                    elif objective_mode == "target_only":
-                        hard_score = target_mean
-                    else:
-                        hard_score = target_mean - bg_mean
-
-                    # Count edits from start
-                    n_edits = sum(
-                        1 for a, b in zip(start_sequence, hard_seq) if a != b
+                # --- Logit normalization (FastSeqProp key innovation) ---
+                if logit_normalization:
+                    # Per-position centering and scaling across the 4 bases
+                    normed = (logits - logits.mean(dim=0, keepdim=True)) / (
+                        logits.std(dim=0, keepdim=True) + 1e-8
                     )
+                else:
+                    normed = logits
 
-                    record = {
-                        'step': step,
-                        'loss': float(loss.item()),
-                        'hard_score': hard_score,
-                        'target_mean': target_mean,
-                        'background_mean': bg_mean,
-                        'temperature': current_temp,
-                        'n_edits': n_edits,
-                        'sequence': hard_seq,
-                        'time_elapsed': time.time() - start_time,
-                    }
-                    results.append(record)
+                # --- Sequence sampling ---
+                soft = torch.softmax(normed / current_temp, dim=0)  # (4, L) for entropy
 
-                    # Incremental CSV save
-                    if output_csv:
-                        pd.DataFrame(results).to_csv(output_csv, index=False)
+                if use_gumbel:
+                    # Gumbel-softmax: stochastic sampling with STE gradients
+                    element_ste = F.gumbel_softmax(normed, tau=current_temp, hard=True, dim=0)
+                else:
+                    # Deterministic STE (original FastSeqProp)
+                    hard = F.one_hot(soft.argmax(dim=0), 4).T.float()  # (4, L) discrete
+                    element_ste = hard.detach() + soft - soft.detach()  # STE trick
 
-                    # Update best
-                    if hard_score > best_result['score']:
-                        best_result = {
-                            'score': hard_score,
-                            'sequence': hard_seq,
+                # --- Build full 524kb input ---
+                full_input = self._build_gradient_input(
+                    element_ste.unsqueeze(0), cargo_seq
+                )  # (1, 5, 524288)
+
+                # --- Forward pass through Decima ---
+                predictions = self.model.forward(full_input).squeeze()  # (n_tasks,)
+
+                # --- Compute differentiable objective ---
+                loss = self._compute_gradient_objective(
+                    predictions, target_indices, background_indices,
+                    objective_mode, **obj_kwargs
+                )
+
+                # --- Optional entropy regularization ---
+                if entropy_weight > 0:
+                    entropy = -(soft * torch.log(soft + 1e-10)).sum()
+                    loss = loss - entropy_weight * entropy  # encourage exploration
+
+                # --- Backward + update ---
+                loss.backward()
+                optimizer.step()
+
+                # --- Temperature annealing ---
+                current_temp *= temperature_anneal
+
+                # --- Periodic hard-sequence evaluation ---
+                if step % eval_every == 0 or step == max_iterations - 1:
+                    with torch.no_grad():
+                        # Decode argmax sequence
+                        hard_indices = logits.argmax(dim=0)  # (L,)
+                        bases = ['A', 'C', 'G', 'T']
+                        hard_seq = ''.join(bases[idx.item()] for idx in hard_indices)
+
+                        # Proper hard-sequence evaluation (matches ISM scoring)
+                        hard_preds = self.predict_activity(hard_seq, cargo_seq)
+
+                        target_mean = float(hard_preds[target_indices].mean())
+                        bg_mean = float(hard_preds[background_indices].mean())
+
+                        # Compute hard-eval score using the same objective logic
+                        if objective_mode == "simple":
+                            hard_score = target_mean - bg_mean
+                        elif objective_mode == "log_gap":
+                            hard_score = (
+                                np.log(target_mean + ratio_epsilon) -
+                                np.log(bg_mean + ratio_epsilon)
+                            )
+                        elif objective_mode == "min_gap":
+                            bg_acts = hard_preds[background_indices]
+                            k = min(min_gap_top_k, len(bg_acts))
+                            bg_worst = np.partition(bg_acts, -k)[-k:].mean()
+                            hard_score = target_mean - lambda_offtarget * bg_worst
+                        elif objective_mode == "target_only":
+                            hard_score = target_mean
+                        else:
+                            hard_score = target_mean - bg_mean
+
+                        # Count edits from start
+                        n_edits = sum(
+                            1 for a, b in zip(start_sequence, hard_seq) if a != b
+                        )
+
+                        record = {
                             'step': step,
+                            'loss': float(loss.item()),
+                            'hard_score': hard_score,
                             'target_mean': target_mean,
                             'background_mean': bg_mean,
+                            'temperature': current_temp,
+                            'n_edits': n_edits,
+                            'sequence': hard_seq,
+                            'time_elapsed': time.time() - start_time,
                         }
-                        no_improvement_count = 0
-                    else:
-                        no_improvement_count += 1
+                        results.append(record)
 
-                    # Progress reporting
-                    if verbose:
-                        print(
-                            f"Step {step:4d}: "
-                            f"loss={loss.item():.4f}, "
-                            f"score={hard_score:.4f}, "
-                            f"target={target_mean:.4f}, "
-                            f"bg={bg_mean:.4f}, "
-                            f"edits={n_edits}, "
-                            f"temp={current_temp:.4f}"
-                        )
+                        # Incremental CSV save
+                        if output_csv:
+                            pd.DataFrame(results).to_csv(output_csv, index=False)
 
-                    # Early stopping
-                    if no_improvement_count >= early_stopping_patience:
+                        # Update best
+                        if hard_score > best_result['score']:
+                            best_result = {
+                                'score': hard_score,
+                                'sequence': hard_seq,
+                                'step': step,
+                                'target_mean': target_mean,
+                                'background_mean': bg_mean,
+                            }
+                            no_improvement_count = 0
+                        else:
+                            no_improvement_count += 1
+
+                        # Progress reporting
                         if verbose:
                             print(
-                                f"Early stopping at step {step} "
-                                f"({early_stopping_patience} evals without improvement)"
+                                f"Step {step:4d}: "
+                                f"loss={loss.item():.4f}, "
+                                f"score={hard_score:.4f}, "
+                                f"target={target_mean:.4f}, "
+                                f"bg={bg_mean:.4f}, "
+                                f"edits={n_edits}, "
+                                f"temp={current_temp:.4f}"
                             )
-                        break
 
-        # Restore model to eval mode
-        self.model.eval()
+                        # Early stopping
+                        if no_improvement_count >= early_stopping_patience:
+                            if verbose:
+                                print(
+                                    f"Early stopping at step {step} "
+                                    f"({early_stopping_patience} evals without improvement)"
+                                )
+                            break
+
+        finally:
+            # Mode is state on a process-wide singleton, so restore whatever the
+            # caller had even if the loop raised.
+            if _caller_was_training:
+                self.model.train()
+            else:
+                self.model.eval()
 
         # Final results
         history_df = pd.DataFrame(results)

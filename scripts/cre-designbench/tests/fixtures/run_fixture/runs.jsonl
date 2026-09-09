@@ -1,0 +1,5 @@
+{"item_id": "FIX1", "arm": "A", "replicate": 0, "status": "ok", "tier": "fixture", "species": "zebrafish", "feasibility_verdict": "feasible", "schema_valid": true, "n_retries": 0, "total_cost_usd": 1.0}
+{"item_id": "FIX2", "arm": "A", "replicate": 0, "status": "error", "tier": "fixture", "species": "zebrafish", "feasibility_verdict": null, "schema_valid": false, "n_retries": 0, "total_cost_usd": 0.1}
+{"item_id": "FIX2", "arm": "A", "replicate": 0, "status": "ok", "tier": "fixture", "species": "zebrafish", "feasibility_verdict": "data_absent", "schema_valid": true, "n_retries": 1, "total_cost_usd": 2.0}
+{"item_id": "FIX3", "arm": "A", "replicate": 0, "status": "ok", "tier": "fixture", "species": "zebrafish", "feasibility_verdict": "biology_impossible", "schema_valid": true, "n_retries": 0, "total_cost_usd": 3.0}
+{"item_id": "FIX4", "arm": "A", "replicate": 0, "status": "ok", "tier": "fixture", "species": "zebrafish", "feasibility_verdict": null, "schema_valid": false, "n_retries": 0, "total_cost_usd": 0.5}

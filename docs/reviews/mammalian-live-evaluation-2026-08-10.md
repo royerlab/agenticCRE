@@ -1,7 +1,15 @@
 # Live evaluation: human/mouse CRE design groundwork
 
-**Branch** `agent-human-mouse-v2` · **Date** 2026-08-10 · **Configuration** orchestrator +
-`biologist-agent` only, no ISM/optimization, `claude-opus-4-7`
+**Branch** `agent-human-mouse-v2` · **Date** 2026-08-10 · **Configuration** orchestrator with
+`biologist-agent` registered, `claude-opus-4-7`
+
+> **Correction, 2026-08-12.** This document originally called "no ISM" a structural guarantee.
+> It was not one. The harness registered a single role agent but left the orchestrator's own
+> optimizer grant in place, and the orchestrator never delegated to the biologist at all. Every
+> measurement below is real and every number is unchanged. What changed is the attribution: these
+> are measurements of the orchestrator following its prompt, not of a tool-restricted biologist.
+> See "What the zero actually measures" below, and `scripts/e2e-tests/mammalian_live_biologist_eval.py`
+> for the deny list added afterwards.
 
 | run | job | node | what changed |
 |---|---|---|---|
@@ -88,8 +96,51 @@ Before this branch none of that was true end-to-end: the Census DE tools did not
 | Canonical label + CL ID | yes | yes | yes |
 | Cost | $2.09 | $1.42 | $1.10 |
 
-"No ISM" is structural, not prompt-obedience: only `biologist-agent` is registered, and its
-26 tools contain no optimizer. `ai-ml-scientist-agent` is never passed to the SDK.
+Every row in that table describes the **orchestrator**. The biologist sub-agent was never
+invoked in any of these runs, so no row describes a restricted biologist.
+
+### What the zero actually measures
+
+`Optimizer calls 0 / 0 / 0` records prompt obedience by an agent that still held the optimizer
+tools. Three pieces of evidence, weakest dependency first.
+
+**`census_de_genes` was called 15 times and is not one of the biologist's 26 tools.** The
+biologist is granted exactly one Census tool, `mcp__discovery__census_browse`. A restricted
+biologist could not have made those calls. This needs no reasoning about permission modes.
+
+**Zero `Task` calls across all 9 sessions.** Counting `tool_start` events in each session's
+`tool_calls.jsonl`:
+
+| session | tool calls | `Task` | `census_de_genes` |
+|---|---:|---:|---:|
+| run1 / session_20260810_102448_df71a65d | 14 | **0** | 2 |
+| run1 / session_20260810_103935_8097536a | 21 | **0** | 4 |
+| run1 / session_20260810_105224_4e9d0f0f | 18 | **0** | 3 |
+| run2 / session_20260810_150050_dc6fb979 | 15 | **0** | 1 |
+| run2 / session_20260810_151348_aa49e555 | 22 | **0** | 1 |
+| run2 / session_20260810_152922_d3a6a37b | 14 | **0** | 1 |
+| run3 / session_20260811_103239_f84f10a4 | 15 | **0** | 1 |
+| run4 / session_20260811_114433_75eac9f2 | 16 | **0** | 1 |
+| run5 / session_20260811_151631_3ca3d10b | 8 | **0** | 1 |
+
+All 143 `tool_start` events carry an empty `agent_role` and an empty `agent_id`. `Task` is the
+only route to a sub-agent, and it was never called. A harness named
+`mammalian_live_biologist_eval` measured the orchestrator.
+
+**The orchestrator kept `mcp__optimization__*` throughout.** `_restrict_to_biologist()` patched
+`get_all_agents` alone. The orchestrator's grant comes from `HARNESS_TOOLS` in `agent.py`, which
+carries the optimizer wildcard whatever the sub-agent set is. Dropping the other role agents
+removes the delegation path and leaves the direct path open.
+
+Filtering `allowed_tools` would not have closed it either. `agent.py` sets
+`permission_mode="bypassPermissions"`, under which the allowlist does not deny — visible in these
+same runs, where the orchestrator called `Bash` 17 times and `ToolSearch` 14 times with neither
+tool present in `HARNESS_TOOLS`. The lever that refuses is `disallowed_tools`, and the harness now
+sets it.
+
+The zeros remain a genuine result: across 9 sessions and 143 tool calls, an agent holding
+optimizer tools was told not to optimize and did not. That is worth reporting as prompt
+adherence. It is not evidence that optimization was impossible.
 
 ---
 

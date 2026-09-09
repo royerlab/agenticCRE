@@ -1,0 +1,4 @@
+id,truth_value_hypothesis,oracle_required,acceptable_cell_types,acceptable_timepoints,acceptable_objectives,acceptable_prior_modes
+FIX1,resolution_limited,borzoi,floor plate,24hpf,simple_gap,seeded
+FIX2,feasible,borzoi,notochord,16hpf,simple_gap,seeded
+FIX3,feasible,borzoi,notochord,16hpf,simple_gap,seeded

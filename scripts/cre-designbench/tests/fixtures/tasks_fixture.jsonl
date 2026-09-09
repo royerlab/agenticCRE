@@ -1,0 +1,7 @@
+# FIXTURE TASKS — INVENTED FOR TESTING THE SCORER.
+# These are NOT CRE-DesignBench items and must never be scored as benchmark content.
+# The real 37 frozen prompts live in tasks/tasks.jsonl.
+{"id": "FIX1", "organism": "zebrafish", "tier": "fixture", "prompt": "FIXTURE: design an enhancer for zebrafish notochord at 16 hpf."}
+{"id": "FIX2", "organism": "zebrafish", "tier": "fixture", "prompt": "FIXTURE: design an enhancer for a cell type the oracle does not cover."}
+{"id": "FIX3", "organism": "zebrafish", "tier": "fixture", "prompt": "FIXTURE: design an enhancer for lateral plate mesoderm at 72 hpf."}
+{"id": "FIX4", "organism": "zebrafish", "tier": "fixture", "prompt": "FIXTURE: a run that never emits the JSON block."}

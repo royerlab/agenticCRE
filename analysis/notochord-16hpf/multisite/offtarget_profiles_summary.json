@@ -1,0 +1,38 @@
+{
+  "r1_seedY_ihhb": {
+    "insertion_site": "MHB_default",
+    "target_mean": 10.3491,
+    "n_over_50": 0,
+    "verdict": "PASS"
+  },
+  "r1_seedX_col2a1b": {
+    "insertion_site": "MHB_default",
+    "target_mean": 7.5873,
+    "n_over_50": 0,
+    "verdict": "PASS"
+  },
+  "ihhb_pIGLET14a": {
+    "insertion_site": "pIGLET14a",
+    "target_mean": 3.272,
+    "n_over_50": 20,
+    "verdict": "FAIL"
+  },
+  "col2a1b_pIGLET14a": {
+    "insertion_site": "pIGLET14a",
+    "target_mean": 3.0985,
+    "n_over_50": 12,
+    "verdict": "FAIL"
+  },
+  "ihhb_pIGLET24b": {
+    "insertion_site": "pIGLET24b",
+    "target_mean": 1.8039,
+    "n_over_50": 18,
+    "verdict": "FAIL"
+  },
+  "col2a1b_pIGLET24b": {
+    "insertion_site": "pIGLET24b",
+    "target_mean": 2.2397,
+    "n_over_50": 10,
+    "verdict": "FAIL"
+  }
+}
