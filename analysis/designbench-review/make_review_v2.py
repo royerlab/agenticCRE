@@ -3152,6 +3152,24 @@ def main():
               "the likely source; ship the pair together.")
     dest = Path(__file__).with_name(
         _os.environ.get("DBRV2_OUT") or "designbench-review-v2.html")
+
+    # The masthead said "run3" for the whole of run4, in the top-left corner,
+    # because it was hand-typed HTML while everything else read BUILD. Derive it
+    # so it cannot drift again, and fail the build if the derivation misses.
+    out = out.replace("__BUILDNAME__", BUILD)
+    if "__BUILDNAME__" in out:
+        raise SystemExit("the masthead placeholder was not substituted.")
+    _brand = out[out.find('<div class="brand">'):][:200]
+    if BUILD not in _brand:
+        raise SystemExit(
+            "the masthead does not name this build (%s).\n"
+            "  A reviewer is asked to quote the build; it has to be on the page."
+            % BUILD)
+    for _stale in ("run3", "run4b" if BUILD != "run4b" else "\x00"):
+        if _stale != BUILD and _stale in _brand:
+            raise SystemExit(
+                "the masthead still names %s while BUILD is %s." % (_stale, BUILD))
+
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
@@ -3615,7 +3633,7 @@ TEMPLATE = r"""<!doctype html>
 <body>
 
 <div class="topbar">
-  <div class="brand">Agent Decision Review<span>CRE-DesignBench &middot; run3</span></div>
+  <div class="brand">Agent Decision Review<span>CRE-DesignBench &middot; __BUILDNAME__</span></div>
   <div class="where">
     <button class="step" id="prev" title="Previous task (left arrow)" aria-label="Previous task">&#8592;</button>
     <div class="wh-t"><b id="curid">&mdash;</b><span id="curn">of &mdash;</span></div>
@@ -5445,9 +5463,20 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
     if (applied && window.DBRENDER) window.DBRENDER.lastEvidence = applied;
   });
 
-  window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml,
-                      applyEvidence: applyEvidence, evFields: EV_FIELDS,
-                      evState: EV_STATE, lastEvidence: null };
+  /* tokensToHtml was deleted with the unreachable renderer in 319c7b1, but this
+     object still named it. A bare reference to a missing identifier throws
+     ReferenceError HERE, one statement before the try below, so the rest of this
+     script never ran: no reviewer picker, no Export button, no Submit. The page
+     looked fine because the panes are server-rendered. Assemble inside the try
+     so the next dead reference reports itself in the title instead. */
+  try {
+    window.DBRENDER = { build: build, ids: [],
+                        applyEvidence: applyEvidence, evFields: EV_FIELDS,
+                        evState: EV_STATE, lastEvidence: null };
+  } catch (e) {
+    document.title = 'RENDER THREW: ' + (e && e.message ? e.message : e);
+    throw e;
+  }
   /* Cheap insurance, and the single line that would have turned a day of blind
      verification into one Chrome run. build() threw and the page went blank while
      every static check stayed green, because separate <script> blocks evaluate
