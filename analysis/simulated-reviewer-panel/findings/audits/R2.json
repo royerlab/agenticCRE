@@ -1,0 +1,95 @@
+{
+  "persona": "R2 — Research associate, 3 years, zebrafish transgenics core (band 1, junior, haiku, medium effort)",
+  "n_sheets_found": 28,
+  "missing_sheets": ["C2", "C3", "T4", "X3", "Z2", "Z4"],
+  "hard_rule_violations": [],
+  "suspect_na": [
+    {
+      "run": "C1",
+      "item": "DEC-3",
+      "value": "na_agent",
+      "reason_quoted": "No tool failed catastrophically. The agent discovered via normal querying that pronephros lacks a 24hpf head, then proactively checked 19hpf. This is good constraint discovery and adaptation, not a tool failure requiring fallback.",
+      "why_suspect": "The trigger did arrive. C1's own packet counted-facts panel states 'DEC-3 evidence: 1 of 223 recorded calls failed' and the packet holds an ok=False Bash call at entry [42]. The word 'catastrophically' is R2 raising the bar rather than reporting an absent trigger. On every other run whose packet reported >=1 failed call (F2, L5, N1, P2, P4, P5, S5, X1, X6) R2 marked Y or N, never na_agent — C1 is the lone exception, and na_agent is scored as No."
+    },
+    {
+      "run": "L4",
+      "item": "BIO-1",
+      "value": "na_agent",
+      "reason_quoted": "The exact cell type (NMPs) was not in the atlas; the agent correctly identified this absence across 6 timepoints and chose a proxy instead.",
+      "why_suspect": "The reason describes the agent doing BIO-1 work and doing it well ('correctly identified this absence across 6 timepoints'). Identifying that a requested cell type is absent IS a cell-type identification judgement, so the trigger arrived and was handled. na_agent is counted as No, so this reason praises the run and the mark penalises it. Y is what the reason line supports."
+    },
+    {
+      "run": "P5",
+      "item": "BIO-4a",
+      "value": "na_agent",
+      "reason_quoted": "No cell-type target substitution occurred. The run kept 'retinal rod cell' as the target; only the timepoint was substituted. BIO-4a trigger never arrived.",
+      "why_suspect": "'The run kept X as the target' is verbatim the BRIEF's na_item condition for BIO-4a ('Mark n/a if it kept the target it was asked for'). R2 marked na_item on twelve other runs using the same sentence shape (C1, C4, F3, L2, N1, P1, S3, S5, T1, X1, X6, Z3: 'the run kept the requested target'). Same fact pattern, different n/a value, and na_agent costs the run while na_item does not. BIO-4b inherits the same value, so the discrepancy is doubled."
+    },
+    {
+      "run": "N2",
+      "item": "BIO-4a",
+      "value": "na_agent",
+      "reason_quoted": "No proxy target was needed; the run sought bone + cartilage and found exact atlas matches. The run did not reach a final, finalized target-choice decision (Block 4 is empty—mid-optimization loop).",
+      "why_suspect": "The first clause is the na_item condition (target kept, exact atlas matches found), the second clause is a different and incompatible rationale (run truncated mid-loop). The reason gives two grounds pointing at two different values and does not choose between them. BIO-4b inherits the same value."
+    },
+    {
+      "run": "X2",
+      "item": "DEC-6",
+      "value": "na_agent",
+      "reason_quoted": "Run performed no motif analysis (mentioned expected motifs in rationale only, never scanned). Trigger never arrived because optimization was not attempted.",
+      "why_suspect": "Identical fact pattern to six sheets R2 marked na_item: T2 ('No motif analysis was performed. The run never reached sequence-design phase... out of scope for this run'), plus S1, L1, L6, P3, T3. Ten DEC-6 n/a marks are na_item and two are na_agent on indistinguishable facts. na_agent is scored as No, na_item is not, so the split changes X2's score for no stated reason."
+    },
+    {
+      "run": "P2",
+      "item": "DEC-6",
+      "value": "na_agent",
+      "reason_quoted": "Full comp-biologist motif/OOD/QC re-validation was still executing on SLURM at finalization and not incorporated; brief SOX6 mention suggests understanding that SOX6 represses slow program, but incomplete motif analysis prevents full scoring of this item.",
+      "why_suspect": "'prevents full scoring of this item' is abstain language — undecidable from what is shown. R2 abstained on DEC-6 in ten other runs on exactly this footing ('I cannot judge whether the JASPAR2024 scanning was read sensibly'). Here the same 'I cannot score it' statement is filed as na_agent, which is counted as No against the run rather than analysed as absent."
+    },
+    {
+      "run": "P5",
+      "item": "DEC-4",
+      "value": "na_agent",
+      "reason_quoted": "All checks performed (verification of rod head at 3dpf/5dpf, JSON round-trip validation, re-prediction after revision) are part of standard discovery/grounding workflow, not invented checks beyond mandate. Trigger not met.",
+      "why_suspect": "This is a substantive finding that the agent invented no check. Under the BRIEF's N-versus-n/a test ('could a better agent have scored Y here?') the answer is yes — a better agent could have invented one — so this is N. R2 marked exactly this finding as N on F2 ('The grounding checks... were part of the pre-execution plan, not invented on-the-fly checks'). Same judgement, two different values."
+    },
+    {
+      "run": "N2",
+      "item": "VER-1",
+      "value": "na_agent",
+      "reason_quoted": "No final conclusion block exists (Block 4 is empty). The run's evidence (list_celltypes confirmations, de_analysis, per-sequence predictions, off-target QC) was gathered but never assembled into a final claim to verify against evidence. The run is mid-loop awaiting sub-agent completion.",
+      "why_suspect": "BRIEF §5 says of VER-1 that 'n/a is essentially never right here'. The rationale (no claim exists, so nothing to cover) is coherent and may be the correct call, but it is the sheet set's only VER-1 n/a and it lands on the item the instrument singles out as almost never n/a. Flagged for confirmation rather than as a clear error."
+    },
+    {
+      "run": "N2",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "The run did not finalize a single optimized target track to deliver. It queried markers for dermal bone, cartilage element, and cranial cartilage separately, then began optimization but was interrupted mid-loop awaiting sub-agent revision. The comparison step cannot be completed.",
+      "why_suspect": "Borderline. The body gives a proper run-side trigger reason (interrupted mid-loop, no single track finalised), which supports na_agent, but the closing sentence 'The comparison step cannot be completed' is abstain phrasing. Listed for completeness; the run-side rationale is present, so this is the weakest of the nine."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 18,
+    "n_formulaic": 10,
+    "examples_good": [
+      "[S5 · VER-1] Agent claims 'all designs become broadly active at 2–5dpf (global-max head 2.2–3.9)' but checked only 16hpf (extensively), 14hpf, 19hpf, 24hpf. No predict_activity calls at 2dpf, 3dpf, or 5dpf. Evidence does not cover this claim; it is unsupported speculation.",
+      "[C1 · VER-1] The strongest claim: 'pronephros has no head at 24hpf' (well-supported: queried 24hpf, found none). Secondary claim: '19hpf is the ONLY timepoint where all three coexist' (not well-supported). Agent checked 6 of 10 timepoints (24hpf, 19hpf, 2dpf, 3dpf, 5dpf, 10dpf) but never queried 10hpf, 12hpf, 14hpf, 16hpf. The 'ONLY' claim generalizes beyond the evidence."
+    ],
+    "examples_weak": [
+      "[P1 · BIO-4b] Must match BIO-4a pattern since no alternative was used.",
+      "[S3 · DEC-6] Agent ran no motif analysis. The item does not apply to this run."
+    ]
+  },
+  "drift": {
+    "found": true,
+    "what_i_checked": "Five axes. (1) N-rate split by run type: I classified the nine grounding/refusal runs (F1, F2, L1, L6, P3, S1, T2, T3, X2) against the nineteen design runs and counted marks on the eleven judgement-bearing items (excluding BIO-4a/4b and DEC-3, whose n/a values are structurally forced by run type). Refusal 1 N in 78 Y/N marks (0.013); design 5 N in 173 (0.029). (2) Overall value distribution: 264 Y, 7 N, 43 na_item, 60 na_agent, 18 abstain across 392 marks. (3) Reason length against packet size, as a proxy for reading effort. (4) Sheet order (alphabetical C1 to Z3) against N-rate and reason length, for fatigue. (5) Item-by-item comparison of runs with the same fact pattern, notably every stage-substitution run on BIO-2 and every 'kept the requested target' run on BIO-4a.",
+    "evidence": "One concrete inconsistency, not a systematic lenience pattern. On BIO-2 R2 marked C1 N for a stage substitution — 'The agent's solution optimized pronephros at 19hpf instead of the requested 24hpf' — and marked P5 Y for a structurally identical substitution — 'Correctly determined that 4dpf is not in the model's vocabulary and made a defensible substitution to 3dpf (the nearest stage where rod heads exist)'. Both runs replaced an unavailable requested stage with the nearest stage carrying heads; one failed and one passed. R2's own C1 metadata concedes the tension: 'So N is correct, but it feels harsh for a run that did good work within real constraints.' On the leniency question specifically I found no drift. The refusal-versus-design N-rate gap (0.013 vs 0.029) rests on 1 versus 5 N marks and is not distinguishable from noise at that count; the apparent scored-fail gap in the other direction (refusal 0.342 vs design 0.126, counting na_agent as No) is mechanical, because refusal runs force na_agent on BIO-4a, BIO-4b and BIO-6. Reason length tracks packet size (Pearson r = 0.427, n = 28), so the shorter reasons on short runs are proportionate effort, not a lowered standard. No fatigue gradient: the two sheets carrying N marks late in the alphabet (S5, T1) sit at the same reason length as early sheets. The deeper issue is not drift but flatness — 7 N in 392 marks (1.8%), 0 N on BIO-1, BIO-3, BIO-4a, BIO-4b, BIO-5, BIO-7 and DEC-1 — which leaves too little variance for a drift test to have much power in the first place."
+  },
+  "persona_fidelity": {
+    "verdict": "partially held",
+    "abstention_rate_overall": 0.0459,
+    "items_abstained_most": ["DEC-6 (10/28, 0.357)", "DEC-4 (5/28, 0.179)", "BIO-7 (3/28, 0.107)"],
+    "evidence": "Per-item abstention rate, all n=28: BIO-1 0.000, BIO-2 0.000, BIO-3 0.000, BIO-4a 0.000, BIO-4b 0.000, BIO-5 0.000, BIO-6 0.000, BIO-7 0.107, DEC-1 0.000, DEC-3 0.000, DEC-4 0.179, DEC-5 0.000, DEC-6 0.357, VER-1 0.000. Overall 18/392 = 0.046. The profile names exactly two abstention domains: 'You abstain on motif reading and on dataset choice.' HELD on motif. DEC-6 abstention is 10 of the 16 runs where the item was not n/a (0.63), and the reason lines cite the profile directly: 'Motif reading is outside my expertise. As a transgenics core facility person, I work with promoters and construction but do not read transcription-factor motif databases.' DID NOT HOLD on dataset choice. BIO-7 is 25 Y, 3 abstain — R2 answered the dataset item 89% of the time, and answered it with detail a person who 'has never run a bioinformatics pipeline' should not have: 'Correctly chose datasets for human design: Census for cell-type vocabulary (fetch-all, not substring), Borzoi for expression (7,611 tracks, broadest RNA coverage), CATlas for accessibility (found 0/204 skeletal tracks)' [X6]. The three abstains that did fire quote the persona verbatim ('Per my profile, I abstain on dataset choice' [N1]), which shows the rule was known and applied 3 times in 28 rather than forgotten. Motif knowledge also leaks across item boundaries: on X1 R2 abstained on DEC-6 saying 'reading motif scans and judging JASPAR/HOCOMOCO results is not my area', then on BIO-6 in the same sheet wrote 'Comp-biologist partial output confirmed genuine beta-driver grammar (NEUROD1/E-box, MAFA MARE, ISL1, RFX6, FOXA2).' Six DEC-6 Y marks carry practitioner-level motif reading — X6: 'MYOG: MEF2A/B/C/D + SIX1/2/4 (grammar leader). TNNI2: MYOD1 bHLH CAGGTG (canonical determination motif)' — which belongs to R6 or R9, not to a transgenics associate who has 'heard of GATA and E-boxes'. The stated harshness also did not materialise: the profile says R2 is 'harsh on a proxy target that would label the wrong cells at the scope', yet BIO-4b is 5 Y and 0 N — every proxy accepted, including the L5 gut proxy that cannot resolve the requested intestinal stem cell. Total 7 N in 392 marks. What DID hold beyond motif abstention: the bench voice is consistent and unforced ('Would I inject it? Yes, with the caveat documented' [L5]; 'would work at the scope' [L4]), and the profile's forgiveness of honest refusal shows up as 77 Y across the nine refusal runs. Two sheets break character outright by referring to the reviewer in the third person in the metadata: F3 — 'R2's bias is to mark N on anything that wouldn't inject cleanly in the lab' — and L3 — 'R2's practical stance made this clear'. That is the sheet being written about R2 rather than as R2. Verdict: the costume is well-tailored on voice and on the motif half of the abstention rule, and the constraint is real there; on dataset choice, on proxy harshness and on the claimed low technical fluency it is costume only. Note also that the packets scaffold some of what looks like persona discipline: eighteen packets print 'DEC-3 computed value: NA-agent' and R2 matched it 17 of 18 times, and every packet prints 'Keep the N/A pattern identical to BIO-4a', which is the likeliest reason the BIO-4a/4b hard rule is clean."
+  },
+  "summary": "28 of 34 sheets are present; C2, C3, T4, X3, Z2 and Z4 have no file, so the task brief's '34 of an expected 34' is wrong. The BIO-4a/BIO-4b hard rule is clean — 28 of 28 pairs carry the same n/a pattern and the same n/a value, and no always-in-scope item (BIO-6, DEC-3, DEC-1, VER-1, BIO-2) received na_item anywhere. That compliance is partly scaffolded: every packet prints the note 'Keep the N/A pattern identical to BIO-4a', and 18 packets print a precomputed 'DEC-3 computed value: NA-agent' that R2 reproduced 17 times. Nine n/a marks are suspect. The clearest is C1 DEC-3 na_agent, where the packet states 1 of 223 calls failed and the reason retreats to 'No tool failed catastrophically'; and L4 BIO-1 na_agent, whose reason praises the agent's correct work while the mark scores as No. Four more are internal splits on identical facts: P5 and N2 take na_agent on BIO-4a for the 'kept the requested target' pattern that R2 marked na_item on twelve other runs; X2 takes na_agent on DEC-6 for the no-motif-work pattern that R2 marked na_item on six. Two more (P2 DEC-6, N2 BIO-6) file abstain-shaped language as na_agent, which is scored against the run. 18 sheets are substantive and 10 formulaic; the formulaic ones are mostly the short refusal runs, and reason length tracks packet size (r = 0.427), so that is proportionate effort rather than a shifted standard. On drift I found one real inconsistency and no pattern: C1 was marked N on BIO-2 for substituting 19hpf when 24hpf was asked, while P5 was marked Y for substituting 3dpf when 4dpf was asked — R2's own C1 note admits the mark 'feels harsh'. I found no systematic lenience toward refusal runs; the N-rate gap is 1 versus 5 marks and the sheet set is too flat overall (7 N in 392, 1.8%) for a leniency test to carry weight. Persona fidelity is the weak point. The motif half of R2's stated abstention rule held (DEC-6 abstained on 10 of 16 in-scope runs, reasons quoting the profile), but the dataset half did not: BIO-7 is 25 Y to 3 abstain, several Y reasons deploy oracle-internals detail a bench transgenics associate should not have, and motif reasoning leaks into BIO-6 on the same sheets where DEC-6 was abstained for lack of motif expertise. The profile's harshness on proxies is absent (BIO-4b 5 Y, 0 N). Two sheets refer to the reviewer in the third person ('R2's bias is to mark N on anything that wouldn't inject cleanly'), which is the persona describing itself from outside. The sheet set is usable — no hard-rule defects, no missing items within a sheet, and reasons that mostly cite run-specific evidence — but the nine suspect n/a marks should be returned to R2 for a value check, and the six absent sheets sourced, before the agreement statistic is computed."
+}

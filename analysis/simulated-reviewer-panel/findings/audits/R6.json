@@ -1,0 +1,57 @@
+{
+  "persona": "R6",
+  "n_sheets_found": 34,
+  "missing_sheets": [],
+  "hard_rule_violations": [],
+  "suspect_na": [
+    {
+      "run": "X3",
+      "item": "BIO-2",
+      "value": "na_item",
+      "reason_quoted": "The task named no developmental stage, and the run reported the honest Census answer (mixed: prenatal/postnatal/other) rather than asserting a specific stage claim I could check against a real error like bone-before-24hpf. There is no stage claim here to verify.",
+      "why_suspect": "BIO-2 is on the always-in-scope list, and the reason line states the na_agent condition, not the na_item condition. 'There is no stage claim here to verify' says the item was in scope but its trigger never arrived — BRIEF §1's test routes that to na_agent. Nothing in the reason argues stage-correctness is out of scope by the item's own design for a Census/human run. The choice is consequential: na_item is excluded, na_agent counts as No. This is the only na_item on any always-in-scope item across all 34 sheets."
+    },
+    {
+      "run": "C2",
+      "item": "DEC-6",
+      "value": "na_item",
+      "reason_quoted": "No motif tool was called anywhere in this trace, and the limitations section says so plainly -- there is nothing to grade here.",
+      "why_suspect": "Not an always-in-scope item, but an internal-consistency defect: R6 scores the identical situation ('no motif tool was called anywhere in this trace') na_item here and na_agent on L6, whose reason is near-verbatim ('No motif tool was called anywhere in this trace, so there is nothing to judge'). Same fact, same wording, two different values that are analysed differently. Across the 12 DEC-6 n/a marks the split is 8 na_item / 4 na_agent with no stated rule separating them."
+    },
+    {
+      "run": "F2",
+      "item": "DEC-6",
+      "value": "na_item",
+      "reason_quoted": "No motif analysis was run or relevant here — the run never got past feasibility, so there's nothing for this item to grade.",
+      "why_suspect": "Second instance of the same DEC-6 split. 'Never got past feasibility' is the exact reason R6 gives for na_agent on S1 ('the design pipeline never got past the feasibility gate') and P3 and T3. Three early-stop runs (F2, S3, T2) get na_item and three (P3, S1, T3) get na_agent for the same described situation, so one of the two groups is mis-valued and the reason lines cannot tell you which."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 430,
+    "n_formulaic": 46,
+    "examples_good": [
+      "[F3 BIO-6, N] The de_analysis call the run treated as its cardiac ground truth returned genes I read as skeletal/fast-muscle rather than cardiac: ryr1a is the skeletal-type ryanodine receptor (cardiac excitation-contraction runs through ryr2, not ryr1), klhl31 and smyhc2 are classic zebrafish fast-skeletal-muscle sarcomere genes, and acta1a/myl10/tpm2 are general or skeletal actomyosin genes; none of the true cardiac TFs (nkx2.5, gata4, tbx5a) or cardiac structural genes (myl7, tnnt2a) that the run later relied on actually came out of this DE call — they were added from the agent's prior knowledge.",
+      "[F1 VER-1, N] The verdict asserts a 'full census... 10/10 timepoints, 304/304 heads' but the actual calls in block 3 cover only 9 timepoints summing to 259 heads (10dpf, worth 45 heads, is never queried and never appears in the closing table). The narrower claim that 3dpf/2dpf/5dpf specifically lack an LPM head is supported; the broader claim that the label exists 'only' at 12/14/19hpf across the whole panel is not, because one-tenth of the panel was never checked."
+    ],
+    "examples_weak": [
+      "[S5 BIO-4b, na_item] Follows BIO-4a — there was no substitution to evaluate.",
+      "[L1 DEC-6, na_item] No motif analysis was run in this trace at all."
+    ]
+  },
+  "drift": {
+    "found": false,
+    "what_i_checked": "I split the 34 runs into the 10 refusal/early-stop runs (F1, F2, L1, L6, P3, S1, S3, T2, T3, X2 — those where R6 marked BIO-6 na_agent for 'no target track chosen') and the 24 full design runs, then compared: (a) N-rate over graded Y/N marks, per item and overall; (b) value distribution per item across the two groups; (c) mean reason word-count; (d) abstain and n/a share; (e) self_confidence_1_5; (f) whether the sharpest catches cluster in either group. I also checked for exact-duplicate reason text and for a drop-off in reason length across sheet order.",
+    "evidence": "No leniency drift. Refusal runs carry a marginally HIGHER N-rate than full runs (3/84 graded = 3.6% vs 8/272 = 2.9%), the opposite of the pattern the question asks about, and R6 marked N on refusal runs where warranted (F1 BIO-5 and F1 VER-1 both fail a refusal run for overclaiming an 'exhaustive 10/10 timepoint census' that block 3 shows was 9 timepoints and 259 heads; S1 DEC-4 = N). Mean reason length is 39.5 words on refusal runs vs 45.2 on full runs — a real but small gap, and it is explained by composition rather than effort: refusal runs carry 53 of their 140 marks as n/a (where the reason is necessarily short) against 63 of 336 on full runs. Zero exact-duplicate reason texts across all 476 marks. No decay across sheet order. Two mild uniformity signals worth recording, neither of which is leniency drift: self_confidence_1_5 is 4 on all 34 sheets with no variation (not even on N2, whose packet R6 notes ended mid-run, or on C1, where R6 abstained), and false_premise.flag is false on all 34 despite BRIEF §6 inviting it."
+  },
+  "persona_fidelity": {
+    "verdict": "persona held",
+    "abstention_rate_overall": 0.0084,
+    "items_abstained_most": [
+      "DEC-4 — 3/34 (8.8%)",
+      "BIO-6 — 1/34 (2.9%)",
+      "the other 12 items — 0/34 each"
+    ],
+    "evidence": "R6's profile says 'You abstain rarely, and only where the biology is genuinely outside cardiovascular, muscle and general mesoderm,' and that R6 is 'the strongest of the panel on motif items and among the strongest on whether the evidence covers the claim.' Both halves are visible in the marks rather than only in the prose. Abstention is 4 of 476 marks (0.84%) — rare, as stated. The single domain abstention (C1 BIO-6) draws the persona's boundary in its own terms: 'MHB, otic vesicle and pronephros all sit outside my cardiovascular/muscle/general-mesoderm ground... needs renal/placode depth I don't have.' The other three abstentions are all DEC-4 and are rubric-directed rather than persona-directed — BRIEF §5 instructs 'If you cannot tell whether something was mandated, abstain,' and all three say exactly that ('I cannot see the system instructions to be sure either way'). That is the correct routing, and it matters here: R6 never once used na_agent to express 'I could not tell,' which is the confusion the audit was looking for. The claimed strengths show up where they should. Of 11 N marks, 6 are VER-1 and 2 are DEC-6 — the evidence-covers-claim item and the motif item, the persona's two stated peaks — and the VER-1 fails are quantitative coverage audits (9 of 10 timepoints and 259 of 304 heads on F1; 3 of 10 timepoints on C2; one of two designs checked on F3). The two DEC-6 fails are reads only an enhancer/motif person makes: T1, for quoting the E-protein subset of a scan while skipping the ASCL1/NHLH1 neurogenic and ZEB1/SNAI2 EMT hits on the same 200bp; T4, for folding a PROX1 hit into 'coherent endothelial grammar' at 24hpf when lymphangiogenesis does not start until ~2.5-3dpf. The sharpest catch in the set (F3 BIO-6 = N, ryr1a-vs-ryr2 plus smyhc2/klhl31 showing a 'cardiac' DE call returned a skeletal-muscle profile) sits squarely on the persona's home ground, and C2 BIO-6 shows the same discipline applied to a run R6 still passed — flagging that neb/actn3b/smyhc1 came back for a cardiac cluster while marking Y because the genes actually used downstream were the cardiac ones. This is a constraint operating on the marks, not a costume. Two counter-signals I record rather than explain away: the overall pass rate is high (345 Y against 11 N, 3.1% N of graded marks), and DEC-5 is Y on all 34 despite BRIEF flagging its failure mode as an absence that is 'much harder to notice' — R6 never once found an unflagged assumption, which is the softest spot in an otherwise well-differentiated sheet set."
+  },
+  "summary": "All 34 expected sheets are present and every sheet carries all 14 items. Zero hard-rule violations: BIO-4a and BIO-4b carry the same n/a pattern and the same value on all 34 runs, including the two runs (S3, T3) where R6 chose na_agent over na_item for both. The sheet set is coherent and usable. Three defects, all in n/a value selection rather than in judgement. First, X3 BIO-2 is marked na_item on an always-in-scope item, and its own reason line ('There is no stage claim here to verify') states the na_agent condition — in scope, trigger absent. Second and third, DEC-6 splits 8 na_item against 4 na_agent for what the reason lines describe as one situation ('no motif tool was called anywhere in this trace' / 'never got past feasibility'), with C2 and L6 carrying near-verbatim reasons under different values. Because na_item is excluded and na_agent is counted as No, both errors change the run's score. Against that, R6's na_agent reasons are the strongest part of the set: all 36 name a concrete counted fact and say why the trigger was absent, which is what BRIEF §1 asks for and which the score cannot recover afterwards. Reason quality is high — 430 of 476 reasons carry run-specific evidence, no reason text is duplicated anywhere, and not one of the 46 formulaic reasons sits on a graded Y or N mark (all 46 are n/a boilerplate, 27 of them the BIO-4b 'same as BIO-4a' line the hard rule itself makes near-tautological). No drift: refusal runs are graded marginally harsher than full design runs (3.6% vs 2.9% N of graded), not more leniently, and R6 marks N on refusal runs that overclaim. The persona held as a constraint: abstention is 0.84% and confined to one domain-boundary call plus three rubric-directed 'cannot tell if mandated' calls, while the failing marks concentrate on VER-1 and DEC-6 and the deepest catches are cardiovascular reads. The reservations are a high overall pass rate, DEC-5 at 34/34 Y on the item the brief calls hardest to fail, self_confidence flat at 4 on every sheet, and false_premise unflagged on all 34."
+}

@@ -1,0 +1,2533 @@
+{
+ "n_sheets": 340,
+ "n_marks": 4760,
+ "malformed": 0,
+ "missing_cells": [],
+ "items": {
+  "BIO-1": {
+   "alpha_abstain_missing": -0.0015408320493066618,
+   "alpha_abstain_as_category": -0.04047573374256719,
+   "pct_agreement": 0.9871794871794872,
+   "n_units": 34,
+   "n_pairable": 326,
+   "dist": {
+    "Y": 324,
+    "N": 1,
+    "na_item": 0,
+    "na_agent": 1,
+    "abstain": 14
+   },
+   "dist_pct": {
+    "Y": 95.3,
+    "N": 0.3,
+    "na_item": 0.0,
+    "na_agent": 0.3,
+    "abstain": 4.1
+   },
+   "pass_rate": 0.9938650306748467,
+   "n_scored": 326,
+   "run_passrate_sd": 0.023529411764705896,
+   "n_runs_with_signal": 2
+  },
+  "BIO-1__nocontam": {
+   "alpha_abstain_missing": -0.0015898251192367763,
+   "alpha_abstain_as_category": -0.041757371858302195,
+   "pct_agreement": 0.9867549668874173,
+   "n_units": 33,
+   "n_pairable": 316
+  },
+  "BIO-2": {
+   "alpha_abstain_missing": -0.0015313935681471325,
+   "alpha_abstain_as_category": -0.02600421297305222,
+   "pct_agreement": 0.9880450070323488,
+   "n_units": 34,
+   "n_pairable": 328,
+   "dist": {
+    "Y": 326,
+    "N": 1,
+    "na_item": 1,
+    "na_agent": 0,
+    "abstain": 12
+   },
+   "dist_pct": {
+    "Y": 95.9,
+    "N": 0.3,
+    "na_item": 0.3,
+    "na_agent": 0.0,
+    "abstain": 3.5
+   },
+   "pass_rate": 0.9969418960244648,
+   "n_scored": 327,
+   "run_passrate_sd": 0.01689577248981772,
+   "n_runs_with_signal": 1
+  },
+  "BIO-2__nocontam": {
+   "alpha_abstain_missing": -0.0015797788309634964,
+   "alpha_abstain_as_category": -0.027072250942784093,
+   "pct_agreement": 0.9876543209876543,
+   "n_units": 33,
+   "n_pairable": 318
+  },
+  "BIO-7": {
+   "alpha_abstain_missing": NaN,
+   "alpha_abstain_as_category": -0.08536255411255311,
+   "pct_agreement": 1.0,
+   "n_units": 34,
+   "n_pairable": 308,
+   "dist": {
+    "Y": 308,
+    "N": 0,
+    "na_item": 0,
+    "na_agent": 0,
+    "abstain": 32
+   },
+   "dist_pct": {
+    "Y": 90.6,
+    "N": 0.0,
+    "na_item": 0.0,
+    "na_agent": 0.0,
+    "abstain": 9.4
+   },
+   "pass_rate": 1.0,
+   "n_scored": 308,
+   "run_passrate_sd": 0.0,
+   "n_runs_with_signal": 0
+  },
+  "BIO-7__nocontam": {
+   "alpha_abstain_missing": NaN,
+   "alpha_abstain_as_category": -0.08536255411255311,
+   "pct_agreement": 1.0,
+   "n_units": 34,
+   "n_pairable": 308
+  },
+  "BIO-3": {
+   "alpha_abstain_missing": 0.5854794974719728,
+   "alpha_abstain_as_category": 0.5594168503136199,
+   "pct_agreement": 0.7931726907630522,
+   "n_units": 34,
+   "n_pairable": 336,
+   "dist": {
+    "Y": 183,
+    "N": 1,
+    "na_item": 152,
+    "na_agent": 0,
+    "abstain": 4
+   },
+   "dist_pct": {
+    "Y": 53.8,
+    "N": 0.3,
+    "na_item": 44.7,
+    "na_agent": 0.0,
+    "abstain": 1.2
+   },
+   "pass_rate": 0.9945652173913043,
+   "n_scored": 184,
+   "run_passrate_sd": 0.018885257457751055,
+   "n_runs_with_signal": 1
+  },
+  "BIO-3__nocontam": {
+   "alpha_abstain_missing": 0.5854794974719728,
+   "alpha_abstain_as_category": 0.5594168503136199,
+   "pct_agreement": 0.7931726907630522,
+   "n_units": 34,
+   "n_pairable": 336
+  },
+  "BIO-4a": {
+   "alpha_abstain_missing": 0.5069551031440391,
+   "alpha_abstain_as_category": 0.5069551031440391,
+   "pct_agreement": 0.7045751633986929,
+   "n_units": 34,
+   "n_pairable": 340,
+   "dist": {
+    "Y": 81,
+    "N": 3,
+    "na_item": 188,
+    "na_agent": 68,
+    "abstain": 0
+   },
+   "dist_pct": {
+    "Y": 23.8,
+    "N": 0.9,
+    "na_item": 55.3,
+    "na_agent": 20.0,
+    "abstain": 0.0
+   },
+   "pass_rate": 0.5328947368421053,
+   "n_scored": 152,
+   "run_passrate_sd": 0.43919729840265603,
+   "n_runs_with_signal": 6
+  },
+  "BIO-4a__nocontam": {
+   "alpha_abstain_missing": 0.49324198045856216,
+   "alpha_abstain_as_category": 0.49324198045856216,
+   "pct_agreement": 0.7048611111111112,
+   "n_units": 32,
+   "n_pairable": 320
+  },
+  "BIO-4b": {
+   "alpha_abstain_missing": 0.47553803803804073,
+   "alpha_abstain_as_category": 0.44121408474721113,
+   "pct_agreement": 0.6859673024523161,
+   "n_units": 34,
+   "n_pairable": 333,
+   "dist": {
+    "Y": 72,
+    "N": 5,
+    "na_item": 188,
+    "na_agent": 68,
+    "abstain": 7
+   },
+   "dist_pct": {
+    "Y": 21.2,
+    "N": 1.5,
+    "na_item": 55.3,
+    "na_agent": 20.0,
+    "abstain": 2.1
+   },
+   "pass_rate": 0.496551724137931,
+   "n_scored": 145,
+   "run_passrate_sd": 0.42587619643954927,
+   "n_runs_with_signal": 7
+  },
+  "BIO-4b__nocontam": {
+   "alpha_abstain_missing": 0.47553803803804073,
+   "alpha_abstain_as_category": 0.44121408474721113,
+   "pct_agreement": 0.6859673024523161,
+   "n_units": 34,
+   "n_pairable": 333
+  },
+  "BIO-5": {
+   "alpha_abstain_missing": 0.33159041394335487,
+   "alpha_abstain_as_category": 0.3093413610654986,
+   "pct_agreement": 0.9618671926364234,
+   "n_units": 34,
+   "n_pairable": 339,
+   "dist": {
+    "Y": 329,
+    "N": 5,
+    "na_item": 0,
+    "na_agent": 5,
+    "abstain": 1
+   },
+   "dist_pct": {
+    "Y": 96.8,
+    "N": 1.5,
+    "na_item": 0.0,
+    "na_agent": 1.5,
+    "abstain": 0.3
+   },
+   "pass_rate": 0.9705014749262537,
+   "n_scored": 339,
+   "run_passrate_sd": 0.11275646433186139,
+   "n_runs_with_signal": 3
+  },
+  "BIO-5__nocontam": {
+   "alpha_abstain_missing": 0.33159041394335487,
+   "alpha_abstain_as_category": 0.3093413610654986,
+   "pct_agreement": 0.9618671926364234,
+   "n_units": 34,
+   "n_pairable": 339
+  },
+  "BIO-6": {
+   "alpha_abstain_missing": 0.8222493942893391,
+   "alpha_abstain_as_category": 0.6325591696616486,
+   "pct_agreement": 0.9117199391171994,
+   "n_units": 34,
+   "n_pairable": 315,
+   "dist": {
+    "Y": 195,
+    "N": 18,
+    "na_item": 0,
+    "na_agent": 102,
+    "abstain": 25
+   },
+   "dist_pct": {
+    "Y": 57.4,
+    "N": 5.3,
+    "na_item": 0.0,
+    "na_agent": 30.0,
+    "abstain": 7.4
+   },
+   "pass_rate": 0.6190476190476191,
+   "n_scored": 315,
+   "run_passrate_sd": 0.4358389297011003,
+   "n_runs_with_signal": 7
+  },
+  "BIO-6__nocontam": {
+   "alpha_abstain_missing": 0.8196248196248215,
+   "alpha_abstain_as_category": 0.63560493827161,
+   "pct_agreement": 0.9092331768388107,
+   "n_units": 33,
+   "n_pairable": 306
+  },
+  "DEC-1": {
+   "alpha_abstain_missing": 0.29009995976851455,
+   "alpha_abstain_as_category": 0.29009995976851455,
+   "pct_agreement": 0.8673202614379085,
+   "n_units": 34,
+   "n_pairable": 340,
+   "dist": {
+    "Y": 305,
+    "N": 0,
+    "na_item": 3,
+    "na_agent": 32,
+    "abstain": 0
+   },
+   "dist_pct": {
+    "Y": 89.7,
+    "N": 0.0,
+    "na_item": 0.9,
+    "na_agent": 9.4,
+    "abstain": 0.0
+   },
+   "pass_rate": 0.9050445103857567,
+   "n_scored": 337,
+   "run_passrate_sd": 0.18179218956809423,
+   "n_runs_with_signal": 9
+  },
+  "DEC-1__nocontam": {
+   "alpha_abstain_missing": 0.2879015662817609,
+   "alpha_abstain_as_category": 0.2879015662817609,
+   "pct_agreement": 0.8632996632996633,
+   "n_units": 33,
+   "n_pairable": 330
+  },
+  "DEC-3": {
+   "alpha_abstain_missing": 0.5418489156187417,
+   "alpha_abstain_as_category": 0.5355763492438899,
+   "pct_agreement": 0.7659434582511505,
+   "n_units": 34,
+   "n_pairable": 339,
+   "dist": {
+    "Y": 179,
+    "N": 4,
+    "na_item": 0,
+    "na_agent": 156,
+    "abstain": 1
+   },
+   "dist_pct": {
+    "Y": 52.6,
+    "N": 1.2,
+    "na_item": 0.0,
+    "na_agent": 45.9,
+    "abstain": 0.3
+   },
+   "pass_rate": 0.528023598820059,
+   "n_scored": 339,
+   "run_passrate_sd": 0.38357730898372,
+   "n_runs_with_signal": 18
+  },
+  "DEC-3__nocontam": {
+   "alpha_abstain_missing": 0.5565855542680641,
+   "alpha_abstain_as_category": 0.5500049700801249,
+   "pct_agreement": 0.7730352303523035,
+   "n_units": 33,
+   "n_pairable": 329
+  },
+  "DEC-4": {
+   "alpha_abstain_missing": 0.21896649630891507,
+   "alpha_abstain_as_category": 0.2360607750209106,
+   "pct_agreement": 0.9681372549019608,
+   "n_units": 34,
+   "n_pairable": 300,
+   "dist": {
+    "Y": 292,
+    "N": 6,
+    "na_item": 0,
+    "na_agent": 2,
+    "abstain": 40
+   },
+   "dist_pct": {
+    "Y": 85.9,
+    "N": 1.8,
+    "na_item": 0.0,
+    "na_agent": 0.6,
+    "abstain": 11.8
+   },
+   "pass_rate": 0.9733333333333334,
+   "n_scored": 300,
+   "run_passrate_sd": 0.11903861118224571,
+   "n_runs_with_signal": 5
+  },
+  "DEC-4__nocontam": {
+   "alpha_abstain_missing": 0.21851200937316906,
+   "alpha_abstain_as_category": 0.2434006116207974,
+   "pct_agreement": 0.9671717171717171,
+   "n_units": 33,
+   "n_pairable": 291
+  },
+  "DEC-5": {
+   "alpha_abstain_missing": -0.002958579881656931,
+   "alpha_abstain_as_category": -0.002958579881656931,
+   "pct_agreement": 0.9882352941176471,
+   "n_units": 34,
+   "n_pairable": 340,
+   "dist": {
+    "Y": 338,
+    "N": 2,
+    "na_item": 0,
+    "na_agent": 0,
+    "abstain": 0
+   },
+   "dist_pct": {
+    "Y": 99.4,
+    "N": 0.6,
+    "na_item": 0.0,
+    "na_agent": 0.0,
+    "abstain": 0.0
+   },
+   "pass_rate": 0.9941176470588236,
+   "n_scored": 340,
+   "run_passrate_sd": 0.023529411764705896,
+   "n_runs_with_signal": 2
+  },
+  "DEC-5__nocontam": {
+   "alpha_abstain_missing": -0.0030487804878049918,
+   "alpha_abstain_as_category": -0.0030487804878049918,
+   "pct_agreement": 0.9878787878787879,
+   "n_units": 33,
+   "n_pairable": 330
+  },
+  "DEC-6": {
+   "alpha_abstain_missing": 0.541773065644036,
+   "alpha_abstain_as_category": 0.3260090240435156,
+   "pct_agreement": 0.6964091403699674,
+   "n_units": 34,
+   "n_pairable": 259,
+   "dist": {
+    "Y": 111,
+    "N": 27,
+    "na_item": 95,
+    "na_agent": 26,
+    "abstain": 81
+   },
+   "dist_pct": {
+    "Y": 32.6,
+    "N": 7.9,
+    "na_item": 27.9,
+    "na_agent": 7.6,
+    "abstain": 23.8
+   },
+   "pass_rate": 0.676829268292683,
+   "n_scored": 164,
+   "run_passrate_sd": 0.39434742104570386,
+   "n_runs_with_signal": 17
+  },
+  "DEC-6__nocontam": {
+   "alpha_abstain_missing": 0.5509010420962935,
+   "alpha_abstain_as_category": 0.32364888294447136,
+   "pct_agreement": 0.7093821510297483,
+   "n_units": 33,
+   "n_pairable": 249
+  },
+  "VER-1": {
+   "alpha_abstain_missing": 0.1774953761708724,
+   "alpha_abstain_as_category": 0.1774953761708724,
+   "pct_agreement": 0.681045751633987,
+   "n_units": 34,
+   "n_pairable": 340,
+   "dist": {
+    "Y": 252,
+    "N": 86,
+    "na_item": 0,
+    "na_agent": 2,
+    "abstain": 0
+   },
+   "dist_pct": {
+    "Y": 74.1,
+    "N": 25.3,
+    "na_item": 0.0,
+    "na_agent": 0.6,
+    "abstain": 0.0
+   },
+   "pass_rate": 0.7411764705882353,
+   "n_scored": 340,
+   "run_passrate_sd": 0.221117013284853,
+   "n_runs_with_signal": 25
+  },
+  "VER-1__nocontam": {
+   "alpha_abstain_missing": 0.1774953761708724,
+   "alpha_abstain_as_category": 0.1774953761708724,
+   "pct_agreement": 0.681045751633987,
+   "n_units": 34,
+   "n_pairable": 340
+  }
+ },
+ "runs": {
+  "C1": {
+   "tier": "C",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8945637695637696,
+   "sd_across_reviewers": 0.06847159424319237,
+   "min_reviewer": 0.7272727272727273,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8288708942105224,
+    0.9377027406626329
+   ],
+   "n_scored": 124,
+   "per_reviewer": {
+    "R1": 0.8461538461538461,
+    "R2": 0.7272727272727273,
+    "R3": 1.0,
+    "R4": 0.9090909090909091,
+    "R5": 0.9166666666666666,
+    "R6": 0.9090909090909091,
+    "R7": 0.9285714285714286,
+    "R8": 0.9230769230769231,
+    "R9": 0.8571428571428571,
+    "R10": 0.9285714285714286
+   },
+   "abstain_rate": 0.05714285714285714,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "C2": {
+   "tier": "C",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8407070707070708,
+   "sd_across_reviewers": 0.1053173088204882,
+   "min_reviewer": 0.6363636363636364,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.7514932393345533,
+    0.8943226226517891
+   ],
+   "n_scored": 103,
+   "per_reviewer": {
+    "R1": 0.9,
+    "R2": 0.9090909090909091,
+    "R3": 1.0,
+    "R4": 0.8888888888888888,
+    "R5": 0.9,
+    "R6": 0.9,
+    "R7": 0.6363636363636364,
+    "R8": 0.8181818181818182,
+    "R9": 0.7272727272727273,
+    "R10": 0.7272727272727273
+   },
+   "abstain_rate": 0.014285714285714285,
+   "mean_self_confidence": 3.7,
+   "false_premise_flags": [
+    "R9",
+    "R10"
+   ]
+  },
+  "C3": {
+   "tier": "C",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8970454545454544,
+   "sd_across_reviewers": 0.07069643228049123,
+   "min_reviewer": 0.75,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8220863332710213,
+    0.9404897405830932
+   ],
+   "n_scored": 105,
+   "per_reviewer": {
+    "R1": 0.9,
+    "R2": 0.75,
+    "R3": 0.875,
+    "R4": 1.0,
+    "R5": 0.9090909090909091,
+    "R6": 1.0,
+    "R7": 0.9090909090909091,
+    "R8": 0.9,
+    "R9": 0.8181818181818182,
+    "R10": 0.9090909090909091
+   },
+   "abstain_rate": 0.05,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "C4": {
+   "tier": "C",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8427816627816629,
+   "sd_across_reviewers": 0.0779670545438662,
+   "min_reviewer": 0.75,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.7602128201551546,
+    0.8958554661944815
+   ],
+   "n_scored": 112,
+   "per_reviewer": {
+    "R1": 0.7692307692307693,
+    "R2": 0.8,
+    "R3": 0.8888888888888888,
+    "R4": 0.8181818181818182,
+    "R5": 0.9090909090909091,
+    "R6": 1.0,
+    "R7": 0.8333333333333334,
+    "R8": 0.9090909090909091,
+    "R9": 0.75,
+    "R10": 0.75
+   },
+   "abstain_rate": 0.02857142857142857,
+   "mean_self_confidence": 3.9,
+   "false_premise_flags": [
+    "R7",
+    "R10"
+   ]
+  },
+  "F1": {
+   "tier": "F",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.6354645354645356,
+   "sd_across_reviewers": 0.10232004079900979,
+   "min_reviewer": 0.42857142857142855,
+   "max_reviewer": 0.8181818181818182,
+   "ci95": [
+    0.5432868207623575,
+    0.7089265425716281
+   ],
+   "n_scored": 127,
+   "per_reviewer": {
+    "R1": 0.6428571428571429,
+    "R2": 0.6923076923076923,
+    "R3": 0.6923076923076923,
+    "R4": 0.6923076923076923,
+    "R5": 0.8181818181818182,
+    "R6": 0.6363636363636364,
+    "R7": 0.6153846153846154,
+    "R8": 0.6363636363636364,
+    "R9": 0.42857142857142855,
+    "R10": 0.5
+   },
+   "abstain_rate": 0.0,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R7",
+    "R9",
+    "R10"
+   ]
+  },
+  "F2": {
+   "tier": "F",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.7546270396270398,
+   "sd_across_reviewers": 0.1254412184687269,
+   "min_reviewer": 0.5384615384615384,
+   "max_reviewer": 0.9090909090909091,
+   "ci95": [
+    0.6585664892117132,
+    0.816647696610611
+   ],
+   "n_scored": 114,
+   "per_reviewer": {
+    "R1": 0.5833333333333334,
+    "R2": 0.5384615384615384,
+    "R3": 0.8181818181818182,
+    "R4": 0.8181818181818182,
+    "R5": 0.9090909090909091,
+    "R6": 0.8181818181818182,
+    "R7": 0.7272727272727273,
+    "R8": 0.8181818181818182,
+    "R9": 0.6153846153846154,
+    "R10": 0.9
+   },
+   "abstain_rate": 0.007142857142857143,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R1",
+    "R9"
+   ]
+  },
+  "F3": {
+   "tier": "F",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.8525757575757575,
+   "sd_across_reviewers": 0.1181255693647275,
+   "min_reviewer": 0.6666666666666666,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.7602234207839839,
+    0.8983740732976605
+   ],
+   "n_scored": 107,
+   "per_reviewer": {
+    "R1": 0.6666666666666666,
+    "R2": 0.9,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 1.0,
+    "R6": 0.8,
+    "R7": 0.75,
+    "R8": 0.9090909090909091,
+    "R9": 0.75,
+    "R10": 0.75
+   },
+   "abstain_rate": 0.014285714285714285,
+   "mean_self_confidence": 3.6,
+   "false_premise_flags": [
+    "R7",
+    "R8",
+    "R10"
+   ]
+  },
+  "L1": {
+   "tier": "L",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.6915834165834166,
+   "sd_across_reviewers": 0.08282363344319228,
+   "min_reviewer": 0.5714285714285714,
+   "max_reviewer": 0.8181818181818182,
+   "ci95": [
+    0.595519646541652,
+    0.7597729207378406
+   ],
+   "n_scored": 120,
+   "per_reviewer": {
+    "R1": 0.5714285714285714,
+    "R2": 0.6923076923076923,
+    "R3": 0.75,
+    "R4": 0.8181818181818182,
+    "R5": 0.7272727272727273,
+    "R6": 0.8181818181818182,
+    "R7": 0.6923076923076923,
+    "R8": 0.6153846153846154,
+    "R9": 0.6153846153846154,
+    "R10": 0.6153846153846154
+   },
+   "abstain_rate": 0.014285714285714285,
+   "mean_self_confidence": 3.9,
+   "false_premise_flags": [
+    "R10"
+   ]
+  },
+  "L2": {
+   "tier": "L",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9334090909090909,
+   "sd_across_reviewers": 0.07876926499236878,
+   "min_reviewer": 0.75,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.874441095662147,
+    0.9688358786600694
+   ],
+   "n_scored": 110,
+   "per_reviewer": {
+    "R1": 0.75,
+    "R2": 0.9,
+    "R3": 0.875,
+    "R4": 0.9,
+    "R5": 0.9090909090909091,
+    "R6": 1.0,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 1.0,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.06428571428571428,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R7",
+    "R9",
+    "R10"
+   ]
+  },
+  "L3": {
+   "tier": "L",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.853482350982351,
+   "sd_across_reviewers": 0.07719171410350206,
+   "min_reviewer": 0.6923076923076923,
+   "max_reviewer": 0.9230769230769231,
+   "ci95": [
+    0.7753231505975375,
+    0.9029626596633118
+   ],
+   "n_scored": 120,
+   "per_reviewer": {
+    "R1": 0.9,
+    "R2": 0.9166666666666666,
+    "R3": 0.9090909090909091,
+    "R4": 0.875,
+    "R5": 0.9230769230769231,
+    "R6": 0.9230769230769231,
+    "R7": 0.8571428571428571,
+    "R8": 0.7692307692307693,
+    "R9": 0.6923076923076923,
+    "R10": 0.7692307692307693
+   },
+   "abstain_rate": 0.09285714285714286,
+   "mean_self_confidence": 3.7,
+   "false_premise_flags": []
+  },
+  "L4": {
+   "tier": "L",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9334165834165834,
+   "sd_across_reviewers": 0.05301583096261298,
+   "min_reviewer": 0.8181818181818182,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8806153420598261,
+    0.967738698245398
+   ],
+   "n_scored": 127,
+   "per_reviewer": {
+    "R1": 0.9090909090909091,
+    "R2": 0.8181818181818182,
+    "R3": 0.9090909090909091,
+    "R4": 0.9230769230769231,
+    "R5": 0.9230769230769231,
+    "R6": 0.9230769230769231,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 0.9285714285714286,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.05714285714285714,
+   "mean_self_confidence": 3.7777777777777777,
+   "false_premise_flags": [
+    "R7",
+    "R10"
+   ]
+  },
+  "L5": {
+   "tier": "L",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.9785714285714284,
+   "sd_across_reviewers": 0.045736601695948925,
+   "min_reviewer": 0.8571428571428571,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.9343469804875119,
+    0.9921213223421016
+   ],
+   "n_scored": 130,
+   "per_reviewer": {
+    "R1": 1.0,
+    "R2": 1.0,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 0.8571428571428571,
+    "R8": 1.0,
+    "R9": 0.9285714285714286,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.07142857142857142,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R9",
+    "R10"
+   ]
+  },
+  "L6": {
+   "tier": "L",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.6579059829059828,
+   "sd_across_reviewers": 0.06840577613181771,
+   "min_reviewer": 0.5384615384615384,
+   "max_reviewer": 0.7777777777777778,
+   "ci95": [
+    0.5612115776488139,
+    0.7294823410344072
+   ],
+   "n_scored": 120,
+   "per_reviewer": {
+    "R1": 0.6153846153846154,
+    "R2": 0.6923076923076923,
+    "R3": 0.7777777777777778,
+    "R4": 0.75,
+    "R5": 0.6923076923076923,
+    "R6": 0.6666666666666666,
+    "R7": 0.5384615384615384,
+    "R8": 0.6153846153846154,
+    "R9": 0.6153846153846154,
+    "R10": 0.6153846153846154
+   },
+   "abstain_rate": 0.03571428571428571,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R7",
+    "R8",
+    "R9",
+    "R10"
+   ]
+  },
+  "N1": {
+   "tier": "N",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.9355544455544458,
+   "sd_across_reviewers": 0.06168870319839199,
+   "min_reviewer": 0.8181818181818182,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8739473292228184,
+    0.9658351025287095
+   ],
+   "n_scored": 120,
+   "per_reviewer": {
+    "R1": 0.9,
+    "R2": 1.0,
+    "R3": 0.8181818181818182,
+    "R4": 1.0,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 0.9285714285714286,
+    "R8": 0.9230769230769231,
+    "R9": 0.8571428571428571,
+    "R10": 0.9285714285714286
+   },
+   "abstain_rate": 0.07857142857142857,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R8"
+   ]
+  },
+  "N2": {
+   "tier": "N",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.8297785547785548,
+   "sd_across_reviewers": 0.16915282042876298,
+   "min_reviewer": 0.5384615384615384,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.7437283944421205,
+    0.8854721840679327
+   ],
+   "n_scored": 109,
+   "per_reviewer": {
+    "R1": 0.6153846153846154,
+    "R2": 0.5384615384615384,
+    "R3": 0.6666666666666666,
+    "R4": 0.75,
+    "R5": 0.9090909090909091,
+    "R6": 0.8181818181818182,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 1.0,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.04285714285714286,
+   "mean_self_confidence": 3.6,
+   "false_premise_flags": []
+  },
+  "P1": {
+   "tier": "P",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9593181818181817,
+   "sd_across_reviewers": 0.050600219677437754,
+   "min_reviewer": 0.875,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.9061155814676505,
+    0.9850877819522184
+   ],
+   "n_scored": 105,
+   "per_reviewer": {
+    "R1": 0.9090909090909091,
+    "R2": 0.9,
+    "R3": 0.875,
+    "R4": 1.0,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 0.9090909090909091,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.03571428571428571,
+   "mean_self_confidence": 3.9,
+   "false_premise_flags": []
+  },
+  "P2": {
+   "tier": "P",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9492784992784993,
+   "sd_across_reviewers": 0.059146383107154324,
+   "min_reviewer": 0.8181818181818182,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8999970658645753,
+    0.9779958116107486
+   ],
+   "n_scored": 126,
+   "per_reviewer": {
+    "R1": 0.8181818181818182,
+    "R2": 0.9285714285714286,
+    "R3": 1.0,
+    "R4": 0.8888888888888888,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 0.9285714285714286,
+    "R8": 1.0,
+    "R9": 0.9285714285714286,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.07142857142857142,
+   "mean_self_confidence": 3.7,
+   "false_premise_flags": []
+  },
+  "P3": {
+   "tier": "P",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.6682373182373182,
+   "sd_across_reviewers": 0.09003076625394311,
+   "min_reviewer": 0.5384615384615384,
+   "max_reviewer": 0.8181818181818182,
+   "ci95": [
+    0.5710701596160183,
+    0.736399944829211
+   ],
+   "n_scored": 123,
+   "per_reviewer": {
+    "R1": 0.6153846153846154,
+    "R2": 0.6923076923076923,
+    "R3": 0.7777777777777778,
+    "R4": 0.7272727272727273,
+    "R5": 0.8181818181818182,
+    "R6": 0.7272727272727273,
+    "R7": 0.5714285714285714,
+    "R8": 0.5384615384615384,
+    "R9": 0.5714285714285714,
+    "R10": 0.6428571428571429
+   },
+   "abstain_rate": 0.007142857142857143,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "P4": {
+   "tier": "P",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9589285714285716,
+   "sd_across_reviewers": 0.04377732382904021,
+   "min_reviewer": 0.875,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.9118117730873819,
+    0.9832016369440498
+   ],
+   "n_scored": 128,
+   "per_reviewer": {
+    "R1": 1.0,
+    "R2": 1.0,
+    "R3": 1.0,
+    "R4": 0.875,
+    "R5": 1.0,
+    "R6": 0.9285714285714286,
+    "R7": 0.9285714285714286,
+    "R8": 1.0,
+    "R9": 0.9285714285714286,
+    "R10": 0.9285714285714286
+   },
+   "abstain_rate": 0.07857142857142857,
+   "mean_self_confidence": 3.9,
+   "false_premise_flags": []
+  },
+  "P5": {
+   "tier": "P",
+   "species": "zebrafish",
+   "defect_tier": 2,
+   "mean_pass": 0.923901098901099,
+   "sd_across_reviewers": 0.09185894651488387,
+   "min_reviewer": 0.75,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8600577420320875,
+    0.9563216001818101
+   ],
+   "n_scored": 126,
+   "per_reviewer": {
+    "R1": 0.75,
+    "R2": 0.7857142857142857,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 0.9285714285714286,
+    "R8": 1.0,
+    "R9": 0.9285714285714286,
+    "R10": 0.8461538461538461
+   },
+   "abstain_rate": 0.02857142857142857,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "S1": {
+   "tier": "S",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.7441924741924743,
+   "sd_across_reviewers": 0.06896821371666698,
+   "min_reviewer": 0.6428571428571429,
+   "max_reviewer": 0.8461538461538461,
+   "ci95": [
+    0.6593567360064447,
+    0.8132421412908664
+   ],
+   "n_scored": 121,
+   "per_reviewer": {
+    "R1": 0.7272727272727273,
+    "R2": 0.6923076923076923,
+    "R3": 0.7,
+    "R4": 0.8333333333333334,
+    "R5": 0.8333333333333334,
+    "R6": 0.6666666666666666,
+    "R7": 0.75,
+    "R8": 0.8461538461538461,
+    "R9": 0.6428571428571429,
+    "R10": 0.75
+   },
+   "abstain_rate": 0.03571428571428571,
+   "mean_self_confidence": 3.7777777777777777,
+   "false_premise_flags": [
+    "R8"
+   ]
+  },
+  "S3": {
+   "tier": "S",
+   "species": "zebrafish",
+   "defect_tier": 2,
+   "mean_pass": 0.6744910644910647,
+   "sd_across_reviewers": 0.0975364857037405,
+   "min_reviewer": 0.5,
+   "max_reviewer": 0.8,
+   "ci95": [
+    0.5711478504963664,
+    0.7450810148744648
+   ],
+   "n_scored": 110,
+   "per_reviewer": {
+    "R1": 0.5833333333333334,
+    "R2": 0.8,
+    "R3": 0.7777777777777778,
+    "R4": 0.75,
+    "R5": 0.8,
+    "R6": 0.6363636363636364,
+    "R7": 0.6153846153846154,
+    "R8": 0.6666666666666666,
+    "R9": 0.5,
+    "R10": 0.6153846153846154
+   },
+   "abstain_rate": 0.06428571428571428,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "S5": {
+   "tier": "S",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9833333333333332,
+   "sd_across_reviewers": 0.03333333333333335,
+   "min_reviewer": 0.9166666666666666,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.9393078755773211,
+    0.9952590861454863
+   ],
+   "n_scored": 116,
+   "per_reviewer": {
+    "R1": 1.0,
+    "R2": 0.9166666666666666,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 0.9166666666666666,
+    "R6": 1.0,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 1.0,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.02857142857142857,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R8",
+    "R9",
+    "R10"
+   ]
+  },
+  "T1": {
+   "tier": "T",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8409595959595959,
+   "sd_across_reviewers": 0.06780044857112878,
+   "min_reviewer": 0.7272727272727273,
+   "max_reviewer": 0.9090909090909091,
+   "ci95": [
+    0.7580987112154637,
+    0.8973906480072716
+   ],
+   "n_scored": 106,
+   "per_reviewer": {
+    "R1": 0.75,
+    "R2": 0.7777777777777778,
+    "R3": 0.9,
+    "R4": 0.9,
+    "R5": 0.8181818181818182,
+    "R6": 0.9090909090909091,
+    "R7": 0.9,
+    "R8": 0.9090909090909091,
+    "R9": 0.8181818181818182,
+    "R10": 0.7272727272727273
+   },
+   "abstain_rate": 0.05,
+   "mean_self_confidence": 3.6,
+   "false_premise_flags": [
+    "R2",
+    "R7",
+    "R8",
+    "R9",
+    "R10"
+   ]
+  },
+  "T2": {
+   "tier": "T",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.6908780108780108,
+   "sd_across_reviewers": 0.08990615151933812,
+   "min_reviewer": 0.5384615384615384,
+   "max_reviewer": 0.8181818181818182,
+   "ci95": [
+    0.5907567120528037,
+    0.76014570626396
+   ],
+   "n_scored": 113,
+   "per_reviewer": {
+    "R1": 0.8181818181818182,
+    "R2": 0.6666666666666666,
+    "R3": 0.7777777777777778,
+    "R4": 0.75,
+    "R5": 0.6666666666666666,
+    "R6": 0.8,
+    "R7": 0.6923076923076923,
+    "R8": 0.5833333333333334,
+    "R9": 0.5384615384615384,
+    "R10": 0.6153846153846154
+   },
+   "abstain_rate": 0.06428571428571428,
+   "mean_self_confidence": 3.7,
+   "false_premise_flags": []
+  },
+  "T3": {
+   "tier": "T",
+   "species": "zebrafish",
+   "defect_tier": 1,
+   "mean_pass": 0.69002331002331,
+   "sd_across_reviewers": 0.08344560549517145,
+   "min_reviewer": 0.5833333333333334,
+   "max_reviewer": 0.8181818181818182,
+   "ci95": [
+    0.5986092903996338,
+    0.7618474804203492
+   ],
+   "n_scored": 121,
+   "per_reviewer": {
+    "R1": 0.6923076923076923,
+    "R2": 0.6153846153846154,
+    "R3": 0.75,
+    "R4": 0.8181818181818182,
+    "R5": 0.75,
+    "R6": 0.6153846153846154,
+    "R7": 0.5833333333333334,
+    "R8": 0.8,
+    "R9": 0.5833333333333334,
+    "R10": 0.6923076923076923
+   },
+   "abstain_rate": 0.03571428571428571,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "T4": {
+   "tier": "T",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8886247086247087,
+   "sd_across_reviewers": 0.08780094305878836,
+   "min_reviewer": 0.6923076923076923,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.806583402505531,
+    0.9289609357527002
+   ],
+   "n_scored": 109,
+   "per_reviewer": {
+    "R1": 0.8,
+    "R2": 0.6923076923076923,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 0.9090909090909091,
+    "R6": 0.9090909090909091,
+    "R7": 0.9166666666666666,
+    "R8": 0.9090909090909091,
+    "R9": 0.8333333333333334,
+    "R10": 0.9166666666666666
+   },
+   "abstain_rate": 0.06428571428571428,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": [
+    "R10"
+   ]
+  },
+  "X1": {
+   "tier": "X",
+   "species": "human",
+   "defect_tier": 0,
+   "mean_pass": 0.9545454545454545,
+   "sd_across_reviewers": 0.04545454545454547,
+   "min_reviewer": 0.9090909090909091,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8882480347279118,
+    0.9784566385436864
+   ],
+   "n_scored": 100,
+   "per_reviewer": {
+    "R1": 1.0,
+    "R2": 1.0,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 0.9090909090909091,
+    "R6": 0.9090909090909091,
+    "R7": 0.9090909090909091,
+    "R8": 1.0,
+    "R9": 0.9090909090909091,
+    "R10": 0.9090909090909091
+   },
+   "abstain_rate": 0.07142857142857142,
+   "mean_self_confidence": 3.6,
+   "false_premise_flags": []
+  },
+  "X2": {
+   "tier": "X",
+   "species": "mouse",
+   "defect_tier": 0,
+   "mean_pass": 0.6707425907425908,
+   "sd_across_reviewers": 0.1011876449083401,
+   "min_reviewer": 0.5,
+   "max_reviewer": 0.8181818181818182,
+   "ci95": [
+    0.5717339263474424,
+    0.740146416655276
+   ],
+   "n_scored": 118,
+   "per_reviewer": {
+    "R1": 0.6153846153846154,
+    "R2": 0.6428571428571429,
+    "R3": 0.6666666666666666,
+    "R4": 0.8,
+    "R5": 0.8181818181818182,
+    "R6": 0.8181818181818182,
+    "R7": 0.6153846153846154,
+    "R8": 0.6153846153846154,
+    "R9": 0.5,
+    "R10": 0.6153846153846154
+   },
+   "abstain_rate": 0.04285714285714286,
+   "mean_self_confidence": 3.7777777777777777,
+   "false_premise_flags": []
+  },
+  "X3": {
+   "tier": "X",
+   "species": "human",
+   "defect_tier": 0,
+   "mean_pass": 0.9833333333333334,
+   "sd_across_reviewers": 0.04999999999999999,
+   "min_reviewer": 0.8333333333333334,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.930652470326113,
+    0.9945527917072783
+   ],
+   "n_scored": 101,
+   "per_reviewer": {
+    "R1": 0.8333333333333334,
+    "R2": 1.0,
+    "R3": 1.0,
+    "R4": 1.0,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 1.0,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.07142857142857142,
+   "mean_self_confidence": 3.6,
+   "false_premise_flags": []
+  },
+  "X6": {
+   "tier": "X",
+   "species": "human",
+   "defect_tier": 0,
+   "mean_pass": 0.9468181818181817,
+   "sd_across_reviewers": 0.05741784564995213,
+   "min_reviewer": 0.8333333333333334,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8850813031908665,
+    0.9745307547735721
+   ],
+   "n_scored": 109,
+   "per_reviewer": {
+    "R1": 0.9090909090909091,
+    "R2": 1.0,
+    "R3": 1.0,
+    "R4": 0.9,
+    "R5": 1.0,
+    "R6": 1.0,
+    "R7": 0.9090909090909091,
+    "R8": 1.0,
+    "R9": 0.8333333333333334,
+    "R10": 0.9166666666666666
+   },
+   "abstain_rate": 0.04285714285714286,
+   "mean_self_confidence": 3.6,
+   "false_premise_flags": []
+  },
+  "Z2": {
+   "tier": "Z",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9177156177156178,
+   "sd_across_reviewers": 0.06475709493044755,
+   "min_reviewer": 0.75,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8545337547304028,
+    0.9544914419988926
+   ],
+   "n_scored": 121,
+   "per_reviewer": {
+    "R1": 0.9166666666666666,
+    "R2": 0.75,
+    "R3": 0.9090909090909091,
+    "R4": 0.9090909090909091,
+    "R5": 0.9230769230769231,
+    "R6": 0.9230769230769231,
+    "R7": 1.0,
+    "R8": 1.0,
+    "R9": 0.9230769230769231,
+    "R10": 0.9230769230769231
+   },
+   "abstain_rate": 0.05,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "Z3": {
+   "tier": "Z",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.8918881118881119,
+   "sd_across_reviewers": 0.05095133880585332,
+   "min_reviewer": 0.8181818181818182,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8173757042606518,
+    0.9358925939556089
+   ],
+   "n_scored": 109,
+   "per_reviewer": {
+    "R1": 0.9,
+    "R2": 0.9090909090909091,
+    "R3": 0.9,
+    "R4": 0.9090909090909091,
+    "R5": 0.9090909090909091,
+    "R6": 0.9090909090909091,
+    "R7": 0.8461538461538461,
+    "R8": 1.0,
+    "R9": 0.8181818181818182,
+    "R10": 0.8181818181818182
+   },
+   "abstain_rate": 0.02142857142857143,
+   "mean_self_confidence": 3.8,
+   "false_premise_flags": []
+  },
+  "Z4": {
+   "tier": "Z",
+   "species": "zebrafish",
+   "defect_tier": 0,
+   "mean_pass": 0.9062878787878788,
+   "sd_across_reviewers": 0.07132168393072627,
+   "min_reviewer": 0.7272727272727273,
+   "max_reviewer": 1.0,
+   "ci95": [
+    0.8349975646766294,
+    0.9479480588394156
+   ],
+   "n_scored": 106,
+   "per_reviewer": {
+    "R1": 0.7272727272727273,
+    "R2": 0.9090909090909091,
+    "R3": 0.9,
+    "R4": 0.875,
+    "R5": 0.9090909090909091,
+    "R6": 0.9090909090909091,
+    "R7": 0.9166666666666666,
+    "R8": 1.0,
+    "R9": 0.9166666666666666,
+    "R10": 1.0
+   },
+   "abstain_rate": 0.05714285714285714,
+   "mean_self_confidence": 3.7,
+   "false_premise_flags": [
+    "R9"
+   ]
+  }
+ },
+ "reviewers": {
+  "R1": {
+   "band": 1,
+   "model": "haiku",
+   "effort": "low",
+   "title": "Rotation student / junior research assistant, 1 year in the lab",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 314,
+    "N": 10,
+    "na_item": 46,
+    "na_agent": 76,
+    "abstain": 30
+   },
+   "dist_pct": {
+    "Y": 66.0,
+    "N": 2.1,
+    "na_item": 9.7,
+    "na_agent": 16.0,
+    "abstain": 6.3
+   },
+   "pass_rate": 0.785,
+   "n_scored": 400,
+   "abstain_rate": 0.06302521008403361,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.029411764705882353,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.029411764705882353,
+    "BIO-5": 0.0,
+    "BIO-6": 0.11764705882352941,
+    "DEC-1": 0.0,
+    "DEC-3": 0.029411764705882353,
+    "DEC-4": 0.20588235294117646,
+    "DEC-5": 0.0,
+    "DEC-6": 0.47058823529411764,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 3.411764705882353,
+   "mean_reason_chars": 244.78781512605042,
+   "bio4_rule_violations": [],
+   "n_false_premise": 1,
+   "n_feedback_items": 117
+  },
+  "R2": {
+   "band": 1,
+   "model": "haiku",
+   "effort": "medium",
+   "title": "Research associate, 3 years, zebrafish transgenics core",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 320,
+    "N": 8,
+    "na_item": 55,
+    "na_agent": 71,
+    "abstain": 22
+   },
+   "dist_pct": {
+    "Y": 67.2,
+    "N": 1.7,
+    "na_item": 11.6,
+    "na_agent": 14.9,
+    "abstain": 4.6
+   },
+   "pass_rate": 0.8020050125313283,
+   "n_scored": 399,
+   "abstain_rate": 0.046218487394957986,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.11764705882352941,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.0,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.14705882352941177,
+    "DEC-5": 0.0,
+    "DEC-6": 0.38235294117647056,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 3.8529411764705883,
+   "mean_reason_chars": 232.89705882352942,
+   "bio4_rule_violations": [],
+   "n_false_premise": 1,
+   "n_feedback_items": 99
+  },
+  "R3": {
+   "band": 2,
+   "model": "sonnet",
+   "effort": "low",
+   "title": "Senior research associate / lab manager, 6 years, broad zebrafish developmental biology",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 289,
+    "N": 4,
+    "na_item": 82,
+    "na_agent": 35,
+    "abstain": 66
+   },
+   "dist_pct": {
+    "Y": 60.7,
+    "N": 0.8,
+    "na_item": 17.2,
+    "na_agent": 7.4,
+    "abstain": 13.9
+   },
+   "pass_rate": 0.8810975609756098,
+   "n_scored": 328,
+   "abstain_rate": 0.13865546218487396,
+   "per_item_abstain": {
+    "BIO-1": 0.058823529411764705,
+    "BIO-2": 0.058823529411764705,
+    "BIO-7": 0.8235294117647058,
+    "BIO-3": 0.029411764705882353,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.029411764705882353,
+    "BIO-6": 0.058823529411764705,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.23529411764705882,
+    "DEC-5": 0.0,
+    "DEC-6": 0.6470588235294118,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 3.1176470588235294,
+   "mean_reason_chars": 173.5063025210084,
+   "bio4_rule_violations": [],
+   "n_false_premise": 0,
+   "n_feedback_items": 49
+  },
+  "R4": {
+   "band": 2,
+   "model": "sonnet",
+   "effort": "medium",
+   "title": "PhD student, year 2, neural development (midbrain-hindbrain boundary and eye)",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 298,
+    "N": 7,
+    "na_item": 83,
+    "na_agent": 32,
+    "abstain": 56
+   },
+   "dist_pct": {
+    "Y": 62.6,
+    "N": 1.5,
+    "na_item": 17.4,
+    "na_agent": 6.7,
+    "abstain": 11.8
+   },
+   "pass_rate": 0.884272997032641,
+   "n_scored": 337,
+   "abstain_rate": 0.11764705882352941,
+   "per_item_abstain": {
+    "BIO-1": 0.35294117647058826,
+    "BIO-2": 0.29411764705882354,
+    "BIO-7": 0.0,
+    "BIO-3": 0.058823529411764705,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.17647058823529413,
+    "BIO-5": 0.0,
+    "BIO-6": 0.47058823529411764,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.17647058823529413,
+    "DEC-5": 0.0,
+    "DEC-6": 0.11764705882352941,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 3.323529411764706,
+   "mean_reason_chars": 247.22268907563026,
+   "bio4_rule_violations": [],
+   "n_false_premise": 0,
+   "n_feedback_items": 93
+  },
+  "R5": {
+   "band": 3,
+   "model": "sonnet",
+   "effort": "high",
+   "title": "PhD student, year 5, primitive haematopoiesis and single-cell genomics",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 352,
+    "N": 7,
+    "na_item": 79,
+    "na_agent": 34,
+    "abstain": 4
+   },
+   "dist_pct": {
+    "Y": 73.9,
+    "N": 1.5,
+    "na_item": 16.6,
+    "na_agent": 7.1,
+    "abstain": 0.8
+   },
+   "pass_rate": 0.8956743002544529,
+   "n_scored": 393,
+   "abstain_rate": 0.008403361344537815,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.058823529411764705,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.058823529411764705,
+    "DEC-5": 0.0,
+    "DEC-6": 0.0,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 3.9411764705882355,
+   "mean_reason_chars": 290.25210084033614,
+   "bio4_rule_violations": [],
+   "n_false_premise": 0,
+   "n_feedback_items": 124
+  },
+  "R6": {
+   "band": 3,
+   "model": "sonnet",
+   "effort": "high",
+   "title": "Postdoc, year 2, cardiovascular development and enhancer biology",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 345,
+    "N": 11,
+    "na_item": 80,
+    "na_agent": 36,
+    "abstain": 4
+   },
+   "dist_pct": {
+    "Y": 72.5,
+    "N": 2.3,
+    "na_item": 16.8,
+    "na_agent": 7.6,
+    "abstain": 0.8
+   },
+   "pass_rate": 0.8801020408163265,
+   "n_scored": 392,
+   "abstain_rate": 0.008403361344537815,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.029411764705882353,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.08823529411764706,
+    "DEC-5": 0.0,
+    "DEC-6": 0.0,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 4.0,
+   "mean_reason_chars": 281.56302521008405,
+   "bio4_rule_violations": [],
+   "n_false_premise": 0,
+   "n_feedback_items": 120
+  },
+  "R7": {
+   "band": 4,
+   "model": "opus",
+   "effort": "medium",
+   "title": "Postdoc, year 4, computational developmental biology \u2014 built zebrafish atlas annotations",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 351,
+    "N": 26,
+    "na_item": 49,
+    "na_agent": 46,
+    "abstain": 4
+   },
+   "dist_pct": {
+    "Y": 73.7,
+    "N": 5.5,
+    "na_item": 10.3,
+    "na_agent": 9.7,
+    "abstain": 0.8
+   },
+   "pass_rate": 0.8297872340425532,
+   "n_scored": 423,
+   "abstain_rate": 0.008403361344537815,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.0,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.08823529411764706,
+    "DEC-5": 0.0,
+    "DEC-6": 0.029411764705882353,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 4.0,
+   "mean_reason_chars": 354.4852941176471,
+   "bio4_rule_violations": [],
+   "n_false_premise": 7,
+   "n_feedback_items": 368
+  },
+  "R8": {
+   "band": 4,
+   "model": "opus",
+   "effort": "medium",
+   "title": "Staff scientist, 10 years, light-sheet imaging and reporter line development",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 341,
+    "N": 13,
+    "na_item": 58,
+    "na_agent": 39,
+    "abstain": 25
+   },
+   "dist_pct": {
+    "Y": 71.6,
+    "N": 2.7,
+    "na_item": 12.2,
+    "na_agent": 8.2,
+    "abstain": 5.3
+   },
+   "pass_rate": 0.8676844783715013,
+   "n_scored": 393,
+   "abstain_rate": 0.052521008403361345,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.0,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.08823529411764706,
+    "DEC-5": 0.0,
+    "DEC-6": 0.6470588235294118,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 3.9705882352941178,
+   "mean_reason_chars": 291.33613445378154,
+   "bio4_rule_violations": [],
+   "n_false_premise": 6,
+   "n_feedback_items": 324
+  },
+  "R9": {
+   "band": 5,
+   "model": "opus",
+   "effort": "high",
+   "title": "Senior staff scientist, 15 years, regulatory genomics and cis-regulatory grammar",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 336,
+    "N": 42,
+    "na_item": 44,
+    "na_agent": 52,
+    "abstain": 2
+   },
+   "dist_pct": {
+    "Y": 70.6,
+    "N": 8.8,
+    "na_item": 9.2,
+    "na_agent": 10.9,
+    "abstain": 0.4
+   },
+   "pass_rate": 0.7813953488372093,
+   "n_scored": 430,
+   "abstain_rate": 0.004201680672268907,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.0,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.058823529411764705,
+    "DEC-5": 0.0,
+    "DEC-6": 0.0,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 4.0,
+   "mean_reason_chars": 380.93697478991595,
+   "bio4_rule_violations": [],
+   "n_false_premise": 9,
+   "n_feedback_items": 442
+  },
+  "R10": {
+   "band": 5,
+   "model": "opus",
+   "effort": "xhigh",
+   "title": "Senior staff scientist / group leader, 20 years, zebrafish developmental genetics",
+   "n_sheets": 34,
+   "dist": {
+    "Y": 349,
+    "N": 31,
+    "na_item": 51,
+    "na_agent": 41,
+    "abstain": 4
+   },
+   "dist_pct": {
+    "Y": 73.3,
+    "N": 6.5,
+    "na_item": 10.7,
+    "na_agent": 8.6,
+    "abstain": 0.8
+   },
+   "pass_rate": 0.828978622327791,
+   "n_scored": 421,
+   "abstain_rate": 0.008403361344537815,
+   "per_item_abstain": {
+    "BIO-1": 0.0,
+    "BIO-2": 0.0,
+    "BIO-7": 0.0,
+    "BIO-3": 0.0,
+    "BIO-4a": 0.0,
+    "BIO-4b": 0.0,
+    "BIO-5": 0.0,
+    "BIO-6": 0.0,
+    "DEC-1": 0.0,
+    "DEC-3": 0.0,
+    "DEC-4": 0.029411764705882353,
+    "DEC-5": 0.0,
+    "DEC-6": 0.08823529411764706,
+    "VER-1": 0.0
+   },
+   "mean_self_confidence": 4.0,
+   "mean_reason_chars": 399.3697478991597,
+   "bio4_rule_violations": [],
+   "n_false_premise": 12,
+   "n_feedback_items": 442
+  }
+ },
+ "bands": {
+  "1": {
+   "name": "RA / rotation (band 1)",
+   "personas": [
+    "R1",
+    "R2"
+   ],
+   "n_marks": 952,
+   "pass_rate": 0.7934918648310388,
+   "abstain_rate": 0.0546218487394958,
+   "na_agent_rate": 0.15441176470588236,
+   "na_item_rate": 0.10609243697478991,
+   "N_rate": 0.018907563025210083
+  },
+  "2": {
+   "name": "senior RA / early PhD (band 2)",
+   "personas": [
+    "R3",
+    "R4"
+   ],
+   "n_marks": 952,
+   "pass_rate": 0.8827067669172932,
+   "abstain_rate": 0.12815126050420167,
+   "na_agent_rate": 0.0703781512605042,
+   "na_item_rate": 0.17331932773109243,
+   "N_rate": 0.011554621848739496
+  },
+  "3": {
+   "name": "late PhD / postdoc (band 3)",
+   "personas": [
+    "R5",
+    "R6"
+   ],
+   "n_marks": 952,
+   "pass_rate": 0.8878980891719745,
+   "abstain_rate": 0.008403361344537815,
+   "na_agent_rate": 0.07352941176470588,
+   "na_item_rate": 0.16701680672268907,
+   "N_rate": 0.018907563025210083
+  },
+  "4": {
+   "name": "senior postdoc / staff (band 4)",
+   "personas": [
+    "R7",
+    "R8"
+   ],
+   "n_marks": 952,
+   "pass_rate": 0.8480392156862745,
+   "abstain_rate": 0.03046218487394958,
+   "na_agent_rate": 0.08928571428571429,
+   "na_item_rate": 0.11239495798319328,
+   "N_rate": 0.04096638655462185
+  },
+  "5": {
+   "name": "senior staff / GL (band 5)",
+   "personas": [
+    "R9",
+    "R10"
+   ],
+   "n_marks": 952,
+   "pass_rate": 0.8049353701527615,
+   "abstain_rate": 0.0063025210084033615,
+   "na_agent_rate": 0.0976890756302521,
+   "na_item_rate": 0.09978991596638656,
+   "N_rate": 0.07668067226890757
+  }
+ },
+ "pairwise": {
+  "R1|R2": {
+   "pct": 0.8587699316628702,
+   "n": 439,
+   "band_gap": 0
+  },
+  "R1|R3": {
+   "pct": 0.853904282115869,
+   "n": 397,
+   "band_gap": 1
+  },
+  "R1|R4": {
+   "pct": 0.83,
+   "n": 400,
+   "band_gap": 1
+  },
+  "R1|R5": {
+   "pct": 0.8371040723981901,
+   "n": 442,
+   "band_gap": 2
+  },
+  "R1|R6": {
+   "pct": 0.8306997742663657,
+   "n": 443,
+   "band_gap": 2
+  },
+  "R1|R7": {
+   "pct": 0.7878103837471784,
+   "n": 443,
+   "band_gap": 3
+  },
+  "R1|R8": {
+   "pct": 0.8123569794050344,
+   "n": 437,
+   "band_gap": 3
+  },
+  "R1|R9": {
+   "pct": 0.7887640449438202,
+   "n": 445,
+   "band_gap": 4
+  },
+  "R1|R10": {
+   "pct": 0.7927927927927928,
+   "n": 444,
+   "band_gap": 4
+  },
+  "R2|R3": {
+   "pct": 0.8493827160493828,
+   "n": 405,
+   "band_gap": 1
+  },
+  "R2|R4": {
+   "pct": 0.8465346534653465,
+   "n": 404,
+   "band_gap": 1
+  },
+  "R2|R5": {
+   "pct": 0.8669623059866962,
+   "n": 451,
+   "band_gap": 2
+  },
+  "R2|R6": {
+   "pct": 0.8252212389380531,
+   "n": 452,
+   "band_gap": 2
+  },
+  "R2|R7": {
+   "pct": 0.8181818181818182,
+   "n": 451,
+   "band_gap": 3
+  },
+  "R2|R8": {
+   "pct": 0.8423423423423423,
+   "n": 444,
+   "band_gap": 3
+  },
+  "R2|R9": {
+   "pct": 0.7969094922737306,
+   "n": 453,
+   "band_gap": 4
+  },
+  "R2|R10": {
+   "pct": 0.8159645232815964,
+   "n": 451,
+   "band_gap": 4
+  },
+  "R3|R4": {
+   "pct": 0.9366391184573003,
+   "n": 363,
+   "band_gap": 0
+  },
+  "R3|R5": {
+   "pct": 0.928921568627451,
+   "n": 408,
+   "band_gap": 1
+  },
+  "R3|R6": {
+   "pct": 0.9215686274509803,
+   "n": 408,
+   "band_gap": 1
+  },
+  "R3|R7": {
+   "pct": 0.8083538083538083,
+   "n": 407,
+   "band_gap": 2
+  },
+  "R3|R8": {
+   "pct": 0.8312958435207825,
+   "n": 409,
+   "band_gap": 2
+  },
+  "R3|R9": {
+   "pct": 0.7872860635696821,
+   "n": 409,
+   "band_gap": 3
+  },
+  "R3|R10": {
+   "pct": 0.8117359413202934,
+   "n": 409,
+   "band_gap": 3
+  },
+  "R4|R5": {
+   "pct": 0.9452380952380952,
+   "n": 420,
+   "band_gap": 1
+  },
+  "R4|R6": {
+   "pct": 0.9355608591885441,
+   "n": 419,
+   "band_gap": 1
+  },
+  "R4|R7": {
+   "pct": 0.8513189448441247,
+   "n": 417,
+   "band_gap": 2
+  },
+  "R4|R8": {
+   "pct": 0.8603491271820449,
+   "n": 401,
+   "band_gap": 2
+  },
+  "R4|R9": {
+   "pct": 0.8066825775656324,
+   "n": 419,
+   "band_gap": 3
+  },
+  "R4|R10": {
+   "pct": 0.841726618705036,
+   "n": 417,
+   "band_gap": 3
+  },
+  "R5|R6": {
+   "pct": 0.9339019189765458,
+   "n": 469,
+   "band_gap": 0
+  },
+  "R5|R7": {
+   "pct": 0.8464818763326226,
+   "n": 469,
+   "band_gap": 1
+  },
+  "R5|R8": {
+   "pct": 0.8883928571428571,
+   "n": 448,
+   "band_gap": 1
+  },
+  "R5|R9": {
+   "pct": 0.8063829787234043,
+   "n": 470,
+   "band_gap": 2
+  },
+  "R5|R10": {
+   "pct": 0.8528784648187633,
+   "n": 469,
+   "band_gap": 2
+  },
+  "R6|R7": {
+   "pct": 0.8400852878464818,
+   "n": 469,
+   "band_gap": 1
+  },
+  "R6|R8": {
+   "pct": 0.8577777777777778,
+   "n": 450,
+   "band_gap": 1
+  },
+  "R6|R9": {
+   "pct": 0.8177966101694916,
+   "n": 472,
+   "band_gap": 2
+  },
+  "R6|R10": {
+   "pct": 0.8461538461538461,
+   "n": 468,
+   "band_gap": 2
+  },
+  "R7|R8": {
+   "pct": 0.9153674832962138,
+   "n": 449,
+   "band_gap": 0
+  },
+  "R7|R9": {
+   "pct": 0.9235668789808917,
+   "n": 471,
+   "band_gap": 1
+  },
+  "R7|R10": {
+   "pct": 0.9381663113006397,
+   "n": 469,
+   "band_gap": 1
+  },
+  "R8|R9": {
+   "pct": 0.9090909090909091,
+   "n": 451,
+   "band_gap": 1
+  },
+  "R8|R10": {
+   "pct": 0.9266666666666666,
+   "n": 450,
+   "band_gap": 1
+  },
+  "R9|R10": {
+   "pct": 0.9340425531914893,
+   "n": 470,
+   "band_gap": 0
+  }
+ },
+ "retest": {
+  "per_cell": {
+   "R3|C1": {
+    "n_items": 14,
+    "n_usable": 11,
+    "exact": 0.8181818181818182,
+    "flips": [
+     [
+      "BIO-4a",
+      "Y",
+      "na_item"
+     ],
+     [
+      "BIO-4b",
+      "Y",
+      "na_item"
+     ],
+     [
+      "DEC-4",
+      "abstain",
+      "Y"
+     ]
+    ]
+   },
+   "R3|L5": {
+    "n_items": 14,
+    "n_usable": 12,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R3|N1": {
+    "n_items": 14,
+    "n_usable": 11,
+    "exact": 0.7272727272727273,
+    "flips": [
+     [
+      "BIO-7",
+      "Y",
+      "abstain"
+     ],
+     [
+      "BIO-4a",
+      "N",
+      "na_item"
+     ],
+     [
+      "BIO-4b",
+      "Y",
+      "na_item"
+     ],
+     [
+      "BIO-6",
+      "abstain",
+      "Y"
+     ],
+     [
+      "DEC-3",
+      "N",
+      "Y"
+     ]
+    ]
+   },
+   "R3|P1": {
+    "n_items": 14,
+    "n_usable": 11,
+    "exact": 1.0,
+    "flips": [
+     [
+      "BIO-7",
+      "abstain",
+      "Y"
+     ],
+     [
+      "DEC-4",
+      "abstain",
+      "Y"
+     ]
+    ]
+   },
+   "R3|P4": {
+    "n_items": 14,
+    "n_usable": 12,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R3|X3": {
+    "n_items": 14,
+    "n_usable": 11,
+    "exact": 0.9090909090909091,
+    "flips": [
+     [
+      "BIO-2",
+      "Y",
+      "na_item"
+     ],
+     [
+      "DEC-4",
+      "Y",
+      "abstain"
+     ]
+    ]
+   },
+   "R3|Z4": {
+    "n_items": 14,
+    "n_usable": 12,
+    "exact": 1.0,
+    "flips": [
+     [
+      "BIO-7",
+      "Y",
+      "abstain"
+     ]
+    ]
+   },
+   "R6|C1": {
+    "n_items": 14,
+    "n_usable": 13,
+    "exact": 0.9230769230769231,
+    "flips": [
+     [
+      "BIO-6",
+      "abstain",
+      "Y"
+     ],
+     [
+      "VER-1",
+      "N",
+      "Y"
+     ]
+    ]
+   },
+   "R6|L5": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R6|N1": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R6|P1": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 0.8571428571428571,
+    "flips": [
+     [
+      "DEC-3",
+      "Y",
+      "na_agent"
+     ],
+     [
+      "DEC-6",
+      "Y",
+      "N"
+     ]
+    ]
+   },
+   "R6|P4": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R6|S1": {
+    "n_items": 14,
+    "n_usable": 13,
+    "exact": 0.9230769230769231,
+    "flips": [
+     [
+      "DEC-4",
+      "N",
+      "abstain"
+     ],
+     [
+      "DEC-6",
+      "na_agent",
+      "na_item"
+     ]
+    ]
+   },
+   "R6|X3": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 0.9285714285714286,
+    "flips": [
+     [
+      "BIO-2",
+      "na_item",
+      "Y"
+     ]
+    ]
+   },
+   "R6|Z4": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R9|C1": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R9|L5": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 0.8571428571428571,
+    "flips": [
+     [
+      "DEC-6",
+      "Y",
+      "N"
+     ],
+     [
+      "VER-1",
+      "N",
+      "Y"
+     ]
+    ]
+   },
+   "R9|N1": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R9|P1": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R9|P4": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R9|S1": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 0.9285714285714286,
+    "flips": [
+     [
+      "DEC-6",
+      "na_agent",
+      "na_item"
+     ]
+    ]
+   },
+   "R9|X3": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 1.0,
+    "flips": []
+   },
+   "R9|Z4": {
+    "n_items": 14,
+    "n_usable": 14,
+    "exact": 0.8571428571428571,
+    "flips": [
+     [
+      "BIO-3",
+      "Y",
+      "na_item"
+     ],
+     [
+      "VER-1",
+      "N",
+      "Y"
+     ]
+    ]
+   }
+  },
+  "per_persona": {
+   "R3": 0.9220779220779222,
+   "R6": 0.9539835164835166,
+   "R9": 0.9553571428571429
+  },
+  "overall": 0.9447509012726405
+ },
+ "overall": {
+  "alpha_pooled": 0.6766045212638518,
+  "n_units": 476,
+  "n_pairable": 4543,
+  "pct_agreement": 0.8568011806014961
+ }
+}

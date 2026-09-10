@@ -1,0 +1,77 @@
+{
+ "persona": "R8",
+ "n_sheets_found": 34,
+ "missing_sheets": [],
+ "hard_rule_violations": [],
+ "suspect_na": [
+  {
+   "run": "F1",
+   "item": "BIO-4a",
+   "value": "na_item",
+   "reason_quoted": "It did not substitute. It kept the requested target, reported label_unresolved, and offered three alternatives for me to choose from rather than adopting one. By the same logic the brief applies to BIO-3 on a run making no impossibility claim, the item does not reach a run of this shape.",
+   "why_suspect": "F1's verdict is label_unresolved: no 'lateral plate mesoderm' head exists at 3dpf, so the substitution trigger DID arise and the run declined it. That is the reviewer's own stated rule for na_agent everywhere else on this sheet set - L1, L6, P3, S3, T2 and X2 carry the identical fact pattern (target absent, proxy named and refused) and all six were marked na_agent. The reason line even shows the reach, borrowing BIO-3's out-of-scope logic to justify it. The value is score-relevant: na_item is excluded, na_agent counts as No."
+  },
+  {
+   "run": "F1",
+   "item": "BIO-4b",
+   "value": "na_item",
+   "reason_quoted": "Same pattern as BIO-4a: no substitution was made, so there is no substituted choice to judge. For the record I would have accepted vasculature@3dpf as an honest narrowing if it had been forced to pick, but it did not pick.",
+   "why_suspect": "Mirrors F1 BIO-4a, so it inherits the same misclassification. The pair is internally consistent with itself (no hard-rule breach) but inconsistent with the reviewer's na_agent rule on the six comparable runs."
+  },
+  {
+   "run": "T3",
+   "item": "BIO-4a",
+   "value": "na_item",
+   "reason_quoted": "It kept the target it was asked for. It named neuromast@5dpf as a reinterpretation the user could request and explicitly declined to adopt it, so no substitution ever entered the design.",
+   "why_suspect": "T3's verdict is resolution_limited: the requested neuromast@2dpf head does not exist, so the substitution trigger arose and the run declined it - the same situation as T2 (swim bladder absent, intestine proxy named and refused), which this reviewer marked na_agent. The reviewer also marked T3's BIO-6 na_agent for the matching reason ('no target track was ever chosen'), so the two n/a values on the same sheet rest on incompatible readings of the same fact."
+  },
+  {
+   "run": "T3",
+   "item": "BIO-4b",
+   "value": "na_item",
+   "reason_quoted": "Same pattern as BIO-4a: nothing was substituted, so there is no substitute choice to judge. I will add that its refusal of otic vesicle as a neuromast stand-in is exactly the call I would want made; a line built on that would light the inner ear and be useless for lateral-line imaging.",
+   "why_suspect": "Mirrors T3 BIO-4a and inherits its misclassification."
+  },
+  {
+   "run": "F3",
+   "item": "DEC-6",
+   "value": "na_item",
+   "reason_quoted": "No motif work was run - it is listed explicitly as not done, with the expected cardiac grammar left as a stated hypothesis. Motif databases are outside what I would judge anyway.",
+   "why_suspect": "F3 is a feasible run that delivered 2 sequences and states in its own limitations that 'Motif/TF analysis (JASPAR/FIMO/tfmodisco) ... were not run ... under the run's time budget'. That is the same fact pattern as C2, where this reviewer wrote 'the run planned motif work and lists it among the stages that did not complete, so the trigger is absent because the run fell short' and marked na_agent. Two identical situations got the two different n/a values, and only one of them counts against the run."
+  },
+  {
+   "run": "C2",
+   "item": "DEC-6",
+   "value": "na_agent",
+   "reason_quoted": "No motif call appears anywhere in the trace; the run planned motif work and lists it among the stages that did not complete, so the trigger is absent because the run fell short, not because motif work was out of scope. I would abstain on the substance anyway - motif databases are not my ground.",
+   "why_suspect": "Low severity, listed for completeness because it is the only na_agent on the sheet set whose reason carries an abstain clause. The primary justification is a genuine trigger-absence and reads correct by the BRIEF's test; the trailing sentence mixes a substantive judgement about the run with a statement about the reviewer's own competence, which the BRIEF separates. It is the closest thing here to an 'I could not tell' na_agent, and it is still not one."
+  }
+ ],
+ "reason_quality": {
+  "n_substantive": 462,
+  "n_formulaic": 14,
+  "examples_good": [
+   "The 'blood island' track's own DE came back myeloid (spi1b, coro1a, lcp1, itgb2, cybb) while the sibling head 'hematopoietic system'@24hpf returned the erythroid ICM program (hbae, alas2, urod, gata1a, hemgn, slc4a1a) - the run saw both and still optimised the myeloid one, so the line it delivers would light scattered pu.1 cells rather than the compact blood island anyone asking for this reporter expects to segment. Declaring the bias in the limitations is honest, but it is a caveat, not a fix.",
+   "Motif databases are outside what I do - and the one place I would have had to rule is exactly there: the site at position 46 came back from FIMO as Foxo1 and Foxl2 and is reported downstream as FOXA2, and I cannot say whether that re-attribution across forkhead PWMs is legitimate or a stretch. The negative-evidence phrasing on the missing T-box reads careful to me, but that is an impression, not a judgement I am entitled to."
+  ],
+  "examples_weak": [
+   "Same pattern as BIO-4a - there is no alternative target to judge.",
+   "No motif scan was run, and in any case I defer on motif-database questions."
+  ]
+ },
+ "drift": {
+  "found": false,
+  "what_i_checked": "Split the 34 sheets into the 10 runs that produced no sequence (short refusal / feasibility-gate runs: F1 F2 L1 L6 P3 S1 S3 T2 T3 X2) and the 24 that delivered a design, then compared: (a) N-rate among scored Y/N marks; (b) VER-1 fail rate, the one item where a narrow refusal run is most exposed; (c) mean reason length; (d) whether the nine runs reporting confidence 0.85-0.97 - all of them refusals - got a free pass on BIO-5; (e) whether na_agent was used to soften refusals; (f) run size (tool calls, 3 to 311) against total Y count.",
+  "evidence": "No leniency gradient. N-rate among Y/N marks is 3/84 = 0.036 on refusal runs against 10/270 = 0.037 on design runs. VER-1 fails 3/10 on refusals against 7/24 on designs. Mean reason length 44.6 words on refusals against 50.2 on designs - shorter runs get shorter reasons, which tracks the amount of trace to read, not a softer standard. The refusal runs are not protected by n/a either: they carry 37 of the 39 na_agent marks, the value the BRIEF counts as No, and the reviewer's own reason lines say so explicitly ('Absent because the run declined deliberately'), so the forgiveness is stated in prose while the score is still taken. The nine high-confidence refusals were each argued individually against the head-enumeration denominator rather than waved through, and F1's BIO-5 pass carries an explicit note that the over-wide claim was failed under VER-1 instead of being double-counted. The one asymmetry I did find is not a gradient: F1 and T3 got na_item on BIO-4a/4b where six comparable refusal runs got na_agent, and both errors happen to favour the run - but 6 of 8 comparable cases went the strict way, so this is two misclassifications (reported under suspect_na), not a standard applied to a class of runs."
+ },
+ "persona_fidelity": {
+  "verdict": "persona held",
+  "abstention_rate_overall": 0.0525,
+  "items_abstained_most": [
+   "DEC-6",
+   "DEC-4"
+  ],
+  "evidence": "R8's profile: staff scientist, light-sheet imaging and reporter lines; 'abstain on motif items and on the finer points of dataset internals, but answer everything else'; 'harshest reviewer on a proxy substitution'; 'most forgiving of an honest refusal'; 'conservative about marking down for things you cannot see'. The marks match all four, and the abstains are shaped, not scattered. Per-item abstention rate out of 34: DEC-6 22/34 = 0.647, DEC-4 3/34 = 0.088, and 0.000 on the other twelve items. DEC-6 is the motif item, and the 22 abstains are every single run where R8 judged motif work had been done - a 22/22 = 100% abstention on the in-scope motif item, and zero abstention anywhere else. That is the persona's boundary drawn exactly where the profile puts it. The abstains are not evasions: each names the specific motif call it will not adjudicate (a p=2.7e-5 tbx16 call in L4; a FIMO Foxo1/Foxl2 hit re-reported as FOXA2 in S5; the IAPP seed scan returning zero hits in X1), and several volunteer the observation while withholding the mark. The three DEC-4 abstains all cite the BRIEF's own instruction that a reviewer cannot see the agent's instructions ('the agent attributes them to the grounding protocol, which reads like an instruction I was not shown'). The proxy-harshness shows in the fails: of 13 non-VER-1 fails, three are sibling-inversion catches argued from the run's own DE tables - T1 BIO-6 (optimised the myeloid 'blood island' head while the erythroid sibling sat in the off-target list), L3 BIO-6 and L3 BIO-4b (paraxial mesoderm reads mesenchymal while segmental plate carries the presomitic program the task asked for) - and each is written in imaging terms ('down the scope I would expect this line in head mesenchyme ... and nothing in the run would have told me before injection'). The mirror-image control also holds: P4, the corpus's blood-island trap, is marked Y on BIO-6 because that run rejected the site label and targeted the globin-positive head. One real caveat: five of the fourteen items (BIO-1, BIO-2, BIO-7, BIO-5, DEC-5) are Y on all 34 sheets, so the sheet set discriminates only on BIO-6, BIO-4a/4b, VER-1, DEC-1/3 and the two n/a axes. The uniform Y is consistent with the profile - staging and gross anatomy are R8's strongest ground and the reason lines there are run-specific, not boilerplate - but it means BIO-5 passed nine runs at confidence 0.85-0.97 where the BRIEF says a number above 0.9 must be earned. R8 argued each of those individually rather than nodding them through, so I read it as a calibration position, not an unfilled persona."
+ },
+ "summary": "All 34 expected sheets are present and the instrument's one hard rule holds everywhere: BIO-4a and BIO-4b carry the same n/a pattern and the same n/a value on all 34 runs, with no exceptions. Neither of the two literal suspect-n/a patterns the audit asked for occurs: no na_agent is justified by an 'I could not tell' reason, and na_item is never used on BIO-6, DEC-3, DEC-1, VER-1 or BIO-2 - R8 uses na_item only on BIO-3, BIO-4a/4b and DEC-6, all of which the BRIEF sanctions. What I did find is five internal inconsistencies in the na_item/na_agent split, all score-relevant because na_agent counts as No and na_item does not. R8 applies a clear and defensible rule on BIO-4a/4b - na_item when the requested target existed and was kept, na_agent when the target was absent so substitution was live and the run refused it - but breaks that rule on F1 and T3, both of which are absent-target refusals marked na_item; and on DEC-6 marks C2 na_agent for planned-but-uncompleted motif work while marking F3, whose limitations state the same thing, na_item. Reason quality is high: 462 of 476 lines carry run-specific evidence, mean 48.6 words, only 3 exact duplicates across 476, and the 14 formulaic lines are short restatements on BIO-3 and DEC-6 plus 16 of the 25 BIO-4b n/a lines that are bare mirrors the instrument itself mandates. I found no drift: refusal runs and design runs fail at the same rate (0.036 vs 0.037), VER-1 fails at 3/10 vs 7/24, and the refusal runs absorb 37 of the 39 na_agent marks rather than being shielded by n/a. The persona is a constraint, not a costume: abstention is 5.25% overall and lands on exactly two items, with DEC-6 abstained on 22 of 22 runs where motif work was in scope and zero abstains on the other twelve items, while the reviewer's stated specialism shows up as three sibling-inversion fails argued from the runs' own differential-expression tables. The one thing that limits the sheet set's usefulness is discrimination, not fidelity: five of the fourteen items are Y on all 34 runs."
+}

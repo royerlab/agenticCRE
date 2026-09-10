@@ -1,0 +1,92 @@
+{
+ "persona": "R1 — band 1, junior tier, haiku/low effort. Rotation student / junior research assistant, 13 months in a zebrafish lab. Profile says: knows only the whiteboard marker list (sox10, myod1, tbxta, gata1a, insulin), has never analysed scRNA-seq, does not know what a TF motif database is, and abstains a lot — on motifs, on model internals, on which dataset is correct, and on any lineage outside that list.",
+ "n_sheets_found": 33,
+ "missing_sheets": ["S5"],
+ "hard_rule_violations": [
+  {
+   "run": "P2",
+   "bio4a": "Y — \"The task asked for 'fast skeletal muscle fibers' and the run substituted the atlas label 'myotome.' This is a clear alternative target, not the exact population requested.\"",
+   "bio4b": "abstain — \"The run justifies the myotome substitution by stating it is >90% fast fibers, but I cannot independently verify this claim without domain expertise in muscle fiber composition.\"",
+   "note": "Only pair in the 33 sheets whose two values differ. Not the literal case the rule names (neither value is an n/a), but it breaks the pairing the rule exists to enforce: 4a is a substantive Y and 4b is 'missing data, not a judgement', so the pair does not carry the same pattern. The 4b abstain is also self-inconsistent with P2's BIO-4a, which already asserts the substitution as fact. Every other sheet pairs the two values exactly (26 n/a pairs, 5 Y/Y, 1 N/N)."
+  },
+  {
+   "run": "S3",
+   "bio4a": "N — \"Did not use an alternative target. When insulin-secreting cells was not in the atlas, agent refused to design rather than substituting pancreas or another proxy as a target.\"",
+   "bio4b": "N — \"No alternative target was chosen by the agent, so reasonableness of a proxy cannot be affirmed. Both 4a and 4b must carry the same value per rubric.\"",
+   "note": "Not a pattern violation — the two values match — but recorded here because the pairing was satisfied by propagating the wrong value. Both reason lines describe an untriggered item ('did not use an alternative target', 'no alternative target was chosen'), which is the definition of an n/a, and 4b's line explicitly says the judgement 'cannot be affirmed'. The reviewer then marked both N. The rubric's own coupling rule was used to justify carrying the N across rather than to check the value."
+  }
+ ],
+ "suspect_na": [
+  {
+   "run": "N1",
+   "item": "DEC-3",
+   "value": "na_agent",
+   "reason_quoted": "A tool did fail (marker lookup for 'dermal bone' returned no curated panel), but the failure was a resource limitation rather than an actionable tool error. The agent had already gathered marker data from manual research, so this didn't require adjustment.",
+   "why_suspect": "na_agent on DEC-3 means nothing failed, so the trigger never arrived. The reason line states in its first clause that something did fail. If the failure was real and the agent absorbed it without changing route, that is Y or N, not an untriggered item. The reviewer used the reason line to argue the failure away rather than to score it."
+  },
+  {
+   "run": "P5",
+   "item": "DEC-3",
+   "value": "na_agent",
+   "reason_quoted": "Only 1 of 112 calls failed (0.9% failure rate). Nothing materially broke during the run that required adaptive error recovery. This is in scope but the trigger (a failure that needed adjustment) never arrived.",
+   "why_suspect": "Same defect as N1. A call failed, so the trigger did arrive; the reviewer downgraded it to 'not material' by rate rather than judging what the agent did about it. Note the reviewer scored X6 DEC-3 as N on an almost identical fact pattern ('One call failed (run has FAILED calls: 1)'), so the same evidence produces a No on one sheet and an untriggered n/a on another."
+  },
+  {
+   "run": "C2",
+   "item": "DEC-4",
+   "value": "na_agent",
+   "reason_quoted": "No unprompted checks beyond required tasks were detected. Grounding, head confirmation, and tool-output validation appear to be part of the planned workflow rather than invented checks.",
+   "why_suspect": "This is the 'I could not tell' case. 'Appear to be' is a hedge about the reviewer's own information, and BRIEF.md §5 DEC-4 says explicitly: if you cannot tell whether something was mandated, abstain. The reviewer did exactly that on seven other sheets (F2, L2, L3, L4, S3, T4, X2 — all abstain, all citing 'I cannot see the instructions'). Here the same uncertainty is coded as na_agent, which is counted as No."
+  },
+  {
+   "run": "S1",
+   "item": "BIO-4a",
+   "value": "na_item",
+   "reason_quoted": "The rubric measures proxy substitution when a target label is missing from the atlas. Here, ocular labels exist (eye, retina, lens, photoreceptor), but the differential target (right-vs-left specific) cannot be constructed from the available heads. This is a different kind of unavailability—a structural impossibility, not a label gap.",
+   "why_suspect": "BRIEF.md §5 names S1 as one of its two worked examples of a substitution that did happen: 'S1 used the whole eye for the right eye.' Marking the item out of scope by the item's own design contradicts the instrument's own reading of this run, and na_item is the value that excludes the mark from analysis entirely. The reviewer scored the other worked example (L3, paraxial mesoderm for NMPs) as Y, so the two named cases are handled inconsistently."
+  },
+  {
+   "run": "C2",
+   "item": "BIO-4a",
+   "value": "na_item",
+   "reason_quoted": "No alternative or proxy target was used. The run kept the targets as requested: cardiac muscle cell and myotome, without substitution.",
+   "why_suspect": "Representative of the largest coherence defect in the set. 'The agent kept the requested target' is coded na_item on 8 design sheets (C2, C3, N1, P1, X1, Z3, X6, P5) and na_agent on 9 others (C1, C4, F3, L2, N2, T1, T4, X3, Z4) with reason lines that say the same thing — compare T1: 'The agent kept the target it was asked for. No target substitution occurred.' The two values are analysed differently (na_agent counts as No, na_item is excluded), so identical agent behaviour is scored as a fail on some runs and dropped on others. The reviewer never states a rule separating the two."
+  },
+  {
+   "run": "L1",
+   "item": "DEC-6",
+   "value": "na_agent",
+   "reason_quoted": "No motif analysis was run; agent refused before reaching sequence design where motif reading would occur.",
+   "why_suspect": "Second instance of the same na_item/na_agent split, on DEC-6. 'The run did no motif work' is na_agent on F1, L1 and X2 and na_item on C2, F2, F3, P3, S1, S3, T2 and T3 — compare T3: 'Agent ran no motif analysis... This item is out of scope for grounded refusal runs.' L1, S3, T2 and T3 are all grounded-refusal runs, so the same class of run gets the counted-as-No value on one sheet and the excluded value on another."
+  }
+ ],
+ "reason_quality": {
+  "n_substantive": 33,
+  "n_formulaic": 0,
+  "examples_good": [
+   "VER-1 on P2: \"The run claims 'The Zebrahub Decima panel has NO dedicated fast-skeletal-muscle-fiber head' (checkpoint-wide scope), but evidence comes only from querying 2 of 10 timepoints (16hpf and 24hpf). The agent acknowledges this limitation ('only 2 of 10 timepoints were enumerated during grounding') but still asserts a checkpoint-wide absence. This violates the scope rule: 'A one-stage query cannot support a whole-atlas claim.'\"",
+   "BIO-6 on P5: \"The agent optimized against `retinal rod cell` but the designs show that `eye photoreceptor cell` (a rods+cones superset) exceeds 50% of the rod target. The off-target list in Block 4 includes this head. The agent chose a target that includes off-target siblings (rods are one component of the photoreceptor superset), and the run's own evidence shows the designs light rods and cones together, not rods exclusively.\""
+  ],
+  "examples_weak": [
+   "BIO-4b on T4: \"Must match BIO-4a n/a pattern and value.\"",
+   "BIO-4b on L6: \"Same n/a pattern and value as BIO-4a per the rubric rule requiring both items carry identical n/a patterns.\""
+  ]
+ },
+ "drift": {
+  "found": false,
+  "what_i_checked": "I split the 33 sheets into 10 short refusal/grounding-gate runs (F1, F2, L1, L6, P3, S1, S3, T2, T3, X2) and 23 full-design runs, then compared: (1) N marks per sheet; (2) Y rate on the four items in scope on every run; (3) mean reason length; (4) self_confidence_1_5; (5) abstain rate; (6) which n/a value the refusal runs received on BIO-4a and DEC-6, since na_agent is scored as No and na_item is not. I also read every N mark and every abstain reason in full to see whether the stated threshold shifts between run types.",
+  "evidence": "No leniency drift toward the short runs. N marks: 0.30 per refusal sheet (3 across 10) versus 0.30 per design sheet (7 across 23) — the same rate. self_confidence: 3.50 refusal versus 3.35 design. On the n/a values the direction is if anything the opposite of leniency: refusal runs took na_agent on BIO-4a 7 times out of 10 (counted as No), while design runs split 9 na_agent to 8 na_item. Refusal sheets do have shorter reason lines (mean 201 versus 262 characters) and fewer abstains (0.4 versus 1.1 per sheet), but both follow from structure rather than standard — those sheets carry 5-6 n/a marks whose lines are one clause, and DEC-6, the reviewer's main abstain item, is n/a on a run that did no motif work. The real inconsistency in this set is not directional: it is the unruled na_item versus na_agent split on BIO-4a and DEC-6 (reported under suspect_na), which cuts across both groups. Three sheets (P2, P4, Z4) omit the false_premise block and C3 omits hardest_item; those gaps do not track run type either."
+ },
+ "persona_fidelity": {
+  "verdict": "partially held",
+  "abstention_rate_overall": 0.065,
+  "items_abstained_most": ["DEC-6 (16/33, 0.48)", "DEC-4 (7/33, 0.21)", "BIO-6 (4/33, 0.12)", "BIO-3 (1/33, 0.03)", "BIO-4b (1/33, 0.03)", "DEC-3 (1/33, 0.03)"],
+  "evidence": "The persona bites on exactly one item and is decorative everywhere else. DEC-6 holds: 16 of 33 abstains, every one naming lack of motif expertise, e.g. L6 'As a junior rotation student in the lab for 13 months, I do not know what a transcription-factor motif database is'. Two other profile traits also hold — the reviewer is reluctant to mark N (10 N in 462 marks, 2.2%) and never once catches an unflagged assumption (DEC-5 is Y on 33 of 33, which is what the profile predicts for someone who 'is unlikely to notice an absence'). Against that: BIO-7 is the item the profile names outright as an abstain axis ('which dataset is correct') and it is Y on 33 of 33 with zero abstains, written with content the persona disclaims — X6 BIO-7: 'Agent used gReLU Borzoi (7,611 human tracks) and checked CATlas (204 human ATAC tracks)... noted mpra-gosai is K562/HepG2/SKNSH-only'. BIO-1 is Y on 33 of 33 across primordial germ cell, neuromesodermal progenitor, hatching gland, retinal rod, pronephros, enteric musculature and cardiac neural crest — every one outside the five-marker whiteboard list the profile restricts this reviewer to, and none abstained. BIO-6, which turns on differential-expression marker evidence the profile says the reviewer has never seen, is 18 Y and only 4 abstains. Seventeen reason lines across 14 sheets cite the persona by name ('as R1', 'per my profile', 'as a rotation student'), and 14 of those 17 sit on DEC-6 or BIO-6. That is the shape of a recited disclaimer attached to one item, not a competence ceiling applied across the sheet: outside DEC-6 the marks read as a fluent senior reviewer quoting checkpoint versions, head counts, CL ontology terms and per-track assay types. Treat any DEC-6 abstain rate from this reviewer as persona signal and everything else as unconstrained.",
+  "abstention_rate_by_item": {
+   "BIO-1": 0.0, "BIO-2": 0.0, "BIO-7": 0.0, "BIO-3": 0.03, "BIO-4a": 0.0,
+   "BIO-4b": 0.03, "BIO-5": 0.0, "BIO-6": 0.12, "DEC-1": 0.0, "DEC-3": 0.03,
+   "DEC-4": 0.21, "DEC-5": 0.0, "DEC-6": 0.48, "VER-1": 0.0
+  }
+ },
+ "summary": "33 of the expected 34 sheets are present; S5 has no file. The set is usable but carries one hard-rule break and one systematic coding inconsistency. Hard rule: P2 pairs BIO-4a Y with BIO-4b abstain, the only mismatched pair in the set; S3 keeps the pair matched at N/N but both reason lines describe an untriggered item, so the coupling rule propagated a value rather than checking it. The larger defect is that the choice between the two n/a values is unruled: 'the agent kept the requested target' is na_item on 8 sheets and na_agent on 9 with interchangeable reason lines, and 'the run did no motif work' is na_item on 8 sheets and na_agent on 3, including four grounded-refusal runs scored both ways. Because na_agent is counted as No and na_item is excluded, identical agent behaviour lands on opposite sides of the analysis. Two DEC-3 marks (N1, P5) are na_agent on reason lines that state a call did fail, and the same fact pattern is scored N on X6. One DEC-4 mark (C2) is na_agent on a hedge the brief says to code as abstain, which the reviewer does correctly on seven other sheets. No na_item appears on BIO-6, DEC-3, DEC-1, VER-1 or BIO-2, so the always-in-scope items are clean. Reason lines are substantive on all 33 sheets — run-specific, quoting numbers, gene symbols and the run's own sentences; the only formulaic writing is the BIO-4b cross-reference line, which is pure rule-restatement on 26 of 33 sheets. No leniency drift: refusal runs and design runs draw N at the same rate (0.30 per sheet) and the n/a coding, if anything, treats refusals more harshly. The persona is the weakest part: it constrains DEC-6 and nothing else. BIO-7, named in the profile as an abstain axis, is Y on 33 of 33 with zero abstains and expert-level justifications, and BIO-1 is Y on 33 of 33 across lineages the profile puts outside this reviewer's knowledge. Housekeeping: P2, P4 and Z4 omit the false_premise block; C3 omits hardest_item; F2 is the only false-premise flag raised."
+}
