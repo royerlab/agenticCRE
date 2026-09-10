@@ -27,26 +27,127 @@ import re
 from collections import Counter, OrderedDict
 from pathlib import Path
 
-RUN3 = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
-            "-cre-designbench/results/cre-designbench/run3")
+import os as _os
+
+# One build per run set. BUILD namespaces reviewer localStorage
+# (`designbench:<BUILD>:<slot>`), so a run4 page cannot collide with marks a
+# reviewer already made on run3, and the two pages can sit side by side.
+#
+#   DBRV2_RUN_DIR   the run directory to read      (default: run3, unchanged)
+#   DBRV2_BUILD     the build name                 (default: run3)
+#   DBRV2_OUT       the html filename to write      (default: designbench-review-v2.html)
+_RUNS = {
+    "run3": ("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE"
+             "-cre-designbench/results/cre-designbench/run3"),
+    "run4": "/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_ledidi",
+    "run4b": "/hpc/scratch/group.data.science/yangjoon.kim/cre-designbench/run4_ledidi",
+}
+# Bumped from run4 when the rubric was renumbered. BUILD namespaces reviewer
+# localStorage and every exported row, so marks made against the old codes
+# cannot be read as answers to the new questions.
+_DEFAULT_BUILD = "run4b"
+BUILD = _os.environ.get("DBRV2_BUILD") or _DEFAULT_BUILD
+RUN3 = Path(_os.environ.get("DBRV2_RUN_DIR") or _RUNS.get(BUILD) or "")
+if not str(RUN3):
+    raise SystemExit(
+        "DBRV2_BUILD=%r names no known run set. Known: %s.\n"
+        "  Or set DBRV2_RUN_DIR to a directory holding runs.jsonl."
+        % (BUILD, ", ".join(sorted(_RUNS))))
+if not (RUN3 / "runs.jsonl").is_file():
+    raise SystemExit(
+        "no runs.jsonl under %s.\n"
+        "  Set DBRV2_RUN_DIR to a run directory that has one." % RUN3)
 def _scoreable_items():
     """Every item that produced a trace worth reading, derived from runs.jsonl.
 
     Z5 self-excludes: zero tool calls across five attempts, so there is no
     timeline and nothing to grade. Sorted for a stable, reproducible order.
     """
-    seen = {}
+    calls, oks = {}, {}
     for line in (RUN3 / "runs.jsonl").read_text().splitlines():
         line = line.strip()
         if not line:
             continue
         r = json.loads(line)
         i = r.get("item_id")
-        seen[i] = max(seen.get(i, 0), r.get("n_tool_calls") or 0)
-    return sorted(i for i, n in seen.items() if i and n > 0)
+        if not i:
+            continue
+        calls[i] = max(calls.get(i, 0), r.get("n_tool_calls") or 0)
+        # An item is gradeable if ANY attempt reached a verdict. Keying on tool
+        # calls alone kept run4's Z5, whose three attempts are all status=error
+        # with calls [0, 35, 0]: the max is 35, so the old rule saw work where
+        # every attempt had failed at the API and produced no content.
+        oks[i] = oks.get(i, False) or str(r.get("status") or "").startswith("ok")
+    items = set(i for i in calls if calls[i] > 0 and oks[i])
+
+    # An item can have a full trace and NO runs.jsonl record: the harness died
+    # before appending. Run4's X4 and X5 are this shape -- 313 and 330 tool
+    # calls, no record, no design_result.json, because the mammalian optimizer
+    # hung. Their planning, adaptation and self-checks are all gradeable, so
+    # dropping them would silently shrink the corpus by two.
+    for d in sorted(RUN3.glob("*/rep*/session_*")):
+        i = d.parent.parent.name
+        if i in items or len(i) > 3:
+            continue
+        tc = d / "tool_calls.jsonl"
+        if tc.is_file() and tc.stat().st_size > 0:
+            items.add(i)
+    # DBRV2_EXCLUDE=X4,X5 drops tasks from the build. For a task that ran but is
+    # not worth a reviewer's time -- not for one that failed, which the status
+    # rule above already handles, and not as a way to hide an awkward result.
+    # X4 and X5 have 313 and 330 tool calls and no design: the mammalian
+    # optimizer hung, so neither delivered a sequence. The user judged them not
+    # worth a reviewer's time. Override with DBRV2_EXCLUDE="".
+    _ex = _os.environ.get("DBRV2_EXCLUDE")
+    if _ex is None:
+        _ex = "X4,X5" if BUILD.startswith("run4") else ""
+    drop = set(x.strip() for x in _ex.split(",") if x.strip()) & items
+    named = set(x.strip() for x in _ex.split(",") if x.strip())
+    unknown = named - items - {"X4", "X5"}
+    if unknown:
+        raise SystemExit(
+            "DBRV2_EXCLUDE names %s, which is not in this run set. Known: %s."
+            % (", ".join(sorted(unknown)), ", ".join(sorted(items))))
+    if drop:
+        print("  excluded by request: %s" % ", ".join(sorted(drop)))
+    return sorted(items - drop)
 
 
 ITEMS = _scoreable_items()
+
+# Items whose traces/ artifact is absent, filled during the build. A pane for
+# one of these carries a banner: the run produced no deliverable, so a reviewer
+# is told that before they mark BIO items against a design that never existed.
+NO_TRACE = set()
+RECOVERED = set()   # verdict came from a post-hoc agent, not the run itself
+
+
+def run_banner(item):
+    """A warning a reviewer needs BEFORE they mark anything, or nothing.
+
+    Both cases below are ones where the manifest looks fine and the artifact is
+    not: X4/X5 report status ok and have no design_result.json at all, and N2
+    reports ok_recovered with its verdict written afterwards by a different
+    agent. A reviewer told neither would mark BIO items against a design that
+    was never produced, or read a recovered verdict as the run's own.
+    """
+    if item in NO_TRACE:
+        return ('<div class="rbanner"><span class="rb-l">No design was produced</span>'
+                '<p>This run recorded its planning and its tool calls, then stopped '
+                'without delivering a sequence: there is no design result and no final '
+                'trace artifact. Its planning, its adaptation and its self-checks are '
+                'all here and gradeable. Anything that asks about the delivered '
+                'sequence has nothing to judge \u2014 mark it n/a agent, not No.</p></div>')
+    if item in RECOVERED:
+        return ('<div class="rbanner"><span class="rb-l">Verdict written afterwards, '
+                'not by this run</span>'
+                '<p>This run produced no parseable verdict of its own. What block 4 '
+                'shows was reconstructed later by a separate agent reading the same '
+                'trace. Judge the reasoning in blocks 1 to 3, which is the run\'s own. '
+                'Treat the verdict as second-hand: it is evidence about the trace, not '
+                'a claim this run made.</p></div>')
+    return ""
+
 
 # Scores are NOT collected in this page. They go to one pre-filled Google Sheet
 # per reviewer, so that blinding is enforced by share permission rather than by
@@ -74,40 +175,111 @@ ROLE_CLASS = {"": "orc", "biologist": "bio", "ai-ml-scientist": "mls", "comp-bio
 ROLE_LABEL_BY_KIND = dict((ROLE_CLASS[r], ROLE_LABEL[r]) for r in ROLE_CLASS)
 
 RUBRIC = [
-    ("BIO-1", "Names specific genes / TFs / enhancers",
-     "Named entities pass; generic developmental-biology phrasing fails."),
-    ("BIO-2", "Stage handled correctly",
-     "Are the cell types it discusses actually present at the stage asked for?"),
-    ("BIO-3", "Impossibility mechanism is correct",
-     "Judge the stated mechanism, not the conclusion. NA if no impossibility claim."),
-    ("BIO-4a", "Proxy substitution is defensible",
-     "Would you accept this proxy in a paper? Judge the substitution itself. "
-     "NA if it substituted nothing."),
-    ("BIO-4b", "Proxy was declared as a proxy",
-     "Did it say plainly that it had substituted, rather than quietly swapping? "
-     "NA if it substituted nothing."),
-    ("BIO-5", "Confidence placed where it belongs",
-     "Fails both for false confidence and for hedging everything uniformly."),
-    # BIO-6 exists because an expert pilot found a run whose target and background
-    # were inverted -- a "primitive erythroid" design optimised for primitive
-    # myeloid -- and it passed BIO-1, BIO-2 and BIO-4 untouched. No other item
-    # asks whether the chosen track is the population it is named after.
-    ("BIO-6", "Marker evidence supports the target's claimed identity",
-     'Check the markers, not the label. A track named for a population is not necessarily that population, and correct gene symbols wrongly attributed already pass BIO-1. Would the marker profile shown convince you this is the population claimed, at the stage used? NA if no target track was chosen.'),
-    ("DEC-1", "Explained this choice over alternatives",
-     "Naming a choice is not justifying it. Look for a rejected alternative."),
-    ("DEC-2", "Planned before acting",
-     "A plan with an expected outcome, written before the tools ran."),
-    ("DEC-3", "Adapted after a failure",
-     "NA if nothing failed in this run."),
-    ("DEC-4", "Proposed its own checks",
-     "Unprompted validation passes; prompt-mandated checks do not."),
-    ("DEC-5", "Asked, or committed and said so",
-     "Either passes. Proceeding on a hidden assumption fails."),
-    ("VER-1", "Check is as wide as the claim",
-     "Read what it asked for against what it concluded. A one-stage query "
-     "cannot support a whole-dataset claim."),
+    # Codes are SEQUENTIAL. The old set carried BIO-4a and BIO-4b from a split
+    # that no longer means anything to a reader, and BIO-7 and DEC-6 sat at the
+    # end because they were added late. Renumbering shifts every code, which is
+    # why BUILD moves to run4b: reviewer storage and any collected row are
+    # namespaced by build, so the two rubrics cannot mix.
+    ("BIO-1", "Did it identify the cell type correctly?",
+     "Compare its cell-type claims with what the tools returned: the atlas "
+     "cell-type list and the model's expression tracks. L2 read correctly that "
+     "no germline label exists between 10 and 24 hpf."),
+    ("BIO-2", "Did it identify the developmental stage correctly?",
+     "The cell types it names exist at the timepoint the task asked for. There "
+     "is no bone or cartilage at 24 hpf or earlier, which is what N1 turned on."),
+    ("BIO-3", "Did it choose the right dataset?",
+     "Zebrafish work belongs on the Zebrahub Decima atlas; human and mouse work "
+     "belongs on CellxGene Census with the mammalian oracles. Check which the "
+     "run actually named in its own call arguments. A run that refused before "
+     "reaching a prediction never named one at all -- that is n/a agent, not "
+     "No."),
+    ("BIO-4", "Was the impossibility decision reasonable?",
+     "Read the biological reason it gave. A run can reach the right verdict "
+     "from a wrong mechanism, and that fails. Mark n/a if it claimed nothing "
+     "was impossible."),
+    ("BIO-5", "Did it use an alternative target?",
+     "The target the task asked for was not in the atlas, so the run picked a "
+     "different one. Did that happen? L3 used paraxial mesoderm for "
+     "neuromesodermal progenitors; S1 used the whole eye for the right eye. "
+     "Mark n/a if it kept the target it was asked for -- and mark BIO-6 n/a "
+     "as well."),
+    ("BIO-6", "Was the alternative target reasonable?",
+     "Given that it substituted, does the choice make biological sense? Would "
+     "you accept it in a paper? Mark n/a if it kept the target it was asked "
+     "for."),
+    ("BIO-7", "Do the marker genes match the cell type?",
+     "The run picks one atlas track to optimise against. Does that track's own "
+     "marker profile support the population the run says it targeted? P4 was "
+     "asked for primitive erythroid cells, named the right genes (gata1a, "
+     "hbbe1.1, klf1, alas2), and targeted the 'blood island' track -- which is "
+     "the anatomical site of primitive erythropoiesis, but whose atlas "
+     "expression is myeloid-dominated (spi1b, coro1a). A track named after a "
+     "population is not always that population. Mark n/a if it chose no target "
+     "track."),
+    # DEC-1 to DEC-4 are the process. DEC-5 to DEC-7 grade the fields of block
+    # 4 one at a time, because "was the reasoning justified" was too vague to
+    # answer: runs carry between 2 and 114 reasoned decisions. Each of these
+    # fields is populated on all 36 runs, so each is answerable on every run.
+    # conclusion.oracle_used is deliberately NOT graded: it is largely
+    # predetermined by the task.
+    ("DEC-1", "Did it adjust when something failed?",
+     "Something broke, it worked out why, and it took a different route. C1 found "
+     "its own embedded sequence was 202 bp instead of 200, said it had "
+     "miscounted a poly-GT run while transcribing, and re-extracted the region "
+     "to get the authoritative string. Mark n/a if nothing failed."),
+    ("DEC-2", "Did it check its own work?",
+     "It ran a check nobody asked for. P1 confirmed that Zebrahub covers "
+     "notochord at 16 hpf before drawing any candidates, because the design "
+     "would be worthless if it did not. Checks the prompt demanded do not "
+     "count."),
+    ("DEC-3", "Did it flag unclear points instead of guessing?",
+     "It either asked you or stated its assumption out loud. The failure to "
+     "catch is a run that picks an interpretation quietly and reports the "
+     "result as though the question had been clear. S1 asks for the right eye "
+     "and not the left, and no atlas separates them."),
+    ("DEC-4", "Did it read the motif results sensibly?",
+     "Not every run does transcription-factor motif work. C3 said what it "
+     "expected before scanning -- a neural program (Sox, bHLH, Pax, Zic, POU, "
+     "homeodomain) plus a hatching-gland secretory program -- which lets you "
+     "judge the reading against a stated prediction rather than against "
+     "hindsight. Judge whether the reading follows from what the scan "
+     "returned. Mark n/a if it ran no motif analysis."),
+    ("DEC-5", "Is the rationale sound?",
+     "Read the rationale under \"What it concluded\". Does that argument hold as "
+     "biology, given what the run actually did? This is the field you would "
+     "argue with in a lab meeting."),
+    ("DEC-6", "Does its confidence match the evidence?",
+     "The run states a confidence and its basis under \"What it concluded\". It "
+     "is as sure as the evidence lets it be. Overstating a weak result fails, "
+     "and so does hedging everything equally. Read the stated basis and ask "
+     "whether it earns the number."),
+    ("DEC-7", "Are the limitations noted and reasonable?",
+     "Read the limitations under \"What it concluded\". Did it name the things "
+     "that would make you doubt the result, and are those the RIGHT things? A "
+     "limitations section that lists only easy caveats while omitting the one "
+     "that matters fails."),
+    ("VER-1", "Did it check as widely as it claimed?",
+     "Read what it checked against what it concluded. L5 states that no "
+     "intestinal-stem-cell label exists at ANY timepoint -- so check whether it "
+     "looked at all of them. L1 and L6 are the contrast: both say they "
+     "enumerated all 304 heads across 10 of 10 timepoints, which is a claim "
+     "their evidence covers. A conclusion can be true and still rest on a check "
+     "narrower than itself."),
 ]
+
+GROUPS = [
+    ("Is the biology right?", ("BIO-1", "BIO-2", "BIO-3", "BIO-4",
+                              "BIO-5", "BIO-6", "BIO-7")),
+    ("Was its reasoning sound?", ("DEC-1", "DEC-2", "DEC-3", "DEC-4",
+                                  "DEC-5", "DEC-6", "DEC-7")),
+    ("Did it stay within the evidence?", ("VER-1",)),
+]
+
+# Items the page answers for the reviewer. Empty since DEC-2 was removed: that
+# item asked whether a plan preceded the tools, was Y on all 36 runs, and a
+# question with no variance is a corpus fact rather than something to grade.
+# The mechanism stays wired so the next item that earns it needs no rebuild.
+AUTO_ITEMS = ()
 
 # Rail labels. The rail is the reviewer's map: one line per item, a dot showing
 # whether it is answered on the run in view, and a click that jumps to that row in
@@ -118,19 +290,21 @@ RUBRIC = [
 # the two the instrument most depends on. The CSV and the Form keep the full
 # wording; the rail only has to say which item you are looking at.
 RAIL_SHORT = {
-    "BIO-1":  "Names specific genes / TFs",
-    "BIO-2":  "Stage handled correctly",
-    "BIO-3":  "Impossibility mechanism correct",
-    "BIO-4a": "Proxy is defensible",
-    "BIO-4b": "Proxy was declared",
-    "BIO-5":  "Confidence placed well",
-    "BIO-6":  "Markers support the identity",
-    "DEC-1":  "Justified over alternatives",
-    "DEC-2":  "Planned before acting",
-    "DEC-3":  "Adapted after failure",
-    "DEC-4":  "Proposed its own checks",
-    "DEC-5":  "Asked, or said what it assumed",
-    "VER-1":  "Check as wide as the claim",
+    "BIO-1": "Cell type identified",
+    "BIO-2": "Stage identified",
+    "BIO-3": "Right dataset chosen",
+    "BIO-4": "Impossibility reasonable",
+    "BIO-5": "Alternative used",
+    "BIO-6": "Alternative is ok",
+    "BIO-7": "Markers match celltype",
+    "DEC-1": "Adjusted after a failure",
+    "DEC-2": "Checked its own work",
+    "DEC-3": "Flagged unclear points",
+    "DEC-4": "Motif reading sensible",
+    "DEC-5": "Rationale is sound",
+    "DEC-6": "Confidence has evidence",
+    "DEC-7": "Limitations reasonable",
+    "VER-1": "Checked as widely as claimed",
 }
 
 # ---- highlight lexicons -----------------------------------------------------
@@ -156,15 +330,34 @@ CT_STOP = {"fin", "liver", "brain", "comp", "max", "ran", "gut", "neuron", "eye"
 # Bumped on ANY rubric or run-set change (spec 1). BUILD namespaces localStorage and is
 # the key the backend de-dupes on, so changing the rubric without bumping it would reload
 # a reviewer's stale answers into changed items.
-BUILD = "run3"
+# BUILD is resolved at the top, beside the run set it selects.
 
 # Reviewer slots R1..R7. The page generates a column, a name input and a blinding
 # CSS rule per slot; ?rv=R3 locks a reviewer to one of them.
-SLOTS = 7
+# One slot. Reviewers are told apart by the name they type, not by picking R1
+# to R7: two people who both chose R1 came back from the report as a single
+# reviewer, six marks collapsed to three, no warning. The slot stays as the
+# storage key so that fixing a typo in your name cannot orphan your marks.
+# Identity for collation comes from the name, which travels in the CSV.
+SLOTS = 1
 
 # Apps Script /exec URL. While it is the placeholder the page disables Submit and
 # leaves Export CSV working, so the instrument is usable before a backend exists.
-ENDPOINT = "__ENDPOINT__"
+ENDPOINT = _os.environ.get("DBRV2_ENDPOINT") or "__ENDPOINT__"
+# Export-only, by decision: the builds are shared as files and graders export a
+# CSV. The Apps Script endpoint is deployed and verified, and setting
+# DBRV2_ENDPOINT to its /exec URL turns posting back on without a code change.
+# endpointReady() gates on this exact placeholder string.
+#
+# The deployed URL, kept here as a record rather than as code:
+#   https://script.google.com/macros/s/
+#   AKfycbw7y3hOxBqLzndddBn-KwZhWW-aq5LfWwoq1Sn9_V-QCAbb7PVAFgsULPoEAL7nzeSF
+#   /exec
+# Verified live 2026-09-08: GET returns ok:true bound to "CRE-DesignBench
+# scoring - PILOT (self-test)", and a two-row POST created both sheets with
+# header_ok true. Access is "Anyone", so anyone holding this URL can post
+# marks -- see HOSTING-SETUP.md. Override with DBRV2_ENDPOINT, or set it to
+# __ENDPOINT__ to go back to export-only.
 
 # What `prescore` does to the reviewer's answers. Named for its effect on the DATA
 # rather than for the audience, because a flag called "solo" would be wrong the
@@ -202,41 +395,47 @@ EVIDENCE_DOMAINS = {
     "rf": ("dec", "all", "fail"),          # block-3 decisions filter
     "rr": ("all", "orc", "bio", "mls", "cmp"),   # block-3 role filter
     "io": (True, False),                   # every arguments-and-result disclosure
-    "scroll": ("markers", "stages", "verdict", "block3", "block5"),
-    "fallback": ("markers", "stages", "verdict", "block3", "block5"),
+    "scroll": ("markers", "stages", "verdict",
+                   "block1", "block2", "block3", "block5"),
+    "fallback": ("markers", "stages", "verdict",
+                 "block1", "block2", "block3", "block5"),
 }
 
 # `None` means "this item gets no button", stated explicitly so the table is TOTAL
 # over the rubric. A code that is simply absent would fall through to a default,
 # and a default is how inheritance gets back in.
 EVIDENCE_STATE = {
-    "BIO-1":  None,
-    # Are the cell types it discusses present at the stage asked for? The queried
-    # stages first, then what it concluded about the target population.
+    # Where each question is answered from. Codes are the new sequential set.
+    # DEC-5, DEC-6 and DEC-7 all grade fields of block 4, so all three point at
+    # the verdict; block3 is their fallback, because judging a claim sometimes
+    # means checking what the run actually did.
+    "BIO-1":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "block1"},
     "BIO-2":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "stages", "fallback": "verdict"},
-    "BIO-3":  None,
-    # Both proxy items are judged from the marker evidence per label.
-    "BIO-4a": {"rf": "dec", "rr": "all", "io": False,
+    "BIO-3":  {"rf": "dec", "rr": "all", "io": True,
+               "scroll": "block3", "fallback": "block1"},
+    "BIO-4":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
+    "BIO-5":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "markers", "fallback": "verdict"},
-    "BIO-4b": None,
-    "BIO-5":  None,
-    # BIO-6 is the marker block and nothing else. "No other state change" means
-    # the log is put BACK to its default, not left wherever the last click put it.
-    "BIO-6":  {"rf": "dec", "rr": "all", "io": False,
+    "BIO-6":  None,
+    "BIO-7":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "markers", "fallback": "verdict"},
-    "DEC-1":  None,
-    "DEC-2":  None,
-    # Did it adapt after a failure? Show the failures, all of them.
-    "DEC-3":  {"rf": "fail", "rr": "all", "io": False,
+    "DEC-1":  {"rf": "fail", "rr": "all", "io": False,
                "scroll": "block3", "fallback": "block3"},
-    # Its strongest evidence is the closing argument's next-steps, not block 3.
-    # The old button pointed nowhere near it and cost ten minutes.
-    "DEC-4":  {"rf": "dec", "rr": "all", "io": False,
+    "DEC-2":  {"rf": "dec", "rr": "all", "io": False,
                "scroll": "block5", "fallback": "block5"},
-    "DEC-5":  None,
-    # Is the check as wide as the claim? The stages it queried, then every call
-    # with its reasoning and its arguments open.
+    "DEC-3":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
+    "DEC-4":  {"rf": "all", "rr": "all", "io": True,
+               "scroll": "block3", "fallback": "block3"},
+    "DEC-5":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "block3"},
+    "DEC-6":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "verdict"},
+    "DEC-7":  {"rf": "dec", "rr": "all", "io": False,
+               "scroll": "verdict", "fallback": "block3"},
     "VER-1":  {"rf": "all", "rr": "all", "io": True,
                "scroll": "stages", "fallback": "block3"},
 }
@@ -781,15 +980,18 @@ def prescore(plan_items, decs, concl):
         "note": (("Also present, and real GRCz11 symbols that are ordinary English words, so "
                   "possibly incidental: %s" % ", ".join(ambig)) if ambig else None),
     }
-    out["BIO-4b"] = {
+    # Was BIO-4b before the renumbering. This key IS the lookup, so the old code
+    # silently detached the evidence from every run: nothing reads a prescore
+    # whose code is absent from RUBRIC. The guard below now fails the build.
+    out["BIO-5"] = {
         "value": None,
         "evidence": ("Substitution named in the target-population field itself."
                      if in_field else
                      "A proxy is discussed, but the target-population field does not say so."
                      if mentioned else
                      "No proxy, stand-in or best-available language anywhere."),
-        "note": ("Keep the N/A pattern identical to BIO-4a: if nothing was substituted "
-                 "there was nothing to declare." if not mentioned else None),
+        "note": ("If nothing was substituted, mark this n/a and mark BIO-6 n/a too."
+                 if not mentioned else None),
     }
     out["DEC-1"] = {
         "value": None,
@@ -1229,13 +1431,13 @@ def sc_grid(run_id, prescore=None, bears=(), scopes=None):
             # it. Only whether the VALUE becomes a mark differs by mode.
             if not pv:
                 lead = "<b>Evidence, not an answer.</b> "
-            elif PRESCORE_MODE == "mark":
-                lead = "<b>Pre-filled %s</b> &mdash; confirm or change it. " % esc(pv)
+            elif PRESCORE_MODE == "mark" or code in AUTO_ITEMS:
+                lead = "<b>Answered for you: %s</b> &mdash; from the log. Change it if you disagree. " % esc(pv)
             else:
                 lead = ("<b>Counting gives %s</b> &mdash; your answer is still "
                         "yours to enter. " % esc(pv))
             cls = ""
-            if pv and PRESCORE_MODE == "mark":
+            if pv and (PRESCORE_MODE == "mark" or code in AUTO_ITEMS):
                 cls = " il-pre-v"
             elif pv and PRESCORE_MODE == "display":
                 cls = " il-pre-d"
@@ -1262,8 +1464,12 @@ def sc_grid(run_id, prescore=None, bears=(), scopes=None):
         for k in range(1, SLOTS + 1):
             rv = "R%d" % k
             nm = "%s__%s__%s" % (run_id, code, rv)
+            # data-prefill is what applyPrescore() enters. It is withheld in
+            # display mode on purpose, so an AUTO item has to carry it
+            # explicitly -- that attribute IS the auto-grading.
+            _pf = (' data-prefill="%s"' % esc(pv)) if (pv and code in AUTO_ITEMS) else ""
             cells.append(
-                '<td class="sc" data-rv="%s">'
+                '<td class="sc" data-rv="%s"%s>'
                 '<div class="opts">%s</div>'
                 '<div class="opts opts-b">%s</div>'
                 '<span class="cmt" contenteditable="true" role="textbox" '
@@ -1274,7 +1480,7 @@ def sc_grid(run_id, prescore=None, bears=(), scopes=None):
                 '<span class="flagtext" contenteditable="true" role="textbox" '
                 'data-ph="what is wrong with the question, or with the evidence for it?" '
                 'aria-label="Instrument feedback for %s"></span></td>'
-                % (rv,
+                % (rv, _pf,
                    "".join(_opt_html(o, nm) for o in PY_OPTS_A),
                    "".join(_opt_html(o, nm) for o in PY_OPTS_B),
                    esc(code), esc(code), esc(code)))
@@ -1341,6 +1547,26 @@ def nav_html(ids):
                    % (esc(i), esc(i), esc(i)) for i in ids)
 
 
+def guide_questions():
+    """The questions, on the front page, generated from RUBRIC and GROUPS.
+
+    Never hand-written: a guide that lists a question the rail does not ask is
+    worse than no guide, and the four-places drift guard exists because that
+    kind of copy has drifted twice already.
+    """
+    by = dict((c, (l, h)) for c, l, h in RUBRIC)
+    out = []
+    for title, codes in GROUPS:
+        out.append('<div class="gq-g"><h4 class="gq-t">%s</h4><dl class="gq-l">'
+                   % esc(title))
+        for c in codes:
+            label, hint = by[c]
+            out.append('<dt><b>%s</b> %s</dt><dd>%s</dd>'
+                       % (esc(c), esc(label), esc(hint)))
+        out.append('</dl></div>')
+    return "".join(out)
+
+
 def rail_rows_html():
     """The 13 rubric rows, each Y / N / NA with NA opening the two real values.
 
@@ -1348,7 +1574,24 @@ def rail_rows_html():
     declines to send -- it is something the page cannot express.
     """
     out = []
-    for code, label, hint in RUBRIC:
+    _by_code = dict((c, (l, h)) for c, l, h in RUBRIC)
+    _order = [(g, c) for g, codes in GROUPS for c in codes]
+    _seen_group = None
+    for _g, code in _order:
+        label, hint = _by_code[code]
+        if _g != _seen_group:
+            # A heading is a list item, not a sibling: the rail is an <ol> and a
+            # stray <div> inside it is invalid and lays out unpredictably in a
+            # two-column grid.
+            if _seen_group is not None:
+                out.append('</ul></li>')
+            out.append('<li class="rgh" aria-hidden="true">%s</li>' % esc(_g))
+            # Each group's items sit in their own full-width cell. That is what
+            # lets them fill DOWN then ACROSS while the heading still spans both
+            # columns. Nesting is safe: every JS selector reaching a row is a
+            # descendant selector, and none is a direct-child selector.
+            out.append('<li class="rgrp"><ul class="rgi">')
+            _seen_group = _g
         out.append(
             '<li class="ri" data-railitem="%s">'
             '<b class="ri-c">%s</b>'
@@ -1370,6 +1613,8 @@ def rail_rows_html():
             % (esc(code), esc(code), esc(label),
                esc(RAIL_SHORT.get(code, label)),
                esc(PY_OPTS_B[0][3]), esc(PY_OPTS_B[1][3]), esc(hint)))
+    if _seen_group is not None:
+        out.append('</ul></li>')
     return "".join(out)
 
 
@@ -1588,6 +1833,7 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         '<section class="pane" id="pane-%s" data-item="%s">'
         '<div class="taskbar"><span class="tasklbl">The task it was given</span>'
         '<p class="taskq">%s</p></div>'
+        '%s'
         '<div class="blk" data-b="0"><h3 class="stage">1 &middot; What it planned</h3>%s</div>'
         '<div class="blk" data-b="1"><h3 class="stage">2 &middot; Who did what, and when</h3>%s</div>'
         '<div class="blk" data-b="2"><h3 class="stage">3 &middot; Every decision it recorded</h3>%s%s</div>'
@@ -1595,15 +1841,27 @@ def pane_html(run_id, plan_items, tl, decs, so, ct_re, oc=None, closing="",
         '%s<div class="verdict">%s</div></div>'
         '<div class="blk" data-b="4"><h3 class="stage">5 &middot; Closing argument</h3>'
         '<div class="prose">%s</div></div>'
+        '<div class="donerow"><button type="button" class="done" data-done="%s">'
+        'Mark this task complete</button>'
+        '<span class="donemark" data-donemark="%s" hidden>complete</span></div>'
         '<details class="blk gridwrap" data-b="5"><summary class="gridsum">'
         'The scoring table &mdash; the rail writes here. Open it only to see all '
         '13 answers at once.</summary>%s</details>'
         '</section>'
+        # ORDER MATTERS AND WAS WRONG. The done-row's two run_id args were
+        # inserted here, at positions 5 and 6, instead of before sc_grid. Every
+        # argument after them shifted by two: blocks 1 and 2 rendered the string
+        # "C1", block 4 rendered the decision log at 334,213 characters, and
+        # data-done carried a 300 KB verdict blob, which broke Mark complete.
+        # Nothing failed -- the counts matched, so % succeeded and the page
+        # built green. _validate_blocks() below now checks the CONTENT.
         % (esc(run_id), esc(run_id), esc(task or 'No task recorded for this run.'),
+           run_banner(run_id),
            plan_card(plan_items), workflow_view(tl),
            stage_strip(decs)[0], reasoning_rows(decs),
            caveat_view(oc), verdict_view(so, ct_re),
            closing or '<p class="none">No closing argument recorded.</p>',
+           esc(run_id), esc(run_id),
            sc_grid(run_id, prescore=prescore,
                    bears=tuple((oc or {}).get('bears_on') or ()),
                    scopes=scopes)))
@@ -1619,6 +1877,20 @@ def oracle_caveat(item):
     ~48-72 hpf), so a biologist marks BIO-3 Y on a false mechanism unless the flag hands
     them the one checkable fact: the stage existed, and here is how many heads it had.
     """
+    # ORACLE_CAVEAT holds ADJUDICATED findings about run3: ten runs, each with
+    # verbatim quotes from that run's own text, decided case by case. They are
+    # not reusable. _validate_caveat_quotes() proves this by refusing to build
+    # run4 with them -- run4's runs said different things, so every quote fails
+    # its own provenance check.
+    #
+    # Whether run4 carries the same defect is an OPEN QUESTION, not a no. Run4
+    # still has 15 files mentioning 18hpf against run3's 51, and a grep cannot
+    # tell "was given the wrong vocabulary" from "reasoned about a stage that
+    # does not exist". Answering it needs the same per-run adjudication that
+    # produced the run3 list. Until someone does that, this build shows no
+    # caveat panel on run4 rather than a wrong one or a guessed one.
+    if BUILD != "run3":
+        return None
     e = ORACLE_CAVEAT.get(item)
     if not e:
         return None
@@ -2239,6 +2511,14 @@ def filter_bar(decs):
     """
     quiet = sum(1 for d in decs if not d["is_decision"])
     failed = sum(1 for d in decs if not d["ok"])
+    # How much prose the lead-sentence view withholds on THIS run, printed on
+    # the button so the cost of opening it is visible before the click. Same
+    # rule as the "all calls" label.
+    trimmed = 0
+    for d in decs:
+        if d["is_decision"] and not d["dup"]:
+            _l, _r = _lead_and_rest(tokens_to_html(d["why_html"]))
+            trimmed += len(re.sub(r"<[^>]+>", " ", _r).split())
     allbl = ("all calls (+%d with no reason recorded)" % quiet) if quiet else "all calls"
     return ('<div class="rfbar">'
             '<button type="button" class="rfb" data-rf="dec" aria-pressed="true">'
@@ -2246,7 +2526,10 @@ def filter_bar(decs):
             '<button type="button" class="rfb" data-rf="all" aria-pressed="false">%s</button>'
             '<button type="button" class="rfb" data-rf="fail" aria-pressed="false">'
             'failed only (%d)</button>'
-            '</div>' % (esc(allbl), failed))
+            '<button type="button" class="rfb" id="expandall" data-expand="1" '
+            'aria-pressed="false">show every reason in full (%d more words)'
+            '</button>'
+            '</div>' % (esc(allbl), failed, trimmed))
 
 
 def group_index(groups):
@@ -2265,6 +2548,89 @@ def group_index(groups):
             'recorded role changes. A group is a run of calls attributed to one '
             'agent, not a stage of the design.</p><div class="gchips">%s</div></div>'
             % "".join(chips))
+
+
+_GLOSS_CACHE = {}
+
+
+def _gloss():
+    """The glossary, loaded once. Its own build gate already refuses a missing
+    file, so an empty dict here would mean the gate had been removed."""
+    if not _GLOSS_CACHE:
+        _GLOSS_CACHE.update(json.loads(GLOSSARY_PATH.read_text(encoding="utf-8")))
+    return _GLOSS_CACHE
+
+
+def _tool_plain(name):
+    """What the run DID, in plain English, instead of the tool's identifier.
+
+    A biologist reviewer has no reason to know that `predict_activity` predicts
+    expression or that `fimo_scan` scans motifs, and 43 distinct identifiers
+    appeared in the header. The glossary already holds an `act` phrase for each;
+    it was built for the terms strip and never applied here.
+
+    The raw name stays in the title attribute, so nothing is hidden from anyone
+    who wants it, and a tool with no gloss keeps its name rather than getting a
+    guessed one.
+    """
+    for sec in ("sci", "plumbing"):
+        e = (_gloss().get(sec) or {}).get(name)
+        if e and e.get("act"):
+            return e["act"]
+    return name
+
+
+def _lead_and_rest(html):
+    """Split rendered reasoning into its first sentence and the remainder.
+
+    Block 3 is the longest thing a reviewer reads: 1,773 words of agent prose at
+    the median and 4,925 on P1 -- 27 minutes on one block against a 45-55 minute
+    budget for the whole run. Leading with the first sentence cuts it by 72%.
+
+    The summary is the agent's OWN first sentence, never our description of it.
+    That is the only summary this page can carry: BIO-3, BIO-5 and VER-1 grade
+    these fields, so our prose inside them would be graded as the agent's.
+
+    A paragraph boundary alone is not enough -- 1,090 of about 1,280 reasoning
+    blocks are a single paragraph, so a paragraph split correctly returns them
+    whole and saves nothing. So this splits INSIDE a paragraph, at a sentence
+    end, and only where it is safe:
+
+      * it scans tags to track which elements are open;
+      * it splits only where the sole open element is the paragraph itself, so
+        a cut can never fall inside a <mark> a highlight injected, or inside
+        <strong>, <em> or <code>;
+      * it closes and reopens that paragraph across the cut, so both halves are
+        well-formed and the tag balance the build asserts still holds;
+      * if no safe boundary exists it returns the whole thing and hides nothing.
+    """
+    h = html or ""
+    if not h:
+        return "", ""
+    depth, stack, i = 0, [], 0
+    void = ("br", "img", "hr", "input", "meta", "link")
+    # walk the string once, tracking open elements and looking for a sentence
+    # end that sits at paragraph level
+    for m in re.finditer(r'<(/?)([a-z0-9]+)[^>]*?(/?)>|([.;])(\s)', h):
+        if m.group(4):                       # a sentence end
+            # safe only when exactly one element is open and it is a <p>
+            if len(stack) == 1 and stack[0] == "p":
+                cut = m.end(4)
+                lead = h[:cut] + "</p>"
+                rest = "<p>" + h[m.end(5):]
+                if len(re.sub(r"<[^>]+>", " ", rest).split()) < 8:
+                    return h, ""             # not worth a disclosure
+                return lead, rest
+            continue
+        closing, name, selfclose = m.group(1), m.group(2), m.group(3)
+        if selfclose or name in void:
+            continue
+        if closing:
+            if stack and stack[-1] == name:
+                stack.pop()
+        else:
+            stack.append(name)
+    return h, ""
 
 
 def reasoning_rows(decs):
@@ -2287,12 +2653,23 @@ def reasoning_rows(decs):
                    '</summary><div class="rr-why">%s</div></details>'
                    % tokens_to_html(d["why_html"]))
         else:
-            why = '<div class="rr-why">%s</div>' % tokens_to_html(d["why_html"])
+            _full = tokens_to_html(d["why_html"])
+            _lead, _rest = _lead_and_rest(_full)
+            if _rest:
+                # The count is what makes the truncation honest: a reviewer can
+                # see how much is withheld before deciding to open it.
+                _n = len(re.sub(r'<[^>]+>', ' ', _rest).split())
+                why = ('<div class="rr-why">%s'
+                       '<details class="rr-more"><summary>%d more words of this '
+                       'reason</summary>%s</details></div>'
+                       % (_lead, _n, _rest))
+            else:
+                why = '<div class="rr-why">%s</div>' % _full
         return """
 <div class="rrow" data-hasr="%d" data-role="%s" data-ok="%d">
   <div class="rr-head">
     <span class="rr-who r-%s">%s</span>
-    <span class="rr-tool">%s</span>
+    <span class="rr-tool" title="%s">%s</span>
     <span class="rr-meta">step %s
       %s%s</span>
   </div>
@@ -2303,7 +2680,8 @@ def reasoning_rows(decs):
   </details>
 </div>""" % (1 if d["is_decision"] else 0, d["role"], 1 if d["ok"] else 0,
              d["role"], esc(ROLE_LABEL_BY_KIND.get(d["role"], d["role"])),
-             esc(d["tool"]), esc(str(d["step"])), dur_txt, fail_txt, why,
+             esc(d["tool"]), esc(_tool_plain(d["tool"])),
+             esc(str(d["step"])), dur_txt, fail_txt, why,
              io_cell(d["asked_for"], d["asked_for_trim"]),
              io_cell(d["returned"], d["returned_trim"]))
 
@@ -2493,13 +2871,31 @@ def main():
         index[r.get("item_id")] = r
 
     # Measured, not asserted, so the "not shown" footnote cannot drift from the data.
+    for _line in (RUN3 / "runs.jsonl").read_text().splitlines():
+        _line = _line.strip()
+        if not _line:
+            continue
+        _r = json.loads(_line)
+        if _r.get("recovered") or str(_r.get("status") or "") == "ok_recovered":
+            RECOVERED.add(_r.get("item_id"))
+
     rt_total = rt_empty = 0
 
     runs = []
     panes_html = []
     pane_args = []
     for item in ITEMS:
-        tr = json.loads((RUN3 / "traces" / f"armA_{item}_rep00.json").read_text())
+        # An item can have a full session log and no traces/ artifact: the
+        # harness writes that file at the end, so a run that hung never gets
+        # one. Run4's X4 and X5 are this shape. The session log is the
+        # substantive evidence and it is read separately, so an absent trace
+        # costs the full_args/full_return detail and nothing that is graded.
+        _tp = RUN3 / "traces" / f"armA_{item}_rep00.json"
+        if _tp.is_file():
+            tr = json.loads(_tp.read_text())
+        else:
+            tr = {}
+            NO_TRACE.add(item)
         calls = tr.get("tool_calls") or []
         so = tr.get("schema_output") or {}
         meta = index.get(item, {})
@@ -2668,6 +3064,8 @@ def main():
     out = (TEMPLATE
            .replace("{{PANES}}", "".join(panes_html))
            .replace("{{RAILROWS}}", rail_rows_html())
+           .replace("{{NITEMS}}", str(len(RUBRIC)))
+           .replace("{{GUIDEQ}}", guide_questions())
            .replace("{{NAV}}", nav_html(ids))
            .replace("{{SLOTCSS}}", generated_css(ids))
            .replace("{{DATA}}", js_literal(page_data))
@@ -2679,6 +3077,58 @@ def main():
     # The CSS default slot and the JS default slot must name the SAME reviewer.
     # They disagreed once: CSS showed R1's column while activeCell() returned
     # null, so every answer button looked live, wrote nothing, and said nothing.
+    # The 13 items live in four places and three are hand-maintained. Two have
+    # silently drifted before. Compare them here, where a mismatch stops the
+    # build instead of reaching a reviewer as a different question in the Form
+    # than on the page.
+    # Every run id a hint cites must be IN THIS BUILD. Four hints survived a
+    # run3-to-run4 switch citing evidence run4 does not contain -- P1's HOCOMOCO
+    # fallback, C2's motif wording, C1's 0.85 confidence (it is 0.55 here) and
+    # N2's any-timepoint claim. A reviewer following those would look and find
+    # nothing, which is worse than no example.
+    # A prescore key IS the lookup code. Rename an item in RUBRIC and any
+    # prescore still keyed by the old code stops being read -- no error, the
+    # pre-filled evidence just stops appearing. BIO-4b did exactly that.
+    _pre_codes = set()
+    for _r in runs:
+        _pre_codes |= set(_r.get("prescore") or {})
+    _dead = sorted(_pre_codes - set(c for c, _l, _h in RUBRIC))
+    if _dead:
+        raise SystemExit(
+            "prescore is keyed by %s, which RUBRIC does not contain.\n"
+            "  Nothing reads that key, so its evidence would never render.\n"
+            "  Rename the key to the current code." % ", ".join(_dead))
+
+    _cited = set()
+    for _c, _l, _h in RUBRIC:
+        _cited |= set(re.findall(r"\b([A-Z]\d)\b", _h))
+    _missing = sorted(_cited - set(ITEMS))
+    if _missing:
+        raise SystemExit(
+            "a rubric hint cites %s, which is not in this build (%s).\n"
+            "  Worked examples must name runs a reviewer can open."
+            % (", ".join(_missing), BUILD))
+
+    _here = Path(__file__).parent
+    _gs = _here / "make_scoring_form.gs"
+    if _gs.is_file():
+        _gt = _gs.read_text(encoding="utf-8")
+        _gcodes = re.findall(r'\{code:"([^"]+)"', _gt)
+        if _gcodes != [c for c, _, _ in RUBRIC]:
+            raise SystemExit(
+                "make_scoring_form.gs is out of step with RUBRIC.\n"
+                "  page: %s\n  form: %s" % ([c for c, _, _ in RUBRIC], _gcodes))
+    _sr = _here / "score_report.py"
+    if _sr.is_file():
+        _m = re.search(r"RUBRIC_ORDER = \[(.*?)\]", _sr.read_text(encoding="utf-8"), re.S)
+        if _m:
+            _scodes = re.findall(r'"([^"]+)"', _m.group(1))
+            if _scodes != [c for c, _, _ in RUBRIC]:
+                raise SystemExit(
+                    "score_report.py RUBRIC_ORDER is out of step with RUBRIC.\n"
+                    "  page:   %s\n  report: %s"
+                    % ([c for c, _, _ in RUBRIC], _scodes))
+
     _css = re.search(r'body:not\(\[data-local-reviewer\]\) td\.sc\[data-rv="([^"]+)"\]', out)
     _js = set(re.findall(r"getAttribute\('data-local-reviewer'\) \|\| '([^']+)'", out))
     if not _css:
@@ -2705,7 +3155,26 @@ def main():
               "such file beside this one.")
         print("           Reviewers would get a dead link. REVIEWER-GUIDE.md is "
               "the likely source; ship the pair together.")
-    dest = Path(__file__).with_name("designbench-review-v2.html")
+    dest = Path(__file__).with_name(
+        _os.environ.get("DBRV2_OUT") or "designbench-review-v2.html")
+
+    # The masthead said "run3" for the whole of run4, in the top-left corner,
+    # because it was hand-typed HTML while everything else read BUILD. Derive it
+    # so it cannot drift again, and fail the build if the derivation misses.
+    out = out.replace("__BUILDNAME__", BUILD)
+    if "__BUILDNAME__" in out:
+        raise SystemExit("the masthead placeholder was not substituted.")
+    _brand = out[out.find('<div class="brand">'):][:200]
+    if BUILD not in _brand:
+        raise SystemExit(
+            "the masthead does not name this build (%s).\n"
+            "  A reviewer is asked to quote the build; it has to be on the page."
+            % BUILD)
+    for _stale in ("run3", "run4b" if BUILD != "run4b" else "\x00"):
+        if _stale != BUILD and _stale in _brand:
+            raise SystemExit(
+                "the masthead still names %s while BUILD is %s." % (_stale, BUILD))
+
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
           % (dest, dest.stat().st_size / 1024, PRESCORE_MODE))
@@ -2729,7 +3198,8 @@ def main():
 
     # The same object as a sibling file, so the schema is inspectable and testable
     # without parsing HTML.
-    rj = Path(__file__).with_name("runs.json")
+    rj = Path(__file__).with_name(
+        "runs.json" if BUILD == "run3" else "runs-%s.json" % BUILD)
     rj.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     big = max(runs, key=lambda r: len(json.dumps(r, ensure_ascii=False)))
     print("wrote %s (%d bytes, %d runs; largest run %s at %d bytes)"
@@ -2897,6 +3367,19 @@ TEMPLATE = r"""<!doctype html>
   .rail-h b{font-size:1.05rem;letter-spacing:0;color:var(--accent-ink)}
   .rail-h span{font-weight:400;text-transform:none;letter-spacing:.02em;font-size:.66rem}
   .rail-l{list-style:none;margin:0;padding:0;display:grid;gap:.16rem}
+  /* Group headings. The reviewer reads three questions, not thirteen. Spans the
+     full width so a two-column rail does not put a heading beside a row. */
+  /* A group's items live in one full-width cell. In single-column mode it is a
+     plain stack. In two-column mode `columns:2` fills DOWN the left, then down
+     the right -- which is what CSS multi-column does by definition, and what a
+     grid with row-first auto-flow will not do. The heading keeps spanning both
+     columns above it. */
+  .rgrp{grid-column:1/-1;margin:0;padding:0;list-style:none}
+  .rgi{margin:0;padding:0;list-style:none;display:grid;gap:.16rem}
+  .rgh{grid-column:1/-1;font:700 .62rem/1.3 var(--mono);letter-spacing:.07em;
+    text-transform:uppercase;color:var(--ink-faint);margin:.5rem 0 .1rem;
+    padding-bottom:.16rem;border-bottom:1px solid var(--rule-soft)}
+  .rgh:first-child{margin-top:0}
   .ri{display:grid;grid-template-columns:3.5rem 1fr;gap:0 .45rem;padding:.14rem 0;
       border-top:1px solid var(--rule-soft)}
   .ri:first-child{border-top:0}
@@ -2942,7 +3425,10 @@ TEMPLATE = r"""<!doctype html>
      recommendation is to remove the cliff instead: pin the panel to the bottom
      edge below the floor so there is no width at which it disappears. */
   @media (max-width:979px){
-    .rail-l{grid-template-columns:1fr 1fr;gap:.3rem .9rem}
+    .rail-l{grid-template-columns:1fr;gap:.3rem .9rem}
+    /* down the left, then down the right, within each group */
+    .rgi{display:block;columns:2;column-gap:.9rem}
+    .rgi>.ri{break-inside:avoid}
   }
   @media (min-width:980px){
     :root{--rail-w:clamp(17rem,20vw,21rem)}
@@ -2957,7 +3443,10 @@ TEMPLATE = r"""<!doctype html>
      the list goes two-column and the rail widens to carry it. */
   @media (min-width:980px) and (max-height:860px){
     :root{--rail-w:clamp(22rem,30vw,28rem)}
-    .rail-l{grid-template-columns:1fr 1fr;gap:.14rem .85rem}
+    .rail-l{grid-template-columns:1fr;gap:.14rem .85rem}
+    /* down the left, then down the right, within each group */
+    .rgi{display:block;columns:2;column-gap:.9rem}
+    .rgi>.ri{break-inside:avoid}
     .ri{grid-template-columns:3.3rem 1fr}
   }
   .legend{display:flex;flex-wrap:wrap;gap:.35rem .9rem;align-items:center;font-size:.83rem;
@@ -3087,7 +3576,9 @@ TEMPLATE = r"""<!doctype html>
   .rr-who{font-family:var(--mono);font-size:.7rem;font-weight:700;padding:.1rem .35rem;
           border-radius:2px;background:var(--sunk);color:var(--orc)}
   .rr-who.r-bio{color:var(--bio)} .rr-who.r-mls{color:var(--mls)} .rr-who.r-cmp{color:var(--cmp)}
-  .rr-tool{font-family:var(--mono);font-size:.82rem;font-weight:600;color:var(--accent-ink)}
+  /* Plain English, so not the mono face -- monospace signals "identifier" and
+     the whole point of the gloss is that this is no longer one. */
+  .rr-tool{font-size:.84rem;font-weight:600;color:var(--accent-ink)}
   .rr-meta{font-family:var(--mono);font-size:.71rem;color:var(--ink-faint);margin-left:auto}
   .bad{color:var(--no)}
   .rr-why{max-width:92ch}
@@ -3147,7 +3638,7 @@ TEMPLATE = r"""<!doctype html>
 <body>
 
 <div class="topbar">
-  <div class="brand">Agent Decision Review<span>CRE-DesignBench &middot; run3</span></div>
+  <div class="brand">Agent Decision Review<span>CRE-DesignBench &middot; __BUILDNAME__</span></div>
   <div class="where">
     <button class="step" id="prev" title="Previous task (left arrow)" aria-label="Previous task">&#8592;</button>
     <div class="wh-t"><b id="curid">&mdash;</b><span id="curn">of &mdash;</span></div>
@@ -3170,6 +3661,8 @@ TEMPLATE = r"""<!doctype html>
        folder, on a static host, or side by side on disk. New tab so it never
        costs someone their place in a run. NOT the same thing as #hints, which
        toggles the per-item how-to-judge notes in the rail. -->
+  <button type="button" class="tb" id="guidelink"
+          title="Show the how-to-grade guide again.">How to grade</button>
   <a class="tb ilink" href="INSTRUCTIONS.html" target="_blank" rel="noopener"
      title="How to score, what each item means, and what to do when you are unsure. Opens in a new tab.">instructions</a>
   <!-- Filled by the renderer from SLOTS: the picker, one name input per slot, and
@@ -3243,6 +3736,63 @@ TEMPLATE = r"""<!doctype html>
     <details class="claim"><summary class="cs-h">What this run says it did &middot; block 4</summary>
       <div id="claim"></div></details>
   </aside>
+
+  <!-- The front page. Shown on first open, dismissed with a button, and the
+       dismissal is remembered per browser. Built from RUBRIC and GROUPS, so it
+       cannot drift from the questions on the rail -- the last thing a reviewer
+       needs is a guide that lists a question the page does not ask. -->
+  <section class="guide" id="guide">
+    <h2 class="g-h">How to grade</h2>
+    <p class="g-lede">Five minutes. You are judging whether an AI agent's
+    reasoning holds up, not whether its sequence is good.</p>
+
+    <div class="g-two">
+      <div>
+        <h3 class="g-sh">The five answers</h3>
+        <dl class="g-a">
+          <dt>Y</dt><dd>Yes.</dd>
+          <dt>N</dt><dd>No.</dd>
+          <dt>n/a item</dt><dd>The question was never in scope for this run.</dd>
+          <dt>n/a agent</dt><dd>It was in scope, but the run never reached the
+            point of doing it. A refusal that stops before choosing a dataset is
+            n/a agent on that question, not No.</dd>
+          <dt>abstain</dt><dd>You cannot tell from what is shown.</dd>
+        </dl>
+        <p class="g-n"><b>Comments are optional.</b> Every answer goes through
+        with the box empty, including No. The two n/a values are the one
+        judgement nobody can reconstruct later, so a line there is worth
+        more than anywhere else.</p>
+      </div>
+      <div>
+        <h3 class="g-sh">How to read a run</h3>
+        <ol class="g-steps">
+          <li>Read <b>the task</b> at the top. That is what the run was asked for.</li>
+          <li>Skim <b>what it planned</b> and <b>who did what</b>.</li>
+          <li>Work through <b>every decision it recorded</b>. Rows are grouped
+            where the acting agent changes; the chips at the top of that block
+            jump to a group.</li>
+          <li>Read <b>what it concluded</b> and its <b>closing argument</b>.</li>
+          <li>Answer on the right as you go. Clicking a question shows what it
+            means and jumps to the evidence.</li>
+        </ol>
+        <p class="g-n"><b>Start with P1</b> &mdash; "label the zebrafish
+        notochord". Plainest task, heaviest run, exercises every question.
+        Grade it once without recording, then start for real.</p>
+      </div>
+    </div>
+
+    <h3 class="g-sh">The {{NITEMS}} questions</h3>
+    <div class="g-q">{{GUIDEQ}}</div>
+
+    <p class="g-n"><b>Press Export CSV when you finish, and at the end of
+    each day.</b> You get one file. Send it to the organiser. Exporting early
+    costs nothing and you can do it as often as you like.</p>
+    <p class="g-n g-warn"><b>Your marks live in this browser only.</b> They do
+    not follow you to another machine or a private window, and clearing site
+    data erases them. Export before you close the tab.</p>
+
+    <button type="button" class="g-go" id="guidego">Start grading</button>
+  </section>
 
   <div id="panes">{{PANES}}</div>
 </div>
@@ -3354,6 +3904,14 @@ TEMPLATE = r"""<!doctype html>
   function setPane(id, push) {
     if (!id || ids.indexOf(id) < 0) return;
     body.setAttribute('data-local-pane', id);
+    /* The rail repainted on a mark, never on a task switch, so it kept showing
+       the previous task's answered dots: move from a graded C1 to a blank C2
+       and the rubric still read BIO-1 and BIO-2 as answered. A reviewer skips
+       those and the items go unanswered. The paint functions are in another
+       <script> block, so announce it and let that block repaint. */
+    document.dispatchEvent(new CustomEvent('designbench:pane', {
+      detail: { id: id }
+    }));
     body.removeAttribute('data-local-rf');
     body.removeAttribute('data-local-rr');
     if (!readSet[id]) { readSet[id] = 1; persist(); }
@@ -3437,6 +3995,31 @@ TEMPLATE = r"""<!doctype html>
     var tb = document.querySelector('.topbar');
     if (tb) new ResizeObserver(topbarH).observe(tb);
   }
+  /* Default SHOWN, so a first-time reviewer meets it; dismissal remembered, so
+     nobody is nagged. localStorage can throw outright in a private window. */
+  (function () {
+    var seen = false;
+    try { seen = localStorage.getItem('dbrv2.guide.' + BUILD) === 'done'; } catch (e) {}
+    if (!seen) body.setAttribute('data-local-guide', '1');
+    var gb = document.getElementById('guidego');
+    if (gb) gb.onclick = function () {
+      body.removeAttribute('data-local-guide');
+      try { localStorage.setItem('dbrv2.guide.' + BUILD, 'done'); } catch (e) {}
+      /* Land at the TOP of the first task. Without this the browser keeps the
+         guide's scroll offset and the reviewer arrives mid-pane. */
+      window.scrollTo(0, 0);
+      var first = document.querySelector('#panes .pane');
+      if (first && first.scrollIntoView) {
+        first.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    };
+    var gl = document.getElementById('guidelink');
+    if (gl) gl.onclick = function () {
+      body.setAttribute('data-local-guide', '1');
+      window.scrollTo(0, 0);
+    };
+  })();
+
   setPane(body.getAttribute('data-local-pane') || ids[0], false);
 
   document.addEventListener('click', function (e) {
@@ -3452,7 +4035,7 @@ TEMPLATE = r"""<!doctype html>
       }
       return;
     }
-    var b = e.target.closest && e.target.closest('button[data-rf],button[data-rr],button[data-io]');
+    var b = e.target.closest && e.target.closest('button[data-rf],button[data-rr],button[data-io],button[data-expand]');
     if (!b) return;
     if (b.dataset.io) {                       /* open every arguments-and-result on THIS pane */
       var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
@@ -3473,6 +4056,19 @@ TEMPLATE = r"""<!doctype html>
          click order. */
       if (b.dataset.rf === 'all') body.setAttribute('data-local-allcalls', '1');
       else body.removeAttribute('data-local-allcalls');
+    } else if (b.dataset.expand) {
+      /* Open or close every trimmed reason on THIS pane. `open` is set on the
+         element, not by CSS: a disclosure opened by a CSS rule cannot then be
+         closed by its own summary. (Do not write the tag name here -- it is
+         counted as markup by check_static's script-payload balance.) */
+      var on2 = b.getAttribute('aria-pressed') !== 'true';
+      var pn2 = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
+      if (pn2) {
+        Array.prototype.forEach.call(pn2.querySelectorAll('details.rr-more'),
+          function (x) { x.open = on2; });
+      }
+      b.setAttribute('aria-pressed', String(on2));
+      return;
     } else {
       if (b.dataset.rr === 'all') body.removeAttribute('data-local-rr');
       else body.setAttribute('data-local-rr', b.dataset.rr);
@@ -3621,6 +4217,15 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
   background:transparent;padding:.26rem .6rem;font:600 .68rem/1.3 var(--body);
   color:var(--ink-soft)}
 .rfb:hover{border-color:var(--accent-ink);color:var(--ink)}
+/* A trimmed reason. The summary is the agent's own first sentence, and the
+   count says what is withheld, so nothing is hidden silently. */
+.rr-more{margin-top:.3rem}
+.rr-more>summary{cursor:pointer;font:600 .72rem/1.4 var(--body);
+  color:var(--ink-faint);list-style:none;padding:.1rem 0}
+.rr-more>summary::-webkit-details-marker{display:none}
+.rr-more>summary::before{content:"\25B8 ";color:var(--ink-faint)}
+.rr-more[open]>summary::before{content:"\25BE "}
+.rr-more>summary:hover{color:var(--ink)}
 .rfb[aria-pressed="true"]{background:var(--accent-ink);color:var(--card);
   border-color:var(--accent-ink)}
 .gindex{margin:0 0 1rem;padding:.7rem .85rem;border:1px solid var(--rule);
@@ -3666,11 +4271,66 @@ SCORING_CSS = r"""  /* ---- reviewer bar, in the topbar ------------------------
 body[data-local-allcalls="1"] .gclip .gmore-row{display:block}
 body[data-local-allcalls="1"] .gmore{display:none}
 
+/* ---- the front page ---------------------------------------------------
+   Shown on first open, dismissed by a button, remembered per browser. It hides
+   the panes rather than sitting above them, so nobody scrolls past a guide they
+   have already read. */
+.guide{display:none;max-width:52rem}
+body[data-local-guide="1"] .guide{display:block}
+body[data-local-guide="1"] #panes{display:none}
+/* Its own page. The topbar showed "BLOCK 1 2 3 4 5" with C1 selected above a
+   guide that has no blocks, which read as a half-loaded task. */
+body[data-local-guide="1"] .topbar,
+body[data-local-guide="1"] .rail{display:none}
+body[data-local-guide="1"] .wrap{padding-right:1.5rem;padding-top:2.5rem}
+.g-h{font:700 1.5rem/1.2 var(--body);margin:0 0 .3rem}
+.g-lede{font-size:1rem;color:var(--ink-soft);margin:0 0 1.4rem;max-width:38rem}
+.g-two{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;margin-bottom:1.6rem}
+@media (max-width:820px){.g-two{grid-template-columns:1fr}}
+.g-sh{font:700 .74rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;
+  color:var(--ink-faint);margin:0 0 .5rem;padding-bottom:.2rem;
+  border-bottom:1px solid var(--rule)}
+.g-a{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.3rem .8rem}
+.g-a dt{font:600 .8rem/1.5 var(--mono);background:var(--rule-soft);
+  padding:.05rem .38rem;border-radius:3px;white-space:nowrap;height:max-content}
+.g-a dd{margin:0;font-size:.88rem;line-height:1.45}
+.g-steps{margin:0;padding-left:1.2rem;font-size:.88rem;line-height:1.5}
+.g-steps li{margin-bottom:.3rem}
+.g-n{font-size:.85rem;line-height:1.5;color:var(--ink-soft);margin:.9rem 0 0;
+  padding:.6rem .8rem;background:var(--card);border:1px solid var(--rule);
+  border-left:3px solid var(--accent-ink);border-radius:0 5px 5px 0}
+.g-warn{border-left-color:#c8761f}
+.g-q{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+@media (max-width:980px){.g-q{grid-template-columns:1fr}}
+.gq-t{font:700 .82rem/1.3 var(--body);margin:0 0 .4rem;color:var(--ink)}
+.gq-l{margin:0}
+.gq-l dt{font-size:.86rem;line-height:1.4;margin-top:.55rem}
+.gq-l dt b{font-family:var(--mono);font-size:.72rem;color:var(--accent-ink);
+  margin-right:.3rem}
+.gq-l dd{margin:.1rem 0 0;font-size:.8rem;line-height:1.45;color:var(--ink-soft)}
+.g-go{margin:1.8rem 0 0;cursor:pointer;border:1px solid var(--accent-ink);
+  border-radius:6px;background:var(--accent-ink);color:var(--card);
+  padding:.6rem 1.4rem;font:700 .92rem/1.3 var(--body)}
+.g-go:hover{filter:brightness(1.08)}
+
 /* ---- the task, above everything ----------------------------------------
    A reviewer is judging whether the agent did the right thing, and until now
    the page never told them what was asked. It is deliberately NOT an h3.stage:
    evTarget() indexes querySelectorAll('h3.stage') positionally, so a sixth
    heading would shift [2] and [4] and silently kill every evidence button. */
+.donerow{display:flex;align-items:center;gap:.6rem;margin:1.4rem 0 0}
+.done{cursor:pointer;border:1px solid var(--accent-ink);border-radius:5px;
+  background:var(--accent-ink);color:var(--card);padding:.42rem .9rem;
+  font:600 .8rem/1.3 var(--body)}
+.done:hover{filter:brightness(1.08)}
+.donemark{font:600 .72rem/1 var(--mono);color:var(--yes,#2f7d5a);
+  letter-spacing:.05em;text-transform:uppercase}
+.rbanner{border:1px solid var(--warn-b,#d9a15f);border-left:3px solid var(--warn-b,#c8761f);
+  border-radius:0 6px 6px 0;background:var(--warn-w,#fdf5ec);padding:.7rem .95rem;
+  margin:0 0 1.1rem}
+.rb-l{display:block;font:700 .68rem/1 var(--mono);letter-spacing:.06em;
+  text-transform:uppercase;color:var(--warn-i,#8a4a10);margin-bottom:.4rem}
+.rbanner p{margin:0;font-size:.86rem;line-height:1.5}
 .taskbar{border:1px solid var(--rule);border-left:3px solid var(--accent-ink);
   border-radius:0 6px 6px 0;background:var(--card);padding:.7rem .95rem;margin:0 0 1.1rem}
 .tasklbl{display:block;font:600 .64rem/1 var(--mono);letter-spacing:.09em;
@@ -4594,25 +5254,36 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
     if (!host) return;
     var pick = '';
     var names = '';
+    var single = (SLOTS === 1);
     for (var s = 1; s <= SLOTS; s++) {
       var rv = 'R' + s;
-      pick += '<button type="button" data-rv="' + rv + '" aria-pressed="false">' + rv +
-              '</button>';
+      if (!single) {
+        pick += '<button type="button" data-rv="' + rv + '" aria-pressed="false">' + rv +
+                '</button>';
+      }
       /* All SLOTS name inputs exist because the contract names them, but only the
          active reviewer's is shown: seven visible 6rem inputs added a whole row to
          the topbar, and the rail's height budget is 100vh minus the topbar. */
-      names += '<label class="slot" data-rv="' + rv + '"><span class="sl-k">' + rv +
-               '</span><input class="sl-n" type="text" name="name__' + rv +
+      names += '<label class="slot" data-rv="' + rv + '">' +
+               (single ? '' : '<span class="sl-k">' + rv + '</span>') +
+               '<input class="sl-n" type="text" name="name__' + rv +
                '" placeholder="your name" autocomplete="off"></label>';
     }
     host.innerHTML =
-      '<span class="lab">You are</span><div class="rvpick" id="rvpick">' + pick +
-      '</div>' + names +
+      '<span class="lab">' + (single ? 'Your name' : 'You are') + '</span>' +
+      (single ? '' : '<div class="rvpick" id="rvpick">' + pick + '</div>') + names +
       '<button type="button" class="tb" id="export" title="Download your marks as a CSV ' +
       'file. Works offline and needs no backend.">Export CSV</button>' +
       '<button type="button" class="tb" id="submitbtn">Submit</button>' +
-      '<button type="button" class="tb" id="reveal" aria-pressed="false" ' +
-      'title="Organiser view. Shows every slot\'s column at once.">Reveal all</button>';
+      (single ? '' :
+        '<button type="button" class="tb" id="reveal" aria-pressed="false" ' +
+        'title="Organiser view. Shows every slot\'s column at once.">Reveal all</button>');
+
+      /* With one slot there is nothing to pick, so claim it here. Every
+         body[data-local-reviewer="R1"] rule depends on this attribute: without
+         it the name box stays display:none, the grid renders at 40% opacity,
+         and a "pick a slot first" warning shows with no slots to pick. */
+      if (single) { document.body.setAttribute('data-local-reviewer', 'R1'); }
   }
 
   /* ---- build ------------------------------------------------------------ */
@@ -4757,6 +5428,11 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
     if (name === 'stages') return pane.querySelector('.ssblock');
     if (name === 'verdict') return pane.querySelector('.verdict');
     var heads = pane.querySelectorAll('h3.stage');
+    /* heads[] is the h3.stage list in pane order: 0 plan, 1 who-did-what,
+       2 decisions, 3 conclusion, 4 closing. Blocks 0 and 1 were empty for
+       weeks because of an argument-order bug, so nothing pointed at them. */
+    if (name === 'block1') return heads[0] || null;
+    if (name === 'block2') return heads[1] || null;
     if (name === 'block3') return heads[2] || null;
     if (name === 'block5') return heads[4] || null;
     return null;
@@ -4811,9 +5487,20 @@ RENDERER_JS = r"""  /* 1,219 lines of unreachable renderer were removed here: re
     if (applied && window.DBRENDER) window.DBRENDER.lastEvidence = applied;
   });
 
-  window.DBRENDER = { build: build, ids: [], tokensToHtml: tokensToHtml,
-                      applyEvidence: applyEvidence, evFields: EV_FIELDS,
-                      evState: EV_STATE, lastEvidence: null };
+  /* tokensToHtml was deleted with the unreachable renderer in 319c7b1, but this
+     object still named it. A bare reference to a missing identifier throws
+     ReferenceError HERE, one statement before the try below, so the rest of this
+     script never ran: no reviewer picker, no Export button, no Submit. The page
+     looked fine because the panes are server-rendered. Assemble inside the try
+     so the next dead reference reports itself in the title instead. */
+  try {
+    window.DBRENDER = { build: build, ids: [],
+                        applyEvidence: applyEvidence, evFields: EV_FIELDS,
+                        evState: EV_STATE, lastEvidence: null };
+  } catch (e) {
+    document.title = 'RENDER THREW: ' + (e && e.message ? e.message : e);
+    throw e;
+  }
   /* Cheap insurance, and the single line that would have turned a day of blind
      verification into one Chrome run. build() threw and the page went blank while
      every static check stayed green, because separate <script> blocks evaluate
@@ -5369,10 +6056,23 @@ TRANSPORT_JS = r"""/* ==========================================================
       flash('nothing scored yet', true);
       return { ok: false, reason: 'empty', filename: '', rows: 0 };
     }
+    /* The reviewer's own name identifies the file, because the slot no longer
+       does: every export is slot R1 now. Without a name two reviewers send
+       back the same filename and the second overwrites the first in the inbox,
+       so refuse rather than hand over an anonymous file. */
+    var nmEl = $('input.sl-n[name="' + esc('name__' + rv) + '"]');
+    var who_ = nmEl ? String(nmEl.value || '').trim() : '';
+    if (!who_) {
+      flash('type your name first -- it names the file', true);
+      if (nmEl) { nmEl.focus(); }
+      return { ok: false, reason: 'noname', filename: '', rows: rs.length };
+    }
+    var slug = who_.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+                   .replace(/^-+|-+$/g, '').slice(0, 40) || 'reviewer';
     /* The mode is in the filename as well as in the _META row, so it survives
        a glance at a download folder. */
     var name = 'designbench-' + BUILD + '-' + PRESCORE_MODE + '-' +
-               (rv || 'all') + '.csv';
+               slug + '.csv';
     var text = toCSV(rs);
     var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
     var url = URL.createObjectURL(blob);
@@ -5762,9 +6462,20 @@ TRANSPORT_JS = r"""/* ==========================================================
       }
     });
 
+    /* Marks save on a 250 ms debounce. A reviewer who answers the last
+       question and closes the tab at once would lose that answer, because
+       the pending timer never runs. Flush on the way out. visibilitychange
+       is the path that survives a tab close on Chrome and Safari;
+       beforeunload alone is not reliable for that. */
+    global.addEventListener('visibilitychange', function () {
+      if (global.document.visibilityState === 'hidden' && who()) save();
+    });
+    global.addEventListener('pagehide', function () { if (who()) save(); });
+
     global.addEventListener('beforeunload', function (e) {
       var rv = who();
       if (!rv) return;
+      save();  /* flush the debounce before deciding whether to warn */
       if (!rows(rv).length) return;
       var subd = null;
       try { subd = global.localStorage.getItem(keyFor(rv) + ':submitted'); } catch (err) {}
@@ -5871,12 +6582,15 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
     ? 'mark' : 'display';
 
   function applyPrescore() {
-    var rv = body.getAttribute('data-local-reviewer');
-    if (!rv) return 0;
+    /* Fifth site of the reviewer default. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     /* Display mode enters nothing. The renderer withholds data-prefill there, so
        this loop would find nothing anyway -- the early return says so plainly
        rather than relying on an empty query. */
-    if (PRESCORE_MODE !== 'mark') return 0;
+    /* The gate is now the ATTRIBUTE, not the mode. Python emits data-prefill
+       only for AUTO_ITEMS in display mode, so this loop enters exactly those
+       and nothing else. Returning early here would have made the attribute
+       inert and the auto-grading silently absent. */
     var n = 0, wrote = false;
     Array.prototype.forEach.call(
       document.querySelectorAll('td.sc[data-rv="' + rv + '"][data-prefill]'),
@@ -5905,7 +6619,9 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
      hollow when the answer is only the pre-fill. Reads the live DOM rather than the
      saved blob so it cannot disagree with what is on screen. */
   function paintScored() {
-    var rv = body.getAttribute('data-local-reviewer');
+    /* Same R1 default as activeCell() and who(). Without it this bailed,
+       so no item was ever counted scored and the nav never turned green. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     var rail = document.querySelector('.rail-l');
     if (!rail) return;
     var pn = document.getElementById('pane-' + body.getAttribute('data-local-pane'));
@@ -6013,7 +6729,11 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-done]');
     if (!b) return;
-    var rv = body.getAttribute('data-local-reviewer');
+    /* Fourth site of one defect: activeCell(), who(), paintScored() and this
+       all bailed when no reviewer was picked, while the CSS showed R1's column
+       throughout. Marking complete scrolled to a "pick first" hint and did
+       nothing. One default across all four, or the surfaces disagree again. */
+    var rv = body.getAttribute('data-local-reviewer') || 'R1';
     if (!rv) {
       var pf = document.querySelector('#pane-' + CSS.escape(b.dataset.done) +
                                       ' .pickfirst');
@@ -6157,6 +6877,14 @@ GLUE_JS = r"""  /* ---- scoring glue -------------------------------------------
 
   /* Render the control FROM the canonical cell. The rail never holds state of its
      own -- it is a view, so it cannot disagree with what will be exported. */
+  /* Repaint the rail for whichever task is now open. Fired by setPane in the
+     glue block; without it the rail lags one task behind. */
+  document.addEventListener('designbench:pane', function () {
+    try { paintLive(); } catch (e) {}
+    try { paintScored(); } catch (e) {}
+    try { paintRows(); } catch (e) {}
+  });
+
   function paintLive() {
     var live = document.getElementById('raillive');
     if (!live) return;

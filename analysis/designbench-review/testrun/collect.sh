@@ -13,4 +13,4 @@ if [ ${#files[@]} -eq 0 ]; then
   exit 2                      # usage, not failure: nothing was evaluated
 fi
 echo "Reading ${#files[@]} scorecard(s):"; printf '  %s\n' "${files[@]}"; echo
-exec python3 score_report.py --meta runs.json "${files[@]}"
+exec python3 score_report.py "${files[@]}"
