@@ -357,22 +357,27 @@ def _install() -> None:
         setattr(sys.modules[parent], leaf, sys.modules[name])
 
 
+def is_stub() -> bool:
+    """Report whether the currently importable ``grelu`` is the stand-in."""
+    mod = sys.modules.get("grelu")
+    return bool(mod is not None and getattr(mod, "__agenticcre_grelu_stub__", False))
+
+
 def ensure_grelu() -> str:
     """Make ``grelu`` importable and report which implementation is in use.
 
+    Eight test modules call this at import time. The first call on a runner
+    without gReLU installs the stand-in; every later call in the same process
+    then finds it in ``sys.modules`` and imports it. So the answer comes from
+    ``is_stub()`` and not from whether this call did the installing.
+
     Returns:
-        "real" when the gReLU package is installed and left untouched,
-        "stub" when the stand-in in this module was installed instead.
+        "real" when ``grelu`` is the gReLU package, "stub" when it is the
+        stand-in in this module.
     """
     try:
         import grelu  # noqa: F401
     except ImportError:
         _install()
         return "stub"
-    return "real"
-
-
-def is_stub() -> bool:
-    """Report whether the currently importable ``grelu`` is the stand-in."""
-    mod = sys.modules.get("grelu")
-    return bool(mod is not None and getattr(mod, "__agenticcre_grelu_stub__", False))
+    return "stub" if is_stub() else "real"
