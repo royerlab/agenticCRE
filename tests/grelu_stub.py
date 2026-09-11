@@ -16,8 +16,35 @@ package already depends on.
 
 Fidelity
 --------
-Each function below is a transcription of the gReLU implementation it replaces,
-verified channel-for-channel against ``grelu`` 1.0.x in the gReLu conda env.
+The format, mutate and utils functions below are transcriptions of the gReLU
+implementations they replace. ``tests/unit/test_grelu_stub.py`` runs each one
+side by side with the installed gReLU package and compares the value, the shape
+and the dtype. Against ``grelu`` 1.1.0, the version in the gReLu conda env on
+this machine, all 79 of those comparisons pass. They cover the strings "ACGT",
+"NNNN", "ACGTN", "AAAA", "TGCANACGT" and "ACGTACGTAC", the batch ["ACGTN",
+"NNNNN", "ACGTA"], both values of ``add_batch_axis``, the ``mutate`` alleles
+"G", "GG", "N", 2 and [2, 3] at four positions, and seeds 0, 1 and 42 for
+``generate_random_sequences`` in all three output formats.
+
+Four differences are known, and none is reached by the tests that use this
+module. They were observed against ``grelu`` 1.1.0 on 2026-09-11 and are not
+asserted by the parity tests, which would then break on a gReLU upgrade:
+
+1. ``one_hot_to_indices`` on a sequence of length 1. gReLU indexes a numpy
+   array with a torch mask, and numpy reads a one-element torch tensor as an
+   integer index, so gReLU raises ``IndexError``. This module converts the mask
+   to numpy first and returns index 4.
+2. ``check_equal_lengths([])`` returns True here and False in gReLU. gReLU also
+   accepts a DataFrame of genomic intervals; this module takes strings only.
+3. ``get_compare_func`` here resolves "divide" and "subtract" only and raises
+   ``ValueError`` on any other name. gReLU also resolves "log2FC" and raises
+   ``NotImplementedError``. For "divide" and "subtract" both return the same
+   function object.
+4. ``Specificity`` is not a transcription. See its own docstring.
+
+``intervals_to_strings``, ``load_model`` and ``evolve`` are not reimplemented
+and were not compared against anything. They raise ``NotImplementedError``.
+
 The point is to run the same assertions CI was skipping, so a stand-in that
 merely made them pass would be worse than the skip. Two rules keep that honest:
 
@@ -230,12 +257,19 @@ def get_compare_func(func: Union[str, Callable], tensor: bool = True) -> Callabl
 class Specificity:
     """Constructor-compatible stand-in for grelu's Specificity transform.
 
-    ``GReLUTools.optimize_sequence`` builds one of these and hands it straight
-    to ``grelu.design.evolve``, which every test patches, so only the recorded
-    arguments are observable. ``compare_func`` is resolved to a callable here
-    exactly as gReLU resolves it, so an assertion about that attribute means
-    the same thing against the stand-in and against the real package. Scoring
-    needs a model, so ``__call__`` refuses.
+    This class is not a transcription. gReLU builds two ``Aggregate``
+    transforms and needs a model to turn task names into indices; this class
+    records the constructor arguments instead. ``GReLUTools.optimize_sequence``
+    builds one of these and hands it straight to ``grelu.design.evolve``, which
+    every test patches, so only the recorded arguments are observable.
+
+    ``compare_func`` is resolved to a callable exactly as gReLU resolves it, so
+    an assertion about that attribute means the same thing against the stand-in
+    and against the real package. Checked against ``grelu`` 1.1.0 for task
+    indices: ``compare_func``, ``compare_func_numpy``, ``tasks``, ``off_weight``
+    and ``off_thresh`` agree. ``length_aggfunc`` does not; gReLU resolves it to
+    a callable and this class keeps the name it was given. Scoring needs a
+    model, so ``__call__`` refuses.
     """
 
     def __init__(
