@@ -88,6 +88,25 @@ FALLBACK_DATABASE_LABEL = "fallback_consensus_regex"
 #: is derived from this set.
 REAL_MOTIF_DATABASES = frozenset(JASPAR_DATABASE_QUERIES)
 
+#: Alphabet size of the uniform background FIMO assumes.
+PWM_ALPHABET_SIZE = 4
+
+
+def _pvalue_floor(length: int) -> float:
+    """
+    Smallest p-value a length-``length`` motif can justify under a uniform
+    i.i.d. background: ``4 ** -length``.
+
+    At least one L-mer — the observed one — scores at least the observed
+    score, and each L-mer has probability ``4 ** -L``, so the true p-value
+    is never below this. Duplicated from
+    ``comp_bio_tools._pvalue_floor`` rather than imported: comp_bio_tools
+    imports this module, and the reverse import would be circular.
+    """
+    if length <= 0:
+        return 1.0
+    return float(PWM_ALPHABET_SIZE) ** (-int(length))
+
 
 @lru_cache(maxsize=4)
 def _load_jaspar_motifs(database: str) -> Dict[str, "np.ndarray"]:
@@ -253,6 +272,7 @@ def jaspar_scan(
 
     motifs: List[Dict[str, Any]] = []
     tf_counts: Dict[str, int] = {}
+    n_floored = 0
 
     for _, hit in hits.iterrows():
         if len(motifs) >= top_n:
@@ -276,13 +296,33 @@ def jaspar_scan(
         if return_positions and not matched_seq and start < len(sequence):
             matched_seq = sequence[start:end]
 
+        # memelite's FIMO reports p = 0.0 for some hits. Measured on gReLU
+        # 1.1.0 with JASPAR2024 CORE vertebrates: a random 2 kb sequence at
+        # pthresh=1e-3 gave 12 hits with p == 0.0 out of 3229 (matched
+        # lengths 5, 6 and 7 bp), and a 2 kb 80%-GC sequence gave 8 out of
+        # 4364. Zero is not a p-value any finite null can produce, so clamp
+        # to 4**-L: the probability of one specific L-mer under a uniform
+        # i.i.d. background, hence a provable lower bound on the true
+        # p-value. The same clamp catches any non-zero value below the
+        # floor, which is equally unjustifiable — only 4**L distinct
+        # L-mers exist. On the 2 kb fixture above all 12 clamps were exact
+        # zeros. Each clamp is flagged per hit so a floored value is never
+        # mistaken for a derived one.
+        motif_len = len(matched_seq) or max(end - start, 0)
+        floor = _pvalue_floor(motif_len)
+        pvalue_basis = "grelu_fimo_uniform_background"
+        if pvalue < floor:
+            pvalue = floor
+            pvalue_basis = "grelu_fimo_clamped_to_4**-L_floor"
+            n_floored += 1
+
         motif_dict: Dict[str, Any] = {
             "tf_name": tf_name,
             "tf_family": _infer_tf_family(tf_name),
             "motif_id": motif_id,
             "score": score,
             "pvalue": pvalue,
-            "pvalue_basis": "grelu_fimo_uniform_background",
+            "pvalue_basis": pvalue_basis,
             "strand": strand,
         }
 
@@ -308,6 +348,9 @@ def jaspar_scan(
         "database": database,
         "database_is_real": True,
         "p_values_available": True,
+        # Hits whose FIMO p-value underflowed to 0.0 and were clamped to
+        # 4**-L. Each such hit says so in its own `pvalue_basis`.
+        "n_p_values_floored": n_floored,
         "multiple_testing_correction": "none",
         "background_model": "uniform (FIMO default); hit counts rise with GC content",
     }

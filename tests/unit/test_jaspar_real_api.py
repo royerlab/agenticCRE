@@ -22,6 +22,8 @@ from __future__ import annotations
 import ast
 import inspect
 
+import numpy as np
+
 import pytest
 
 from agenticcre.sdk.tools import comp_bio_tools as cbt
@@ -186,6 +188,125 @@ class TestRealJasparPathProducesRealPValues:
 
         assert info.misses == 1, f"database re-loaded {info.misses} times"
         assert info.hits == 2
+
+
+class TestFimoUnderflowToZeroIsClamped:
+    """memelite's FIMO returns p = 0.0 for some hits, which `jaspar_scan`
+    would otherwise pass straight through to a caller.
+
+    Measured on gReLU 1.1.0 with JASPAR2024 CORE vertebrates: a random
+    2 kb sequence at pthresh=1e-3 produced 12 hits with p == 0.0 out of
+    3229, and a 2 kb 80%-GC sequence produced 8 out of 4364. Zero is not a
+    p-value any finite null can produce, so it is clamped to 4**-L and the
+    clamp is flagged.
+    """
+
+    def _fake_hits(self, pvalues):
+        pd = pytest.importorskip("pandas")
+        return pd.DataFrame(
+            {
+                "motif": [f"MA000{i}.1_TF{i}" for i in range(len(pvalues))],
+                "sequence": [0] * len(pvalues),
+                "seq_idx": [0] * len(pvalues),
+                "start": [i for i in range(len(pvalues))],
+                "end": [i + 6 for i in range(len(pvalues))],
+                "strand": ["+"] * len(pvalues),
+                "fimo_score": [20.0] * len(pvalues),
+                "fimo_p-value": list(pvalues),
+                "matched_seq": ["ACGTAC"] * len(pvalues),
+            }
+        )
+
+    def test_zero_p_value_is_clamped_and_flagged(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        # matched_seq is 6 bp in the fixture, so the floor is 4**-6 =
+        # 2.44e-4. 5e-4 is above it and must pass through untouched.
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: self._fake_hits([0.0, 5e-4, 0.0]),
+        )
+
+        result = jt.jaspar_scan("ACGTAC" * 20, pval_threshold=1e-3)
+
+        pvals = [m["pvalue"] for m in result["motifs"]]
+        assert 0.0 not in pvals
+        assert result["n_p_values_floored"] == 2
+
+        floored = [
+            m for m in result["motifs"]
+            if m["pvalue_basis"] == "grelu_fimo_clamped_to_4**-L_floor"
+        ]
+        assert len(floored) == 2
+        for m in floored:
+            assert m["pvalue"] == pytest.approx(4.0 ** -6)
+
+        untouched = [
+            m for m in result["motifs"]
+            if m["pvalue_basis"] == "grelu_fimo_uniform_background"
+        ]
+        assert len(untouched) == 1
+        assert untouched[0]["pvalue"] == pytest.approx(5e-4)
+
+    def test_nonzero_p_below_the_combinatorial_floor_is_also_clamped(
+        self, monkeypatch
+    ):
+        """Only 4**6 = 4096 distinct 6-mers exist, so p = 1e-9 for a 6-bp
+        match is as unjustifiable as zero."""
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: self._fake_hits([1e-9]),
+        )
+
+        result = jt.jaspar_scan("ACGTAC" * 20, pval_threshold=1e-3)
+        m = result["motifs"][0]
+
+        assert m["pvalue"] == pytest.approx(4.0 ** -6)
+        assert m["pvalue_basis"] == "grelu_fimo_clamped_to_4**-L_floor"
+        assert result["n_p_values_floored"] == 1
+
+    def test_clamp_count_reaches_fimo_scan_metadata(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        # 5e-4 is above the 4**-6 floor for the fixture's 6-bp match, so
+        # only the zero is clamped.
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: self._fake_hits([0.0, 5e-4]),
+        )
+
+        result = cbt.fimo_scan(sequence="ACGTAC" * 20, organism="human",
+                               p_threshold=1e-3)
+        assert result["metadata"]["n_p_values_floored"] == 1
+        assert all(m["p_value"] > 0.0 for m in result["matches"])
+
+    @requires_grelu
+    def test_end_to_end_no_zero_on_the_input_that_used_to_produce_them(self):
+        """The concrete 2 kb random sequence that yielded 12 zeros."""
+        rng = np.random.default_rng(0)
+        seq = "".join(rng.choice(list("ACGT"), 2000))
+
+        result = jt.jaspar_scan(seq, pval_threshold=1e-3, top_n=100000)
+
+        assert result["motifs"]
+        assert all(m["pvalue"] > 0.0 for m in result["motifs"])
+        assert result["n_p_values_floored"] > 0, (
+            "this fixture is meant to exercise the clamp; if gReLU stopped "
+            "underflowing, the clamp is now untested here"
+        )
+        for m in result["motifs"]:
+            assert m["pvalue"] >= jt._pvalue_floor(len(m["matched_seq"]))
 
 
 class TestFallbackCarriesNoFabricatedStatistics:

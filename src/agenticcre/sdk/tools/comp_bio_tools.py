@@ -580,9 +580,12 @@ def _scan_via_jaspar(
             ),
             "p_value_basis": "grelu_fimo_uniform_background",
             # gReLU's FIMO does its own score binning, and this module has
-            # not derived its resolution limit. Reporting a floor here
-            # would be inventing one.
+            # not derived its resolution limit, so there is no single
+            # floor to report for the whole scan. What IS enforced:
+            # jaspar_scan clamps any p-value that underflowed to 0.0 up to
+            # 4**-L for that hit's own length, and counts the clamps here.
             "p_value_floor": None,
+            "n_p_values_floored": int(raw.get("n_p_values_floored", 0)),
         },
     }
 
@@ -864,12 +867,18 @@ def _pwm_score_null(
     Each row is floored to its bin and then shifted to start at zero, so
     the support of the convolution is exactly ``sum(row maxima) + 1`` and
     NO probability mass is discarded. That is the bug this replaces: the
-    previous implementation sized the array from the summed float extrema
-    and shifted rows with ``np.roll``, zeroing whatever rolled past the
-    end. Per-row rounding accumulated about 0.4 of a bin upward per
-    position, so for a 10-position PWM the top few bins were rolled off
-    the end of the array and lost their mass entirely — which made the
-    best possible 10-mer of a length-10 PWM score ``p = 0.0`` exactly.
+    previous implementation sized the array as
+    ``ceil((bin_max - bin_min) / bin_width) + 1`` from the summed float
+    extrema, then shifted rows with ``np.roll`` and zeroed whatever rolled
+    past the end. Each row's shift was ``int(round(v / bin_width))``, and
+    rounding up cost bins the array did not have. Measured on a length-10
+    PWM with 0.99 on the consensus base at ``bin_width = 0.05``: the
+    per-row excess is 0.376 bins, the array holds 1569 bins, and the
+    maximal 10-mer needs index 1571 — 3 bins past the end. Their mass was
+    dropped, so the best possible 10-mer of a length-10 PWM scored
+    ``p = 0.0`` exactly. Checked against brute-force enumeration of all
+    ``4 ** L`` L-mers, the old code was anti-conservative on 21 of 21
+    test windows (see ``tests/unit/test_pwm_pvalue.py``).
 
     Flooring each row makes the discretized score a lower bound on the
     real score, so the tail probability read off ``sf`` is an upper bound
