@@ -197,12 +197,12 @@ class ClaudeBackend(LLMBackend):
         if _create_accepts_temperature(type(self._client.messages)):
             request_kwargs.setdefault("temperature", temperature)
         else:
-            request_kwargs.pop("temperature", None)
+            dropped = request_kwargs.pop("temperature", temperature)
             warnings.warn(
-                f"The installed anthropic SDK does not accept `temperature` on "
-                f"Messages.create, so temperature={temperature} was dropped and the "
-                f"API default applies. Install anthropic<1 to control sampling "
-                f"temperature.",
+                "The installed anthropic SDK does not accept `temperature` on "
+                f"Messages.create, so temperature={dropped} was dropped and the "
+                "API default applies. Install anthropic<1 to control sampling "
+                "temperature.",
                 RuntimeWarning,
                 stacklevel=2,
             )

@@ -42,7 +42,11 @@ dependencies = [
     # Verified against the 1.5.0 wheel: `temperature` appears nowhere in the
     # package, and the call raises
     #   TypeError: Messages.create() got an unexpected keyword argument 'temperature'
-    # Tested working against 0.75.0. Raise this bound only with a run of
+    # `>=0.39.0,<1` resolves to 0.125.0 today, not to the 0.75.0 a gReLu env
+    # happens to hold, so check the resolved version and not just the installed
+    # one. Both were exercised through ClaudeBackend.chat, and
+    # tests/test_llm_backends.py + test_llm_config.py + test_llm_migration.py
+    # pass against each (76 passed). Raise this bound only with a run of
     # tests/unit against the newer SDK.
     "anthropic>=0.39.0,<1",
     "openai>=1.0",
