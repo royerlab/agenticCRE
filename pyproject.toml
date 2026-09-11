@@ -35,7 +35,16 @@ dependencies = [
     "anndata>=0.9",
     "scanpy>=1.9",
     "scipy>=1.9",
-    "anthropic>=0.39.0",
+    # Upper bound is deliberate and must stay. The anthropic 1.x line removed
+    # `temperature` from Messages.create, and 1.x also renames the transport
+    # (httpx2). `>=0.39.0` alone resolved to 1.5.0, which is what the code is
+    # not written against; `<2` would not help, because 1.x is the break.
+    # Verified against the 1.5.0 wheel: `temperature` appears nowhere in the
+    # package, and the call raises
+    #   TypeError: Messages.create() got an unexpected keyword argument 'temperature'
+    # Tested working against 0.75.0. Raise this bound only with a run of
+    # tests/unit against the newer SDK.
+    "anthropic>=0.39.0,<1",
     "openai>=1.0",
     "claude-agent-sdk>=0.1.45",
     "jupytext>=1.14",
