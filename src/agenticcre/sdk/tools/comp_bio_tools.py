@@ -40,6 +40,23 @@ wrappers in ``src/agenticcre/mcp/analysis_server.py``:
   forbidden, ``class="unknown"`` is the correct response when evidence
   is absent.
 
+  Returns NO literature citations. ``tf_roles.yaml`` schema v1 carried a
+  ``citations`` PMID list; an audit resolved its 94 unique PMIDs against
+  PubMed and found only 5 were the correct paper for the gene citing them
+  and 2 matched no PubMed record, so the field was removed in schema v2
+  (2026-09-11) rather than re-curated. The role annotations were kept and
+  every response now carries ``evidence_basis`` +
+  ``ROLE_EVIDENCE_CAVEAT`` saying they are uncited curated assertions.
+
+Statistical honesty
+-------------------
+Neither tool applies any multiple-testing correction, and ``fimo_scan``'s
+PWM null model assumes a uniform 0.25-per-base background. Both facts are
+stated in ``STATISTICS_CAVEAT`` and returned in every ``fimo_scan``
+payload (``metadata.multiple_testing_correction`` is always ``"none"``).
+``grep -rE 'q_value|fdr_bh|multipletests' src/`` returning nothing is the
+accurate state of the package, not an oversight to paper over.
+
 Decisions enforced
 ------------------
 - D-7 (top-150 TF roles file)
@@ -80,6 +97,62 @@ COVERAGE_CAVEAT = (
     "If a TF you care about isn't in this DB, re-scan with a different "
     "motif_db. (See docs/status/human-curation-review.md §3 for the "
     "full caveat.)"
+)
+
+#: Statistical caveat attached to every ``fimo_scan`` response. Both
+#: limitations named here are real and unfixed: the null model assumes a
+#: uniform base composition, and no multiple-testing correction is applied
+#: to the reported p-values. A caller that treats ``p_value`` as an
+#: FDR-corrected q-value will over-call motifs, and one that compares hit
+#: counts between sequences of different GC content will see a difference
+#: that the background model alone can produce.
+STATISTICS_CAVEAT = (
+    "P-VALUES ARE RAW AND UNCORRECTED. No multiple-testing correction "
+    "(Bonferroni, Benjamini-Hochberg, or any other) is applied anywhere in "
+    "this tool: metadata.multiple_testing_correction is always 'none'. One "
+    "scan tests metadata.n_tests (motif x position x strand) hypotheses, so "
+    "divide your threshold by n_tests yourself if you need a family-wise "
+    "bound. The null model also assumes a UNIFORM 0.25-per-base background, "
+    "not the base composition of the organism or of the scanned sequence. "
+    "Uniform-background log-odds over-score GC-rich windows, so hit counts "
+    "rise with the GC content of the input and are NOT comparable between "
+    "sequences of different GC content. The p-value resolution is bounded "
+    "below by 4**-L for a motif of length L; it is never zero."
+)
+
+#: Evidence status of every ``classify_tfs`` role annotation. Schema v1 of
+#: ``tf_roles.yaml`` carried a ``citations`` list of PMIDs on all 150
+#: entries; an audit resolved the 94 unique PMIDs against PubMed and found
+#: 5 correct, 2 non-existent, and the rest belonging to unrelated papers.
+#: The field was removed rather than re-curated. The role annotations are
+#: kept, and this string is what the tool says about them.
+ROLE_EVIDENCE_CAVEAT = (
+    "UNCITED CURATED ASSERTION. The class and celltypes values come from "
+    "tf_roles.yaml, a hand-curated prior with NO per-entry literature "
+    "citation. Schema v1 of that file carried PMIDs; an audit resolved all "
+    "94 unique PMIDs against PubMed and found only 5 were the correct paper "
+    "for the gene citing them and 2 matched no PubMed record, so the whole "
+    "citation field was removed in schema v2. This tool therefore returns "
+    "no citations and cannot supply one. Do not present a classification "
+    "from this tool as literature-supported; cite a paper you have read."
+)
+
+#: Field names that would present a literature claim. The YAML loader drops
+#: any of these so no unsourced citation can reach a caller, even if a
+#: future edit re-adds one to tf_roles.yaml. See ROLE_EVIDENCE_CAVEAT.
+CITATION_FIELD_NAMES = frozenset(
+    {
+        "citation",
+        "citations",
+        "doi",
+        "dois",
+        "pmid",
+        "pmids",
+        "pubmed",
+        "reference",
+        "references",
+        "refs",
+    }
 )
 
 #: Set of valid motif_db identifiers (kept centralized so signature
@@ -750,6 +823,14 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
     a small dict with ``yaml_version`` and entry counts. The lru_cache
     wrapper takes a string (Path is unhashable across Python versions in
     some setups) and is keyed per file path.
+
+    Every field named in ``CITATION_FIELD_NAMES`` is stripped from each
+    entry here, at the only point where the YAML enters the process. The
+    shipped schema-v2 file has no such field; the strip exists so that a
+    future edit re-adding one cannot leak an unverified literature claim
+    into a tool response. ``metadata["n_citation_fields_dropped"]`` counts
+    what was stripped, so a caller can tell the difference between "the
+    file is clean" and "the file was dirty and the loader caught it".
     """
     import yaml
 
@@ -758,12 +839,14 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
         return {}, {
             "yaml_version": "missing",
             "n_entries": 0,
+            "n_citation_fields_dropped": 0,
             "path": str(path),
         }
     with path.open("r") as fh:
         data = yaml.safe_load(fh) or []
 
     index: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    n_dropped = 0
     for entry in data:
         if not isinstance(entry, dict):
             continue
@@ -771,11 +854,21 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
         org = str(entry.get("organism", "")).strip()
         if not tf or not org:
             continue
-        index[(org, tf.lower())] = entry
+        clean = {}
+        for key, value in entry.items():
+            if str(key).strip().lower() in CITATION_FIELD_NAMES:
+                n_dropped += 1
+                continue
+            clean[key] = value
+        index[(org, tf.lower())] = clean
 
     return index, {
-        "yaml_version": "1",  # schema version per tf-roles-schema.md
+        # Schema v2 (2026-09-11): the `citations` field was removed after an
+        # audit found only 5 of its 94 unique PMIDs were the correct paper
+        # for the gene citing them, and 2 matched no PubMed record.
+        "yaml_version": "2",
         "n_entries": len(data),
+        "n_citation_fields_dropped": n_dropped,
         "path": str(path),
     }
 
@@ -800,6 +893,17 @@ def classify_tfs(
     Classify each TF as ``general-activator`` / ``general-repressor`` /
     ``celltype-specific`` / ``unknown`` against ``tf_roles.yaml`` (D-7).
 
+    EVIDENCE STATUS — this tool returns NO literature citations, and it
+    cannot supply one. Every class / celltypes value is an uncited curated
+    assertion from ``tf_roles.yaml``. Schema v1 of that file carried a
+    ``citations`` PMID list on all 150 entries; an audit resolved the 94
+    unique PMIDs against PubMed and found only 5 were the correct paper for
+    the gene citing them, and 2 matched no PubMed record at all, so the
+    field was removed rather than re-curated (schema v2, 2026-09-11).
+    Every returned classification carries ``evidence_basis`` and
+    ``evidence_caveat`` saying so. Do not present a classification from
+    this tool as literature-supported.
+
     Args:
         tf_list: TF gene symbols. Lookup is case-insensitive but we
             preserve the user's casing in the output.
@@ -822,7 +926,13 @@ def classify_tfs(
                   "organism":          str,
                   "class":             str,
                   "celltypes":         List[str],
-                  "citations":         List[str],
+                  # No citation field. `evidence_basis` names what the
+                  # classification actually rests on; `evidence_caveat`
+                  # is ROLE_EVIDENCE_CAVEAT.
+                  "evidence_basis":    "uncited_curated_assertion"
+                                       | "pubmed_hit_count_only"
+                                       | "no_evidence",
+                  "evidence_caveat":   str,
                   "source":            "tf_roles_yaml" | "pubmed_webfetch" | "unknown",
                   "matched_celltype":  bool,
                   "notes":             str,
@@ -830,11 +940,14 @@ def classify_tfs(
                 ...
               ],
               "metadata": {
-                "yaml_version":         str,
-                "organism":             str,
-                "n_in_yaml":            int,
-                "n_pubmed_fallback":    int,
-                "n_unknown":            int,
+                "yaml_version":              str,   # "2" — no citation field
+                "organism":                  str,
+                "n_in_yaml":                 int,
+                "n_pubmed_fallback":         int,
+                "n_unknown":                 int,
+                "citations_available":       False, # always; see above
+                "evidence_caveat":           str,
+                "n_citation_fields_dropped": int,   # 0 for a clean YAML
               }
             }
 
@@ -871,7 +984,8 @@ def classify_tfs(
                     "organism": organism,
                     "class": str(entry.get("class", "unknown")),
                     "celltypes": yaml_celltypes,
-                    "citations": list(entry.get("citations", []) or []),
+                    "evidence_basis": "uncited_curated_assertion",
+                    "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
                     "source": "tf_roles_yaml",
                     "matched_celltype": matched,
                     "notes": str(entry.get("notes", "")),
@@ -903,16 +1017,24 @@ def classify_tfs(
                         "organism": organism,
                         "class": "celltype-specific",
                         "celltypes": [celltype] if celltype else [],
-                        "citations": [],
+                        "evidence_basis": "pubmed_hit_count_only",
+                        "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
                         "source": "pubmed_webfetch",
                         "matched_celltype": bool(celltype),
                         "notes": (
-                            f"PubMed search returned "
-                            f"{pubmed_result['hit_count']} hits for "
+                            f"PubMed ESearch returned a HIT COUNT of "
+                            f"{pubmed_result['hit_count']} for the query "
                             f"{tf} + {organism}"
                             + (f" + {celltype}" if celltype else "")
-                            + "; classified celltype-specific via webfetch fallback. "
-                            "Curated evidence missing -- consider adding to tf_roles.yaml."
+                            + f" (threshold {PUBMED_FALLBACK_THRESHOLD}). "
+                            "A hit count is not a citation and not evidence "
+                            "of a regulatory role: no paper was retrieved, "
+                            "no PMID is available, and the count includes "
+                            "any paper mentioning the terms for any reason. "
+                            "Treat this class as a weak search-derived guess "
+                            "and verify it before use. Curated evidence is "
+                            "missing -- consider adding an entry to "
+                            "tf_roles.yaml."
                         ),
                     }
                 )
@@ -926,7 +1048,8 @@ def classify_tfs(
                 "organism": organism,
                 "class": "unknown",
                 "celltypes": [],
-                "citations": [],
+                "evidence_basis": "no_evidence",
+                "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
                 "source": "unknown",
                 "matched_celltype": False,
                 "notes": (
@@ -948,6 +1071,13 @@ def classify_tfs(
             "n_in_yaml": n_in_yaml,
             "n_pubmed_fallback": n_pubmed,
             "n_unknown": n_unknown,
+            # Structurally always False: tf_roles.yaml schema v2 has no
+            # citation field and the loader strips one if it reappears.
+            "citations_available": False,
+            "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
+            "n_citation_fields_dropped": int(
+                yaml_meta.get("n_citation_fields_dropped", 0)
+            ),
         },
     }
 

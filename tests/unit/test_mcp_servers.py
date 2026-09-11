@@ -627,18 +627,22 @@ class TestAnalysisServer:
                     "organism": "zebrafish",
                     "class": "celltype-specific",
                     "celltypes": ["erythroid"],
-                    "citations": ["PMID:12345678"],
+                    # Schema v2: no citation field. Blocker B1(a).
+                    "evidence_basis": "uncited_curated_assertion",
+                    "evidence_caveat": "UNCITED CURATED ASSERTION. ...",
                     "source": "tf_roles_yaml",
                     "matched_celltype": True,
                     "notes": "",
                 }
             ],
             "metadata": {
-                "yaml_version": "1",
+                "yaml_version": "2",
                 "organism": "zebrafish",
                 "n_in_yaml": 1,
                 "n_pubmed_fallback": 0,
                 "n_unknown": 0,
+                "citations_available": False,
+                "n_citation_fields_dropped": 0,
             },
         }
         with patch(

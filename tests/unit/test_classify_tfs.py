@@ -45,10 +45,10 @@ class TestClassifyTfsDeterministicKnownTfs:
             assert by_tf[tf]["source"] == "tf_roles_yaml"
             assert by_tf[tf]["organism"] == "zebrafish"
             assert len(by_tf[tf]["celltypes"]) >= 1
-            # Curated entries always cite a PMID.
-            assert any(
-                c.startswith("PMID:") for c in by_tf[tf]["citations"]
-            ), f"{tf} curated entry should cite ≥1 PMID"
+            # Schema v2: curated entries carry NO citation. The tool must
+            # say what the classification actually rests on instead.
+            assert by_tf[tf]["evidence_basis"] == "uncited_curated_assertion"
+            assert by_tf[tf]["evidence_caveat"]
 
     def test_metadata_counts_match(self):
         from agenticcre.sdk.tools.comp_bio_tools import classify_tfs
@@ -129,7 +129,7 @@ class TestClassifyTfsUnknown:
         assert c["source"] == "unknown"
         assert c["matched_celltype"] is False
         assert c["celltypes"] == []
-        assert c["citations"] == []
+        assert c["evidence_basis"] == "no_evidence"
         assert "no entry" in c["notes"].lower()
         assert result["metadata"]["n_unknown"] == 1
         assert result["metadata"]["n_pubmed_fallback"] == 0
@@ -216,6 +216,114 @@ class TestClassifyTfsPubMedFallback:
             for c in result["classifications"]
         )
         assert result["metadata"]["n_pubmed_fallback"] == 5
+
+
+class TestClassifyTfsNoFabricatedCitations:
+    """Blocker B1(a): ``tf_roles.yaml`` schema v1 carried a ``citations``
+    PMID list on all 150 entries and an audit found only 5 of the 94 unique
+    PMIDs were the correct paper for the gene citing them (2 matched no
+    PubMed record at all). The field was removed, not re-curated. These
+    tests assert the removal holds at the file, the loader, and the payload.
+    """
+
+    #: Any of these appearing as a key or a value substring in the payload
+    #: would mean the tool is presenting a literature claim again.
+    CITATION_MARKERS = ("pmid:", "doi:", "doi.org")
+
+    def test_shipped_yaml_has_no_citation_field(self):
+        import yaml
+
+        from agenticcre.sdk.tools.comp_bio_tools import DEFAULT_TF_ROLES_PATH
+
+        with open(DEFAULT_TF_ROLES_PATH) as fh:
+            entries = yaml.safe_load(fh)
+
+        assert len(entries) == 150, "role annotations must be preserved"
+        offenders = [
+            (e.get("tf"), k)
+            for e in entries
+            for k in e
+            if "cit" in k.lower() or "pmid" in k.lower() or "doi" in k.lower()
+        ]
+        assert not offenders, f"citation-shaped fields survive: {offenders}"
+
+    def test_payload_carries_no_citation_field_or_pmid(self):
+        import json
+
+        from agenticcre.sdk.tools.comp_bio_tools import classify_tfs
+
+        result = classify_tfs(
+            tf_list=["otx2", "tbxta", "gata1a", "FAKE_TF_XYZ123"],
+            organism="zebrafish",
+        )
+
+        bad_keys = [
+            k
+            for c in result["classifications"]
+            for k in c
+            if "cit" in k.lower() or "pmid" in k.lower() or "doi" in k.lower()
+        ]
+        # `evidence_caveat` is prose explaining the removal, not a citation,
+        # so allow that one key by name and reject every other match.
+        assert bad_keys == [], f"citation-shaped output keys: {bad_keys}"
+
+        for c in result["classifications"]:
+            assert c["evidence_basis"] in {
+                "uncited_curated_assertion",
+                "pubmed_hit_count_only",
+                "no_evidence",
+            }
+
+        assert result["metadata"]["citations_available"] is False
+        assert result["metadata"]["yaml_version"] == "2"
+
+        # No PMID- or DOI-shaped identifier anywhere in the serialized
+        # payload except inside the caveat prose that explains their removal.
+        stripped = json.dumps(result)
+        for c in result["classifications"]:
+            stripped = stripped.replace(json.dumps(c["evidence_caveat"]), '""')
+        stripped = stripped.replace(
+            json.dumps(result["metadata"]["evidence_caveat"]), '""'
+        )
+        low = stripped.lower()
+        for marker in self.CITATION_MARKERS:
+            assert marker not in low, f"{marker!r} leaked into the payload"
+
+    def test_loader_strips_a_reintroduced_citation_field(self, tmp_path):
+        """A future edit re-adding `citations:` must not reach a caller."""
+        from agenticcre.sdk.tools import comp_bio_tools as cbt
+
+        roles = tmp_path / "tf_roles.yaml"
+        roles.write_text(
+            "- tf: faketf1\n"
+            "  organism: zebrafish\n"
+            "  class: celltype-specific\n"
+            "  celltypes: [midbrain]\n"
+            "  citations: [PMID:7867073]\n"
+            "  pmid: 8124353\n"
+            "  notes: synthetic fixture\n"
+        )
+        cbt._load_tf_roles_cached.cache_clear()
+        try:
+            result = cbt.classify_tfs(
+                ["faketf1"], organism="zebrafish", roles_path=roles
+            )
+        finally:
+            cbt._load_tf_roles_cached.cache_clear()
+
+        c = result["classifications"][0]
+        # The role annotation still resolves ...
+        assert c["class"] == "celltype-specific"
+        assert c["celltypes"] == ["midbrain"]
+        assert c["source"] == "tf_roles_yaml"
+        # ... but neither citation field is served.
+        assert "citations" not in c
+        assert "pmid" not in c
+        assert "7867073" not in str(c)
+        assert "8124353" not in str(c)
+        # And the caller can see the file was dirty.
+        assert result["metadata"]["n_citation_fields_dropped"] == 2
+        assert result["metadata"]["citations_available"] is False
 
 
 class TestClassifyTfsYamlCaching:
