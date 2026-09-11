@@ -129,12 +129,17 @@ from GENCODE for human, mm10 from UCSC for mouse. Stage them with `agenticcre fe
 
 | Hardware | What works |
 |---|---|
-| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, the test suite. Nine tools are marked CPU-only in `sdk/execution.py`. |
+| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, the test suite. Everything outside `SLURM_ELIGIBLE_TOOLS` runs in process, so the eight tools in that set are the only ones a CPU host cannot route. |
 | One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
 | SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
 
 The router decides by looking for `sbatch` on `PATH` and by classifying the node. On a host
 without `sbatch` every tool runs in process.
+
+`sdk/execution.py` also defines `LOCAL_ONLY_TOOLS`, nine names that read as a CPU-only pin. They
+pin nothing. `should_use_slurm_for_tool` returns False for every tool outside
+`SLURM_ELIGIBLE_TOOLS`, and the two sets do not overlap, so emptying `LOCAL_ONLY_TOOLS` would
+change no routing decision. `SLURM_ELIGIBLE_TOOLS` is the list that decides where a tool runs.
 
 ## Quick Start
 
