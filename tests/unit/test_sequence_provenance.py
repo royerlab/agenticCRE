@@ -315,3 +315,27 @@ class TestSerializersCarryProvenance:
 
         on_disk = json.loads((tmp_path / "master_report.json").read_text())
         assert on_disk["audit_json"]["sequence_provenance"] == "prose_scrape"
+
+
+class TestPersistedSessionMetadata:
+    """Issue #268: a silent no-op run must be visible on disk."""
+
+    def test_session_metadata_json_records_the_unverified_status(
+        self, tmp_path: Path
+    ):
+        """``FileLoggingHooks.end_session`` writes the guarded status.
+
+        A run that produced nothing but prose now leaves
+        ``"status": "unverified_sequence"`` in the session metadata,
+        instead of a status indistinguishable from a real design.
+        """
+        agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+        agent._hooks.start_session("sess1", "Design MHB enhancer")
+        agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result(user_goal="Design MHB enhancer")
+        agent._hooks.end_session(result)
+
+        session_dir = agent._hooks.session_dir
+        metadata = json.loads((session_dir / "metadata.json").read_text())
+        assert metadata["status"] == STATUS_UNVERIFIED_SEQUENCE
