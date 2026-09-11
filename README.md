@@ -267,7 +267,7 @@ ships no `results/` or `logs/` directory. `agenticcre watch` polls, so it waits 
 you point it at a file that does not exist.
 
 ```bash
-# Set these to output an earlier run produced.
+# Point these at output that an earlier run produced.
 ISM_CSV=results/myotome/optimization_history.csv
 SEED_DIR=results/myotome/seed-exploration
 SESSION_DIR=logs/session_20260911_120000
