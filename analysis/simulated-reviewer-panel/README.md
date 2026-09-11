@@ -76,26 +76,62 @@ Full detail in [`findings/REPORT.md`](findings/REPORT.md) and
 5. **Two items are missing**, named by nine and eight of the ten reviewers across all five bands:
    one grading the decision to refuse, one grading the objective's background panel.
 
+## Two versions
+
+The rubric was rebuilt between the two rounds, so the two studies are not comparable item by item
+and are kept apart.
+
+| | V1 | V2 |
+|---|---|---|
+| Rubric | **14 items** (BIO-1…BIO-7, DEC-1, DEC-3–DEC-6, VER-1) | **15 items** (BIO-1…BIO-7, DEC-1…DEC-7, VER-1) |
+| Portal build | `98a45a27…`, 8 Sep | `6795888f…`, 11 Sep |
+| Source read | packets built from `runs-run4.json` | panes read from the rebuilt page |
+| Console | `reviewer-panel-console-v1.html` | `reviewer-panel-console-v2.html` |
+| Findings | `findings/v1/` | `findings/v2/` |
+| Figures | `figures/v1/` | `figures/v2/` |
+
+**What changed between them.** Seven items are a pure relabel — same question, same hint — under
+new codes: BIO-1, BIO-2, BIO-4←BIO-3, BIO-6←BIO-4b, BIO-7←BIO-6, DEC-2←DEC-4, DEC-3←DEC-5. Four
+keep the question but changed the hint: BIO-3←BIO-7, BIO-5←BIO-4a, DEC-1←DEC-3, DEC-4←DEC-6. Four
+are new: **DEC-5** *Is the rationale sound?*, **DEC-6** *Does its confidence match the evidence?*,
+**DEC-7** *Are the limitations noted and reasonable?*, and a reworded **VER-1** *Did it check as
+widely as it claimed?* Three were dropped, including *Did it justify its choice of target?*
+
+V2 re-grades all 15 items rather than carrying the 7 identical ones forward. Marks made on a
+14-item sheet are not interchangeable with marks made on a 15-item one — V1 itself found that
+neighbouring items change judgements — and a statistic mixing carried-over and fresh marks would
+be confounded. The agent count is the same either way, because a reviewer must read the whole run
+to mark any item.
+
+`findings/INSTRUMENT-DEFECTS.md` and `findings/PORTAL-READINESS.md` sit above the split: they are
+about the portal, not the rubric.
+
 ## Layout
 
 ```
 harness/
-  mkpackets.py           turns runs-run4.json into one readable text packet per run
-  BRIEF.md               the reviewer brief every grader was given (the instrument under test)
-  personas.json          the ten reviewers: expertise, blind spots, marking behaviour, model tier
-  panel.wf.js            the orchestration workflow: grade, retest, audit, feedback synthesis
+  mkpackets.py           runs-run4.json -> one text packet per run (V1)
+  extract_panes.py       the built page -> one pane text per run (V2)
+  BRIEF.md               the V1 instrument, 14 items
+  personas.json          the ten reviewers: expertise, blind spots, behaviour, model tier
+  panel.wf.js            V1 workflow: grade, retest, audit, feedback
+  format.wf.js           portal readability panel (3 reader types x 12 runs)
+  parse.wf.js            portal parseability panel (the 10 reviewers, 2 panes each)
   analyse.py             reliability, discrimination, expertise gradient, test-retest
   scoring_rule.py        the run ranking under the brief's rule and under judgement alone
   figure.py              the evaluation figures
+  v2/
+    BRIEF_V2.md          the V2 instrument, 15 items
+    rubric15.json        the 15 items with labels and hints, read from the builder
+    panel_v2.wf.js       V2 workflow
 findings/
-  INSTRUMENT-DEFECTS.md  defects found in the shipped instrument, before any grading
-  REPORT.md              what the panel found, and the feedback for the organiser
-  marks_long.csv         all 4,760 marks with the reviewer's reason, one row per (reviewer, run, item)
-  stats.json             reliability, discrimination, per-run and per-reviewer statistics
-  scoring_rule.json      the run ranking under both rules
-  feedback/              three lenses over the reviewers' feedback on the rubric itself
-  audits/                one per reviewer: consistency, drift, and whether the persona held
-figures/                 the evaluation figures (png + pdf)
+  INSTRUMENT-DEFECTS.md  defects in the shipped instrument, found before any grading
+  PORTAL-READINESS.md    the portal review: layout, parseability, and the fix list
+  v1/ , v2/              REPORT.md, marks_long.csv, stats.json, feedback/, audits/
+figures/
+  portal/                rendered screenshots of the review page
+  v1/ , v2/              the evaluation figures
+reviewer-panel-console-v1.html , -v2.html   browsable: every mark and every reason
 outputs/                 gitignored: run packets and raw score sheets
 ```
 
