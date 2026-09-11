@@ -53,6 +53,7 @@ longer invents a number. ``comp_bio_tools._scan_via_jaspar`` refuses a
 result with ``database_is_real=False`` rather than relabelling it.
 """
 
+from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -86,6 +87,28 @@ FALLBACK_DATABASE_LABEL = "fallback_consensus_regex"
 #: ``comp_bio_tools._scan_via_jaspar`` gates on ``database_is_real``, which
 #: is derived from this set.
 REAL_MOTIF_DATABASES = frozenset(JASPAR_DATABASE_QUERIES)
+
+
+@lru_cache(maxsize=4)
+def _load_jaspar_motifs(database: str) -> Dict[str, "np.ndarray"]:
+    """
+    Load one JASPAR release as ``{name: PPM}`` via gReLU, cached per name.
+
+    pyjaspar reads its bundled SQLite file on every call, which costs
+    about 4 s for JASPAR2024 CORE vertebrates (879 matrices). Callers such
+    as ``motif_window_tools.score_motif_windows`` scan many sequences in a
+    loop, so without this cache the load dominates.
+
+    Returns the cached dict itself, not a copy. Treat it as read-only;
+    ``grelu.interpret.motifs.scan_sequences`` does.
+
+    Raises:
+        ImportError: gReLU / pyjaspar not installed.
+        KeyError: ``database`` is not in ``JASPAR_DATABASE_QUERIES``.
+    """
+    from grelu.io.motifs import get_jaspar
+
+    return get_jaspar(**JASPAR_DATABASE_QUERIES[database])
 
 
 def jaspar_scan(
@@ -170,10 +193,8 @@ def jaspar_scan(
         }
 
     try:
-        # Real gReLU API. `get_jaspar` reads pyjaspar's bundled SQLite
-        # releases (no network); `scan_sequences` runs memelite's FIMO.
+        # Real gReLU API. `scan_sequences` runs memelite's FIMO.
         from grelu.interpret.motifs import scan_sequences
-        from grelu.io.motifs import get_jaspar
     except ImportError as exc:
         return _scan_with_fallback(
             sequence,
@@ -187,7 +208,30 @@ def jaspar_scan(
         )
 
     try:
-        motif_ppms = get_jaspar(**JASPAR_DATABASE_QUERIES[database])
+        motif_ppms = _load_jaspar_motifs(database)
+    except ImportError as exc:
+        return _scan_with_fallback(
+            sequence,
+            pval_threshold,
+            top_n,
+            return_positions,
+            reason=(
+                f"gReLU / pyjaspar is not importable ({exc}), so no real "
+                f"JASPAR database could be loaded."
+            ),
+        )
+    except Exception as e:
+        return {
+            "error": (
+                f"Could not load {database!r}: {type(e).__name__}: {e}"
+            ),
+            "database": database,
+            "database_is_real": True,
+            "p_values_available": False,
+            "sequence_length": len(sequence),
+        }
+
+    try:
         hits = scan_sequences(
             seqs=[sequence],
             motifs=motif_ppms,
@@ -475,15 +519,12 @@ def get_jaspar_motif_info(
         }
 
     try:
-        from grelu.io.motifs import get_jaspar
+        motif_ppms = _load_jaspar_motifs(database)
     except ImportError as exc:
         return {
             "error": f"gReLU is not importable ({exc}); cannot read JASPAR.",
             "motif_id": motif_id,
         }
-
-    try:
-        motif_ppms = get_jaspar(**JASPAR_DATABASE_QUERIES[database])
     except Exception as e:
         return {
             "error": (

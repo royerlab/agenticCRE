@@ -172,6 +172,21 @@ class TestRealJasparPathProducesRealPValues:
         assert "error" in info
         assert "not found" in info["error"]
 
+    def test_matrix_load_is_cached_across_calls(self):
+        """pyjaspar re-reads its SQLite file on every get_jaspar call
+        (~4 s for 879 matrices). score_motif_windows scans sequences in a
+        loop, so the load must not repeat."""
+        jt._load_jaspar_motifs.cache_clear()
+        try:
+            for _ in range(3):
+                jt.jaspar_scan("ACGT" * 25, pval_threshold=1e-4, top_n=5)
+            info = jt._load_jaspar_motifs.cache_info()
+        finally:
+            jt._load_jaspar_motifs.cache_clear()
+
+        assert info.misses == 1, f"database re-loaded {info.misses} times"
+        assert info.hits == 2
+
 
 class TestFallbackCarriesNoFabricatedStatistics:
     """The fallback may exist, but it must invent nothing."""
