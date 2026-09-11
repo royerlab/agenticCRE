@@ -98,14 +98,50 @@ class TestPolicy:
             rec = recommend_optimizer(profile)
             assert resolve_default_optimizer(rec.optimizer) == rec.optimizer
 
-    def test_no_cpu_runtime_estimate_is_invented(self):
-        """CPU Ledidi wall-clock has never been measured; do not print a number."""
+    def test_cpu_estimate_is_measured_and_flagged_as_extrapolated(self):
+        """Ledidi's per-iteration CPU cost was measured on 2026-09-11, so a
+        number is legitimate here -- but the 50-iteration budget it is scaled
+        by is extrapolated, and the recommendation must say so."""
         rec = recommend_optimizer(_profile())
-        assert rec.estimated_minutes is None
-
-    def test_gpu_estimate_is_present_and_positive(self):
-        rec = recommend_optimizer(_profile(device="cuda", gpu_count=1))
         assert rec.estimated_minutes is not None and rec.estimated_minutes > 0
+        assert rec.estimate_is_extrapolated is True
+        assert "extrapolated" in rec.reason.lower()
+
+    def test_cpu_recommendation_carries_a_feasible_iteration_budget(self):
+        """The shipped max_iter=500 is ~14 h on 8 threads."""
+        rec = recommend_optimizer(_profile())
+        assert rec.max_iter is not None and rec.max_iter < 500
+        # early_stopping_iter ships at 100 and can never fire below that.
+        assert rec.early_stopping_iter is not None
+        assert rec.early_stopping_iter < rec.max_iter
+
+    def test_gpu_ism_estimate_is_present_and_positive(self):
+        rec = recommend_optimizer(_profile(device="cuda", gpu_count=1))
+        assert rec.optimizer == "ism"
+        assert rec.estimated_minutes is not None and rec.estimated_minutes > 0
+        assert rec.estimate_is_extrapolated is False
+
+    def test_ledidi_on_a_gpu_has_no_estimate(self):
+        """The 0.8 min figure that circulates came from pre-fix runs that
+        changed zero bases. It timed a no-op, so it is not Ledidi's cost."""
+        from agenticcre.sdk.compute import estimate_minutes
+
+        gpu = _profile(device="cuda", gpu_count=1)
+        assert estimate_minutes("ledidi", gpu) is None
+
+    def test_cpu_estimate_scales_with_the_iteration_budget(self):
+        from agenticcre.sdk.compute import estimate_minutes
+
+        cpu = _profile()
+        assert estimate_minutes("ledidi", cpu, 100) == pytest.approx(
+            2 * estimate_minutes("ledidi", cpu, 50), rel=0.01
+        )
+
+    def test_ism_on_a_cpu_has_no_estimate(self):
+        """60,000 unbatched 524 kb forwards; never timed, never advisable."""
+        from agenticcre.sdk.compute import estimate_minutes
+
+        assert estimate_minutes("ism", _profile()) is None
 
 
 class TestProbe:

@@ -30,11 +30,31 @@ from agenticcre.sdk.environment import (
     is_slurm_available,
 )
 
-# Measured on an A40, 100 iterations, 200 bp element. Sources: the Run4 pilot
-# per-call timings and the Ledidi probe on gpu-f-1. Both are GPU numbers; there
-# is no CPU equivalent, and none is guessed here.
+# Greedy ISM on an A40, 100 iterations, 200 bp element, from the Run4 pilot
+# per-call timings. Real runs that produced real designs.
 _ISM_GPU_MINUTES = 16.0
-_LEDIDI_GPU_MINUTES = 0.8
+
+# Ledidi on a GPU is NOT KNOWN. The 0.8 min figure that circulates (and that an
+# earlier version of this file quoted) comes from probes taken BEFORE the
+# edit-penalty fix, when every Ledidi call returned the input sequence
+# unchanged. It times a no-op, so it is not a speed anchor for a run that
+# actually edits. Quote nothing until a post-fix GPU run exists.
+_LEDIDI_GPU_MINUTES: Optional[float] = None
+
+# Ledidi on a CPU, measured 2026-09-11 on the real DanioDecima checkpoint:
+# 200 bp element at pIGLET14a, batch_size=2, 8 threads uncontended.
+_LEDIDI_CPU_SECONDS_PER_ITER = 102.3
+
+# The CPU iteration budget. 500 (the shipped default) is about 14 hours at the
+# rate above. 50 is EXTRAPOLATED, not measured: the only real-oracle CPU runs
+# are 5 and 15 iterations, and both were still climbing steeply (+0.00015 then
+# +0.05642 from the same start), so no convergence point has been observed.
+CPU_LEDIDI_MAX_ITER = 50
+
+# early_stopping_iter ships at 100. At any CPU-feasible budget it can never
+# fire, so every run pays the full iteration count even after it stops
+# improving. Scale it to the budget instead.
+CPU_LEDIDI_EARLY_STOPPING_ITER = CPU_LEDIDI_MAX_ITER // 3
 
 
 @dataclass(frozen=True)
@@ -73,12 +93,25 @@ class ComputeProfile:
 
 @dataclass(frozen=True)
 class OptimizerRecommendation:
-    """Which optimizer suits the probed hardware, and why."""
+    """Which optimizer suits the probed hardware, and why.
+
+    ``estimated_minutes`` is ``None`` whenever no measurement backs it. That is
+    not a gap to fill in later with a plausible figure: quoting a runtime that
+    was never observed is how the 0.8-minute Ledidi number -- taken from runs
+    that produced zero edits -- ended up presented as the cost of a design.
+    """
 
     optimizer: str                   # "ism" or "ledidi" -- a valid lever value
     reason: str
     estimated_minutes: Optional[float]
     alternatives: Tuple[str, ...]
+    #: Iteration budget suited to this hardware, when it differs from the
+    #: tool's own default. ``None`` means "use the tool default".
+    max_iter: Optional[int] = None
+    #: Scaled to ``max_iter``; the shipped 100 can never fire on a CPU budget.
+    early_stopping_iter: Optional[int] = None
+    #: True when ``estimated_minutes`` is derived rather than observed.
+    estimate_is_extrapolated: bool = False
 
 
 def _probe_gpu() -> Tuple[Optional[str], int, Optional[float]]:
@@ -135,20 +168,32 @@ def probe_compute() -> ComputeProfile:
     )
 
 
-def estimate_minutes(optimizer: str, profile: ComputeProfile) -> Optional[float]:
-    """Measured wall-clock for one optimization, or ``None`` if never measured.
+def estimate_minutes(
+    optimizer: str,
+    profile: ComputeProfile,
+    max_iter: Optional[int] = None,
+) -> Optional[float]:
+    """Wall-clock for one optimization, or ``None`` where nothing was measured.
 
-    Both figures are GPU measurements. Neither optimizer has been timed on a
-    CPU, so a CPU profile returns ``None`` rather than a guess -- including for
-    Ledidi, which is the CPU default. Reporting an invented number beside a
-    real one is worse than reporting nothing.
+    Three cases, and only two of them have a number:
+
+    - ISM with a GPU reachable: measured on an A40 at 100 iterations.
+    - Ledidi on a CPU: measured per-iteration, scaled by ``max_iter``.
+    - Ledidi with a GPU: **unknown**. The figure people quote predates the
+      edit-penalty fix and timed runs that changed zero bases.
+
+    Returning ``None`` is the honest answer in the third case. Do not fill it
+    in by scaling the CPU rate by a guessed speed-up.
     """
-    if not profile.can_reach_a_gpu():
-        return None
     if optimizer == "ism":
-        return _ISM_GPU_MINUTES
+        return _ISM_GPU_MINUTES if profile.can_reach_a_gpu() else None
+
     if optimizer == "ledidi":
-        return _LEDIDI_GPU_MINUTES
+        if profile.can_reach_a_gpu():
+            return _LEDIDI_GPU_MINUTES  # None until a post-fix GPU run exists
+        iters = max_iter if max_iter is not None else CPU_LEDIDI_MAX_ITER
+        return round(iters * _LEDIDI_CPU_SECONDS_PER_ITER / 60.0, 1)
+
     return None
 
 
@@ -184,15 +229,22 @@ def recommend_optimizer(profile: ComputeProfile) -> OptimizerRecommendation:
             alternatives=("ledidi",),
         )
 
+    cpu_minutes = estimate_minutes("ledidi", profile, CPU_LEDIDI_MAX_ITER)
     return OptimizerRecommendation(
         optimizer="ledidi",
         reason=(
             "No GPU is reachable from this machine and SLURM is not available. "
             "Greedy ISM needs 60,000 forward passes of a 524 kb model per run, "
-            "which is not viable on a CPU. Ledidi is a gradient method and "
-            f"costs about {_LEDIDI_GPU_MINUTES:.1f} minutes per run on a GPU; "
-            "its CPU wall-clock has not been measured."
+            "which is not viable on a CPU. Ledidi is a gradient method, "
+            f"measured at {_LEDIDI_CPU_SECONDS_PER_ITER:.0f} s per iteration on "
+            f"8 CPU threads, so {CPU_LEDIDI_MAX_ITER} iterations is about "
+            f"{cpu_minutes:.0f} minutes. That budget is extrapolated: the only "
+            "real CPU runs are 5 and 15 iterations and both were still "
+            "improving, so no convergence point has been observed."
         ),
-        estimated_minutes=None,
+        estimated_minutes=cpu_minutes,
         alternatives=("ism",),
+        max_iter=CPU_LEDIDI_MAX_ITER,
+        early_stopping_iter=CPU_LEDIDI_EARLY_STOPPING_ITER,
+        estimate_is_extrapolated=True,
     )

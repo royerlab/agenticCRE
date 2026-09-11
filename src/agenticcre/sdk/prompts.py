@@ -27,7 +27,7 @@ Usage:
 
 import os
 import re
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 # =============================================================================
@@ -335,7 +335,10 @@ def get_default_optimizer_directive(explicit: Optional[str] = None) -> str:
     return _LEDIDI_DIRECTIVE if resolve_default_optimizer(explicit) == "ledidi" else ""
 
 
-def get_compute_environment_block(interactive: bool = True) -> str:
+def get_compute_environment_block(
+    interactive: bool = True,
+    profile: Optional[Any] = None,
+) -> str:
     """Tell the agent what hardware it has and what it may do about it.
 
     The optimizer named here is read from the lever, not re-derived, so this
@@ -355,7 +358,12 @@ def get_compute_environment_block(interactive: bool = True) -> str:
         recommend_optimizer,
     )
 
-    profile = probe_compute()
+    # `profile` is injectable so the CPU-only branch is testable from a
+    # GPU machine. Without it those tests skip on every dev box and CI
+    # runner that can reach a GPU -- which is the desktop path going
+    # untested exactly where it matters.
+    if profile is None:
+        profile = probe_compute()
     recommendation = recommend_optimizer(profile)
     pinned = resolve_default_optimizer()
 
@@ -394,6 +402,32 @@ def get_compute_environment_block(interactive: bool = True) -> str:
             "overriding it. Use the pinned optimizer."
         )
 
+    # Only pass a budget on when it belongs to the optimizer actually pinned.
+    # The tool defaults (max_iter=500, early_stopping_iter=100) are GPU-scale;
+    # on a CPU 500 iterations is about 14 hours and early stopping can never
+    # fire, so every run would pay the full count after it stopped improving.
+    budget_lines = ""
+    if pinned == recommendation.optimizer and recommendation.max_iter is not None:
+        budget_lines = (
+            f"- **Use `max_iter={recommendation.max_iter}` and "
+            f"`early_stopping_iter={recommendation.early_stopping_iter}`** for this "
+            f"machine, not the tool defaults (500 and 100). At 500 this hardware "
+            f"needs roughly 14 hours, and early stopping at 100 can never fire "
+            f"below a 100-iteration budget.\n"
+            f"- Do NOT lower `l` or raise `batch_size` to buy speed. `l=0.001` is "
+            f"an objective parameter, and `batch_size` above 2 raises "
+            f"`integer out of range` on the 524 kb context.\n"
+        )
+
+    caveat = ""
+    if recommendation.estimate_is_extrapolated and pinned == recommendation.optimizer:
+        caveat = (
+            "- That duration is EXTRAPOLATED from a per-iteration measurement. "
+            "No run on this hardware has been taken to convergence, so report "
+            "the iteration count alongside any score and do not imply the "
+            "result is converged.\n"
+        )
+
     facts = f"""
 ## COMPUTE ENVIRONMENT
 
@@ -405,7 +439,7 @@ Measured on this machine at start-up. These are facts, not estimates of intent.
 - Scheduling: {slurm}
 - **Optimizer pinned for this run: `{pinned}`**, costing {budget}
 - Why: {why}
-"""
+{budget_lines}{caveat}"""
 
     if interactive:
         return facts + """

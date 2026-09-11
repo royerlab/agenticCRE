@@ -66,13 +66,11 @@ class TestFactsArePresent:
         assert "overrid" in why_line.lower(), why_line
 
     def test_the_budget_belongs_to_the_pinned_optimizer(self, monkeypatch):
-        """On a GPU-reachable machine, ISM is ~16 min and Ledidi ~0.8 min. The
-        quoted number must track the pinned name."""
+        """The quoted number must track the pinned name, and where no
+        measurement exists the block must say so instead of printing one."""
         from agenticcre.sdk.compute import estimate_minutes, probe_compute
 
         profile = probe_compute()
-        if not profile.can_reach_a_gpu():
-            pytest.skip("no GPU reachable; both estimates are None here")
 
         for optimizer in ("ism", "ledidi"):
             monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, optimizer)
@@ -81,7 +79,77 @@ class TestFactsArePresent:
                 ln for ln in block.splitlines() if "pinned for this run" in ln
             )
             expected = estimate_minutes(optimizer, profile)
-            assert f"{expected:.1f}" in pinned_line, (optimizer, pinned_line)
+            if expected is None:
+                assert "unmeasured" in pinned_line.lower(), pinned_line
+            else:
+                assert f"{expected:.1f}" in pinned_line, (optimizer, pinned_line)
+
+    def test_ledidi_on_a_gpu_never_quotes_the_retracted_number(self, monkeypatch):
+        """0.8 min came from pre-fix runs that changed zero bases. A machine
+        that can reach a GPU must not be told Ledidi costs it."""
+        from agenticcre.sdk.compute import probe_compute
+
+        if not probe_compute().can_reach_a_gpu():
+            pytest.skip("this machine cannot reach a GPU")
+
+        monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
+        pinned_line = next(
+            ln for ln in get_compute_environment_block(interactive=True).splitlines()
+            if "pinned for this run" in ln
+        )
+        assert "0.8" not in pinned_line, pinned_line
+        assert "unmeasured" in pinned_line.lower(), pinned_line
+
+
+def _laptop():
+    """A Mac with no GPU and no SLURM.
+
+    Injected rather than probed so these run on a GPU machine too. Gating them
+    on real hardware skipped them on every dev box and CI runner that can
+    reach a GPU -- leaving the desktop path untested exactly where it matters.
+    """
+    from agenticcre.sdk.compute import ComputeProfile
+
+    return ComputeProfile(
+        device="cpu", gpu_name=None, gpu_count=0, gpu_vram_gb=None,
+        cpu_count=8, ram_gb=16.0, slurm_available=False, node_type="unknown",
+        platform_system="Darwin", platform_machine="arm64", torch_version="2.4.0",
+    )
+
+
+class TestIterationBudget:
+    """A CPU run at the tool defaults is ~14 h and cannot early-stop."""
+
+    def test_a_cpu_pinned_ledidi_run_is_given_a_feasible_budget(self, monkeypatch):
+        monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
+        block = get_compute_environment_block(interactive=True, profile=_laptop())
+        assert "max_iter=50" in block
+        assert "early_stopping_iter=16" in block
+        assert "extrapolated" in block.lower()
+
+    def test_it_forbids_buying_speed_with_the_objective(self, monkeypatch):
+        """l is an objective parameter, and batch_size>2 raises on 524 kb."""
+        monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
+        block = get_compute_environment_block(interactive=True, profile=_laptop())
+        assert "l=0.001" in block
+        assert "batch_size" in block
+
+    def test_no_budget_is_quoted_for_an_optimizer_that_was_overridden(self, monkeypatch):
+        """The budget belongs to the recommended optimizer. If the user pinned
+        the other one, quoting it would attach the wrong iteration count."""
+        monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ism")
+        block = get_compute_environment_block(interactive=True, profile=_laptop())
+        assert "max_iter=" not in block
+
+    def test_a_laptop_is_never_told_ism_has_a_runtime(self, monkeypatch):
+        """60,000 unbatched 524 kb forwards on a CPU was never timed. If a user
+        overrides to ISM on a laptop, the block must not invent a duration."""
+        monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ism")
+        block = get_compute_environment_block(interactive=True, profile=_laptop())
+        pinned_line = next(
+            ln for ln in block.splitlines() if "pinned for this run" in ln
+        )
+        assert "unmeasured" in pinned_line.lower(), pinned_line
 
 
 class TestInteractiveGate:
