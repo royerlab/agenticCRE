@@ -50,6 +50,95 @@ jobs:
     - name: Run formatting/linting
       run:  make lint
 
+    # Why this step exists. Eight unit modules used to open with
+    # `pytest.importorskip("grelu")`. grelu is declared nowhere in
+    # pyproject.toml, so this runner never installed it and never collected
+    # those modules, and `make test` still reported a green summary. It named
+    # the skip count but not the 120 tests it had dropped, and those 120 are
+    # the numeric core: the optimizers, the objective-strictness ranking, the
+    # Ledidi encoder, the Decima cell-type guard, scaffold placement. Nothing
+    # in the build could tell that state from a healthy one.
+    #
+    # So the count is now an assertion rather than a line of output. Measured
+    # 2026-09-11 against `tests/ -m 'not e2e and not slow'`, the scope
+    # `make test` runs, on an environment with grelu, polygraph, biopython and
+    # decima made unimportable to match what `pip install -e .[dev]` gives
+    # this runner: 1584 before the fix, 1704 after. The floor sits just under
+    # 1704, so removing a handful of tests on purpose does not turn the build
+    # red, while losing a module does. Against the regression this replaces,
+    # 1584 is 106 below the floor.
+    - name: Check the collected test count against the floor
+      run: |
+        set -o pipefail
+        python -m pytest tests/ -m 'not e2e and not slow' --collect-only -q \
+          | tee collected.txt
+        python - <<'PY'
+        import re
+        import sys
+
+        FLOOR = 1690           # real count on this runner: 1704 (2026-09-11)
+
+        # Every one of these was invisible to CI until the grelu skip guard was
+        # replaced. The count floor alone would not say which module vanished,
+        # and a module that collects nothing is the exact shape of the failure
+        # this step exists to catch, so each is also checked directly.
+        # Real per-module counts, same measurement as the floor:
+        HIDDEN_MODULES = {
+            "tests/unit/test_decima_predict_celltype_guard.py": 5,
+            "tests/unit/test_fastseqprop.py": 24,
+            "tests/unit/test_grelu_tools.py": 29,
+            "tests/unit/test_ledidi_encoding.py": 20,
+            "tests/unit/test_ledidi_locus_selection.py": 6,
+            "tests/unit/test_objective_strictness.py": 13,
+            "tests/unit/test_optimizer_mock_probes.py": 36,
+            "tests/unit/test_scaffold_placement.py": 6,
+        }
+
+        text = open("collected.txt").read()
+
+        # Two shapes, depending on whether -m deselected anything:
+        #   "1704/1712 tests collected (8 deselected) in 6.94s"
+        #   "1405 tests collected in 5.07s"
+        match = re.search(r"^(\d+)(?:/\d+)? tests? collected", text, re.M)
+        if match is None:
+            # An unparsable summary must fail. A gate that cannot read its own
+            # measurement and passes anyway is the thing being fixed here.
+            sys.exit(
+                "FAIL: could not find a 'tests collected' line in the pytest "
+                "summary, so the collected count is unknown. Last lines:\n"
+                + "\n".join(text.splitlines()[-5:])
+            )
+        collected = int(match.group(1))
+
+        per_module = {name: 0 for name in HIDDEN_MODULES}
+        for line in text.splitlines():
+            path = line.split("::", 1)[0]
+            if path in per_module:
+                per_module[path] += 1
+
+        print(f"collected {collected} tests (floor {FLOOR})")
+        for name, expected in sorted(HIDDEN_MODULES.items()):
+            print(f"  {per_module[name]:>4} collected, {expected} expected  {name}")
+
+        failures = []
+        if collected < FLOOR:
+            failures.append(
+                f"collected {collected} tests, below the floor of {FLOOR}. "
+                f"Tests were dropped rather than run. If the drop is "
+                f"deliberate, lower FLOOR in this workflow in the same commit "
+                f"and say in the message which tests went and why."
+            )
+        empty = [name for name, n in per_module.items() if n == 0]
+        if empty:
+            failures.append(
+                "these modules collected nothing, which is how a skip guard "
+                "hides a module: " + ", ".join(sorted(empty))
+            )
+        if failures:
+            sys.exit("FAIL: " + "\nFAIL: ".join(failures))
+        print("OK: collected count is at or above the floor.")
+        PY
+
     - name: Run tests
       run: make test
       env:
