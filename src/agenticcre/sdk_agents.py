@@ -34,6 +34,7 @@ from agenticcre.sdk.prompts import (
     TIERED_REASONING_REQUIREMENTS,
     REASONING_PATTERNS,
     apply_optimizer_to_ml_prompt,
+    get_compute_environment_block,
     get_default_optimizer_directive,
     get_reasoning_patterns,
     OUTPUT_QUALITY_REQUIREMENTS,
@@ -1284,6 +1285,10 @@ def get_orchestrator_prompt_for_sdk(
     # Phase D pilot it was dead code and every cell ran ISM.
     _reasoning_patterns = get_reasoning_patterns()
     _optimizer_directive = get_default_optimizer_directive()
+    # confirm_design_plan doubles as the interactivity signal: it already
+    # means "a human is present who can approve before GPU spend", which
+    # is exactly the condition for the compute gate.
+    _compute_block = get_compute_environment_block(interactive=confirm_design_plan)
 
     confirmation_section = DESIGN_PLAN_CONFIRMATION if confirm_design_plan else (
         "## Design Plan Confirmation\n\n"
@@ -1424,6 +1429,7 @@ single-tool queries (e.g. ``list_celltypes`` or ``mammalian_list_celltypes``).
 {TIERED_REASONING_REQUIREMENTS}
 
 {_reasoning_patterns}{_optimizer_directive}
+{_compute_block}
 
 {OUTPUT_QUALITY_REQUIREMENTS}
 

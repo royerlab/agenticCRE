@@ -135,6 +135,23 @@ def probe_compute() -> ComputeProfile:
     )
 
 
+def estimate_minutes(optimizer: str, profile: ComputeProfile) -> Optional[float]:
+    """Measured wall-clock for one optimization, or ``None`` if never measured.
+
+    Both figures are GPU measurements. Neither optimizer has been timed on a
+    CPU, so a CPU profile returns ``None`` rather than a guess -- including for
+    Ledidi, which is the CPU default. Reporting an invented number beside a
+    real one is worse than reporting nothing.
+    """
+    if not profile.can_reach_a_gpu():
+        return None
+    if optimizer == "ism":
+        return _ISM_GPU_MINUTES
+    if optimizer == "ledidi":
+        return _LEDIDI_GPU_MINUTES
+    return None
+
+
 def recommend_optimizer(profile: ComputeProfile) -> OptimizerRecommendation:
     """Pick the optimizer that fits the probed hardware.
 

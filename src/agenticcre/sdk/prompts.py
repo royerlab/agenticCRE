@@ -335,6 +335,111 @@ def get_default_optimizer_directive(explicit: Optional[str] = None) -> str:
     return _LEDIDI_DIRECTIVE if resolve_default_optimizer(explicit) == "ledidi" else ""
 
 
+def get_compute_environment_block(interactive: bool = True) -> str:
+    """Tell the agent what hardware it has and what it may do about it.
+
+    The optimizer named here is read from the lever, not re-derived, so this
+    block cannot describe a different optimizer than the routing substitutions
+    actually applied.
+
+    Mode-aware, following ``apply_celltype_resolution_mode``. Interactive runs
+    confirm the choice with the user. Headless runs commit to it. The headless
+    branch forbids the *prose* path as well as the tool path: the sentinel that
+    intercepts a clarifying question keys on an ``AskUserQuestion`` tool call,
+    so an agent that writes "which optimizer should I use?" as ordinary text
+    bypasses it and stalls with nothing committed.
+    """
+    from agenticcre.sdk.compute import (
+        estimate_minutes,
+        probe_compute,
+        recommend_optimizer,
+    )
+
+    profile = probe_compute()
+    recommendation = recommend_optimizer(profile)
+    pinned = resolve_default_optimizer()
+
+    if profile.device == "cuda":
+        hardware = f"a local GPU ({profile.gpu_name or 'unknown model'}"
+        if profile.gpu_vram_gb:
+            hardware += f", {profile.gpu_vram_gb:g} GB VRAM"
+        hardware += ")"
+    else:
+        hardware = "no local GPU"
+
+    slurm = (
+        "SLURM is available, so optimizer calls are submitted to a GPU partition"
+        if profile.slurm_available
+        else "SLURM is not available, so every call runs in this process"
+    )
+
+    # The budget must describe the optimizer that is PINNED, not the one that
+    # was recommended. When an explicit flag overrides the probe these differ,
+    # and quoting the recommendation's number beside the pinned name produced a
+    # block that said "ledidi" and then explained ISM.
+    est = estimate_minutes(pinned, profile)
+    budget = (
+        f"about {est:.1f} minutes per optimization"
+        if est is not None
+        else "an unmeasured wall-clock — this optimizer has never been timed "
+             "on a machine like this one, so do not promise the user a duration"
+    )
+
+    if pinned == recommendation.optimizer:
+        why = recommendation.reason
+    else:
+        why = (
+            f"The probe recommended `{recommendation.optimizer}` "
+            f"({recommendation.reason}) but `{pinned}` was pinned explicitly, "
+            "overriding it. Use the pinned optimizer."
+        )
+
+    facts = f"""
+## COMPUTE ENVIRONMENT
+
+Measured on this machine at start-up. These are facts, not estimates of intent.
+
+- Hardware: {hardware}, {profile.cpu_count} CPU cores{
+    f", {profile.ram_gb:g} GB RAM" if profile.ram_gb else ""}
+- Platform: {profile.platform_system}/{profile.platform_machine}
+- Scheduling: {slurm}
+- **Optimizer pinned for this run: `{pinned}`**, costing {budget}
+- Why: {why}
+"""
+
+    if interactive:
+        return facts + """
+### Confirm the compute plan before spending it
+
+Before the first optimization call, confirm the plan with the user.
+
+1. Call `ToolSearch(query="select:AskUserQuestion", max_results=1)` FIRST.
+   `AskUserQuestion` is a deferred tool; without this the call resolves to
+   "tool not found" even when it is permitted.
+2. Then call `AskUserQuestion`, offering the pinned optimizer as the
+   recommended option and the alternative as the other. State the measured
+   wall-clock for each so the user is choosing with numbers in front of them.
+3. Honour the answer. If the user picks the non-default optimizer, call that
+   tool directly rather than the pinned one, and say in one line that you did.
+
+Ask this once per session, not once per candidate.
+"""
+
+    return facts + """
+### No user is available — commit, do not ask
+
+This is a headless run. There is no one to answer a question.
+
+- **Do not call `AskUserQuestion`** about compute, the optimizer, or the budget.
+- **Do not ask in prose either.** Writing "should I use Ledidi or ISM?" as
+  ordinary text is not a safe fallback: nothing is listening, and the run
+  stalls with no optimizer committed. This is a real observed failure, not a
+  hypothetical one.
+- **Commit to the pinned optimizer above** and state in one line which one you
+  used and why, so the run stays auditable.
+"""
+
+
 TIERED_REASONING_REQUIREMENTS = """
 ## Tiered Reasoning Requirements
 
