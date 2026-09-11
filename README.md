@@ -266,8 +266,11 @@ and `auto` on a login node means SLURM. The `--execution direct` flag does not r
 path. To keep a dry-run entirely local, run it on a host with no `sbatch`.
 
 The viewers below read files that an earlier run wrote. The paths are examples; this repository
-ships no `results/` or `logs/` directory. `agenticcre watch` polls, so it waits without output if
-you point it at a file that does not exist.
+ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist
+and it prints the banner, the path it is watching, and a panel reading `Waiting for optimization
+data...`. It then polls every 1.5 s and exits after five minutes, with no error and no summary.
+The two timeouts are 300 s before the first row arrives and 60 s after the last one. Only
+`--poll-interval` is on the command line; neither timeout is.
 
 ```bash
 # Point these at output that an earlier run produced.
