@@ -24,14 +24,40 @@ artifacts:
   daniodecima_checkpoint:
     kind: model_checkpoint
     tier: 2
-    source: {type: hf_model, repo_id: "TBD-org/daniodecima", filename: "version_0/*.ckpt"}
-    dest: "models/daniodecima/version_0"
+    source:
+      type: zenodo
+      record_id: 20348536
+      doi: "10.5281/zenodo.20348536"
+      # The ONE line to change when the epoch-5 checkpoint is re-uploaded.
+      # Must match a file `key` in https://zenodo.org/api/records/20348536 exactly.
+      filename: "DanioDecima-Human_Decima_rep0.ckpt"
+    # `dest` is the LOCAL name, deliberately decoupled from `source.filename`.
+    # ZebrafishDecimaTools._find_checkpoint_file() globs "**/*epoch*.ckpt" inside
+    # the checkpoint dir, so the destination basename MUST contain "epoch" and end
+    # in ".ckpt" or the run fails at model load AFTER a successful 2 GB download.
+    # Enforced by tests/unit/test_daniodecima_checkpoint_dest.py — do not "tidy" it.
+    dest: "models/daniodecima/version_0/checkpoints/epoch-daniodecima.ckpt"
+    # The DIRECTORY a consumer gets when it wants a checkpoint dir rather than a
+    # file (ZebrafishDecimaTools globs inside it). Declared, not derived from
+    # `dest`, so the layout is readable here instead of implied by a .parent call.
+    # Mirrors the HPC `version_0/` layout. Must be a prefix of `dest`.
+    dest_dir: "models/daniodecima/version_0"
     env_var: DECIMA_CHECKPOINT_DIR
     legacy_default: "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-    sha256: TBD
-    size: TBD
-    license: TBD
-    notes: "#1 BLOCKER: only model on a non-backed-up /hpc/scratch path. Upload to HF, reuse oracles/mammalian_decima.py loader pattern (hf_hub_download)."
+    # Zenodo publishes MD5, so record it in Zenodo's own "<algo>:<hex>" spelling
+    # (copy the `checksum` field straight out of the REST record). While this is
+    # TBD, fetch-data verifies against the MD5 the Zenodo API reports instead --
+    # it never skips verification silently.
+    checksum: TBD
+    size: 2062750524
+    license: "Genentech Non-Commercial Software License v1.0 (Zenodo license id: other-nc)"
+    notes: "Zenodo record 20348536 holds 18 checkpoints (Human_Decima/Human_Borzoi/Mouse_Borzoi
+      rep0-3 + 4 random-init controls); `source.filename` selects one. VERIFY BEFORE USE: as of
+      2026-09-10 the published `DanioDecima-Human_Decima_rep0.ckpt` is md5
+      46b73ffeba2469aabed01064bcc715c4, which is the HPC `last.ckpt` -- the WRONG file. The wanted
+      checkpoint is epoch 5 (best validation loss), HPC `checkpoints/epoch=5-step=5514.ckpt`, md5
+      c15bb5c184ac8685253dde9b1fc01388. The record is being re-uploaded; set `checksum` to
+      `md5:c15bb5c184ac8685253dde9b1fc01388` once the correct file is published."
 
   mammalian_decima:    {kind: model_checkpoint, tier: 2, managed_by: grelu, source: {type: hf_model, repo_id: "Genentech/decima-model", filename: "rep0.ckpt"}, notes: "Already public; loaded on demand. No pre-fetch needed."}
   borzoi_human:        {kind: model_checkpoint, tier: 2, managed_by: grelu, source: {type: hf_model, repo_id: "Genentech/borzoi-model", filename: "human_rep0.ckpt"}, notes: "Already public via gReLU."}
