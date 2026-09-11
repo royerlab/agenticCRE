@@ -82,6 +82,12 @@ import numpy as np
 
 from agenticcre.data import paths
 
+# One statement of the ambiguous-base rule for both scan paths. It lives in
+# jaspar_tools because that module owns the path where a hit is dropped;
+# importing it here keeps the two payloads from drifting apart. jaspar_tools
+# imports nothing from this module, so this is not circular.
+from agenticcre.sdk.tools.jaspar_tools import AMBIGUOUS_BASE_POLICY
+
 
 # ---------------------------------------------------------------------------
 # Caveat strings (single source of truth — referenced from tool schema +
@@ -347,8 +353,20 @@ def fimo_scan(
                 "p_value_basis":      str,
                 "p_value_floor":      float,  # 4**-L of the longest PWM
                 "statistics_caveat":  str,    # STATISTICS_CAVEAT
+                # --- ambiguous bases ---
+                "ambiguous_base_policy": str,  # AMBIGUOUS_BASE_POLICY
+                "n_ambiguous_bases":  int,    # count of N in the input
+                "n_hits_dropped_ambiguous_base": int,
               }
             }
+
+    Ambiguous bases:
+        No match is ever returned over a window containing an N, on
+        either scan path. ``metadata.ambiguous_base_policy`` states the
+        rule and ``metadata.n_ambiguous_bases`` says how much of the input
+        it applied to. An absent hit over an N is not negative evidence:
+        nothing was tested there, and ``metadata.n_tests`` on the PWM path
+        excludes those windows.
 
     Raises:
         ValueError: invalid sequence, unsupported ``motif_db``, or
@@ -413,6 +431,17 @@ def fimo_scan(
     # Hypotheses actually tested: one per (motif, start position, strand).
     # A caller needing a family-wise bound divides p_threshold by this; the
     # tool does not do it, and says so in multiple_testing_correction.
+    #
+    # `_scan_with_pwms` skips a window containing an N, so such a window is
+    # not a test and must not be counted as one. `n_free` is the prefix sum
+    # of the N indicator, so the count of N in the window starting at s is
+    # n_free[s + L] - n_free[s], and a window is tested when that is zero.
+    # The count is the same on the reverse-complement strand, whose N
+    # positions are the mirror image, hence the factor 2.
+    n_prefix = np.concatenate(
+        ([0], np.cumsum(np.fromiter((b == "N" for b in seq), dtype=np.int64,
+                                    count=len(seq))))
+    )
     n_tests = 0
     longest_pwm = 0
     for m in motifs:
@@ -420,7 +449,8 @@ def fimo_scan(
         if L == 0 or L > len(seq):
             continue
         longest_pwm = max(longest_pwm, L)
-        n_tests += (len(seq) - L + 1) * 2
+        n_in_window = n_prefix[L:] - n_prefix[:-L]
+        n_tests += int(np.count_nonzero(n_in_window == 0)) * 2
 
     return {
         "matches": matches,
@@ -450,6 +480,12 @@ def fimo_scan(
             ),
             "p_value_floor": _pvalue_floor(longest_pwm),
             "statistics_caveat": STATISTICS_CAVEAT,
+            # Ambiguous-base handling. This path skips an N-containing
+            # window before scoring it, so no hit is produced and none is
+            # dropped; n_tests above already excludes those windows.
+            "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
+            "n_ambiguous_bases": seq.count("N"),
+            "n_hits_dropped_ambiguous_base": 0,
         },
     }
 
@@ -586,6 +622,14 @@ def _scan_via_jaspar(
             # 4**-L for that hit's own length, and counts the clamps here.
             "p_value_floor": None,
             "n_p_values_floored": int(raw.get("n_p_values_floored", 0)),
+            # Ambiguous-base handling. jaspar_scan drops any hit whose
+            # window contains an N, so this path and the PWM path below
+            # return the same thing for N-containing input: no hit.
+            "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
+            "n_ambiguous_bases": sequence.count("N"),
+            "n_hits_dropped_ambiguous_base": int(
+                raw.get("n_hits_dropped_ambiguous_base", 0)
+            ),
         },
     }
 

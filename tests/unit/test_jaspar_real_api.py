@@ -460,3 +460,167 @@ class TestNoDownstreamRelabel:
         assert result["matches"], "the repaired path must actually return hits"
         for m in result["matches"]:
             assert 0.0 < m["p_value"] <= 1e-4
+
+
+class TestAmbiguousBasesAreNotScored:
+    """
+    Repairing the gReLU import (blocker B1b) made gReLU's own handling of
+    ``N`` reachable. gReLU's FIMO one-hot-encodes ``N`` as all-zero, so
+    every position of an N-only window adds 0 to the log-odds sum and the
+    window scores 0.0 — an average score, which clears a loose threshold.
+    Measured on gReLU 1.1.0 with JASPAR2024 CORE vertebrates, 500 bp of N
+    at pthresh=1e-3: 139,020 hits, each with score 0.0 and p = 9.77e-04,
+    over a sequence carrying no base information.
+
+    ``comp_bio_tools._scan_with_pwms`` has always skipped such a window
+    (``if (window == 4).any(): continue``). These tests hold the two paths
+    to the same rule. GRCz11 has assembly gaps, so real safe-harbor flanks
+    reach this code with N in them.
+    """
+
+    def _hits_with(self, matched, start, end):
+        pd = pytest.importorskip("pandas")
+        n = len(matched)
+        return pd.DataFrame(
+            {
+                "motif": [f"MA000{i}.1_TF{i}" for i in range(n)],
+                "sequence": [0] * n,
+                "seq_idx": [0] * n,
+                "start": list(start),
+                "end": list(end),
+                "strand": ["+"] * n,
+                "fimo_score": [0.0] * n,
+                "fimo_p-value": [5e-4] * n,
+                "matched_seq": list(matched),
+            }
+        )
+
+    def test_jaspar_scan_drops_a_hit_over_an_n(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        seq = "ACGTAC" + "NNNNNN" + "ACGTAC"
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: self._hits_with(
+                ["ACGTAC", "NNNNNN", "ACGTAC"], [0, 6, 12], [6, 12, 18]
+            ),
+        )
+
+        result = jt.jaspar_scan(seq, pval_threshold=1e-3)
+
+        assert result["n_hits_dropped_ambiguous_base"] == 1
+        assert len(result["motifs"]) == 2
+        for m in result["motifs"]:
+            assert "N" not in m["matched_seq"]
+        assert result["ambiguous_base_policy"] == jt.AMBIGUOUS_BASE_POLICY
+
+    def test_policy_and_count_reach_fimo_scan_metadata(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        seq = "ACGTAC" + "NNNNNN" + "ACGTAC"
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: self._hits_with(
+                ["ACGTAC", "NNNNNN", "ACGTAC"], [0, 6, 12], [6, 12, 18]
+            ),
+        )
+
+        md = cbt.fimo_scan(
+            sequence=seq, motif_db="jaspar_2024", organism="human",
+            p_threshold=1e-3,
+        )["metadata"]
+
+        assert md["n_hits_dropped_ambiguous_base"] == 1
+        assert md["n_ambiguous_bases"] == 6
+        assert md["ambiguous_base_policy"] == jt.AMBIGUOUS_BASE_POLICY
+
+    def test_pwm_path_declares_the_same_policy(self, tmp_path, monkeypatch):
+        """Both paths must state one rule, from one constant."""
+        from tests.unit.test_fimo_scan import _write_test_pwm
+
+        _write_test_pwm(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_HOCOMOCO_V12_PWM_DIR", str(tmp_path))
+
+        md = cbt.fimo_scan(
+            sequence="AAA" + "NNNNNN" + "AGGTTC" + "GGG",
+            motif_db="hocomoco_v12",
+            p_threshold=1e-2,
+        )["metadata"]
+
+        assert md["ambiguous_base_policy"] == jt.AMBIGUOUS_BASE_POLICY
+        assert md["n_ambiguous_bases"] == 6
+        assert md["n_hits_dropped_ambiguous_base"] == 0
+
+    def test_pwm_path_n_tests_excludes_untested_windows(
+        self, tmp_path, monkeypatch
+    ):
+        """An N-containing window is never scored, so counting it as a
+        hypothesis would inflate the Bonferroni divisor a caller reads."""
+        from tests.unit.test_fimo_scan import _write_test_pwm
+
+        _write_test_pwm(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_HOCOMOCO_V12_PWM_DIR", str(tmp_path))
+
+        # 18 bp, fixture PWM is 6 bp -> 13 windows per strand. The six N
+        # at offset 3 sit inside the windows starting at 0..8, so 9 of the
+        # 13 are skipped and 4 remain.
+        sequence = "AAA" + "NNNNNN" + "AGGTTCAGG"
+        assert len(sequence) == 18
+        md = cbt.fimo_scan(
+            sequence=sequence, motif_db="hocomoco_v12", p_threshold=1e-2
+        )["metadata"]
+
+        assert md["n_tests"] == md["n_motifs_scanned"] * 4 * 2
+
+    @requires_grelu
+    def test_real_scan_over_a_run_of_n_returns_nothing(self):
+        """The measurement in this class's docstring, as a regression."""
+        result = jt.jaspar_scan(
+            "N" * 500, pval_threshold=1e-3, top_n=10 ** 7,
+            return_positions=True,
+        )
+
+        assert result["motifs"] == []
+        assert result["n_hits_dropped_ambiguous_base"] > 0, (
+            "this fixture is meant to exercise the drop; if gReLU stopped "
+            "scoring N windows, the drop is now untested here"
+        )
+
+    @requires_grelu
+    def test_real_scan_keeps_hits_outside_the_gap(self):
+        """Dropping N hits must not drop the real ones beside them."""
+        rng = np.random.default_rng(11)
+        core = "".join(rng.choice(list("ACGT"), 200))
+
+        gapped = jt.jaspar_scan(
+            "N" * 100 + core + "N" * 100, pval_threshold=1e-3,
+            top_n=10 ** 7, return_positions=True,
+        )
+        clean = jt.jaspar_scan(
+            core, pval_threshold=1e-3, top_n=10 ** 7, return_positions=True,
+        )
+
+        def key(m, offset):
+            return (
+                m["motif_id"], m["start"] - offset, m["end"] - offset,
+                m["strand"], m["matched_seq"],
+            )
+
+        gapped_keys = {key(m, 100) for m in gapped["motifs"]}
+        clean_keys = {key(m, 0) for m in clean["motifs"]}
+
+        assert clean_keys, "the fixture must produce real hits to compare"
+        # Every hit found in the core alone is still found with the core
+        # embedded in a gap. Containment, not equality: the embedded scan
+        # also returns 2 hits ending at the core's last base, which the
+        # isolated 200 bp scan does not emit. That is a memelite edge
+        # effect at the end of a sequence, not an effect of this drop.
+        assert clean_keys <= gapped_keys
+        for m in gapped["motifs"]:
+            assert "N" not in m["matched_seq"]

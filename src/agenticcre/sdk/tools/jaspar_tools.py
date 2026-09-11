@@ -91,6 +91,28 @@ REAL_MOTIF_DATABASES = frozenset(JASPAR_DATABASE_QUERIES)
 #: Alphabet size of the uniform background FIMO assumes.
 PWM_ALPHABET_SIZE = 4
 
+#: What every scan path in this package does with an ambiguous base, and
+#: why. Both ``jaspar_scan`` and ``comp_bio_tools.fimo_scan`` return this
+#: string so the policy reaches a caller with the numbers it governs.
+#:
+#: gReLU's FIMO one-hot-encodes N as all-zero, so every position of an
+#: N-only window contributes 0 to the log-odds sum and the window scores
+#: exactly 0.0 — the score of an average window, which clears a loose
+#: threshold. Measured on gReLU 1.1.0 with JASPAR2024 CORE vertebrates,
+#: 500 bp of N at pthresh=1e-3: 139,020 hits, every one with score 0.0 and
+#: p = 9.77e-04, over a sequence carrying no base information at all.
+AMBIGUOUS_BASE_POLICY = (
+    "Windows containing an ambiguous base (N) are not scored. A PWM "
+    "log-odds score and its uniform-background p-value are defined over "
+    "A/C/G/T only, so a window overlapping an assembly gap yields no "
+    "score, no p-value and no hit. The two scan paths reach that same "
+    "result differently: the PWM path (CisBP / HOCOMOCO / Vierstra) skips "
+    "an N-containing window before scoring it, and the gReLU JASPAR path "
+    "lets FIMO score it and then drops the hit, counting the drops in "
+    "n_hits_dropped_ambiguous_base. A dropped hit is NOT evidence that "
+    "the TF does not bind there; nothing was tested at that position."
+)
+
 
 def _pvalue_floor(length: int) -> float:
     """
@@ -177,7 +199,18 @@ def jaspar_scan(
               this is ``FALLBACK_DATABASE_LABEL``, never a JASPAR name.
             - database_is_real: True only for an actual JASPAR scan.
             - p_values_available: True only when ``pvalue`` is a real number.
+            - n_hits_dropped_ambiguous_base: hits FIMO returned over a
+              window containing an N, dropped before they reached
+              ``motifs``. See ``ambiguous_base_policy``.
+            - ambiguous_base_policy: ``AMBIGUOUS_BASE_POLICY``.
             - multiple_testing_correction: always ``"none"`` — see below.
+
+    Ambiguous bases:
+        A window containing an N is never reported. gReLU's FIMO scores
+        such a window (it encodes N as all-zero, so N positions add 0 to
+        the log-odds sum) and this function drops the hit afterwards.
+        ``AMBIGUOUS_BASE_POLICY`` states the rule and the measurement
+        behind it.
 
     Statistical caveats (both real, both unfixed):
         * The p-values are RAW. No multiple-testing correction is applied,
@@ -273,6 +306,7 @@ def jaspar_scan(
     motifs: List[Dict[str, Any]] = []
     tf_counts: Dict[str, int] = {}
     n_floored = 0
+    n_dropped_ambiguous = 0
 
     for _, hit in hits.iterrows():
         if len(motifs) >= top_n:
@@ -292,9 +326,26 @@ def jaspar_scan(
         end = int(hit["end"])
         strand = str(hit["strand"])
 
+        # The scanned window, read back off the input sequence. FIMO
+        # reports start/end on the forward strand for both strands, so
+        # this is the right slice either way, and it resolves whether or
+        # not `return_positions` was asked for.
+        window = sequence[start:end]
+
+        # Drop a hit over an ambiguous base. gReLU's FIMO one-hot-encodes
+        # N as all-zero, which contributes 0 to the log-odds sum, so an
+        # N-containing window gets a score and a p-value drawn from
+        # positions that carry no base information. `comp_bio_tools.
+        # _scan_with_pwms` already skips such a window before scoring; this
+        # is the same rule applied to a path that scores it first. See
+        # AMBIGUOUS_BASE_POLICY for the measurement that motivated it.
+        if "N" in window:
+            n_dropped_ambiguous += 1
+            continue
+
         matched_seq = str(hit.get("matched_seq", "") or "")
-        if return_positions and not matched_seq and start < len(sequence):
-            matched_seq = sequence[start:end]
+        if return_positions and not matched_seq:
+            matched_seq = window
 
         # memelite's FIMO reports p = 0.0 for some hits. Measured on gReLU
         # 1.1.0 with JASPAR2024 CORE vertebrates: a random 2 kb sequence at
@@ -351,6 +402,10 @@ def jaspar_scan(
         # Hits whose FIMO p-value underflowed to 0.0 and were clamped to
         # 4**-L. Each such hit says so in its own `pvalue_basis`.
         "n_p_values_floored": n_floored,
+        # Hits FIMO returned over a window containing an N, dropped before
+        # they reached `motifs`. See AMBIGUOUS_BASE_POLICY.
+        "n_hits_dropped_ambiguous_base": n_dropped_ambiguous,
+        "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
         "multiple_testing_correction": "none",
         "background_model": "uniform (FIMO default); hit counts rise with GC content",
     }
