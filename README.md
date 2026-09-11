@@ -78,7 +78,8 @@ code stands on this tree:
 - `src/agenticcre/agent.py:548` sets `permission_mode="bypassPermissions"`. No tool call asks you
   to approve it.
 - All three role sub-agents receive the `Bash` tool: `src/agenticcre/sdk_agents.py:294`, `:537`
-  and `:862`.
+  and `:862`. The orchestrator reaches them through the `Task` tool, which its own allowlist
+  grants whenever `use_harness` is true, and `use_harness` defaults to true.
 - No deny list exists. `git grep disallowed_tools -- src/` returns nothing.
 
 A run can therefore execute any command your user account can execute. It can read and write any
