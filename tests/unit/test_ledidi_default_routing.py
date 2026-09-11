@@ -21,6 +21,31 @@ import sys
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _restore_agenticcre_modules():
+    """Put sys.modules back after `_fresh` purges it.
+
+    `_fresh` deletes every ``agenticcre`` entry from ``sys.modules`` so the
+    prompt modules re-read the environment at import. Without this fixture the
+    purge is permanent for the rest of the session: test modules imported
+    earlier keep references to the old module objects while later imports
+    build new ones, so a class patched on one is not the class used by the
+    other.
+
+    Running this file alone hides the damage. In the full suite it cost 10
+    failures across four unrelated modules -- every one of them alphabetically
+    after this file -- and they looked like real regressions in
+    observation logging, path resolution and the optimizer mock probes.
+    """
+    saved = {k: v for k, v in sys.modules.items() if k.startswith("agenticcre")}
+    try:
+        yield
+    finally:
+        for name in [k for k in list(sys.modules) if k.startswith("agenticcre")]:
+            del sys.modules[name]
+        sys.modules.update(saved)
+
+
 def _fresh(monkeypatch, optimizer):
     """Rebuild the prompts with a given optimizer pinned."""
     if optimizer is None:
