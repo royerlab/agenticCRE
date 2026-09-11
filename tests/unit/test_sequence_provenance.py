@@ -12,6 +12,8 @@ These tests pin:
 2. The tool path records provenance "tool" and still reports success.
 3. The default provenance is "unknown" — never readable as "tool".
 4. Every serializer a reader sees carries the provenance through.
+5. Only a run that was trying to produce a design scrapes its prose. An
+   analysis run that quotes a sequence keeps its own status.
 """
 
 from __future__ import annotations
@@ -25,6 +27,13 @@ from agenticcre.sdk.result import (
     DesignResult,
     SequenceProvenance,
 )
+
+# A goal whose verb names a design. ``_run_had_design_intent`` reads it, so a
+# run with this goal scrapes its own prose when no tool returned a sequence.
+DESIGN_GOAL = "Design an MHB enhancer for myotome at 16hpf"
+
+# A goal with no design verb: the run was asked to analyse, not to design.
+ANALYSIS_GOAL = "Summarise the ATAC peaks near en2b at 16hpf"
 
 # A model-invented sequence: 100+ ATCG characters in the final text.
 PROSE_SEQUENCE = "ATCGATCG" * 30
@@ -70,7 +79,7 @@ class TestProseScrapeIsNotSuccess:
         agent = AgenticCREAgent()
         agent._final_text = f"The designed sequence is {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.success is False
         assert result.status == STATUS_UNVERIFIED_SEQUENCE
@@ -80,7 +89,7 @@ class TestProseScrapeIsNotSuccess:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.sequence_provenance == "prose_scrape"
         assert result.sequence_is_prose_scraped is True
@@ -90,7 +99,7 @@ class TestProseScrapeIsNotSuccess:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.designed_sequence == PROSE_SEQUENCE
 
@@ -98,7 +107,7 @@ class TestProseScrapeIsNotSuccess:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.error_message is not None
         assert "prose_scrape" in result.error_message
@@ -115,7 +124,7 @@ class TestProseScrapeIsNotSuccess:
         agent._result.tool_calls.append(_tool_call({"best_score": 0.72}))
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.designed_sequence == PROSE_SEQUENCE
         assert result.sequence_provenance == "prose_scrape"
@@ -129,7 +138,7 @@ class TestProseScrapeIsNotSuccess:
         agent._result.error_message = "GPU node died"
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.status == "error"
         assert result.error_message == "GPU node died"
@@ -149,7 +158,7 @@ class TestToolPathStillSucceeds:
             "timepoint": "16hpf",
         }))
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.designed_sequence == TOOL_SEQUENCE
         assert result.sequence_provenance == "tool"
@@ -166,7 +175,7 @@ class TestToolPathStillSucceeds:
         }))
         agent._final_text = f"For reference: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.designed_sequence == TOOL_SEQUENCE
         assert result.sequence_provenance == "tool"
@@ -179,7 +188,7 @@ class TestToolPathStillSucceeds:
             tool="mcp__optimization__ledidi_edit",
         ))
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.sequence_provenance == "tool"
         assert result.success is True
@@ -191,7 +200,7 @@ class TestToolPathStillSucceeds:
             tool="mcp__optimization__similarity_optimize",
         ))
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.sequence_provenance == "tool"
         assert result.success is True
@@ -203,7 +212,7 @@ class TestToolPathStillSucceeds:
             tool="mcp__optimization__multi_init_optimize",
         ))
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.sequence_provenance == "tool"
         assert result.success is True
@@ -226,7 +235,7 @@ class TestSerializersCarryProvenance:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        payload = agent.get_design_result().to_dict()
+        payload = agent.get_design_result(user_goal=DESIGN_GOAL).to_dict()
 
         assert payload["sequence_provenance"] == "prose_scrape"
         assert payload["status"] == STATUS_UNVERIFIED_SEQUENCE
@@ -238,14 +247,14 @@ class TestSerializersCarryProvenance:
             "best_sequence": TOOL_SEQUENCE, "best_score": 0.72,
         }))
 
-        payload = agent.get_design_result().to_dict()
+        payload = agent.get_design_result(user_goal=DESIGN_GOAL).to_dict()
 
         assert payload["sequence_provenance"] == "tool"
 
     def test_to_dict_is_json_serializable(self):
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
-        payload = agent.get_design_result().to_dict()
+        payload = agent.get_design_result(user_goal=DESIGN_GOAL).to_dict()
 
         assert "prose_scrape" in json.dumps(payload, default=str)
 
@@ -254,7 +263,7 @@ class TestSerializersCarryProvenance:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        result = agent.get_design_result()
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.metadata["sequence_provenance"] == "prose_scrape"
 
@@ -262,7 +271,7 @@ class TestSerializersCarryProvenance:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        text = agent.get_design_result().summary()
+        text = agent.get_design_result(user_goal=DESIGN_GOAL).summary()
 
         assert "Sequence provenance: prose_scrape" in text
         assert "WARNING" in text
@@ -274,7 +283,7 @@ class TestSerializersCarryProvenance:
             "best_sequence": TOOL_SEQUENCE, "best_score": 0.72,
         }))
 
-        text = agent.get_design_result().summary()
+        text = agent.get_design_result(user_goal=DESIGN_GOAL).summary()
 
         assert "Sequence provenance: tool" in text
         assert "WARNING" not in text
@@ -283,7 +292,7 @@ class TestSerializersCarryProvenance:
         agent = AgenticCREAgent()
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
-        fasta = agent.get_design_result().to_fasta()
+        fasta = agent.get_design_result(user_goal=DESIGN_GOAL).to_fasta()
 
         assert fasta.splitlines()[0].endswith("_provenance-prose_scrape")
 
@@ -339,3 +348,127 @@ class TestPersistedSessionMetadata:
         session_dir = agent._hooks.session_dir
         metadata = json.loads((session_dir / "metadata.json").read_text())
         assert metadata["status"] == STATUS_UNVERIFIED_SEQUENCE
+
+
+class TestAnalysisRunKeepsItsStatus:
+    """An analysis run that quotes a sequence must not be failed.
+
+    ``_extract_sequence_from_text`` used to fire whenever no tool
+    returned a sequence, so a run whose job was to analyse something and
+    whose final prose quoted a sequence was reported as
+    ``unverified_sequence``. That is a false negative, and false
+    negatives teach a reader to ignore the true positives.
+    ``_run_had_design_intent`` is the discriminator.
+    """
+
+    def test_analysis_goal_with_a_quoted_sequence_stays_completed(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call(
+            {"motifs": ["SOX2"], "n_motifs": 1},
+            tool="mcp__analysis__jaspar_scan",
+        ))
+        agent._final_text = f"The en2b element reads {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result(user_goal=ANALYSIS_GOAL)
+
+        assert result.status == "completed"
+        assert result.success is True
+        assert result.error_message is None
+
+    def test_analysis_run_reports_no_designed_sequence(self):
+        """The quoted sequence is not this run's output, so do not claim it."""
+        agent = AgenticCREAgent()
+        agent._final_text = f"The en2b element reads {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result(user_goal=ANALYSIS_GOAL)
+
+        assert result.designed_sequence is None
+        assert result.sequence_provenance == "unknown"
+        assert result.sequence_is_prose_scraped is False
+
+    def test_analysis_run_keeps_the_quoted_sequence_in_metadata(self):
+        """Nothing is dropped silently: a human can still read the match."""
+        agent = AgenticCREAgent()
+        agent._final_text = f"The en2b element reads {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result(user_goal=ANALYSIS_GOAL)
+
+        assert result.metadata["unattributed_final_text_sequence"] == (
+            PROSE_SEQUENCE
+        )
+
+    def test_empty_goal_without_a_design_tool_is_not_failed(self):
+        """Legacy callers pass no goal. Absent evidence, do not fail them."""
+        agent = AgenticCREAgent()
+        agent._final_text = f"For reference: {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result()
+
+        assert result.status != STATUS_UNVERIFIED_SEQUENCE
+        assert result.designed_sequence is None
+
+
+class TestDesignIntentDetection:
+    """What counts as "this run was trying to produce a design"."""
+
+    def test_design_verb_in_the_goal_counts(self):
+        agent = AgenticCREAgent()
+
+        assert agent._run_had_design_intent(DESIGN_GOAL) is True
+
+    def test_optimize_and_optimise_both_count(self):
+        agent = AgenticCREAgent()
+
+        assert agent._run_had_design_intent("Optimize this CRE") is True
+        assert agent._run_had_design_intent("optimise the enhancer") is True
+
+    def test_engineer_counts(self):
+        agent = AgenticCREAgent()
+
+        assert agent._run_had_design_intent("Engineer a myotome CRE") is True
+
+    def test_analysis_goal_does_not_count(self):
+        agent = AgenticCREAgent()
+
+        assert agent._run_had_design_intent(ANALYSIS_GOAL) is False
+
+    def test_empty_goal_does_not_count(self):
+        agent = AgenticCREAgent()
+
+        assert agent._run_had_design_intent("") is False
+
+    def test_a_recorded_design_tool_call_counts_without_a_goal(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({"best_score": 0.5}))
+
+        assert agent._run_had_design_intent("") is True
+
+    def test_a_design_tool_that_errored_still_counts(self):
+        """The call is recorded by name before its output is read.
+
+        ``_extract_results_from_tool_calls`` skips an error output, so
+        the run has no sequence and no scores. It was still a design
+        run, and its prose scrape must still be refused.
+        """
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append({
+            "tool_name": "mcp__optimization__decima_optimize",
+            "tool_input": {},
+            "tool_output": {"error": "GPU timeout"},
+        })
+        agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result(user_goal="")
+
+        assert result.status == STATUS_UNVERIFIED_SEQUENCE
+        assert result.sequence_provenance == "prose_scrape"
+        assert result.success is False
+
+    def test_an_analysis_tool_call_does_not_count(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call(
+            {"motifs": []}, tool="mcp__analysis__jaspar_scan",
+        ))
+
+        assert agent._run_had_design_intent("") is False
+
