@@ -85,3 +85,34 @@ def test_an_empty_cache_directory_is_not_treated_as_staged():
 def test_keys_without_a_bridge_entry_are_untouched():
     assert "cisbp_pwm_dir" not in dpaths.MANIFEST_BRIDGE
     assert dpaths.resolve("cisbp_pwm_dir") is None
+
+
+def test_get_tools_instance_resolves_the_staged_checkpoint(monkeypatch):
+    """The user-facing claim: after fetch-data, no checkpoint_dir argument.
+
+    Stubs ZebrafishDecimaTools so nothing is loaded — the point is which path
+    get_tools_instance hands it, not what the model does with it.
+    """
+    from agenticcre.sdk.tools import decima_tools
+
+    _stage_checkpoint()
+    seen = {}
+
+    class _Stub:
+        def __init__(self, checkpoint_dir=None, **kw):
+            seen["checkpoint_dir"] = checkpoint_dir
+            self.chrom, self.tss_start = "14", 32826253
+            self.minimal_promoter_seq = ""
+
+    monkeypatch.setattr(decima_tools, "_tools_instance", None)
+    monkeypatch.setattr(
+        "agenticcre.tools.zebrafish_decima_tools.ZebrafishDecimaTools", _Stub
+    )
+    try:
+        decima_tools.get_tools_instance(device="cpu")
+    finally:
+        decima_tools._tools_instance = None
+
+    assert seen["checkpoint_dir"] == str(
+        manifest_paths.cache_dir_path("daniodecima_checkpoint")
+    )
