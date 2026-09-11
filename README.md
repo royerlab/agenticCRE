@@ -182,7 +182,7 @@ Stage external data and check what your machine already resolves:
 ```bash
 agenticcre fetch-data --list                     # per-artifact resolution status, downloads nothing
 agenticcre fetch-data --dry-run -a mouse_mm10_fasta -a mouse_mm10_gtf   # show what a stage would do
-agenticcre fetch-data -a mouse_mm10_fasta -a mouse_mm10_gtf             # ~830 MB compressed
+agenticcre fetch-data -a mouse_mm10_fasta -a mouse_mm10_gtf             # ~900 MB compressed
 ```
 
 Name the artifacts you want. Do not run `--tier 1` wholesale. Of the 19 tier-1 artifacts, 11
