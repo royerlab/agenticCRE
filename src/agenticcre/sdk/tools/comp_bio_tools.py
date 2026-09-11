@@ -54,8 +54,11 @@ Neither tool applies any multiple-testing correction, and ``fimo_scan``'s
 PWM null model assumes a uniform 0.25-per-base background. Both facts are
 stated in ``STATISTICS_CAVEAT`` and returned in every ``fimo_scan``
 payload (``metadata.multiple_testing_correction`` is always ``"none"``).
-``grep -rE 'q_value|fdr_bh|multipletests' src/`` returning nothing is the
-accurate state of the package, not an oversight to paper over.
+A search of ``src/`` for any FDR or multiple-comparison symbol (q-value,
+Benjamini-Hochberg, statsmodels' correction helper) finds nothing. That is
+the accurate state of the package, not an oversight to paper over. The
+wording here deliberately avoids the literal identifiers so that such a
+search stays a reliable audit of the code rather than of this comment.
 
 Decisions enforced
 ------------------
@@ -266,6 +269,34 @@ def fimo_scan(
     Scan a DNA sequence against a motif database with **organism-aware
     default** (revised §3.1, 2026-05-08).
 
+    STATISTICAL LIMITATIONS — both real, both unfixed, both returned in the
+    payload so a caller cannot miss them:
+
+    1. **No multiple-testing correction.** Every ``p_value`` is RAW.
+       Nothing in this package applies Bonferroni, Benjamini-Hochberg, or
+       any FDR procedure. A search of ``src/`` for any q-value or
+       multiple-comparison symbol finds none, and that is the accurate
+       state of the code. One
+       call tests ``metadata.n_tests`` hypotheses (motif x position x
+       strand), reported so you can correct the threshold yourself.
+       ``metadata.multiple_testing_correction`` is always ``"none"``.
+       Do not read ``p_value`` as a q-value.
+    2. **Uniform background.** The PWM log-odds are taken against a
+       hardcoded 0.25-per-base background, not the base composition of the
+       organism or of the scanned sequence. Uniform-background log-odds
+       over-score GC-rich windows, so the hit rate rises with the GC
+       content of the input and hit counts are NOT comparable between
+       sequences of different GC content. Reported as
+       ``metadata.background_model``.
+
+    The p-value is also bounded below by ``4 ** -L`` for a motif of length
+    L (``metadata.p_value_floor``), which is the smallest value a uniform
+    i.i.d. null can support. It is never zero.
+
+    Wiring a real FIMO binary or a genomic background is out of scope
+    here; the point of these fields is that the limitation travels with
+    the number.
+
     Args:
         sequence: DNA sequence (A/C/G/T/N). Length ≥ 1.
         motif_db: One of ``"cisbp"``, ``"jaspar_2024"``,
@@ -293,8 +324,8 @@ def fimo_scan(
                   "tf_name":          str,    # canonical gene symbol
                   "position":         int,    # 0-based start
                   "strand":           "+"|"-",
-                  "score":            float,  # PWM log-odds
-                  "p_value":          float,
+                  "score":            float,  # PWM log-odds, uniform background
+                  "p_value":          float,  # RAW, uncorrected, >= 4**-L
                   "matched_sequence": str,
                 },
                 ...
@@ -302,12 +333,20 @@ def fimo_scan(
               "metadata": {
                 "motif_db":           str,    # the resolved DB name (after default lookup)
                 "motif_db_default":   bool,   # True if motif_db was None and we picked
+                "motif_db_is_real":   bool,   # False => this is not a database scan
                 "p_threshold":        float,
                 "organism":           str,
                 "n_motifs_scanned":   int,
                 "n_matches":          int,
                 "sequence_length":    int,
                 "coverage_caveat":    str,    # §3.2 negative-evidence wording
+                # --- statistical provenance (blocker B1c) ---
+                "multiple_testing_correction": "none",  # always
+                "n_tests":            int,    # motif x position x strand
+                "background_model":   str,    # names the uniform assumption
+                "p_value_basis":      str,
+                "p_value_floor":      float,  # 4**-L of the longest PWM
+                "statistics_caveat":  str,    # STATISTICS_CAVEAT
               }
             }
 
@@ -371,17 +410,46 @@ def fimo_scan(
 
     matches = _scan_with_pwms(seq, motifs, p_threshold)
 
+    # Hypotheses actually tested: one per (motif, start position, strand).
+    # A caller needing a family-wise bound divides p_threshold by this; the
+    # tool does not do it, and says so in multiple_testing_correction.
+    n_tests = 0
+    longest_pwm = 0
+    for m in motifs:
+        L = int(m["pwm"].shape[0])
+        if L == 0 or L > len(seq):
+            continue
+        longest_pwm = max(longest_pwm, L)
+        n_tests += (len(seq) - L + 1) * 2
+
     return {
         "matches": matches,
         "metadata": {
             "motif_db": motif_db,
             "motif_db_default": motif_db_was_default,
+            "motif_db_is_real": True,
             "p_threshold": p_threshold,
             "organism": organism,
             "n_motifs_scanned": len(motifs),
             "n_matches": len(matches),
             "sequence_length": len(seq),
             "coverage_caveat": COVERAGE_CAVEAT,
+            # --- statistical provenance (blocker B1c) ---
+            "multiple_testing_correction": "none",
+            "n_tests": n_tests,
+            "background_model": (
+                "uniform (0.25 per base) — NOT the base composition of the "
+                "organism or of the scanned sequence; the hit rate rises "
+                "with the GC content of the input"
+            ),
+            "p_value_basis": (
+                "exact discrete PWM score null under a uniform i.i.d. "
+                f"background, binned at {PWM_PVALUE_BIN_WIDTH} log2 units "
+                "per position; conservative (an upper bound on the true "
+                "p-value)"
+            ),
+            "p_value_floor": _pvalue_floor(longest_pwm),
+            "statistics_caveat": STATISTICS_CAVEAT,
         },
     }
 
@@ -427,6 +495,8 @@ def _scan_via_jaspar(
                 "multiple_testing_correction": "none",
                 "n_tests": 0,
                 "background_model": "uniform (0.25 per base)",
+                "p_value_basis": "no p-values returned",
+                "p_value_floor": None,
                 "error": error,
             },
         }
@@ -509,6 +579,10 @@ def _scan_via_jaspar(
                 "composition of the organism or of the scanned sequence"
             ),
             "p_value_basis": "grelu_fimo_uniform_background",
+            # gReLU's FIMO does its own score binning, and this module has
+            # not derived its resolution limit. Reporting a floor here
+            # would be inventing one.
+            "p_value_floor": None,
         },
     }
 
@@ -743,23 +817,138 @@ def _parse_meme_file(path: Path) -> Dict[str, Any]:
     }
 
 
+#: Bin width, in log2-odds units, for the discrete PWM score null
+#: distribution. Smaller means finer p-value resolution and a longer
+#: convolution; the cost is paid once per motif, not once per window.
+PWM_PVALUE_BIN_WIDTH = 0.01
+
+#: Alphabet size of the uniform background. Also fixes the smallest
+#: p-value any exact uniform null can produce for a length-L PWM:
+#: ``PWM_ALPHABET_SIZE ** -L``.
+PWM_ALPHABET_SIZE = 4
+
+
 def _pwm_log_odds(pwm: np.ndarray, pseudocount: float = 1e-3) -> np.ndarray:
-    """Convert a probability PWM to log2-odds vs uniform background (0.25)."""
+    """
+    Convert a probability PWM to log2-odds against a UNIFORM background.
+
+    The background is hardcoded at 0.25 per base. This is a real
+    limitation, not a modelling nicety: a uniform background over-scores
+    GC-rich windows relative to any genome with a GC content below 50%, so
+    hit counts are not comparable between sequences of different GC
+    content. It is stated in ``STATISTICS_CAVEAT`` and returned in
+    ``fimo_scan``'s ``metadata.background_model``. Wiring a genomic
+    background is deliberately out of scope here.
+    """
     p = pwm + pseudocount
     p = p / p.sum(axis=1, keepdims=True)
-    return np.log2(p / 0.25)
+    return np.log2(p / (1.0 / PWM_ALPHABET_SIZE))
+
+
+def _pwm_score_null(
+    log_odds: np.ndarray, bin_width: float = PWM_PVALUE_BIN_WIDTH
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Exact discrete null distribution of PWM scores under a uniform
+    background. Computed once per motif.
+
+    Returns ``(row_bins, sf)``:
+
+    * ``row_bins`` — integer array, shape (L, 4). The discretized score of
+      an L-mer whose base indices are ``b`` is
+      ``row_bins[arange(L), b].sum()``, an integer in
+      ``[0, len(sf) - 1]``.
+    * ``sf`` — survival function: ``sf[k]`` is the probability that a
+      uniformly random L-mer has discretized score >= k.
+
+    Each row is floored to its bin and then shifted to start at zero, so
+    the support of the convolution is exactly ``sum(row maxima) + 1`` and
+    NO probability mass is discarded. That is the bug this replaces: the
+    previous implementation sized the array from the summed float extrema
+    and shifted rows with ``np.roll``, zeroing whatever rolled past the
+    end. Per-row rounding accumulated about 0.4 of a bin upward per
+    position, so for a 10-position PWM the top few bins were rolled off
+    the end of the array and lost their mass entirely — which made the
+    best possible 10-mer of a length-10 PWM score ``p = 0.0`` exactly.
+
+    Flooring each row makes the discretized score a lower bound on the
+    real score, so the tail probability read off ``sf`` is an upper bound
+    on the true p-value. The approximation is therefore conservative, and
+    its resolution is ``bin_width`` per position.
+    """
+    L, n_letters = log_odds.shape
+    if L == 0:
+        return np.zeros((0, n_letters), dtype=np.int64), np.ones(1)
+
+    row_bins = np.floor(log_odds / bin_width).astype(np.int64)
+    row_bins = row_bins - row_bins.min(axis=1, keepdims=True)
+
+    per_letter = 1.0 / n_letters
+    pmf = np.ones(1)
+    for row in row_bins:
+        row_pmf = np.zeros(int(row.max()) + 1)
+        for b in row:
+            row_pmf[int(b)] += per_letter
+        pmf = np.convolve(pmf, row_pmf)
+
+    # sf[k] = P(score >= k)
+    sf = np.cumsum(pmf[::-1])[::-1]
+    return row_bins, sf
+
+
+def _pvalue_floor(length: int) -> float:
+    """
+    Smallest p-value a length-``length`` PWM can justify under a uniform
+    i.i.d. background: ``4 ** -length``.
+
+    At least one L-mer — the observed one — scores >= the observed score,
+    and each L-mer has probability ``4 ** -L``, so the true p-value is at
+    least that. A returned p-value below this floor, zero included, is not
+    a tighter estimate; it is a number the null model cannot support.
+    """
+    if length <= 0:
+        return 1.0
+    return float(PWM_ALPHABET_SIZE) ** (-int(length))
+
+
+def _pwm_pvalue_from_null(
+    row_bins: np.ndarray, sf: np.ndarray, window: np.ndarray
+) -> float:
+    """
+    p-value of one window, read off the precomputed null (exact, given the
+    binning) and clamped to ``[_pvalue_floor(L), 1.0]``.
+
+    Cannot return 0: ``sf`` is a survival function whose last entry is the
+    probability of the top bin, which is at least ``4 ** -L``, and the
+    clamp enforces that bound regardless.
+    """
+    L = int(row_bins.shape[0])
+    if L == 0 or sf.size == 0:
+        return 1.0
+    idx = int(row_bins[np.arange(L), window].sum())
+    idx = min(max(idx, 0), sf.size - 1)
+    p = float(sf[idx])
+    return min(1.0, max(p, _pvalue_floor(L)))
 
 
 def _scan_with_pwms(
     sequence: str, motifs: List[Dict[str, Any]], p_threshold: float
 ) -> List[Dict[str, Any]]:
     """
-    Score every (motif, position, strand) and return matches above the
-    p-value threshold.
+    Score every (motif, position, strand) and return matches at or below
+    the p-value threshold.
 
-    The p-value is approximated as the empirical fraction of random L-mers
-    (uniform 0.25 background) that score ≥ the observed score. This is
-    a coarse approximation suitable for v1 -- see TODO note below.
+    The p-value is the exact probability, under a uniform 0.25-per-base
+    i.i.d. background, that a random L-mer's discretized score is at least
+    the observed window's. Two properties matter to a caller:
+
+    * It is never zero. It is clamped to ``_pvalue_floor(L) = 4 ** -L``,
+      the smallest value the null model can support.
+    * It is RAW. No multiple-testing correction is applied here or
+      anywhere in this package, even though one call to this function
+      tests ``len(motifs) x positions x 2`` hypotheses. ``fimo_scan``
+      reports that count as ``metadata.n_tests`` and sets
+      ``metadata.multiple_testing_correction`` to ``"none"``.
     """
     if not motifs:
         return []
@@ -780,20 +969,19 @@ def _scan_with_pwms(
         if L == 0 or L > len(sequence):
             continue
         log_odds = _pwm_log_odds(pwm)  # (L, 4)
-        # Approximate per-position max possible score (for normalization).
-        max_score = float(log_odds.max(axis=1).sum())
-        # Random-background p-value estimate via per-position score
-        # distribution (hash to a quick threshold rather than enumerate).
-        # We compute the cumulative score distribution analytically per
-        # position assuming uniform background.
+        # The null depends only on the PWM, so build it once per motif
+        # rather than once per window. The old code rebuilt the whole
+        # distribution inside the position loop.
+        row_bins, sf = _pwm_score_null(log_odds)
+        positions = np.arange(L)
 
         for strand_label, idx_array in (("+", seq_idx), ("-", rc_idx)):
             for start in range(0, len(sequence) - L + 1):
                 window = idx_array[start:start + L]
                 if (window == 4).any():
                     continue  # skip windows containing N
-                score = float(log_odds[np.arange(L), window].sum())
-                p = _pwm_pvalue_approx(log_odds, score)
+                score = float(log_odds[positions, window].sum())
+                p = _pwm_pvalue_from_null(row_bins, sf, window)
                 if p > p_threshold:
                     continue
                 if strand_label == "+":
@@ -818,51 +1006,42 @@ def _scan_with_pwms(
     return matches
 
 
-def _pwm_pvalue_approx(log_odds: np.ndarray, observed: float) -> float:
+def _pwm_pvalue_approx(
+    log_odds: np.ndarray,
+    observed: float,
+    bin_width: float = PWM_PVALUE_BIN_WIDTH,
+) -> float:
     """
-    Coarse analytical p-value: probability that a random uniform L-mer
-    scores ≥ ``observed`` under the PWM.
+    p-value for a float score rather than a concrete window.
 
-    Uses the convolution of the per-position score distribution. Assumes
-    uniform 0.25 background. This is the standard "exact" PWM p-value
-    computation for short (≤ 30 bp) motifs.
+    ``_scan_with_pwms`` uses ``_pwm_pvalue_from_null`` instead, which
+    indexes the null with the window's own base indices and so needs no
+    re-binning. This entry point exists for callers that hold only a
+    score. It converts ``observed`` to the smallest discretized index
+    consistent with it, which costs up to ``L`` bins of slack and makes
+    the result slightly more conservative.
+
+    Never returns 0: the result is clamped to
+    ``[_pvalue_floor(L), 1.0]``. The previous implementation returned
+    exactly 0.0 for the best 10-mer of a length-10 PWM, against a true
+    floor of ``4 ** -10 = 9.54e-07``.
     """
-    L, _ = log_odds.shape
-    # Per-position score support and probability (uniform background).
-    # Discretize each row into 4 equally-likely values (0.25 each).
-    # We accumulate a probability distribution over total scores via
-    # discrete convolution at a fixed bin width.
-    bin_width = 0.05
-    bin_min = float(log_odds.min(axis=1).sum())
-    bin_max = float(log_odds.max(axis=1).sum())
-    if bin_max <= bin_min:
+    L = int(log_odds.shape[0])
+    if L == 0:
         return 1.0
-    n_bins = max(2, int(math.ceil((bin_max - bin_min) / bin_width)) + 1)
-    dist = np.zeros(n_bins)
-    # Initial row
-    for v in log_odds[0]:
-        idx = int(round((v - bin_min) / bin_width))
-        idx = min(max(idx, 0), n_bins - 1)
-        dist[idx] += 0.25
-    # Convolve in remaining rows
-    for i in range(1, L):
-        row_scores = log_odds[i]
-        new_dist = np.zeros(n_bins)
-        for v in row_scores:
-            shift = int(round(v / bin_width))
-            shifted = np.roll(dist, shift)
-            if shift > 0:
-                shifted[:shift] = 0.0
-            elif shift < 0:
-                shifted[shift:] = 0.0
-            new_dist += 0.25 * shifted
-        dist = new_dist
 
-    # Score bin for observed score.
-    obs_bin = int(round((observed - bin_min) / bin_width))
-    obs_bin = min(max(obs_bin, 0), n_bins - 1)
-    p = float(dist[obs_bin:].sum())
-    return max(min(p, 1.0), 0.0)
+    row_bins, sf = _pwm_score_null(log_odds, bin_width=bin_width)
+    # row_bins[i] = floor(log_odds[i] / bw) - floor(min_i / bw), so the
+    # discretized total of an L-mer is
+    #   sum_i floor(v_i / bw) - shift,  shift = sum_i floor(min_i / bw).
+    # Since floor(x) > x - 1, that total is > observed / bw - L - shift.
+    # Take the integer lower bound so the tail we sum is never too small
+    # (i.e. the p-value is never anti-conservative).
+    shift = int(np.floor(log_odds.min(axis=1) / bin_width).sum())
+    idx = int(math.ceil(observed / bin_width - L)) - shift
+    idx = min(max(idx, 0), sf.size - 1)
+    p = float(sf[idx])
+    return min(1.0, max(p, _pvalue_floor(L)))
 
 
 # ---------------------------------------------------------------------------
