@@ -58,12 +58,15 @@ from agenticcre.sdk.prompts import (
     apply_celltype_resolution_mode,
 )
 from agenticcre.sdk.result import (
+    STATUS_UNVERIFIED_SEQUENCE,
+    UNVERIFIED_SEQUENCE_MESSAGE,
     BiologistReport,
     DesignResult,
     InterpretationReport,
     MasterReport,
     MLPredictionReport,
     ReasoningTrace,
+    SequenceProvenance,
 )
 
 
@@ -1203,10 +1206,41 @@ class AgenticCREAgent:
                 continue
             self._extract_tool_result(tool_name, tool_output)
 
+    def _set_designed_sequence(
+        self,
+        sequence: Optional[str],
+        provenance: SequenceProvenance,
+    ) -> None:
+        """Assign ``designed_sequence`` together with where it came from.
+
+        Every assignment site goes through here so the provenance record
+        always describes the sequence currently held. A falsy sequence
+        resets the provenance to "unknown" rather than leaving a stale
+        claim behind.
+
+        Args:
+            sequence: The sequence to record. May be None when a tool
+                returned no sequence.
+            provenance: Where the sequence came from.
+        """
+        self._result.designed_sequence = sequence
+        if sequence:
+            self._result.sequence_provenance = provenance.value
+        else:
+            self._result.sequence_provenance = SequenceProvenance.UNKNOWN.value
+        # Mirror into metadata: cli/_save_results and other serializers
+        # write result.metadata verbatim, so the provenance survives to
+        # disk even for readers that predate the dataclass field.
+        self._result.metadata["sequence_provenance"] = (
+            self._result.sequence_provenance
+        )
+
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
         if tool_name in ("decima_optimize", "ledidi_optimize"):
-            self._result.designed_sequence = output.get("best_sequence")
+            self._set_designed_sequence(
+                output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -1220,7 +1254,9 @@ class AgenticCREAgent:
             self._result.success = True
 
         elif tool_name == "similarity_optimize":
-            self._result.designed_sequence = output.get("best_sequence")
+            self._set_designed_sequence(
+                output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -1234,7 +1270,9 @@ class AgenticCREAgent:
             self._result.success = True
 
         elif tool_name == "multi_init_optimize":
-            self._result.designed_sequence = output.get("best_sequence")
+            self._set_designed_sequence(
+                output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -1245,7 +1283,9 @@ class AgenticCREAgent:
             self._result.success = True
 
         elif tool_name == "ledidi_edit":
-            self._result.designed_sequence = output.get("edited_sequence")
+            self._set_designed_sequence(
+                output.get("edited_sequence"), SequenceProvenance.TOOL
+            )
             self._result.scores.update({
                 "final_score": output.get("final_score", 0),
                 "num_edits": output.get("num_edits", 0),
@@ -1281,17 +1321,51 @@ class AgenticCREAgent:
                     print(f"[logging] qc_report write failed: {e}", file=sys.stderr)
 
     def _extract_sequence_from_text(self) -> None:
-        """Try to extract a designed sequence from the final agent text."""
+        """Try to extract a designed sequence from the final agent text.
+
+        No tool produced this sequence and no oracle scored it: the
+        regex reads the orchestrator's own prose. The sequence is kept
+        so a human can inspect what the run claimed, and it is tagged
+        ``prose_scrape`` so ``_apply_sequence_provenance_guard`` can
+        stop the run reporting success.
+        """
         if self._result.designed_sequence:
             return  # Already have one from tool calls
 
-        # Look for DNA sequences in the final text (200+ bp of ATCG)
+        # Look for DNA sequences in the final text (100+ bp of ATCG)
         pattern = r"[ATCG]{100,}"
         matches = re.findall(pattern, self._final_text)
         if matches:
             # Take the longest match
             longest = max(matches, key=len)
-            self._result.designed_sequence = longest
+            self._set_designed_sequence(longest, SequenceProvenance.PROSE_SCRAPE)
+
+    def _apply_sequence_provenance_guard(self) -> None:
+        """Stop a prose-scraped sequence reporting as a completed design.
+
+        A sequence the model typed in its own final text is not a
+        design. The run keeps the sequence for inspection but reports
+        ``status="unverified_sequence"`` and ``success=False``, which
+        also makes a silent no-op run (issue #268) visible in the
+        persisted session metadata instead of indistinguishable from a
+        real design.
+
+        An already-recorded ``failed`` or ``error`` status is left in
+        place so this guard never masks a different failure; ``success``
+        is cleared in every case.
+        """
+        if not self._result.sequence_is_prose_scraped:
+            return
+
+        if self._result.status in ("pending", "designed", "completed") or \
+                self._result.success:
+            self._result.status = STATUS_UNVERIFIED_SEQUENCE
+        self._result.success = False
+        if not self._result.error_message:
+            self._result.error_message = UNVERIFIED_SEQUENCE_MESSAGE
+        self._result.metadata["sequence_provenance"] = (
+            SequenceProvenance.PROSE_SCRAPE.value
+        )
 
     # -----------------------------------------------------------------
     # PR-F (D-4, D-5): role-based pipeline — master report assembly
@@ -1943,6 +2017,12 @@ class AgenticCREAgent:
             "ml": ml.to_dict() if ml else None,
             "interpretation": interp.to_dict() if interp else None,
             "revise_history": list(revise_history),
+            # Provenance of DesignResult.designed_sequence, so a reader
+            # of the persisted master_report.json can tell a
+            # tool-derived design from a string scraped out of the
+            # agent's own text.
+            "sequence_provenance": self._result.sequence_provenance,
+            "designed_sequence_present": bool(self._result.designed_sequence),
             "missing_reports": [
                 name for name, present in [
                     ("biologist", biologist is not None),
@@ -2029,6 +2109,10 @@ class AgenticCREAgent:
         - PR-F: master report assembled from on-disk per-role reports
           (no-op when no role reports were produced — legacy path).
 
+        A sequence that came only from the agent's own text is reported
+        as ``status="unverified_sequence"`` with ``success=False``. See
+        ``_apply_sequence_provenance_guard``.
+
         Args:
             user_goal: The original user goal. Used to populate
                 ``MasterReport.user_goal``. May be empty for legacy
@@ -2043,6 +2127,11 @@ class AgenticCREAgent:
 
         # Fallback: try extracting from text
         self._extract_sequence_from_text()
+
+        # A prose-scraped sequence is not a design. Runs before the
+        # status block below so the "pending" branch cannot promote it
+        # to designed/success.
+        self._apply_sequence_provenance_guard()
 
         # Attach reasoning trace
         self._result.reasoning = self.get_reasoning_trace()
