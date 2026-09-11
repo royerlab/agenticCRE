@@ -180,9 +180,11 @@ agenticcre fetch-data --dry-run -a mouse_mm10_fasta -a mouse_mm10_gtf   # show w
 agenticcre fetch-data -a mouse_mm10_fasta -a mouse_mm10_gtf             # ~830 MB compressed
 ```
 
-Name the artifacts you want. Do not run `--tier 1` wholesale: it also selects the Zebrahub
-atlases, the peak-metadata cache, the sequence embeddings and two motif databases whose manifest
-source is `TBD` or truncated, so those entries cannot download. The genome and GTF entries
+Name the artifacts you want. Do not run `--tier 1` wholesale. Of the 19 tier-1 artifacts, 11
+cannot download, because the manifest source is `TBD` or truncated: four Zebrahub atlases, the
+ATAC peaks, the peak-metadata cache, two sets of sequence embeddings and three motif databases
+(`cisbp_pwm_celloracle`, `vierstra_v2` and `hocomoco_v12`, whose URL is truncated rather than
+`TBD`). The genome and GTF entries
 (`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`, `mouse_mm10_*`) carry real Ensembl,
 GENCODE and UCSC URLs.
 
