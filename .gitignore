@@ -378,4 +378,7 @@ analysis/designbench-review/runs-run3.json
 # patterns, and ux-prototypes/designbench-review-v2.html is a different path
 # and stays tracked.
 analysis/designbench-review/designbench-review-v2.html
+# The scrubbed public/supplement build, DBRV2_SCRUB=1. Same reasoning: 10 MB
+# and reproduced by the generator.
+analysis/designbench-review/designbench-review-v3.html
 analysis/designbench-review/runs-*.json

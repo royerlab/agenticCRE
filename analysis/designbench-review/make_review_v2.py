@@ -341,6 +341,56 @@ CT_STOP = {"fin", "liver", "brain", "comp", "max", "ran", "gut", "neuron", "eye"
 # Identity for collation comes from the name, which travels in the CSV.
 SLOTS = 1
 
+# DBRV2_SCRUB=1 rewrites absolute paths out of the page before it is written.
+# The reviewer-visible tool output quotes real shell transcripts, so the page
+# carries this filesystem 1,382 times over, plus a colleague's home directory.
+# Fine for an internal build; not for a public repo or a journal supplement.
+# Applied last, on the finished HTML, so nothing upstream has to know. OFF by
+# default, and when off it does not touch a single byte -- the internal build
+# must stay reproducible.
+SCRUB = bool(_os.environ.get("DBRV2_SCRUB"))
+
+# Order matters: the specific path before the bare token it contains, or
+# "/hpc/projects/data.science/yangjoon.kim" becomes "/hpc/projects/group/user".
+_SCRUB_RULES = (
+    ("/hpc/projects/data.science/yangjoon.kim", "/data/project"),
+    ("/hpc/scratch/group.data.science", "/data/scratch"),
+    ("/hpc/mydata/yang-joon.kim", "/data/mydata"),
+    ("/home/yang-joon.kim", "/home/user"),
+    ("/home/drk", "/home/user2"),
+    ("/hpc/projects/data.science", "/data/project"),
+    ("/hpc/reference", "/data/reference"),
+    ("/hpc/scratch", "/data/scratch"),
+    ("/hpc/apps", "/opt/apps"),
+    ("/hpc/slurm", "/opt/slurm"),
+    ("/hpc/mydata", "/data/mydata"),
+    ("group.data.science", "group"),
+    ("yang-joon.kim", "user"),
+    ("yangjoon.kim", "user"),
+    # The agent's own scratch directory flattens the repo path into dashes, so
+    # the username survives every rule above. 44 occurrences.
+    ("-hpc-projects-data-science-yangjoon-kim-github-repos-", "-project-"),
+    ("yangjoon-kim", "user"),
+    ("yang-joon-kim", "user"),
+    # Catch-alls, last, for cluster paths no specific rule named.
+    ("/hpc/projects", "/data/project"),
+    ("/hpc/", "/data/"),
+    # Bare username, last of all: a scratch path under the name alone rather
+    # than under the group. Ordered after every dotted and dashed form so
+    # "yangjoon.kim" is not left as "user.kim".
+    ("yangjoon", "user"),
+    ("yang-joon", "user"),
+)
+
+# The session scratch directory carries a pid. Literal replacement cannot reach
+# it, so this one is a pattern.
+_SCRUB_RE = ((re.compile(r"/tmp/claude-\d+"), "/tmp/session"),)
+
+# Anything on this list surviving the scrub fails the build. A scrub that
+# silently missed a case is worse than no scrub: it gets trusted.
+_SCRUB_FORBIDDEN = ("yang-joon", "yangjoon", "group.data.science",
+                    "/hpc/", "/home/drk", "/tmp/claude-", "data.science")
+
 # Apps Script /exec URL. While it is the placeholder the page disables Submit and
 # leaves Export CSV working, so the instrument is usable before a backend exists.
 ENDPOINT = _os.environ.get("DBRV2_ENDPOINT") or "__ENDPOINT__"
@@ -3174,6 +3224,20 @@ def main():
         if _stale != BUILD and _stale in _brand:
             raise SystemExit(
                 "the masthead still names %s while BUILD is %s." % (_stale, BUILD))
+
+    if SCRUB:
+        _before = len(out)
+        for _old, _new in _SCRUB_RULES:
+            out = out.replace(_old, _new)
+        for _pat, _new in _SCRUB_RE:
+            out = _pat.sub(_new, out)
+        _left = [f for f in _SCRUB_FORBIDDEN if f in out]
+        if _left:
+            raise SystemExit(
+                "DBRV2_SCRUB left %s in the page.\n"
+                "  Add a rule to _SCRUB_RULES. A partial scrub gets trusted."
+                % ", ".join(_left))
+        print("  scrubbed absolute paths: %d bytes -> %d" % (_before, len(out)))
 
     dest.write_text(out, encoding="utf-8")
     print("wrote %s (%.0f KB)  prescore_mode=%s"
