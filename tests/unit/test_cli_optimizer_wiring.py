@@ -19,8 +19,23 @@ from agenticcre.sdk.prompts import DEFAULT_OPTIMIZER_ENV
 
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
-    monkeypatch.delenv(DEFAULT_OPTIMIZER_ENV, raising=False)
+def _clean_env():
+    """Restore the lever afterwards, not just before.
+
+    The CLI writes os.environ directly -- it has to, because MCP subprocesses
+    inherit the environment. `monkeypatch.delenv(..., raising=False)` records
+    nothing to undo when the key is already absent, so the value written during
+    the test would survive teardown and pin an optimizer for every later test
+    module.
+    """
+    before = os.environ.get(DEFAULT_OPTIMIZER_ENV)
+    os.environ.pop(DEFAULT_OPTIMIZER_ENV, None)
+    try:
+        yield
+    finally:
+        os.environ.pop(DEFAULT_OPTIMIZER_ENV, None)
+        if before is not None:
+            os.environ[DEFAULT_OPTIMIZER_ENV] = before
 
 
 @pytest.fixture

@@ -11,6 +11,8 @@ means a benchmark run silently uses a different optimizer than the one it
 reports.
 """
 
+import os
+
 import pytest
 
 from agenticcre.cli.compute_policy import apply_compute_policy
@@ -35,8 +37,23 @@ def _gpu_node() -> ComputeProfile:
 
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
-    monkeypatch.delenv(DEFAULT_OPTIMIZER_ENV, raising=False)
+def _clean_env():
+    """Restore the lever afterwards, not just before.
+
+    `apply_compute_policy` writes os.environ directly -- it has to, because MCP
+    subprocesses inherit the environment. `monkeypatch.delenv(..., raising=
+    False)` records nothing to undo when the key is already absent, so the
+    value written during the test would survive teardown and leak the pinned
+    optimizer into every later test module.
+    """
+    before = os.environ.get(DEFAULT_OPTIMIZER_ENV)
+    os.environ.pop(DEFAULT_OPTIMIZER_ENV, None)
+    try:
+        yield
+    finally:
+        os.environ.pop(DEFAULT_OPTIMIZER_ENV, None)
+        if before is not None:
+            os.environ[DEFAULT_OPTIMIZER_ENV] = before
 
 
 class TestPrecedence:
