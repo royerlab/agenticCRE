@@ -155,9 +155,17 @@ CITATION_FIELD_NAMES = frozenset(
     }
 )
 
+#: The ``motif_db`` label that claims a real JASPAR 2024 scan. Blocker B1b:
+#: ``_scan_via_jaspar`` used to stamp this string on every result including
+#: ``jaspar_scan``'s consensus-regex fallback. It now assigns this label at
+#: exactly one place, downstream of the ``database_is_real`` and
+#: ``p_values_available`` gates, so a fallback can never wear it. Grep for
+#: the constant, not the string, to audit where the claim is made.
+JASPAR_2024_DB_LABEL = "jaspar_2024"
+
 #: Set of valid motif_db identifiers (kept centralized so signature
 #: validation, defaults, and tests all reference the same source).
-SUPPORTED_MOTIF_DBS = ("cisbp", "jaspar_2024", "hocomoco_v12", "vierstra_v2")
+SUPPORTED_MOTIF_DBS = ("cisbp", JASPAR_2024_DB_LABEL, "hocomoco_v12", "vierstra_v2")
 
 #: Per-organism default motif_db (revised §3.1, 2026-05-08).
 #: Zebrafish -> CisBP (5,298 PWMs with native zebrafish coverage incl. MHB
@@ -388,8 +396,40 @@ def _scan_via_jaspar(
     organism: str,
     tf_filter: Optional[List[str]],
 ) -> Dict[str, Any]:
-    """Thin adapter that reuses jaspar_tools.jaspar_scan."""
+    """
+    Thin adapter that reuses ``jaspar_tools.jaspar_scan``.
+
+    Blocker B1b: this adapter used to stamp ``motif_db="jaspar_2024"`` on
+    whatever came back, including ``jaspar_scan``'s consensus-regex
+    fallback, which at the time fired for every call and carried a
+    hardcoded ``pvalue = 0.0001``. It now REFUSES a result that is not a
+    real database scan instead of relabelling it: a fallback reaches the
+    caller as an empty match list plus an explicit error, never as a
+    2024-database result.
+    """
     from agenticcre.sdk.tools.jaspar_tools import jaspar_scan as _jaspar_scan
+
+    def _refuse(error: str, db_label: str) -> Dict[str, Any]:
+        return {
+            "matches": [],
+            "metadata": {
+                # Never JASPAR_2024_DB_LABEL unless a real JASPAR scan
+                # produced it.
+                "motif_db": db_label,
+                "motif_db_is_real": db_label == JASPAR_2024_DB_LABEL,
+                "p_threshold": p_threshold,
+                "organism": organism,
+                "n_motifs_scanned": 0,
+                "n_matches": 0,
+                "sequence_length": len(sequence),
+                "coverage_caveat": COVERAGE_CAVEAT,
+                "statistics_caveat": STATISTICS_CAVEAT,
+                "multiple_testing_correction": "none",
+                "n_tests": 0,
+                "background_model": "uniform (0.25 per base)",
+                "error": error,
+            },
+        }
 
     raw = _jaspar_scan(
         sequence=sequence,
@@ -400,21 +440,28 @@ def _scan_via_jaspar(
     )
 
     if "error" in raw:
-        # Surface the error inside the canonical schema so the caller
-        # sees the caveat regardless.
-        return {
-            "matches": [],
-            "metadata": {
-                "motif_db": "jaspar_2024",
-                "p_threshold": p_threshold,
-                "organism": organism,
-                "n_motifs_scanned": 0,
-                "n_matches": 0,
-                "sequence_length": len(sequence),
-                "coverage_caveat": COVERAGE_CAVEAT,
-                "error": raw["error"],
-            },
-        }
+        return _refuse(raw["error"], JASPAR_2024_DB_LABEL)
+
+    # Refuse to present a non-database result as a database scan. A
+    # missing flag is treated as not-real: an older or patched
+    # jaspar_scan that does not declare provenance gets no benefit of the
+    # doubt here.
+    if not raw.get("database_is_real", False):
+        return _refuse(
+            "jaspar_scan did not return a real motif-database result "
+            f"(database={raw.get('database')!r}, "
+            f"database_is_real={raw.get('database_is_real')!r}). "
+            "fimo_scan refuses to relabel a fallback as a real database. "
+            + str(raw.get("warning", "")),
+            str(raw.get("database", "unknown")),
+        )
+    if not raw.get("p_values_available", False):
+        return _refuse(
+            "jaspar_scan returned no p-values "
+            f"(p_values_available={raw.get('p_values_available')!r}), so "
+            "fimo_scan cannot populate the p_value field it documents.",
+            str(raw.get("database", "unknown")),
+        )
 
     wanted = {t.upper() for t in (tf_filter or [])}
     matches: List[Dict[str, Any]] = []
@@ -429,21 +476,39 @@ def _scan_via_jaspar(
                 "position": int(hit.get("start", 0)),
                 "strand": hit.get("strand", "+"),
                 "score": float(hit.get("score", 0.0)),
-                "p_value": float(hit.get("pvalue", 1.0)),
+                "p_value": float(hit.get("pvalue")),
                 "matched_sequence": hit.get("matched_seq", ""),
             }
         )
 
+    n_motifs_scanned = int(raw.get("n_motifs_in_db", 0) or len(matches))
+    n_positions = max(0, len(sequence))
     return {
         "matches": matches,
         "metadata": {
-            "motif_db": "jaspar_2024",
+            # Reached only past the database_is_real + p_values_available
+            # gates above. This is the ONLY assignment of the real-database
+            # label in this function.
+            "motif_db": JASPAR_2024_DB_LABEL,
+            "motif_db_is_real": True,
+            "jaspar_release": raw.get("database"),
             "p_threshold": p_threshold,
             "organism": organism,
-            "n_motifs_scanned": int(raw.get("unique_tfs", len(matches))),
+            "n_motifs_scanned": n_motifs_scanned,
             "n_matches": len(matches),
             "sequence_length": len(sequence),
             "coverage_caveat": COVERAGE_CAVEAT,
+            "statistics_caveat": STATISTICS_CAVEAT,
+            "multiple_testing_correction": "none",
+            # Upper bound on the hypotheses this scan tested: one per
+            # (motif, start position, strand). Divide p_threshold by this
+            # for a family-wise bound; the tool does not do it for you.
+            "n_tests": n_motifs_scanned * n_positions * 2,
+            "background_model": (
+                "uniform (FIMO default, 0.25 per base) — NOT the base "
+                "composition of the organism or of the scanned sequence"
+            ),
+            "p_value_basis": "grelu_fimo_uniform_background",
         },
     }
 
@@ -699,7 +764,7 @@ def _scan_with_pwms(
     if not motifs:
         return []
 
-    # Pre-encode sequence as int index per base (N -> 4 placeholder).
+    # Pre-encode sequence as int index per base (N maps to the sentinel index 4).
     seq_idx = np.array(
         [_BASE_TO_INDEX.get(b, 4) for b in sequence], dtype=np.int8
     )

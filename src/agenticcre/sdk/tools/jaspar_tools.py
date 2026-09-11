@@ -19,11 +19,73 @@ Usage:
     )
     for motif in result["motifs"]:
         print(f"{motif['tf_name']}: {motif['score']:.2f} at {motif['start']}")
+
+Which gReLU API this uses, and why it changed (blocker B1b, 2026-09-11)
+----------------------------------------------------------------------
+This module used to import ``get_motif_database`` from
+``grelu.interpret.motifs``. That function does not exist in any published
+gReLU release (checked against gReLU 1.1.0, whose ``motifs`` module exports
+``compare_motifs``, ``motifs_to_strings``, ``read_meme_file``,
+``run_tomtom``, ``scan_sequences``, ``score_motifs``, ``score_sites`` and
+``trim_pwm``). The import therefore raised ``ImportError`` on every call,
+every call fell through to ``_scan_with_fallback``, and that fallback
+regex-matched three hardcoded consensus strings and stamped every hit with
+``pvalue = 0.0001`` marked in-code as a stand-in. So 100% of users,
+authors included, received three fabricated p-values, and ``comp_bio_tools._scan_via_jaspar``
+relabelled the result ``jaspar_2024`` on the way out.
+
+The real API is two calls:
+
+  * ``grelu.io.motifs.get_jaspar(release=, collection=, tax_group=)``
+    returns ``{name: PPM}`` for a real JASPAR release. It reads pyjaspar's
+    bundled SQLite releases, so it needs no network.
+  * ``grelu.interpret.motifs.scan_sequences(seqs=, motifs=, pthresh=)``
+    returns a DataFrame of FIMO hits with the columns ``motif``,
+    ``sequence``, ``seq_idx``, ``start``, ``end``, ``strand``,
+    ``fimo_score`` and ``fimo_p-value``. Note the column names: gReLU's own
+    docstring still advertises ``score`` / ``pval``, which the installed
+    version does not emit.
+
+Every result now carries ``database_is_real`` and ``p_values_available``.
+The consensus-regex fallback sets both to ``False``, reports
+``database="fallback_consensus_regex"``, and emits ``pvalue: None`` — it no
+longer invents a number. ``comp_bio_tools._scan_via_jaspar`` refuses a
+result with ``database_is_real=False`` rather than relabelling it.
 """
 
 from typing import Any, Dict, List, Optional
 
 import numpy as np
+
+#: Public ``database`` values mapped onto real ``grelu.io.motifs.get_jaspar``
+#: query arguments. Keys are the only accepted ``database`` values; a value
+#: with no ``tax_group`` means the whole collection for that release.
+JASPAR_DATABASE_QUERIES: Dict[str, Dict[str, str]] = {
+    "JASPAR2024_CORE_vertebrates": {
+        "release": "JASPAR2024",
+        "collection": "CORE",
+        "tax_group": "vertebrates",
+    },
+    "JASPAR2024_CORE_all": {
+        "release": "JASPAR2024",
+        "collection": "CORE",
+    },
+    "JASPAR2022_CORE_vertebrates": {
+        "release": "JASPAR2022",
+        "collection": "CORE",
+        "tax_group": "vertebrates",
+    },
+}
+
+#: ``database`` label the consensus-regex fallback reports. Deliberately not
+#: a JASPAR name: no code path may present the fallback as a real database.
+FALLBACK_DATABASE_LABEL = "fallback_consensus_regex"
+
+#: ``database`` values that denote an actual motif database. Anything not in
+#: here (i.e. the fallback) must not be presented as a database scan.
+#: ``comp_bio_tools._scan_via_jaspar`` gates on ``database_is_real``, which
+#: is derived from this set.
+REAL_MOTIF_DATABASES = frozenset(JASPAR_DATABASE_QUERIES)
 
 
 def jaspar_scan(
@@ -54,22 +116,39 @@ def jaspar_scan(
             - motifs: List of motif hit dicts, each containing:
                 - tf_name: Transcription factor name
                 - tf_family: TF family (e.g., "bHLH", "Homeodomain")
-                - motif_id: JASPAR matrix ID (e.g., "MA0499.2")
-                - score: PWM match score
-                - pvalue: P-value of the match
+                - motif_id: JASPAR matrix ID (e.g., "MA0499.3")
+                - score: FIMO log-odds score
+                - pvalue: FIMO p-value of the match, or ``None`` on the
+                  fallback path, which computes no p-value at all
+                - pvalue_basis: ``"grelu_fimo_uniform_background"`` or
+                  ``"not_computed"``
                 - start: Start position in sequence
                 - end: End position in sequence
                 - strand: Strand (+/-)
                 - matched_seq: Matched sequence fragment
-            - n_motifs: Total number of motifs found
+            - n_motifs: Total number of motif HITS returned (capped by top_n)
+            - n_motifs_in_db: Number of PWMs actually scanned
             - unique_tfs: Number of unique TFs
             - tf_summary: Dict mapping TF name to hit count
             - sequence_length: Length of input sequence
+            - database: The resolved database label. On the fallback path
+              this is ``FALLBACK_DATABASE_LABEL``, never a JASPAR name.
+            - database_is_real: True only for an actual JASPAR scan.
+            - p_values_available: True only when ``pvalue`` is a real number.
+            - multiple_testing_correction: always ``"none"`` — see below.
+
+    Statistical caveats (both real, both unfixed):
+        * The p-values are RAW. No multiple-testing correction is applied,
+          here or anywhere in this package. One scan tests roughly
+          ``n_motifs_in_db x positions x 2`` hypotheses.
+        * FIMO's null model assumes a uniform base composition. Hit counts
+          rise with the GC content of the input, so they are not comparable
+          between sequences of different GC content.
 
     Example:
         >>> result = jaspar_scan("ATCGATCG" * 50, pval_threshold=0.001)
         >>> for m in result["motifs"][:5]:
-        ...     print(f"{m['tf_name']}: p={m['pvalue']:.2e}")
+        ...     print(f"{m['tf_name']}: p={m['pvalue']}")
     """
     # Validate sequence
     sequence = sequence.upper()
@@ -81,91 +160,113 @@ def jaspar_scan(
             "sequence_length": len(sequence),
         }
 
+    if database not in JASPAR_DATABASE_QUERIES:
+        return {
+            "error": (
+                f"Unknown database {database!r}. Supported: "
+                f"{sorted(JASPAR_DATABASE_QUERIES)}."
+            ),
+            "sequence_length": len(sequence),
+        }
+
     try:
-        # Try using gReLU for motif scanning
-        from grelu.interpret.motifs import scan_sequences, get_motif_database
-
-        # Get JASPAR motifs
-        try:
-            motif_db = get_motif_database(database)
-        except Exception:
-            # Fall back to a default if specific database not found
-            motif_db = get_motif_database("JASPAR2022_CORE_vertebrates")
-
-        # Scan sequence
-        hits = scan_sequences(
-            sequences=[sequence],
-            motifs=motif_db,
-            pval_threshold=pval_threshold,
-        )
-
-        # Process results
-        motifs = []
-        tf_counts = {}
-
-        for hit in hits:
-            if len(motifs) >= top_n:
-                break
-
-            tf_name = hit.get("motif_name", "Unknown")
-            motif_id = hit.get("motif_id", "")
-            score = float(hit.get("score", 0))
-            pvalue = float(hit.get("pvalue", 1.0))
-            start = int(hit.get("start", 0))
-            end = int(hit.get("end", 0))
-            strand = hit.get("strand", "+")
-
-            # Extract matched sequence
-            if return_positions and start < len(sequence):
-                matched_seq = sequence[start:end]
-            else:
-                matched_seq = ""
-
-            # Determine TF family (simplified)
-            tf_family = _infer_tf_family(tf_name)
-
-            motif_dict = {
-                "tf_name": tf_name,
-                "tf_family": tf_family,
-                "motif_id": motif_id,
-                "score": score,
-                "pvalue": pvalue,
-                "strand": strand,
-            }
-
-            if return_positions:
-                motif_dict.update({
-                    "start": start,
-                    "end": end,
-                    "matched_seq": matched_seq,
-                })
-
-            motifs.append(motif_dict)
-
-            # Count TFs
-            tf_counts[tf_name] = tf_counts.get(tf_name, 0) + 1
-
-        return {
-            "motifs": motifs,
-            "n_motifs": len(motifs),
-            "unique_tfs": len(tf_counts),
-            "tf_summary": tf_counts,
-            "sequence_length": len(sequence),
-            "pval_threshold": pval_threshold,
-            "database": database,
-        }
-
-    except ImportError:
-        # Fall back to manual PWM scanning if gReLU not available
+        # Real gReLU API. `get_jaspar` reads pyjaspar's bundled SQLite
+        # releases (no network); `scan_sequences` runs memelite's FIMO.
+        from grelu.interpret.motifs import scan_sequences
+        from grelu.io.motifs import get_jaspar
+    except ImportError as exc:
         return _scan_with_fallback(
-            sequence, pval_threshold, top_n, return_positions
+            sequence,
+            pval_threshold,
+            top_n,
+            return_positions,
+            reason=(
+                f"gReLU is not importable ({exc}), so no real JASPAR "
+                f"database could be loaded."
+            ),
         )
 
+    try:
+        motif_ppms = get_jaspar(**JASPAR_DATABASE_QUERIES[database])
+        hits = scan_sequences(
+            seqs=[sequence],
+            motifs=motif_ppms,
+            pthresh=pval_threshold,
+        )
     except Exception as e:
+        # A real database was requested and could not be scanned. Say so;
+        # do NOT quietly substitute the fallback for a named JASPAR release.
         return {
-            "error": f"Motif scanning failed: {str(e)}",
+            "error": (
+                f"JASPAR scan against {database!r} failed: "
+                f"{type(e).__name__}: {e}"
+            ),
+            "database": database,
+            "database_is_real": True,
+            "p_values_available": False,
             "sequence_length": len(sequence),
         }
+
+    motifs: List[Dict[str, Any]] = []
+    tf_counts: Dict[str, int] = {}
+
+    for _, hit in hits.iterrows():
+        if len(motifs) >= top_n:
+            break
+
+        # gReLU 1.1.0 keys motifs as "<matrix_id>_<tf_name>", e.g.
+        # "MA0499.3_MYOD1". Split on the FIRST underscore only: TF names
+        # contain underscores and "::" for heterodimers.
+        raw_name = str(hit["motif"])
+        motif_id, _, tf_name = raw_name.partition("_")
+        if not tf_name:
+            motif_id, tf_name = "", raw_name
+
+        score = float(hit["fimo_score"])
+        pvalue = float(hit["fimo_p-value"])
+        start = int(hit["start"])
+        end = int(hit["end"])
+        strand = str(hit["strand"])
+
+        matched_seq = str(hit.get("matched_seq", "") or "")
+        if return_positions and not matched_seq and start < len(sequence):
+            matched_seq = sequence[start:end]
+
+        motif_dict: Dict[str, Any] = {
+            "tf_name": tf_name,
+            "tf_family": _infer_tf_family(tf_name),
+            "motif_id": motif_id,
+            "score": score,
+            "pvalue": pvalue,
+            "pvalue_basis": "grelu_fimo_uniform_background",
+            "strand": strand,
+        }
+
+        if return_positions:
+            motif_dict.update({
+                "start": start,
+                "end": end,
+                "matched_seq": matched_seq,
+            })
+
+        motifs.append(motif_dict)
+        tf_counts[tf_name] = tf_counts.get(tf_name, 0) + 1
+
+    return {
+        "motifs": motifs,
+        "n_motifs": len(motifs),
+        "n_motifs_in_db": len(motif_ppms),
+        "n_hits_before_top_n": int(len(hits)),
+        "unique_tfs": len(tf_counts),
+        "tf_summary": tf_counts,
+        "sequence_length": len(sequence),
+        "pval_threshold": pval_threshold,
+        "database": database,
+        "database_is_real": True,
+        "p_values_available": True,
+        "multiple_testing_correction": "none",
+        "background_model": "uniform (FIMO default); hit counts rise with GC content",
+    }
 
 
 def _infer_tf_family(tf_name: str) -> str:
@@ -199,29 +300,54 @@ def _scan_with_fallback(
     pval_threshold: float,
     top_n: int,
     return_positions: bool,
+    reason: str = "gReLU is not available.",
 ) -> Dict[str, Any]:
     """
-    Fallback motif scanning using basic PWM matching.
+    Last-resort consensus-string matcher for environments without gReLU.
 
-    This is a simplified implementation when gReLU is not available.
+    This is NOT a motif database scan. It regex-matches three hardcoded
+    IUPAC consensus strings and computes no statistics of any kind:
+
+    * ``pvalue`` is ``None`` and ``pvalue_basis`` is ``"not_computed"``.
+      This function previously stamped every hit with
+      a hardcoded ``pvalue = 0.0001``, which is where blocker B1b's
+      fabricated p-value came from. There is no PWM and no null model
+      here, so there is no p-value to report.
+    * ``score`` is the matched string's LENGTH, not a log-odds score. It
+      is reported as ``score_basis="match_length"`` so it cannot be read
+      as a PWM score.
+    * ``database`` is ``FALLBACK_DATABASE_LABEL`` and
+      ``database_is_real`` is ``False``. No caller may relabel this as a
+      JASPAR release.
+    * ``motif_id`` is a local ``consensus:<name>`` identifier. These hits
+      carry NO JASPAR accession. They used to claim ``MA0499.2``,
+      ``MA0052.4`` and ``MA0083.3``; the consensus strings were never
+      derived from those matrices, and two of the three accessions do not
+      even exist in JASPAR 2024 (MyoD is MA0499.3 and MEF2A is MA0052.5
+      in the CORE vertebrates set actually shipped by pyjaspar).
+
+    ``pval_threshold`` is accepted for signature compatibility and is
+    recorded in the response as ``pval_threshold_ignored``. It cannot be
+    applied: nothing here produces a p-value to compare it against.
     """
-    # Define some basic muscle-related motifs for demonstration
-    # In practice, you would load full JASPAR database
+    # Three textbook IUPAC consensus strings. Not a database, not a
+    # substitute for one — a smoke-test path only. No JASPAR accession is
+    # asserted: the `consensus:` prefix marks these as local identifiers.
     BASIC_MOTIFS = {
         "MyoD": {
             "consensus": "CANNTG",
             "family": "bHLH",
-            "motif_id": "MA0499.2",
+            "motif_id": "consensus:MyoD_CANNTG",
         },
         "Mef2": {
             "consensus": "YTAWWWWTAR",
             "family": "MADS-box",
-            "motif_id": "MA0052.4",
+            "motif_id": "consensus:Mef2_YTAWWWWTAR",
         },
         "SRF": {
             "consensus": "CCWWWWWWGG",
             "family": "MADS-box",
-            "motif_id": "MA0083.3",
+            "motif_id": "consensus:SRF_CCWWWWWWGG",
         },
     }
 
@@ -254,39 +380,57 @@ def _scan_with_fallback(
                     start = len(sequence) - end
                     end = len(sequence) - match.start()
 
-                # Simplified scoring (would need proper PWM for accurate scores)
-                score = len(match.group())
-                pvalue = 0.0001  # Placeholder
+                if len(motifs) >= top_n:
+                    break
 
-                if pvalue <= pval_threshold and len(motifs) < top_n:
-                    motif_dict = {
-                        "tf_name": tf_name,
-                        "tf_family": motif_info["family"],
-                        "motif_id": motif_info["motif_id"],
-                        "score": score,
-                        "pvalue": pvalue,
-                        "strand": strand,
-                    }
+                motif_dict = {
+                    "tf_name": tf_name,
+                    "tf_family": motif_info["family"],
+                    "motif_id": motif_info["motif_id"],
+                    # Match length, NOT a PWM log-odds score.
+                    "score": float(len(match.group())),
+                    "score_basis": "match_length",
+                    # No PWM, no null model, therefore no p-value.
+                    "pvalue": None,
+                    "pvalue_basis": "not_computed",
+                    "strand": strand,
+                }
 
-                    if return_positions:
-                        motif_dict.update({
-                            "start": start,
-                            "end": end,
-                            "matched_seq": sequence[start:end],
-                        })
+                if return_positions:
+                    motif_dict.update({
+                        "start": start,
+                        "end": end,
+                        "matched_seq": sequence[start:end],
+                    })
 
-                    motifs.append(motif_dict)
-                    tf_counts[tf_name] = tf_counts.get(tf_name, 0) + 1
+                motifs.append(motif_dict)
+                tf_counts[tf_name] = tf_counts.get(tf_name, 0) + 1
 
     return {
         "motifs": motifs,
         "n_motifs": len(motifs),
+        "n_motifs_in_db": len(BASIC_MOTIFS),
         "unique_tfs": len(tf_counts),
         "tf_summary": tf_counts,
         "sequence_length": len(sequence),
-        "pval_threshold": pval_threshold,
-        "database": "fallback_basic",
-        "note": "Using simplified fallback scanning. Install gReLU for full JASPAR.",
+        "pval_threshold_ignored": pval_threshold,
+        "database": FALLBACK_DATABASE_LABEL,
+        "database_is_real": False,
+        "p_values_available": False,
+        "multiple_testing_correction": "none",
+        "warning": (
+            "NOT A MOTIF DATABASE SCAN. "
+            f"{reason} "
+            f"This response comes from a consensus-string regex over "
+            f"{len(BASIC_MOTIFS)} hardcoded IUPAC patterns "
+            f"({', '.join(BASIC_MOTIFS)}), not from JASPAR or any other "
+            "motif database. No p-value was computed: every hit reports "
+            "pvalue=None. `score` is the matched string's length, not a "
+            "log-odds score. Do not report these hits as a JASPAR result, "
+            "and do not compare them to a real scan. Install gReLU "
+            "(grelu.io.motifs.get_jaspar + "
+            "grelu.interpret.motifs.scan_sequences) for a real scan."
+        ),
     }
 
 
@@ -298,43 +442,85 @@ def _reverse_complement(sequence: str) -> str:
 
 def get_jaspar_motif_info(
     motif_id: str,
+    database: str = "JASPAR2024_CORE_vertebrates",
 ) -> Dict[str, Any]:
     """
     Get information about a specific JASPAR motif.
 
     Args:
-        motif_id: JASPAR matrix ID (e.g., "MA0499.2")
+        motif_id: JASPAR matrix ID (e.g., "MA0499.3"). Matching is exact
+            on the matrix ID, including the version suffix.
+        database: One of ``JASPAR_DATABASE_QUERIES``.
 
     Returns:
-        Dict with motif information including consensus, TF name, etc.
+        Dict with ``motif_id``, ``tf_name``, ``consensus`` (the per-position
+        argmax of the PPM, IUPAC single letters only), ``family`` (inferred
+        by ``_infer_tf_family``, a name heuristic — not a JASPAR field),
+        ``length``, ``pwm`` (the position probability matrix as a nested
+        list, shape (L, 4), A/C/G/T columns) and ``database``.
+
+        ``tf_class`` and ``species`` are NOT returned. gReLU's
+        ``get_jaspar`` hands back only ``{name: PPM}``, so this module has
+        no access to JASPAR's structural class or species annotations;
+        returning an invented value for them would be fabrication. Query
+        the JASPAR REST API directly if you need those fields.
     """
+    if database not in JASPAR_DATABASE_QUERIES:
+        return {
+            "error": (
+                f"Unknown database {database!r}. Supported: "
+                f"{sorted(JASPAR_DATABASE_QUERIES)}."
+            ),
+            "motif_id": motif_id,
+        }
+
     try:
-        from grelu.interpret.motifs import get_motif_database
-
-        db = get_motif_database("JASPAR2024_CORE_vertebrates")
-
-        for motif in db:
-            if motif.get("id") == motif_id:
-                return {
-                    "motif_id": motif_id,
-                    "tf_name": motif.get("name", "Unknown"),
-                    "consensus": motif.get("consensus", ""),
-                    "tf_class": motif.get("class", "Unknown"),
-                    "family": motif.get("family", "Unknown"),
-                    "species": motif.get("species", []),
-                    "pwm": motif.get("pwm", None),
-                }
-
+        from grelu.io.motifs import get_jaspar
+    except ImportError as exc:
         return {
-            "error": f"Motif {motif_id} not found in database",
+            "error": f"gReLU is not importable ({exc}); cannot read JASPAR.",
             "motif_id": motif_id,
         }
 
-    except ImportError:
+    try:
+        motif_ppms = get_jaspar(**JASPAR_DATABASE_QUERIES[database])
+    except Exception as e:
         return {
-            "error": "gReLU not available for motif database access",
+            "error": (
+                f"Could not load {database!r}: {type(e).__name__}: {e}"
+            ),
             "motif_id": motif_id,
         }
+
+    for raw_name, ppm in motif_ppms.items():
+        this_id, _, tf_name = str(raw_name).partition("_")
+        if this_id != motif_id:
+            continue
+        # gReLU returns PPMs of shape (4, L) with A/C/G/T rows.
+        arr = np.asarray(ppm, dtype=float)
+        if arr.ndim != 2 or 4 not in arr.shape:
+            return {
+                "error": f"Unexpected PPM shape {arr.shape} for {motif_id}.",
+                "motif_id": motif_id,
+            }
+        if arr.shape[0] == 4 and arr.shape[1] != 4:
+            arr = arr.T  # -> (L, 4)
+        consensus = "".join("ACGT"[int(i)] for i in arr.argmax(axis=1))
+        return {
+            "motif_id": motif_id,
+            "tf_name": tf_name or raw_name,
+            "consensus": consensus,
+            "family": _infer_tf_family(tf_name or raw_name),
+            "length": int(arr.shape[0]),
+            "pwm": arr.tolist(),
+            "database": database,
+        }
+
+    return {
+        "error": f"Motif {motif_id} not found in {database}",
+        "motif_id": motif_id,
+        "n_motifs_searched": len(motif_ppms),
+    }
 
 
 def summarize_motif_hits(

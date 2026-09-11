@@ -1,0 +1,326 @@
+"""
+Blocker B1(b): ``jaspar_scan`` must not fabricate a p-value, and no code
+path may relabel its fallback as a real database.
+
+The original defect, in three parts:
+
+1. ``jaspar_tools`` imported ``get_motif_database`` from
+   ``grelu.interpret.motifs``. That function exists in no published gReLU
+   release, so the import raised ``ImportError`` on every call and every
+   call fell through to the fallback.
+2. That fallback set ``pvalue = 0.0001`` as a stand-in over three
+   hardcoded consensus strings, so 100% of users received a fabricated
+   p-value, and it claimed JASPAR accessions (MA0499.2, MA0052.4,
+   MA0083.3) that the consensus strings were never derived from — two of
+   which do not exist in JASPAR 2024 at all.
+3. ``comp_bio_tools._scan_via_jaspar`` then stamped ``motif_db``
+   ``"jaspar_2024"`` on the result, presenting it as a 2024-database scan.
+"""
+
+from __future__ import annotations
+
+import ast
+import inspect
+
+import pytest
+
+from agenticcre.sdk.tools import comp_bio_tools as cbt
+from agenticcre.sdk.tools import jaspar_tools as jt
+
+
+def _grelu_jaspar_available() -> bool:
+    try:
+        from grelu.interpret.motifs import scan_sequences  # noqa: F401
+        from grelu.io.motifs import get_jaspar  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
+requires_grelu = pytest.mark.skipif(
+    not _grelu_jaspar_available(),
+    reason="gReLU + pyjaspar not importable in this environment",
+)
+
+#: 223 bp with a strong KLF/SP1 GC-box and an E-box planted in the middle.
+_SEQ = "ACGT" * 25 + "GGGGCGGGGC" + "CAGCTG" + "ACGT" * 25
+
+
+class TestBrokenImportIsGone:
+    """The non-existent gReLU symbol must not be imported anywhere."""
+
+    def test_no_get_motif_database_import(self):
+        """Parse the module: the name may appear in prose explaining the
+        fix, but must not be imported or referenced as code."""
+        tree = ast.parse(inspect.getsource(jt))
+
+        imported = [
+            f"line {node.lineno}: from {node.module} import "
+            f"{alias.name}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if alias.name == "get_motif_database"
+        ]
+        assert not imported, f"non-existent gReLU symbol imported: {imported}"
+
+        referenced = [
+            f"line {node.lineno}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and node.id == "get_motif_database"
+        ] + [
+            f"line {node.lineno}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and node.attr == "get_motif_database"
+        ]
+        assert not referenced, (
+            f"non-existent gReLU symbol referenced at: {referenced}"
+        )
+
+        # The real API must be imported instead.
+        real = {
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+        }
+        assert {"get_jaspar", "scan_sequences"} <= real, (
+            f"expected the real gReLU API to be imported; got {sorted(real)}"
+        )
+
+    @requires_grelu
+    def test_the_symbol_really_does_not_exist(self):
+        """Guard the premise: if a future gReLU adds it, revisit this."""
+        import grelu.interpret.motifs as m
+
+        assert not hasattr(m, "get_motif_database"), (
+            "gReLU now exports get_motif_database; the workaround in "
+            "jaspar_tools can be reconsidered."
+        )
+
+    def test_every_declared_database_maps_to_a_real_query(self):
+        schema = next(
+            s for s in jt.JASPAR_TOOL_SCHEMAS if s["name"] == "jaspar_scan"
+        )
+        declared = set(schema["input_schema"]["properties"]["database"]["enum"])
+        assert declared == set(jt.JASPAR_DATABASE_QUERIES), (
+            "the tool schema advertises databases the code cannot resolve"
+        )
+
+
+@requires_grelu
+class TestRealJasparPathProducesRealPValues:
+    """The repaired path returns derived FIMO p-values, not a constant."""
+
+    def test_scan_reports_a_real_database(self):
+        result = jt.jaspar_scan(_SEQ, pval_threshold=1e-4, top_n=50)
+
+        assert "error" not in result, result.get("error")
+        assert result["database"] == "JASPAR2024_CORE_vertebrates"
+        assert result["database_is_real"] is True
+        assert result["p_values_available"] is True
+        # A real CORE vertebrates release is ~879 matrices, not 3.
+        assert result["n_motifs_in_db"] > 500
+        assert result["motifs"], "expected hits on a GC-box + E-box sequence"
+
+    def test_p_values_are_not_a_hardcoded_constant(self):
+        result = jt.jaspar_scan(_SEQ, pval_threshold=1e-3, top_n=200)
+        pvals = [m["pvalue"] for m in result["motifs"]]
+
+        assert len(pvals) >= 5, "need several hits to test for a constant"
+        # The fabricated value was exactly 0.0001 on every hit.
+        assert 0.0001 not in pvals
+        assert len(set(pvals)) > 1, (
+            f"every hit shares one p-value ({pvals[0]}) — that is the "
+            f"fabrication signature"
+        )
+        for m in result["motifs"]:
+            assert m["pvalue_basis"] == "grelu_fimo_uniform_background"
+            assert 0.0 < m["pvalue"] <= 1e-3
+        # Threshold is honoured, not ignored.
+        assert max(pvals) <= 1e-3
+
+    def test_statistical_limitations_are_in_the_payload(self):
+        result = jt.jaspar_scan(_SEQ, pval_threshold=1e-4, top_n=10)
+        assert result["multiple_testing_correction"] == "none"
+        assert "uniform" in result["background_model"].lower()
+        assert "gc" in result["background_model"].lower()
+
+    def test_unknown_database_is_refused_not_silently_substituted(self):
+        result = jt.jaspar_scan(_SEQ, database="JASPAR1066_CORE_dragons")
+        assert "error" in result
+        assert "JASPAR1066_CORE_dragons" in result["error"]
+        assert result.get("database_is_real") is not True
+
+    def test_motif_info_resolves_a_real_matrix(self):
+        # MA0499.3 is the MyoD1 matrix actually present in JASPAR 2024
+        # CORE vertebrates. MA0499.2 (which the old fallback claimed) is
+        # not in that release.
+        info = jt.get_jaspar_motif_info("MA0499.3")
+        assert "error" not in info, info.get("error")
+        assert info["tf_name"] == "MYOD1"
+        assert info["length"] == len(info["consensus"])
+        assert set(info["consensus"]) <= set("ACGT")
+        assert len(info["pwm"]) == info["length"]
+        # Fields gReLU cannot supply must be absent, not invented.
+        assert "tf_class" not in info
+        assert "species" not in info
+
+    def test_motif_info_reports_a_miss_rather_than_guessing(self):
+        info = jt.get_jaspar_motif_info("MA0499.2")
+        assert "error" in info
+        assert "not found" in info["error"]
+
+
+class TestFallbackCarriesNoFabricatedStatistics:
+    """The fallback may exist, but it must invent nothing."""
+
+    def _fallback(self):
+        return jt._scan_with_fallback(
+            _SEQ + "CAGCTG" + "CCAAATTTGG",
+            1e-4,
+            50,
+            True,
+            reason="simulated: gReLU absent.",
+        )
+
+    def test_no_p_value_is_reported(self):
+        result = self._fallback()
+        assert result["motifs"], "fixture should produce consensus hits"
+        for m in result["motifs"]:
+            assert m["pvalue"] is None
+            assert m["pvalue_basis"] == "not_computed"
+        assert result["p_values_available"] is False
+
+    def test_database_label_is_not_a_jaspar_name(self):
+        result = self._fallback()
+        assert result["database"] == jt.FALLBACK_DATABASE_LABEL
+        assert "jaspar" not in result["database"].lower()
+        assert result["database_is_real"] is False
+        assert result["database"] not in jt.REAL_MOTIF_DATABASES
+
+    def test_no_jaspar_accession_is_claimed(self):
+        """The consensus strings were never derived from a JASPAR matrix."""
+        result = self._fallback()
+        for m in result["motifs"]:
+            assert m["motif_id"].startswith("consensus:")
+            # MA#### is the JASPAR accession format.
+            assert not m["motif_id"].startswith("MA")
+
+    def test_score_is_labelled_as_match_length(self):
+        result = self._fallback()
+        for m in result["motifs"]:
+            assert m["score_basis"] == "match_length"
+            assert m["score"] == float(len(m["matched_seq"]))
+
+    def test_warning_says_it_is_not_a_database_scan(self):
+        result = self._fallback()
+        warning = result["warning"].lower()
+        assert "not a motif database scan" in warning
+        assert "no p-value" in warning
+        assert "simulated: grelu absent." in warning
+
+    def test_top_n_is_honoured(self):
+        result = jt._scan_with_fallback("CAGCTG" * 40, 1e-4, 3, True)
+        assert result["n_motifs"] == 3
+
+
+class TestNoDownstreamRelabel:
+    """``fimo_scan`` must refuse a fallback, never rename it jaspar_2024."""
+
+    def _force_fallback(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod,
+            "jaspar_scan",
+            lambda **kw: jt._scan_with_fallback(
+                kw["sequence"],
+                kw["pval_threshold"],
+                kw["top_n"],
+                True,
+                reason="simulated: gReLU absent.",
+            ),
+        )
+
+    def test_fallback_is_refused_not_relabelled(self, monkeypatch):
+        self._force_fallback(monkeypatch)
+
+        result = cbt.fimo_scan(sequence=_SEQ, organism="human")
+        md = result["metadata"]
+
+        assert md["motif_db"] != cbt.JASPAR_2024_DB_LABEL
+        assert md["motif_db"] == jt.FALLBACK_DATABASE_LABEL
+        assert md["motif_db_is_real"] is False
+        assert result["matches"] == []
+        assert "error" in md
+        assert "refuses to relabel" in md["error"]
+        # The caveats still reach the caller on the refusal path.
+        assert md["coverage_caveat"]
+        assert md["statistics_caveat"]
+
+    def test_missing_provenance_flag_is_treated_as_not_real(self, monkeypatch):
+        """An old or patched jaspar_scan that declares nothing gets no
+        benefit of the doubt."""
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod,
+            "jaspar_scan",
+            lambda **kw: {
+                "motifs": [
+                    {
+                        "tf_name": "MYOD1",
+                        "motif_id": "MA0499.3",
+                        "score": 9.0,
+                        "pvalue": 0.0001,
+                        "start": 5,
+                        "end": 11,
+                        "strand": "+",
+                        "matched_seq": "CAGCTG",
+                    }
+                ],
+                "n_motifs": 1,
+                "unique_tfs": 1,
+                "database": "JASPAR2024_CORE_vertebrates",
+                # No database_is_real / p_values_available keys at all.
+            },
+        )
+
+        md = cbt.fimo_scan(sequence=_SEQ, organism="human")["metadata"]
+        assert md["motif_db_is_real"] is False
+        assert md["motif_db"] != cbt.JASPAR_2024_DB_LABEL
+        assert "error" in md
+
+    def test_result_without_p_values_is_refused(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod,
+            "jaspar_scan",
+            lambda **kw: {
+                "motifs": [],
+                "database": "JASPAR2024_CORE_vertebrates",
+                "database_is_real": True,
+                "p_values_available": False,
+            },
+        )
+
+        md = cbt.fimo_scan(sequence=_SEQ, organism="human")["metadata"]
+        assert "error" in md
+        assert "no p-values" in md["error"]
+
+    @requires_grelu
+    def test_real_scan_may_claim_jaspar_2024(self, monkeypatch):
+        """The gate must not be so strict that the real path is unreachable."""
+        result = cbt.fimo_scan(sequence=_SEQ, organism="human", p_threshold=1e-4)
+        md = result["metadata"]
+
+        assert md["motif_db"] == cbt.JASPAR_2024_DB_LABEL
+        assert md["motif_db_is_real"] is True
+        assert md["jaspar_release"] == "JASPAR2024_CORE_vertebrates"
+        assert "error" not in md
+        assert result["matches"], "the repaired path must actually return hits"
+        for m in result["matches"]:
+            assert 0.0 < m["p_value"] <= 1e-4
