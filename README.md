@@ -180,8 +180,8 @@ agenticcre fetch-data -a mouse_mm10_fasta -a mouse_mm10_gtf             # ~830 M
 ```
 
 Name the artifacts you want. Do not run `--tier 1` wholesale: it also selects the Zebrahub
-atlases, the peak-metadata cache, the sequence embeddings and two motif databases, whose manifest
-sources are still `TBD`, so those entries cannot download. The genome and GTF entries
+atlases, the peak-metadata cache, the sequence embeddings and two motif databases whose manifest
+source is `TBD` or truncated, so those entries cannot download. The genome and GTF entries
 (`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`, `mouse_mm10_*`) carry real Ensembl,
 GENCODE and UCSC URLs.
 
