@@ -1,9 +1,52 @@
 # Ledidi returns the input sequence unchanged
 
-**Status:** open. Two contributing bugs are fixed; the main defect is not.
+**Status:** FIXED 2026-09-10 on `fix/ledidi-zero-edits`. Verified on CPU against
+the real DanioDecima checkpoint.
 **Found:** 2026-09-01, during the CRE-DesignBench Run4 Phase D campaign.
 **Branch:** `fix/ledidi-default-routing` (commits `9bbcf80`, `6b9dcdc`).
 **Worktree:** `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-ledidi-default`
+
+## Verdict, in one paragraph
+
+The shape hypothesis below is **REAL but is NOT the cause**. The wrapper did
+return `(batch, batch, 1)`, and torch did warn on every call, but a 2-D stub
+oracle that produces no broadcast at all returns zero edits just the same. The
+cause is the **edit penalty**. It was added inside the wrapper's output, which
+Ledidi squares against `y_bar`, so its weight was multiplied by
+`2 * |residual|` -- about 10x at the default setpoint of 5.0. Its nominal value
+of 0.1 was already far too large on its own: measured on DanioDecima at
+pIGLET14a, one random base substitution in a 200 bp element moves `simple` by
+1.6e-05 (n=24, max 4.3e-05) and `log_gap` by 1.6e-04 (max 4.1e-04). At
+`l=0.1` no edit could ever pay for itself, so the zero-edit sequence was the
+objective's true optimum and Ledidi returned it correctly.
+
+Confirmed end to end on CPU, 200 bp element, cartilage element at 5dpf,
+15 iterations, `batch_size=2`:
+
+| `l` | edits | score start -> final | verdict |
+|---|---|---|---|
+| 0.1 (old default) | 0 | -0.00098 -> unchanged | raises `LedidiZeroEditError` |
+| 0.001 (new default) | 32 | -0.00098 -> +0.05642 | design returned |
+
+## What changed
+
+1. `FullSequenceWrapper.forward` collapses everything after the task axis, so
+   it returns `(batch, 1)`. The broadcast warning is gone.
+2. The edit penalty moved out of the wrapper output into Ledidi's own linear
+   `input_loss`, narrowed to the element span by `_element_input_loss`. `l` now
+   means what the docstring says.
+3. Default `l` lowered from 0.1 to 0.001 in `ledidi_edit`, `ledidi_optimize`,
+   the MCP schemas and `LEDIDI_TOOL_SCHEMAS`.
+4. Both fail-open layers closed. `ledidi_edit` raises `LedidiZeroEditError`
+   on a zero-edit result, `ledidi_optimize` raises `LedidiError` when every
+   restart fails, and the MCP handlers set `isError: True` on any Ledidi result
+   carrying an error or `num_edits == 0`. `registry.handle_tool_call` converts
+   every exception back into a dict, so the MCP flag is the load-bearing half.
+5. `ledidi_edit` returns the `iterations` key its docstring always promised.
+   The benchmark harness had been recording -1 for every Ledidi arm.
+
+Tests: `tests/unit/test_ledidi_zero_edits.py`, 14 cases, all confirmed RED
+against the pre-fix source and mutation-verified for both guard layers.
 
 ## Symptom
 
@@ -37,6 +80,9 @@ call errors, so it called `decima_optimize` twice and spent 32 of the cell's 119
 minutes on ISM. Read the trace without this note and the agent looks disobedient.
 
 ## Leading hypothesis: the loss is broadcast against the wrong shape
+
+> **REFUTED as the cause** (2026-09-10). The broadcast is real and is fixed,
+> but it does not produce the zero edits. See the verdict above.
 
 torch emits this warning on every call:
 
@@ -117,6 +163,32 @@ then 0.98 is the score of the starting sequence rather than a measurement of
 Ledidi. Check `num_edits` in the SI-3 Ledidi trajectories before citing that
 number. This is UNVERIFIED and it does not follow from the evidence above, because
 the SI-3 arm ran different code at a different date.
+
+**Still unverified after the fix.** The root cause makes the question sharper
+rather than answering it: the SI-3 arm used the same `l=0.1` default, so a
+zero-edit run there is plausible. It is not established, and nobody has read
+`num_edits` out of those trajectories. Do that before citing 0.98.
+
+## CPU cost, for the desktop and laptop path
+
+Measured on the login node, real DanioDecima, 524 kb window, `batch_size=2`,
+200 bp element. One gradient step is one forward and one backward over the full
+window, so the per-iteration cost is what scales; the shipped `max_iter` of 500
+multiplies it.
+
+| threads | condition | s/iteration | run |
+|---|---|---|---|
+| 32 | two jobs sharing the node | 50.7 | 15 iterations, 760.7 s wall, 32 edits |
+| 8 | uncontended, laptop-scale | 102.3 | 5 iterations, 511.7 s wall, 8 edits |
+
+For reference, one bare forward pass over the 524 kb window is 9.3 s at
+32 threads and forward+backward is 29.4 s, both at batch 1.
+
+Both wall figures include the model load and the two scoring passes. At the
+shipped `max_iter=500` the 8-thread figure extrapolates to about 14 hours, so a
+laptop run needs `max_iter` cut by one to two orders of magnitude, a smaller
+window, or both. Note also that 5 iterations is not enough to converge: the
+8-thread run reached +0.00015 against the 15-iteration run's +0.05642.
 
 ## Artifacts
 
