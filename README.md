@@ -1,8 +1,16 @@
 # AgenticCRE
 
-**Agentic toolkit for data-driven cis-regulatory element design using Claude AI.**
+Agentic toolkit for data-driven cis-regulatory element design with Claude.
 
-AgenticCRE designs synthetic regulatory DNA sequences (enhancers, promoters) with precise cell-type specificity and temporal control. It uses Claude as an orchestrating agent that reasons about biology, selects tools autonomously, and delegates to role-based specialist sub-agents for design, prediction, and interpretation.
+AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a target cell type and
+developmental timepoint. Claude orchestrates the run. It reasons about the biology, selects tools,
+and delegates to role-based specialist sub-agents for design, prediction, and interpretation.
+
+**Read this first.** The human and mouse path runs from a fresh clone, because every model
+checkpoint it needs is public. The zebrafish path does not run from a fresh clone. Its checkpoint
+is lab-internal and this repository cannot distribute it. Read
+[Model weights and access](#model-weights-and-access) before you decide whether this tool fits
+your work.
 
 ## Architecture
 
@@ -20,15 +28,16 @@ AgenticCREAgent (Claude Agent SDK)
     +-- ai-ml-scientist-agent  --> prediction + optimization             (MLPredictionReport)
     +-- comp-biologist-agent   --> analysis + (read-only) prediction     (InterpretationReport)
     |
-    +-- 6 MCP Servers (60 tools)
-    |   +-- prediction (8):   decima_predict, grelu_predict, predict_activity, list_celltypes
-    |   +-- optimization (13):optimize_sequence, decima_optimize, grelu_optimize, ledidi_optimize  (SLURM-routed)
-    |   +-- analysis (17):    fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score, pareto_rank
-    |   +-- discovery (15):   census_browse, de_analysis, peaks_from_de_genes, extract_promoters
-    |   +-- synthesis (3):    report_subagent, verification_subagent, record_step
-    |   +-- mammalian (4):    mammalian_predict, mammalian_optimize, mammalian_list_celltypes, mammalian_known_cres
+    +-- 6 MCP servers (62 tools)
+    |   +-- prediction (8):    decima_predict, grelu_predict, predict_activity, list_celltypes
+    |   +-- optimization (13): optimize_sequence, decima_optimize, grelu_optimize, ledidi_optimize
+    |   +-- analysis (17):     fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score
+    |   +-- discovery (17):    census_browse, de_analysis, peaks_from_de_genes, extract_promoters
+    |   +-- synthesis (3):     report_subagent, verification_subagent, record_step
+    |   +-- mammalian (4):     mammalian_predict, mammalian_optimize, mammalian_list_celltypes,
+    |                          mammalian_known_cres
     |
-    +-- Hooks: ReasoningCapture + FileLogging (audit trail)
+    +-- Hooks: ReasoningCaptureHooks + FileLoggingHooks (audit trail)
     |
     v
 DesignResult
@@ -40,100 +49,172 @@ DesignResult
                         interpretation_report.json) persisted to the session dir
 ```
 
-## Quick Start
-
-### Environment Setup
-
-AgenticCRE runs on one of three environments depending on what you do (HPC GPU, laptop CPU, or the isolated mammalian HF Decima env). The `make` targets configure all three; run `make doctor` first to see what your machine has.
+The server and tool counts above come from the live `tools/list` handler of each server. To
+reproduce them:
 
 ```bash
-# Check your environment (module/conda/GPU/SLURM/API key/Claude CLI/import)
+python -c "
+import asyncio, mcp.types as t
+from agenticcre.mcp import create_all_servers
+async def main():
+    total = 0
+    for name, cfg in create_all_servers().items():
+        h = cfg['instance'].request_handlers[t.ListToolsRequest]
+        n = len((await h(t.ListToolsRequest(method='tools/list'))).root.tools)
+        print(f'{name:14s} {n}'); total += n
+    print('total', total)
+asyncio.run(main())"
+```
+
+Counting `^@tool(` per server file gives the same per-server numbers and the same total of 62.
+`CONTRIBUTING.md` and `src/agenticcre/mcp/__init__.py` still carry older figures. Trust the two
+counts above.
+
+## Security: what a live run grants
+
+A live agent run hands the model an unsandboxed shell on the machine you start it from. As the
+code stands on this tree:
+
+- `src/agenticcre/agent.py:548` sets `permission_mode="bypassPermissions"`. No tool call asks you
+  to approve it.
+- All three role sub-agents receive the `Bash` tool: `src/agenticcre/sdk_agents.py:294`, `:537`
+  and `:862`.
+- No deny list exists. `git grep disallowed_tools -- src/` returns nothing.
+
+A run can therefore execute any command your user account can execute. It can read and write any
+file you can reach, use any credential on the machine, and open network connections. On a host
+with SLURM it also submits batch jobs to your account. Measured on this tree: `agenticcre design
+--dry-run`, described below as a mock-tool demo, submitted a real GPU job
+(`--partition gpu --gpus 1 --mem 32G --time 2:00:00`) from a login node.
+
+Start AgenticCRE only from an account whose shell access you are willing to give to a language
+model. Do not start it on a shared login node holding credentials you cannot rotate. Tool-call
+enforcement is not implemented. `SECURITY.md` covers API-key handling and nothing about the
+execution model.
+
+## Model weights and access
+
+Checked against `src/agenticcre/data/data_manifest.yaml` and the `(model, organism)` validation in
+`src/agenticcre/sdk/tools/mammalian_tools.py`.
+
+| Organism | Model (`model=`) | Weights | Source | Capability |
+|---|---|---|---|---|
+| Human | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`human_rep0.ckpt`) | predict + optimize |
+| Human | ATAC-CATlas (`catlas`) | Public | `Genentech/human-atac-catlas-model` | predict + optimize |
+| Human | MPRA-Gosai (`mpra-gosai`) | Public | `Genentech/human-mpra-gosai-2024-model` | predict + optimize |
+| Human | HF Decima (`decima`) | Public | `Genentech/decima-model` (`rep0.ckpt`) | predict only |
+| Mouse | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`mouse_rep0.ckpt`) | predict + optimize |
+| Zebrafish | DanioDecima | **Lab-internal** | Not published | predict + greedy ISM |
+
+gReLU downloads the five public checkpoints on demand, so the human and mouse path needs no
+manual staging. `mammalian_optimize` raises `NotImplementedError` for `model="decima"`, which is
+why that row reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject
+`organism="mouse"`; Borzoi is the only mouse oracle.
+
+The zebrafish checkpoint has no public source. `data_manifest.yaml` gives its repository as the
+placeholder `TBD-org/daniodecima` and its fallback as a path under `/hpc/scratch`, so
+`agenticcre fetch-data --list --tier 2` reports it as `legacy-hpc` on a lab machine and resolves
+nothing on a machine that cannot reach that path. Eight further zebrafish artifacts (the Zebrahub
+atlases, the ATAC peaks, the peak-metadata cache and the sequence embeddings) carry `doi: TBD`.
+Every zebrafish result in this project therefore runs through weights and data that a reader
+outside the lab cannot obtain today. `docs/reference/DATA.md` and
+`docs/reference/decima-checkpoints.md` hold the detail.
+
+Reference genomes are public. Borzoi builds a 524,288 bp genomic context
+(`src/agenticcre/construct/borzoi_context.py`), so the mammalian path needs a genome FASTA: GRCh38
+from GENCODE for human, mm10 from UCSC for mouse. Stage them with `agenticcre fetch-data`.
+
+## Where each part runs
+
+| Hardware | What works |
+|---|---|
+| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, the test suite. Nine tools are marked CPU-only in `sdk/execution.py`. |
+| One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
+| SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
+
+The router decides by looking for `sbatch` on `PATH` and by classifying the node. On a host
+without `sbatch` every tool runs in process.
+
+## Quick Start
+
+Read [Security](#security-what-a-live-run-grants) before the first live command.
+
+### Environment setup
+
+`make doctor` reports what your machine has and never aborts.
+
+```bash
 make doctor
 
-# --- On CZ Biohub HPC (full zebrafish + human/mouse support) ---
-# One-step helper: module load + conda activate gReLu + LD_LIBRARY_PATH + PYTHONPATH shadow
+# --- On CZ Biohub HPC (zebrafish + human/mouse) ---
+# module load + conda activate gReLu + LD_LIBRARY_PATH + PYTHONPATH shadow
 source scripts/activate_grelu.sh
-make env-hpc            # verify the shared gReLu env + (re)install the editable package
+make env-hpc            # verify the shared gReLu env, then reinstall the editable package
 
 # ...or the manual equivalent:
 module load anaconda && module load data.science
 conda activate gReLu
 pip install -e .'[dev]'
 
-# --- On a laptop (CPU: agent planning, discovery, motif analysis, dry-runs, tests) ---
+# --- On a laptop (CPU) ---
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
-# Set your Claude API key (required for any live, non-dry-run agent call)
+# Required for any live, non-dry-run agent call:
 export ANTHROPIC_API_KEY=sk-ant-...
 
-# Live agent runs also need the Claude Code CLI on PATH:
+# Live runs also need the Claude Code CLI on PATH:
 #   npm install -g @anthropic-ai/claude-code
 ```
 
-> **Mammalian (human) native HF Decima** checkpoints use a **separate** conda env, created with
-> `make env-decima-hf` (`gReLu-decima-hf`). See [docs/envs/grelu-decima-hf.md](docs/envs/grelu-decima-hf.md)
-> and [docs/reference/mammalian-caveats.md](docs/reference/mammalian-caveats.md).
->
-> **Laptops have no GPU/SLURM**, so the heavy forward passes and SLURM-routed optimizers
-> (`decima_predict`, `decima_optimize`, `grelu_optimize`, `ledidi_*`) must run on HPC. Use a laptop
-> for design planning, `--dry-run`, Census discovery, motif analysis, and development/tests.
+> The mammalian native HF Decima checkpoint uses a separate conda env, created with
+> `make env-decima-hf` (`gReLu-decima-hf`). See
+> [docs/envs/grelu-decima-hf.md](docs/envs/grelu-decima-hf.md) and
+> [docs/reference/mammalian-caveats.md](docs/reference/mammalian-caveats.md).
 
-#### Local Mac (Apple Silicon) — `uv`, no conda
-
-On a Mac without conda, use [`uv`](https://docs.astral.sh/uv/) instead of `make env-laptop`. This
-provisions the same **laptop CPU** environment (agent orchestration, Census discovery, motif
-analysis, `--dry-run`, tests) — GPU forward passes and SLURM optimizers still require HPC.
+Stage external data and check what your machine already resolves:
 
 ```bash
-# 0. Prerequisite: uv (https://astral.sh/uv).  Check / install:
-uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
+agenticcre fetch-data --list                     # per-artifact resolution status, downloads nothing
+agenticcre fetch-data --dry-run -a mouse_mm10_fasta -a mouse_mm10_gtf   # show what a stage would do
+agenticcre fetch-data -a mouse_mm10_fasta -a mouse_mm10_gtf             # ~830 MB compressed
+```
 
-# 1. Create a virtual environment (uv downloads CPython 3.12 automatically if needed)
+Name the artifacts you want. Do not run `--tier 1` wholesale: it also selects the Zebrahub
+atlases, the peak-metadata cache, the sequence embeddings and two motif databases, whose manifest
+sources are still `TBD`, so those entries cannot download. The genome and GTF entries
+(`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`, `mouse_mm10_*`) carry real Ensembl,
+GENCODE and UCSC URLs.
+
+#### macOS (Apple Silicon) with `uv`, no conda
+
+This gives the CPU environment. GPU forward passes and the SLURM-routed optimizers still need a
+GPU host.
+
+```bash
+uv --version || curl -LsSf https://astral.sh/uv/install.sh | sh
 uv venv --python 3.12 .venv
 source .venv/bin/activate
 
-# 2. Editable install with dev extras.
-#    NOTE: uv venvs ship no `pip` module — use `uv pip` (not `python -m pip`).
+# uv venvs ship no `pip` module — use `uv pip`, not `python -m pip`.
 uv pip install --python .venv/bin/python -e '.[dev]'
 ```
 
-**Authentication.** Live agent runs go through the Claude Code CLI (`claude` on PATH; install with
-`npm install -g @anthropic-ai/claude-code` if you don't already have it). On macOS the CLI
-authenticates one of two ways:
+Live agent runs go through the Claude Code CLI (`claude` on `PATH`). It authenticates from your
+logged-in Claude account, in which case `agenticcre design` and `agenticcre stream` need no API
+key, or from `ANTHROPIC_API_KEY`, which `--dry-run` and any direct use of the `anthropic` SDK
+require. On macOS put the key in `~/.zshrc`, not `~/.bashrc`, or store it in the Keychain and
+export it from there.
 
-- **Your logged-in Claude account** — if you already use Claude Code, the SDK-native agent
-  (`agenticcre design` / `agenticcre stream`) runs with **no API key** (credentials live in the
-  macOS Keychain).
-- **An Anthropic API key** — required for `--dry-run` and any direct/programmatic (`anthropic`
-  SDK) use. On zsh (the macOS default), add it to `~/.zshrc`:
+Verify the install:
 
 ```bash
-echo 'export ANTHROPIC_API_KEY="sk-ant-..."' >> ~/.zshrc   # NOT ~/.bashrc on macOS
-chmod 600 ~/.zshrc                                          # keep it private
-source ~/.zshrc
-```
-
-> For a secret you'd rather not keep in plaintext, store it in the macOS Keychain
-> (`security add-generic-password -a "$USER" -s ANTHROPIC_API_KEY -w`) and have `~/.zshrc`
-> export it via `security find-generic-password -a "$USER" -s ANTHROPIC_API_KEY -w`.
-
-**Verify the install:**
-
-```bash
-source .venv/bin/activate
-
-# Fast unit tests (test-specific mocks; no API key needed)
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
-
-# Laptop-safe agent smoke test (mock tools; requires ANTHROPIC_API_KEY)
-agenticcre design --dry-run "Design an eye-specific enhancer at 24hpf"
 ```
 
-> `make doctor` is conda-oriented: on a `uv` setup its `conda` / `env` / `agenticcre` lines read
-> FAIL even when the install is healthy — rely on the two checks above instead.
+> `make doctor` is conda-oriented. On a `uv` setup its `conda`, `env` and `agenticcre` lines read
+> FAIL even when the install is healthy. Trust the test run instead.
 >
-> **Windows:** native Windows setup is not yet documented (TODO). Use WSL2 and follow these
-> Linux/`uv` steps in the meantime.
+> Native Windows setup is undocumented. Use WSL2 and follow the Linux steps.
 
 ### Python API
 
@@ -141,11 +222,10 @@ agenticcre design --dry-run "Design an eye-specific enhancer at 24hpf"
 import asyncio
 from agenticcre.agent import AgenticCREAgent
 
-# One-shot batch mode
 result = asyncio.run(AgenticCREAgent.run(
     "Design a muscle-specific enhancer at 16hpf",
     organism="zebrafish",
-    model="claude-opus-4-7",   # default; omit to use it
+    model="claude-opus-4-7",   # the default; omit to use it
     log_dir="logs/",
 ))
 
@@ -156,65 +236,84 @@ if result.master_report is not None:
     print(result.master_report.summary_markdown)    # requires a persisted role-report session
 ```
 
+`claude-opus-4-7` is the default for `AgenticCREAgent`, for `AgenticCREAgent.run` and for
+`agenticcre design --engine sdk`. The legacy engine behind `--engine legacy` and `--dry-run`
+defaults to `claude-opus-4-6`, because it sends a `temperature` that newer models reject.
+
 ### Command-line interface
 
 ```bash
-# Primary entry: run the full role-based design pipeline
+# Primary entry: the full role-based design pipeline
 agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotome/
-agenticcre design --dry-run "Design an eye enhancer at 24hpf"     # mock tools, no GPU (laptop-safe)
 
-# Predict / browse cell types
-agenticcre predict <sequence>
-agenticcre list-celltypes
+# Mock tools and live LLM calls. On a host with sbatch this still submits real GPU jobs.
+agenticcre design --dry-run "Design an eye enhancer at 24hpf"
 
-# Stream the SDK-native agent with full terminal UI (reasoning, tool calls, ISM viewer)
+# Predict and browse cell types. Both need the lab-internal zebrafish checkpoint.
+agenticcre predict "$SEQUENCE"        # 200 bp; routes to SLURM from a login node
+agenticcre list-celltypes --timepoint 24hpf
+
+# Stream the SDK-native agent with the full terminal UI (reasoning, tool calls, ISM viewer)
 agenticcre stream "Design a muscle-specific enhancer at 16hpf"
-
-# Watch / replay optimizations
-agenticcre watch results/optimization_history.csv
-agenticcre ism-demo --csv results/evolved_promoter.csv --speed 5
-agenticcre seeds-demo results/seed-exploration/ --speed 10 --metric log_gap
-
-# Review & replay a completed session
-agenticcre review logs/session_.../
-agenticcre replay logs/session_.../ --length-seconds 300
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full Terminal UI documentation. Role/model skill documents
-under `src/agenticcre/skills/` are status-gated prompt content: `AgenticCREAgent` loads only skills marked
-`production`. Several role skills are currently scaffold-pending, so the active knowledge harness remains
-primarily the prompt constants in `sdk/prompts.py` and `sdk_agents.py`. They are not slash commands.
+`--dry-run` replaces the tool implementations with mocks, and it does not change how tool calls
+are routed. `_run_dry_run` builds the client without an execution mode, so the mode stays `auto`,
+and `auto` on a login node means SLURM. The `--execution direct` flag does not reach the dry-run
+path. To keep a dry-run entirely local, run it on a host with no `sbatch`.
+
+The viewers below read files that an earlier run wrote. The paths are examples; this repository
+ships no `results/` or `logs/` directory. `agenticcre watch` polls, so it waits without output if
+you point it at a file that does not exist.
+
+```bash
+# Set these to output an earlier run produced.
+ISM_CSV=results/myotome/optimization_history.csv
+SEED_DIR=results/myotome/seed-exploration
+SESSION_DIR=logs/session_20260911_120000
+
+agenticcre watch "$ISM_CSV"
+agenticcre ism-demo --csv "$ISM_CSV" --speed 5
+agenticcre seeds-demo "$SEED_DIR" --speed 10 --metric log_gap
+agenticcre review "$SESSION_DIR"
+agenticcre replay "$SESSION_DIR" --length-seconds 300
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the terminal UI reference.
+
+Skill documents under `src/agenticcre/skills/` are status-gated prompt content, and
+`AgenticCREAgent` appends only those marked `status: production`. Of the 13 skills on this tree,
+5 are production and all of them are model skills (`decima`, `daniodecima`, `grelu-borzoi`,
+`grelu-catlas`, `grelu-mpra-gosai`). All three role skills are `scaffold-pending-curation`, so the
+role agents get their domain knowledge from the prompt constants in `sdk/prompts.py` and
+`sdk_agents.py` instead. Skills are not slash commands.
 
 ### Running tests
 
 ```bash
-make test-fast            # fast unit tests (<1 min on the reviewed HPC environment)
-make test                 # pre-commit sweep (excludes e2e + slow)
+make test-fast            # fast unit tests, test-specific mocks
+make test                 # pre-commit sweep, excludes e2e and slow
 make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
 
-## Supported Organisms
-
-| Organism  | Model | Cell Types | Status |
-|-----------|-------|------------|--------|
-| Zebrafish | Decima (DanioDecima) | Checkpoint task table, loaded at runtime | Supported (predict + greedy ISM) |
-| Human     | gReLU Borzoi / ATAC-CATlas / MPRA-Gosai; HF Decima is prediction-only | CZ CELLxGENE Census discovery | Model-dependent predict + optimize |
-| Mouse     | gReLU Borzoi (`model="borzoi"`) | CZ CELLxGENE Census discovery | Supported (predict + optimize) |
-
-> Note: Borzoi calls now build the 524 kb genomic context automatically through the construct registry.
-> Human HF Decima remains prediction-only; use a supported gReLU model for mammalian optimization.
+Measured on one CZ Biohub HPC login node, CPU only, on commit `5a1ac91`: `pytest tests/unit -q`
+gave 1394 passed and 11 skipped in 145.87 s, and `pytest tests/ -m 'not e2e and not slow' -q`
+gave 1700 passed, 10 skipped and 8 deselected in 141.05 s. A GPU node will differ.
 
 ## References
 
-- **DanioDecima**: Zebrafish regulatory activity prediction from scRNA-seq.
-- **MPRA-Gosai (via gReLU)**: Gosai et al., "Machine-guided design of cell-type-targeting cis-regulatory elements." *Nature* 634, 1211–1220 (2024).
-- **gReLU**: Sequence design toolkit ([bioRxiv](https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1)).
+- **DanioDecima**: zebrafish regulatory activity prediction from scRNA-seq.
+- **MPRA-Gosai (via gReLU)**: Gosai et al., "Machine-guided design of cell-type-targeting
+  cis-regulatory elements." *Nature* 634, 1211–1220 (2024).
+- **gReLU**: sequence design toolkit
+  ([bioRxiv](https://www.biorxiv.org/content/10.1101/2024.09.18.613778v1)).
 - **Claude Agent SDK**: [docs.claude.com](https://docs.claude.com/en/agent-sdk/overview).
 
 ## Documentation
 
-- **[docs/](docs/README.md)** — Full documentation index
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** — Developer guide (project structure, tools, CLI, testing)
+- [docs/](docs/README.md): documentation index
+- [docs/reference/DATA.md](docs/reference/DATA.md): external data and model paths
+- [CONTRIBUTING.md](CONTRIBUTING.md): developer guide (project structure, tools, CLI, testing)
 
 ## License
 
