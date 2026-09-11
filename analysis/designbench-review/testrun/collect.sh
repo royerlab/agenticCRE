@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Read every returned scorecard in inbox/ and print the report.
 # Usage: ./collect.sh            (all files in inbox/)
-#        ./collect.sh a.csv b.csv
+#        ./collect.sh testrun/inbox/a.csv testrun/inbox/b.csv
+# Paths are relative to analysis/designbench-review, not to inbox/.
 set -u
 cd "$(dirname "$0")/.."
 files=("$@")
