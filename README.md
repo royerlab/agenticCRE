@@ -307,9 +307,9 @@ make test                 # pre-commit sweep, excludes e2e and slow
 make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
 
-Measured on commit `bb7531d`, on one CZ Biohub HPC login node with no GPU, after
-`source scripts/activate_grelu.sh`: `env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed
-and 4 skipped, and `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707
+Measured on commit `bb7531d`, the last commit on this branch that changed code, on one CZ Biohub
+HPC login node with no GPU, after `source scripts/activate_grelu.sh`:
+`env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed and 4 skipped, and `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707
 passed, 3 skipped and 8 deselected.
 
 Check your skip count against those two figures. The suite skips a test whose data is not staged
