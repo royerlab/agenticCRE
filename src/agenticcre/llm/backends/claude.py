@@ -194,15 +194,18 @@ class ClaudeBackend(LLMBackend):
 
         # anthropic 1.x dropped `temperature` from Messages.create, so passing it
         # raises TypeError there. Send it only when the installed SDK accepts it.
+        # `temperature` is a named parameter of this method, so a caller's value
+        # always binds to it and never reaches `**kwargs`: the key cannot already
+        # be in request_kwargs here, and dropping it is not an operation on the
+        # dict but a decision not to add it.
         if _create_accepts_temperature(type(self._client.messages)):
-            request_kwargs.setdefault("temperature", temperature)
+            request_kwargs["temperature"] = temperature
         else:
-            dropped = request_kwargs.pop("temperature", temperature)
             warnings.warn(
                 "The installed anthropic SDK does not accept `temperature` on "
-                f"Messages.create, so temperature={dropped} was dropped and the "
-                "API default applies. Install anthropic<1 to control sampling "
-                "temperature.",
+                f"Messages.create, so temperature={temperature} was dropped and "
+                "the API default applies. Install anthropic<1 to control "
+                "sampling temperature.",
                 RuntimeWarning,
                 stacklevel=2,
             )
