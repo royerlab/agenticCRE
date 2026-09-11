@@ -14,6 +14,8 @@ These tests pin:
 4. Every serializer a reader sees carries the provenance through.
 5. Only a run that was trying to produce a design scrapes its prose. An
    analysis run that quotes a sequence keeps its own status.
+6. A prose-scraped result carries no score, because no oracle scored the
+   sequence it holds.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from pathlib import Path
 
 from agenticcre.agent import AgenticCREAgent
 from agenticcre.sdk.result import (
+    ORPHANED_SCORES_MESSAGE,
     STATUS_UNVERIFIED_SEQUENCE,
     DesignResult,
     SequenceProvenance,
@@ -472,3 +475,89 @@ class TestDesignIntentDetection:
 
         assert agent._run_had_design_intent("") is False
 
+
+class TestProseScrapeCarriesNoScore:
+    """The payload must not contradict its own error message.
+
+    ``decima_optimize`` writes its scores before it reads
+    ``best_sequence``, so a malformed output leaves scores in the result
+    with no sequence. The scrape then supplies a sequence no oracle
+    scored. Returning the two together says both "here is the score" and
+    "no oracle scored this".
+    """
+
+    @staticmethod
+    def _scraped_result_with_stale_scores():
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({
+            "best_score": 0.72,
+            "start_score": 0.31,
+            "improvement": 0.41,
+        }))
+        agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
+        return agent.get_design_result(user_goal=DESIGN_GOAL)
+
+    def test_scores_are_empty(self):
+        result = self._scraped_result_with_stale_scores()
+
+        assert result.designed_sequence == PROSE_SEQUENCE
+        assert result.scores == {}
+
+    def test_derived_score_properties_report_nothing(self):
+        result = self._scraped_result_with_stale_scores()
+
+        assert result.specificity_score is None
+        assert result.improvement is None
+
+    def test_the_stale_scores_are_kept_under_a_name_that_says_so(self):
+        result = self._scraped_result_with_stale_scores()
+
+        stale = result.metadata["scores_not_for_designed_sequence"]
+        assert stale["specificity"] == 0.72
+        assert stale["improvement"] == 0.41
+
+    def test_the_error_message_says_where_the_scores_went(self):
+        result = self._scraped_result_with_stale_scores()
+
+        assert ORPHANED_SCORES_MESSAGE in result.error_message
+
+    def test_the_summary_prints_no_score_block(self):
+        text = self._scraped_result_with_stale_scores().summary()
+
+        assert "Scores:" not in text
+        assert "UNVERIFIED SEQUENCE" in text
+
+    def test_serialized_payload_carries_no_score(self):
+        payload = self._scraped_result_with_stale_scores().to_dict()
+
+        assert payload["scores"] == {}
+        assert payload["sequence_provenance"] == "prose_scrape"
+
+    def test_fasta_header_of_a_scraped_sequence_claims_no_score(self):
+        header = self._scraped_result_with_stale_scores().to_fasta().splitlines()[0]
+
+        assert "_score" not in header
+        assert header.endswith("_provenance-prose_scrape")
+
+    def test_a_run_without_scores_keeps_the_plain_message(self):
+        """No scores moved means no claim that any were."""
+        agent = AgenticCREAgent()
+        agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
+
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
+
+        assert ORPHANED_SCORES_MESSAGE not in result.error_message
+        assert "scores_not_for_designed_sequence" not in result.metadata
+
+    def test_a_tool_design_keeps_its_scores(self):
+        """The guard touches only the prose-scrape path."""
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({
+            "best_sequence": TOOL_SEQUENCE, "best_score": 0.72,
+        }))
+
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
+
+        assert result.scores["specificity"] == 0.72
+        assert result.specificity_score == 0.72
+        assert "scores_not_for_designed_sequence" not in result.metadata

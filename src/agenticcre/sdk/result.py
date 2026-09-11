@@ -89,6 +89,16 @@ UNVERIFIED_SEQUENCE_MESSAGE = (
     "oracle scored it. Do not treat it as a completed design."
 )
 
+# Appended to UNVERIFIED_SEQUENCE_MESSAGE when the run had already recorded
+# tool scores. Those scores describe some other sequence, so they are moved
+# out of DesignResult.scores rather than left beside a sequence no oracle
+# scored.
+ORPHANED_SCORES_MESSAGE = (
+    "Tool scores recorded earlier in this run were computed for a different "
+    "sequence; they are kept under "
+    "metadata['scores_not_for_designed_sequence']."
+)
+
 
 def normalize_sequence_provenance(value: Any) -> str:
     """Return the plain string form of a provenance value.
@@ -545,7 +555,10 @@ class DesignResult:
         - "completed": Analysis task completed successfully (no design expected)
         - "unverified_sequence": The only sequence present was scraped from
           the agent's own text, not returned by a tool. ``success`` is
-          False. The sequence is kept for a human to inspect.
+          False. The sequence is kept for a human to inspect. ``scores``
+          is empty, because no oracle scored that sequence; any scores the
+          run had recorded for another sequence are moved to
+          ``metadata["scores_not_for_designed_sequence"]``.
         - "failed": Task failed (errors occurred)
         - "error": Critical error prevented completion
     """

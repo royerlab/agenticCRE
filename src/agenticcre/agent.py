@@ -58,6 +58,7 @@ from agenticcre.sdk.prompts import (
     apply_celltype_resolution_mode,
 )
 from agenticcre.sdk.result import (
+    ORPHANED_SCORES_MESSAGE,
     STATUS_UNVERIFIED_SEQUENCE,
     UNVERIFIED_SEQUENCE_MESSAGE,
     BiologistReport,
@@ -1422,6 +1423,15 @@ class AgenticCREAgent:
         An already-recorded ``failed`` or ``error`` status is left in
         place so this guard never masks a different failure; ``success``
         is cleared in every case.
+
+        Any scores already in ``self._result.scores`` were computed by a
+        tool for some other sequence, because the scrape only runs when
+        no tool returned one. Leaving them beside a prose-scraped
+        sequence contradicts the error message written here, and a
+        reader cannot tell which half to believe. The guard moves them
+        to ``metadata["scores_not_for_designed_sequence"]`` and clears
+        ``scores``, so the result claims no score for the sequence it
+        holds.
         """
         if not self._result.sequence_is_prose_scraped:
             return
@@ -1430,8 +1440,19 @@ class AgenticCREAgent:
                 self._result.success:
             self._result.status = STATUS_UNVERIFIED_SEQUENCE
         self._result.success = False
+
+        moved_scores = bool(self._result.scores)
+        if moved_scores:
+            self._result.metadata["scores_not_for_designed_sequence"] = dict(
+                self._result.scores
+            )
+            self._result.scores = {}
+
         if not self._result.error_message:
-            self._result.error_message = UNVERIFIED_SEQUENCE_MESSAGE
+            message = UNVERIFIED_SEQUENCE_MESSAGE
+            if moved_scores:
+                message += " " + ORPHANED_SCORES_MESSAGE
+            self._result.error_message = message
         self._result.metadata["sequence_provenance"] = (
             SequenceProvenance.PROSE_SCRAPE.value
         )
