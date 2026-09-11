@@ -26,10 +26,16 @@ artifacts:
     tier: 2
     source:
       type: zenodo
+      # A pinned VERSION record. Zenodo cannot replace a file in a published
+      # record, so a re-upload publishes a NEW version with a NEW record_id and
+      # this line goes stale. Two ways forward: bump record_id to the new
+      # version (reproducible, what we do), or set it to the concept record
+      # 20348535, which 302-redirects to whatever is latest (convenient, but
+      # then the file you get can change under you).
       record_id: 20348536
       doi: "10.5281/zenodo.20348536"
-      # The ONE line to change when the epoch-5 checkpoint is re-uploaded.
-      # Must match a file `key` in https://zenodo.org/api/records/20348536 exactly.
+      # Must match a file `key` in https://zenodo.org/api/records/20348536 exactly;
+      # a typo is reported with the available names listed.
       filename: "DanioDecima-Human_Decima_rep0.ckpt"
     # `dest` is the LOCAL name, deliberately decoupled from `source.filename`.
     # ZebrafishDecimaTools._find_checkpoint_file() globs "**/*epoch*.ckpt" inside
