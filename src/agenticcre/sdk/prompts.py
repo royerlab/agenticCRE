@@ -353,6 +353,7 @@ def get_compute_environment_block(
     bypasses it and stalls with nothing committed.
     """
     from agenticcre.sdk.compute import (
+        _LEDIDI_CPU_SECONDS_PER_ITER,
         estimate_minutes,
         probe_compute,
         recommend_optimizer,
@@ -406,27 +407,33 @@ def get_compute_environment_block(
     # The tool defaults (max_iter=500, early_stopping_iter=100) are GPU-scale;
     # on a CPU 500 iterations is about 14 hours and early stopping can never
     # fire, so every run would pay the full count after it stopped improving.
+    # State the cost and let the caller choose the budget. Ledidi's max_iter is
+    # its number of gradient steps -- it optimises a continuous weight matrix by
+    # backprop and samples sequences through a Gumbel-softmax each step -- so
+    # lowering it trades convergence, not overhead. An earlier version of this
+    # block prescribed a specific max_iter as if it were a speed knob. No run on
+    # CPU has been taken to convergence, so there is no basis for naming a
+    # sufficient number, and the prompt must not imply one.
     budget_lines = ""
     if pinned == recommendation.optimizer and recommendation.max_iter is not None:
+        per_iter = _LEDIDI_CPU_SECONDS_PER_ITER
         budget_lines = (
-            f"- **Use `max_iter={recommendation.max_iter}` and "
-            f"`early_stopping_iter={recommendation.early_stopping_iter}`** for this "
-            f"machine, not the tool defaults (500 and 100). At 500 this hardware "
-            f"needs roughly 14 hours, and early stopping at 100 can never fire "
-            f"below a 100-iteration budget.\n"
-            f"- Do NOT lower `l` or raise `batch_size` to buy speed. `l=0.001` is "
-            f"an objective parameter, and `batch_size` above 2 raises "
+            f"- Cost of the budget, so you can choose one: `max_iter` is the "
+            f"number of gradient steps, measured at ~{per_iter:.0f} s each on 8 "
+            f"CPU threads. The default `max_iter=500` is therefore ~14 h here; "
+            f"{recommendation.max_iter} steps is ~{recommendation.estimated_minutes:.0f} min. "
+            f"No CPU run has been taken to convergence, so treat any budget as "
+            f"a time box and report the step count beside the score rather than "
+            f"calling the result converged.\n"
+            f"- If you set `max_iter` below 100, lower `early_stopping_iter` "
+            f"with it (it defaults to 100 and cannot fire below that, so the run "
+            f"pays every step after it stops improving).\n"
+            f"- Do NOT lower `l` or raise `batch_size` to buy speed. `l` is an "
+            f"objective parameter, and `batch_size` above 2 raises "
             f"`integer out of range` on the 524 kb context.\n"
         )
 
     caveat = ""
-    if recommendation.estimate_is_extrapolated and pinned == recommendation.optimizer:
-        caveat = (
-            "- That duration is EXTRAPOLATED from a per-iteration measurement. "
-            "No run on this hardware has been taken to convergence, so report "
-            "the iteration count alongside any score and do not imply the "
-            "result is converged.\n"
-        )
 
     facts = f"""
 ## COMPUTE ENVIRONMENT

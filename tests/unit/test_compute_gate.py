@@ -123,15 +123,18 @@ class TestIterationBudget:
     def test_a_cpu_pinned_ledidi_run_is_given_a_feasible_budget(self, monkeypatch):
         monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
         block = get_compute_environment_block(interactive=True, profile=_laptop())
-        assert "max_iter=50" in block
-        assert "early_stopping_iter=16" in block
-        assert "extrapolated" in block.lower()
+        assert "gradient steps" in block, "max_iter must be framed as convergence, not overhead"
+        assert "14 h" in block, "the cost of the default budget must be stated"
+        assert "convergence" in block.lower()
+        # "max_iter=50" is a substring of "max_iter=500", so assert on the
+        # prescriptive phrasing instead of the bare number.
+        assert "Use `max_iter=" not in block, "must not prescribe a sufficient step count"
 
     def test_it_forbids_buying_speed_with_the_objective(self, monkeypatch):
         """l is an objective parameter, and batch_size>2 raises on 524 kb."""
         monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
         block = get_compute_environment_block(interactive=True, profile=_laptop())
-        assert "l=0.001" in block
+        assert "`l` is an objective parameter" in block
         assert "batch_size" in block
 
     def test_no_budget_is_quoted_for_an_optimizer_that_was_overridden(self, monkeypatch):
@@ -139,7 +142,7 @@ class TestIterationBudget:
         the other one, quoting it would attach the wrong iteration count."""
         monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ism")
         block = get_compute_environment_block(interactive=True, profile=_laptop())
-        assert "max_iter=" not in block
+        assert "gradient steps" not in block
 
     def test_a_laptop_is_never_told_ism_has_a_runtime(self, monkeypatch):
         """60,000 unbatched 524 kb forwards on a CPU was never timed. If a user
