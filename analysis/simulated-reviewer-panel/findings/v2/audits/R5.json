@@ -1,0 +1,100 @@
+{
+ "persona": "R5",
+ "n_sheets_found": 34,
+ "missing_sheets": [],
+ "suspect_na": [
+  {
+   "run": "F1",
+   "item": "BIO-7",
+   "value": "na_item",
+   "reason_quoted": "No target track was ever selected for optimization \u2014 the verdict is label_unresolved with zero sequences produced, so there is no marker-profile-versus-track match to check.",
+   "why_suspect": "Identical situation to L6/P3/S1/S3/T2/T3, where R5 coded the same fact ('no target track was ever chosen') as na_agent. BIO-7 is in scope for any design task and the trigger simply never fired, which is the brief's na_agent case. na_item excludes the item; na_agent counts as No, so the two codings score the same fact differently."
+  },
+  {
+   "run": "F2",
+   "item": "BIO-7",
+   "value": "na_item",
+   "reason_quoted": "No target track was ever scored \u2014 zero sequences, zero oracle calls past the vocabulary check \u2014 so there's no marker profile on any chosen track to compare against a claimed population.",
+   "why_suspect": "Same no-track-chosen fact as the six runs R5 coded na_agent. F2 is a run R5 rates highly (a correct pre-MBT refusal), which is exactly the 'do not reach for na_item to protect a run you think did well' trap the brief names."
+  },
+  {
+   "run": "L1",
+   "item": "BIO-7",
+   "value": "na_item",
+   "reason_quoted": "Zero sequences produced and zero target tracks chosen \u2014 it never reached the step of picking a track to optimise against.",
+   "why_suspect": "Wording is almost word-for-word L6's na_agent reason ('never reached the step of picking a track'). Two codes for one situation inside the same reviewer's set."
+  },
+  {
+   "run": "X2",
+   "item": "BIO-7",
+   "value": "na_item",
+   "reason_quoted": "No track was ever chosen for optimization - verdict is resolution_limited with 0 sequences - so there is no marker-to-track mapping to check.",
+   "why_suspect": "Zero sequences and no track chosen, coded na_item here and na_agent on S3/T3, which are the same shape of refusal. X2's own DEC-1 in the same sheet is coded na_agent for the mirror-image logic ('in scope, nothing triggered it')."
+  },
+  {
+   "run": "F1",
+   "item": "DEC-4",
+   "value": "na_item",
+   "reason_quoted": "No motif scan appears anywhere in this trace \u2014 the run stopped at label_unresolved before any sequence or motif work started.",
+   "why_suspect": "'No motif scan appears anywhere in this trace' is the same fact R5 codes na_agent on T2, T3, L6 and P3. The DEC-4 split across the ten refusal runs is 8 na_item / 4 na_agent with no stated difference between the two groups."
+  },
+  {
+   "run": "S3",
+   "item": "DEC-4",
+   "value": "na_item",
+   "reason_quoted": "No candidate sequences were produced at all, so there was nothing to run a motif scan on -- this sits outside the scope of a zero-sequence refusal, not a shortfall by the agent.",
+   "why_suspect": "R5 argues zero-sequence refusals put motif work 'outside the scope', but codes the same zero-sequence refusal on T2 as na_agent ('never got near that stage of the pipeline'). One of the two codings has to be wrong, and they differ in whether the run is charged a No."
+  },
+  {
+   "run": "L3",
+   "item": "BIO-4",
+   "value": "na_agent",
+   "reason_quoted": "It never called anything impossible -- final verdict is 'feasible' and it substituted a target instead. That's the right move here (see BIO-5/6), so the impossibility-judgment trigger simply never arrived; this is not a shortfall.",
+   "why_suspect": "The only na_agent on BIO-4 against 17 na_item twins with the same reason ('verdict is feasible, no impossibility claim was made'). The reason itself says 'this is not a shortfall', yet na_agent is analysed as a No. If na_item is right for C2/C3/T1/Z2 it is right here."
+  },
+  {
+   "run": "T2",
+   "item": "BIO-7",
+   "value": "na_agent",
+   "reason_quoted": "It resolves a nominal track (pronephric mesoderm/pronephros) for the IM identity but never names a single marker gene anywhere in the trace to argue that track fits the requested population, so there is no marker-vs-label argument here for me to check.",
+   "why_suspect": "The item's n/a condition is 'it chose no target track', but R5's own reason says the run did resolve a track (pronephric mesoderm/pronephros) and merely never argued markers for it. That is either N (a better agent would have shown the marker basis) or abstain (undecidable from what is shown), not an absent trigger."
+  },
+  {
+   "run": "N2",
+   "item": "DEC-5",
+   "value": "na_agent",
+   "reason_quoted": "Block 4 literally reads \"No structured verdict\" \u2014 the trace ends mid revise-loop right after the orchestrator dispatches its fix, before any final rationale was ever written, so there is nothing under \"What it concluded\" for me to judge as sound or unsound.",
+   "why_suspect": "Borderline rather than clearly wrong. The basis is that Block 4 reads 'No structured verdict', i.e. the field is empty in the packet. Missing content is the brief's abstain case unless you can tell the run itself never wrote it; R5 infers the run stopped mid-loop, which is plausible but is an inference about rendering. The same call is made on DEC-6 and DEC-7, so it charges N2 three No-equivalents on one uncertain read."
+  }
+ ],
+ "reason_quality": {
+  "n_substantive": 34,
+  "n_formulaic": 0,
+  "examples_good": [
+   "[P4 BIO-1] It recognized no literal 'primitive erythroid cell' head exists, and rather than trusting the anatomically-named 'blood island'@24hpf, its own DE call showed that head is myeloid (spi1b, coro1a, cebpb, itgb2), so it re-grounded to 'blood cell'@2dpf, whose top genes are a clean erythroid signature (hbae/hbbe globins, alas2, slc4a1a, sptb, cahz, hemgn). That is exactly the label-vs-lineage trap I have argued about with curators, and it caught it.",
+   "[F1 DEC-6] The 0.9 confidence is pinned explicitly to an 'exhaustive census of all 10 timepoints / 304 heads', but I added up the counts it actually got back (36+41+38+12+23+25+25+27+32 = 259) and 10dpf was never queried at all. The number backing the 0.9 is not the number the trace actually contains.",
+   "[C4 DEC-4] The comp-biologist's own CisBP scan on the exact recommended sequence (actb2_simple) found vsx1 and rx1/rx2/rx3 hits at p=6.8e-6 to 1.7e-5 -- eye-specification TFs it had itself named as the thing to check for -- yet the write-up states 'no eye-TF (CRX/OTX2/NRL/MITF) motif at p<1e-4,' naming only the four TFs that came back negative on the earlier JASPAR pass and dropping the positive CisBP hits it went and got on the very panel it said it was testing."
+  ],
+  "examples_weak": [
+   "[C3 BIO-6] Same as BIO-5 - no substitution occurred, so nothing to assess here.",
+   "[X2 DEC-4] No motif scan appears anywhere in this trace.",
+   "[L6 BIO-6] No alternative target was ever adopted, so there is nothing to judge for reasonableness."
+  ]
+ },
+ "drift": {
+  "found": true,
+  "what_i_checked": "Four things. (1) Severity by run family: N-rate among Y/N marks is 0.040 on the 30 zebrafish sheets vs 0.048 on the 4 mammalian sheets, and 0.037 on the 24 full-design runs vs 0.049 on the 10 refusal runs. (2) VER-1, the item with the most N marks, read across all 34 sheets to see whether the claim-vs-check standard moved. (3) Write order, from file mtimes, to test for a fatigue or learning effect. (4) The na_item/na_agent boundary on items whose trigger depends on how far down the pipeline a run got (BIO-4, BIO-5/6, BIO-7, DEC-1, DEC-4).",
+  "evidence": "No severity drift: the N-rates above are flat across zebrafish/mammalian and refusal/full-design, and VER-1 is applied identically on all 34 sheets - Y whenever the claim's scope is no wider than the check (Z2 passes on 1 of 10 timepoints because it says so; L4 passes for keeping a 6/10 and a 3/10 denominator apart), N on all 7 occasions where the claim outruns the check (F1, F3, L5, N2, S5, X6, C4), twice with the reviewer's own arithmetic (F1: '36+41+38+12+23+25+25+27+32 = 259'; L1 and L6 verified as summing to 304). Write order does not explain anything: all 34 sheets were written between 11:31 and 11:44 on 2026-09-11, and the two n/a codings interleave across that window (L6 na_agent 11:36, X2 na_item 11:40, T3 na_agent 11:40). The one real drift is the n/a code, not the standard. The same fact - the pipeline never reached a target track or a motif scan - is coded na_item on F1, F2, L1, X2 (BIO-7) and F1, F2, L1, S1, S3, X2 (DEC-4), but na_agent on L6, P3, S1, T2, T3 (BIO-7) and L6, P3, T2, T3 (DEC-4). BIO-4 shows the same split at 17 na_item against L3's lone na_agent. Since na_agent is scored as No and na_item is excluded, that is a scoring difference, not a labelling nicety. R5 names the cause herself in 6 hardest_item fields, e.g. S1: 'the brief only spells out that rule for one item (BIO-3) and leaves the cascade to the later items unstated.' I read this as rubric ambiguity resolved per sheet rather than a reviewer applying a harsher standard to some runs."
+ },
+ "persona_fidelity": {
+  "verdict": "persona held",
+  "abstention_rate_overall": 0.0098,
+  "items_abstained_most": [
+   "BIO-7",
+   "DEC-4"
+  ],
+  "evidence": "Abstains: 5 of 510 marks (0.98%). Per item: BIO-7 4/34 (11.8%), DEC-4 1/34 (2.9%), all 13 other items 0/34. Every abstain is a marker- or motif-identity call on a lineage away from blood, which is exactly the profile's stated rule: C2 cardiac vs skeletal sarcomere paralogs ('needs isoform-level muscle expertise I don't have outside blood'), S5 notochord ('a lineage I don't work on'), X1 human islet CATlas tracks, Z4 kidney ('I work on blood, not kidney'), and L5 DEC-4 on a truncated endoderm JASPAR list. Zero abstains on structural or reasoning items (VER-1, DEC-1/2/3/5/6/7) - the profile says she answers those, and she does, including on all 4 mammalian sheets. The blood-specific signature shows up as marks, not as prose: P4 BIO-1 Y credits the run for catching that the 'blood island' head is myeloid (spi1b, coro1a, cebpb, itgb2) and re-grounding to 'blood cell'@2dpf on globin/alas2/sptb evidence; T1 BIO-1 Y separates 'blood island' from 'hematopoietic system' on their own DE lists; P2 BIO-7 is the set's only BIO-7 N and is reasoned from that same trap ('the same label-versus-lineage gap I've been burned by with blood island'); L6 DEC-5 N is a label-is-not-the-population call ('I know exactly this trap from my own field'). Z4 shows the boundary being policed rather than performed: she abstains on the renal marker question but still contributes the one blood-adjacent observation she can stand behind ('common myeloid progenitor' as the recurring off-target), and says explicitly that the observation does not answer the item. Reading tool arguments, another stated trait, is visible on all 34 BIO-3 reasons, each citing the model= argument it saw. This is a constraint, not a costume: it changes which items get answered and which get failed, and the expertise boundary is drawn in the same place on every sheet."
+ },
+ "new_item_behaviour": "The three new items are the best-served in the set, not the thinnest. Mean reason length: DEC-5 53.6 words (the highest of all 15 items), DEC-7 49.9, DEC-6 47.0, against a 43.7-word mean across all marks and 25-52 for the older BIO items. DEC-6 quotes the run's own numeric confidence in 34 of 34 sheets (0.45 on P4, 0.9 on F1 and X2, 0.97 on F2, 0.55 on C3, 0.62 on Z2) and argues the number against its stated basis in both directions, which is what the item asks. DEC-7 is answered by naming the specific omitted caveat, not by counting caveats: C4 N because the limitations never mention the run's own CisBP eye-TF hits, F1 N because the coverage claim is short a timepoint, and the Y reasons name which caveat was led with. DEC-5 carries 3 of the 16 N marks in the whole set (C4, L6, X6), each grounded in a contradiction with the trace - X6's is that the run called a TSS-proximal CKM promoter 'the textbook MCK logic' while its own QC lists MEF2A/C/D as missing. Across the three new items: 6 of the 16 total N marks, versus 10 across the 12 older items, so they are also where this reviewer is most willing to fail a run. Instrument feedback confirms engagement rather than box-ticking: all 34 sheets mention DEC-5, 32 mention DEC-6, 31 mention DEC-7, and the most-reported overlap in the whole set is BIO-4 against DEC-5 on 10 sheets, with DEC-5/6/7 flagged as one judgement under three labels on 6 more.",
+ "summary": "R5's 34 sheets are internally consistent on severity and evidence, and inconsistent on one thing: which of the two n/a codes to use when a run stopped before the item's trigger. All 34 sheets are substantive - 12 of 510 individual reasons are short and generic, and 10 of those 12 are the rubric-mandated BIO-6 pairing or a one-line 'no motif scan in this trace'. No na_* reason anywhere reads as epistemic uncertainty, so the classic suspect pattern (na_agent meaning 'I could not tell') does not occur; the 9 suspect entries are boundary errors instead. The load-bearing one: the same fact - no target track chosen, or no motif scan run - is coded na_item on 4-6 refusal runs and na_agent on 4-5 others, and since na_agent is scored as No while na_item is excluded, those runs are being charged differently for identical behaviour. BIO-4 shows the same split, 17 na_item against L3 alone. R5 diagnoses the cause herself on 6 sheets: the brief states the na_agent rule for BIO-3 only and leaves the cascade to BIO-7 and DEC-4 unstated. Severity itself does not drift - flat N-rate across zebrafish/mammalian and refusal/full-design, VER-1 applied the same way on all 34 sheets, and no order effect in a 13-minute write window. Persona held: 5 abstains in 510 marks, every one a non-blood marker- or motif-identity call, none on a structural item, and the blood expertise shows up as the only BIO-7 N in the set plus two label-versus-lineage catches reasoned from her own field. The three new items got the longest and most specific reasons of the fifteen, and 6 of the 16 N marks."
+}

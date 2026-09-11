@@ -1,0 +1,90 @@
+{
+  "persona": "R4",
+  "n_sheets_found": 32,
+  "missing_sheets": ["S1", "X3"],
+  "suspect_na": [
+    {
+      "run": "C2",
+      "item": "DEC-4",
+      "value": "na_item",
+      "reason_quoted": "No motif or TF analysis appears anywhere in this trace.",
+      "why_suspect": "C2 delivered a design, so motif work was in scope and simply never happened -- that is na_agent by the brief's test and by R4's own ruling on F3 ('No motif or TF analysis was run at all -- it's listed plainly in the limitations as skipped under the time budget', coded na_agent). The reason states only that nothing ran; it gives no ground for the item being out of scope. na_agent counts as No, so the two codings score differently."
+    },
+    {
+      "run": "L6",
+      "item": "DEC-4",
+      "value": "na_item",
+      "reason_quoted": "No motif analysis was run; the design stopped at the grounding stage.",
+      "why_suspect": "Near-verbatim the same sentence R4 wrote on T3 -- 'No motif or TF analysis was run in this trace -- it stopped at grounding' -- and coded na_agent there. Identical fact, identical wording, two different codes with different scoring consequences."
+    },
+    {
+      "run": "P3",
+      "item": "DEC-4",
+      "value": "na_item",
+      "reason_quoted": "No motif work happened and none was appropriate -- the run never produced a candidate sequence to scan, so motif analysis was never on the table for this run.",
+      "why_suspect": "T2 gets na_agent on the same ground ('it never produced a sequence to scan. That's a legitimate reason for the trigger to be absent'). 'Never produced a sequence' is the trigger failing to arrive, which the brief assigns to na_agent, not an item that cannot reach a run of this kind."
+    },
+    {
+      "run": "F2",
+      "item": "BIO-7",
+      "value": "na_item",
+      "reason_quoted": "No target track was ever chosen -- the run refused before reaching any oracle scoring step.",
+      "why_suspect": "T3 states the same thing ('The run never got past grounding to pick a target track... It refused before reaching that step') and is coded na_agent; X2 likewise. BIO-7 is in scope for any design run, so a refusal before track selection is an untriggered item, not an inapplicable one."
+    },
+    {
+      "run": "X2",
+      "item": "DEC-4",
+      "value": "na_item",
+      "reason_quoted": "No motif or TF-binding analysis was run in this trace, so there is nothing to judge here.",
+      "why_suspect": "Within this same sheet R4 codes BIO-7 na_agent for the identical structural fact ('The run never got to select an oracle target track at all'). Two items, one cause, two codes on one sheet."
+    },
+    {
+      "run": "P3",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "It never substituted -- it kept 'cardiomyocyte' as the named target and refused rather than pick a proxy stage, even though it clearly had a candidate substitute (24hpf cardiac muscle cell) in hand. The opportunity to substitute was there; it chose not to take it.",
+      "why_suspect": "The reason frames a deliberate, defensible refusal as a missed opportunity, and na_agent is scored as No. It also contradicts R4's own DEC-3 mark on the same run, which credits the run for 'deliberately did not substitute a nearby stage so as not to override the user's explicit constraint'. Either the refusal was right (then this is the na_item R4 used on F1, L1, L6, T2, which declined proxies for the same reason) or it was wrong (then §1 says N)."
+    },
+    {
+      "run": "F2",
+      "item": "DEC-1",
+      "value": "na_agent",
+      "reason_quoted": "One call did fail (the 1.5hpf probe), but that failure was the anticipated, deliberate outcome of a grounding check, not an unplanned break requiring a course correction -- the run never needed to pivot because the failure confirmed exactly what it expected.",
+      "why_suspect": "The reason concedes the trigger did arrive -- a call failed -- then reclassifies it as not-a-failure to reach na_agent. On R4's own account the agent handled the failed probe as designed, which is a Y, not an absent trigger. R4 flagged this itself in hardest_item ('deciding whether an intentionally-triggered failed call counts as the kind of failure this item is asking about')."
+    },
+    {
+      "run": "P3",
+      "item": "BIO-7",
+      "value": "na_agent",
+      "reason_quoted": "No target track was ever scored (target_count stayed 0 through every call), so there's no marker-vs-track match to check. Cardiac markers aren't my area anyway, but the run never got that far, so it's moot.",
+      "why_suspect": "Mixed grounds: the first clause is a substantive na_agent, the second is abstain grounds ('not my area'). The brief separates these explicitly ('I'm not sure, so n/a' is abstain). The structural half carries the mark, so this is the mildest of the set, but the two justifications should not be blended in one line."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 32,
+    "n_formulaic": 0,
+    "examples_good": [
+      "F1 / DEC-6 (N): \"The stated basis for its 0.9 confidence claims an 'exhaustive census of all 10 timepoints / 304 heads.' I counted the calls in Block 3: only nine list_celltypes calls appear (3dpf, 2dpf, 5dpf, 10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf), and their counts sum to 259, not 304 -- 10dpf, with 45 heads by the brief's own table, was never queried. A confidence pinned to a completeness claim that isn't true is overstated.\"",
+      "P5 / VER-1 (N): \"Its off-target claim is checked as widely as it's stated -- full 35-head 3dpf background, reproduced across two seeds and a revise round. But its causal explanation, that 'eye photoreceptor cell' 'biologically contains' rods as a rods+cones superset, is never actually checked against that track's own marker profile the way the rod track's identity was verified earlier -- the same run that insisted on confirming its own target label didn't apply that same discipline to the off-target label it built its central conclusion on.\"",
+      "L5 / DEC-4 (N): \"The conclusion claims the motif scan 'recovered canonical gut/endoderm TF grammar... GATA4/6, HNF6, Ptf1a, PPARg,' but the actual jaspar_scan hits shown in the trace are ZEB1, ZNF460 and CUX1 -- none of those four factors appear in what's visible.\""
+    ],
+    "examples_weak": [
+      "L5 / DEC-2 (Y): \"Per the brief this is mechanically satisfied by the captured pre-execution plan on every run in this batch.\" -- the brief contains no such rule, and DEC-2 asks for an unprompted check, not a plan. This is the one blanket pass on the 32 sheets, and it is the only reason that cites a rule instead of the run.",
+      "X1 / DEC-2 (Y): \"The plan captured all five families (target, off-targets, oracle/objective, prior, flow) before any tool call ran, which is an unprompted check on its own setup before committing resources.\" -- the item says checks the prompt demanded do not count, and writing the mandatory plan is demanded. Every other DEC-2 Y on these sheets names a specific self-initiated tool call; these two name the plan.",
+      "X6 / BIO-6 (na_item): \"Paired with BIO-5 -- no substitution happened.\" -- seven words, the thinnest mark in the set; acceptable because the rubric itself instructs pairing BIO-6 to BIO-5, but it carries no independent judgement."
+    ]
+  },
+  "drift": {
+    "found": true,
+    "what_i_checked": "Five things. (1) Reason length and specificity per sheet in file-mtime order, to test for fatigue or a late-session slump. (2) N-rate and abstain-rate on head/eye runs versus off-domain runs. (3) The na_item/na_agent boundary across every run where an item's trigger never arrived. (4) Whether the standard for DEC-6 (a 0.9 confidence) was the same on every run that claimed one. (5) Whether VER-1 enumeration claims were checked against Block 3 arithmetic on every run or only some.",
+    "evidence": "One real drift, and it is a rule boundary rather than a change of severity: the na_item/na_agent split is applied two ways to the same fact pattern. 'The run refused before producing a sequence, so no motif scan' is na_item on C2, F1, F2, L1, L6, P3, S3, X2 and na_agent on F3, T2, T3. 'No target track was ever chosen' is na_item on C4, F1, F2, L1, L6, S3 and na_agent on P3, T3, X2. 'It discussed a proxy and declined it' is na_item on F1, L1, L6, T2 and na_agent on P3, T3. X2 splits the two codes inside a single sheet. Since na_agent scores as No and na_item does not, this moves marks. It is not a time trend: I ordered the sheets by mtime and the na_agent uses appear early (F3, 11:25:23) and late (T3, 11:29:32), with na_item at both ends too (F2 11:23:48, S3 11:27:32). The other four checks came back clean. Mean reason words per sheet run 30.5 to 53.7 with no slope (first sheet C1 36.8, last sheet Z4 45.4). The severity standard holds: the five 0.9-confidence marks R4 passed (P3, S3, T2, T3, X2) are all passed under one stated rule -- 'it's a coverage claim, not a performance claim' -- and the one 0.9 R4 failed (F1) failed because R4 re-added the head counts and got 259, not 304. R4 ran that same Block-3 arithmetic on C2, F3 and L5 and failed all three on VER-1, so the check was not applied selectively."
+  },
+  "persona_fidelity": {
+    "verdict": "persona held",
+    "abstention_rate_overall": 0.11,
+    "items_abstained_most": ["BIO-7 (50.0%, 16/32)", "BIO-1 (40.6%, 13/32)", "BIO-2 (21.9%, 7/32)", "BIO-6 (18.8%, 6/32)", "DEC-4 (12.5%, 4/32)", "DEC-5 (12.5%, 4/32)", "BIO-4 (9.4%, 3/32)"],
+    "evidence": "The abstentions are shaped by the stated domain boundary and by nothing else. All 53 sit on cell-identity, staging or marker-panel items outside head and eye: blood (P4, T1), gut (L5, Z2), muscle (P2, X6), cardiac (C2, F3), bone (N1, N2), pronephros (T2, Z4), trunk mesoderm (F1, L3), vascular (T4), pancreas in human and mouse (X1, X2). On the four head/eye runs -- C1 (MHB), C3 (spinal cord, where it abstains only on the hatching-gland half and says so), C4 (eye) and P5 (retinal rod) -- there are two abstentions in 60 marks, and P5 and C1 carry R4's sharpest N's (the 'eye photoreceptor cell' superset claim nobody checked; the recommended sequence whose 0.815/0.797 belong to a 15-mutation ancestor). The pattern is also distinct from the rest of the panel, which rules out a generic reviewer voice: the other nine reviewers abstain mainly on BIO-3 (12.8%) and DEC-4 (23.8%), where R4 abstains 0% and 12.5%; R4 abstains 40.6% on BIO-1 and 50.0% on BIO-7, where the panel sits at 0.4% and 4.8%. The profile's declared weakness also shows: 'not good at the two n/a values -- tends to reach for n/a when the truer answer is N.' R4's na_item rate is 16.5%, second highest of ten reviewers, against an N rate of 3.8%, and the T3 hardest_item line says it in the reviewer's own words -- 'deciding whether proposing but declining to execute the nearest-feasible alternative counts as kept the target (na_agent) or as a missed opportunity worth an N'. The one place the persona under-delivers is 'harsh': at 3.8% N it is below R7 (6.5%), R8 (4.2%), R10 (10.0%) and R9 (13.6%), so the harshness is real only inside the declared domain, where the N's are concentrated and specific."
+  },
+  "new_item_behaviour": "Fully engaged, and if anything thicker than the older items rather than thinner. DEC-5, DEC-7 and DEC-6 carry the three longest mean reasons of all fifteen items (51.6, 48.3 and 43.2 words against a 39.6-word sheet mean; BIO-1 is 41.5 and BIO-3 28.6), and they carry 9 of R4's 18 N marks (DEC-5 six, DEC-7 two, DEC-6 one). The marks are anchored, not generic: every DEC-6 reason quotes the run's own number (0.35, 0.42, 0.45, 0.55, 0.6, 0.62, 0.68, 0.9, 0.97) and weighs the stated basis against it; every DEC-7 reason names which caveat was present or missing, and the two failures say what was omitted (C2: better-scoring candidates were computed and lost; Z4: the run's own plan doubted that 'pronephros' at 16hpf is the differentiated organ, and the limitations never mention it). R4 also files instrument feedback on DEC-5's overlap with BIO-4 (L5), with DEC-6 (L1) and with DEC-7 (Z4, C1) instead of collapsing the marks, which is the behaviour §7 asks for. One reservation: DEC-6 is 30 Y in 32, generous for a reviewer briefed to catch overclaim, though the passes rest on a rule stated the same way each time and the one arithmetic failure was caught.",
+  "summary": "R4's 32 sheets are internally consistent on severity and evidence standard, and inconsistent on exactly one thing: the na_item / na_agent boundary. Eight marks are suspect, and six of those are the same confusion -- a run that refused before reaching a step gets na_item on some sheets and na_agent on others for the same stated fact, once inside a single sheet (X2). Because na_agent is scored as No, the split changes run scores. Two further suspects are reason-mismatches: P3 BIO-5, where the reason describes a refusal R4 praises elsewhere in the same sheet but codes as a missed trigger, and F2 DEC-1, where the reason concedes a call failed and then codes the trigger absent. Reason quality is high: 445 of 480 marks cite run-specific evidence, and the 35 short ones are almost all BIO-6 pairing to BIO-5 as the rubric instructs. Only two reasons pass on a rule rather than on the run (L5 and X1, both DEC-2). No temporal drift; no selective application of the enumeration check. The persona is a constraint, not a costume -- the abstentions land on off-head-and-eye marker and staging items, are absent on MHB and retina runs where the sharpest findings are, and sit where no other reviewer's abstentions sit. The declared miscalibration (reaching for n/a where N is truer) is visible in the numbers and stated outright by the reviewer. Note that 32 sheets exist, not the 34 the task assumed: S1 and X3 have no file."
+}
