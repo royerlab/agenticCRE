@@ -813,6 +813,33 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # Ledidi tools (gradient-based editing)
 # ---------------------------------------------------------------------------
 
+def _ledidi_response(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Wrap a Ledidi result, marking a failed run as a TOOL ERROR.
+
+    ``registry.handle_tool_call`` converts every exception into
+    ``{"error": ...}``, and the MCP layer used to hand that dict back with no
+    error flag. The SDK then recorded the call as ``success=True`` /
+    ``is_error=False``, so a Ledidi run that produced nothing at all passed an
+    audit that counted ``is_error``. Eight zero-edit calls across two runs went
+    unnoticed that way.
+
+    A zero-edit result is also flagged here, not only in ``ledidi_tools``, so
+    the guard holds even if a caller passes ``allow_zero_edits``.
+    """
+    failed = bool(result.get("error"))
+    if not failed and result.get("num_edits") == 0:
+        failed = True
+        result = dict(result)
+        result["error"] = (
+            "Ledidi returned the input sequence unchanged (num_edits=0). "
+            "Treat this as a failed optimization, not a design."
+        )
+    payload = {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+    if failed:
+        payload["isError"] = True
+    return payload
+
+
 @tool(
     "ledidi_edit",
     enrich_description(
@@ -850,8 +877,8 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "learning_rate": {
                 "type": "number",
-                "description": "Learning rate (default: 100.0)",
-                "default": 100.0,
+                "description": "Learning rate (default: 1.0)",
+                "default": 1.0,
             },
             "tau": {
                 "type": "number",
@@ -860,13 +887,20 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "l": {
                 "type": "number",
-                "description": "Sparsity regularization (default: 0.1)",
-                "default": 0.1,
+                "description": (
+                    "Per-edit penalty, in the units of the specificity objective "
+                    "(default: 0.001). One base substitution buys about 1.6e-05 "
+                    "on this oracle, so values near 0.1 forbid every edit."
+                ),
+                "default": 0.001,
             },
             "batch_size": {
                 "type": "integer",
-                "description": "Batch size for gradient estimation (default: 16)",
-                "default": 16,
+                "description": (
+                    "Batch size for gradient estimation (default: 2). Larger "
+                    "values raise 'integer out of range' on the 524 kb context."
+                ),
+                "default": 2,
             },
             "output_csv": {
                 "type": "string",
@@ -878,7 +912,7 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 )
 async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     result = await execute_with_slurm("ledidi_edit", args)
-    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+    return _ledidi_response(result)
 
 
 @tool(
@@ -918,8 +952,11 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "l": {
                 "type": "number",
-                "description": "Sparsity regularization (default: 0.1)",
-                "default": 0.1,
+                "description": (
+                    "Per-edit penalty, in the units of the specificity objective "
+                    "(default: 0.001). Values near 0.1 forbid every edit."
+                ),
+                "default": 0.001,
             },
             "n_restarts": {
                 "type": "integer",
@@ -936,7 +973,7 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 )
 async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     result = await execute_with_slurm("ledidi_optimize", args)
-    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+    return _ledidi_response(result)
 
 
 @tool(
@@ -980,7 +1017,7 @@ async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 )
 async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     result = await execute_with_slurm("ledidi_compare_to_ism", args)
-    return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
+    return _ledidi_response(result)
 
 
 # ---------------------------------------------------------------------------

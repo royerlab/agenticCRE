@@ -303,6 +303,45 @@ def _count_edits(original: str, edited: str) -> int:
     return sum(1 for a, b in zip(original, edited) if a != b)
 
 
+def _element_input_loss(element_start: int, element_length: int, window_size: int):
+    """Ledidi ``input_loss`` that charges edits in the element window only.
+
+    Ledidi calls ``input_loss(X_hat[..., m], X[..., m])`` and then divides by
+    ``batch * 2``, so returning the summed absolute difference over the element
+    span gives the mean number of edited bases per sampled sequence.
+
+    Restricting the span here rather than inside the oracle wrapper is what
+    keeps ``l`` linear. When the penalty was added to the wrapper's output,
+    Ledidi squared it together with the specificity residual, multiplying it by
+    ``2 * |residual|`` -- about 10x at the default setpoint of 5.0.
+    """
+    import torch
+
+    def input_loss(x_hat: "torch.Tensor", x_ref: "torch.Tensor") -> "torch.Tensor":
+        if x_hat.shape[-1] != window_size:
+            raise ValueError(
+                f"element edit penalty expects the full {window_size} bp window, "
+                f"got {x_hat.shape[-1]}; an input_mask would misalign the slice"
+            )
+        span = slice(element_start, element_start + element_length)
+        return (x_hat[:, :, span] - x_ref[:, :, span]).abs().sum()
+
+    return input_loss
+
+
+class LedidiError(RuntimeError):
+    """A Ledidi run did not produce a usable design."""
+
+
+class LedidiZeroEditError(LedidiError):
+    """Ledidi returned the input sequence byte for byte.
+
+    Raised instead of returned. A returned ``{"error": ...}`` dict is what let
+    eight zero-edit calls across two runs be recorded as ``success=True`` /
+    ``is_error=False``, so a total optimizer failure read as a clean run.
+    """
+
+
 # =============================================================================
 # TOOL FUNCTIONS
 # =============================================================================
@@ -316,7 +355,7 @@ def ledidi_edit(
     max_iter: int = 500,
     learning_rate: float = 1.0,
     tau: float = 1.0,
-    l: float = 0.1,  # Element-region edit penalty (now computed only in element, not full 524kb)
+    l: float = 0.001,  # Per-edit penalty, in the units of objective_mode. See below.
     batch_size: int = 2,  # Small batch due to large 524kb genomic context
     early_stopping_iter: int = 100,
     eps: float = 0.01,  # Higher eps=0.01 reduces base flip difficulty (4.6 vs 9.2 logits)
@@ -326,6 +365,7 @@ def ledidi_edit(
     cargo_seq: str = "",  # appended after the element (e.g. EBFP) for matched context
     insertion_site: Optional[str] = None,  # registry site name; None = registry default
     minimal_promoter_seq: Optional[str] = None,  # None = whatever the instance carries
+    allow_zero_edits: bool = False,  # opt out of the zero-edit guard; see below
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -343,16 +383,29 @@ def ledidi_edit(
         target_activity: Target activity level. If None, maximizes target - background.
         max_edits: Maximum number of edits allowed. If None, no limit.
         max_iter: Maximum gradient descent iterations (default: 500)
-        learning_rate: Gradient descent learning rate (default: 100.0).
-            NOTE: High LR is needed because gradients are small (~0.01) and
-            ~10 logit units are needed to flip a base due to initial bias
-            from log(1+eps) vs log(0+eps).
+        learning_rate: AdamW learning rate on the logit weight matrix
+            (default: 1.0). AdamW normalises by the gradient's own scale, so
+            this is close to a per-step logit budget; about 4.6 logits separate
+            a held base from the alternatives at eps=0.01.
         tau: Gumbel-Softmax temperature. Higher = sharper/more discrete (default: 1.0)
-        l: Edit penalty weight (lambda). Applied only to element region edits (not full 524kb).
-            Default 0.1 balances specificity improvement vs edit count.
+        l: Edit penalty, charged per edited base in the element region, in the
+            units of ``objective_mode``. Passed to Ledidi as its linear
+            ``input_loss`` weight, so an edit is worth making when it buys more
+            than ``l`` of specificity.
+
+            MEASURED SCALE, DanioDecima at pIGLET14a, 24 random single
+            substitutions in a 200 bp element (cartilage element, 5dpf):
+            one substitution moves ``simple`` by 1.6e-05 on average
+            (max 4.3e-05) and ``log_gap`` by 1.6e-04 (max 4.1e-04).
+            The old default of 0.1 therefore charged between 250x and 6000x
+            what a single edit can buy, so the zero-edit sequence was the
+            objective's true optimum and Ledidi correctly returned it.
+            0.001 taxes a 150-edit design by 0.15 against a reachable gain of
+            about 1.1. Set 0.0 for no compactness pressure at all.
         eps: Epsilon for one-hot log transformation (default: 0.01). Higher values make
             base flipping easier by reducing the initial logit bias.
-        batch_size: Number of sequences to sample per iteration (default: 16)
+        batch_size: Number of sequences to sample per iteration (default: 2).
+            Larger values raise "integer out of range" on the 524 kb context.
         early_stopping_iter: Stop if no improvement for this many iterations (default: 100)
         minimal_promoter_seq: Minimal promoter placed between the element and the
             +1. Non-empty selects promoter-anchored placement, matching
@@ -360,8 +413,15 @@ def ledidi_edit(
             layout. ``None`` keeps whatever the resolved tools instance carries.
             Set on the instance, so the start and final scores below are taken in
             the same construct the optimization ran in.
+        allow_zero_edits: Return a no-op instead of raising when Ledidi makes no
+            edits. Default False. Leave it False unless a caller genuinely
+            treats "no change" as an answer.
         verbose: Print progress during optimization
         output_csv: Optional path to save optimization history
+
+    Raises:
+        LedidiZeroEditError: Ledidi returned the input sequence unchanged and
+            ``allow_zero_edits`` is False.
 
     Returns:
         Dict with:
@@ -374,7 +434,8 @@ def ledidi_edit(
             - improvement: Score improvement
             - target_activity: Final mean activity in target cells
             - background_activity: Final mean activity in background cells
-            - iterations: Number of iterations run
+            - iterations: Gradient steps actually run, early stopping included
+            - edit_penalty_l: The per-edit penalty the run was charged
             - history: Per-iteration optimization history (if output_csv provided)
 
     Example:
@@ -468,19 +529,15 @@ def ledidi_edit(
     # Create a wrapper model that works with full-length sequences
     # Ledidi will optimize the full sequence but with input_mask restricting edits to element region
     #
-    # KEY FIX: We compute the edit penalty ONLY in the element region (not full 524kb)
-    # by incorporating it directly into the model output and setting Ledidi's l=0.
-    # This prevents the massive input_loss that was dominating the optimization.
+    # The edit penalty is kept OUT of this wrapper. It is Ledidi's own linear
+    # input_loss, narrowed to the element region by _element_input_loss, so that
+    # `l` is not multiplied by the squared output loss's 2 * |residual| factor.
     class FullSequenceWrapper(torch.nn.Module):
         """
         Wrapper that takes full-length sequences (with mask channel appended)
-        and returns specificity scores with element-region-only edit penalty.
-
-        This approach correctly computes edit penalty only for the element region,
-        not the full 524kb context. We handle the edit penalty ourselves because
-        Ledidi's internal input_loss counts ALL positions.
+        and returns one negative-specificity value per sequence.
         """
-        def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot, edit_lambda,
+        def __init__(self, tools_instance, target_idx, bg_idx, original_element_onehot,
                      objective_mode="simple", ratio_epsilon=0.1, cargo_length=0,
                      minimal_promoter_length=0, element_start=None):
             super().__init__()
@@ -494,13 +551,12 @@ def ledidi_edit(
             self.minimal_promoter_length = minimal_promoter_length
             # Where the element begins. NOT tss_offset in general: a
             # promoter-anchored scaffold puts it at
-            # tss_offset - len(element + minP). The edit penalty below reads this
-            # span, so a stale tss_offset would penalise genomic background
-            # instead of the element.
+            # tss_offset - len(element + minP). Recorded for introspection;
+            # the caller passes the same value to _element_input_loss, which
+            # is what the edit penalty actually reads.
             self.element_start = (
                 self.tss_offset if element_start is None else int(element_start)
             )
-            self.edit_lambda = edit_lambda
 
             # Mask the whole insert, matching the span assemble_scaffolded_window
             # marks on the scoring path.
@@ -513,8 +569,10 @@ def ledidi_edit(
             self.register_buffer('target_idx', torch.tensor(target_idx, dtype=torch.long))
             self.register_buffer('bg_idx', torch.tensor(bg_idx, dtype=torch.long))
 
-            # Store original element one-hot for computing element-region-only edit penalty
-            # Shape: (1, 4, element_length)
+            # The element as it started, in (1, 4, element_length). Only its
+            # length is read now that the edit penalty lives in
+            # _element_input_loss, which compares against ledidi's own copy of
+            # the starting window. Kept so a debugger can see what was pinned.
             self.register_buffer('original_element', original_element_onehot)
 
             # Store model reference. The oracle stays in eval() throughout:
@@ -532,7 +590,7 @@ def ledidi_edit(
             Args:
                 x: (batch, 4, window_size) - full one-hot sequence from Ledidi
             Returns:
-                (batch, 1) - combined loss: -specificity + lambda * element_edit_penalty
+                (batch, 1) - negative specificity, one value per sequence.
             """
             batch_size = x.shape[0]
 
@@ -540,8 +598,21 @@ def ledidi_edit(
             mask_expanded = self.model_mask.unsqueeze(0).expand(batch_size, -1, -1)
             model_input = torch.cat([x, mask_expanded], dim=1)  # (batch, 5, window_size)
 
-            # Run through model
-            pred = self._model(model_input)  # (batch, n_tasks)
+            # Run through model, then collapse everything after the task axis.
+            #
+            # Decima returns (batch, n_tasks, 1): a trailing length axis of 1.
+            # Leaving it on made every downstream tensor 3-D, and the edit
+            # penalty that used to be added here was 2-D, so the two broadcast
+            # into (batch, batch, 1) -- one entry per (sequence, other
+            # sequence's penalty) pair. torch then warned on every single call:
+            #   "Using a target size (torch.Size([2, 1])) that is different to
+            #    the input size (torch.Size([2, 2, 1]))".
+            # The old unit-test stub returned (batch, n_tasks), which is why no
+            # test saw it. Collapse the axis instead of squeezing so an oracle
+            # with a real length axis averages over it rather than crashing.
+            pred = self._model(model_input)
+            if pred.dim() > 2:
+                pred = pred.flatten(start_dim=2).mean(dim=2)  # (batch, n_tasks)
 
             # Calculate specificity (negative because we minimize)
             target_mean = pred[:, self.target_idx].mean(dim=1, keepdim=True)
@@ -550,25 +621,9 @@ def ledidi_edit(
                 target_mean, bg_mean, self.objective_mode, self.ratio_epsilon
             )
 
-            # Compute element-region-only edit penalty
-            # Extract element region from current sequence
-            element_region = x[
-                :, :, self.element_start:self.element_start + self.element_length
-            ]
+            return neg_specificity  # (batch, 1)
 
-            # Edit penalty: sum of position-wise differences in element region only
-            # Using soft edit count: sum(1 - cosine_similarity) or sum(|x - original|)
-            # Here we use sum of absolute differences normalized by 2 (max diff for one-hot)
-            edit_diff = (element_region - self.original_element).abs().sum(dim=1)  # (batch, element_length)
-            edit_penalty = edit_diff.sum(dim=1, keepdim=True) / 2.0  # Normalize: each edit contributes 1.0
-
-            # Combined loss: minimize -specificity + lambda * edit_penalty
-            # Note: Ledidi's l will be set to 0, so we handle the penalty here
-            combined_loss = neg_specificity + self.edit_lambda * edit_penalty
-
-            return combined_loss
-
-    # Get original element one-hot for element-region-only edit penalty
+    # The starting element, one-hot. Sets the wrapper's element_length.
     original_element_onehot = torch.tensor(X, dtype=torch.float32).to(device)  # (1, 4, element_length)
 
     wrapped_model = FullSequenceWrapper(
@@ -576,7 +631,6 @@ def ledidi_edit(
         target_indices,
         background_indices,
         original_element_onehot,
-        edit_lambda=l,  # Pass our lambda to the wrapper
         objective_mode=objective_mode,
         ratio_epsilon=ratio_epsilon,
         cargo_length=len(cargo_seq),
@@ -615,7 +669,8 @@ def ledidi_edit(
               f"({'promoter-anchored' if mp_seq else 'legacy element-at-TSS'} placement)")
         print(f"[DEBUG] Element length: {len(sequence)} bp (edit penalty computed only here)")
         print(f"[DEBUG] Cargo length: {len(cargo_seq)} bp (inserted, masked, locked)")
-        print(f"[DEBUG] Edit lambda: {l} (applied to element region only, not full {tools.window_size} bp)")
+        print(f"[DEBUG] Edit lambda: {l} per edit, linear, element region only "
+              f"(not the full {tools.window_size} bp window)")
         print(f"[DEBUG] Position lock: per-base -1000 outside the element window")
 
     # Ledidi minimises (model_output - y_bar)^2, and this wrapper's "output" IS
@@ -661,10 +716,19 @@ def ledidi_edit(
             X_full,
             y_bar,
             device=device,
-            return_history=output_csv is not None,
+            # Always on: the history is the only record of how many iterations
+            # actually ran, which the docstring has always promised to return.
+            return_history=True,
             # Ledidi class parameters via **kwargs
             tau=tau,
-            l=0.0,  # Set to 0 - we handle edit penalty in the wrapper (element-region only)
+            # The edit penalty is Ledidi's, applied linearly alongside the
+            # squared output loss, and restricted to the element by the custom
+            # input_loss below. It used to be added inside the wrapper output,
+            # where the squaring multiplied it by 2 * |residual|.
+            l=l,
+            input_loss=_element_input_loss(
+                element_start, len(sequence), tools.window_size
+            ),
             batch_size=batch_size,
             max_iter=max_iter,
             early_stopping_iter=early_stopping_iter,
@@ -674,9 +738,8 @@ def ledidi_edit(
             initial_weights=initial_weights,  # Use large negative weights instead of input_mask to avoid NaN
         )
 
-        # Handle return value (may include history)
-        # Ledidi returns a list [X_bar, history] when return_history=True
-        if output_csv is not None and isinstance(result, (list, tuple)) and len(result) == 2:
+        # ledidi returns [X_bar, history] whenever return_history is set.
+        if isinstance(result, (list, tuple)) and len(result) == 2:
             X_edited, history = result
         else:
             X_edited = result
@@ -729,6 +792,28 @@ def ledidi_edit(
         num_edits = max_edits
         edit_positions = edit_positions[:max_edits]
 
+    # How many gradient steps actually ran, early stopping included. The
+    # docstring has always promised this key; it was never returned, so the
+    # benchmark harness read res.get("iterations", -1) and recorded -1 for
+    # every Ledidi arm.
+    iterations = len(history.get("total_loss", [])) if history else 0
+
+    # A run that returns the input sequence is a failed run, and it must not be
+    # able to look like a successful one. Raising rather than returning an
+    # {"error": ...} dict is deliberate: the dict form was recorded by the
+    # harness as success=True / is_error=False, which is how eight zero-edit
+    # calls across two runs passed an audit that counted is_error.
+    if num_edits == 0 and not allow_zero_edits:
+        raise LedidiZeroEditError(
+            f"Ledidi made no edits in {iterations} iterations: the returned "
+            f"sequence is byte-identical to the input. The edit penalty "
+            f"l={l} is charged per edited base in the same units as the "
+            f"specificity objective ({objective_mode!r}), so no edit pays for "
+            f"itself unless l is well below the specificity one base "
+            f"substitution can buy. Lower l, raise max_iter, or pass "
+            f"allow_zero_edits=True if a no-op is an acceptable answer."
+        )
+
     # Get final predictions
     with torch.no_grad():
         final_pred = tools.predict_activity(edited_sequence, cargo_seq=cargo_seq)
@@ -742,7 +827,8 @@ def ledidi_edit(
         print(f"Final score: {final_score:.4f} (target: {final_target:.4f}, bg: {final_background:.4f})")
         print(f"Made {num_edits} edits, improvement: {final_score - start_score:.4f}")
 
-    # Save history if requested
+    # Save history if requested. The history is always collected now; only
+    # writing it out is conditional.
     history_records = None
     if output_csv and history:
         import pandas as pd
@@ -790,6 +876,8 @@ def ledidi_edit(
         "target_celltype": target_celltype,
         "timepoint": timepoint,
         "max_iter": max_iter,
+        "iterations": iterations,
+        "edit_penalty_l": float(l),
         # Recorded so a result always states the setpoint it aimed at. A run that
         # stops near this value has hit its target rather than its ceiling.
         "target_specificity": float(target_specificity),
@@ -807,7 +895,9 @@ def ledidi_optimize(
     max_iter: int = 500,
     learning_rate: float = 1.0,
     tau: float = 1.0,
-    l: float = 0.1,
+    # MUST match ledidi_edit's default. See its docstring for the measurement
+    # behind this number.
+    l: float = 0.001,
     # MUST match ledidi_edit's default of 2. This wrapper shipped 16, which
     # overrode a limit that exists because the genomic context is 524 kb, and
     # every random-start call died with "RuntimeError: integer out of range"
@@ -815,6 +905,7 @@ def ledidi_optimize(
     # on gpu-f-1: bs=16 raises, bs=2 returns best_score=-0.00099.
     batch_size: int = 2,
     n_restarts: int = 1,
+    allow_zero_edits: bool = False,
     verbose: bool = True,
     output_csv: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -847,9 +938,14 @@ def ledidi_optimize(
             - start_score: Initial score (of best restart)
             - improvement: Score improvement
             - num_edits: Number of edits from starting sequence
+            - iterations: Gradient steps run by the winning restart
             - target_mean: Final target cell type activity
             - background_mean: Final background activity
             - all_results: Results from all restarts (if n_restarts > 1)
+
+    Raises:
+        LedidiError: No restart produced a usable design. Raised rather than
+            returned, so the caller and the tool-call log both see a failure.
 
     Example:
         >>> result = ledidi_optimize(
@@ -869,6 +965,7 @@ def ledidi_optimize(
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
 
     all_results = []
+    failures: List[str] = []
     best_result = None
     best_score = float('-inf')
 
@@ -888,18 +985,26 @@ def ledidi_optimize(
             base, ext = os.path.splitext(output_csv)
             restart_csv = f"{base}_restart{restart}{ext}"
 
-        result = ledidi_edit(
-            sequence=current_sequence,
-            target_celltype=target_celltype,
-            timepoint=timepoint,
-            max_iter=max_iter,
-            learning_rate=learning_rate,
-            tau=tau,
-            l=l,
-            batch_size=batch_size,
-            verbose=verbose,
-            output_csv=restart_csv,
-        )
+        try:
+            result = ledidi_edit(
+                sequence=current_sequence,
+                target_celltype=target_celltype,
+                timepoint=timepoint,
+                max_iter=max_iter,
+                learning_rate=learning_rate,
+                tau=tau,
+                l=l,
+                batch_size=batch_size,
+                allow_zero_edits=allow_zero_edits,
+                verbose=verbose,
+                output_csv=restart_csv,
+            )
+        except LedidiError as exc:
+            # One restart making no edits is survivable when others do. Record
+            # it and carry on; the check after the loop decides the verdict.
+            failures.append(f"restart {restart}: {exc}")
+            all_results.append({"error": str(exc), "restart": restart})
+            continue
 
         all_results.append(result)
 
@@ -908,10 +1013,14 @@ def ledidi_optimize(
             best_result = result
 
     if best_result is None:
-        return {
-            "error": "All restarts failed",
-            "all_results": all_results
-        }
+        # RAISE, do not return. Returning {"error": "All restarts failed"} is
+        # what let a total optimizer failure be recorded as success=True /
+        # is_error=False for a whole pilot.
+        detail = "; ".join(failures) if failures else "no restart produced a score"
+        raise LedidiError(
+            f"All {n_restarts} Ledidi restart(s) failed for {target_celltype} "
+            f"at {timepoint}: {detail}"
+        )
 
     # Auto-generate output_csv if not provided
     if output_csv is None:
@@ -924,6 +1033,7 @@ def ledidi_optimize(
         "start_score": best_result["start_score"],
         "improvement": best_result["improvement"],
         "num_edits": best_result["num_edits"],
+        "iterations": best_result.get("iterations"),
         "edit_positions": best_result["edit_positions"],
         "target_mean": best_result["target_activity"],
         "background_mean": best_result["background_activity"],
@@ -972,13 +1082,18 @@ def ledidi_compare_to_ism(
     if verbose:
         print("=== Running Ledidi (gradient-based) ===")
     start_time = time.time()
-    ledidi_result = ledidi_edit(
-        sequence=sequence,
-        target_celltype=target_celltype,
-        timepoint=timepoint,
-        max_iter=max_iter_ledidi,
-        verbose=verbose,
-    )
+    try:
+        ledidi_result = ledidi_edit(
+            sequence=sequence,
+            target_celltype=target_celltype,
+            timepoint=timepoint,
+            max_iter=max_iter_ledidi,
+            verbose=verbose,
+        )
+    except LedidiError as exc:
+        # This function's whole job is to report how the two methods did, so a
+        # Ledidi failure belongs in the table rather than propagating.
+        ledidi_result = {"error": str(exc), "num_edits": 0}
     ledidi_time = time.time() - start_time
 
     results["ledidi"] = {
@@ -1082,8 +1197,8 @@ LEDIDI_TOOL_SCHEMAS = [
                 },
                 "learning_rate": {
                     "type": "number",
-                    "description": "Gradient descent learning rate (default: 100.0). High LR needed due to small gradients.",
-                    "default": 100.0
+                    "description": "AdamW learning rate on the logit weight matrix (default: 1.0)",
+                    "default": 1.0
                 },
                 "tau": {
                     "type": "number",
@@ -1092,13 +1207,13 @@ LEDIDI_TOOL_SCHEMAS = [
                 },
                 "l": {
                     "type": "number",
-                    "description": "Edit penalty weight (lambda). Applied only to element region edits, not full 524kb context. (default: 0.1)",
-                    "default": 0.1
+                    "description": "Per-edit penalty in the units of the specificity objective, charged on element-region edits only (default: 0.001). One base substitution buys about 1.6e-05, so values near 0.1 forbid every edit.",
+                    "default": 0.001
                 },
                 "batch_size": {
                     "type": "integer",
-                    "description": "Number of sequences to sample per iteration (default: 16)",
-                    "default": 16
+                    "description": "Number of sequences to sample per iteration (default: 2). Larger values raise 'integer out of range' on the 524 kb context.",
+                    "default": 2
                 },
                 "output_csv": {
                     "type": "string",
@@ -1144,8 +1259,8 @@ LEDIDI_TOOL_SCHEMAS = [
                 },
                 "l": {
                     "type": "number",
-                    "description": "Edit penalty weight (lambda). Smaller = more edits allowed (default: 0.1)",
-                    "default": 0.1
+                    "description": "Per-edit penalty in the units of the specificity objective (default: 0.001). Values near 0.1 forbid every edit.",
+                    "default": 0.001
                 },
                 "n_restarts": {
                     "type": "integer",
