@@ -16,10 +16,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-# gReLU is a heavy, conda-only dependency (not in the pip [dev] extras). Skip
-# this module when it is unavailable — e.g. in CI's plain-pip environment. It
-# still runs in the gReLu conda env where grelu is installed.
-pytest.importorskip("grelu")
+# gReLU is a heavy, conda-only dependency (not in the pip [dev] extras). A
+# module-level importorskip here hid this file from every CI run. The stand-in
+# supplies `grelu.resources` and `grelu.design` as patchable modules, which is
+# all these tests need, since each one patches `load_model` and `evolve`. A
+# gReLu env still gets the real package.
+from tests.grelu_stub import ensure_grelu
+
+ensure_grelu()
 
 
 # ---------------------------------------------------------------------------

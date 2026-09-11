@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests.grelu_stub import ensure_grelu
+
 from agenticcre.tools import zebrafish_decima_tools as zdt
 from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
@@ -141,9 +143,10 @@ ELEMENT_LEN = 8
 def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
     """Drive the REAL optimize_sequence loop against a mocked oracle.
 
-    Needs grelu: the loop imports `grelu.sequence.mutate`, which plain-pip CI
-    does not install. The oracle itself is mocked, but the mutation helper is
-    real, so this cannot run without it.
+    The loop imports `grelu.sequence.mutate`, which plain-pip CI does not
+    install. The oracle itself is mocked, but the mutation helper is real. Where
+    gReLU is absent, `tests.grelu_stub` supplies `mutate`, transcribed from
+    gReLU and checked against it, so the loop runs unchanged.
 
     A previous version of this test reimplemented the peak rule inside the test
     file, which could not fail if the source was wrong. This drives the actual
@@ -153,7 +156,7 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
 
     Task axis: index 0 = target, indices 1-2 = background.
     """
-    pytest.importorskip("grelu")  # plain-pip CI has no grelu
+    ensure_grelu()  # real gReLU where installed, else the stand-in
 
     d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
     d.tss_offset = 0

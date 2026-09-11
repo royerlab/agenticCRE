@@ -1,9 +1,14 @@
 """Placement tests for the promoter-anchored scaffold (Tasks 3, 4).
 
 The pure helper `assemble_scaffolded_window` is GPU-free. The instance-scaffold
-wiring test needs grelu's one-hot encoder and is skipped where grelu is absent.
+wiring test needs a one-hot encoder. Where gReLU is absent it gets the
+`tests.grelu_stub` stand-in, transcribed from gReLU and checked against it,
+rather than being skipped.
 """
 import pytest
+
+from tests.grelu_stub import ensure_grelu
+
 from agenticcre.tools.zebrafish_decima_tools import assemble_scaffolded_window
 
 W, OFF = 1000, 400
@@ -47,7 +52,7 @@ def test_downstream_overflow_raises():
 def test_predict_activity_uses_instance_scaffold(monkeypatch):
     """Optimizers call self.predict_activity() with no scaffold arg → the instance
     scaffold must be applied by default, and only the enhancer is the element."""
-    pytest.importorskip("grelu")
+    ensure_grelu()  # real gReLU where installed, else the stand-in
     import torch
     from agenticcre.tools import zebrafish_decima_tools as z
 

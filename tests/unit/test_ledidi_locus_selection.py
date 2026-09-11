@@ -20,8 +20,14 @@ from __future__ import annotations
 
 import pytest
 
+from tests.grelu_stub import ensure_grelu
+
 pytest.importorskip("torch")
-pytest.importorskip("grelu")
+# gReLU is conda-only and pulls a GPU stack, so it is not a dependency of this
+# package. A module-level importorskip here hid this file from every CI run.
+# The stand-in supplies the few pure helpers the code path reaches; a gReLu env
+# still gets the real package.
+ensure_grelu()
 
 from agenticcre.construct import get_insertion_site  # noqa: E402
 from agenticcre.sdk.tools import ledidi_tools as lt  # noqa: E402

@@ -13,9 +13,12 @@ from unittest.mock import MagicMock, patch, PropertyMock
 import pandas as pd
 
 # These tests exercise ZebrafishDecimaTools, which imports the heavy, conda-only
-# gReLU package (not in the pip [dev] extras). Skip when grelu is unavailable
-# (e.g. CI's plain-pip env); runs in the gReLu conda env.
-pytest.importorskip("grelu")
+# gReLU package (not in the pip [dev] extras). A module-level importorskip here
+# hid this file from every CI run, so the stand-in supplies the few pure helpers
+# the code path reaches. A gReLu env still gets the real package.
+from tests.grelu_stub import ensure_grelu
+
+ensure_grelu()
 
 
 # ---------------------------------------------------------------------------
