@@ -297,9 +297,18 @@ make test                 # pre-commit sweep, excludes e2e and slow
 make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
 
-Measured on one CZ Biohub HPC login node, CPU only, on commit `5a1ac91`: `pytest tests/unit -q`
-gave 1394 passed and 11 skipped in 145.87 s, and `pytest tests/ -m 'not e2e and not slow' -q`
-gave 1700 passed, 10 skipped and 8 deselected in 141.05 s. A GPU node will differ.
+Measured on commit `bb7531d`, on one CZ Biohub HPC login node with no GPU, after
+`source scripts/activate_grelu.sh`: `env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed
+and 4 skipped, and `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707
+passed, 3 skipped and 8 deselected.
+
+Check your skip count against those two figures. The suite skips a test whose data is not staged
+and still reports success. With the mouse mm10 genome absent from `AGENTICCRE_DATA_DIR`, the same
+unit command gives 1394 passed and 11 skipped, because seven mouse-reference tests skip instead
+of running. Run `agenticcre fetch-data --list` when your skip count is higher than 4.
+
+Wall time is not a stable figure. The unit suite took between 143 s and 175 s across four runs of
+this commit on a shared login node.
 
 ## References
 
