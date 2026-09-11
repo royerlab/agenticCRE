@@ -189,9 +189,8 @@ Name the artifacts you want. Do not run `--tier 1` wholesale. Of the 19 tier-1 a
 cannot download, because the manifest source is `TBD` or truncated: four Zebrahub atlases, the
 ATAC peaks, the peak-metadata cache, two sets of sequence embeddings and three motif databases
 (`cisbp_pwm_celloracle`, `vierstra_v2` and `hocomoco_v12`, whose URL is truncated rather than
-`TBD`). The genome and GTF entries
-(`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`, `mouse_mm10_*`) carry real Ensembl,
-GENCODE and UCSC URLs.
+`TBD`). The genome and GTF entries (`zebrafish_grcz11_*`, `human_grch38_*`, `mouse_grcm39_*`,
+`mouse_mm10_*`) carry real Ensembl, GENCODE and UCSC URLs.
 
 #### macOS (Apple Silicon) with `uv`, no conda
 
@@ -309,16 +308,17 @@ make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 
 Measured on commit `bb7531d`, the last commit on this branch that changed code, on one CZ Biohub
 HPC login node with no GPU, after `source scripts/activate_grelu.sh`:
-`env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed and 4 skipped, and `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707
-passed, 3 skipped and 8 deselected.
+`env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed and 4 skipped, and
+`env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707 passed, 3 skipped and
+8 deselected.
 
 Check your skip count against those two figures. The suite skips a test whose data is not staged
 and still reports success. With the mouse mm10 genome absent from `AGENTICCRE_DATA_DIR`, the same
 unit command gives 1394 passed and 11 skipped, because seven mouse-reference tests skip instead
 of running. Run `agenticcre fetch-data --list` when your skip count is higher than 4.
 
-Wall time is not a stable figure. The unit suite took between 143 s and 175 s across four runs of
-this commit on a shared login node.
+Wall time is not a stable figure. The unit suite took between 143 s and 175 s across four runs on
+a shared login node.
 
 ## References
 
