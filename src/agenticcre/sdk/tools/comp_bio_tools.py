@@ -71,7 +71,6 @@ Decisions enforced
 
 from __future__ import annotations
 
-import math
 import os
 import re
 from functools import lru_cache
@@ -1080,44 +1079,6 @@ def _scan_with_pwms(
 
     matches.sort(key=lambda m: m["p_value"])
     return matches
-
-
-def _pwm_pvalue_approx(
-    log_odds: np.ndarray,
-    observed: float,
-    bin_width: float = PWM_PVALUE_BIN_WIDTH,
-) -> float:
-    """
-    p-value for a float score rather than a concrete window.
-
-    ``_scan_with_pwms`` uses ``_pwm_pvalue_from_null`` instead, which
-    indexes the null with the window's own base indices and so needs no
-    re-binning. This entry point exists for callers that hold only a
-    score. It converts ``observed`` to the smallest discretized index
-    consistent with it, which costs up to ``L`` bins of slack and makes
-    the result slightly more conservative.
-
-    Never returns 0: the result is clamped to
-    ``[_pvalue_floor(L), 1.0]``. The previous implementation returned
-    exactly 0.0 for the best 10-mer of a length-10 PWM, against a true
-    floor of ``4 ** -10 = 9.54e-07``.
-    """
-    L = int(log_odds.shape[0])
-    if L == 0:
-        return 1.0
-
-    row_bins, sf = _pwm_score_null(log_odds, bin_width=bin_width)
-    # row_bins[i] = floor(log_odds[i] / bw) - floor(min_i / bw), so the
-    # discretized total of an L-mer is
-    #   sum_i floor(v_i / bw) - shift,  shift = sum_i floor(min_i / bw).
-    # Since floor(x) > x - 1, that total is > observed / bw - L - shift.
-    # Take the integer lower bound so the tail we sum is never too small
-    # (i.e. the p-value is never anti-conservative).
-    shift = int(np.floor(log_odds.min(axis=1) / bin_width).sum())
-    idx = int(math.ceil(observed / bin_width - L)) - shift
-    idx = min(max(idx, 0), sf.size - 1)
-    p = float(sf[idx])
-    return min(1.0, max(p, _pvalue_floor(L)))
 
 
 # ---------------------------------------------------------------------------

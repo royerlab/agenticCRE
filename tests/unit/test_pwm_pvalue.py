@@ -2,7 +2,7 @@
 Blocker B1(c): the ``fimo_scan`` PWM null model must not return p = 0, and
 it must declare that no FDR is applied and that the background is uniform.
 
-The original defect: ``_pwm_pvalue_approx`` sized its score-distribution
+The original defect: ``_pwm_score_null`` sized its score-distribution
 array from the summed float extrema of the PWM, then shifted rows with
 ``np.roll`` and zeroed whatever rolled past the end. Per-row rounding
 accumulated upward, so for a length-10 PWM the top bins rolled off the end
@@ -157,21 +157,6 @@ class TestPValueCannotBeZero:
         assert p >= cbt._pvalue_floor(length)
         assert p <= 1.0
 
-    def test_float_entry_point_is_also_never_zero(self):
-        """``_pwm_pvalue_approx(log_odds, score)`` is the call that used to
-        return 0.0 for the best 10-mer of a length-10 PWM."""
-        log_odds = cbt._pwm_log_odds(_make_pwm("ACGTACGTAC"))
-        best = float(log_odds.max(axis=1).sum())
-
-        p = cbt._pwm_pvalue_approx(log_odds, best)
-        assert p > 0.0
-        assert p >= cbt._pvalue_floor(10)
-        # Even a score above the attainable maximum stays >= the floor.
-        assert cbt._pwm_pvalue_approx(log_odds, best + 100.0) >= cbt._pvalue_floor(10)
-        # And the minimum score gives p = 1.
-        worst = float(log_odds.min(axis=1).sum())
-        assert cbt._pwm_pvalue_approx(log_odds, worst) == pytest.approx(1.0)
-
     def test_degenerate_pwm_does_not_crash_or_return_zero(self):
         """A flat PWM has a single-point score distribution."""
         flat = np.full((6, 4), 0.25)
@@ -181,7 +166,6 @@ class TestPValueCannotBeZero:
 
         p = cbt._pwm_pvalue_from_null(row_bins, sf, w)
         assert p == pytest.approx(1.0)
-        assert cbt._pwm_pvalue_approx(log_odds, 0.0) == pytest.approx(1.0)
 
     def test_scan_never_emits_a_zero_p_value(self):
         """End-to-end through the scanner on a planted perfect match."""
