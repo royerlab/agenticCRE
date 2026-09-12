@@ -357,3 +357,60 @@ class TestClassifyTfsYamlCaching:
             f"Expected yaml.safe_load to be called once across 100 "
             f"classify_tfs calls; got {load_calls['n']}"
         )
+
+
+class TestEvidenceCaveatIsStatedOnce:
+    """
+    The full 548-character ROLE_EVIDENCE_CAVEAT used to repeat on every
+    classification and again in metadata: 3288 of the 5359 characters of a
+    5-TF payload, measured with json.dumps. The disclosure stays; it is
+    emitted once and referenced from each item.
+    """
+
+    def test_metadata_carries_the_full_caveat(self):
+        from agenticcre.sdk.tools import comp_bio_tools as cbt
+
+        result = cbt.classify_tfs(tf_list=["gata1a"], organism="zebrafish")
+        assert result["metadata"]["evidence_caveat"] == cbt.ROLE_EVIDENCE_CAVEAT
+
+    def test_full_caveat_appears_exactly_once_in_the_payload(self):
+        import json
+
+        from agenticcre.sdk.tools import comp_bio_tools as cbt
+
+        result = cbt.classify_tfs(
+            tf_list=["gata1a", "pax2a", "myod1", "sox2", "FAKE_TF_XYZ123"],
+            organism="zebrafish",
+        )
+        payload = json.dumps(result)
+        assert payload.count(cbt.ROLE_EVIDENCE_CAVEAT) == 1
+
+    def test_each_classification_still_discloses_and_points_home(self):
+        """A consumer reading one classification out of the list must
+        still see that it carries no citation, and be able to find the
+        full text."""
+        from agenticcre.sdk.tools import comp_bio_tools as cbt
+
+        result = cbt.classify_tfs(
+            tf_list=["gata1a", "sox2", "FAKE_TF_XYZ123"],
+            organism="zebrafish",
+        )
+        for c in result["classifications"]:
+            caveat = c["evidence_caveat"]
+            assert caveat == cbt.ROLE_EVIDENCE_CAVEAT_SHORT
+            assert "UNCITED CURATED ASSERTION" in caveat
+            assert "metadata.evidence_caveat" in caveat
+            assert len(caveat) < len(cbt.ROLE_EVIDENCE_CAVEAT)
+
+    def test_one_copy_however_long_the_tf_list(self):
+        """Adding a TF must not add another copy of the full disclosure."""
+        import json
+
+        from agenticcre.sdk.tools import comp_bio_tools as cbt
+
+        for n in (1, 11, 50):
+            result = cbt.classify_tfs(
+                tf_list=["gata1a"] * n, organism="zebrafish"
+            )
+            assert len(result["classifications"]) == n
+            assert json.dumps(result).count(cbt.ROLE_EVIDENCE_CAVEAT) == 1

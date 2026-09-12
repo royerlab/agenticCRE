@@ -145,6 +145,19 @@ ROLE_EVIDENCE_CAVEAT = (
     "from this tool as literature-supported; cite a paper you have read."
 )
 
+#: Per-classification form of ``ROLE_EVIDENCE_CAVEAT``. The full 548-char
+#: string on all 150-odd classifications AND again in metadata made the
+#: caveat 3288 of the 5359 characters of a 5-TF payload, measured with
+#: json.dumps. A consumer may read one classification out of the list, so
+#: the item keeps the claim it must not lose — that the annotation carries
+#: no citation — and points at the one full copy for the rest. The
+#: disclosure is not reduced, only stated once.
+ROLE_EVIDENCE_CAVEAT_SHORT = (
+    "UNCITED CURATED ASSERTION. No literature citation exists for this "
+    "classification and this tool cannot supply one. Do not present it as "
+    "literature-supported. Full disclosure: metadata.evidence_caveat."
+)
+
 #: Field names that would present a literature claim. The YAML loader drops
 #: any of these so no unsourced citation can reach a caller, even if a
 #: future edit re-adds one to tf_roles.yaml. See ROLE_EVIDENCE_CAVEAT.
@@ -1182,7 +1195,8 @@ def classify_tfs(
     the gene citing them, and 2 matched no PubMed record at all, so the
     field was removed rather than re-curated (schema v2, 2026-09-11).
     Every returned classification carries ``evidence_basis`` and
-    ``evidence_caveat`` saying so. Do not present a classification from
+    ``evidence_caveat`` saying so, and ``metadata.evidence_caveat``
+    carries the full disclosure once. Do not present a classification from
     this tool as literature-supported.
 
     Args:
@@ -1209,7 +1223,9 @@ def classify_tfs(
                   "celltypes":         List[str],
                   # No citation field. `evidence_basis` names what the
                   # classification actually rests on; `evidence_caveat`
-                  # is ROLE_EVIDENCE_CAVEAT.
+                  # is ROLE_EVIDENCE_CAVEAT_SHORT, which states the claim
+                  # and points at metadata.evidence_caveat for the full
+                  # ROLE_EVIDENCE_CAVEAT.
                   "evidence_basis":    "uncited_curated_assertion"
                                        | "pubmed_hit_count_only"
                                        | "no_evidence",
@@ -1227,7 +1243,8 @@ def classify_tfs(
                 "n_pubmed_fallback":         int,
                 "n_unknown":                 int,
                 "citations_available":       False, # always; see above
-                "evidence_caveat":           str,
+                "evidence_caveat":           str,   # full ROLE_EVIDENCE_CAVEAT,
+                                                    # emitted once per call
                 "n_citation_fields_dropped": int,   # 0 for a clean YAML
               }
             }
@@ -1266,7 +1283,7 @@ def classify_tfs(
                     "class": str(entry.get("class", "unknown")),
                     "celltypes": yaml_celltypes,
                     "evidence_basis": "uncited_curated_assertion",
-                    "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
+                    "evidence_caveat": ROLE_EVIDENCE_CAVEAT_SHORT,
                     "source": "tf_roles_yaml",
                     "matched_celltype": matched,
                     "notes": str(entry.get("notes", "")),
@@ -1299,7 +1316,7 @@ def classify_tfs(
                         "class": "celltype-specific",
                         "celltypes": [celltype] if celltype else [],
                         "evidence_basis": "pubmed_hit_count_only",
-                        "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
+                        "evidence_caveat": ROLE_EVIDENCE_CAVEAT_SHORT,
                         "source": "pubmed_webfetch",
                         "matched_celltype": bool(celltype),
                         "notes": (
@@ -1330,7 +1347,7 @@ def classify_tfs(
                 "class": "unknown",
                 "celltypes": [],
                 "evidence_basis": "no_evidence",
-                "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
+                "evidence_caveat": ROLE_EVIDENCE_CAVEAT_SHORT,
                 "source": "unknown",
                 "matched_celltype": False,
                 "notes": (
