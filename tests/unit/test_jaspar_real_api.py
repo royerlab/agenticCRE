@@ -624,3 +624,94 @@ class TestAmbiguousBasesAreNotScored:
         assert clean_keys <= gapped_keys
         for m in gapped["motifs"]:
             assert "N" not in m["matched_seq"]
+
+
+class TestRefusalNamesNoDatabase:
+    """
+    A refusal reports no matches, so it read no database to completion and
+    must not carry one's name. ``_scan_via_jaspar`` used to call
+    ``_refuse(raw["error"], JASPAR_2024_DB_LABEL)`` on the error branch,
+    which set ``motif_db="jaspar_2024"`` and ``motif_db_is_real=True`` on a
+    result produced by a failed scan.
+    """
+
+    def _force_error(self, monkeypatch, error="boom"):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod,
+            "jaspar_scan",
+            lambda **kw: {
+                "error": error,
+                "database": "JASPAR2024_CORE_vertebrates",
+                "database_is_real": True,
+                "p_values_available": False,
+                "sequence_length": len(kw["sequence"]),
+            },
+        )
+
+    def test_error_branch_claims_no_database(self, monkeypatch):
+        self._force_error(
+            monkeypatch,
+            error=(
+                "JASPAR scan against 'JASPAR2024_CORE_vertebrates' failed: "
+                "OSError: Could not find/load shared object file"
+            ),
+        )
+
+        result = cbt.fimo_scan(sequence=_SEQ, organism="human")
+        md = result["metadata"]
+
+        assert result["matches"] == []
+        assert md["motif_db"] == cbt.NO_DATABASE_READ_LABEL
+        assert md["motif_db"] != cbt.JASPAR_2024_DB_LABEL
+        assert md["motif_db_is_real"] is False
+        # The requested release still reaches the caller, in the error
+        # text, where it reads as a request rather than a result.
+        assert "JASPAR2024_CORE_vertebrates" in md["error"]
+
+    def test_every_refusal_call_site_avoids_the_real_label(self):
+        """Static check: no call to `_refuse` may pass the label that
+        claims a real JASPAR scan."""
+        tree = ast.parse(inspect.getsource(cbt))
+
+        offenders = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not (isinstance(func, ast.Name) and func.id == "_refuse"):
+                continue
+            for arg in node.args:
+                if isinstance(arg, ast.Name) and arg.id == "JASPAR_2024_DB_LABEL":
+                    offenders.append(node.lineno)
+
+        assert offenders == [], (
+            f"_refuse called with JASPAR_2024_DB_LABEL at lines {offenders}"
+        )
+
+    def test_refusal_never_declares_a_real_database(self, monkeypatch):
+        """The flag is a constant in `_refuse`, not an expression over its
+        argument. The old `db_label == JASPAR_2024_DB_LABEL` let the
+        argument decide whether the result claimed a real database."""
+        self._force_error(monkeypatch)
+        md = cbt.fimo_scan(sequence=_SEQ, organism="human")["metadata"]
+        assert md["motif_db_is_real"] is False
+
+        refuse = next(
+            node
+            for node in ast.walk(
+                ast.parse(inspect.getsource(cbt._scan_via_jaspar).lstrip())
+            )
+            if isinstance(node, ast.FunctionDef) and node.name == "_refuse"
+        )
+        values = [
+            value
+            for node in ast.walk(refuse)
+            if isinstance(node, ast.Dict)
+            for key, value in zip(node.keys, node.values)
+            if isinstance(key, ast.Constant) and key.value == "motif_db_is_real"
+        ]
+        assert len(values) == 1
+        assert isinstance(values[0], ast.Constant)
+        assert values[0].value is False

@@ -176,6 +176,13 @@ JASPAR_2024_DB_LABEL = "jaspar_2024"
 #: validation, defaults, and tests all reference the same source).
 SUPPORTED_MOTIF_DBS = ("cisbp", JASPAR_2024_DB_LABEL, "hocomoco_v12", "vierstra_v2")
 
+#: ``motif_db`` label for a refusal that read no database at all. Used when
+#: ``jaspar_scan`` returns an error: the motif matrices failed to load, or
+#: the scan raised, so nothing was read and no database name is earned.
+#: Naming the requested release here would repeat the mislabelling this
+#: work order removed, on the one branch that still had it.
+NO_DATABASE_READ_LABEL = "none_no_database_read"
+
 #: Per-organism default motif_db (revised §3.1, 2026-05-08).
 #: Zebrafish -> CisBP (5,298 PWMs with native zebrafish coverage incl. MHB
 #: drivers). Human/mouse -> JASPAR2024 (community standard, broad coverage).
@@ -514,13 +521,24 @@ def _scan_via_jaspar(
     from agenticcre.sdk.tools.jaspar_tools import jaspar_scan as _jaspar_scan
 
     def _refuse(error: str, db_label: str) -> Dict[str, Any]:
+        """
+        Return an empty, explicitly-failed result.
+
+        ``db_label`` names what produced the response, never a database
+        this call did not read. Pass ``NO_DATABASE_READ_LABEL`` when
+        nothing was read at all. ``motif_db_is_real`` is False here in
+        every case, by construction rather than by comparison: a refusal
+        returns no matches, so there is no database result to claim, and
+        the old ``db_label == JASPAR_2024_DB_LABEL`` test let the
+        argument decide the claim. ``tests/unit/test_jaspar_real_api.py``
+        parses this function's call sites and rejects any that passes
+        ``JASPAR_2024_DB_LABEL``.
+        """
         return {
             "matches": [],
             "metadata": {
-                # Never JASPAR_2024_DB_LABEL unless a real JASPAR scan
-                # produced it.
                 "motif_db": db_label,
-                "motif_db_is_real": db_label == JASPAR_2024_DB_LABEL,
+                "motif_db_is_real": False,
                 "p_threshold": p_threshold,
                 "organism": organism,
                 "n_motifs_scanned": 0,
@@ -546,7 +564,12 @@ def _scan_via_jaspar(
     )
 
     if "error" in raw:
-        return _refuse(raw["error"], JASPAR_2024_DB_LABEL)
+        # jaspar_scan errored: the sequence was rejected, the matrices
+        # failed to load, or the scan itself raised. No database was read
+        # to completion in any of those cases, so the refusal must not
+        # carry a database name. The requested release is named inside
+        # `error` instead, where it reads as a request, not a result.
+        return _refuse(raw["error"], NO_DATABASE_READ_LABEL)
 
     # Refuse to present a non-database result as a database scan. A
     # missing flag is treated as not-real: an older or patched
