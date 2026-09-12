@@ -356,7 +356,11 @@ def fimo_scan(
                 ...
               ],
               "metadata": {
-                "motif_db":           str,    # the resolved DB name (after default lookup)
+                # The resolved DB name (after default lookup). On a
+                # refusal this names whatever produced the response
+                # instead — NO_DATABASE_READ_LABEL when nothing was read —
+                # and motif_db_is_real is False.
+                "motif_db":           str,
                 "motif_db_default":   bool,   # True if motif_db was None and we picked
                 "motif_db_is_real":   bool,   # False => this is not a database scan
                 "p_threshold":        float,
@@ -452,9 +456,10 @@ def fimo_scan(
     # tool does not do it, and says so in multiple_testing_correction.
     #
     # `_scan_with_pwms` skips a window containing an N, so such a window is
-    # not a test and must not be counted as one. `n_free` is the prefix sum
-    # of the N indicator, so the count of N in the window starting at s is
-    # n_free[s + L] - n_free[s], and a window is tested when that is zero.
+    # not a test and must not be counted as one. `n_prefix` is the prefix
+    # sum of the N indicator, so the count of N in the window starting at s
+    # is n_prefix[s + L] - n_prefix[s], and a window is tested when that is
+    # zero.
     # The count is the same on the reverse-complement strand, whose N
     # positions are the mirror image, hence the factor 2.
     n_prefix = np.concatenate(
@@ -658,8 +663,9 @@ def _scan_via_jaspar(
             "p_value_floor": None,
             "n_p_values_floored": int(raw.get("n_p_values_floored", 0)),
             # Ambiguous-base handling. jaspar_scan drops any hit whose
-            # window contains an N, so this path and the PWM path below
-            # return the same thing for N-containing input: no hit.
+            # window contains an N, so this path and the PWM path in
+            # fimo_scan return the same thing for N-containing input: no
+            # hit.
             "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
             "n_ambiguous_bases": sequence.count("N"),
             "n_hits_dropped_ambiguous_base": int(
