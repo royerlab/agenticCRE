@@ -1,5 +1,21 @@
 # MHB Objective Function Benchmark: 8-Way Comparison
 
+> **Corrections before you read this.** This is a single-job benchmark, one run per
+> objective, from one start sequence (gReLU seed 42) on the legacy chr4 + EBFP reporter
+> scaffold. It is kept because `src/agenticcre/sdk/prompts.py` and `src/agenticcre/sdk/qc.py`
+> cite it as the source of the objective default. Three bounds apply to every number below.
+>
+> - **The absolute target and background values are legacy-scaffold values.** They are not
+>   comparable to a number measured on the pIGLET14a reporter. See
+>   [`docs/limitations.md` §4](../limitations.md).
+> - **n = 1 per objective.** The table has no replicate and no error bar, so a gap between two
+>   adjacent rows is not a measured difference.
+> - **The ratio and off-target counts here disagree with other sources in the project.** Quote
+>   them from this file only, and name this file as the source.
+>
+> What the file supports is the choice of `log_gap` as the default objective, on the strength of
+> the per-cell-type profile rather than the aggregate ratio.
+
 **Date**: 2026-02-27 (initial), **Updated**: 2026-03-03 (Round 2: CODA-inspired + log-gap)
 **Branch**: `obj-functions`
 **Target**: midbrain hindbrain boundary (MHB) at 16hpf
