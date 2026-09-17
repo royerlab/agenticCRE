@@ -150,9 +150,10 @@ STATISTICS_CAVEAT = (
 #: occurs as a whole token in the record's title, abstract, author keywords
 #: or MeSH descriptors. That rule is a proxy, not a verdict on whether a
 #: paper supports an annotation, so the caveat quotes the rule with the
-#: number. Of the 15 instances it does not count against the file, 10 are
-#: token matches and 2 of those 10 match an English word that happens to be
-#: an alias ("not" for mouse Noto, "p53" for TP53 against an MDM2 paper).
+#: number. The 160 instances split 145 naming no gene, 10 producing a token
+#: match, and 5 sitting on the two PMIDs with no record. 2 of those 10
+#: matches are an English word that happens to be a gene alias: "not" for
+#: mouse Noto, and "p53" for TP53 against an MDM2 paper.
 ROLE_EVIDENCE_CAVEAT = (
     "UNCITED CURATED ASSERTION. The class and celltypes values come from "
     "tf_roles.yaml, a hand-curated prior with NO per-entry literature "
@@ -703,8 +704,9 @@ def _scan_via_jaspar(
     # jaspar_scan counts the hypotheses from each matrix's own length. This
     # used to be n_motifs_scanned * len(sequence) * 2, which charges every
     # matrix the whole sequence length: a motif of length L is scored over
-    # start windows, not bases, and JASPAR matrix lengths vary from 4 bp to
-    # over 20 bp, so one len(sequence) factor was wrong for every motif.
+    # start windows, not bases, and JASPAR matrix lengths vary (5 to 33 bp
+    # over the 879 matrices of JASPAR2024 CORE vertebrates, measured), so
+    # one len(sequence) factor was wrong for every motif.
     # The caveat tells a caller to divide p_threshold by this count, so a
     # wrong count yields a wrong correction. None when jaspar_scan could
     # not compute it; n_tests_basis then says why.

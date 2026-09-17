@@ -169,8 +169,10 @@ def _count_tested_windows(
 
     One hypothesis is one (motif, start window, strand). The count uses
     each motif's own length, so it is not ``n_motifs x len(sequence) x 2``:
-    JASPAR matrix lengths run from 4 bp to over 20 bp and a single
-    sequence-length factor is wrong for every one of them.
+    a single sequence-length factor is wrong for every motif whose length
+    is not 0. Matrix widths measured over the three declared releases:
+    JASPAR2024 CORE vertebrates 5-33 bp over 879 matrices, JASPAR2024 CORE
+    all 4-33 bp over 2346, JASPAR2022 CORE vertebrates 6-35 bp over 841.
 
     Measured on gReLU 1.1.0 / memelite 0.2.0 at ``pthresh=1.0``, the number
     of distinct start positions scored per strand was ``len(sequence) - L``
