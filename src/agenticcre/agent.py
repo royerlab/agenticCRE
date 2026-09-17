@@ -60,6 +60,7 @@ from agenticcre.sdk.prompts import (
 from agenticcre.sdk.result import (
     ORPHANED_SCORES_MESSAGE,
     STATUS_UNVERIFIED_SEQUENCE,
+    UNKNOWN_PROVENANCE_MESSAGE,
     UNVERIFIED_SEQUENCE_MESSAGE,
     BiologistReport,
     DesignResult,
@@ -1252,11 +1253,7 @@ class AgenticCREAgent:
                 returned no sequence.
             provenance: Where the sequence came from.
         """
-        self._result.designed_sequence = sequence
-        if sequence:
-            self._result.sequence_provenance = provenance.value
-        else:
-            self._result.sequence_provenance = SequenceProvenance.UNKNOWN.value
+        self._result.set_designed_sequence(sequence, provenance)
 
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
@@ -2270,8 +2267,18 @@ class AgenticCREAgent:
         # Set status if still pending
         if self._result.status == "pending":
             if self._result.designed_sequence:
-                self._result.status = "designed"
-                self._result.success = True
+                # Only a tool-derived sequence is a design. A sequence
+                # with no provenance behind it was assigned by someone
+                # who bypassed _set_designed_sequence, and this is the
+                # line that would turn it into a reported design.
+                if self._result.sequence_is_tool_derived:
+                    self._result.status = "designed"
+                    self._result.success = True
+                else:
+                    self._result.status = STATUS_UNVERIFIED_SEQUENCE
+                    self._result.success = False
+                    if not self._result.error_message:
+                        self._result.error_message = UNKNOWN_PROVENANCE_MESSAGE
             elif self._result.tool_calls:
                 self._result.status = "completed"
                 self._result.success = True

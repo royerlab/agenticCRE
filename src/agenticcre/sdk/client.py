@@ -55,7 +55,8 @@ from agenticcre.sdk.tools import get_all_tool_schemas, handle_tool_call, get_ava
 from agenticcre.sdk.result import (
     DesignResult, ToolCallRecord, AgentSession,
     ReasoningStep, ReasoningTrace, AlternativeConsidered,
-    DeviationRecord, TaskCategory, Confidence, ErrorCategory
+    DeviationRecord, TaskCategory, Confidence, ErrorCategory,
+    SequenceProvenance
 )
 from agenticcre.sdk.execution import (
     ExecutionRouter,
@@ -1158,7 +1159,9 @@ class AgenticCREClient:
             return
 
         if tool_name == "decima_optimize":
-            result.designed_sequence = tool_output.get("best_sequence")
+            result.set_designed_sequence(
+                tool_output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             result.target_celltype = tool_output.get("target_celltype")
             result.timepoint = tool_output.get("timepoint")
             result.scores.update({
@@ -1171,7 +1174,9 @@ class AgenticCREClient:
 
         elif tool_name == "similarity_optimize":
             # Similarity-weighted optimization
-            result.designed_sequence = tool_output.get("best_sequence")
+            result.set_designed_sequence(
+                tool_output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             result.target_celltype = tool_output.get("target_celltype")
             result.timepoint = tool_output.get("timepoint")
             result.scores.update({
@@ -1184,7 +1189,9 @@ class AgenticCREClient:
 
         elif tool_name == "multi_init_optimize":
             # Multi-initialization optimization
-            result.designed_sequence = tool_output.get("best_sequence")
+            result.set_designed_sequence(
+                tool_output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             result.target_celltype = tool_output.get("target_celltype")
             result.timepoint = tool_output.get("timepoint")
             result.scores.update({

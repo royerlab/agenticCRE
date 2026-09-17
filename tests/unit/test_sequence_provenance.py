@@ -23,6 +23,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from agenticcre.agent import AgenticCREAgent
 from agenticcre.sdk.result import (
     ORPHANED_SCORES_MESSAGE,
@@ -89,16 +91,114 @@ class TestDefaultProvenance:
         assert result.sequence_provenance != SequenceProvenance.TOOL.value
         assert result.sequence_is_tool_derived is False
 
-    def test_default_construction_still_works_without_the_new_field(self):
-        """Callers who do not know about provenance keep working."""
+
+class TestSuccessNeedsAProvenance:
+    """A result cannot claim a design it cannot account for.
+
+    ``DesignResult(designed_sequence=..., status="designed",
+    success=True)`` used to be constructible with provenance defaulting
+    to "unknown". Reading that result told you a design had been
+    produced and nothing about who produced it.
+    """
+
+    def test_success_without_a_provenance_is_refused(self):
+        with pytest.raises(ValueError, match="sequence_provenance"):
+            DesignResult(
+                designed_sequence=TOOL_SEQUENCE,
+                target_celltype="myotome",
+                status="designed",
+                success=True,
+            )
+
+    def test_the_success_flag_alone_is_enough_to_refuse(self):
+        """``success`` is deprecated but callers still set it."""
+        with pytest.raises(ValueError, match="sequence_provenance"):
+            DesignResult(designed_sequence=TOOL_SEQUENCE, success=True)
+
+    def test_the_designed_status_alone_is_enough_to_refuse(self):
+        with pytest.raises(ValueError, match="sequence_provenance"):
+            DesignResult(designed_sequence=TOOL_SEQUENCE, status="designed")
+
+    def test_a_provenanced_success_is_accepted(self):
         result = DesignResult(
             designed_sequence=TOOL_SEQUENCE,
-            target_celltype="myotome",
+            sequence_provenance=SequenceProvenance.TOOL.value,
             status="designed",
             success=True,
         )
-        assert result.designed_sequence == TOOL_SEQUENCE
+
+        assert result.sequence_is_tool_derived is True
+
+    def test_holding_a_sequence_for_inspection_is_accepted(self):
+        """No claim, no provenance needed: the default status is pending."""
+        result = DesignResult(designed_sequence=PROSE_SEQUENCE)
+
+        assert result.claims_a_design is False
         assert result.sequence_provenance == "unknown"
+
+    def test_a_claim_without_a_sequence_is_accepted(self):
+        """Nothing to account for when the result holds no sequence."""
+        result = DesignResult(status="designed", success=True)
+
+        assert result.designed_sequence is None
+
+    def test_the_setter_keeps_the_provenance_in_step(self):
+        result = DesignResult()
+
+        result.set_designed_sequence(TOOL_SEQUENCE, SequenceProvenance.TOOL)
+
+        assert result.sequence_provenance == "tool"
+
+    def test_the_setter_resets_the_provenance_when_the_sequence_goes(self):
+        result = DesignResult()
+        result.set_designed_sequence(TOOL_SEQUENCE, SequenceProvenance.TOOL)
+
+        result.set_designed_sequence(None, SequenceProvenance.TOOL)
+
+        assert result.designed_sequence is None
+        assert result.sequence_provenance == "unknown"
+
+    def test_the_assembler_refuses_to_promote_an_unprovenanced_sequence(self):
+        """The mutate-then-assemble path obeys the same rule.
+
+        ``__post_init__`` cannot see a field assigned after
+        construction, and ``get_design_result`` is the line that turns a
+        held sequence into a reported design.
+        """
+        agent = AgenticCREAgent()
+        agent._result.designed_sequence = TOOL_SEQUENCE
+
+        result = agent.get_design_result()
+
+        assert result.status == STATUS_UNVERIFIED_SEQUENCE
+        assert result.success is False
+        assert result.error_message is not None
+
+    def test_the_assembler_promotes_a_tool_sequence(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({
+            "best_sequence": TOOL_SEQUENCE, "best_score": 0.72,
+        }))
+
+        result = agent.get_design_result()
+
+        assert result.status == "designed"
+        assert result.success is True
+
+    def test_the_legacy_client_records_tool_provenance(self):
+        """``sdk/client.py`` assigns through the same setter."""
+        from agenticcre.sdk.client import AgenticCREClient
+
+        result = DesignResult()
+        AgenticCREClient._extract_results(
+            None,  # type: ignore[arg-type]
+            "decima_optimize",
+            {"best_sequence": TOOL_SEQUENCE, "best_score": 0.72},
+            result,
+        )
+
+        assert result.designed_sequence == TOOL_SEQUENCE
+        assert result.sequence_provenance == "tool"
 
 
 class TestProseScrapeIsNotSuccess:

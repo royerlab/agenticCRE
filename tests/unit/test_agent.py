@@ -12,7 +12,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 
 from agenticcre.agent import AgenticCREAgent
-from agenticcre.sdk.result import DesignResult
+from agenticcre.sdk.result import DesignResult, SequenceProvenance
 
 try:
     from claude_agent_sdk import ToolResultBlock, UserMessage
@@ -504,12 +504,22 @@ class TestGetDesignResult:
         result = agent.get_design_result()
         assert result.reasoning is not None
 
-    def test_pending_with_sequence_becomes_designed(self):
+    def test_pending_with_a_tool_sequence_becomes_designed(self):
         agent = AgenticCREAgent()
-        agent._result.designed_sequence = "ATCG" * 50
+        agent._result.set_designed_sequence(
+            "ATCG" * 50, SequenceProvenance.TOOL
+        )
         result = agent.get_design_result()
         assert result.status == "designed"
         assert result.success is True
+
+    def test_pending_with_an_unprovenanced_sequence_is_not_designed(self):
+        """A sequence nothing accounts for is not promoted to a design."""
+        agent = AgenticCREAgent()
+        agent._result.designed_sequence = "ATCG" * 50
+        result = agent.get_design_result()
+        assert result.status == "unverified_sequence"
+        assert result.success is False
 
     def test_pending_with_tool_calls_becomes_completed(self):
         agent = AgenticCREAgent()

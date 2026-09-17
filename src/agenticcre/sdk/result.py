@@ -99,6 +99,27 @@ ORPHANED_SCORES_MESSAGE = (
     "metadata['scores_not_for_designed_sequence']."
 )
 
+# Error message for a result whose sequence records no provenance at all.
+# Distinct from UNVERIFIED_SEQUENCE_MESSAGE: there the scrape is known to
+# have produced the sequence, here nothing is known about it.
+UNKNOWN_PROVENANCE_MESSAGE = (
+    "No assignment site recorded where this sequence came from "
+    "(provenance=unknown), so it is not reported as a design. Assign it "
+    "through DesignResult.set_designed_sequence."
+)
+
+# Raised by DesignResult.__post_init__ when a caller builds a result that
+# claims a design and records no provenance for the sequence it holds. A
+# result in that shape cannot say who produced its sequence, which is the
+# one fact a reader needs.
+UNACCOUNTABLE_SUCCESS_MESSAGE = (
+    "DesignResult claims a design (success=True or status='designed') for a "
+    "sequence whose sequence_provenance is 'unknown'. Pass "
+    "sequence_provenance=SequenceProvenance.TOOL.value when a tool returned "
+    "the sequence, or leave success False and status unset to hold a "
+    "sequence for inspection."
+)
+
 
 def normalize_sequence_provenance(value: Any) -> str:
     """Return the plain string form of a provenance value.
@@ -539,6 +560,9 @@ class DesignResult:
             the ``SequenceProvenance`` values ("unknown", "tool",
             "prose_scrape"). Defaults to "unknown", so a caller must
             never read a missing record as "a tool produced it".
+            Construction raises ValueError when the result holds a
+            sequence, claims a design and records "unknown"; use
+            ``set_designed_sequence`` to keep the two in step.
         target_celltype: Target cell type for the design
         timepoint: Developmental timepoint
         scores: Dict of scores (specificity, target_mean, background_mean, etc.)
@@ -553,8 +577,10 @@ class DesignResult:
     Status values:
         - "designed": A sequence was designed/optimized (decima_optimize was called)
         - "completed": Analysis task completed successfully (no design expected)
-        - "unverified_sequence": The only sequence present was scraped from
-          the agent's own text, not returned by a tool. ``success`` is
+        - "unverified_sequence": The sequence present was not returned by
+          a tool. Either it was scraped from the agent's own text
+          (provenance "prose_scrape") or no assignment site recorded
+          where it came from (provenance "unknown"). ``success`` is
           False. The sequence is kept for a human to inspect. ``scores``
           is empty, because no oracle scored that sequence; any scores the
           run had recorded for another sequence are moved to
@@ -596,9 +622,48 @@ class DesignResult:
     master_report: Optional["MasterReport"] = None
 
     def __post_init__(self):
-        """Set default metadata."""
+        """Set default metadata and refuse an unaccountable success."""
         if "timestamp" not in self.metadata:
             self.metadata["timestamp"] = datetime.now().isoformat()
+        if (
+            self.designed_sequence
+            and self.claims_a_design
+            and normalize_sequence_provenance(self.sequence_provenance)
+            == SequenceProvenance.UNKNOWN.value
+        ):
+            raise ValueError(UNACCOUNTABLE_SUCCESS_MESSAGE)
+
+    @property
+    def claims_a_design(self) -> bool:
+        """True when this result presents itself as a finished design.
+
+        Reads both the authoritative ``status`` and the deprecated
+        ``success`` flag, because a caller may set either.
+        """
+        return self.success or self.status == "designed"
+
+    def set_designed_sequence(
+        self,
+        sequence: Optional[str],
+        provenance: SequenceProvenance,
+    ) -> None:
+        """Assign ``designed_sequence`` together with where it came from.
+
+        The single assignment point for both orchestrators
+        (``AgenticCREAgent`` and the legacy ``AgenticCREClient``), so
+        the provenance always describes the sequence currently held. A
+        falsy sequence resets the provenance to "unknown" rather than
+        leaving a stale claim behind.
+
+        Args:
+            sequence: The sequence to record. May be None when a tool
+                returned no sequence.
+            provenance: Where the sequence came from.
+        """
+        self.designed_sequence = sequence
+        self.sequence_provenance = (
+            provenance.value if sequence else SequenceProvenance.UNKNOWN.value
+        )
 
     @property
     def specificity_score(self) -> Optional[float]:
