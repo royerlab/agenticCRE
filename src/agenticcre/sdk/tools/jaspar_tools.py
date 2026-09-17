@@ -334,11 +334,22 @@ def jaspar_scan(
     # Validate sequence
     sequence = sequence.upper()
     valid_bases = set("ATGCN")
+    # Both validation failures declare provenance like every other return.
+    # The module promises that every result carries database_is_real and
+    # p_values_available, and a caller that has to check whether the key is
+    # there before reading it cannot enforce the promise: an absent key
+    # reads as "not True" just as False does.
     if not all(b in valid_bases for b in sequence):
         invalid = set(sequence) - valid_bases
         return {
             "error": f"Invalid characters in sequence: {invalid}",
             "sequence_length": len(sequence),
+            "database": database,
+            # The docstring's rule for this flag is "True only for an
+            # actual JASPAR scan". The sequence was rejected before any
+            # matrix was loaded, so no scan happened.
+            "database_is_real": False,
+            "p_values_available": False,
         }
 
     if database not in JASPAR_DATABASE_QUERIES:
@@ -348,6 +359,11 @@ def jaspar_scan(
                 f"{sorted(JASPAR_DATABASE_QUERIES)}."
             ),
             "sequence_length": len(sequence),
+            "database": database,
+            # The name is not one of this module's real databases, so no
+            # result from it may claim to be a database scan.
+            "database_is_real": False,
+            "p_values_available": False,
         }
 
     try:

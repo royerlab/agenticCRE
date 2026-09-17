@@ -165,7 +165,48 @@ class TestRealJasparPathProducesRealPValues:
         result = jt.jaspar_scan(_SEQ, database="JASPAR1066_CORE_dragons")
         assert "error" in result
         assert "JASPAR1066_CORE_dragons" in result["error"]
-        assert result.get("database_is_real") is not True
+        # `result.get("database_is_real") is not True` passed when the key
+        # was absent, and this return omitted it, so the assertion could
+        # not detect the schema break it exists to catch. The module
+        # promises every result declares its provenance, so assert the key
+        # is there and False.
+        assert "database_is_real" in result
+        assert result["database_is_real"] is False
+        assert "p_values_available" in result
+        assert result["p_values_available"] is False
+
+    def test_invalid_sequence_also_declares_its_provenance(self):
+        result = jt.jaspar_scan("ACGTX")
+        assert "error" in result
+        assert result["database_is_real"] is False
+        assert result["p_values_available"] is False
+
+    def test_every_jaspar_scan_return_declares_provenance(self):
+        """
+        Static check over ``jaspar_scan``: every dict it returns carries
+        ``database_is_real`` and ``p_values_available``. One return that
+        omits them puts the burden on callers to distinguish absent from
+        False, which is how the assertion above stopped working.
+        """
+        source = inspect.getsource(jt.jaspar_scan)
+        body = ast.parse(source.lstrip()).body[0]
+
+        offenders = []
+        for node in ast.walk(body):
+            if not (isinstance(node, ast.Return) and isinstance(node.value, ast.Dict)):
+                continue
+            keys = {
+                key.value
+                for key in node.value.keys
+                if isinstance(key, ast.Constant)
+            }
+            missing = {"database_is_real", "p_values_available"} - keys
+            if missing:
+                offenders.append((node.lineno, sorted(missing)))
+
+        assert offenders == [], (
+            f"jaspar_scan returns a dict without provenance flags: {offenders}"
+        )
 
     def test_motif_info_resolves_a_real_matrix(self):
         # MA0499.3 is the MyoD1 matrix actually present in JASPAR 2024
