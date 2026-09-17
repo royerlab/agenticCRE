@@ -184,12 +184,18 @@ pip install -e .'[dev]'
 # --- On a laptop (CPU) ---
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
-# Required for any live, non-dry-run agent call:
-export ANTHROPIC_API_KEY=sk-ant-...
+# `agenticcre design` (default `--engine sdk`) and `agenticcre stream` reach the model through
+# the Claude Code CLI, so they need the CLI on PATH and no API key of their own:
+npm install -g @anthropic-ai/claude-code
 
-# Live runs also need the Claude Code CLI on PATH:
-#   npm install -g @anthropic-ai/claude-code
+# `design --dry-run` and `design --engine legacy` call the `anthropic` SDK directly, so they do
+# need a key. Without one they exit with "Could not resolve authentication method."
+export ANTHROPIC_API_KEY=sk-ant-...
 ```
+
+The CLI authenticates from a logged-in Claude account or, failing that, from `ANTHROPIC_API_KEY`.
+`agenticcre predict`, `list-celltypes`, `watch`, `ism-demo`, `seeds-demo`, `review` and `replay`
+call no model and need neither.
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with
 > `make env-decima-hf` (`gReLu-decima-hf`). See
@@ -225,10 +231,7 @@ source .venv/bin/activate
 uv pip install --python .venv/bin/python -e '.[dev]'
 ```
 
-Live agent runs go through the Claude Code CLI (`claude` on `PATH`). It authenticates from your
-logged-in Claude account, in which case `agenticcre design` and `agenticcre stream` need no API
-key, or from `ANTHROPIC_API_KEY`, which `--dry-run` and any direct use of the `anthropic` SDK
-require. On macOS put the key in `~/.zshrc`, not `~/.bashrc`, or store it in the Keychain and
+On macOS put `ANTHROPIC_API_KEY` in `~/.zshrc`, not `~/.bashrc`, or store it in the Keychain and
 export it from there.
 
 Verify the install:
