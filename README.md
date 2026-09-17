@@ -110,8 +110,10 @@ execution model.
 
 ## Model weights and access
 
-Checked against `src/agenticcre/data/data_manifest.yaml` and the `(model, organism)` validation in
-`src/agenticcre/sdk/tools/mammalian_tools.py`.
+Checked against `src/agenticcre/data/data_manifest.yaml`, the loaders that fetch each
+checkpoint, and the `(model, organism)` validation in
+`src/agenticcre/sdk/tools/mammalian_tools.py`. Where the manifest and a loader disagree, the
+table follows the loader, because that is what runs.
 
 | Organism | Model (`model=`) | Weights | Source | Capability |
 |---|---|---|---|---|
