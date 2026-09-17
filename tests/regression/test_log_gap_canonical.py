@@ -1,9 +1,9 @@
 """Golden pins for the canonical ``log_gap`` definition.
 
-Four distinct formulas in ``src/`` produce a specificity or gap quantity, and
-the name ``log_gap`` was attached to more than one of them. This module pins the
-canonical definition so a change to any formula fails a test rather than moving
-a published number quietly.
+Eighteen sites in ``src/`` compute a target-vs-background gap, and they reduce
+to four distinct formulas. The name ``log_gap`` was attached to more than one of
+them. This module pins the canonical definition so a change to any formula fails
+a test rather than moving a published number quietly.
 
 Canonical definition, established by measurement rather than by assertion:
 
