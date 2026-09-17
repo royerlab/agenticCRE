@@ -9,6 +9,27 @@ of the public release. Every correction that still governs something you can rea
 moved into this file first. Each entry names the file that carries the claim, states the
 correction, and gives the command that produces the numbers.
 
+Eleven internal documents did stay, under one rule: **a document that shipped code, a shipped
+skill or a test cites as the authority for its own behaviour must ship too**, because
+otherwise the tree tells you to obey a rule you cannot read. Each of the eleven opens with a
+correction block naming its citing site and its bounds:
+
+| document | cited by |
+|---|---|
+| `docs/research/MHB-benchmark.md` | `src/agenticcre/sdk/prompts.py`, `src/agenticcre/sdk/qc.py`, `configs/eval_targets/01_mhb_16hpf.yaml`, `tests/unit/test_synthesis_server.py` |
+| `docs/research/seed-exploration.md` | `src/agenticcre/sdk/prompts.py` |
+| `docs/design/peak-seed-analysis.md` | `src/agenticcre/sdk/prompts.py`, `src/agenticcre/data/tf_roles.yaml`, `src/agenticcre/sdk_agents.py`, two shipped skills |
+| `docs/design/polygraph-ood-analysis.md` | `src/agenticcre/sdk/prompts.py`, `src/agenticcre/sdk/qc.py`, `src/agenticcre/sdk_agents.py`, one shipped skill |
+| `docs/design/role-based-agent-refactor-DECISIONS.md` | `src/agenticcre/agent.py`, both MCP servers, `src/agenticcre/sdk/result.py` and six more, plus `tests/integration/test_role_based_workflow.py` |
+| `docs/reference/human-curation-review.md` | `src/agenticcre/sdk/prompts.py`, `src/agenticcre/sdk/tools/comp_bio_tools.py`, `src/agenticcre/mcp/analysis_server.py`, four shipped skills, `tests/unit/test_fimo_scan.py` |
+| `docs/reviews/optimizer-implementation-audit-2026-08-11.md` | `src/agenticcre/tools/zebrafish_decima_tools.py`, `tests/unit/test_ledidi_encoding.py`, `tests/unit/test_optimizer_mock_probes.py` |
+| `docs/architecture/hook-propagation.md` | `tests/integration/test_hook_propagation.py`, `tests/unit/test_subagent_transcript.py` |
+| `docs/manuscript/cre-designbench-scoring-spec.md` | `scripts/cre-designbench/score_bench.py`, `make_fig2a_refusal.py`, `scripts/cre-designbench/tests/test_score_bench.py` |
+| `docs/evaluation/mammalian-celltype-resolution-eval.md` | `scripts/eval/score_mammalian_resolution.py` |
+| `docs/superpowers/specs/2026-07-03-mlscientist-scaffold-defaults-design.md` | `src/agenticcre/skills/ai-ml-scientist/SKILL.md` |
+
+Read a kept document's correction block before you quote it.
+
 **How to read the entries.** "Where the claim is" is a path in this repository. "What is
 true" is the correction. "How to check" is a command you can run on a clone.
 
@@ -83,6 +104,39 @@ for m in by:
     v = list(by[m].values()); n = len(v); mean = sum(v) / n
     sd = math.sqrt(sum((x - mean) ** 2 for x in v) / (n - 1))
     print("%-16s n=%d mean=%.4f sd=%.4f se=%.4f" % (m, n, mean, sd, sd / math.sqrt(n)))
+# paired differences over the five shared start sequences
+seeds = sorted(by["ism"])
+def paired(d):
+    n = len(d); m = sum(d) / n
+    sd = math.sqrt(sum((x - m) ** 2 for x in d) / (n - 1))
+    return m, sd / math.sqrt(n)
+print("adalead-ism        mean=%.4f se=%.4f" % paired(
+    [by["adalead"][s] - by["ism"][s] for s in seeds]))
+print("discrete-gradient  mean=%.4f se=%.4f" % paired(
+    [sum(by[m][s] for m in ("adalead", "ism", "sa")) / 3
+     - sum(by[m][s] for m in ("fastseqprop_ste", "ledidi")) / 2 for s in seeds]))
+PY
+```
+
+The first table and both speed ratios come from the other two files:
+
+```bash
+python3 - <<'PY'
+import csv
+rd = {r["short"]: r for r in csv.DictReader(open(
+    "analysis/mhb-optimizer-benchmark/sequences/si3_rederived.csv"))}
+print("arms=%d corrected=%d" % (
+    len(rd), sum(1 for r in rd.values() if r["status"] == "corrected")))
+for k in ("AdaLead 60k", "Ledidi", "FSP-STE", "FSP-Gumbel", "ISM"):
+    print("%-12s first=%-9s recomputed=%.4f" % (
+        k, rd[k]["prior_log_gap"] or "-", float(rd[k]["log_gap"])))
+fs = {r["method"]: r for r in csv.DictReader(open(
+    "analysis/mhb-optimizer-benchmark/sequences/final_scores.csv"))}
+print("wall_s ISM=%.1f FSP-STE=%.1f ratio=%.1fx" % (
+    float(fs["ISM"]["wall_s"]), float(fs["FastSeqProp-STE"]["wall_s"]),
+    float(fs["ISM"]["wall_s"]) / float(fs["FastSeqProp-STE"]["wall_s"])))
+print("time_to_best ratio=%.1fx" % (
+    float(rd["ISM"]["time_to_best_s"]) / float(rd["FSP-STE"]["time_to_best_s"])))
 PY
 ```
 
@@ -93,11 +147,14 @@ PY
 **Where the claim is.** Any `log_gap` value in `analysis/`, in a design report, or in an agent
 transcript.
 
-**What is true.** The optimizer scores with a natural logarithm and an epsilon:
-`np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)`, default
+**What is true.** The optimizer scores with a natural logarithm and an epsilon added to both
+terms: `np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)`, default
 `ratio_epsilon = 0.1` (`src/agenticcre/tools/zebrafish_decima_tools.py`). The agent-facing
-prediction tool scores with a base-2 logarithm and no epsilon:
-`np.log2(target_mean / background_mean)` (`src/agenticcre/sdk/tools/decima_tools.py`).
+prediction tool scores with a base-2 logarithm of the raw ratio:
+`np.log2(max(target_mean, 1e-8) / max(background_mean, 1e-8))`
+(`src/agenticcre/sdk/tools/decima_tools.py`). The `1e-8` is a division guard, not an epsilon:
+it does not shift either mean at the magnitudes this project records, so the agent definition
+measures the raw ratio while the optimizer definition compresses it.
 
 The two numbers are not comparable. For the top-ranked notochord design, which records
 `T = 1.119` and `B = 0.199` in `analysis/scaffold-campaigns/notochord_report.md`, the
@@ -164,14 +221,24 @@ beta-globin minimal promoter driving mNeonGreen. Absolute target and background 
 differ by roughly an order of magnitude between them, so a target mean from one context says
 nothing about a target mean from the other.
 
-One scaffold per figure, and name it in the caption. The `scaffold` column of
-`analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv` records which context
-each run used.
+One scaffold per figure, and name it in the caption.
 
-**How to check.**
+Only the replication set records its context in the data. Its `scaffold` column reads
+`pIGLET14a` for all 25 runs, so every number in it is a real-reporter number. No committed
+file labels the earlier single-job comparison, so treat any number that is not from the
+replication set as a legacy-scaffold number until a file says otherwise.
+
+**How to check.** The command prints one value, `pIGLET14a`, for all 25 rows. That is the
+whole of what the tree can tell you about context: it confirms the replication set, and it
+says nothing about the older figures.
 
 ```bash
-cut -d, -f13 analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv | sort -u
+python3 -c "
+import csv, collections
+print(collections.Counter(r['scaffold'] for r in csv.DictReader(open(
+    'analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv'))))"
+ls analysis/mhb-optimizer-benchmark/sequences/*.csv | while read f; do
+  head -1 "\$f" | grep -q scaffold || echo "no scaffold column: \$f"; done
 ```
 
 ---
@@ -231,15 +298,21 @@ grep -n 'seed: int = 42' src/agenticcre/sdk/tools/decima_tools.py
 brightfield frame mean of 32,678 against 11,736, an off-embryo background ratio of 1.83×, a
 +3,410 count offset, an agreement of 2.3% between arms, and p99.9 values of 12,392 and 9,713.
 
-**What is true.** The acquiring camera applied a gamma transform. Its frame metadata carried
-`Gamma: 0.8000` with `Gamma Enabled: 1`, and the transform reached the fluorescence channel.
-A gamma transform is monotonic, so **rank order survives and ratio magnitudes do not**. Read
-every intensity ratio in that file as ordering information only.
+**What is true.** The acquiring camera applied a gamma transform, and it reached the
+fluorescence channel. A gamma transform is monotonic, so **rank order survives and ratio
+magnitudes do not**. Read every intensity ratio in that file as ordering information only.
 
-This measurement lives in the acquisition metadata, not in this repository: the raw frames are
-not committed, so the exponent cannot be re-derived from a clone. The internal imaging record
-reported the same exponent recovered independently from the pixel data. Treat the correction
-as established and the ratios as uncorrected.
+**The evidence for this is not in the repository, and you cannot check it here.** The
+exponent was read from the frame metadata of the raw acquisition. The raw frames are not
+committed, and nothing in the tracked tree records the value, so no command on a clone will
+confirm it. What the tree does show is that the pipeline never undoes such a transform, which
+is the paragraph below. The internal imaging record that carries the exponent was removed from
+the tree in this release and is still in git history.
+
+Two consequences follow, and only the first depends on the exponent being any particular
+number. Do not restate a corrected ratio: no corrected ratio exists. Do treat every ratio in
+that file as uncorrected, because that holds for any monotonic transform with an exponent
+other than 1.
 
 The pipeline does not undo the transform. `scripts/wetlab_validation/07_render_lif.py`
 records `"linear": True, "gamma_applied": "none"` for its own rendering, and lists the Leica
@@ -258,7 +331,7 @@ grep -ic gamma scripts/wetlab_validation/06_quantify.py    # 0
 
 ---
 
-## 8. The wet-lab arms differ in more than the enhancer, and the negative control was never imaged
+## 8. The wet-lab arms differ in more than the enhancer, and there is no negative control
 
 **Where the claim is.** `analysis/wetlab-validation-imaging/README.md` and
 `analysis/wetlab-validation-imaging/c03-negative-result.md`.
@@ -271,8 +344,11 @@ GFP-positive rate than the rank-1 design, and the rank-4 fields show yolk-coinci
 non-axial fluorescence, so the by-eye screen may be counting autofluorescence.
 `c03-negative-result.md` records that reading.
 
-The negative control was injected and scored but **never imaged**. Any figure that shows the
-design arm beside the positive control shows no imaged negative control.
+**There is no negative control in this batch at all.** The imaging batch holds two arms: the
+`tbxta` positive control and the `randomseed` design. `randomseed` is the pipeline's design,
+not a control. So there is no measured GFP floor, and background in these images is camera
+offset plus stray light rather than a biological baseline. Any figure that shows the design
+arm beside the positive control shows no negative control of any kind.
 
 The supportable statement is narrow: the pipeline's notochord design drives axially localised
 mNeonGreen in injected F0 embryos, beside a working positive control. Nothing stronger.
@@ -281,29 +357,51 @@ mNeonGreen in injected F0 embryos, beside a working positive control. Nothing st
 
 ```bash
 grep -n 'promoter architecture\|not.*an enhancer comparison' analysis/wetlab-validation-imaging/README.md
+grep -n 'no negative control' analysis/wetlab-validation-imaging/README.md
 sed -n '1,40p' analysis/wetlab-validation-imaging/c03-negative-result.md
 ```
 
 ---
 
-## 9. The atlas registry offers a timepoint the oracle has no head for
+## 9. The atlas registry offers three timepoints the oracle has no head for
 
-**Where the claim is.** `data/atlases/atlas_registry.json`, lines 8, 26 and 56, each listing
-`18hpf`. The agent-callable `atlas_search` and `atlas_info` read this file.
+**Where the claim is.** `data/atlases/atlas_registry.json`. The agent-callable `atlas_search`
+and `atlas_info` read this file.
 
-**What is true.** `18hpf` has no task head. The built-in fallback vocabulary in
-`src/agenticcre/sdk/tools/atlas_tools.py` was corrected and no longer lists it, and
-`tests/unit/test_stage_vocabularies.py` asserts its absence. But `_load_registry` prefers the
-JSON file whenever the file exists, and the tracked file still lists `18hpf`. Timepoints match
-by exact string equality, so a request for `18hpf` returns an empty set with no error.
+**What is true.** The oracle has exactly ten timepoints, and `data/decima_all_tasks.csv` is the
+list: `10hpf`, `12hpf`, `14hpf`, `16hpf`, `19hpf`, `24hpf`, `2dpf`, `3dpf`, `5dpf`, `10dpf`.
+The registry's Zebrahub entry offers eight, and they do not agree with that list in either
+direction:
 
-Six real timepoints were also missing from the same lists: `12hpf`, `19hpf`, `2dpf`, `3dpf`,
-`5dpf` and `10dpf`. A request for `48hpf` matches nothing where `2dpf` would match.
+- It offers `18hpf`, `36hpf` and `48hpf`. None of the three is a task timepoint. `18hpf` is the
+  phantom that `tests/unit/test_stage_vocabularies.py` now guards against; `48hpf` is the real
+  stage under the wrong name, because the vocabulary calls it `2dpf`.
+- It omits `12hpf`, `19hpf`, `2dpf`, `3dpf` and `10dpf`, which are five of the ten real ones.
+
+Timepoints match by exact string equality, so a request for any of the three returns an empty
+set with no error. The built-in fallback vocabulary in
+`src/agenticcre/sdk/tools/atlas_tools.py` was corrected and lists the ten correctly, but
+`_load_registry` prefers the JSON file whenever the file exists, so the correction does not
+reach a caller who has the file.
+
+A separate list had a separate defect. The Zebrahub literal in `src/agenticcre/sdk/prompts.py`
+carried the same phantom `18hpf` and was missing six real timepoints, `12hpf`, `19hpf`,
+`2dpf`, `3dpf`, `5dpf` and `10dpf`. That is the six-timepoint figure recorded in the guarding
+test, and it belongs to the prompts literal, not to the registry. Do not attach it to the
+registry: the registry does list `5dpf`.
 
 **How to check.**
 
 ```bash
-grep -n '18hpf' data/atlases/atlas_registry.json
+python3 -c "
+import csv, json
+real = {r['timepoint'] for r in csv.DictReader(open('data/decima_all_tasks.csv'))}
+reg = set(json.load(open('data/atlases/atlas_registry.json'))
+          ['zebrafish']['zebrahub']['timepoints'])
+print('real   ', sorted(real))
+print('registry', sorted(reg))
+print('offered but no head:', sorted(reg - real))
+print('real but not offered:', sorted(real - reg))"
 grep -n 'test_no_phantom_18hpf' tests/unit/test_stage_vocabularies.py
 ```
 
@@ -315,18 +413,29 @@ grep -n 'test_no_phantom_18hpf' tests/unit/test_stage_vocabularies.py
 predicting "activity across 304 zebrafish cell types".
 
 **What is true.** The checkpoint carries 304 **heads**, and one head is a pair of an
-anatomical label and a timepoint: 154 labels across 10 timepoints. The grid is sparse. 304 of
-the 1,540 possible pairs are present, an occupancy of **19.74%**, so most labels exist at only
-some timepoints. `src/agenticcre/skills/daniodecima/SKILL.md` states the correct framing.
+anatomical label and a timepoint. `data/decima_all_tasks.csv` is that list, one row per head:
+**154** distinct labels across **10** timepoints, and all 304 pairs distinct. The grid is
+sparse. 304 of the 1,540 possible pairs are present, an occupancy of **19.74%**, so most
+labels exist at only some timepoints. The heads are also unevenly spread across time: **25**
+of them are at 16hpf, against 45 at 10dpf and 12 at 10hpf.
+`src/agenticcre/skills/daniodecima/SKILL.md` states the correct framing.
 
 Ask for a label and a timepoint together, and check that the pair has a head before you read
 its prediction.
 
-**How to check.**
+**How to check.** Every number above comes out of the task list rather than out of prose:
 
 ```bash
+python3 -c "
+import csv, collections
+r = list(csv.DictReader(open('data/decima_all_tasks.csv')))
+lab = {x['zebrafish_anatomy_ontology_class_fine'] for x in r}
+tp = {x['timepoint'] for x in r}
+print('heads=%d labels=%d timepoints=%d grid=%d occupancy=%.4f' % (
+    len(r), len(lab), len(tp), len(lab) * len(tp), len(r) / (len(lab) * len(tp))))
+print('heads per timepoint:', dict(sorted(collections.Counter(
+    x['timepoint'] for x in r).items())))"
 grep -n 'Head count' src/agenticcre/skills/daniodecima/SKILL.md
-python3 -c "print(304 / (154 * 10))"
 ```
 
 ---
@@ -383,10 +492,54 @@ the run and its item count whenever you quote one. Counts from different runs mu
 pooled.
 
 **How to check.** The defect and its effect on benchmark items are recorded in the test that
-now guards against it.
+now guards against it. Read the docstring for the mechanism, not for a number: it says "~10 of
+36 CRE-DesignBench items", and that figure is approximate in its own source. No committed file
+reproduces it, so do not quote it.
 
 ```bash
 sed -n '1,25p' tests/unit/test_stage_vocabularies.py
+```
+
+---
+
+## 14. The 14 tissue groupings are a proposal, and their membership does not add up
+
+**Where the claim is.** `docs/reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md` and the file it
+produced, `data/celltype_tissue_groups_refined.json`. That JSON is loaded by shipped code:
+`src/agenticcre/design/multi_tissue_loss.py` and `src/agenticcre/utils/gene_lookup.py`.
+
+**What is true.** The document is a literature proposal, not a validated result, and it says so
+in its own summary: of its 14 groups it rates 6 as needing no change and 8 as needing
+modification. Three counting problems sit on top of that.
+
+The document states that its 14 groups contain 154 cell types. The 14 group sizes it prints sum
+to **119**, leaving **35** of the 154 in no group. The JSON's `validation_summary` repeats
+`total_celltypes: 154`, while its 14 `tissue_groups` hold **125** members between them, leaving
+**29** unplaced. And its `celltype_to_group_mapping`, which is the field a caller would use to
+resolve a label to a group, holds **3** entries.
+
+So a multi-tissue loss built from this file covers some labels and not others, and nothing in
+the file tells a caller which. Check that a label is present before you rely on its group.
+
+**Do not read the 14 as a count of cell types.** It is this document's own count of proposed
+groups. A manuscript framing of "14 cell types" traces to a different quantity, the stage count
+of the DanioCell atlas, and is not supported by anything in this repository. The cell-type
+number here is 154 labels and 304 heads, as in §10.
+
+**How to check.**
+
+```bash
+grep -oE '^### [0-9]+\. .*\([0-9]+ celltypes?\)' \
+  docs/reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md \
+  | grep -oE '[0-9]+ celltypes?' | grep -oE '^[0-9]+' \
+  | python3 -c "import sys; v=[int(x) for x in sys.stdin]; print('groups=%d sum=%d' % (len(v), sum(v)))"
+python3 -c "
+import json
+d = json.load(open('data/celltype_tissue_groups_refined.json'))
+print('stated total:', d['validation_summary']['total_celltypes'])
+print('groups:', len(d['tissue_groups']),
+      'members:', sum(len(v['celltypes']) for v in d['tissue_groups'].values()))
+print('celltype_to_group_mapping entries:', len(d['celltype_to_group_mapping']))"
 ```
 
 ---

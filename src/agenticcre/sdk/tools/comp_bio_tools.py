@@ -92,7 +92,7 @@ from agenticcre.sdk.tools.jaspar_tools import AMBIGUOUS_BASE_POLICY
 
 # ---------------------------------------------------------------------------
 # Caveat strings (single source of truth — referenced from tool schema +
-# docstrings + tests). §3.2 of human-curation-review.md is binding here.
+# docstrings + tests). §3.2 of docs/reference/human-curation-review.md is binding here.
 # ---------------------------------------------------------------------------
 
 COVERAGE_CAVEAT = (
@@ -105,7 +105,7 @@ COVERAGE_CAVEAT = (
     "CellOracle), and HOCOMOCO v12 / Vierstra v2 are derived from "
     "human ChIP-seq with imperfect ortholog mapping for non-mammals. "
     "If a TF you care about isn't in this DB, re-scan with a different "
-    "motif_db. (See docs/status/human-curation-review.md §3 for the "
+    "motif_db. (See docs/reference/human-curation-review.md §3 for the "
     "full caveat.)"
 )
 

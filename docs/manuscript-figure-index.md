@@ -95,7 +95,7 @@
 ---
 
 ## C. Objective-function comparison
-- **MHB objective benchmark doc** (8 objectives, log-gap wins for lightsheet): `docs/research/MHB-benchmark.md` + `docs/lessons/objective-function-evaluation-protocol.md` (main).
+- **MHB objective benchmark doc** (8 objectives, one run each): `docs/research/MHB-benchmark.md` + `docs/lessons/objective-function-evaluation-protocol.md` (main). That file ran n=1 per objective and has no error bar, so it does not establish that one objective beats another. What it supports is the choice of `log_gap` as the default, on the per-cell-type profile. Read its own correction block before quoting its ratio or its off-target counts.
 - **By-objective Pareto separation**: A2. **Sequence-length × objective**: A7. **Myotome simple vs weighted** motif logos: B3.
 - Caveats carried over from working notes, none of them reproducible from a committed file:
   `log_gap` vs MHB-grammar decoupling (r≈0.07); simple-gap yields motif-richer grammar; pIGLET
@@ -118,7 +118,7 @@
 ### E0b. Compute-budget ladder (ISM/SA/AdaLead) — the iso-compute correction to E0
 `analysis/mhb-optimizer-benchmark/figures/budget_vs_score_mhb.{png,pdf}` (origin: `optimizer-deep-dive`; 2026-06-17)
 - Best log_gap vs oracle-call budget (log-x), ISM/SA/AdaLead each at {2k, 8k, 20k, 60k}; the ★ stars mark E0's three (unequal-budget) operating points. Figure-style 17/17, editable PDF. Data `analysis/mhb-optimizer-benchmark/sequences/budget_scores.csv`; write-up `analysis/mhb-optimizer-benchmark/budget_sweep/README.md`.
-- **Finding: E0's ISM ≫ SA ≫ AdaLead ordering is a budget artifact.** Recomputed from `sequences/budget_scores.csv`: AdaLead 0.0414 at 240 calls → 0.8877 at 60,000; SA 0.3771 at 8,000 → 0.9574 at 60,000. The order crosses over at low compute (8,000 calls: AdaLead 0.4456 > SA 0.3771 > ISM 0.2223; 20,000 calls: SA 0.7936 > AdaLead 0.7758 > ISM 0.7197). What this supports: ISM scores highest at the largest budget measured, and AdaLead and SA reach more score per oracle call when calls are limited. It does not support a method ranking — see [`docs/limitations.md` §1](limitations.md). Caveats: one start sequence (seed42); AdaLead's 60,000 is approximate because it counts offspring.
+- **Finding: E0's ISM ≫ SA ≫ AdaLead ordering is a budget artifact.** Recomputed from `sequences/budget_scores.csv`: AdaLead 0.0414 at 240 calls → 0.8877 at 60,000; SA 0.3771 at 8,000 → 0.9574 at 60,000. The order crosses over at low compute: AdaLead 0.4456 at 8,000 and SA 0.3771 at 8,000 against ISM 0.2223 at 7,800; SA 0.7936 at 20,000 and AdaLead 0.7758 at 20,000 against ISM 0.7197 at 19,800. **The rungs are not exactly matched** — ISM's ladder ran at 1,800 / 7,800 / 19,800 calls and the other two at 2,000 / 8,000 / 20,000, so each crossover is read across a 1% budget difference in ISM's favour, which is smaller than the gaps above but is not zero. What this supports: ISM scores highest at the largest budget measured, and AdaLead and SA reach more score per oracle call when calls are limited. It does not support a method ranking — see [`docs/limitations.md` §1](limitations.md). Caveats: one start sequence (seed42); AdaLead's 60,000 is approximate because it counts offspring.
 
 ### E1. ISM vs AdaLead vs SA benchmark — the method-comparison set
 `analysis/autodesign-mhb/figures/benchmark/` (files prefixed `ism_adalead_mhb__`; origin: `auto-design`; 2026-04-08)

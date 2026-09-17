@@ -1,5 +1,16 @@
 # CRE-DesignBench scoring specification
 
+> **Corrections before you read this.** This document ships because
+> `scripts/cre-designbench/score_bench.py` prints its path to the user at lines 300 and 483,
+> `scripts/cre-designbench/make_fig2a_refusal.py` cites it, and
+> `scripts/cre-designbench/tests/test_score_bench.py` asserts that the scorer names it.
+> Deleting it would make the shipped scorer print a path that does not exist. It is a
+> specification and it authors no answer key, so it establishes no result. Two named
+> collaborators and a role assignment were removed from its gap-list table before release.
+> Item counts in it describe the run it was written for; see
+> [`docs/limitations.md` section 13](../limitations.md) before pooling any count.
+
+
 **Date:** 2026-08-12 · **Status:** specification + scorer. **No answer key is authored here.**
 **Scope:** what `items_internal.csv` must contain, who may fill each column, and what is
 computable before it exists.

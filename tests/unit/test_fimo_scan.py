@@ -7,7 +7,7 @@ Covers:
    match and assert exactly one match at the expected position.
 2. Missing-database error: HOCOMOCO env var unset → helpful FileNotFoundError.
 3. Coverage caveat: present in every response (per §3.2 of
-   docs/status/human-curation-review.md).
+   docs/reference/human-curation-review.md).
 4. TF filter: subset to a list of TFs.
 5. Return-schema validity: every match has the documented keys.
 """
@@ -145,7 +145,7 @@ class TestFimoScanMissingData:
 
 
 class TestFimoScanCoverageCaveat:
-    """§3.2 of human-curation-review.md is binding: coverage caveat MUST
+    """§3.2 of docs/reference/human-curation-review.md is binding: coverage caveat MUST
     be present in every response, regardless of motif_db."""
 
     def test_caveat_present_hocomoco(self, tmp_path, monkeypatch):

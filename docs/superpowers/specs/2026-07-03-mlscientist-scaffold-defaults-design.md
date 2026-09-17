@@ -1,5 +1,14 @@
 # AI/ML Research Scientist — realistic-scaffold, pIGLET14a-default ISM
 
+> **Corrections before you read this.** This document ships because
+> `src/agenticcre/skills/ai-ml-scientist/SKILL.md` cites it as the authority for the scaffold
+> defaults that skill applies. It is the only document under `docs/superpowers/` in the public
+> release; the rest were internal working records. It is a design specification, so read it for
+> the defaults it sets and not as a measurement. Any absolute target or background value it
+> quotes for the legacy chr4 locus is a legacy-scaffold value and is not comparable to a
+> pIGLET14a reporter value; see [`docs/limitations.md` section 4](../../limitations.md).
+
+
 **Date:** 2026-07-03
 **Branch/worktree:** `mlscientist-scaffold-defaults` @ `agenticCRE-mlscientist-scaffold`
 **Status:** approved (user pre-approved implementation on spec completion)
