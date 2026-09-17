@@ -48,8 +48,10 @@ and were not compared against anything. They raise ``NotImplementedError``.
 The point is to run the same assertions CI was skipping, so a stand-in that
 merely made them pass would be worse than the skip. Two rules keep that honest:
 
-1. ``ensure_grelu()`` installs nothing when the real package is importable, so
-   a gReLu-env run still tests against gReLU itself.
+1. ``ensure_grelu()`` installs the stand-in for one reason only: gReLU is not
+   installed, which it reads as ``ModuleNotFoundError`` naming the top-level
+   ``grelu``. A gReLu-env run therefore still tests against gReLU itself, and
+   an installed gReLU that fails to import raises rather than being replaced.
 2. Anything that cannot be reimplemented without a model or a genome raises
    ``NotImplementedError`` naming this module, rather than returning a
    plausible-looking value.
@@ -405,13 +407,40 @@ def ensure_grelu() -> str:
     then finds it in ``sys.modules`` and imports it. So the answer comes from
     ``is_stub()`` and not from whether this call did the installing.
 
+    Only one failure justifies the stand-in: ``ModuleNotFoundError`` for the
+    top-level name ``grelu``, which means gReLU is not installed. Any other
+    import failure means gReLU is installed and cannot be imported, and this
+    function raises instead of substituting. Substituting there would run the
+    whole suite against the stand-in and report a green summary, which is the
+    failure shape this module exists to remove.
+
     Returns:
         "real" when ``grelu`` is the gReLU package, "stub" when it is the
         stand-in in this module.
+
+    Raises:
+        ImportError: when gReLU is installed and its import failed.
     """
     try:
         import grelu  # noqa: F401
-    except ImportError:
-        _install()
-        return "stub"
+    except ModuleNotFoundError as exc:
+        if exc.name == "grelu":
+            _install()
+            return "stub"
+        raise ImportError(
+            f"gReLU is installed here, but importing it failed: no module "
+            f"named {exc.name!r}. The stand-in in tests/grelu_stub.py was not "
+            f"installed, because running the suite against it would report a "
+            f"green summary for a broken gReLU. Install the missing module, "
+            f"or uninstall gReLU to run against the stand-in on purpose."
+        ) from exc
+    except ImportError as exc:
+        raise ImportError(
+            f"gReLU is installed here, but importing it raised "
+            f"{type(exc).__name__}: {exc}. The stand-in in "
+            f"tests/grelu_stub.py was not installed, because running the "
+            f"suite against it would report a green summary for a broken "
+            f"gReLU. Repair the environment, or uninstall gReLU to run "
+            f"against the stand-in on purpose."
+        ) from exc
     return "stub" if is_stub() else "real"
