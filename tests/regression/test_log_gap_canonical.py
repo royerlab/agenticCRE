@@ -244,6 +244,34 @@ def test_decima_predict_omits_the_provenance_without_a_target(monkeypatch):
         assert key not in payload
 
 
+def test_objective_formula_names_the_single_target_gap():
+    from agenticcre.sdk.tools.decima_tools import _objective_formula
+
+    assert _objective_formula("log_gap", multitarget=False) == LOG_GAP_FORMULA
+    assert _objective_formula("simple", multitarget=False) == (
+        "target_mean - background_mean"
+    )
+    # An unrecognised mode reports nothing rather than a guess.
+    assert _objective_formula("two_phase", multitarget=False) is None
+
+
+def test_objective_formula_names_the_multitarget_soft_min():
+    """A K-target score is not a bare log_gap and must not be labelled as one.
+
+    _compute_multitarget_objective takes a soft-min over per-target gaps, so
+    the worst target dominates. Labelling that with the single-target formula
+    would be a fresh mislabelling of the same kind this module guards against.
+    """
+    from agenticcre.sdk.tools.decima_tools import _objective_formula
+
+    formula = _objective_formula("log_gap", multitarget=True)
+    assert formula is not None
+    assert formula.startswith("soft_min_over_targets")
+    assert LOG_GAP_FORMULA in formula
+    assert formula != LOG_GAP_FORMULA
+    assert _objective_formula("two_phase", multitarget=True) is None
+
+
 # ---------------------------------------------------------------------------
 # Cross-path agreement: the paths that must hold the same quantity
 # ---------------------------------------------------------------------------

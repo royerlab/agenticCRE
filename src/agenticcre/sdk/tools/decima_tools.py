@@ -321,6 +321,21 @@ OBJECTIVE_FORMULAS = {
 }
 
 
+def _objective_formula(objective_mode: str, multitarget: bool) -> Optional[str]:
+    """Name the formula ``best_score`` was computed with.
+
+    A K-target run does not return a bare gap. ``_compute_multitarget_objective``
+    computes one gap per target against the shared background mean and then
+    takes a soft-min, so the worst target dominates. Reporting that score under
+    the single-target formula would be a new mislabelling of exactly the kind
+    this module now guards against, so the multi-target wrapper is named.
+    """
+    inner = OBJECTIVE_FORMULAS.get(objective_mode)
+    if inner is None or not multitarget:
+        return inner
+    return f"soft_min_over_targets(beta) of per-target ({inner})"
+
+
 def _resolved_objective_epsilon(result: Dict[str, Any]) -> float:
     """Return the epsilon the optimizer actually used for this run.
 
@@ -837,8 +852,9 @@ def decima_optimize(
         # objective_mode. Name that unit in the payload: "log_gap" alone has
         # meant four different formulas in this repository.
         "objective_epsilon": _resolved_objective_epsilon(result),
-        "objective_formula": OBJECTIVE_FORMULAS.get(
-            result.get("objective_mode", objective_mode)
+        "objective_formula": _objective_formula(
+            result.get("objective_mode", objective_mode),
+            bool(result.get("multitarget")),
         ),
         # Multi-target coverage. Present for every run so a summariser cannot
         # claim all K targets were optimized without contradicting these.
@@ -873,11 +889,13 @@ def decima_optimize(
         "output_csv": output_csv,  # Path where history was saved
     }
 
-    # When the objective IS the log gap, best_score is a log_gap value, so it
-    # carries the same identity block decima_predict emits. A consumer can then
-    # compare a predict payload against an optimize payload and know the two
-    # numbers are the same quantity.
-    if output["objective_mode"] == "log_gap":
+    # On a single-target log_gap run, best_score IS a log_gap, so it carries
+    # the same identity block decima_predict emits and the two numbers are
+    # directly comparable. A multi-target run is deliberately excluded: its
+    # score is a soft-min over per-target gaps, and stamping it with the
+    # log_gap identity would invite a comparison that is not valid.
+    # objective_formula names the soft-min for that case.
+    if output["objective_mode"] == "log_gap" and not output.get("multitarget"):
         output.update(log_gap_provenance(output["objective_epsilon"]))
 
     # Add temporal fields if using temporal objective
