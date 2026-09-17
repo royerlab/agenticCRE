@@ -316,12 +316,15 @@ agenticcre replay "$SESSION_DIR" --length-seconds 300
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the terminal UI reference.
 
-Skill documents under `src/agenticcre/skills/` are status-gated prompt content, and
-`AgenticCREAgent` appends only those marked `status: production`. Of the 13 skills on this tree,
-5 are production and all of them are model skills (`decima`, `daniodecima`, `grelu-borzoi`,
-`grelu-catlas`, `grelu-mpra-gosai`). All three role skills are `scaffold-pending-curation`, so the
-role agents get their domain knowledge from the prompt constants in `sdk/prompts.py` and
-`sdk_agents.py` instead. Skills are not slash commands.
+Skill documents under `src/agenticcre/skills/` are status-gated prompt content. `load_skill`
+(`src/agenticcre/skills/__init__.py:77`) returns a body only when the file's frontmatter reads
+`status: production`, and returns `""` otherwise. On this tree no skill body reaches any prompt.
+The four names the code asks for are `biologist`, `ai-ml-scientist`, `comp-biologist` and
+`model-selection` (`sdk_agents.py:366`, `:601`, `:917`), and all four are
+`scaffold-pending-curation`, so `load_skill` returns `""` for each. The 5 of 13 skills that do
+read `status: production` are all model skills (`decima`, `daniodecima`, `grelu-borzoi`,
+`grelu-catlas`, `grelu-mpra-gosai`), and no call site asks for them. Every agent therefore runs on
+the prompt constants in `sdk/prompts.py` and `sdk_agents.py` alone. Skills are not slash commands.
 
 ### Running tests
 
