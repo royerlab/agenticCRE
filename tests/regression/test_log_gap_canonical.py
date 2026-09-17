@@ -338,11 +338,19 @@ def test_pareto_ranker_equals_canonical(arm, t, b, published):
 # These are NOT endorsements. They record, with numbers, the two remaining
 # non-canonical live formulas and the retired one, so that the disagreement is
 # a measured quantity in the test suite instead of a claim in an audit. Both
-# live files are outside this change's scope:
-#   src/agenticcre/sdk/qc.py:371       eps = 0.01
-#   src/agenticcre/tools/grelu_tools.py:591  eps = 1e-6
-# If either is brought onto the canonical epsilon, these tests fail and should
-# be deleted in the same commit.
+# live sites are outside this change's scope. Four hardcode eps = 0.01:
+#   src/agenticcre/sdk/qc.py:371
+#   src/agenticcre/cli/ism_viewer.py:199
+#   src/agenticcre/cli/stream.py:748
+#   src/agenticcre/tools/zebrafish_decima_tools.py:2787 (FastSeqProp default,
+#       against 0.1 for optimize_sequence, so one source line at :2999 yields
+#       two different quantities depending on the entry point)
+# and one uses eps = 1e-6:
+#   src/agenticcre/tools/grelu_tools.py:591
+# The two CLI sites are what a user reads on screen during a run, so a
+# displayed log_gap is up to 1.4846x the value the same run reports in its
+# payload. If any of these is brought onto the canonical epsilon, these tests
+# fail and should be deleted in the same commit.
 
 def test_retired_log2_form_differs_from_canonical_by_a_measured_factor():
     """The form decima_predict used to return, and by how much it was wrong.
