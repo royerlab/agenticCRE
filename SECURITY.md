@@ -44,8 +44,8 @@ import os
 api_key = os.environ.get("ANTHROPIC_API_KEY")
 ```
 
-The wrong example above carries a placeholder rather than a key-shaped string, so a secret
-scanner does not flag this file and a reader cannot mistake it for a real credential.
+The wrong example above carries an inert placeholder. A secret scanner therefore leaves this
+file alone, and a reader cannot mistake the example for a real credential.
 
 ### Check before you commit
 

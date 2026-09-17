@@ -42,9 +42,18 @@ identifiable human data and contains no individual-level human genotypes.
 
 ### Zebrafish: a sparse panel of 304 task heads
 
-The Zebrahub-trained checkpoint carries 304 task heads. Each head is one
-`(cell-type label, timepoint)` pair. There are 154 labels and 10 timepoints, spanning 10 hpf to
-10 dpf (`scripts/cre-designbench/tasks/zebrahub_decima_heads.json`).
+Name the checkpoint before quoting any zebrafish figure. Two zebrafish Decima checkpoints exist
+and they are not interchangeable. The Zebrahub-trained one uses the V2 task schema
+(`zebrafish_anatomy_ontology_class_fine` and `timepoint`). The DanioCell-trained one uses the V3
+schema (`identity.super` and `stage.group`), and its head space is unread
+(`scripts/cre-designbench/tasks/zebrahub_decima_heads.json`, the `_comment` field;
+`analysis/cre-designbench/README.md`, the "Oracle" caveat). Every figure below is the Zebrahub
+checkpoint. The name "DanioDecima" alone does not identify either one.
+
+That checkpoint carries 304 task heads. Each head is one `(cell-type label, timepoint)` pair.
+There are 154 labels and 10 timepoints, spanning 10 hpf to 10 dpf
+(`scripts/cre-designbench/tasks/zebrahub_decima_heads.json`). The timepoint vocabulary is exactly
+10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf, 2dpf, 3dpf, 5dpf and 10dpf. There is no 18 hpf head.
 
 304 of the 1540 pairs in the full cross product are present, which is 19.74%. The panel is
 sparse, so a label present at one timepoint is often absent at another. Never treat the label
@@ -87,10 +96,11 @@ reader to guess. This section states what the code contains, measured on this tr
 The payload library holds 11 sequences and all 11 are fluorescent reporter proteins: EBFP, GFP,
 eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato and iRFP670
 (`grep -c "^>" data/fluorescent_proteins.fa` returns 11). The minimal-promoter library holds one
-sequence, a mouse beta-globin minimal promoter (`data/minimal_promoters.fa`). Those two files are
-the whole set of non-designed parts the construct registry assembles around a designed element
-(`src/agenticcre/construct/registry.py`). The software ships no effector gene, no toxin gene and
-no therapeutic payload, and it has no mechanism for a user to designate one.
+sequence, a mouse beta-globin minimal promoter (`data/minimal_promoters.fa`). The UTR library
+holds one sequence, an SV40 polyadenylation signal (`data/utr_sequences.fa`). Those three files
+are the whole set of non-designed parts that the construct registry assembles around a designed
+element (`src/agenticcre/construct/registry.py`). The software ships no effector gene, no toxin
+gene and no therapeutic payload, and it has no mechanism for a user to designate one.
 
 The repository carries no pathogen sequence and no viral vector. A case-insensitive search of
 every tracked file for `pathogen`, `virulence`, `toxin`, `select agent` and `gain-of-function`
@@ -128,9 +138,10 @@ the line that implements each:
 | A within-embryo specificity value that fails any validity gate | `scripts/wetlab_validation/08_specificity.py` | the measurement is not supported |
 
 This repository contains no hazard screen, no content filter and no capability blocklist. A
-search of `src/` for `blocklist`, `denylist` and `disallowed_tools` returns no such mechanism.
-Where a request is declined on content grounds, that decision comes from the language model the
-agent runs on, not from code in this repository.
+search of `src/` for `blocklist` and `denylist` matches nothing. `disallowed_tools` appears once,
+in a comment at `src/agenticcre/cli/compute_policy.py:6` recording that it is unset. Where a
+request is declined on content grounds, that decision comes from the language model the agent
+runs on, not from code in this repository.
 
 ## What you must not conclude from the output
 
