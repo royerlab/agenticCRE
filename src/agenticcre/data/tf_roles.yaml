@@ -14,12 +14,19 @@
 # annotations has been traced to a specific paper.
 #
 # Schema version 1 of this file carried a `citations` list of PMIDs on all
-# 150 entries. An audit resolved the 94 unique PMIDs against PubMed's
-# E-utilities: only 5 were the correct paper for the gene that cited them,
-# and 2 matched no PubMed record at all. Two examples of the failure mode:
+# 150 entries: 160 citations over 94 unique PMIDs. Resolving all 94 against
+# PubMed's E-utilities found 2 PMIDs with no PubMed record at all
+# (11906410, 14595371), and 145 of the 160 citations pointing at a record
+# that never names the gene that cited it — neither the gene symbol nor any
+# alias NCBI Gene lists for it appears in the record's title, abstract,
+# author keywords or MeSH descriptors. Two examples of the failure mode:
 # `otx2` cited PMID 7867073, a 1995 Cell paper on Tyro3/Axl ligands, and
 # `tbxta` cited PMID 8124353, a 1994 hospital-management article. The PMIDs
 # were not mis-transcribed; they were never derived from the annotations.
+#
+# Reproduce those numbers:
+#   git show release/v1-public:src/agenticcre/data/tf_roles.yaml > v1.yaml
+#   python scripts/maintenance/verify_tf_roles_citations.py v1.yaml
 #
 # The whole `citations` field was therefore removed in schema version 2
 # rather than re-curated, because a wrong citation is worse than none.

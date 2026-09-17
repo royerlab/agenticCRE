@@ -41,12 +41,14 @@ wrappers in ``src/agenticcre/mcp/analysis_server.py``:
   is absent.
 
   Returns NO literature citations. ``tf_roles.yaml`` schema v1 carried a
-  ``citations`` PMID list; an audit resolved its 94 unique PMIDs against
-  PubMed and found only 5 were the correct paper for the gene citing them
-  and 2 matched no PubMed record, so the field was removed in schema v2
-  (2026-09-11) rather than re-curated. The role annotations were kept and
-  every response now carries ``evidence_basis`` +
-  ``ROLE_EVIDENCE_CAVEAT`` saying they are uncited curated assertions.
+  ``citations`` PMID list of 160 citations over 94 unique PMIDs. Resolving
+  all 94 against PubMed found 2 PMIDs with no PubMed record, and for 145 of
+  the 160 citations the cited record never names the citing gene, so the
+  field was removed in schema v2 (2026-09-11) rather than re-curated. The
+  role annotations were kept and every response now carries
+  ``evidence_basis`` + ``ROLE_EVIDENCE_CAVEAT`` saying they are uncited
+  curated assertions. ``ROLE_EVIDENCE_CAVEAT`` states the rule behind the
+  145 and names the script that reproduces it.
 
 Statistical honesty
 -------------------
@@ -130,25 +132,45 @@ STATISTICS_CAVEAT = (
 
 #: Evidence status of every ``classify_tfs`` role annotation. Schema v1 of
 #: ``tf_roles.yaml`` carried a ``citations`` list of PMIDs on all 150
-#: entries; an audit resolved the 94 unique PMIDs against PubMed and found
-#: 5 correct, 2 non-existent, and the rest belonging to unrelated papers.
-#: The field was removed rather than re-curated. The role annotations are
-#: kept, and this string is what the tool says about them.
+#: entries. The field was removed rather than re-curated. The role
+#: annotations are kept, and this string is what the tool says about them.
+#:
+#: The caveat quotes two measured quantities, both produced by
+#: ``scripts/maintenance/verify_tf_roles_citations.py`` against the schema-v1
+#: file (``git show release/v1-public:src/agenticcre/data/tf_roles.yaml``).
+#: Run of 2026-09-17: 150 entries, 160 citation instances, 94 unique PMIDs;
+#: 2 unique PMIDs return no PubMed record (11906410, 14595371, covering 5
+#: instances); 145 of the 160 instances cite a record that never names the
+#: citing gene. "Names the gene" is the script's stated rule: the gene
+#: symbol, or an alias NCBI Gene lists for that symbol in that organism,
+#: occurs as a whole token in the record's title, abstract, author keywords
+#: or MeSH descriptors. That rule is a proxy, not a verdict on whether a
+#: paper supports an annotation, so the caveat quotes the rule with the
+#: number. Of the 15 instances it does not count against the file, 10 are
+#: token matches and 2 of those 10 match an English word that happens to be
+#: an alias ("not" for mouse Noto, "p53" for TP53 against an MDM2 paper).
 ROLE_EVIDENCE_CAVEAT = (
     "UNCITED CURATED ASSERTION. The class and celltypes values come from "
     "tf_roles.yaml, a hand-curated prior with NO per-entry literature "
-    "citation. Schema v1 of that file carried PMIDs; an audit resolved all "
-    "94 unique PMIDs against PubMed and found only 5 were the correct paper "
-    "for the gene citing them and 2 matched no PubMed record, so the whole "
-    "citation field was removed in schema v2. This tool therefore returns "
-    "no citations and cannot supply one. Do not present a classification "
-    "from this tool as literature-supported; cite a paper you have read."
+    "citation. Schema v1 of that file carried 160 PMID citations over 94 "
+    "unique PMIDs. Resolving all 94 against PubMed found 2 PMIDs with no "
+    "PubMed record, and for 145 of the 160 citations the cited record never "
+    "names the citing gene (its symbol or an NCBI Gene alias, in the title, "
+    "abstract, keywords or MeSH terms), so the whole citation field was "
+    "removed in schema v2. Reproduce with "
+    "scripts/maintenance/verify_tf_roles_citations.py. This tool therefore "
+    "returns no citations and cannot supply one. Do not present a "
+    "classification from this tool as literature-supported; cite a paper "
+    "you have read."
 )
 
-#: Per-classification form of ``ROLE_EVIDENCE_CAVEAT``. The full 548-char
-#: string on all 150-odd classifications AND again in metadata made the
-#: caveat 3288 of the 5359 characters of a 5-TF payload, measured with
-#: json.dumps. A consumer may read one classification out of the list, so
+#: Per-classification form of ``ROLE_EVIDENCE_CAVEAT``. The full string is
+#: 728 characters. Repeating it on every classification AND again in
+#: metadata put 4368 of the 6448 characters of a 5-TF payload in the caveat;
+#: stating it once brings that payload to 3803 characters. Measured with
+#: json.dumps on classify_tfs(["gata1a", "pax2a", "myod1", "sox2",
+#: "FAKE_TF_XYZ123"], organism="zebrafish").
+#: A consumer may read one classification out of the list, so
 #: the item keeps the claim it must not lose — that the annotation carries
 #: no citation — and points at the one full copy for the rest. The
 #: disclosure is not reduced, only stated once.
@@ -1163,9 +1185,10 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
         index[(org, tf.lower())] = clean
 
     return index, {
-        # Schema v2 (2026-09-11): the `citations` field was removed after an
-        # audit found only 5 of its 94 unique PMIDs were the correct paper
-        # for the gene citing them, and 2 matched no PubMed record.
+        # Schema v2 (2026-09-11): the `citations` field was removed after
+        # resolving its 94 unique PMIDs against PubMed found 2 with no
+        # PubMed record and 145 of its 160 citations pointing at a record
+        # that never names the citing gene. See ROLE_EVIDENCE_CAVEAT.
         "yaml_version": "2",
         "n_entries": len(data),
         "n_citation_fields_dropped": n_dropped,
@@ -1196,10 +1219,11 @@ def classify_tfs(
     EVIDENCE STATUS — this tool returns NO literature citations, and it
     cannot supply one. Every class / celltypes value is an uncited curated
     assertion from ``tf_roles.yaml``. Schema v1 of that file carried a
-    ``citations`` PMID list on all 150 entries; an audit resolved the 94
-    unique PMIDs against PubMed and found only 5 were the correct paper for
-    the gene citing them, and 2 matched no PubMed record at all, so the
-    field was removed rather than re-curated (schema v2, 2026-09-11).
+    ``citations`` PMID list on all 150 entries — 160 citations over 94
+    unique PMIDs. Resolving all 94 against PubMed found 2 PMIDs with no
+    PubMed record, and for 145 of the 160 citations the cited record never
+    names the citing gene, so the field was removed rather than re-curated
+    (schema v2, 2026-09-11).
     Every returned classification carries ``evidence_basis`` and
     ``evidence_caveat`` saying so, and ``metadata.evidence_caveat``
     carries the full disclosure once. Do not present a classification from

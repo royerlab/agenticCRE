@@ -220,10 +220,13 @@ class TestClassifyTfsPubMedFallback:
 
 class TestClassifyTfsNoFabricatedCitations:
     """Blocker B1(a): ``tf_roles.yaml`` schema v1 carried a ``citations``
-    PMID list on all 150 entries and an audit found only 5 of the 94 unique
-    PMIDs were the correct paper for the gene citing them (2 matched no
-    PubMed record at all). The field was removed, not re-curated. These
-    tests assert the removal holds at the file, the loader, and the payload.
+    PMID list on all 150 entries — 160 citations over 94 unique PMIDs.
+    Resolving all 94 against PubMed found 2 PMIDs with no PubMed record, and
+    145 of the 160 citations pointing at a record that never names the
+    citing gene. The field was removed, not re-curated. These tests assert
+    the removal holds at the file, the loader, and the payload.
+    ``comp_bio_tools.ROLE_EVIDENCE_CAVEAT`` carries the derivation and
+    ``scripts/maintenance/verify_tf_roles_citations.py`` reproduces it.
     """
 
     #: Any of these appearing as a key or a value substring in the payload
@@ -361,10 +364,11 @@ class TestClassifyTfsYamlCaching:
 
 class TestEvidenceCaveatIsStatedOnce:
     """
-    The full 548-character ROLE_EVIDENCE_CAVEAT used to repeat on every
-    classification and again in metadata: 3288 of the 5359 characters of a
-    5-TF payload, measured with json.dumps. The disclosure stays; it is
-    emitted once and referenced from each item.
+    The 728-character ROLE_EVIDENCE_CAVEAT used to repeat on every
+    classification and again in metadata: 4368 of the 6448 characters of a
+    5-TF payload, measured with json.dumps. Stated once, that payload is
+    3803 characters. The disclosure stays; it is emitted once and
+    referenced from each item.
     """
 
     def test_metadata_carries_the_full_caveat(self):
