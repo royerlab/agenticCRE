@@ -351,19 +351,22 @@ make test                 # pre-commit sweep, excludes e2e and slow
 make test-e2e             # full GPU E2E, submitted as a SLURM job (HPC only)
 ```
 
-Measured on commit `bb7531d`, the last commit on this branch that changed code, on one CZ Biohub
-HPC login node with no GPU, after `source scripts/activate_grelu.sh`:
+This branch changes only `README.md`, so these figures describe the code as it already stands.
+Measured on one CZ Biohub HPC login node with no GPU, after `source scripts/activate_grelu.sh`:
 `env TEST_MODE=fast pytest tests/unit -q` gave 1401 passed and 4 skipped, and
 `env TEST_MODE=fast pytest tests/ -m 'not e2e and not slow' -q` gave 1707 passed, 3 skipped and
 8 deselected.
 
 Check your skip count against those two figures. The suite skips a test whose data is not staged
-and still reports success. With the mouse mm10 genome absent from `AGENTICCRE_DATA_DIR`, the same
-unit command gives 1394 passed and 11 skipped, because seven mouse-reference tests skip instead
-of running. Run `agenticcre fetch-data --list` when your skip count is higher than 4.
+and still reports success. Point `AGENTICCRE_DATA_DIR` at an empty directory, so that mm10 does
+not resolve, and the same unit command gives 1394 passed and 11 skipped. The seven extra skips
+are mouse-reference tests: six in `tests/unit/test_promoter_reference_paths.py` and one in
+`tests/unit/test_construct_registry.py`. Run `agenticcre fetch-data --list` when your skip count
+is higher than 4.
 
-Wall time is not a stable figure. Six runs of the unit suite on a shared login node spanned
-143 s to 912 s. Time the run on your own host before you budget for it.
+Wall time is not a stable figure. Two runs of the unit command above, on the same login node,
+took 214 s and 322 s and both gave 1401 passed and 4 skipped. The node is shared. Time the run
+on your own host before you budget for it.
 
 ## References
 
