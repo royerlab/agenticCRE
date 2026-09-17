@@ -213,7 +213,6 @@ class TestProseScrapeIsNotSuccess:
 
         assert result.success is False
         assert result.status == STATUS_UNVERIFIED_SEQUENCE
-        assert result.status != "designed"
 
     def test_scrape_path_records_prose_scrape_provenance(self):
         agent = AgenticCREAgent()
@@ -482,12 +481,24 @@ class TestSerializersCarryProvenance:
         assert payload["sequence_provenance"] == "tool"
 
     def test_to_dict_is_json_serializable(self):
+        """Assert the field by key, not the string anywhere in the blob.
+
+        "prose_scrape" also appears in the error message, so finding it
+        somewhere in the JSON proved nothing about the provenance field:
+        the test passed whether or not ``to_dict`` carried it. Reading
+        the key after a round trip fails if the field is dropped,
+        misnamed or holds the wrong value.
+        """
         agent = AgenticCREAgent()
         agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
         payload = agent.get_design_result(user_goal=DESIGN_GOAL).to_dict()
 
-        assert "prose_scrape" in json.dumps(payload, default=str)
+        round_tripped = json.loads(json.dumps(payload, default=str))
+
+        assert round_tripped["sequence_provenance"] == "prose_scrape"
+        assert round_tripped["designed_sequence"] == PROSE_SEQUENCE
+        assert round_tripped["status"] == STATUS_UNVERIFIED_SEQUENCE
 
     def test_cli_written_json_carries_provenance(self, tmp_path: Path):
         """``cli._save_results`` names its own fields, so it names this one."""
@@ -695,7 +706,7 @@ class TestAnalysisRunKeepsItsStatus:
 
         result = agent.get_design_result()
 
-        assert result.status != STATUS_UNVERIFIED_SEQUENCE
+        assert result.status == "completed"
         assert result.designed_sequence is None
 
     def test_a_design_goal_without_a_design_attempt_claims_nothing(self):
@@ -713,7 +724,7 @@ class TestAnalysisRunKeepsItsStatus:
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.designed_sequence is None
-        assert result.status != STATUS_UNVERIFIED_SEQUENCE
+        assert result.status == "completed"
         assert result.metadata["unattributed_final_text_sequence"] == (
             PROSE_SEQUENCE
         )
@@ -843,7 +854,7 @@ class TestDesignAttemptDetection:
             result = agent.get_design_result(user_goal=goal)
 
             assert result.designed_sequence is None, goal
-            assert result.status != STATUS_UNVERIFIED_SEQUENCE, goal
+            assert result.status == "completed", goal
 
     def test_a_design_attempt_is_refused_under_any_wording(self):
         """Once a design tool ran, the wording of the goal is irrelevant."""
