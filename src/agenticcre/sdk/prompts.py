@@ -27,7 +27,7 @@ Usage:
 
 import os
 import re
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 # =============================================================================
@@ -166,6 +166,320 @@ The legacy names `decima_list_celltypes` / `decima_filter_tasks` and
 # =============================================================================
 # TIERED REASONING REQUIREMENTS (replaces REASONING_REQUIREMENTS)
 # =============================================================================
+
+# ---------------------------------------------------------------------------
+# Default-optimizer override
+#
+# REASONING_PATTERNS above routes de novo design to `decima_optimize`, i.e. ISM.
+# That routing is what the agent follows, and it is the reason a Phase D pilot
+# ran ISM even though the campaign had chosen Ledidi: prompts.py:435's
+# `{optimizer}` placeholder is display text inside an AskUserQuestion table and
+# has no caller, so there was nothing to set.
+#
+# The choice is a cost decision, and the measured numbers are why it matters.
+# Per-call optimizer duration in the pilot:
+#     decima_optimize             ~33 min   (C2, 4 calls, 39% of its span)
+#     decima_optimize_seeds_wait  ~93 min   (P1, 3 calls, 84% of its span)
+#     mammalian_optimize         ~216 min   (X3, 2 calls, 92% -> wall timeout)
+# Ledidi's 60-110x budget advantage attacks exactly the term that dominates
+# 39-92% of a cell. Without it a large share of the 37 tasks cannot finish
+# inside any reasonable wall.
+#
+# It is also the WEAKEST arm measured on the real-reporter scaffold at n=5
+# (0.993 vs ISM 1.118), so a lower Run4 specificity is the expected consequence
+# of choosing it, not evidence that anything regressed.
+DEFAULT_OPTIMIZER_ENV = "AGENTICCRE_DEFAULT_OPTIMIZER"
+
+_LEDIDI_DIRECTIVE = """
+## DEFAULT OPTIMIZER: Ledidi (overrides the routing above)
+
+This run pins **Ledidi** as the default sequence optimizer. Where the Reasoning
+Patterns section routes de novo design to `decima_optimize`, use the Ledidi path
+instead:
+
+- **De novo design (no sequence)** -> `ledidi_optimize`
+- **Existing sequence to improve** -> `ledidi_edit`
+- Zebrafish and mammalian targets alike: prefer the Ledidi tool over
+  `decima_optimize`, `decima_optimize_seeds`, `grelu_optimize` and
+  `mammalian_optimize`.
+
+WHY, so you can judge when to deviate. Ledidi is a gradient method and costs
+60-110x less compute per run than ISM. In the previous run a single
+`mammalian_optimize` call took 216 minutes and a `decima_optimize_seeds_wait`
+call took 93 minutes, which consumed 84-92% of a cell's wall clock and caused
+timeouts. Ledidi is chosen for that reason, not because it produces better
+sequences: on the real-reporter scaffold it measured 0.993 against ISM's 1.118,
+the weakest of five arms. Report its scores as Ledidi scores and do not compare
+them to an ISM number from another run.
+
+DEVIATE ONLY IF the Ledidi tool errors, or the task explicitly requires ISM
+(a task asking for in-silico mutagenesis per se). If you deviate, say so in one
+line and name the tool you used instead, so the run stays auditable.
+"""
+
+
+_LEDIDI_ROUTING_SUBS = (
+    (
+        "- **Existing sequence to improve** \u2192 `similarity_optimize` (preserves motifs) or `decima_optimize`",
+        "- **Existing sequence to improve** \u2192 `ledidi_edit` (gradient edit, keeps flanking context)",
+    ),
+    (
+        "- **De novo design (no sequence)** \u2192 `decima_optimize` (generates random 200bp start)",
+        "- **De novo design (no sequence)** \u2192 `ledidi_optimize` (gradient design, generates random 200bp start)",
+    ),
+)
+
+# The ai-ml-scientist's Step 2 mandates ONE `decima_optimize_seeds` call and a
+# blocking `_wait`. That mandate, not prompt weight, is why the Phase D pilot
+# logged 206 `decima_optimize_seeds` + 193 `_seeds_wait` calls and zero Ledidi
+# calls: the role agent was obeying an explicit instruction. Ledidi cannot honour
+# the same shape -- `ledidi_optimize` is synchronous and has no `objective_mode`
+# -- so the block is REPLACED rather than contradicted.
+_ISM_STEP2_ANCHOR = "### Step 2 \u2014 Objective sweep at fixed seed(s) (independent of Step 1)"
+_STEP3_ANCHOR = "### Step 3 \u2014 Write the report"
+
+_LEDIDI_STEP2 = """### Step 2 \u2014 Ledidi design runs (independent of Step 1)
+
+This run pins **Ledidi**, a gradient optimizer, as the sequence designer. Run
+TWO `ledidi_optimize` calls. The tool is synchronous: it returns its result
+directly, so there is no `run_id`, no `_wait` call and no SLURM polling.
+
+- Run R: random start \u2014 `ledidi_optimize(target_celltype=..., timepoint=...,
+  n_restarts=3)`, omitting `start_sequence`.
+- Run E: warm start \u2014 the same call with `start_sequence` =
+  `BiologistReport.candidates[0].sequence`.
+- Leave `max_iter` at its default unless a call errors.
+
+Record one `ism_designs` entry per run with `seed_source` (`"random_seed"` or
+`"endogenous_warmstart"`) and `objective` set to `"ledidi_specificity"`.
+`ledidi_optimize` takes no `objective_mode`, so do NOT sweep objectives and do
+NOT report an objective name you did not use.
+
+Do NOT call `decima_optimize`, `decima_optimize_seeds`, `decima_optimize_seeds_wait`,
+`grelu_optimize` or `mammalian_optimize` for design in this run. Ledidi costs
+60-110x less compute per run, and in the previous run single ISM calls took 93 and
+216 minutes and consumed 84-92% of a cell's wall clock, causing timeouts.
+
+Ledidi is chosen for cost, not quality: on the real-reporter scaffold it measured
+0.993 against ISM's 1.118, the weakest of five arms. Report its scores as Ledidi
+scores and never compare them to an ISM number from another run.
+
+DEVIATE ONLY IF a Ledidi call errors. Then say so in one line, name the tool you
+used instead, and continue.
+
+Reasoning before the call: state the two starts and why a gradient method is in
+force for this run.
+
+"""
+
+
+def get_reasoning_patterns(explicit: Optional[str] = None) -> str:
+    """REASONING_PATTERNS with its optimizer routing rewritten when Ledidi is pinned.
+
+    Substitutes rather than appends. An appended override lost to this section for
+    the whole Phase D pilot, and every substitution below raises if its anchor has
+    drifted -- a silent no-op here reinstates ISM without any visible signal.
+    """
+    text = REASONING_PATTERNS
+    if resolve_default_optimizer(explicit) != "ledidi":
+        return text
+    for old, new in _LEDIDI_ROUTING_SUBS:
+        if old not in text:
+            raise RuntimeError(
+                "REASONING_PATTERNS no longer contains the routing line this lever "
+                f"rewrites; anchor drifted: {old!r}"
+            )
+        text = text.replace(old, new, 1)
+    return text
+
+
+def apply_optimizer_to_ml_prompt(prompt: str, explicit: Optional[str] = None) -> str:
+    """Swap the ai-ml-scientist's mandatory ISM sweep for the Ledidi runs.
+
+    Raises if either anchor is missing, so a refactor of the role prompt cannot
+    silently leave the ISM mandate in force.
+    """
+    if resolve_default_optimizer(explicit) != "ledidi":
+        return prompt
+    i, j = prompt.find(_ISM_STEP2_ANCHOR), prompt.find(_STEP3_ANCHOR)
+    if i == -1 or j == -1 or j <= i:
+        raise RuntimeError(
+            "ai-ml-scientist prompt does not contain the Step 2..Step 3 span this "
+            f"lever replaces (found Step2 at {i}, Step3 at {j})"
+        )
+    return prompt[:i] + _LEDIDI_STEP2 + prompt[j:]
+
+
+def resolve_default_optimizer(explicit: Optional[str] = None) -> str:
+    """Return the pinned optimizer family: "ledidi" or "ism" (the default).
+
+    Reads $AGENTICCRE_DEFAULT_OPTIMIZER unless `explicit` is given. Anything
+    other than a recognised value raises, rather than silently falling back to
+    ISM -- a typo'd value that quietly runs the expensive optimizer is exactly
+    the failure this lever exists to prevent.
+    """
+    raw = (explicit if explicit is not None else os.environ.get(DEFAULT_OPTIMIZER_ENV, "")).strip().lower()
+    if not raw:
+        return "ism"
+    if raw in ("ledidi", "ledidi_optimize"):
+        return "ledidi"
+    if raw in ("ism", "decima_optimize", "default"):
+        return "ism"
+    raise ValueError(
+        f"{DEFAULT_OPTIMIZER_ENV}={raw!r} is not recognised; use 'ledidi' or 'ism'"
+    )
+
+
+def get_default_optimizer_directive(explicit: Optional[str] = None) -> str:
+    """The prompt block that pins the optimizer, or "" when ISM is in force."""
+    return _LEDIDI_DIRECTIVE if resolve_default_optimizer(explicit) == "ledidi" else ""
+
+
+def get_compute_environment_block(
+    interactive: bool = True,
+    profile: Optional[Any] = None,
+) -> str:
+    """Tell the agent what hardware it has and what it may do about it.
+
+    The optimizer named here is read from the lever, not re-derived, so this
+    block cannot describe a different optimizer than the routing substitutions
+    actually applied.
+
+    Mode-aware, following ``apply_celltype_resolution_mode``. Interactive runs
+    confirm the choice with the user. Headless runs commit to it. The headless
+    branch forbids the *prose* path as well as the tool path: the sentinel that
+    intercepts a clarifying question keys on an ``AskUserQuestion`` tool call,
+    so an agent that writes "which optimizer should I use?" as ordinary text
+    bypasses it and stalls with nothing committed.
+    """
+    from agenticcre.sdk.compute import (
+        _LEDIDI_CPU_SECONDS_PER_ITER,
+        estimate_minutes,
+        probe_compute,
+        recommend_optimizer,
+    )
+
+    # `profile` is injectable so the CPU-only branch is testable from a
+    # GPU machine. Without it those tests skip on every dev box and CI
+    # runner that can reach a GPU -- which is the desktop path going
+    # untested exactly where it matters.
+    if profile is None:
+        profile = probe_compute()
+    recommendation = recommend_optimizer(profile)
+    pinned = resolve_default_optimizer()
+
+    if profile.device == "cuda":
+        hardware = f"a local GPU ({profile.gpu_name or 'unknown model'}"
+        if profile.gpu_vram_gb:
+            hardware += f", {profile.gpu_vram_gb:g} GB VRAM"
+        hardware += ")"
+    else:
+        hardware = "no local GPU"
+
+    slurm = (
+        "SLURM is available, so optimizer calls are submitted to a GPU partition"
+        if profile.slurm_available
+        else "SLURM is not available, so every call runs in this process"
+    )
+
+    # The budget must describe the optimizer that is PINNED, not the one that
+    # was recommended. When an explicit flag overrides the probe these differ,
+    # and quoting the recommendation's number beside the pinned name produced a
+    # block that said "ledidi" and then explained ISM.
+    est = estimate_minutes(pinned, profile)
+    budget = (
+        f"about {est:.1f} minutes per optimization"
+        if est is not None
+        else "an unmeasured wall-clock — this optimizer has never been timed "
+             "on a machine like this one, so do not promise the user a duration"
+    )
+
+    if pinned == recommendation.optimizer:
+        why = recommendation.reason
+    else:
+        why = (
+            f"The probe recommended `{recommendation.optimizer}` "
+            f"({recommendation.reason}) but `{pinned}` was pinned explicitly, "
+            "overriding it. Use the pinned optimizer."
+        )
+
+    # Only pass a budget on when it belongs to the optimizer actually pinned.
+    # The tool defaults (max_iter=500, early_stopping_iter=100) are GPU-scale;
+    # on a CPU 500 iterations is about 14 hours and early stopping can never
+    # fire, so every run would pay the full count after it stopped improving.
+    # State the cost and let the caller choose the budget. Ledidi's max_iter is
+    # its number of gradient steps -- it optimises a continuous weight matrix by
+    # backprop and samples sequences through a Gumbel-softmax each step -- so
+    # lowering it trades convergence, not overhead. An earlier version of this
+    # block prescribed a specific max_iter as if it were a speed knob. No run on
+    # CPU has been taken to convergence, so there is no basis for naming a
+    # sufficient number, and the prompt must not imply one.
+    budget_lines = ""
+    if pinned == recommendation.optimizer and recommendation.max_iter is not None:
+        per_iter = _LEDIDI_CPU_SECONDS_PER_ITER
+        budget_lines = (
+            f"- Cost of the budget, so you can choose one: `max_iter` is the "
+            f"number of gradient steps, measured at ~{per_iter:.0f} s each on 8 "
+            f"CPU threads. The default `max_iter=500` is therefore ~14 h here; "
+            f"{recommendation.max_iter} steps is ~{recommendation.estimated_minutes:.0f} min. "
+            f"No CPU run has been taken to convergence, so treat any budget as "
+            f"a time box and report the step count beside the score rather than "
+            f"calling the result converged.\n"
+            f"- If you set `max_iter` below 100, lower `early_stopping_iter` "
+            f"with it (it defaults to 100 and cannot fire below that, so the run "
+            f"pays every step after it stops improving).\n"
+            f"- Do NOT lower `l` or raise `batch_size` to buy speed. `l` is an "
+            f"objective parameter, and `batch_size` above 2 raises "
+            f"`integer out of range` on the 524 kb context.\n"
+        )
+
+    caveat = ""
+
+    facts = f"""
+## COMPUTE ENVIRONMENT
+
+Measured on this machine at start-up. These are facts, not estimates of intent.
+
+- Hardware: {hardware}, {profile.cpu_count} CPU cores{
+    f", {profile.ram_gb:g} GB RAM" if profile.ram_gb else ""}
+- Platform: {profile.platform_system}/{profile.platform_machine}
+- Scheduling: {slurm}
+- **Optimizer pinned for this run: `{pinned}`**, costing {budget}
+- Why: {why}
+{budget_lines}{caveat}"""
+
+    if interactive:
+        return facts + """
+### Confirm the compute plan before spending it
+
+Before the first optimization call, confirm the plan with the user.
+
+1. Call `ToolSearch(query="select:AskUserQuestion", max_results=1)` FIRST.
+   `AskUserQuestion` is a deferred tool; without this the call resolves to
+   "tool not found" even when it is permitted.
+2. Then call `AskUserQuestion`, offering the pinned optimizer as the
+   recommended option and the alternative as the other. State the measured
+   wall-clock for each so the user is choosing with numbers in front of them.
+3. Honour the answer. If the user picks the non-default optimizer, call that
+   tool directly rather than the pinned one, and say in one line that you did.
+
+Ask this once per session, not once per candidate.
+"""
+
+    return facts + """
+### No user is available — commit, do not ask
+
+This is a headless run. There is no one to answer a question.
+
+- **Do not call `AskUserQuestion`** about compute, the optimizer, or the budget.
+- **Do not ask in prose either.** Writing "should I use Ledidi or ISM?" as
+  ordinary text is not a safe fallback: nothing is listening, and the run
+  stalls with no optimizer committed. This is a real observed failure, not a
+  hypothetical one.
+- **Commit to the pinned optimizer above** and state in one line which one you
+  used and why, so the run stays auditable.
+"""
+
 
 TIERED_REASONING_REQUIREMENTS = """
 ## Tiered Reasoning Requirements

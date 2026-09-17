@@ -152,6 +152,15 @@ def design(
              "(custom-loop AgenticCREClient; multi-provider LLM backends). "
              "Ignored by --dry-run and --demo.",
     ),
+    optimizer: str = typer.Option(
+        "auto",
+        "--optimizer",
+        help="Sequence optimizer: 'auto' (pick from detected hardware — ISM "
+             "where a GPU is reachable, Ledidi otherwise), 'ism' (greedy "
+             "in-silico mutagenesis, needs a GPU), or 'ledidi' (gradient "
+             "method, runs without one). An explicit value overrides both the "
+             "probe and $AGENTICCRE_DEFAULT_OPTIMIZER.",
+    ),
 ):
     """
     Design a cis-regulatory element from a natural language goal.
@@ -214,9 +223,9 @@ def design(
     if dry_run:
         _run_dry_run(goal, organism, model, max_turns, output, verbose, use_ui=not no_ui)
     elif no_ui:
-        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine)
+        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer)
     else:
-        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine)
+        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer)
 
 
 def _run_demo_mode(
@@ -426,6 +435,7 @@ def _run_with_ui(
     execution_mode: str = "auto",
     slurm_poll_interval: float = 30.0,
     engine: str = "sdk",
+    optimizer: str = "auto",
 ):
     """Run design with rich UI.
 
@@ -445,6 +455,15 @@ def _run_with_ui(
         # (read by slurm_wrapper.get_router; inherited by MCP subprocesses).
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
+
+        # Pin the optimizer from the probed hardware. This must happen before
+        # the agent is built: the prompt is what routes the optimizer, and it
+        # is constructed inside run_agent below.
+        from .compute_policy import apply_compute_policy
+
+        decision = apply_compute_policy(optimizer)
+        console.print(f"[dim]{decision.summary_line()}[/dim]")
+
         log_dir = str(output) if output else None
 
         ui = StreamingUI(
@@ -530,6 +549,7 @@ def _run_plain(
     execution_mode: str = "auto",
     slurm_poll_interval: float = 30.0,
     engine: str = "sdk",
+    optimizer: str = "auto",
 ):
     """Run design without rich UI.
 
@@ -553,6 +573,14 @@ def _run_plain(
 
         if execution_mode != "auto":
             os.environ["AGENTICCRE_EXECUTION_MODE"] = execution_mode
+
+        # Pin the optimizer from the probed hardware, before the agent (and so
+        # the prompt that routes the optimizer) is built.
+        from .compute_policy import apply_compute_policy
+
+        decision = apply_compute_policy(optimizer)
+        console.print(decision.summary_line())
+
         log_dir = str(output) if output else None
 
         result = asyncio.run(AgenticCREAgent.run(
