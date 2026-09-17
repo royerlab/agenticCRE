@@ -8,9 +8,15 @@ resolve them via :mod:`agenticcre.paths`. Honors existing env overrides first
 Backends by ``source.type``:
   hf_model / hf_dataset  -> huggingface_hub.hf_hub_download (resumable, cached)
   url                    -> streaming HTTP download (+ optional gunzip, .fai)
-  zenodo                 -> DOI -> record -> file (stub until DOIs are assigned)
+  zenodo                 -> REST record -> file link + publisher MD5, then stream
   census_api             -> no download (remote API)
   in_package             -> shipped with the package (nothing to fetch)
+
+Every download is checksum-verified before it counts as fetched. A record pins
+its own digest with ``checksum: "<algo>:<hex>"`` (``md5`` or ``sha256``; the
+legacy ``sha256:`` key still works). When a record pins none, the Zenodo
+backend falls back to the MD5 the REST API publishes, so verification is never
+skipped silently — an unverifiable download says so, loudly.
 
 Offline-safe operations (no network): ``--list``, ``--dry-run``, ``--check``.
 """
@@ -18,9 +24,11 @@ Offline-safe operations (no network): ``--list``, ``--dry-run``, ``--check``.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import re
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import typer
 from rich.console import Console
@@ -103,38 +111,204 @@ def select(tier: Optional[int], names: Optional[List[str]]) -> List[str]:
     return paths.list_artifacts(tier=tier)
 
 
-def _sha256(path: Path, chunk: int = 1 << 20) -> str:
-    h = hashlib.sha256()
+class ChecksumError(RuntimeError):
+    """A downloaded file did not match the digest it was supposed to have."""
+
+
+# Zenodo publishes MD5 and spells it "md5:<hex>" in its REST API; the manifest
+# originally declared sha256. Accept both, in Zenodo's own spelling, so a digest
+# can be pasted straight out of the record with no conversion step.
+SUPPORTED_ALGOS = ("md5", "sha256")
+_HEXLEN_TO_ALGO = {32: "md5", 64: "sha256"}
+
+
+def _is_placeholder(value) -> bool:
+    """True for an unset manifest field: missing, blank, or TBD."""
+    if value is None:
+        return True
+    s = str(value).strip()
+    return not s or s.upper().startswith("TBD")
+
+
+def parse_checksum(value) -> Optional[Tuple[str, str]]:
+    """``"md5:<hex>"`` / bare hex -> ``(algo, hex)``; ``None`` if unusable.
+
+    Returns ``None`` rather than raising for a placeholder or an algorithm we
+    cannot compute, so a caller can tell "no digest declared" from "digest is
+    wrong" — those two need different handling and must never be conflated.
+    """
+    if _is_placeholder(value):
+        return None
+    s = str(value).strip()
+    if ":" in s:
+        algo, _, hexval = s.partition(":")
+        algo = algo.strip().lower()
+    else:
+        hexval = s
+        algo = _HEXLEN_TO_ALGO.get(len(s))
+    hexval = hexval.strip().lower()
+    if algo not in SUPPORTED_ALGOS:
+        return None
+    if not hexval or not re.fullmatch(r"[0-9a-f]+", hexval):
+        return None
+    return algo, hexval
+
+
+def expected_checksum(rec: dict) -> Optional[Tuple[str, str]]:
+    """The digest a manifest record pins, preferring ``checksum`` over ``sha256``."""
+    return parse_checksum(rec.get("checksum")) or parse_checksum(rec.get("sha256"))
+
+
+def _digest(path: Path, algo: str = "sha256", chunk: int = 1 << 20) -> str:
+    h = hashlib.new(algo)
     with open(path, "rb") as fh:
         for block in iter(lambda: fh.read(chunk), b""):
             h.update(block)
     return h.hexdigest()
 
 
+def _sha256(path: Path, chunk: int = 1 << 20) -> str:
+    """Kept for callers that predate multi-algorithm support."""
+    return _digest(path, "sha256", chunk)
+
+
+def verify_file(path: Path, expected: Tuple[str, str], *, delete_on_mismatch: bool = False) -> str:
+    """Return the computed digest, or raise :class:`ChecksumError`.
+
+    ``delete_on_mismatch`` removes the bad file so the next ``--list`` reports
+    ``needs-download`` instead of ``cached`` — a corrupt file that answers
+    "cached" is worse than no file at all.
+    """
+    algo, want = expected
+    got = _digest(path, algo)
+    if got == want:
+        return got
+    if delete_on_mismatch:
+        try:
+            path.unlink()
+        except OSError:  # pragma: no cover - best effort
+            pass
+    raise ChecksumError(
+        f"{algo} mismatch for {path}: expected {want}, got {got}"
+        + (" (corrupt file deleted)" if delete_on_mismatch else "")
+    )
+
+
 # ---------------------------------------------------------------------------
 # Download backends (network; not exercised by the offline test suite)
 # ---------------------------------------------------------------------------
 
-def _download_url(rec: dict, dest: Path) -> None:
+def _stream_to(url: str, dest: Path, *, gunzip: bool = False) -> None:
+    """Stream ``url`` into ``dest`` via a ``.part`` file, optionally gunzipping."""
     import gzip
     import shutil
     import urllib.request
 
-    src = rec["source"]
-    url = src["url"]
-    if not url or url.startswith("TBD"):
-        raise RuntimeError(f"source.url is not set yet for this artifact ({url!r})")
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    console.print(f"  downloading {url} -> {dest}")
+    console.print(f"  downloading {url}\n           -> {dest}")
     with urllib.request.urlopen(url) as resp, open(tmp, "wb") as out:  # noqa: S310
         shutil.copyfileobj(resp, out)
-    if src.get("gunzip") and url.endswith(".gz"):
+    if gunzip:
         with gzip.open(tmp, "rb") as gz, open(dest, "wb") as out:
             shutil.copyfileobj(gz, out)
         tmp.unlink()
     else:
         tmp.replace(dest)
+
+
+def _download_url(rec: dict, dest: Path) -> None:
+    src = rec["source"]
+    url = src["url"]
+    if _is_placeholder(url):
+        raise RuntimeError(f"source.url is not set yet for this artifact ({url!r})")
+    _stream_to(url, dest, gunzip=bool(src.get("gunzip")) and url.endswith(".gz"))
+
+
+# ---- Zenodo ----------------------------------------------------------------
+# Implemented against the REST record rather than as a bare `url` entry for two
+# reasons. The record carries the publisher MD5 in the same response as the
+# download link, so a file can be verified before anyone has pasted a digest
+# into the manifest. And a record holds many files (20348536 holds 18
+# checkpoints), so the entry has to select one by name regardless.
+
+ZENODO_API = "https://zenodo.org/api/records"
+
+
+def zenodo_record_id(src: dict) -> Optional[str]:
+    """Record id from ``record_id``, else parsed out of ``doi``."""
+    rid = src.get("record_id")
+    if not _is_placeholder(rid):
+        return str(rid).strip()
+    doi = src.get("doi")
+    if _is_placeholder(doi):
+        return None
+    m = re.search(r"zenodo\.(\d+)", str(doi))
+    return m.group(1) if m else None
+
+
+def zenodo_file_url(record_id: str, filename: str) -> str:
+    """Direct download URL, used when the REST record cannot be read."""
+    from urllib.parse import quote
+
+    return f"https://zenodo.org/records/{record_id}/files/{quote(filename)}?download=1"
+
+
+def pick_zenodo_file(record: dict, filename: str) -> dict:
+    """The record entry whose ``key`` is ``filename``.
+
+    Raises with the available names listed — a typo in ``source.filename`` is
+    the likeliest failure here, and the fix is unguessable without them.
+    """
+    files = record.get("files") or []
+    for entry in files:
+        if entry.get("key") == filename:
+            return entry
+    available = ", ".join(sorted(str(f.get("key")) for f in files)) or "(none)"
+    raise RuntimeError(
+        f"Zenodo record has no file named {filename!r}. Available: {available}"
+    )
+
+
+def _http_json(url: str, timeout: int = 30) -> dict:
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _download_zenodo(rec: dict, dest: Path) -> Optional[Tuple[str, str]]:
+    """Fetch one file from a Zenodo record; return the publisher digest if known."""
+    src = rec["source"]
+    record_id = zenodo_record_id(src)
+    if not record_id:
+        raise RuntimeError(
+            "Zenodo source needs `record_id` (or a `doi` of the form "
+            f"10.5281/zenodo.<id>); got record_id={src.get('record_id')!r} "
+            f"doi={src.get('doi')!r}."
+        )
+    filename = src.get("filename")
+    if _is_placeholder(filename):
+        raise RuntimeError(
+            f"Zenodo record {record_id} holds several files; set `source.filename` "
+            "to the one this artifact means."
+        )
+
+    url = zenodo_file_url(record_id, filename)
+    published = None
+    try:
+        record = _http_json(f"{ZENODO_API}/{record_id}")
+    except Exception as exc:  # noqa: BLE001 - network/parse; fall back to the direct URL
+        console.print(
+            f"  [yellow]could not read the Zenodo record ({exc}); using the direct file URL[/]"
+        )
+    else:
+        entry = pick_zenodo_file(record, filename)
+        url = (entry.get("links") or {}).get("self") or url
+        published = parse_checksum(entry.get("checksum"))
+
+    _stream_to(url, dest)
+    return published
 
 
 def _download_hf(rec: dict, dest: Path) -> None:
@@ -147,27 +321,52 @@ def _download_hf(rec: dict, dest: Path) -> None:
     repo_type = "dataset" if src["type"] == "hf_dataset" else "model"
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_HUB_TOKEN")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    hf_hub_download(
+    got = Path(hf_hub_download(
         repo_id=repo_id, filename=src["filename"], repo_type=repo_type,
         local_dir=str(dest.parent), token=token,
-    )
+    ))
+    # hf_hub_download keeps the REPO filename, which is rarely the manifest
+    # `dest` basename. Without this move the file lands next to `dest`, every
+    # later status says needs-download, and nothing reports a problem.
+    if got.resolve() != dest.resolve():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        got.replace(dest)
 
 
 def _download(name: str) -> None:
     rec = paths.artifact(name) or {}
     stype = (rec.get("source") or {}).get("type")
     dest = paths.cache_path(name)
+    published = None
     if stype == "url":
         _download_url(rec, dest)
     elif stype in ("hf_model", "hf_dataset"):
         _download_hf(rec, dest)
     elif stype == "zenodo":
-        raise RuntimeError(
-            f"'{name}': Zenodo DOI not assigned yet (source.doi=TBD). "
-            "Set the DOI in data_manifest.yaml once the record is published."
-        )
+        published = _download_zenodo(rec, dest)
     else:
         raise RuntimeError(f"'{name}': no downloadable source (type={stype}).")
+
+    # The manifest digest is the pin the maintainer chose, so it wins. The
+    # publisher digest is the backstop for the window before anyone records one.
+    expected = expected_checksum(rec) or published
+    if expected is None:
+        console.print(
+            f"  [yellow]UNVERIFIED[/] {name}: no `checksum:` in the manifest and the "
+            "source published none. Record one before trusting this file."
+        )
+        return
+    algo, _ = expected
+    got = verify_file(dest, expected, delete_on_mismatch=True)
+    source = "manifest" if expected_checksum(rec) else "zenodo-published"
+    console.print(f"  [green]{algo} ok[/] ({source}) {got}")
+
+    src_name = (rec.get("source") or {}).get("filename")
+    if src_name and src_name != dest.name:
+        console.print(
+            f"  [dim]saved as {dest.name} (renamed from {src_name}; the loader globs "
+            "**/*epoch*.ckpt)[/dim]"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +379,7 @@ def fetch_data(
     data_dir: Optional[str] = typer.Option(None, "--data-dir", help="Override AGENTICCRE_DATA_DIR for this run."),
     list_only: bool = typer.Option(False, "--list", help="List manifest artifacts + resolution status and exit."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be fetched; download nothing."),
-    check: bool = typer.Option(False, "--check", help="Verify sha256 of cached artifacts (where known)."),
+    check: bool = typer.Option(False, "--check", help="Verify the checksum of cached artifacts (where recorded)."),
     force: bool = typer.Option(False, "--force", help="Re-download even if already satisfied."),
 ):
     """Stage external data + model checkpoints into the local cache."""
@@ -210,22 +409,28 @@ def fetch_data(
 
     if check:
         problems = 0
+        checked = 0
         for n in names:
             rec = paths.artifact(n) or {}
-            want = rec.get("sha256")
-            cp = paths.cache_path(n)
-            if not want or want == "TBD":
+            expected = expected_checksum(rec)
+            if expected is None:
                 continue
+            checked += 1
+            cp = paths.cache_path(n)
             if not cp.exists():
                 console.print(f"[yellow]missing[/] {n}")
                 problems += 1
                 continue
-            got = _sha256(cp)
-            ok = got == want
-            console.print(f"[{'green' if ok else 'red'}]{'ok' if ok else 'MISMATCH'}[/] {n}")
-            problems += 0 if ok else 1
-        if not any((paths.artifact(n) or {}).get("sha256", "TBD") not in (None, "TBD") for n in names):
-            console.print("[dim]No checksums recorded yet (all sha256: TBD).[/dim]")
+            algo, _ = expected
+            try:
+                verify_file(cp, expected)
+            except ChecksumError as exc:
+                console.print(f"[red]MISMATCH[/] {n}: {exc}")
+                problems += 1
+            else:
+                console.print(f"[green]ok[/] {n} ({algo})")
+        if not checked:
+            console.print("[dim]No checksums recorded yet (every `checksum:` is TBD).[/dim]")
         raise typer.Exit(1 if problems else 0)
 
     # actual fetch

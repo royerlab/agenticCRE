@@ -90,6 +90,19 @@ def cache_path(name: str) -> Path:
     return data_dir() / dest
 
 
+def cache_dir_path(name: str) -> Optional[Path]:
+    """The cached DIRECTORY a consumer should be handed for artifact ``name``.
+
+    Some consumers want a directory rather than the file itself — e.g.
+    ``ZebrafishDecimaTools`` takes a ``checkpoint_dir`` and globs inside it. Those
+    records declare ``dest_dir`` alongside ``dest``. Returns ``None`` when the
+    record declares no ``dest_dir`` (the file in ``dest`` is the whole artifact).
+    """
+    rec = artifact(name) or {}
+    dest_dir = rec.get("dest_dir")
+    return (data_dir() / dest_dir) if dest_dir else None
+
+
 def _existing(p: Optional[str | os.PathLike]) -> Optional[Path]:
     if not p:
         return None

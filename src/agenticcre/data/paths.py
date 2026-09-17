@@ -7,7 +7,10 @@ is resolved at run time in this order:
   1. A key-specific environment variable (the ``env`` column in ``KEYS`` below).
   2. An entry in a local, git-ignored config file: ``configs/paths.yaml``
      (copy ``configs/paths.example.yaml`` and edit it for your machine).
-  3. ``None`` -> the caller falls back to a built-in default / a clear error.
+  3. The user-level shared config (``~/.config/agenticcre/paths.yaml``).
+  4. The local artifact cache staged by ``agenticcre fetch-data``, for the keys
+     listed in ``MANIFEST_BRIDGE`` below.
+  5. ``None`` -> the caller falls back to a built-in default / a clear error.
 
 Repo-internal data (things that live under this repository's ``data/``) is
 resolved relative to the repo root instead, so a fresh clone works out of the box.
@@ -54,6 +57,43 @@ KEYS: Dict[str, str] = {
     # conda env that owns the `decima` package (see scripts/envs/)
     "decima_env_name": "AGENTICCRE_DECIMA_ENV",
 }
+
+
+# Logical key -> manifest artifact name, for keys that `agenticcre fetch-data`
+# can stage into the local cache. Without this, a laptop user who ran fetch-data
+# successfully still gets "decima_checkpoint is not configured", because this
+# resolver and the manifest-driven one in agenticcre/paths.py are separate.
+#
+# Deliberately the CACHE ONLY: the manifest also records a `legacy_default` HPC
+# path, and consulting it here would change what an unconfigured HPC checkout
+# resolves to. HPC keeps resolving exactly as before, through the env var or
+# configs/paths.yaml.
+MANIFEST_BRIDGE: Dict[str, str] = {
+    "decima_checkpoint": "daniodecima_checkpoint",
+}
+
+
+def _resolve_from_cache(key: str) -> Optional[str]:
+    """The fetch-data cache location for ``key``, if the artifact is staged.
+
+    Returns the directory named by the record's ``dest_dir`` when it has one
+    (``ZebrafishDecimaTools`` wants a checkpoint dir, not the file), and only
+    when the cached FILE is present — an empty directory left behind by a failed
+    download must not look like a satisfied artifact.
+    """
+    name = MANIFEST_BRIDGE.get(key)
+    if not name:
+        return None
+    try:
+        from agenticcre import paths as manifest_paths
+
+        cached_file = manifest_paths.cache_path(name)
+        if not cached_file.exists():
+            return None
+        cached_dir = manifest_paths.cache_dir_path(name)
+        return str(cached_dir if cached_dir else cached_file)
+    except Exception:  # pragma: no cover - never let resolution crash a tool
+        return None
 
 
 def repo_root() -> Path:
@@ -120,9 +160,10 @@ def resolve(key: str, default: Optional[str] = None) -> Optional[str]:
 
     Order: env var -> per-worktree ``configs/paths.yaml`` -> user-level shared
     config (``$AGENTICCRE_PATHS_FILE`` / ``~/.config/agenticcre/paths.yaml``) ->
-    ``default``. Returns ``None`` (or ``default``) if unresolved, so callers keep
-    their own graceful fallback. Use ``require()`` for paths a tool cannot run
-    without. Raises ``KeyError`` for an unknown key.
+    the ``agenticcre fetch-data`` cache -> ``default``. Returns ``None`` (or
+    ``default``) if unresolved, so callers keep their own graceful fallback. Use
+    ``require()`` for paths a tool cannot run without. Raises ``KeyError`` for an
+    unknown key.
     """
     env_var = KEYS[key]
     val = os.environ.get(env_var)
@@ -132,6 +173,9 @@ def resolve(key: str, default: Optional[str] = None) -> Optional[str]:
     if val:
         return val
     val = _shared_config().get(key)
+    if val:
+        return val
+    val = _resolve_from_cache(key)
     if val:
         return val
     return default
@@ -153,6 +197,11 @@ def require(key: str, hint: Optional[str] = None) -> str:
         f"configs/paths.yaml, or add it to the shared config ({shared}) so it "
         f"resolves for every worktree. See docs/reference/DATA.md."
     )
+    if key in MANIFEST_BRIDGE:
+        msg += (
+            f" On a machine with no lab filesystem, download it instead: "
+            f"`agenticcre fetch-data --artifact {MANIFEST_BRIDGE[key]}`."
+        )
     if hint:
         msg += f" {hint}"
     raise RuntimeError(msg)
