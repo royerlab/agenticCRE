@@ -105,8 +105,10 @@ with SLURM it also submits batch jobs to your account. Measured on this tree: `a
 
 Start AgenticCRE only from an account whose shell access you are willing to give to a language
 model. Do not start it on a shared login node holding credentials you cannot rotate. Tool-call
-enforcement is not implemented. `SECURITY.md` covers API-key handling and nothing about the
-execution model.
+enforcement is not implemented. [SECURITY.md](SECURITY.md) covers credential handling and
+vulnerability reporting, and implements no control over the execution model described here; it
+points back to this section. For what the software is for and what its output does not show, read
+[docs/responsible-use.md](docs/responsible-use.md).
 
 ## Model weights and access
 
@@ -382,7 +384,12 @@ on your own host before you budget for it.
 ## Documentation
 
 - [docs/](docs/README.md): documentation index
+- [docs/responsible-use.md](docs/responsible-use.md): what the software is for, the oracles'
+  domain of validity, what the tool refuses, and what its output does not show
+- [docs/animal-ethics.md](docs/animal-ethics.md): what this repository records about the live
+  zebrafish work, and the gaps a person must fill in before publication
 - [docs/reference/DATA.md](docs/reference/DATA.md): external data and model paths
+- [SECURITY.md](SECURITY.md): credential handling and vulnerability reporting
 - [CONTRIBUTING.md](CONTRIBUTING.md): developer guide (project structure, tools, CLI, testing)
 
 ## License
