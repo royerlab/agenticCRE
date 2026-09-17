@@ -4,7 +4,9 @@ AGENTICCRE RESULT SUMMARY
 Status: COMPLETED (analysis task)
 
 Scores:
-  naturalness: 0.9223
+  naturalness: 0.9223   [RETRACTED 2026-09-17 - INVALID, DO NOT CITE]
+    Pre-fix polygraph scorer; its reference held n_natural=1 against
+    n_synthetic=6. See the Caveats section of ../README.md.
 
 Reasoning steps: 124 (124 successful)
 Tool calls: 124
