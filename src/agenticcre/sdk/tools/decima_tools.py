@@ -409,7 +409,10 @@ def decima_predict(
             - target_mean / background_mean / log_gap (only when target_celltype
               is provided): celltype-specific target-vs-background summary.
               ``log_gap`` is the canonical ``ln(T+eps) - ln(B+eps)`` with
-              eps=0.1 — the same quantity decima_optimize maximises.
+              eps=0.1, the quantity a single-target ``decima_optimize`` run
+              with objective_mode="log_gap" maximises. A multi-target run
+              maximises a soft-min over per-target gaps, which is a different
+              quantity; see decima_optimize's ``objective_formula``.
             - log_gap_definition_id / log_gap_formula / log_gap_epsilon /
               log_gap_log_base / log_gap_is_canonical (alongside log_gap):
               which definition the value holds. Branch on
