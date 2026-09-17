@@ -59,15 +59,16 @@ jobs:
     # Ledidi encoder, the Decima cell-type guard, scaffold placement. Nothing
     # in the build could tell that state from a healthy one.
     #
-    # So the count is now an assertion rather than a line of output. Measured
-    # 2026-09-11 against `tests/ -m 'not e2e and not slow'`, the scope
-    # `make test` runs, on an environment with grelu, polygraph, biopython and
-    # decima made unimportable to match what `pip install -e .[dev]` gives
-    # this runner: 1584 before the fix, 1704 after, and 1790 once
-    # tests/unit/test_grelu_stub.py added its 86. The floor sits 14 under the
-    # current count, so removing a handful of tests on purpose does not turn
-    # the build red, while losing a module does. Against the regression this
-    # replaces, 1584 is 192 below the floor.
+    # So the count is now an assertion rather than a line of output. Every
+    # count below was measured against `tests/ -m 'not e2e and not slow'`, the
+    # scope `make test` runs, on an environment with grelu, polygraph,
+    # biopython and decima made unimportable to match what
+    # `pip install -e .[dev]` gives this runner. On 2026-09-11: 1584 before
+    # the fix, 1704 after, and 1790 once tests/unit/test_grelu_stub.py added
+    # its 86. On 2026-09-17, after that module grew to 91: 1795. The floor
+    # sits 19 under the current count, so removing a handful of tests on
+    # purpose does not turn the build red, while losing a module does. Against
+    # the regression this replaces, 1584 is 192 below the floor.
     - name: Check the collected test count against the floor
       run: |
         set -o pipefail
@@ -77,7 +78,7 @@ jobs:
         import re
         import sys
 
-        FLOOR = 1776           # real count on this runner: 1790 (2026-09-11)
+        FLOOR = 1776           # real count on this runner: 1795 (2026-09-17)
 
         # Every one of these was invisible to CI until the grelu skip guard was
         # replaced. The count floor alone would not say which module vanished,
