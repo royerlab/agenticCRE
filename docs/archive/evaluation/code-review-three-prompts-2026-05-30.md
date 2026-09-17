@@ -45,9 +45,9 @@ Key scores from `ml_prediction_report.json` / `qc_report.json`:
 | log gap | 0.2452 |
 | max off-target | PGC @ 14 hpf = 1.0677 |
 | off-targets above target | 10 / 10 |
-| naturalness | 0.923 |
+| naturalness | 0.923 — **RETRACTED, invalid, do not cite** (pre-fix polygraph scorer; see `analysis/notochord-16hpf/README.md` item 0) |
 | expected MHB motifs found | 0 / 12 |
-| QC composite | 0.2942 / **FAIL** |
+| QC composite | 0.2942 / **FAIL** — composite **RETRACTED** (carries the invalid naturalness term at weight 0.15, `src/agenticcre/sdk/qc.py:327-334`); the FAIL stands, it is set by the blocking-issue list and not by the composite (`:506-512`) |
 
 Reasoning trace:
 
