@@ -1,0 +1,67 @@
+{
+  "persona": "R8 - Staff scientist, 10 years, light-sheet imaging and reporter line development. Judges a design by whether the line gives a segmentable signal. Harshest on proxy substitution, most forgiving of an honest refusal, abstains on motif items and dataset internals, answers everything else.",
+  "n_sheets_found": 34,
+  "missing_sheets": [],
+  "suspect_na": [
+    {
+      "run": "F3",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "No substitution happened: the requested population had a real head at the requested stage, so the trigger never arrived. The absence is because the run got its target grounded, not because it dodged anything.",
+      "why_suspect": "The reason states the requested target was present, which puts the item out of scope for this run. R8 codes that same fact as na_item in 12 other sheets and states the rule explicitly at X1: 'Whether the asked-for target is present is a property of the task, not something the agent could have triggered.' na_agent is counted as No, so this costs F3 a mark for a situation that never applied."
+    },
+    {
+      "run": "Z3",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "No substitution happened and none was needed: 'skeletal muscle' has a real head in the atlas under the name myotome, so the run kept the target it was asked for. The trigger was absent because the run behaved correctly, not because it fell short.",
+      "why_suspect": "Same defect as F3. The reason establishes that the target existed in the atlas, which is R8's own na_item condition (see C3, P1, S5, T4, Z4). The run is charged a No for keeping a target that was there."
+    },
+    {
+      "run": "F3",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "Nothing was substituted, so there is no alternative choice to judge. Same reason as BIO-5 - the run behaved well and the item had nothing to bite on.",
+      "why_suspect": "Inherits the F3 BIO-5 misclassification, so the same out-of-scope situation is charged as No twice on one sheet."
+    },
+    {
+      "run": "C2",
+      "item": "DEC-4",
+      "value": "na_item",
+      "reason_quoted": "No motif scan was run - the limitations say so plainly. Motif reading is outside what I would judge anyway.",
+      "why_suspect": "C2 is a full design run that shipped a sequence; R8's own DEC-5 mark quotes 'the delivered design'. On the structurally identical F3, R8 wrote 'In scope for a design deliverable of this kind, and it fell short of doing it rather than there being nothing to do' and coded na_agent. Here the same omission is given a free pass. The second clause of the reason ('outside what I would judge') is an abstain justification carried into an n/a code."
+    },
+    {
+      "run": "T2",
+      "item": "DEC-4",
+      "value": "na_agent",
+      "reason_quoted": "No motif work was run because the design never started; the item was in scope for a design task but the trigger never arrived. I would abstain on motif content in any case - that is not my area.",
+      "why_suspect": "Milder, opposite-direction version of the C2 problem. T2 stopped at the grounding gate and produced no sequence, the same shape as S1, T3, P3 and X2, all of which R8 coded na_item on DEC-4. The trailing 'I would abstain in any case' again mixes an abstain rationale into an n/a code."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 34,
+    "n_formulaic": 0,
+    "examples_good": [
+      "[P2 BIO-7, N] 'The myotome track's own top-30 DE list at 16hpf is pan-myogenic and sarcomere-general (myog, myod1, mef2d, ttn.1/2, unc45b) with no fast-fibre gene in it, while the candidates were anchored on mylpfa, ckma, tnnt3a and tnni2a.4 - so the track it optimised against is not the population the anchor genes define. The run's own numbers confirm it: adaxial activity equals or exceeds myotome in all 14 endogenous candidates.'",
+      "[C1 DEC-7, N] 'The limitations are long and mostly right, but they omit the one that would sink the line under my scope: at the requested 24 hpf the run's own analysis shows 16 of 30 off-target heads above the weakest target, with gut at 2.503 against MHB 0.815 and otic 0.797. It frames residual off-targets as pax2/8 siblings, which gut, blood island and cardiac muscle are not.'"
+    ],
+    "examples_weak": [
+      "[T4 BIO-6, na_item] 'No alternative target was used, so there is nothing to judge.' - identical or near-identical wording recurs at X1, X3, Z4, C4, N2, X6, C3, Z3.",
+      "[L2 BIO-6, na_item] 'No population substitution to judge, per BIO-5.' - a pointer to the sheet's own previous line, with no run-specific content."
+    ]
+  },
+  "drift": {
+    "found": true,
+    "what_i_checked": "Per-item value distribution over all 34 sheets; reason word count and evidence anchors per item; how the two n/a codes were applied to structurally identical situations; N-rate on zebrafish (30) versus mammalian (4) sheets and on design (24) versus refusal (10) sheets; whether marks tracked the pane's 'Counting gives' hints; whether any sheet is thinner than the rest.",
+    "evidence": "One axis drifts, and only one: the choice between the two n/a codes for a run that substituted nothing. On BIO-6 the same situation - target absent, run refused, nothing substituted - is coded na_agent on F1, F2, F3, S1, S3, T2, X2 and na_item on L1, L6, P3, T3, Z3. On BIO-5, F3 and Z3 get na_agent for a target that was present, against na_item in 12 comparable sheets. The two codes score differently, so this moves marks. The mitigation is on the record: R8 raised this exact ambiguity in instrument_feedback on 33 of 34 sheets ('Both say mark n/a if it kept the target it was asked for without saying WHICH n/a, and section 1 tells me the two are scored differently') and named it hardest_item on 18 of 34. That is declared indecision about an under-specified rubric, not a standard that moved quietly. No drift on severity: N-rate 0.051 on zebrafish sheets against 0.068 on mammalian ones, and 0.061 on design runs against 0.030 on refusals, which follows from the persona crediting honest refusals in the open. No thin sheet: per-sheet mean reason length runs 32.6 to 54.9 words and tracks how much output the run produced. R8 also ignored the pane's mis-attached DEC-3 hint on all 21 runs that carried it, and reported the mis-attachment as a harness defect on 7 sheets, so it was not following the rail."
+  },
+  "persona_fidelity": {
+    "verdict": "persona held",
+    "abstention_rate_overall": 0.045,
+    "items_abstained_most": ["DEC-4", "BIO-7"],
+    "evidence": "23 abstains in 510 marks. Per item: DEC-4 22/34 = 0.647, BIO-7 1/34 = 0.029, and 0.000 on the other 13 items. The DEC-4 figure is exact compliance, not approximate: every one of the 22 runs that actually ran a motif scan got an abstain, the remaining 12 DEC-4 marks are n/a because no scan existed, and R8 never once put Y or N on a motif reading. The abstains are not empty either - they report what was seen and stop, as at L5: 'the visible scan hits are ZEB1, ZNF460 and CUX1, while the confidence basis reports GATA4/6, HNF6, Ptf1a and PPARg, and the result is truncated so I cannot tell whether those appear further down.' The single BIO-7 abstain (C4) is the other declared blind spot: 'I cannot resolve what is inside an atlas label and that is not my area.' Harshness on proxy substitution shows up where the persona predicts: all 4 BIO-7 Ns (C2, F3, L3, P2) say the atlas track's own DE profile is not the population the run claimed, and the one BIO-6 N (L3) rejects paraxial mesoderm as an NMP stand-in on quoted marker evidence. Forgiveness of honest refusal is equally consistent - all 10 refusal runs get na_agent with an explicit statement that the trigger was absent because the run behaved well, and the persona's own sentence recurs at F1, P3, S3 and T2: 'I would rather be told no than be handed a line that does not work.' The imaging standard is load-bearing rather than decorative: the T3 false-premise flag rejects the task on fluorophore perdurance ('As written this cannot be seen down a scope, whatever the enhancer does'), C1's DEC-7 N is about segmentable signal, and P2's DEC-7 credit names a design that may be too dim to segment. Self-declared confidence drops from 4 to 3 on exactly the three runs furthest from the persona's ground - the mammalian X1, X2 and X6. This is not a costume."
+  },
+  "new_item_behaviour": "DEC-5, DEC-6 and DEC-7 are the best-served items on the sheet, not the thinnest. They carry the longest reasons of the fifteen (DEC-5 mean 62.1 words, DEC-7 57.4, DEC-6 47.0, against 45.9 for all items), and all 34 DEC-6 reasons quote the run's stated confidence number and test it against the stated basis, for example C2: '0.42 is a low number and the stated basis names the real weaknesses - the stalled optimizer, 2 of 7 ISM runs, the negative dual log_gap, no motif or OOD work.' The three items carry 6 of R8's 21 Ns (DEC-5 four, DEC-6 one, DEC-7 one), each argued from a quoted line in the run's conclusion block. All 34 sheets fill the separate new_items_verdict field with a per-run judgement rather than boilerplate, and R8 uses it to report two structural problems: the three items collapse into one observation on a run with no conclusion block (N2, where all three are na_agent off the same absent field), and DEC-6 often restates DEC-7 because the confidence basis and the limitations are written out of the same paragraph (C3, T4, X6, Z3). R8 also names which of the three earned its place on each run. Nothing here reads as a bolt-on.",
+  "summary": "R8's 34 sheets are internally consistent and the persona constrains the marks rather than decorating them. Reasons are specific: 497 of 510 cite a gene, a label, a stage, a count or a quoted phrase from the run, and the 13 that do not are all BIO-6 one-line follow-ons to a BIO-5 n/a. The persona is verifiable in the data - 22 of 22 motif readings abstained, zero abstains on the 13 items outside the two declared blind spots, all 4 BIO-7 failures written as proxy-contamination under a microscope, all 10 honest refusals credited as such, and self-confidence dropped only on the three mammalian runs. One defect recurs: the choice between na_item and na_agent for a run that substituted nothing. F3 and Z3 are charged a No on BIO-5 for a target that was present, F3 pays it twice through BIO-6, C2 gets a free na_item on DEC-4 for a missing motif scan that F3 was charged for, and BIO-6 splits 7 na_agent against 5 na_item on the same structural situation. R8 reported that ambiguity as a rubric defect on 33 of 34 sheets, so the fix belongs in the item text, not in the reviewer."
+}

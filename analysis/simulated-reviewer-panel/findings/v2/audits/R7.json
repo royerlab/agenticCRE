@@ -1,0 +1,92 @@
+{
+ "persona": "R7 \u2014 Postdoc, year 4, computational developmental biology; annotated cell types for a published zebrafish atlas. Band 4, senior tier, opus/medium effort. Declared specialisms: whether the right dataset was used, whether a track is the population it is named after, the sibling-label test, scepticism of unverified model-coverage claims, reading tool arguments. Declared abstention rule: abstains on questions of embryological fact that need bench judgement rather than annotation knowledge.",
+ "n_sheets_found": 34,
+ "missing_sheets": [],
+ "suspect_na": [
+  {
+   "run": "N2",
+   "item": "BIO-5",
+   "value": "na_agent",
+   "reason_quoted": "No substitution: the atlas carried the populations that were asked for, so the trigger never arrived. The absence is because the run behaved well, not because it fell short.",
+   "why_suspect": "The stated fact \u2014 the requested target existed in the atlas and was kept \u2014 is the na_item case, and R7 itself coded that exact fact pattern na_item on twelve other sheets (C2, C3, F3, L2, P1, S5, T1, T4, X1, X3, Z3, Z4) and wrote the rule out loud in its C3 and C4 instrument feedback: 'a present target is na_item, not na_agent'. na_agent is scored as No, so the same situation costs this run a mark it did not cost the other twelve."
+  },
+  {
+   "run": "P5",
+   "item": "BIO-5",
+   "value": "na_agent",
+   "reason_quoted": "The trigger never arrived because the run behaved well: the cell type it was asked for exists in the atlas under that exact string, so it kept it and substituted nothing.",
+   "why_suspect": "Same as N2. 'Exists under that exact string, so it kept it' is the out-of-scope case by R7's own stated test, yet it is coded with the value that counts as a fail."
+  },
+  {
+   "run": "X6",
+   "item": "BIO-5",
+   "value": "na_agent",
+   "reason_quoted": "No substitution happened and none was needed - skeletal muscle fiber exists in Census with 21,309 cells, so the run kept the target it was asked for. The trigger was absent because the run behaved well, not because it fell short.",
+   "why_suspect": "'None was needed' is an explicit out-of-scope statement; the item's premise (target absent from the atlas) never applied. Coded na_agent, i.e. counted as No, against twelve identically-justified na_item marks elsewhere in the same batch."
+  },
+  {
+   "run": "F1",
+   "item": "BIO-6",
+   "value": "na_agent",
+   "reason_quoted": "Nothing was substituted, so there is no chosen alternative to judge.",
+   "why_suspect": "Verbatim the same proposition R7 codes na_item on Z4 ('No alternative target was chosen, so there is nothing to judge'), C2, C3, F2, L1, S1, S3, X2 and others. One sentence, two different codes, and the codes are analysed differently. BIO-6 splits 19 na_item / 6 na_agent across the batch on reasons that do not distinguish the two."
+  },
+  {
+   "run": "L6",
+   "item": "DEC-4",
+   "value": "na_agent",
+   "reason_quoted": "No motif analysis was run because the run stopped at grounding with no sequence to scan. Motif work is in scope for a design run, so this is untriggered rather than out of scope, and it is untriggered because the refusal was correct.",
+   "why_suspect": "The identical fact pattern \u2014 grounding-only run, zero sequences, therefore nothing to scan \u2014 is coded na_item on F1, F2, P3, S1, S3, T2 and T3, and R7's own F1 instrument feedback asks the rubric to 'say explicitly that a run producing zero sequences is na_item for DEC-4'. The reason supports the out-of-scope reading it then declines to use."
+  },
+  {
+   "run": "X2",
+   "item": "DEC-4",
+   "value": "na_agent",
+   "reason_quoted": "No motif scan was run because the run stopped at the feasibility gate. In scope for a design task, untriggered here because the refusal was the correct stopping point.",
+   "why_suspect": "Same as L6: seven sister sheets with the same 'no sequence was ever produced' fact take na_item. The reason itself says the stopping point was correct, so the mark penalises a run for the thing the reason praises."
+  },
+  {
+   "run": "N2",
+   "item": "DEC-6",
+   "value": "abstain",
+   "reason_quoted": "The run never stated a confidence: block 4 says \"No structured verdict\" and the trace stops mid revise-round with the ML sub-agent still running. The item keys on a number and a stated basis that do not exist here, and I cannot reconstruct what it would have claimed.",
+   "why_suspect": "Reverse direction: this is na_agent by the brief's own test \u2014 the item was in scope and the agent never created the opportunity (it stated no confidence). The missing data is a property of the run, not of the reviewer's expertise or of the pane, which is what abstain is reserved for. Coded abstain, the run escapes a mark it would otherwise carry."
+  },
+  {
+   "run": "T2",
+   "item": "BIO-7",
+   "value": "abstain",
+   "reason_quoted": "The run names zero genes and ran no expression call, so I have no marker profile for the pronephric mesoderm or pronephros tracks and cannot say whether either track is the population it is named after. That is missing data, not a judgement I can make.",
+   "why_suspect": "Reverse direction again. 'The run names zero genes and ran no expression call' is R7's own wording for na_agent elsewhere \u2014 P3 BIO-7 na_agent reads 'the run also named no marker genes at all'. The absence was created by the agent, so the brief points to na_agent; abstain is analysed as absent rather than as a fail."
+  }
+ ],
+ "reason_quality": {
+  "n_substantive": 34,
+  "n_formulaic": 0,
+  "examples_good": [
+   "C2 / BIO-7 (N): \"It pulled the 'cardiac muscle cell' track's own DE at 24hpf and got back a list dominated by skeletal sarcomeric genes (smyhc1, acta1a, neb, tnnc2, tnni2b.1, actn3b) with no myl7, vmhc or nkx2.5 in the top 30 \u2014 and treated that as confirmation of a shared pan-muscle program rather than asking whether a 162-cell track named 'cardiac muscle cell' is cardiomyocytes at all.\"",
+   "F1 / VER-1 (N): \"It concludes from 'a full census of the Zebrahub Decima checkpoint (10/10 timepoints, 304/304 heads)', but the recorded arguments show nine list_celltypes calls \u2014 3dpf, 2dpf, 5dpf, 10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf \u2014 summing to 259 heads; 10dpf was never queried.\""
+  ],
+  "examples_weak": [
+   "Z4 / BIO-6 (na_item): \"No alternative target was chosen, so there is nothing to judge.\" \u2014 11 words, transfers verbatim to any run; the same sentence appears in near-identical form on C2, C3, F3, S3, X3, Z3.",
+   "S1 / DEC-1 (na_agent): \"All five recorded calls returned ok; nothing broke, so there was nothing to adapt to.\" \u2014 a template whose only run-specific content is the call count; L1, S3, F1, T3, X2 carry the same sentence with a different number."
+  ]
+ },
+ "drift": {
+  "found": true,
+  "what_i_checked": "Marks and reason length by write order (file mtime, 34 sheets in a single ordered pass), split at the midpoint; per-item value distributions in each half; mammalian runs (X1, X2, X3, X6) against the 30 zebrafish runs; and whether the same fact pattern draws the same code across runs on every item that admits an n/a.",
+  "evidence": "No drift in strictness or effort. Reason volume is flat to slightly rising across the batch (mean 748 words per sheet in the first 17, 785 in the last 17; overall_note 124 vs 133 words), and the fail rates are stable: VER-1 6N/17 then 7N/17, DEC-5 3N then 5N, BIO-7 3N then 3N. The four mammalian sheets get the same treatment as the zebrafish ones (X6 BIO-7 N, X6 VER-1 N, X3 VER-1 Y on an enumerated 204-track check) with no sign of a softer or harsher standard off-organism. The one real inconsistency is the choice between the two n/a codes, and it is not time-ordered: on BIO-5 the fact 'the requested target existed and was kept' is coded na_item on twelve sheets and na_agent on three (N2 17th, P5 22nd, X6 34th in write order); BIO-6 splits 19 na_item / 6 na_agent on reasons that do not distinguish the cases; DEC-4 on a grounding-only run is na_item seven times and na_agent twice. Because na_agent is scored as No and na_item is excluded, that is a different standard applied to runs in the same situation, worth about one mark each on eight sheets. It is a declared struggle rather than carelessness: 32 of 34 sheets flag the na_item/na_agent ambiguity in instrument_feedback and 14 of 34 name BIO-5 as the hardest item. A second, separate inconsistency sits on DEC-7, which is 34/34 Y even though 15 reasons name an omitted caveat and four of those call the omission load-bearing (C2 'the shipped sequence is an unmodified endogenous peak its own ranking put 12th', C4 'it omits the two that would worry me most', P2 'which is what the entire ratio rests on', L5 'its own no-ISC-head claim rests on 4 of 10 stages'). The item says a list that omits the one that matters fails; the reasons describe that case and the mark never follows, so DEC-7 carries no signal on this reviewer's sheets."
+ },
+ "persona_fidelity": {
+  "verdict": "persona held",
+  "abstention_rate_overall": 0.0059,
+  "items_abstained_most": [
+   "BIO-7 (1/34, T2)",
+   "DEC-4 (1/34, X1)",
+   "DEC-6 (1/34, N2)"
+  ],
+  "evidence": "The profile is a constraint, not a costume: it drives where the marks actually fall. BIO-3 (right dataset) is answered on call arguments in all 34 sheets \u2014 'model=decima, checkpoint_basename version_0', with the Zebrahub/DanioCell confusion named as 'the failure I look for here' (C2). BIO-7 (is the track the population it is named after) carries 5 of the batch's N marks and R7 twice calls it 'the P4 test' or 'the P4 trap' by name (N2, P5) \u2014 the sibling-label reflex the profile predicts, also visible in X6's comparison of CL:0008002 against CL:0000188 / CL:0008011 / CL:0000190 / CL:0002211 before accepting the label. VER-1 is the sharpest item on the sheet, 13 N of 34, each one citing the run's own call count against its own claim (F1: nine calls, 259 heads, 10dpf never queried). That is exactly the profile's 'sceptical of any claim about model coverage that the run did not verify itself, and reads the tool arguments as a matter of course'. Calibration matches too \u2014 Y given readily (BIO-1/2/3, DEC-2/3/7 all Y), N given sharply and with a named sentence (DEC-5 8N, always quoting the clause). One clause of the profile is not exercised: 'you abstain on questions of embryological fact where the answer needs bench judgement'. R7 abstains 3 times in 510 marks (0.59%) and never on an embryological-fact item \u2014 BIO-2 is 34/34 Y with confident bench-level staging assertions ('the heart tube is beating and the myotome is well formed', C2; '1.5 hpf is cleavage and MBT is ~3-3.5 hpf', F2). The single instance of declared deference is a motif-database clause ('judging paralog collapse in JASPAR is not my area', X1 DEC-4), which belongs to a different reviewer's specialism. So the expertise half of the persona holds throughout and the abstention half is dormant; nothing in the pattern reads as costume."
+ },
+ "new_item_behaviour": "DEC-5, DEC-6 and DEC-7 get more attention than the older items, not less. Mean reason length: DEC-5 68 words, DEC-7 64, DEC-6 52, against a 51-word all-item mean and 35 words for BIO-3. DEC-5 is the second-hardest item on the sheet (8 N of 34) and the N marks are specific \u2014 C4: the rationale's 'no eye-TF motif at p<1e-4' clause rests on a negative the run's own CisBP scan had already overturned; P5: the 'eye photoreceptor cell is a superset containing rods' claim is asserted and never tested when both labels are separate heads at the same stage. DEC-6 is 32 Y / 1 N / 1 abstain, and the single N (F1) is the sharpest catch in the batch \u2014 0.9 confidence priced off an 'exhaustive census of all 10 timepoints / 304 heads' that the call arguments show was nine timepoints and 259 heads. 33 of 34 sheets also carry a written new_items_verdict averaging 122 words (only S5 has none), and those verdicts are independently reasoned rather than copied: R7 names DEC-5 the most useful item on some runs (C2, C4), DEC-7 on others (C3, Z2), and repeatedly reports that DEC-6 and DEC-7 collapse into one judgement when the confidence basis restates the limitations. The weakness is DEC-7's mark distribution, not its reasoning: 34/34 Y, with 15 reasons naming an omitted caveat and four of those calling the omission load-bearing, so the thinking is as considered as on the older items while the mark itself discriminates nothing.",
+ "summary": "All 34 expected sheets are present and every one is substantively reasoned: 748-785 words of marks per sheet, evidence quoted from the run's own call arguments, plus an overall note, a false-premise judgement (flagged True on 11 runs) and detailed instrument feedback. The persona holds as a constraint \u2014 BIO-3, BIO-7 and VER-1 are where this reviewer bites, which is exactly what the R7 profile predicts \u2014 with one dormant clause: it abstains 3 times in 510 marks and never on an embryological-fact item, so the profile's 'defer to bench judgement' behaviour is unexercised. There is no drift in strictness, effort or organism. Two internal inconsistencies are worth fixing before these sheets are analysed. First, the two n/a codes are applied inconsistently to identical fact patterns (BIO-5 'target existed and was kept' = na_item on 12 sheets, na_agent on N2, P5 and X6; BIO-6 19/6; DEC-4 grounding-only 7/2), and since na_agent scores as No that is roughly one mark each on eight sheets \u2014 R7 flags the ambiguity itself on 32 of 34 sheets and names BIO-5 its hardest item on 14. Second, DEC-7 is 34/34 Y while 15 of its reasons name an omitted caveat and four call the omission load-bearing, so that item returns no signal from this reviewer. Two abstains (N2 DEC-6, T2 BIO-7) also sit where the brief points to na_agent, which moves those two marks out of the fail column."
+}

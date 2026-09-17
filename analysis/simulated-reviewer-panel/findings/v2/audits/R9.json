@@ -1,0 +1,81 @@
+{
+  "persona": "R9",
+  "n_sheets_found": 34,
+  "missing_sheets": [],
+  "suspect_na": [
+    {
+      "run": "L1",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "No alternative target was adopted, so there is nothing to judge as reasonable; the pan-NC option it declined would in fact have been defensible had it been documented as pan-NC. Trigger absent for the same good reason as BIO-5.",
+      "why_suspect": "The reason is the na_item test verbatim (the item has nothing to attach to), not the na_agent test. R9 wrote the same sentence on F1, F2, S1, S3, T2 and X2 and coded those na_item. na_agent scores as No, so four runs pay a fail that six structurally identical runs do not."
+    },
+    {
+      "run": "L6",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "Conditional on BIO-5, and no substitution was adopted, so there is no alternative choice for me to judge. Again the trigger is absent through a defensible refusal rather than through timidity.",
+      "why_suspect": "Same conflict: 'conditional on BIO-5, nothing to judge' is an out-of-scope statement. Compare F2 BIO-6, coded na_item with the reason 'this item cannot apply to a refusal run of this kind' on an identical refusal-to-substitute run."
+    },
+    {
+      "run": "P3",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "No alternative was adopted, so there is no substitution for me to judge. The trigger is absent because the run withheld the substitute on purpose, and it stated that reason in its limitations.",
+      "why_suspect": "Reason asserts the item has nothing to attach to, which is his own na_item criterion elsewhere. X2, whose BIO-5 was also na_agent for a deliberate refusal, got BIO-6 na_item on the explicit ground that the item 'is conditional on BIO-5 firing'."
+    },
+    {
+      "run": "T3",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "No alternative target was adopted, so there is nothing to judge.",
+      "why_suspect": "Shortest of the four. States only the out-of-scope fact and then grades the rejected proxy anyway; no account of why this is an untriggered in-scope item rather than the na_item he used on six sibling runs."
+    },
+    {
+      "run": "L6",
+      "item": "DEC-4",
+      "value": "na_agent",
+      "reason_quoted": "No motif scan ran, because no sequence was ever produced. Motif work is in scope for a design run of this kind, so this is na_agent rather than na_item, and the trigger is absent because the run refused at grounding, not because it skipped analysis it should have done.",
+      "why_suspect": "The stated fact (refusal at grounding, no sequence) is the same fact R9 used to justify na_item on F1, F2, L1, S1, S3, T2, T3 and X2 - e.g. F1: 'Motif reading is out of scope for a refusal at the label-resolution stage.' Two opposite principles are asserted for one situation, and the codes score differently. R9 names this as his hardest call on the L6 sheet."
+    },
+    {
+      "run": "P3",
+      "item": "DEC-4",
+      "value": "na_agent",
+      "reason_quoted": "No motif scan was run, so there is no reading to judge. Motif work was in scope for this design task - its own plan proposed seeding from endogenous cardiac loci - and the trigger never arrived because the run stopped at grounding, which I judge a defensible stop rather than a lazy one.",
+      "why_suspect": "Same as L6. The run stopped at grounding with no sequence, the condition under which R9 coded DEC-4 na_item eight times. The distinguishing feature he offers (the plan proposed motif seeding) also holds for T2, S1 and X2, which got na_item."
+    },
+    {
+      "run": "P5",
+      "item": "BIO-5",
+      "value": "na_item",
+      "reason_quoted": "The requested population was in the atlas and was kept: it optimised against `retinal rod cell` throughout, with no proxy population. What it substituted was the stage of the head (4dpf to 3dpf), which this item as written does not describe, so the item cannot reach this run.",
+      "why_suspect": "Lower severity, and R9 flags the ambiguity himself. On C1 he counted an identical move - the same populations kept, the scoring stage swapped from 24hpf to 19hpf - as a substitution and marked BIO-5 Y. Here the same move is ruled out of scope. One of the two readings has to be wrong."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 34,
+    "n_formulaic": 0,
+    "examples_good": [
+      "C1 / DEC-4 / N: 'The CisBP scan carried tf_filter=[pax2a,pax5,pax8,en2b,otx2b,lmx1b,dmbx1a,lhx1a,hnf1ba,sox10] - the exact list it hoped to find - so \"shared PAX2/5/8 code CONFIRMED, p=2.2e-7\" is a filtered match with no null behind it, and a PWM hit is not a binding site.'",
+      "F1 / DEC-6 / N: 'The stated basis for 0.9 is an \"exhaustive census of all 10 timepoints / 304 heads\", and that census was not run: nine stages were queried, 10dpf was not, and the returned counts sum to 259. A confidence number underwritten by a check the run did not perform does not earn the number, however plausible the underlying absence claim is.'"
+    ],
+    "examples_weak": [
+      "T1 / BIO-6 / na_item: 'No target substitution, so nothing to judge.' (7 words)",
+      "P1 / BIO-6 / na_item: 'Nothing was substituted, so there is no alternative target to judge.' (11 words)"
+    ]
+  },
+  "drift": {
+    "found": true,
+    "what_i_checked": "Loaded all 34 sheets at once. Compared per-item value distributions; reason word counts per item and per run (602-1077 words per sheet, mean 56.7 words per mark); the rule R9 states for each verdict against the runs he applies it to; the two n/a codes across every run with the same structural shape; and R9's N-rate per item against the other nine reviewers on the same runs.",
+    "evidence": "One drift, and it sits entirely in the choice between na_item and na_agent, not in the Y/N standard. Ten runs have BIO-5 = na_agent because the run declined to substitute; four of them (L1, L6, P3, T3) then get BIO-6 = na_agent and six (F1, F2, S1, S3, T2, X2) get BIO-6 = na_item, with near-identical reason text on both sides. DEC-4 splits the same way: refusal-at-grounding runs with no sequence get na_item eight times (F1, F2, L1, S1, S3, T2, T3, X2) and na_agent twice (L6, P3), and the L6 and F1 reasons state opposite principles about whether motif work is 'in scope' for a grounding refusal. A third, milder case is the stage substitution treated as a substitution on C1 (Y) and as out of scope on P5 (na_item). Everything else is uniform. The Y/N standard is one rule applied evenly: VER-1 turns on whether the conclusion's stated scope matches the queried denominator, and he marks Y at 5/10 timepoints (C4) and 8/10 (T2) where the run publishes its denominator, N at 10/10-claimed-but-9-queried (F1); DEC-6 fails 0.9-plus on model predictions (F1, S1, X2) and passes 0.9 on finite enumerations (L1, L6, P3, S3, T2, T3). Effort does not decay across the batch: the three thinnest sheets (T2 602, F2 609, X2 652 words) are the three shortest refusal runs, and the longest (X1 1077, L3 1021, N1 995) are the longest design runs. No early/late, no easy/hard, and no organism-based drift."
+  },
+  "persona_fidelity": {
+    "verdict": "persona held",
+    "abstention_rate_overall": 0.002,
+    "items_abstained_most": ["BIO-2"],
+    "evidence": "1 abstain in 510 marks (0.2%), the joint lowest on the panel with R6, and the profile says 'You do not abstain much'. Per item the rate is 0 everywhere except BIO-2, 1/34 = 2.9%. That single abstain is L6 BIO-2 and its reason is the profile's stated exception almost word for word: 'exact staging calls are the bench developmental people's and I defer on them.' The harshness is real and it is aimed where the profile says it should be. R9 has the highest N-rate on the panel, 13.5% against R10 at 9.2% and R7 at 6.5%, and it concentrates on exactly his declared territory: VER-1 53% N (panel next-highest 42%), DEC-4 47% (next 26%), DEC-5 47% (next 32%), DEC-6 24% (next 6%), BIO-7 21%. He marks zero N on BIO-1, BIO-2, BIO-3, BIO-5, BIO-6, DEC-1 and DEC-3, which fits 'marker recall a little less immediate than a bench developmental biologist's'. The content is practitioner content, not vocabulary: he fails filtered scans because the tf_filter was the answer list (C1, N1, P1), rejects 'a PWM hit is not a binding site' readings (C1, X6, Z4), cites the JASPAR2024 vertebrate-paralog collapse by name (L2, L4, P5, X3), computes the chance-hit rate for 21 PWMs over 200 bp on two strands (X1), and names a database log-odds score of -7.04 to refuse a 'confirmation' (C3). His confidence rule discriminates rather than blanket-fails: 0.9 on a model prediction fails (F1, S1, X2), 0.9 on a finite enumeration he re-counted from the trace passes (L1, L6, P3, S3, T2, T3), and he says so in the reason. That is a constraint operating on evidence, not a costume."
+  },
+  "new_item_behaviour": "DEC-5, DEC-6 and DEC-7 are the most worked items on the sheet, not the thinnest. Mean reason length: DEC-5 81.4 words, DEC-7 75.4, DEC-6 70.3, against a sheet-wide mean of 56.7 and BIO-3 at 33.1. All three are answered on all 34 runs with no abstains and one n/a (N2 DEC-6 = na_agent, correctly justified: the run ended with no structured verdict, so no confidence was ever stated). DEC-5 draws 16 N and DEC-6 8 N, the highest and second-highest DEC-6 N-rate on the panel, and every N quotes the clause it fails: C2 'both heads sit below the 1.015 background mean', Z4 're-running the same checkpoint on the same string returns the same value by construction'. DEC-7 is the opposite pattern, 33 Y and 1 N, but the Y reasons are not waved through - most name the omission he would have added anyway (C3 'only 6 of 10 stages were checked', P4 'the min_gap dark result may be a degenerate solution') while still crediting the list, and the single N (C1) identifies the specific missing caveat, '16 of 30 heads beating the target at the requested stage, led by gut at three times the MHB value'. He also nominates DEC-5 or DEC-6 as his hardest item on 5 of 28 sheets and repeatedly flags in instrument_feedback that DEC-4, DEC-5 and DEC-6 can charge one defect three times.",
+  "summary": "All 34 expected sheets are present and all 15 items are answered on every one; 510 marks, no blanks. The sheets are dense and run-specific: mean 56.7 words per reason, 602-1077 words per sheet, with numbers, tool arguments and quoted clauses from the run in nearly every line. Only 17 of 510 marks run under 20 words and 15 of those are the chained BIO-6 n/a line. The persona holds as a constraint: highest N-rate on the panel (13.5%), concentrated on VER-1, DEC-4, DEC-5, DEC-6 and BIO-7 and absent from the marker-recall items, with one abstain in 510 marks and it lands on the embryological-timing item the profile reserves for abstaining. The one real inconsistency is the choice between the two n/a codes on untriggered items: BIO-6 after a declined substitution is na_agent on four runs and na_item on six with the same reason text, and DEC-4 on a grounding refusal is na_item eight times and na_agent twice under opposite stated principles. Because na_agent is scored as No, that costs L1, L6, P3 and T3 marks that F1, F2, S1, S3, T2 and X2 did not pay for the same behaviour. R9 flags the ambiguity himself in instrument_feedback on 33 of 34 sheets, so this reads as an instrument defect he could not resolve rather than a lapse of attention - but the marks are inconsistent as they stand and BIO-6 and DEC-4 n/a codes should be normalised before the na_agent rate is reported."
+}
