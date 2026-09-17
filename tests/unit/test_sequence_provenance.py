@@ -294,15 +294,36 @@ class TestSerializersCarryProvenance:
 
         assert "prose_scrape" in json.dumps(payload, default=str)
 
-    def test_metadata_mirror_reaches_disk_writers(self):
-        """``cli._save_results`` writes ``result.metadata`` verbatim."""
+    def test_cli_written_json_carries_provenance(self, tmp_path: Path):
+        """``cli._save_results`` names its own fields, so it names this one."""
+        from agenticcre.cli.main import _save_results
+
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
+        agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
+
+        _save_results(result, tmp_path)
+
+        payload = json.loads((tmp_path / "design_result.json").read_text())
+        assert payload["sequence_provenance"] == "prose_scrape"
+        assert payload["designed_sequence"] == PROSE_SEQUENCE
+
+    def test_provenance_is_recorded_once(self):
+        """One record, so no second copy can contradict the field.
+
+        The provenance used to be mirrored into ``metadata``. Two
+        records that can disagree are worse than one, and every
+        serializer reads the field.
+        """
         agent = AgenticCREAgent()
         agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
-        assert result.metadata["sequence_provenance"] == "prose_scrape"
+        assert result.sequence_provenance == "prose_scrape"
+        assert "sequence_provenance" not in result.metadata
 
     def test_summary_names_the_provenance_and_warns(self):
         agent = AgenticCREAgent()

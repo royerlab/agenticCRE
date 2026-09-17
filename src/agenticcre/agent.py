@@ -1240,6 +1240,13 @@ class AgenticCREAgent:
         resets the provenance to "unknown" rather than leaving a stale
         claim behind.
 
+        ``DesignResult.sequence_provenance`` is the only record. Nothing
+        copies it into ``metadata``: a second copy can disagree with the
+        field, and a reader cannot tell which half to believe. Every
+        serializer reads the field — ``to_dict``, ``summary``,
+        ``to_fasta``, ``cli._save_results`` and the master report's
+        ``audit_json``.
+
         Args:
             sequence: The sequence to record. May be None when a tool
                 returned no sequence.
@@ -1250,12 +1257,6 @@ class AgenticCREAgent:
             self._result.sequence_provenance = provenance.value
         else:
             self._result.sequence_provenance = SequenceProvenance.UNKNOWN.value
-        # Mirror into metadata: cli/_save_results and other serializers
-        # write result.metadata verbatim, so the provenance survives to
-        # disk even for readers that predate the dataclass field.
-        self._result.metadata["sequence_provenance"] = (
-            self._result.sequence_provenance
-        )
 
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
@@ -1473,9 +1474,6 @@ class AgenticCREAgent:
             if moved_scores:
                 message += " " + ORPHANED_SCORES_MESSAGE
             self._result.error_message = message
-        self._result.metadata["sequence_provenance"] = (
-            SequenceProvenance.PROSE_SCRAPE.value
-        )
 
     # -----------------------------------------------------------------
     # PR-F (D-4, D-5): role-based pipeline — master report assembly

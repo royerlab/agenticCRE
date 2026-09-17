@@ -30,6 +30,7 @@ class _StubResult:
     """Minimal DesignResult stand-in for _save_results + .summary()."""
 
     designed_sequence = "ATCG"
+    sequence_provenance = "tool"
     target_celltype = "muscle"
     timepoint = "16hpf"
     scores = {"specificity": 0.7}
