@@ -151,9 +151,14 @@ STATISTICS_CAVEAT = (
 #: or MeSH descriptors. That rule is a proxy, not a verdict on whether a
 #: paper supports an annotation, so the caveat quotes the rule with the
 #: number. The 160 instances split 145 naming no gene, 10 producing a token
-#: match, and 5 sitting on the two PMIDs with no record. 2 of those 10
-#: matches are an English word that happens to be a gene alias: "not" for
-#: mouse Noto, and "p53" for TP53 against an MDM2 paper.
+#: match, and 5 sitting on the two PMIDs with no record. 3 of those 10
+#: matches rest on a token that does not identify the citing gene: "not"
+#: for mouse Noto, matched inside a Drosophila Bicoid paper, and "p53" for
+#: human TP53 and for mouse Trp53, both matched in PMID 1614537, which is
+#: an MDM2 paper. The token rule is therefore generous: it counts matches a
+#: reader would reject, so the 145 is a floor on the number of citations
+#: that do not support their annotation, not a ceiling. The script prints
+#: all 10 matches so a reader can judge each one.
 ROLE_EVIDENCE_CAVEAT = (
     "UNCITED CURATED ASSERTION. The class and celltypes values come from "
     "tf_roles.yaml, a hand-curated prior with NO per-entry literature "

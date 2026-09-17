@@ -19,8 +19,9 @@ gene when the gene symbol, or any alias NCBI Gene lists for that symbol in
 that organism, occurs as a whole token in the record's title, abstract,
 author keywords or MeSH descriptors. The rule is a proxy, not a verdict on
 whether the paper supports the annotation, and the script prints every
-token match so a reader can judge each one. Two of the matches are an
-English word that happens to be a gene alias.
+token match so a reader can judge each one. On the schema-v1 file 3 of the
+10 matches rest on a token that does not identify the citing gene, so the
+rule is generous and the count it reports is a floor.
 
 Usage:
     git show release/v1-public:src/agenticcre/data/tf_roles.yaml > v1.yaml

@@ -98,9 +98,14 @@ PWM_ALPHABET_SIZE = 4
 #: gReLU's FIMO one-hot-encodes N as all-zero, so every position of an
 #: N-only window contributes 0 to the log-odds sum and the window scores
 #: exactly 0.0 — the score of an average window, which clears a loose
-#: threshold. Measured on gReLU 1.1.0 with JASPAR2024 CORE vertebrates,
-#: 500 bp of N at pthresh=1e-3: 139,020 hits, every one with score 0.0 and
-#: p = 9.77e-04, over a sequence carrying no base information at all.
+#: threshold. Measured on gReLU 1.1.0 / memelite 0.2.0 with JASPAR2024
+#: CORE vertebrates, 500 bp of N at pthresh=1e-3: 139,020 hits, every one
+#: with a fimo_score of exactly 0.0, over a sequence carrying no base
+#: information at all. Their p-values are not one value: the same run
+#: returns 206 distinct p-values from 2.10e-06 to 9.88e-04, because a
+#: p-value depends on the matrix as well as the score. The score is what
+#: makes the case: a window of pure assembly gap scores like an average
+#: window and is reported as a hit.
 AMBIGUOUS_BASE_POLICY = (
     "Windows containing an ambiguous base (N) are not scored. A PWM "
     "log-odds score and its uniform-background p-value are defined over "
@@ -176,10 +181,10 @@ def _count_tested_windows(
 
     Measured on gReLU 1.1.0 / memelite 0.2.0 at ``pthresh=1.0``, the number
     of distinct start positions scored per strand was ``len(sequence) - L``
-    for all six combinations tried (sequence lengths 50, 137, 200 and 512
-    against the 6 bp MA0004.1 and the 17 bp MA0159.1 matrices). memelite
-    drops the final start window, hence ``len(sequence) - L`` and not
-    ``len(sequence) - L + 1``.
+    for all eight combinations tried: sequence lengths 50, 137, 200 and 512
+    against the 6 bp MA0004.1 and the 17 bp MA0159.1 matrices, four lengths
+    times two matrices. memelite drops the final start window, hence
+    ``len(sequence) - L`` and not ``len(sequence) - L + 1``.
     ``TestJasparNTestsUsesRealMotifLengths`` pins that rule against the
     installed gReLU.
 
@@ -235,10 +240,11 @@ def _load_jaspar_motifs(database: str) -> Dict[str, "np.ndarray"]:
     """
     Load one JASPAR release as ``{name: PPM}`` via gReLU, cached per name.
 
-    pyjaspar reads its bundled SQLite file on every call, which costs
-    about 4 s for JASPAR2024 CORE vertebrates (879 matrices). Callers such
-    as ``motif_window_tools.score_motif_windows`` scan many sequences in a
-    loop, so without this cache the load dominates.
+    pyjaspar reads its bundled SQLite file on every call. Three uncached
+    loads of JASPAR2024 CORE vertebrates (879 matrices) took 3.67, 2.98 and
+    2.86 s on this host, and the cached second call returns in microseconds.
+    Callers such as ``motif_window_tools.score_motif_windows`` scan many
+    sequences in a loop, so without this cache the load dominates.
 
     Returns the cached dict itself, not a copy. Treat it as read-only;
     ``grelu.interpret.motifs.scan_sequences`` does.
@@ -482,16 +488,21 @@ def jaspar_scan(
             matched_seq = window
 
         # memelite's FIMO reports p = 0.0 for some hits. Measured on gReLU
-        # 1.1.0 with JASPAR2024 CORE vertebrates: a random 2 kb sequence at
-        # pthresh=1e-3 gave 12 hits with p == 0.0 out of 3229 (matched
-        # lengths 5, 6 and 7 bp), and a 2 kb 80%-GC sequence gave 8 out of
-        # 4364. Zero is not a p-value any finite null can produce, so clamp
-        # to 4**-L: the probability of one specific L-mer under a uniform
+        # 1.1.0 / memelite 0.2.0 with JASPAR2024 CORE vertebrates at
+        # pthresh=1e-3, over 2 kb sequences drawn with numpy default_rng
+        # seed 3: the uniform sequence gave 5 hits with p == 0.0 out of
+        # 2970 (matched length 5 bp), and an 80%-GC sequence gave 13 out of
+        # 4227 (matched lengths 5 and 6 bp). Those counts depend on the
+        # draw, so the seed is stated. What does not depend on the draw is
+        # that zeros occur and that the shortest matrices produce them.
+        # Zero is not a p-value any finite null can produce, so clamp to
+        # 4**-L: the probability of one specific L-mer under a uniform
         # i.i.d. background, hence a provable lower bound on the true
         # p-value. The same clamp catches any non-zero value below the
-        # floor, which is equally unjustifiable — only 4**L distinct
-        # L-mers exist. On the 2 kb fixture above all 12 clamps were exact
-        # zeros. Each clamp is flagged per hit so a floored value is never
+        # floor, which is equally unjustifiable, because only 4**L distinct
+        # L-mers exist. On both seeded fixtures every clamp was an exact
+        # zero and neither produced a non-zero value under the floor.
+        # Each clamp is flagged per hit so a floored value is never
         # mistaken for a derived one.
         motif_len = len(matched_seq) or max(end - start, 0)
         floor = _pvalue_floor(motif_len)
