@@ -26,7 +26,7 @@ Two figures are now available, and they are independent:
 
 | Figure | Needs a key? | Status |
 |---|---|---|
-| **2a-refusal** — calibrated refusal + contract compliance by tier | **No** | **Computable today.** `score_bench.py --mode keyless` produces it from committed data |
+| **2a-refusal** — refusal rate + contract compliance by tier (**not** a safety result; Tier-F/Tier-N struck 2026-09-17, see v1-triage D1) | **No** | **Computable today.** `score_bench.py --mode keyless` produces it from committed data |
 | **2a-quality** — per-axis decision quality vs expert judgement | Yes | Blocked only on ~2.5 h × 3 raters + reconciliation |
 
 Recommendation: build 2a-refusal now as the guaranteed panel, and book the raters in week 1 for

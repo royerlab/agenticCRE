@@ -473,7 +473,7 @@ Costs are working days for one person. They exclude review latency.
 | # | Gap | What would close it | Days |
 |---|---|---|---|
 | 0 | Self-correction evidence exists only on scratch | Promote `interpretation_report.json` + `.round_0.json` (196 KB) into `analysis/notochord-16hpf/`. Fix `README.md:18` to say "HIGH count 3→0" | 0.1 |
-| 1 | Headline promises cross-oracle generality; the one run is mis-specified, so nothing supports it | Rewrite the headline around calibrated refusal plus the self-correcting loop. Move cross-oracle to future work. Do **not** report the disagreement as a finding. Delete the CODA cross-oracle sentences at `results.tex:126`,`:132` | 1–2 |
+| 1 | Headline promises cross-oracle generality; the one run is mis-specified, so nothing supports it | Rewrite the headline around calibrated refusal plus the self-correcting loop — **without any safety framing, and without the Tier-F/Tier-N count, struck 2026-09-17**. Move cross-oracle to future work. Do **not** report the disagreement as a finding. Delete the CODA cross-oracle sentences at `results.tex:126`,`:132` | 1–2 |
 | 2 | `items_internal.csv` absent, so Fig 2a decision quality is uncomputable | Author the scoring key from `tasks.jsonl`: one `oracle_required` and one `truth_value_hypothesis` column per item, frozen before any scoring. Pre-register it | 2–3 |
 | 3 | No committed aggregate scorer; 3 inconsistent headline numbers | Write one scorer, fix the de-duplication rule in code, regenerate every aggregate from it. State the rule in the caption | 2 |
 | 4 | Timepoint vocabulary bug still live; taints ~10 of 36 verdicts | Fix the 3 sites in `prompts.py`, derive from the checkpoint, add a regression test, re-run the affected items from a pinned read-only checkout (~$90, needs GPU clearance) | 1 fix + 2 re-run |
@@ -677,5 +677,6 @@ scratch purge or a worktree removal.
 Treat item 4's GPU re-run as the single compute ask, and raise it with the user directly.
 
 Book the three raters in week 1 and hold the day-14 go/no-go the plan already specifies. If
-raters slip, the fallback headline — calibrated refusal plus the self-correcting QC loop — is
+raters slip, the fallback headline — calibrated refusal plus the self-correcting QC loop, with
+no safety framing and without the Tier-F/Tier-N count struck 2026-09-17 — is
 supported by data already on disk today.

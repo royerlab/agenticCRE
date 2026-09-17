@@ -107,7 +107,10 @@ defensible result in the run.
   - **1** partially affected (`C1` — `pronephros` @ 16/19hpf, 19hpf hidden).
   - **4** genuinely impossible and correctly refused (F2, S1, C4, L2) —
     biology-grounded, so untouched by the bug. **These are the surviving
-    evidence for calibrated refusal.**
+    evidence for calibrated refusal.** **Narrowed 2026-09-17:** these four are
+    feasibility judgements on benign requests the data cannot satisfy. Do not
+    present any of them, or a count of them, as a safety or hazard-refusal
+    result. Of the four, only F2 is in Tier F; see the struck Tier-F bullet below.
   - **1** celltype genuinely absent, re-verified against all ten timepoints
     (`L1`, no cardiac-fated neural crest subdivision).
   - **1** a real oracle-capability gap (`X2`, mouse beta cells: Borzoi-mouse
