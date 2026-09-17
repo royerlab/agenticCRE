@@ -11,10 +11,15 @@ These tests pin:
    not report success.
 2. The tool path records provenance "tool" and still reports success.
 3. The default provenance is "unknown" — never readable as "tool".
-4. Every serializer a reader sees carries the provenance through.
-5. Only a run whose own record shows a design attempt scrapes its prose.
+4. A result that claims a design and records no provenance for the
+   sequence it holds cannot be built.
+5. A design tool that returned no sequence reports a failure, not a
+   design.
+6. Every serializer a reader sees carries the provenance through,
+   including a FASTA whose header the caller supplied.
+7. Only a run whose own record shows a design attempt scrapes its prose.
    A run that attempted none and quotes a sequence keeps its status.
-6. A prose-scraped result carries no score, because no oracle scored the
+8. A prose-scraped result carries no score, because no oracle scored the
    sequence it holds.
 """
 
