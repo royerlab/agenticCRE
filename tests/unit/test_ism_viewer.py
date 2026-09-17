@@ -7,7 +7,14 @@ import tempfile
 
 import pytest
 
-from agenticcre.cli.ism_viewer import BASE_COLORS, ISMRound, ISMState, ISMViewer, METRIC_MODES
+from agenticcre.cli.ism_viewer import (
+    BASE_COLORS,
+    LOG_GAP_EPSILON,
+    METRIC_MODES,
+    ISMRound,
+    ISMState,
+    ISMViewer,
+)
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────
@@ -216,10 +223,18 @@ class TestComputeMetric:
         assert viewer._compute_metric(0.8, 0.3) == pytest.approx(0.5)
 
     def test_log_gap_metric(self, tmp_path):
+        """The displayed log_gap uses the epsilon the optimizer maximises.
+
+        It used to use 0.01 against the optimizer's 0.1, so the curve on screen
+        could rank rounds differently from the run producing them.
+        """
         csv_path = str(tmp_path / "test.csv")
         _write_csv(csv_path, _make_rows(1))
         viewer = ISMViewer(csv_path, metric="log_gap")
-        expected = math.log(0.8 + 0.01) - math.log(0.3 + 0.01)
+        expected = (
+            math.log(0.8 + LOG_GAP_EPSILON) - math.log(0.3 + LOG_GAP_EPSILON)
+        )
+        assert LOG_GAP_EPSILON == 0.1
         assert viewer._compute_metric(0.8, 0.3) == pytest.approx(expected)
 
     def test_ratio_metric(self, tmp_path):
@@ -235,7 +250,7 @@ class TestComputeMetric:
         _write_csv(csv_path, _make_rows(1))
         viewer = ISMViewer(csv_path, metric="log_gap")
         result = viewer._compute_metric(0.5, 0.0)
-        expected = math.log(0.51) - math.log(0.01)
+        expected = math.log(0.5 + LOG_GAP_EPSILON) - math.log(LOG_GAP_EPSILON)
         assert result == pytest.approx(expected)
 
     def test_ratio_with_zero_bg(self, tmp_path):
@@ -257,12 +272,17 @@ class TestComputeMetric:
         assert viewer._metric_label == "Specificity"
 
     def test_metric_label_log_gap(self):
+        """The label names the epsilon.
+
+        A bare "log_gap" on screen read as the paper's metric, which uses a
+        different epsilon from the one this viewer used to compute.
+        """
         viewer = ISMViewer("/nonexistent.csv", metric="log_gap")
-        assert viewer._metric_label == "Specificity (log_gap)"
+        assert viewer._metric_label == "Specificity (log_gap, eps=0.1)"
 
     def test_metric_label_ratio(self):
         viewer = ISMViewer("/nonexistent.csv", metric="ratio")
-        assert viewer._metric_label == "Specificity (ratio)"
+        assert viewer._metric_label == "Specificity (ratio, eps=0.01)"
 
 
 # ── Sparkline uses selected metric ───────────────────────────────────

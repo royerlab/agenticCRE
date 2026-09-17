@@ -25,6 +25,13 @@ from typing import Any, Dict, List, Optional
 # point is expanded and the choice is permanent for the rest of the run.
 LEAD_LOCK_ROUND = 10
 
+#: Epsilons used to rank ISM seeds for the lead-panel pick. Equal to the ones
+#: agenticcre.cli.ism_viewer displays, so the enlarged seed is the one the
+#: displayed curve favours. Asserted equal by
+#: tests/regression/test_log_gap_canonical.py.
+ISM_LOG_GAP_EPSILON = 0.1
+ISM_RATIO_EPSILON = 0.01
+
 # Background polling interval for ISM viewers (seconds).
 _VIEWER_POLL_INTERVAL = 2.0
 
@@ -744,10 +751,18 @@ class StreamingUI:
                 return -999.0
             r = v.state.rounds[-1]
             try:
+                # Same epsilon the viewer displays and the optimizer
+                # maximises. This value only picks which seed panel renders in
+                # full, but picking it with a different epsilon from the one on
+                # screen could enlarge a seed the displayed curve does not
+                # favour.
                 if v.metric == "log_gap":
-                    return math.log(r.target_mean + 0.01) - math.log(r.background_mean + 0.01)
+                    return (
+                        math.log(r.target_mean + ISM_LOG_GAP_EPSILON)
+                        - math.log(r.background_mean + ISM_LOG_GAP_EPSILON)
+                    )
                 elif v.metric == "ratio":
-                    return r.target_mean / (r.background_mean + 0.01)
+                    return r.target_mean / (r.background_mean + ISM_RATIO_EPSILON)
                 return r.target_mean - r.background_mean
             except Exception:
                 return -999.0

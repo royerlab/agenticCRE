@@ -10,6 +10,10 @@ import math
 import re
 from typing import Any, Dict, List
 
+#: Epsilon of the log_gap this module ranks on. Equal to
+#: ``agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON``, which is asserted by
+#: tests/regression/test_log_gap_canonical.py so the two cannot drift apart.
+#: Not imported from there, to keep this module free of that import.
 EPS = 0.1
 
 # -- MHB-grammar pattern dictionary (from 05_mhb_grammar_scan.py) --------------
@@ -129,5 +133,14 @@ def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
             key=lambda r: r["mhb_score"], default={"seq_id": None},
         )["seq_id"]
 
-    return {"ranked": ranked, "picks": picks,
-            "n_total": len(ranked), "n_above_floor": len(eligible)}
+    # Name the log_gap this ranking sorts on. Every row's log_gap is
+    # ln(t + ratio_epsilon) - ln(b + ratio_epsilon), so a consumer comparing a
+    # ranked row against a number from elsewhere can check first whether the
+    # two are the same quantity. Merged from decima_tools so one function
+    # defines the block.
+    from agenticcre.sdk.tools.decima_tools import log_gap_provenance
+
+    out = {"ranked": ranked, "picks": picks,
+           "n_total": len(ranked), "n_above_floor": len(eligible)}
+    out.update(log_gap_provenance(ratio_epsilon))
+    return out
