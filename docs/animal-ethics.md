@@ -57,8 +57,9 @@ embryos and 20 single-plane Leica series
 
 ## What the repository does not record
 
-Each item below was searched for across every tracked file on 2026-09-17 and returned nothing.
-Each needs a person.
+Each item below is absent from this repository as of 2026-09-17. Where the absence was
+established by a search, the item names the terms searched; the rest were established by reading
+the files cited in the table above. Each item needs a person.
 
 1. **Ethics approval.** A case-insensitive search for `IACUC`, `ethics`, `animal care` and
    `protocol number` matches zero files. No approval is named anywhere.
@@ -70,7 +71,8 @@ Each needs a person.
    `euthan` matches zero files. No anaesthetic, no analgesic and no endpoint is recorded.
 6. **Housing and husbandry.** No temperature, no water quality, no stocking density, no light
    cycle.
-7. **The number of animals used.** See the note above the table.
+7. **The number of animals used.** Only scored healthy embryos are recorded. See the paragraph
+   under the table above.
 8. **The second experimenter's full name.** The repository gives "Gordon" with no surname and no
    affiliation.
 9. **Staged age per specimen.** `manifest.csv` has no staged-age column
