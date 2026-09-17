@@ -258,7 +258,7 @@ def slide_10_next(prs):
                 "Immediate (this week)", font_size=20, bold=True, color=BLUE)
     add_bullets(slide, LEFT_MARGIN, Inches(1.9), Inches(5.5), Inches(3.5), [
         ("Tier 2 selection: ", "Run per-celltype DanioDecima profile on V8 best sequence — check max_OT < T×0.5, n_bright ≤ 3"),
-        ("Wet lab hand-off: ", "Send top 5-10 sequences to Vera Janssen by April 5 (1-month lead time for imaging)"),
+        ("Wet lab hand-off: ", "Send top 5-10 sequences to the wet-lab collaborator by April 5 (1-month lead time for imaging)"),
         ("Motif analysis: ", "JASPAR scan on best sequences — identify which TF binding sites drive MHB specificity"),
     ], font_size=18)
 

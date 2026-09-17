@@ -6,7 +6,7 @@
 
 ## Motivation
 
-Our muscle-enhancer diagnosis (on the `feature/mathias-checkpoint-exploration` branch) showed that different starting sequences lead to dramatically different ISM outcomes. For myotome, specificity ranged from 0.04 to 8.27 depending on the random seed. This raised the question: **does starting sequence choice systematically affect directed evolution outcomes, and can endogenous regulatory sequences provide a better starting point?**
+Our muscle-enhancer diagnosis (on an earlier checkpoint-exploration branch) showed that different starting sequences lead to dramatically different ISM outcomes. For myotome, specificity ranged from 0.04 to 8.27 depending on the random seed. This raised the question: **does starting sequence choice systematically affect directed evolution outcomes, and can endogenous regulatory sequences provide a better starting point?**
 
 The midbrain_hindbrain_boundary (MHB) cell type was chosen as the test case because it achieved only moderate specificity (2.60 with seed=42) — leaving room to explore whether a better starting sequence could reach a deeper optimum.
 

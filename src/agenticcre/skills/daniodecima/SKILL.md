@@ -41,7 +41,7 @@ checkpoint changes the *weights*, not the *interface*.
 | **Head count** | 304 heads, where one head = (anatomical label, timepoint). 154 labels x 10 timepoints, SPARSE (~20% occupancy) — not a cross product, and not 304 per timepoint. |
 | **Reference genome** | GRCz11 |
 | **Pretraining** | Initialized from the human Decima checkpoint, then zebrafish-tuned (lr=3e-5, seed=42) |
-| **Owner** | Mathias Voges (Royer lab); see CLAUDE.md "Reference Data Paths" |
+| **Owner** | Royer lab; see CLAUDE.md "Reference Data Paths". Contributor credit is in `AUTHORS` and `CITATION.cff`. |
 
 ## Default parameters
 
@@ -50,7 +50,7 @@ zebrafish-specific use:
 
 | Parameter | Default | Notes |
 |---|---|---|
-| ``insertion_site`` | ``MHB_default`` (chr4:29480218) | Use ``pIGLET14a`` for Vera Janssen wet-lab constructs (see CLAUDE.md construct registry). |
+| ``insertion_site`` | ``MHB_default`` (chr4:29480218) | Use ``pIGLET14a`` for the wet-lab constructs (see CLAUDE.md construct registry). |
 | ``cargo`` | EBFP (717 bp; FP registry) | Other FPs available: GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato, iRFP670. |
 | ``conda env`` | ``gReLu`` | Do NOT ``pip install decima`` — pins gReLU ≤ 1.0.10 and breaks HuggingFace zoo. |
 

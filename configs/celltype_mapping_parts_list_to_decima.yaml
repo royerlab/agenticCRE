@@ -146,7 +146,7 @@ candidate_filter:
   window_strategy: "motif_centered"  # or "peak_midpoint" (ablation flag)
   min_enriched_hits: 3               # required number of enriched-TF motif hits in window; fallback to peak midpoint otherwise
 
-# Construct defaults (match Vera's constructs; see MEMORY.md cross-locus note)
+# Construct defaults (match the wet-lab constructs; see MEMORY.md cross-locus note)
 construct:
   fp_name: "EBFP"
   insertion_site: "pIGLET14a"

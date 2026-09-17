@@ -160,7 +160,7 @@ Two flags I removed after checking, because my first implementation manufactured
 |---|---|---|---|
 | 1 | Freeze the dedup rule as `last` in the methods text; state the X3/X5 retry caveat | either | 15 min |
 | 2 | Render **2a-refusal** from `--mode keyless` | either | 0.5 day |
-| 3 | Book Yang-Joon, Vera, Gordon for a rating session | PI | week 1 |
+| 3 | Book the three raters for a rating session | PI | week 1 |
 | 4 | Each rater fills the 5 judgement columns for 37 items, **blind to the agent's output** | 3 raters | ~2.5 h each |
 | 5 | Reconcile disagreements into one frozen key; record `rater_id` | PI | 0.5 day |
 | 6 | Implement Krippendorff α over the three independent passes | either | 0.5 day |

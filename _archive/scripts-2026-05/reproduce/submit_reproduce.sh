@@ -11,9 +11,9 @@
 #SBATCH --constraint="h100|h200"
 
 # ---------------------------------------------------------------------------
-# Reproduce Mathias' adaxial_cell directed evolution (Human_Decima_0)
+# Reproduce the baseline's adaxial_cell directed evolution (Human_Decima_0)
 #
-# This calls Mathias' actual 00_evolve_combined.py script with the exact
+# This calls the baseline's actual 00_evolve_combined.py script with the exact
 # same parameters from 00_submit_evolve_combined.sh (analysis_25ct_20250619).
 #
 # Expected: specificity ~9.70 after 100 rounds (~80 min)
@@ -22,7 +22,7 @@
 
 set -euo pipefail
 
-# --- Environment setup (matching Mathias' 00_submit_evolve_combined.sh) ---
+# --- Environment setup (matching the baseline's 00_submit_evolve_combined.sh) ---
 
 # Genomepy cache: per-job tmpdir to avoid corruption
 export GENOMEPY_CACHE_DIR="$TMPDIR/genomepy_cache_${SLURM_JOB_ID}"
@@ -38,19 +38,19 @@ conda activate gReLu
 # Prevent user-site torch from conflicting with conda env's torchvision
 export PYTHONNOUSERSITE=1
 
-# PyTorch optimizations (matching Mathias)
+# PyTorch optimizations (matching Baseline)
 export CUDA_VISIBLE_DEVICES=0
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 # --- Paths ---
 
-# Mathias' actual evolution script (verified identical to his original)
+# the baseline's actual evolution script (verified identical to his original)
 EVOLVE_SCRIPT="/hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/00_evolve_combined.py"
 
-# Human_Decima_0 checkpoint (our default, same as Mathias' analysis_25ct_20250619)
+# Human_Decima_0 checkpoint (our default, same as the baseline's analysis_25ct_20250619)
 MODEL_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
-# Data directory (same as Mathias)
+# Data directory (same as Baseline)
 DATA_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/data/celltypes_chrom_split_v1"
 
 # Output
@@ -60,7 +60,7 @@ mkdir -p "$OUTPUT_DIR"
 # --- Job info ---
 
 echo "========================================"
-echo "REPRODUCE: Mathias adaxial_cell (Human_Decima_0)"
+echo "REPRODUCE: Baseline adaxial_cell (Human_Decima_0)"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 echo "GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || echo 'N/A')"

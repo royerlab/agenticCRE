@@ -142,7 +142,7 @@ else
 fi
 SCRIPT_DIR="${REPO_ROOT}/scripts/seed_exploration"
 
-# Mathias' verified evolution script (local copy)
+# the baseline's verified evolution script (local copy)
 EVOLVE_SCRIPT="/hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/00_evolve_combined.py"
 
 # Our fork with --start_sequence support

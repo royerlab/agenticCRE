@@ -9,7 +9,7 @@ exactly the MHB drivers JASPAR2024 lacks).
 Rather than rebase 191 commits while wet-lab is pending, we vendor the
 production module into `scripts/run-ISM/_vendored_from_main/` and call
 it directly. This produces the gold-standard zebrafish motif annotation
-for Vera's synthesis order.
+for the wet-lab synthesis order.
 
 This file should be deleted after a proper rebase onto main.
 """

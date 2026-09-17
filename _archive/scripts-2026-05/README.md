@@ -20,7 +20,7 @@ Snapshots of 13 `scripts/` subdirectories that were dormant (last touched 1+ mon
 | `peak_seeds/` | biologist | 2026-03-27 | PR #75 | "What seeds" decision — ATAC peaks as ISM starting points (negative result: ATAC specificity ≠ Decima expression specificity). |
 | `polygraph/` | comp-biologist | 2026-04-14 | PRs #83, #88 | Polygraph OOD analysis for designed CRE sequences. **Note:** `polygraph/reference.py` in SDK now points at `_archive/scripts-2026-05/polygraph/build_reference_set.py` to regenerate reference sets. |
 | `reasoning_tests/` | infrastructure | 2026-02-26 | PR #17 | Early reasoning-parser tests during agent loop development. |
-| `reproduce/` | ai-ml-scientist | 2026-02-26 | PRs #15, #16 | ML pipeline reproduction of Mathias' adaxial_cell + MHB directed evolution. The EBFP cargo sequence canonicalised in the construct registry was lifted from `reproduce/reproduce_adaxial_cell.py`. |
+| `reproduce/` | ai-ml-scientist | 2026-02-26 | PRs #15, #16 | ML pipeline reproduction of the baseline's adaxial_cell + MHB directed evolution. The EBFP cargo sequence canonicalised in the construct registry was lifted from `reproduce/reproduce_adaxial_cell.py`. |
 | `seed_exploration/` | ai-ml-scientist | 2026-04-14 | PRs #18, #73, #87 | Seed-strategy methodology — Pareto seed exploration and multi-objective ISM sweep. |
 | `sequence_length/` | ai-ml-scientist | 2026-03-08 | PRs #29, #32, #41 | Length-effect ML experiment — concatenation length vs log-gap comparison. |
 

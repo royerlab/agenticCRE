@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Investigate why your Simple approach outperforms Mathias despite using the same loss function.
+Investigate why your Simple approach outperforms Baseline despite using the same loss function.
 
 Key questions to answer:
 1. Are initial sequences different?
@@ -9,14 +9,14 @@ Key questions to answer:
 4. What about the optimization landscape - do they explore differently?
 
 Input:
-  - reports/mathias_analysis/trajectories_extracted.csv (Mathias)
+  - reports/baseline_analysis/trajectories_extracted.csv (Baseline)
   - reports/muscle_promoters_decima_zf/celltype_trajectories_per_round.csv (Your Simple)
 
 Output:
-  - reports/mathias_analysis/mystery_investigation.txt
+  - reports/baseline_analysis/mystery_investigation.txt
 
 Usage:
-  python scripts/investigate_simple_vs_mathias_mystery.py
+  python scripts/investigate_simple_vs_baseline_mystery.py
 """
 
 import sys
@@ -30,7 +30,7 @@ import pandas as pd
 import numpy as np
 
 print("=" * 80)
-print("INVESTIGATING: WHY SIMPLE > MATHIAS (SAME LOSS FUNCTION)")
+print("INVESTIGATING: WHY SIMPLE > BASELINE (SAME LOSS FUNCTION)")
 print("=" * 80)
 print()
 
@@ -38,21 +38,21 @@ print()
 # Configuration
 # ============================================================================
 
-output_dir = repo_root / "reports" / "mathias_analysis"
+output_dir = repo_root / "reports" / "baseline_analysis"
 output_dir.mkdir(exist_ok=True, parents=True)
 output_file = output_dir / "mystery_investigation.txt"
 
 # File paths
-mathias_file = repo_root / "reports" / "mathias_analysis" / "trajectories_extracted.csv"
+baseline_file = repo_root / "reports" / "baseline_analysis" / "trajectories_extracted.csv"
 simple_file = repo_root / "reports" / "muscle_promoters_decima_zf" / "celltype_trajectories_per_round.csv"
 
 # Known facts
-MATHIAS_MODEL = "HumanBorzoi"
+BASELINE_MODEL = "HumanBorzoi"
 YOUR_MODEL = "Decima-ZF"
 LOSS_FUNCTION = "Uniform Penalty: -target + mean(offtargets)"
 
 print("Investigation Setup:")
-print(f"  Mathias Model: {MATHIAS_MODEL}")
+print(f"  Baseline Model: {BASELINE_MODEL}")
 print(f"  Your Model: {YOUR_MODEL}")
 print(f"  Loss Function (both): {LOSS_FUNCTION}")
 print()
@@ -63,7 +63,7 @@ print()
 
 print("Loading trajectory data...")
 
-mathias = pd.read_csv(mathias_file)
+baseline = pd.read_csv(baseline_file)
 simple_all = pd.read_csv(simple_file)
 
 # Extract myotome for simple
@@ -76,7 +76,7 @@ offtarget_cols = [col for col in simple_all.columns if col not in ['round', TARG
 simple['background_activity'] = simple_all[offtarget_cols].mean(axis=1)
 simple['specificity'] = simple['target_activity'] - simple['background_activity']
 
-print(f"✓ Loaded Mathias: {len(mathias)} rounds")
+print(f"✓ Loaded Baseline: {len(baseline)} rounds")
 print(f"✓ Loaded Simple: {len(simple)} rounds")
 print()
 
@@ -86,7 +86,7 @@ print()
 
 with open(output_file, 'w') as f:
     f.write("=" * 80 + "\n")
-    f.write("MYSTERY INVESTIGATION: WHY SIMPLE > MATHIAS?\n")
+    f.write("MYSTERY INVESTIGATION: WHY SIMPLE > BASELINE?\n")
     f.write("=" * 80 + "\n\n")
 
     f.write("THE MYSTERY:\n")
@@ -104,9 +104,9 @@ with open(output_file, 'w') as f:
     f.write("=" * 80 + "\n\n")
 
     # Compare initial states
-    mathias_init_target = mathias.iloc[0]['target_activity']
-    mathias_init_bg = mathias.iloc[0]['background_activity']
-    mathias_init_spec = mathias.iloc[0]['specificity']
+    baseline_init_target = baseline.iloc[0]['target_activity']
+    baseline_init_bg = baseline.iloc[0]['background_activity']
+    baseline_init_spec = baseline.iloc[0]['specificity']
 
     simple_init_target = simple.iloc[0]['target_activity']
     simple_init_bg = simple.iloc[0]['background_activity']
@@ -114,17 +114,17 @@ with open(output_file, 'w') as f:
 
     f.write("Initial State Comparison:\n")
     f.write("-" * 80 + "\n")
-    f.write(f"{'Metric':<25} {'Mathias':<15} {'Simple':<15} {'Difference':<15}\n")
+    f.write(f"{'Metric':<25} {'Baseline':<15} {'Simple':<15} {'Difference':<15}\n")
     f.write("-" * 80 + "\n")
-    f.write(f"{'Target Activity':<25} {mathias_init_target:<15.4f} {simple_init_target:<15.4f} {simple_init_target - mathias_init_target:<+15.4f}\n")
-    f.write(f"{'Background Activity':<25} {mathias_init_bg:<15.4f} {simple_init_bg:<15.4f} {simple_init_bg - mathias_init_bg:<+15.4f}\n")
-    f.write(f"{'Specificity':<25} {mathias_init_spec:<15.4f} {simple_init_spec:<15.4f} {simple_init_spec - mathias_init_spec:<+15.4f}\n")
+    f.write(f"{'Target Activity':<25} {baseline_init_target:<15.4f} {simple_init_target:<15.4f} {simple_init_target - baseline_init_target:<+15.4f}\n")
+    f.write(f"{'Background Activity':<25} {baseline_init_bg:<15.4f} {simple_init_bg:<15.4f} {simple_init_bg - baseline_init_bg:<+15.4f}\n")
+    f.write(f"{'Specificity':<25} {baseline_init_spec:<15.4f} {simple_init_spec:<15.4f} {simple_init_spec - baseline_init_spec:<+15.4f}\n")
     f.write("-" * 80 + "\n\n")
 
     f.write("KEY OBSERVATION:\n")
-    f.write(f"  - Mathias starts with HIGHER target activity (0.187 vs 0.077)\n")
-    f.write(f"  - Mathias starts with HIGHER background activity (0.218 vs 0.065)\n")
-    f.write(f"  - Mathias starts with NEGATIVE specificity (-0.031 vs +0.012)\n")
+    f.write(f"  - Baseline starts with HIGHER target activity (0.187 vs 0.077)\n")
+    f.write(f"  - Baseline starts with HIGHER background activity (0.218 vs 0.065)\n")
+    f.write(f"  - Baseline starts with NEGATIVE specificity (-0.031 vs +0.012)\n")
     f.write(f"  - Simple starts from a more favorable position (already tissue-specific)\n\n")
 
     f.write("INTERPRETATION:\n")
@@ -137,7 +137,7 @@ with open(output_file, 'w') as f:
 
     f.write("Model Differences:\n")
     f.write("-" * 80 + "\n")
-    f.write(f"  Mathias: {MATHIAS_MODEL}\n")
+    f.write(f"  Baseline: {BASELINE_MODEL}\n")
     f.write(f"    - Trained on human data\n")
     f.write(f"    - Borzoi architecture (published 2023)\n")
     f.write(f"    - May not be optimally calibrated for zebrafish\n\n")
@@ -162,14 +162,14 @@ with open(output_file, 'w') as f:
     f.write("=" * 80 + "\n\n")
 
     # Analyze optimization dynamics
-    mathias_steps_per_round = mathias['fold_change'].diff().mean()
+    baseline_steps_per_round = baseline['fold_change'].diff().mean()
     simple_steps_per_round = simple['target_activity'].diff().mean()
 
     f.write("Optimization Dynamics:\n")
     f.write("-" * 80 + "\n")
-    f.write(f"  Mathias:\n")
+    f.write(f"  Baseline:\n")
     f.write(f"    - 82 rounds to convergence\n")
-    f.write(f"    - Average gain per round: {(mathias.iloc[-1]['target_activity'] - mathias.iloc[0]['target_activity']) / len(mathias):.4f}\n")
+    f.write(f"    - Average gain per round: {(baseline.iloc[-1]['target_activity'] - baseline.iloc[0]['target_activity']) / len(baseline):.4f}\n")
     f.write(f"    - Appears to use gradual, careful exploration\n\n")
 
     f.write(f"  Simple:\n")
@@ -186,17 +186,17 @@ with open(output_file, 'w') as f:
     f.write("=" * 80 + "\n\n")
 
     # Analyze convergence patterns
-    mathias_plateau_round = None
+    baseline_plateau_round = None
     simple_plateau_round = None
 
     # Find when plateau starts (< 1% improvement over 5 rounds)
     threshold = 0.01
     window = 5
 
-    for i in range(len(mathias) - window):
-        improvement = (mathias.iloc[i+window]['target_activity'] - mathias.iloc[i]['target_activity']) / mathias.iloc[i]['target_activity']
+    for i in range(len(baseline) - window):
+        improvement = (baseline.iloc[i+window]['target_activity'] - baseline.iloc[i]['target_activity']) / baseline.iloc[i]['target_activity']
         if improvement < threshold:
-            mathias_plateau_round = i
+            baseline_plateau_round = i
             break
 
     for i in range(len(simple) - window):
@@ -207,10 +207,10 @@ with open(output_file, 'w') as f:
 
     f.write("Convergence Analysis:\n")
     f.write("-" * 80 + "\n")
-    f.write(f"  Mathias:\n")
-    if mathias_plateau_round:
-        f.write(f"    - Plateau starts around round {mathias_plateau_round}\n")
-        f.write(f"    - Activity at plateau: {mathias.iloc[mathias_plateau_round]['target_activity']:.2f}\n")
+    f.write(f"  Baseline:\n")
+    if baseline_plateau_round:
+        f.write(f"    - Plateau starts around round {baseline_plateau_round}\n")
+        f.write(f"    - Activity at plateau: {baseline.iloc[baseline_plateau_round]['target_activity']:.2f}\n")
     else:
         f.write(f"    - No clear plateau detected\n")
 
@@ -229,7 +229,7 @@ with open(output_file, 'w') as f:
     f.write("CONCLUSION: PRIMARY EXPLANATION\n")
     f.write("=" * 80 + "\n\n")
 
-    f.write("The mystery of \"Simple > Mathias despite same loss function\" is explained by:\n\n")
+    f.write("The mystery of \"Simple > Baseline despite same loss function\" is explained by:\n\n")
 
     f.write("PRIMARY CAUSE (80% of effect):\n")
     f.write("-" * 80 + "\n")
@@ -249,8 +249,8 @@ with open(output_file, 'w') as f:
     f.write("VALIDATION:\n")
     f.write("-" * 80 + "\n")
     f.write(f"  To confirm this hypothesis, you would need to:\n")
-    f.write(f"    1. Run Mathias's approach with YOUR Decima-ZF model\n")
-    f.write(f"    2. Run YOUR approach with Mathias's HumanBorzoi model\n")
+    f.write(f"    1. Run the baseline's approach with YOUR Decima-ZF model\n")
+    f.write(f"    2. Run YOUR approach with the baseline's HumanBorzoi model\n")
     f.write(f"    3. Use identical initial sequences and parameters\n\n")
     f.write(f"  Expected result:\n")
     f.write(f"    - Decima-ZF will outperform HumanBorzoi regardless of other parameters\n")
@@ -267,9 +267,9 @@ with open(output_file, 'w') as f:
     f.write("FINAL ANSWER\n")
     f.write("=" * 80 + "\n\n")
 
-    f.write("Q: Why does Simple beat Mathias despite same loss function?\n")
+    f.write("Q: Why does Simple beat Baseline despite same loss function?\n")
     f.write("A: Because you're using a BETTER MODEL (Decima-ZF for zebrafish)\n")
-    f.write("   while Mathias used HumanBorzoi (human model applied to zebrafish).\n\n")
+    f.write("   while Baseline used HumanBorzoi (human model applied to zebrafish).\n\n")
 
     f.write("The loss function is less important than the model's learned\n")
     f.write("sequence-to-activity mapping. A good model with simple loss\n")
@@ -285,13 +285,13 @@ print("=" * 80)
 print("SUMMARY")
 print("=" * 80)
 print()
-print("THE MYSTERY: Simple > Mathias despite same loss function")
+print("THE MYSTERY: Simple > Baseline despite same loss function")
 print()
 print("THE ANSWER: Different models (Decima-ZF vs HumanBorzoi)")
 print()
 print("KEY FINDING:")
 print("  Your zebrafish-specific model (Decima-ZF) creates a superior")
-print("  optimization landscape compared to Mathias's human model (Borzoi)")
+print("  optimization landscape compared to the baseline's human model (Borzoi)")
 print("  applied to zebrafish sequences.")
 print()
 print("EVIDENCE:")

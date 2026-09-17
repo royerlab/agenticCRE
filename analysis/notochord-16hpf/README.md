@@ -11,7 +11,7 @@ Headless AgenticCRE run for the goal **"design synthetic enhancer for zebrafish 
 
 | Rank | Design | Warm-start | T_mean | log_gap | Worst off-target | Verdict |
 |------|--------|-----------|-------:|--------:|------------------|---------|
-| 1 | `r1_seedY_ihhb` | *ihhb* (Indian Hedgehog b) | **10.36** (~207× endogenous) | 1.09 | adaxial 47.7% ✅ | **Ship to Vera** |
+| 1 | `r1_seedY_ihhb` | *ihhb* (Indian Hedgehog b) | **10.36** (~207× endogenous) | 1.09 | adaxial 47.7% ✅ | **Ship to wet lab** |
 | 2 | `r1_seedX_col2a1b` | *col2a1b* (notochord ECM) | 7.59 | 1.03 | paraxial mesoderm 49.4% ✅ | Backup / diversifier |
 | 3 | `r1_seedZ_tbxta` | *tbxta* (Brachyury) | 1.6 | 0.76 | 3/5 off-targets >50% ❌ | Diagnostic only — do not ship |
 

@@ -190,7 +190,7 @@ slide = add_blank_slide(prs)
 make_content_slide(slide,
     title="Next steps: wet-lab candidates, full motif analysis, and cross-model investigation")
 add_bullets(slide, LEFT_MARGIN, Inches(1.5), CONTENT_W, Inches(4.5), [
-    ("Wet-lab: ", "Select top 3\u20135 log-gap \u03b5=0.1 seeds + 1 gap + 1 target-only control for Vera"),
+    ("Wet-lab: ", "Select top 3\u20135 log-gap \u03b5=0.1 seeds + 1 gap + 1 target-only control for the wet lab"),
     ("Motifs: ", "Install MOODS/pyjaspar for full JASPAR PWM scanning (not just consensus)"),
     ("Cross-model: ", "Investigate why AlphaGenome-ft and DanioDecima disagree \u2014 fine-tuning issue?"),
     ("Paper figure: ", "Overlay DanioDecima ISM + AlphaGenome-ft + endogenous on same Pareto plot"),

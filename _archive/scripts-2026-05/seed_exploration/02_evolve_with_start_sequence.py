@@ -72,7 +72,7 @@ def parse_args():
     parser.add_argument("--early_stopping_patience", type=int, default=50, help="Early stopping patience")
     parser.add_argument("--min_improvement", type=float, default=0.001, help="Min improvement threshold")
 
-    # Genomic coordinates (defaults match Mathias' production run)
+    # Genomic coordinates (defaults match the baseline's production run)
     parser.add_argument("--chrom", default="4", help="Chromosome for insertion")
     parser.add_argument("--tss_start", type=int, default=29480218, help="TSS start position")
     parser.add_argument("--window_size", type=int, default=524288, help="Sequence window size")
