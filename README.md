@@ -6,9 +6,19 @@ AgenticCRE designs synthetic regulatory DNA (enhancers and promoters) for a targ
 developmental timepoint. Claude orchestrates the run. It reasons about the biology, selects tools,
 and delegates to role-based specialist sub-agents for design, prediction, and interpretation.
 
-**Read this first.** The human and mouse path runs from a fresh clone, because every model
-checkpoint it needs is public. The zebrafish path does not run from a fresh clone. Its checkpoint
-is lab-internal and this repository cannot distribute it. Read
+**Read this first.** A fresh clone plus `pip install -e .` runs two models: the human `catlas`
+and `mpra-gosai` oracles. gReLU downloads their checkpoints from Hugging Face on first use, and
+neither model reads a reference genome. Every other path needs a staging step first.
+Borzoi (human and mouse) builds a 524,288 bp genomic context, so it needs a genome FASTA:
+
+```bash
+agenticcre fetch-data -a human_grch38_fasta   # human Borzoi
+agenticcre fetch-data -a mouse_mm10_fasta     # mouse Borzoi, the only mouse oracle
+```
+
+Human Decima needs a separate conda env (`make env-decima-hf`) and its own hg38 FASTA. The
+zebrafish path does not run from a fresh clone at all: its checkpoint is lab-internal and this
+repository cannot distribute it. Read
 [Model weights and access](#model-weights-and-access) before you decide whether this tool fits
 your work.
 
