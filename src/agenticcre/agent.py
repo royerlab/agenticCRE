@@ -177,17 +177,12 @@ SEQUENCE_PRODUCING_TOOLS = frozenset({
     "ledidi_edit",
 })
 
-# Design verbs in a user goal, matched as word stems and case-insensitively.
-# This is a keyword test, not a classifier. The list is short on purpose: a
-# goal that matches nothing here and called no tool from
-# ``SEQUENCE_PRODUCING_TOOLS`` reads as an analysis-only run, and the prose
-# scrape does not run for it. A verb missing from this list can therefore only
-# drop a model-invented sequence. It can never promote one into a reported
-# design.
-DESIGN_INTENT_PATTERN = re.compile(
-    r"\b(?:design\w*|optimi[sz]\w*|engineer\w*)\b",
-    re.IGNORECASE,
-)
+# Keys in ml_prediction_report.json that hold the AI/ML role's design runs.
+# The role writes one of these only when the plan sent it to design a
+# sequence, so a report carrying any of them is a recorded design objective.
+# Read by ``AgenticCREAgent._ml_report_declares_design``; kept in sync with
+# ``_coerce_ml_report_data``, which merges all three into ``ism_designs``.
+ML_REPORT_DESIGN_KEYS = ("ism_designs", "ism_runs", "de_novo_ism")
 
 
 # Injected as the next user turn when the agent calls AskUserQuestion during a
@@ -1347,53 +1342,78 @@ class AgenticCREAgent:
                     import sys
                     print(f"[logging] qc_report write failed: {e}", file=sys.stderr)
 
-    def _run_had_design_intent(self, user_goal: str) -> bool:
-        """Report whether this run was trying to produce a design.
+    def _run_attempted_design(self) -> bool:
+        """Report whether this run tried to produce a sequence.
 
-        Two signals, either of which is enough:
+        Read from what the run recorded, never from how the goal was
+        worded. Either signal is enough:
 
-        1. The run called a tool from ``SEQUENCE_PRODUCING_TOOLS``. The
-           call is recorded under ``tool_calls`` by name before its
-           output is read, so a design tool that errored or returned no
-           sequence still counts.
-        2. The user goal names a design verb
-           (``DESIGN_INTENT_PATTERN``). This catches the silent no-op
-           run of issue #268, where the orchestrator was asked for a
-           design and called no design tool at all.
+        1. ``tool_calls`` holds a call to a tool in
+           ``SEQUENCE_PRODUCING_TOOLS``. The call is recorded by name
+           before its output is read, so a design tool that errored or
+           returned no sequence still counts as an attempt.
+        2. ``ml_prediction_report.json`` declares at least one design
+           run (see ``_ml_report_declares_design``). That report is the
+           plan's design objective in recorded form.
 
-        A run with neither signal is an analysis run. Returning False
-        there is the safe direction: it suppresses the prose scrape, so
-        the run reports no sequence rather than a model-invented one.
+        The goal text is not a signal. A keyword list cannot separate
+        "design an enhancer" from "analyse the design of this
+        enhancer", and it misses every design verb nobody thought to
+        add ("create", "build", "mutate", a noun-only goal). Both
+        errors are silent, and the false positive is the worse one: it
+        writes a sequence the run only quoted into
+        ``designed_sequence``.
 
-        Args:
-            user_goal: The original user goal. May be empty for legacy
-                callers, in which case only signal 1 applies.
+        A run with neither signal attempted no design and claims none.
+        ``_extract_sequence_from_text`` parks any sequence in the prose
+        under ``metadata`` instead of reporting it as this run's
+        output.
         """
         for call in self._result.tool_calls:
             bare_name = _strip_mcp_prefix(call.get("tool_name", ""))
             if bare_name in SEQUENCE_PRODUCING_TOOLS:
                 return True
-        return bool(DESIGN_INTENT_PATTERN.search(user_goal or ""))
+        return self._ml_report_declares_design()
 
-    def _extract_sequence_from_text(self, had_design_intent: bool) -> None:
+    def _ml_report_declares_design(self) -> bool:
+        """Report whether the AI/ML role's report declares a design run.
+
+        Reads ``${SESSION_DIR}/ml_prediction_report.json`` as the role
+        wrote it, without schema coercion: this runs before
+        master-report assembly and only needs to know whether any of
+        ``ML_REPORT_DESIGN_KEYS`` carries content. A missing,
+        unreadable or malformed report reads as "no design declared".
+        """
+        session_dir = self._session_dir()
+        if session_dir is None:
+            return False
+        report_path = session_dir / "ml_prediction_report.json"
+        if not report_path.exists():
+            return False
+        data = self._safe_load_json(report_path)
+        if not isinstance(data, dict):
+            return False
+        return any(data.get(key) for key in ML_REPORT_DESIGN_KEYS)
+
+    def _extract_sequence_from_text(self, attempted_design: bool) -> None:
         """Try to extract a designed sequence from the final agent text.
 
         No tool produced this sequence and no oracle scored it: the
-        regex reads the orchestrator's own prose. On a design run the
-        sequence is kept so a human can inspect what the run claimed,
-        and it is tagged ``prose_scrape`` so
+        regex reads the orchestrator's own prose. On a run that
+        attempted a design the sequence is kept so a human can inspect
+        what the run claimed, and it is tagged ``prose_scrape`` so
         ``_apply_sequence_provenance_guard`` can stop the run reporting
         success.
 
-        On an analysis run a sequence in the prose is not the run's
-        output — the agent may be quoting a reference element it read.
-        Writing it to ``designed_sequence`` there would fail the run for
-        doing its job. The match is recorded under
-        ``metadata["unattributed_final_text_sequence"]`` instead, so
-        nothing is lost, and ``designed_sequence`` stays unset.
+        On a run that attempted no design, a sequence in the prose is
+        not the run's output — the agent may be quoting a reference
+        element it read. Writing it to ``designed_sequence`` there
+        would claim a design the run never made. The match is recorded
+        under ``metadata["unattributed_final_text_sequence"]`` instead,
+        so nothing is lost, and ``designed_sequence`` stays unset.
 
         Args:
-            had_design_intent: Result of ``_run_had_design_intent``.
+            attempted_design: Result of ``_run_attempted_design``.
         """
         if self._result.designed_sequence:
             return  # Already have one from tool calls
@@ -1405,7 +1425,7 @@ class AgenticCREAgent:
             return
         # Take the longest match
         longest = max(matches, key=len)
-        if not had_design_intent:
+        if not attempted_design:
             self._result.metadata["unattributed_final_text_sequence"] = longest
             return
         self._set_designed_sequence(longest, SequenceProvenance.PROSE_SCRAPE)
@@ -2199,20 +2219,20 @@ class AgenticCREAgent:
         - PR-F: master report assembled from on-disk per-role reports
           (no-op when no role reports were produced — legacy path).
 
-        On a run that was trying to produce a design, a sequence that
-        came only from the agent's own text is reported as
+        On a run that attempted a design, a sequence that came only
+        from the agent's own text is reported as
         ``status="unverified_sequence"`` with ``success=False``. See
-        ``_apply_sequence_provenance_guard``. An analysis run is judged
-        by ``_run_had_design_intent`` to have wanted no design, so a
-        sequence quoted in its prose leaves its status alone.
+        ``_apply_sequence_provenance_guard``. A run that attempted no
+        design (``_run_attempted_design`` reads its recorded tool calls
+        and role reports) keeps its status, and a sequence quoted in
+        its prose is parked in ``metadata``.
 
         Args:
             user_goal: The original user goal. Used to populate
-                ``MasterReport.user_goal``, and read by
-                ``_run_had_design_intent`` to tell a design run from an
-                analysis run. May be empty for legacy
+                ``MasterReport.user_goal``. May be empty for legacy
                 callers — master report assembly still works (the
-                user_goal field will simply be empty).
+                user_goal field will simply be empty). It does not
+                decide whether the run attempted a design.
             clarifications: Captured 4-question clarification answers
                 (D-6). When None and the role-based pipeline produced
                 reports, falls back to ``_default_clarifications()``.
@@ -2220,12 +2240,11 @@ class AgenticCREAgent:
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
 
-        # Fallback: try extracting from text. Only a run that was trying
-        # to produce a design scrapes its own prose; on an analysis run a
-        # quoted sequence is not the run's output and must not fail it.
-        self._extract_sequence_from_text(
-            self._run_had_design_intent(user_goal)
-        )
+        # Fallback: try extracting from text. Only a run that attempted
+        # a design scrapes its own prose; on any other run a quoted
+        # sequence is not the run's output and must not be claimed as
+        # one.
+        self._extract_sequence_from_text(self._run_attempted_design())
 
         # A prose-scraped sequence is not a design. Runs before the
         # status block below so the "pending" branch cannot promote it

@@ -12,8 +12,8 @@ These tests pin:
 2. The tool path records provenance "tool" and still reports success.
 3. The default provenance is "unknown" — never readable as "tool".
 4. Every serializer a reader sees carries the provenance through.
-5. Only a run that was trying to produce a design scrapes its prose. An
-   analysis run that quotes a sequence keeps its own status.
+5. Only a run whose own record shows a design attempt scrapes its prose.
+   A run that attempted none and quotes a sequence keeps its status.
 6. A prose-scraped result carries no score, because no oracle scored the
    sequence it holds.
 """
@@ -31,11 +31,10 @@ from agenticcre.sdk.result import (
     SequenceProvenance,
 )
 
-# A goal whose verb names a design. ``_run_had_design_intent`` reads it, so a
-# run with this goal scrapes its own prose when no tool returned a sequence.
+# Goals used only to show that the wording of the goal changes nothing.
+# ``_run_attempted_design`` reads the run's recorded tool calls and role
+# reports, never the goal text.
 DESIGN_GOAL = "Design an MHB enhancer for myotome at 16hpf"
-
-# A goal with no design verb: the run was asked to analyse, not to design.
 ANALYSIS_GOAL = "Summarise the ATAC peaks near en2b at 16hpf"
 
 # A model-invented sequence: 100+ ATCG characters in the final text.
@@ -49,6 +48,33 @@ def _tool_call(payload: dict, tool: str = "mcp__optimization__decima_optimize") 
         "tool_name": tool,
         "tool_input": {},
         "tool_output": json.dumps(payload),
+    }
+
+
+def _errored_design_call(
+    tool: str = "mcp__optimization__decima_optimize",
+) -> dict:
+    """Build a design tool call that ran and returned an error.
+
+    ``_extract_results_from_tool_calls`` skips an error output, so the run
+    holds no sequence and no scores. The call is recorded by name, so
+    ``_run_attempted_design`` counts the run as a design attempt. This is
+    the smallest fixture for "the run tried to design and got nothing
+    back", which is when the prose scrape matters.
+    """
+    return {
+        "tool_name": tool,
+        "tool_input": {},
+        "tool_output": {"error": "GPU timeout"},
+    }
+
+
+def _ml_report_with_a_design_run() -> dict:
+    """Build an ml_prediction_report.json payload declaring one ISM run."""
+    return {
+        "model_used": "decima",
+        "objective": "log_gap",
+        "ism_runs": [{"seed": 1, "n_rounds": 10}],
     }
 
 
@@ -80,6 +106,7 @@ class TestProseScrapeIsNotSuccess:
 
     def test_scrape_path_does_not_report_success(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"The designed sequence is {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
@@ -90,6 +117,7 @@ class TestProseScrapeIsNotSuccess:
 
     def test_scrape_path_records_prose_scrape_provenance(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
@@ -100,6 +128,7 @@ class TestProseScrapeIsNotSuccess:
 
     def test_scraped_sequence_is_kept_for_inspection(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
@@ -108,6 +137,7 @@ class TestProseScrapeIsNotSuccess:
 
     def test_scrape_path_explains_itself_in_error_message(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
@@ -137,6 +167,7 @@ class TestProseScrapeIsNotSuccess:
     def test_guard_does_not_mask_an_existing_error_status(self):
         """An unrelated failure keeps its status; success still clears."""
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._result.status = "error"
         agent._result.error_message = "GPU node died"
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
@@ -236,6 +267,7 @@ class TestSerializersCarryProvenance:
 
     def test_to_dict_carries_prose_scrape(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         payload = agent.get_design_result(user_goal=DESIGN_GOAL).to_dict()
@@ -256,6 +288,7 @@ class TestSerializersCarryProvenance:
 
     def test_to_dict_is_json_serializable(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
         payload = agent.get_design_result(user_goal=DESIGN_GOAL).to_dict()
 
@@ -264,6 +297,7 @@ class TestSerializersCarryProvenance:
     def test_metadata_mirror_reaches_disk_writers(self):
         """``cli._save_results`` writes ``result.metadata`` verbatim."""
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
@@ -272,6 +306,7 @@ class TestSerializersCarryProvenance:
 
     def test_summary_names_the_provenance_and_warns(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         text = agent.get_design_result(user_goal=DESIGN_GOAL).summary()
@@ -293,6 +328,7 @@ class TestSerializersCarryProvenance:
 
     def test_fasta_header_carries_provenance(self):
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         fasta = agent.get_design_result(user_goal=DESIGN_GOAL).to_fasta()
@@ -315,6 +351,7 @@ class TestSerializersCarryProvenance:
             "candidates": [],
         }))
         agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+        agent._result.tool_calls.append(_errored_design_call())
         agent._hooks.session_dir = tmp_path  # type: ignore[attr-defined]
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
@@ -342,6 +379,7 @@ class TestPersistedSessionMetadata:
         instead of a status indistinguishable from a real design.
         """
         agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+        agent._result.tool_calls.append(_errored_design_call())
         agent._hooks.start_session("sess1", "Design MHB enhancer")
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
@@ -354,14 +392,14 @@ class TestPersistedSessionMetadata:
 
 
 class TestAnalysisRunKeepsItsStatus:
-    """An analysis run that quotes a sequence must not be failed.
+    """A run that quotes a sequence it did not design must not be failed.
 
     ``_extract_sequence_from_text`` used to fire whenever no tool
     returned a sequence, so a run whose job was to analyse something and
     whose final prose quoted a sequence was reported as
-    ``unverified_sequence``. That is a false negative, and false
-    negatives teach a reader to ignore the true positives.
-    ``_run_had_design_intent`` is the discriminator.
+    ``unverified_sequence``. That is a false alarm, and false alarms
+    teach a reader to ignore the true positives.
+    ``_run_attempted_design`` is the discriminator.
     """
 
     def test_analysis_goal_with_a_quoted_sequence_stays_completed(self):
@@ -410,55 +448,73 @@ class TestAnalysisRunKeepsItsStatus:
         assert result.status != STATUS_UNVERIFIED_SEQUENCE
         assert result.designed_sequence is None
 
+    def test_a_design_goal_without_a_design_attempt_claims_nothing(self):
+        """The gap the discriminator cannot close, pinned as it behaves.
 
-class TestDesignIntentDetection:
-    """What counts as "this run was trying to produce a design"."""
-
-    def test_design_verb_in_the_goal_counts(self):
+        The goal asked for a design, no design tool ran and no role
+        report declared one. The run cannot tell itself apart from an
+        analysis run, so it reports no sequence rather than claiming
+        one it never produced. The prose match stays readable in
+        ``metadata``.
+        """
         agent = AgenticCREAgent()
+        agent._final_text = f"Here is your enhancer: {PROSE_SEQUENCE}"
 
-        assert agent._run_had_design_intent(DESIGN_GOAL) is True
+        result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
-    def test_optimize_and_optimise_both_count(self):
-        agent = AgenticCREAgent()
+        assert result.designed_sequence is None
+        assert result.status != STATUS_UNVERIFIED_SEQUENCE
+        assert result.metadata["unattributed_final_text_sequence"] == (
+            PROSE_SEQUENCE
+        )
 
-        assert agent._run_had_design_intent("Optimize this CRE") is True
-        assert agent._run_had_design_intent("optimise the enhancer") is True
 
-    def test_engineer_counts(self):
-        agent = AgenticCREAgent()
+class TestDesignAttemptDetection:
+    """What counts as "this run attempted a design".
 
-        assert agent._run_had_design_intent("Engineer a myotome CRE") is True
+    The question is answered from what the run recorded: a call to a
+    sequence-producing tool, or an AI/ML role report declaring a design
+    run. The goal text is not read at all, because a keyword test fails
+    in both directions — it misses "create a 200 bp enhancer" and it
+    fires on "analyse the design of this enhancer".
+    """
 
-    def test_analysis_goal_does_not_count(self):
-        agent = AgenticCREAgent()
+    # Design requests a keyword list built from design/optimise/engineer
+    # does not match.
+    DESIGN_PHRASINGS = [
+        "Create a 200 bp enhancer for myotome at 16hpf",
+        "Generate a CRE that drives expression in the MHB",
+        "Build me a synthetic regulatory element",
+        "Find a candidate CRE for the notochord",
+        "Mutate this sequence to raise myotome activity",
+        "Boost expression with a new element",
+        "A candidate enhancer for myotome at 16hpf",
+    ]
 
-        assert agent._run_had_design_intent(ANALYSIS_GOAL) is False
+    # Analysis requests that a keyword list built from
+    # design/optimise/engineer matches by mistake.
+    ANALYSIS_PHRASINGS = [
+        "Analyse the design of this enhancer",
+        "Scan the designed sequence below for motifs",
+        "Review this engineered construct",
+        "Explain how to optimize CREs in general",
+    ]
 
-    def test_empty_goal_does_not_count(self):
-        agent = AgenticCREAgent()
-
-        assert agent._run_had_design_intent("") is False
-
-    def test_a_recorded_design_tool_call_counts_without_a_goal(self):
+    def test_a_recorded_design_tool_call_counts(self):
         agent = AgenticCREAgent()
         agent._result.tool_calls.append(_tool_call({"best_score": 0.5}))
 
-        assert agent._run_had_design_intent("") is True
+        assert agent._run_attempted_design() is True
 
     def test_a_design_tool_that_errored_still_counts(self):
         """The call is recorded by name before its output is read.
 
         ``_extract_results_from_tool_calls`` skips an error output, so
-        the run has no sequence and no scores. It was still a design
-        run, and its prose scrape must still be refused.
+        the run has no sequence and no scores. It still attempted a
+        design, and its prose scrape must still be refused.
         """
         agent = AgenticCREAgent()
-        agent._result.tool_calls.append({
-            "tool_name": "mcp__optimization__decima_optimize",
-            "tool_input": {},
-            "tool_output": {"error": "GPU timeout"},
-        })
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal="")
@@ -467,13 +523,89 @@ class TestDesignIntentDetection:
         assert result.sequence_provenance == "prose_scrape"
         assert result.success is False
 
+    def test_every_sequence_producing_tool_counts(self):
+        """Each tool that can populate the field marks an attempt."""
+        for tool in [
+            "decima_optimize",
+            "ledidi_optimize",
+            "similarity_optimize",
+            "multi_init_optimize",
+            "ledidi_edit",
+        ]:
+            agent = AgenticCREAgent()
+            agent._result.tool_calls.append(
+                _errored_design_call(tool=f"mcp__optimization__{tool}")
+            )
+
+            assert agent._run_attempted_design() is True, tool
+
     def test_an_analysis_tool_call_does_not_count(self):
         agent = AgenticCREAgent()
         agent._result.tool_calls.append(_tool_call(
             {"motifs": []}, tool="mcp__analysis__jaspar_scan",
         ))
 
-        assert agent._run_had_design_intent("") is False
+        assert agent._run_attempted_design() is False
+
+    def test_an_ml_report_declaring_a_design_run_counts(self, tmp_path: Path):
+        """The plan's design objective, as the AI/ML role recorded it."""
+        (tmp_path / "ml_prediction_report.json").write_text(
+            json.dumps(_ml_report_with_a_design_run())
+        )
+        agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+        agent._hooks.session_dir = tmp_path  # type: ignore[attr-defined]
+
+        assert agent._run_attempted_design() is True
+
+    def test_an_ml_report_with_no_design_run_does_not_count(
+        self, tmp_path: Path
+    ):
+        """Forward inference on someone else's candidates is not a design."""
+        (tmp_path / "ml_prediction_report.json").write_text(json.dumps({
+            "model_used": "decima",
+            "candidate_predictions": [{"candidate_index": 0, "log_gap": 0.2}],
+            "ism_designs": [],
+        }))
+        agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+        agent._hooks.session_dir = tmp_path  # type: ignore[attr-defined]
+
+        assert agent._run_attempted_design() is False
+
+    def test_a_malformed_ml_report_does_not_count(self, tmp_path: Path):
+        """An unreadable report claims nothing."""
+        (tmp_path / "ml_prediction_report.json").write_text("{not json")
+        agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+        agent._hooks.session_dir = tmp_path  # type: ignore[attr-defined]
+
+        assert agent._run_attempted_design() is False
+
+    def test_a_run_with_no_record_of_a_design_does_not_count(self):
+        agent = AgenticCREAgent()
+
+        assert agent._run_attempted_design() is False
+
+    def test_goal_wording_alone_never_counts(self):
+        """Neither phrasing list moves the answer, in either direction."""
+        for goal in self.DESIGN_PHRASINGS + self.ANALYSIS_PHRASINGS:
+            agent = AgenticCREAgent()
+            agent._final_text = f"{goal}: {PROSE_SEQUENCE}"
+
+            result = agent.get_design_result(user_goal=goal)
+
+            assert result.designed_sequence is None, goal
+            assert result.status != STATUS_UNVERIFIED_SEQUENCE, goal
+
+    def test_a_design_attempt_is_refused_under_any_wording(self):
+        """Once a design tool ran, the wording of the goal is irrelevant."""
+        for goal in self.DESIGN_PHRASINGS + self.ANALYSIS_PHRASINGS:
+            agent = AgenticCREAgent()
+            agent._result.tool_calls.append(_errored_design_call())
+            agent._final_text = f"{goal}: {PROSE_SEQUENCE}"
+
+            result = agent.get_design_result(user_goal=goal)
+
+            assert result.status == STATUS_UNVERIFIED_SEQUENCE, goal
+            assert result.success is False, goal
 
 
 class TestProseScrapeCarriesNoScore:
@@ -542,6 +674,7 @@ class TestProseScrapeCarriesNoScore:
     def test_a_run_without_scores_keeps_the_plain_message(self):
         """No scores moved means no claim that any were."""
         agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_errored_design_call())
         agent._final_text = f"Final sequence: {PROSE_SEQUENCE}"
 
         result = agent.get_design_result(user_goal=DESIGN_GOAL)

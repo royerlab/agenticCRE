@@ -216,7 +216,7 @@ class TestResultExtraction:
     def test_extract_sequence_from_text(self):
         agent = AgenticCREAgent()
         agent._final_text = "Here is the designed sequence: " + "ATCGATCG" * 30
-        agent._extract_sequence_from_text(had_design_intent=True)
+        agent._extract_sequence_from_text(attempted_design=True)
         assert agent._result.designed_sequence is not None
         assert len(agent._result.designed_sequence) >= 100
 
