@@ -37,11 +37,20 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _real_grelu_available() -> bool:
-    """Report whether the gReLU package itself can be imported here."""
+    """Report whether the gReLU package itself can be imported here.
+
+    This follows the same rule as ``ensure_grelu()``, and for the same reason.
+    A returned False skips the parity comparison, so reading every import
+    failure as "gReLU is absent" would skip the comparison quietly on a
+    machine where gReLU is installed and broken. Only a missing top-level
+    ``grelu`` counts as absent; every other import failure propagates.
+    """
     try:
         import grelu  # noqa: F401
-    except ImportError:
-        return False
+    except ModuleNotFoundError as exc:
+        if exc.name == "grelu":
+            return False
+        raise
     return not is_stub()
 
 
