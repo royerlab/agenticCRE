@@ -5,16 +5,15 @@
 This document covers two things: how to handle credentials in this repository, and how to report
 a vulnerability in it. That is its whole scope.
 
-It is not the project's position on safety. Three other documents hold the rest, and a reader
-looking for any of them should go there rather than inferring an answer from this file:
+It is not the project's position on safety. Two other documents hold the rest, and a reader
+looking for either of them should go there rather than inferring an answer from this file:
 
 | Question | Document |
 |---|---|
 | What the software is for, where its predictions hold, and what its output does not show | [docs/responsible-use.md](docs/responsible-use.md) |
-| What the repository records about the live zebrafish work, and what it does not | [docs/animal-ethics.md](docs/animal-ethics.md) |
 | What a live agent run is permitted to do on the host machine | [README.md](README.md), section "Security: what a live run grants" |
 
-The third of those is the one most often assumed to live here. It does not. A live agent run
+The second of those is the one most often assumed to live here. It does not. A live agent run
 receives an unsandboxed shell on the machine you start it from, and this document implements no
 control over that. Read the README section before the first live command.
 
@@ -90,12 +89,20 @@ Commit a template and ignore the filled-in file. Commit `configs/config.template
 Single-cell and imaging data in this project may be unpublished, and some of it belongs to
 collaborators.
 
-- Every `data/` subdirectory is in `.gitignore`.
+- Four `data/` subdirectories are in `.gitignore`: `data/raw/`, `data/processed/`,
+  `data/profiles/` and `data/similarities/` (`.gitignore`). No other `data/` path is ignored, and
+  29 files under `data/` are tracked (`git ls-files data/ | wc -l`). Put new data in one of those
+  four directories, or add the path to `.gitignore` before the first commit. Do not assume a
+  `data/` path is ignored because of where it sits.
 - Keep data outside the repository where you can. Use a symlink: `ln -s /path/to/data data/raw`.
 - Record the source of each dataset in `docs/reference/DATA.md` without committing the data.
 
-The zebrafish checkpoint and eight zebrafish data artifacts are lab-internal and have no public
-source. `README.md`, section "Model weights and access", holds the detail.
+Eight zebrafish data artifacts are lab-internal. `src/agenticcre/data/data_manifest.yaml`
+records a planned Zenodo deposition for each one and no record identifier yet: every `doi` field
+reads `TBD`. The zebrafish checkpoint is different. The manifest gives it Zenodo record 20348536
+and DOI 10.5281/zenodo.20348536, and records that as of 2026-09-10 the published file under that
+record is the wrong checkpoint, with a re-upload pending. Read the manifest entry before you
+treat either as published. `README.md`, section "Model weights and access", holds the rest.
 
 ## Pre-commit hooks
 

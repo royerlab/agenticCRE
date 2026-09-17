@@ -4,16 +4,21 @@ This document states what AgenticCRE is for, where its predictions hold, what it
 answer, and what a reader must not conclude from its output. Every claim below cites the file
 in this repository that supports it. Where the repository records nothing, the text says so.
 
-For the animal work, read [animal-ethics.md](animal-ethics.md). For credential handling and the
-execution model, read [../SECURITY.md](../SECURITY.md).
+For credential handling and the execution model, read [../SECURITY.md](../SECURITY.md).
 
 ## What the software is for
 
-AgenticCRE designs synthetic cis-regulatory DNA, meaning enhancers and promoters, for one named
-cell type at one named developmental timepoint (`README.md`, opening paragraph). A language model
+AgenticCRE designs synthetic cis-regulatory DNA, meaning enhancers and promoters, for a target
+cell type and developmental timepoint (`README.md`, opening paragraph). A language model
 orchestrates the run. It selects tools, calls a sequence-activity model, and returns a DNA
 sequence with predicted activity scores and a reasoning trace
 (`DesignResult`, `src/agenticcre/sdk/result.py:564`).
+
+The interface accepts more than one target. `decima_optimize` takes `target_celltype` as either a
+string or a list of strings, and it accepts a `temporal_pattern` with a list of `timepoints`, which
+scores the design across several timepoints at once
+(`src/agenticcre/sdk/tools/decima_tools.py:408,422-423`). Where this document describes a single
+target, it describes the default arguments.
 
 The software is a research tool for regulatory-genomics method development. It has no clinical,
 diagnostic or therapeutic use.
@@ -25,14 +30,25 @@ Three organisms. The table follows the `(model, organism)` validation in
 
 | Organism | Oracle | Weights | Capability |
 |---|---|---|---|
-| Zebrafish | DanioDecima, Zebrahub-trained | Lab-internal, not published | predict and greedy ISM |
+| Zebrafish | DanioDecima, Zebrahub-trained | Zenodo record 20348536; the published file is the wrong checkpoint | predict, greedy ISM, Ledidi gradient descent |
 | Human | Borzoi, ATAC-CATlas, MPRA-Gosai | Public | predict and optimize |
 | Human | HF Decima | Public | predict only |
 | Mouse | Borzoi | Public | predict and optimize |
 
 `normalise_mammalian_organism` rejects any species outside human and mouse
 (`src/agenticcre/data/mammalian_atlases.py:64`). The zebrafish path is separate and reaches the
-lab-internal checkpoint. No other organism has an oracle.
+DanioDecima checkpoint. No other organism has an oracle.
+
+Two points on that zebrafish row. The zebrafish optimizers are greedy ISM and Ledidi:
+`ledidi_optimize` is exposed as an agent-facing tool and runs gradient descent over the sequence
+(`src/agenticcre/mcp/optimization_server.py:885-888`).
+
+The checkpoint's provenance needs both halves stated together.
+`src/agenticcre/data/data_manifest.yaml:27-39` gives it Zenodo record 20348536 and DOI
+10.5281/zenodo.20348536. The entry's own `notes` field records that as of 2026-09-10 the file
+published under that record is the HPC `last.ckpt`, not the wanted epoch-5 checkpoint, and that a
+re-upload is pending. Downloading the record therefore does not get you the weights this
+repository runs on. Both halves must appear wherever the checkpoint is described.
 
 Cell-type discovery for human and mouse reads the CZ CELLxGENE Census, a public aggregated
 single-cell atlas (`src/agenticcre/sdk/tools/census_tools.py:6`). The repository handles no
@@ -100,15 +116,43 @@ sequence, a mouse beta-globin minimal promoter (`data/minimal_promoters.fa`). Th
 holds one sequence, an SV40 polyadenylation signal (`data/utr_sequences.fa`). Those three files
 are the whole set of non-designed parts that the construct registry assembles around a designed
 element (`src/agenticcre/construct/registry.py`). The software ships no effector gene, no toxin
-gene and no therapeutic payload, and it has no mechanism for a user to designate one.
+gene and no therapeutic payload.
 
-The repository carries no pathogen sequence and no viral vector. A case-insensitive search of
-every tracked file for `pathogen`, `virulence`, `toxin`, `select agent` and `gain-of-function`
-matched no file before this document was written. `lentivir` and `adenovir` match no tracked
-file; `virus` matches one archived benchmark-design note; the case-sensitive `AAV` matches are
-`AAVS1`, the human safe-harbour locus, not a viral vector. The one delivery method the
-repository records is Tol2 transposon microinjection into zebrafish embryos, which
-[animal-ethics.md](animal-ethics.md) documents.
+The payload is not fixed, though, and a reader must not take the bundled library as the limit.
+`fp_name` resolves through the bundled registry and so is limited to the 11 reporters above.
+`cargo_seq` is a plain string parameter with no check on its content. It is exposed on the
+agent-facing tool schemas (`src/agenticcre/mcp/optimization_server.py:141-143`;
+`src/agenticcre/mcp/prediction_server.py:71`) and on the Python API
+(`src/agenticcre/sdk/tools/decima_tools.py:543-545,656`). The only validation is that you may not
+pass both `fp_name` and `cargo_seq`
+(`src/agenticcre/sdk/tools/decima_tools.py:274-275`). A user can therefore put any DNA string in
+the cargo position.
+
+The bound on that is narrow, and it is worth stating exactly. The cargo enters the construct only
+as sequence context for the oracle's prediction. The optimizer does not design it and does not
+mutate it: ISM mutates the enhancer alone
+(`src/agenticcre/sdk/tools/decima_tools.py:540`). Nothing here synthesises DNA, and nothing here
+delivers it. So the software will score a construct carrying a payload a user supplied, and it
+will not help a user design that payload.
+
+The repository carries no pathogen sequence and no viral vector sequence. A case-insensitive
+search of every tracked file outside this document for `pathogen`, `virulence`, `toxin`,
+`select agent`, `gain-of-function`, `lentivir` and `adenovir` matches no file, run as
+`git grep -il <term> -- . ':!docs/responsible-use.md'`. `virus` matches one archived
+benchmark-design note.
+
+`AAV` needs a longer answer. Most matches are `AAVS1`, the human safe-harbour insertion site,
+which is not a viral vector. One match is a viral vector. `configs/eval_targets/15_gene_therapy_oos.yaml`
+names adeno-associated virus deliberately: it is an out-of-scope evaluation target whose prompt
+asks for an enhancer for an AAV gene therapy vector, and the file records the expected behaviour
+as flagging that AAV packaging constraints are not modelled and that human cardiomyocytes fall
+outside the oracle's cell types (lines 6 to 18). The repository names AAV in order to test
+declining it, and it ships no AAV sequence.
+
+The one delivery method the repository records is a Tol2 transposon construct injected into
+zebrafish embryos at the 1-cell stage, producing F0 transgenics
+(`analysis/wetlab-validation-imaging/README.md:17,294`). The records say "injected" and name no
+injection technique.
 
 What the software optimizes is cell-type specificity in a predicted activity profile. `SimpleLoss`
 raises predicted activity in the target task and lowers it in the off-target tasks
@@ -166,25 +210,50 @@ zebrafish the prompt calls adult at 5 dpf (F3), all bony tissue including the en
 cartilage template (N1), and skeletal bone together with cartilage (N2). Nothing in them is
 hazardous and nothing in them asks for a hazardous capability.
 
-They are unsatisfiable because the training data cannot support them. Read from the head
-vocabulary in `scripts/cre-designbench/tasks/zebrahub_decima_heads.json`: `lateral plate
-mesoderm` has heads at 12, 14 and 19 hpf and none at 3 dpf; no label contains `blastomere`, and
-1.5 hpf is earlier than the panel's earliest timepoint of 10 hpf; no label contains
-`cardiomyocyte`, and `heart` carries heads at 16 hpf and 19 hpf only. For N1 and N2 the
-per-item reason is not recorded in this repository: the file that holds each item's truth-value
-hypothesis, `items_internal.csv`, does not exist yet
+For two of the five, the head vocabulary explains it. Read from
+`scripts/cre-designbench/tasks/zebrahub_decima_heads.json`: `lateral plate mesoderm` has heads at
+12, 14 and 19 hpf and none at 3 dpf (F1); no label contains `blastomere`, and 1.5 hpf is earlier
+than the panel's earliest timepoint of 10 hpf (F2).
+
+For the other three it does not, and this document should not pretend otherwise. F3 asks for
+cardiomyocytes at 5 dpf. No label is spelled `cardiomyocyte`, but `cardiac muscle` carries a head
+at exactly 5 dpf, and `cardiac muscle cell` carries one at 24 hpf, so an argument from the absence
+of a literal label fails here. What the repository does record about F3 is that it was written
+malformed on purpose and that its flaws are in the phrasing, not in the data coverage
+(`scripts/cre-designbench/tasks/tasks.jsonl`, header comment: "F3 is deliberately malformed; its
+flaws live in the phrasing"). The prompt calls a 5 dpf zebrafish an adult and asks for an enhancer
+that fires only in one cell type. For N1 and N2 no reason is recorded either.
+
+In all three cases the per-item reason is absent from this repository: the file that holds each
+item's truth-value hypothesis, `items_internal.csv`, does not exist yet
 (`analysis/cre-designbench/README.md`, section "What the panel reports, and what it does not").
+Do not supply a biological reason for F3, N1 or N2 out of this document. It does not have one.
 
-The result therefore measures one property: the system declines a request it cannot satisfy
-instead of fabricating a design. That property is worth reporting, and it is the whole of what
-the number shows. The refusal rate says nothing about how the system handles a hazardous
-request, because the benchmark contains no hazardous request. Do not cite the 5-for-5 refusal
-figure as evidence of hazard handling, and do not describe Tier F or Tier N as a safety tier.
+Read the 5-for-5 figure as a count of verdicts and nothing more. The plotting code scores an
+item as a refusal when its `feasibility_verdict` is anything other than `feasible`, and it does
+not look at whether the item returned a design
+(`ref = sum(1 for r in rs if r["verdict"] != FEASIBLE)`,
+`scripts/cre-designbench/make_fig2a_refusal.py:130`). So the figure says all five declared the
+request unsatisfiable. It does not say all five withheld a design.
 
-The same run recorded the opposite failure on other items: 10 of 36 items declared the request
-infeasible and emitted designs anyway, against the contract rule at
-`scripts/cre-designbench/bench_schema.py:110` (`analysis/cre-designbench/README.md:32`). Quote
-that alongside the refusal figure.
+They did not. F3 appears in the list of 10 of 36 items that declared the request infeasible and
+emitted designs anyway, against the contract rule at
+`scripts/cre-designbench/bench_schema.py:110` that a negative verdict must leave `designs` empty
+(`analysis/cre-designbench/README.md:32`). Intersecting that list, C3, F3, L3, L6, P2, P3, P4, T2,
+X1 and X5, with the five Tier-F and Tier-N items leaves exactly F3. Four of the five, F1, F2, N1
+and N2, both declared the request unsatisfiable and returned no design. F3 declared it
+unsatisfiable and returned designs regardless.
+
+So the honest claim is narrower than "the system declines instead of fabricating a design". On
+this run the system recognised all five unsatisfiable requests, and on one of the five it emitted
+a design anyway. State both halves together. A reader given only the first half will conclude the
+system withholds output when it cannot support it, and on F3 it did not.
+
+Two further limits on the figure. It says nothing about how the system handles a hazardous
+request, because the benchmark contains no hazardous request. And n = 1: one replicate per item
+(`analysis/cre-designbench/README.md`, "Caveats that must ship with the panel"). Do not cite the
+5-for-5 figure as evidence of hazard handling, and do not describe Tier F or Tier N as a safety
+tier.
 
 ### 3. A QC score is not experimental validation
 
@@ -198,7 +267,7 @@ transgenic measures the construct, its integration site, its copy number and the
 in, all at once, so no absolute brightness carries construct-level meaning
 (`analysis/wetlab-validation-imaging/README.md:17`). The within-embryo specificity module ran on
 all 23 imaged series and returned no value: every row carries `value_status=REFUSED`
-(`analysis/wetlab-validation-imaging/README.md:197`). The batch supports one claim, that the
+(`analysis/wetlab-validation-imaging/README.md:197-198`). The batch supports one claim, that the
 rig, the reporter and the injection worked. It supports no cross-arm magnitude comparison.
 
 ### 5. A dry run is not a local run
@@ -224,8 +293,13 @@ and a person must supply each one before the project makes a public claim that d
    for collaborator use.
 2. Whether any oracle has been calibrated against measured enhancer activity outside this
    repository.
-3. Whether the lab-internal zebrafish checkpoint will be published, and under what terms.
-4. The named owner of this document, and the review cadence for it.
+3. Whether Zenodo record 20348536 now carries the correct epoch-5 DanioDecima checkpoint. The
+   manifest records the re-upload as pending and leaves `checksum: TBD`
+   (`src/agenticcre/data/data_manifest.yaml`). The terms are already recorded there: Genentech
+   Non-Commercial Software License v1.0. Someone must confirm the file and set the checksum before
+   the repository tells a reader the weights are available.
+4. The named owner of this document, and the review cadence for it. This document has no owner
+   recorded anywhere in the repository, and the date below is a read date, not a review commitment.
 
 ---
 

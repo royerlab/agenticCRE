@@ -386,8 +386,6 @@ on your own host before you budget for it.
 - [docs/](docs/README.md): documentation index
 - [docs/responsible-use.md](docs/responsible-use.md): what the software is for, the oracles'
   domain of validity, what the tool refuses, and what its output does not show
-- [docs/animal-ethics.md](docs/animal-ethics.md): what this repository records about the live
-  zebrafish work, and the gaps a person must fill in before publication
 - [docs/reference/DATA.md](docs/reference/DATA.md): external data and model paths
 - [SECURITY.md](SECURITY.md): credential handling and vulnerability reporting
 - [CONTRIBUTING.md](CONTRIBUTING.md): developer guide (project structure, tools, CLI, testing)
