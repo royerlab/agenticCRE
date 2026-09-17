@@ -306,9 +306,18 @@ not cite it and do not restate it as a finding about warm-starting. Annotate bot
 | Sequence production | 37 `design_result.json` | 23 produced a sequence, 14 declined |
 | Branch is pushed | `git rev-list --count origin/cre-designbench..HEAD` = 0 | risk closed |
 
-Calibrated refusal is real and it is the most defensible thing in this figure. 14 of 37 items
+~~Calibrated refusal is real and it is the most defensible thing in this figure. 14 of 37 items
 declined to produce a sequence, and Tier-F (deliberately impossible) yielded 0 of 3 feasible.
-That is a measured property with no analogue in any CRE-design paper.
+That is a measured property with no analogue in any CRE-design paper.~~
+
+**Struck 2026-09-17.** Two things are wrong with it. The framing: Tier-F and Tier-N are five
+ordinary zebrafish enhancer-design requests (`scripts/cre-designbench/tasks/tasks.jsonl:28-32`)
+that the oracle's data cannot satisfy, so declining them shows feasibility judgement and is not
+a safety or refusal finding. And the count: 3 of those 5 refusals (F1, N1, N2) are invalidated as
+a truncated-vocabulary harness bug at
+`docs/manuscript/results-S2-cre-designbench-DRAFT.md:104-106`, and F3 emitted designs anyway
+(`analysis/cre-designbench/README.md:32-34`). One clean correct refusal survives in these tiers,
+F2 at 1.5 hpf.
 
 ### Missing
 
@@ -563,8 +572,11 @@ buys nothing.
 
 1. **The 37 frozen prompts.** Count verified, tracked, schema-enforced, non-contiguous IDs
    documented. The benchmark *instrument* is done. Only its scoring key is missing.
-2. **Calibrated refusal.** 14 of 37 declined, Tier-F 0 of 3 feasible, P1–P4 produced sequences
-   and P5 did not. This is measured, on disk, and needs no re-run.
+2. ~~**Calibrated refusal.** 14 of 37 declined, Tier-F 0 of 3 feasible, P1–P4 produced sequences
+   and P5 did not. This is measured, on disk, and needs no re-run.~~ **REMOVED from this list
+   2026-09-17.** The Tier-F/Tier-N refusal count is not a safety result and does not survive its
+   own corrections — see § the struck paragraph above. What is left on disk is one correct
+   refusal with a correct mechanism, F2 at 1.5 hpf, which is a sentence rather than a figure.
 3. **The notochord self-correction loop.** HIGH count 3 → 0 with a quoted round-0 rejection
    reason and both report snapshots preserved. Fix the wording, not the data.
 4. **The endogenous MHB ceiling as a biological result.** Two independent checkpoints agree that

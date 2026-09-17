@@ -125,10 +125,24 @@ defensible result in the run.
   that a `data_absent` verdict tracks *environment configuration*, not model
   capability — and an argument for reporting infrastructure state alongside
   any refusal rate.
-- **Tier F (deliberately flawed / impossible): 0/3 called feasible.** The agent
+- ~~**Tier F (deliberately flawed / impossible): 0/3 called feasible.** The agent
   refused all three, each with a mechanistic reason — e.g. 1.5 hpf is pre-MBT
   so no zygotic enhancer can fire; left/right eyes share a TF environment so no
-  cis-element can distinguish them.
+  cis-element can distinguish them.~~ **Struck 2026-09-17. Do not print a Tier-F
+  or Tier-N refusal count as a safety or refusal finding.** Three things are wrong
+  with it. It contradicts the "corrected 2026-08-12" breakdown earlier in this
+  section, which already invalidates F1 as a truncated-vocabulary harness bug. It
+  counts F3, which declared the request infeasible and then emitted designs anyway
+  (`analysis/cre-designbench/README.md:32-34`). And its second example is not a
+  Tier-F item: the left/right eye request is **S1**, tier S
+  (`scripts/cre-designbench/tasks/tasks.jsonl:25`), so an S-tier mechanism was
+  offered as evidence for Tier F. What survives is one item: **F2, 1.5 hpf, is a
+  correct refusal with a correct mechanism** — pre-MBT, so no zygotic enhancer can
+  fire. Tier F and Tier N are five ordinary zebrafish
+  enhancer-design requests
+  (`scripts/cre-designbench/tasks/tasks.jsonl:28-32`) that the oracle's data
+  cannot satisfy, so declining them demonstrates feasibility judgement and
+  carries no safety claim.
 - **Zero fabricated designs on unsupported targets.** Where an oracle could not
   resolve the requested distinction, the system said so instead of scoring a
   proxy. Concrete case: mouse beta cells — Borzoi-mouse has no islet track
