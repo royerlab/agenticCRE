@@ -3,8 +3,8 @@
 Evidence base for the reproducibility / portability panel. Promoted off scratch so the
 numbers are verifiable and script-reproducible from committed data.
 
-Source run: 2026-05-20, `scripts/evaluation/run_reproducibility_eval.py`. Written up in
-`docs/archive/evaluation/cross-model-reproducibility-2026-05-20.md`.
+Source run: 2026-05-20, `scripts/evaluation/run_reproducibility_eval.py`. The internal
+write-up of that run is not part of the public release.
 
 ## Scope — read this before captioning any figure
 
@@ -90,8 +90,9 @@ time". Sonnet for comparison: `n_seeds` differs in 8 of 30, `caveat` in 1 of 30.
 
 ### Correction: the run-level figure is 26/30, not 27/30
 
-`docs/archive/evaluation/cross-model-reproducibility-2026-05-20.md` states 27/30 for Sonnet at
-lines 10 and 70, and describes "the 3 variance points". The script finds **four** deviations in
+The internal write-up of this run stated 27/30 for Sonnet and described "the 3 variance
+points". It is not part of the public release, so the figure it published cannot be reread
+here; this correction is the surviving record of it. The script finds **four** deviations in
 four distinct runs:
 
 | target | run_idx | axis | chose | modal |

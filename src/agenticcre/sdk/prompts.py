@@ -846,7 +846,7 @@ Whether or not revise rounds occurred, assemble the master report:
   emit the markdown summary; the parent persists the full JSON.
 - Preserve the comp-biologist's ``coverage_caveat`` data and
   negative-evidence phrasing when you summarize. The motif policy
-  in ``docs/status/human-curation-review.md`` §3 is binding —
+  in ``docs/reference/human-curation-review.md`` §3 is binding —
   paraphrasing in a way that drops "no [DB] motif hit at
   threshold X" qualifiers is a regression.
 """
@@ -944,7 +944,7 @@ The reasoning trace should contain enough detail to write a Methods section:
 #
 # This is KNOWLEDGE, not RECIPES. The agent reasons about tool selection
 # from these facts; it does NOT pattern-match against pre-baked sequences.
-# See docs/strategy/workstream-priority-2026-05-02-master.md § M1-domain.
+# The workstream priority document that scoped M1-domain is not part of the public release.
 
 REGULATORY_DESIGN_KNOWLEDGE = """
 ## Regulatory sequence design context

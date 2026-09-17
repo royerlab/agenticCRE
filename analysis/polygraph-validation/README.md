@@ -1,6 +1,6 @@
 # Polygraph OOD discrimination-validation (Task 8)
 
-The real-reference work (Tasks 1-7, `docs/superpowers/plans/2026-07-23-polygraph-real-references.md`)
+The real-reference work (Tasks 1-7; its plan document is not part of the public release)
 gave `polygraph_score` and `quick_ood_score` real biological references (a natural zebrafish CRE
 catalog and DanioDecima training windows) instead of a synthetic fallback. That work *assumed* the
 underlying k-mer `ood_percentile` signal discriminates real, in-distribution sequences from

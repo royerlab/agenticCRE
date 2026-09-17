@@ -466,7 +466,7 @@ def generate_seeds(
     if strategy == "atac_peaks":
         raise NotImplementedError(
             "scATAC-seq peak lookup is not yet implemented. "
-            "See docs/design/gene-initialize/seed-strategy-design.md"
+            "Use strategy='random' or supply start sequences directly."
         )
 
     rng = np.random.RandomState(random_seed)

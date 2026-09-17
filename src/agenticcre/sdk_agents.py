@@ -1217,8 +1217,8 @@ def get_baseline_prompt_for_sdk(organism: str = "zebrafish") -> str:
     questions" instruction below. The structured fields are pure facts and
     uniform across organisms.
 
-    See docs/superpowers/specs/2026-06-02-no-harness-baseline-design.md
-    (gap-attribution decision §6.5: full-harness claim).
+    The design record for the no-harness baseline, including the gap-attribution
+    decision this paragraph implements, is not part of the public release.
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     facts = (
