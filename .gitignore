@@ -382,3 +382,17 @@ analysis/designbench-review/designbench-review-v2.html
 # and reproduced by the generator.
 analysis/designbench-review/designbench-review-v3.html
 analysis/designbench-review/runs-*.json
+
+# Wet-lab validation imaging: LOCAL-ONLY, and this is not a file-size policy.
+# The theme holds 12 microscope images of a colleague's zebrafish embryos and a
+# README describing an unpublished experiment, naming who did the bench work and
+# recording that the batch carried no negative control. No consent to publish any
+# of it is recorded anywhere in this repository, and this repository is going
+# public. Untracked 2026-09-17. The files stay on disk in every worktree that
+# already has them, and the full history including the 2026-09-17 retraction is
+# preserved, so nothing is lost.
+#
+# Do NOT re-add any path under here without a recorded consent decision from the
+# person who did the bench work. Last rule in the file, so it wins over the
+# analysis/*/figures re-include above.
+analysis/wetlab-validation-imaging/
