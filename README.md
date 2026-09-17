@@ -127,7 +127,8 @@ The zebrafish checkpoint has no public source. `data_manifest.yaml` gives its re
 placeholder `TBD-org/daniodecima` and its fallback as a path under `/hpc/scratch`, so
 `agenticcre fetch-data --list --tier 2` reports it as `legacy-hpc` on a lab machine and resolves
 nothing on a machine that cannot reach that path. Eight further zebrafish artifacts (the Zebrahub
-atlases, the ATAC peaks, the peak-metadata cache and the sequence embeddings) carry `doi: TBD`.
+atlases, the ATAC peaks, the peak-metadata cache and the sequence embeddings) carry
+`source: {type: zenodo, doi: "TBD"}`.
 Every zebrafish result in this project therefore runs through weights and data that a reader
 outside the lab cannot obtain today. `docs/reference/DATA.md` and
 `docs/reference/decima-checkpoints.md` hold the detail.
@@ -240,8 +241,8 @@ Verify the install:
 env TEST_MODE=fast .venv/bin/python -m pytest tests/unit -q
 ```
 
-> `make doctor` is conda-oriented. On a `uv` setup its `conda`, `env` and `agenticcre` lines read
-> FAIL even when the install is healthy. Trust the test run instead.
+> `make doctor` is conda-oriented. On a `uv` setup its `conda` and `agenticcre` lines read FAIL
+> and its `env` line reads MISSING, even when the install is healthy. Trust the test run instead.
 >
 > Native Windows setup is undocumented. Use WSL2 and follow the Linux steps.
 
@@ -267,7 +268,8 @@ if result.master_report is not None:
 
 `claude-opus-4-7` is the default for `AgenticCREAgent`, for `AgenticCREAgent.run` and for
 `agenticcre design --engine sdk`. The legacy engine behind `--engine legacy` and `--dry-run`
-defaults to `claude-opus-4-6`, because it sends a `temperature` that newer models reject.
+defaults to `claude-opus-4-6` because it sends a raw `temperature`, which `cli/main.py:205`
+records as rejected by newer models. The SDK-native path sends no raw `temperature`.
 
 ### Command-line interface
 
@@ -279,7 +281,7 @@ agenticcre design "Design a muscle-specific enhancer at 16hpf" -O results/myotom
 agenticcre design --dry-run "Design an eye enhancer at 24hpf"
 
 # Predict and browse cell types. Both need the lab-internal zebrafish checkpoint.
-agenticcre predict "$SEQUENCE"        # 200 bp; routes to SLURM from a login node
+agenticcre predict "$SEQUENCE"        # routes to SLURM from a login node
 agenticcre list-celltypes --timepoint 24hpf
 
 # Stream the SDK-native agent with the full terminal UI (reasoning, tool calls, ISM viewer)
@@ -295,8 +297,8 @@ The viewers below read files that an earlier run wrote. The paths are examples; 
 ships no `results/` or `logs/` directory. Point `agenticcre watch` at a file that does not exist
 and it prints the banner, the path it is watching, and a panel reading `Waiting for optimization
 data...`. It then polls every 1.5 s and exits after five minutes, with no error and no summary.
-The two timeouts are 300 s before the first row arrives and 60 s after the last one. Only
-`--poll-interval` is on the command line; neither timeout is.
+The two timeouts are 300 s before the first row arrives and 60 s after the last one. Neither is
+on the command line; `watch` exposes only `--poll-interval` and `--metric`.
 
 ```bash
 # Point these at output that an earlier run produced.
@@ -339,8 +341,8 @@ and still reports success. With the mouse mm10 genome absent from `AGENTICCRE_DA
 unit command gives 1394 passed and 11 skipped, because seven mouse-reference tests skip instead
 of running. Run `agenticcre fetch-data --list` when your skip count is higher than 4.
 
-Wall time is not a stable figure. The unit suite took between 143 s and 175 s across four runs on
-a shared login node.
+Wall time is not a stable figure. Six runs of the unit suite on a shared login node spanned
+143 s to 912 s. Time the run on your own host before you budget for it.
 
 ## References
 
