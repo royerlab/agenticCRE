@@ -123,8 +123,8 @@ Checked against `src/agenticcre/data/data_manifest.yaml` and the `(model, organi
 | Zebrafish | DanioDecima | **Lab-internal** | Not published | predict + greedy ISM |
 
 gReLU downloads the five public checkpoints on demand, so no checkpoint needs manual staging.
-gReLU itself is undeclared and unprovisioned, and reference data is a separate requirement again;
-both are covered above and in the genome FASTA paragraph below.
+Installing gReLU is a separate matter, covered in the opening. Staging reference data is another;
+see the genome FASTA paragraph below.
 `mammalian_optimize` raises `NotImplementedError` for `model="decima"`, which is why that row
 reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject `organism="mouse"`; Borzoi is
 the only mouse oracle.
@@ -134,10 +134,9 @@ placeholder `TBD-org/daniodecima` and its fallback as a path under `/hpc/scratch
 `agenticcre fetch-data --list --tier 2` reports it as `legacy-hpc` on a lab machine and resolves
 nothing on a machine that cannot reach that path. Eight further zebrafish artifacts (the Zebrahub
 atlases, the ATAC peaks, the peak-metadata cache and the sequence embeddings) carry
-`source: {type: zenodo, doi: "TBD"}`.
-Every zebrafish result in this project therefore runs through weights and data that a reader
-outside the lab cannot obtain today. `docs/reference/DATA.md` and
-`docs/reference/decima-checkpoints.md` hold the detail.
+`source: {type: zenodo, doi: "TBD"}`. Every zebrafish result in this project therefore runs
+through weights and data that a reader outside the lab cannot obtain today.
+`docs/reference/DATA.md` and `docs/reference/decima-checkpoints.md` hold the detail.
 
 Reference genomes are public, and two of the four mammalian models read one. Borzoi builds a
 524,288 bp genomic context around the element (`src/agenticcre/construct/borzoi_context.py:97`),
@@ -155,7 +154,7 @@ element sequence alone and read no genome.
 
 | Hardware | What works |
 |---|---|
-| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Everything outside `SLURM_ELIGIBLE_TOOLS` runs in process, so the eight tools in that set are the only ones a CPU host cannot route. Routing in process is not the same as running: the gReLU tools route locally and then fail at `import grelu` unless you installed gReLU yourself. |
+| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Everything outside `SLURM_ELIGIBLE_TOOLS` runs in process, so the eight tools in that set are the only ones a CPU host cannot route. A CPU host routes the gReLU tools locally and then fails at `import grelu` unless you installed gReLU yourself. |
 | One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
 | SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
 
