@@ -57,7 +57,12 @@ def _get_grelu():
     enrich_description(
         "Predict regulatory activity of a DNA sequence across 304 zebrafish "
         "cell types at various developmental timepoints. Returns summary "
-        "statistics (mean, max, min, std) of the predicted activity",
+        "statistics (mean, max, min, std) of the predicted activity. When a "
+        "target_celltype is supplied the result also carries log_gap plus a "
+        "log_gap_definition_id / log_gap_formula / log_gap_epsilon block "
+        "naming which specificity formula the value holds. Read that block "
+        "before comparing a log_gap against any other number: the name alone "
+        "has meant four different formulas in this repository",
         "decima_predict",
         when_to_use="Use FIRST to assess baseline before optimization",
     ),
@@ -351,7 +356,10 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
         "(``model='decima'`` or ``'daniodecima'``) or to gReLU for "
         "human/mouse (``model='grelu-borzoi' | 'grelu-catlas' | "
         "'grelu-mpra-gosai'``). Returns summary statistics plus model-"
-        "specific output keys",
+        "specific output keys. A Decima result that carries log_gap also "
+        "carries log_gap_definition_id / log_gap_formula / log_gap_epsilon "
+        "naming the formula behind the value; branch on that id rather than "
+        "on the key name",
         "predict_activity",
         when_to_use="Use as the default predictor; pick the right model via the model= kwarg",
     ),
