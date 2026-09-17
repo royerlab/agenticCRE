@@ -44,6 +44,18 @@ requires_grelu = pytest.mark.skipif(
     reason="gReLU + pyjaspar not importable in this environment",
 )
 
+def _empty_hits():
+    """An empty gReLU scan_sequences frame, for tests about metadata only."""
+    pd = pytest.importorskip("pandas")
+    return pd.DataFrame(
+        {
+            "motif": [], "sequence": [], "seq_idx": [], "start": [],
+            "end": [], "strand": [], "fimo_score": [], "fimo_p-value": [],
+            "matched_seq": [],
+        }
+    )
+
+
 #: 223 bp with a strong KLF/SP1 GC-box and an E-box planted in the middle.
 _SEQ = "ACGT" * 25 + "GGGGCGGGGC" + "CAGCTG" + "ACGT" * 25
 
@@ -818,3 +830,179 @@ class TestDeclaredAmbiguousBaseMetadataIsOnEveryPath:
         for key in self.AMBIGUOUS_KEYS:
             assert key in md
         assert md["n_ambiguous_bases"] == 6
+
+
+class TestJasparNTestsUsesRealMotifLengths:
+    """
+    ``metadata.n_tests`` on the JASPAR path was
+    ``n_motifs_scanned * len(sequence) * 2``. A motif scan tests start
+    windows, not bases, and JASPAR matrix lengths vary, so that formula
+    charged every matrix the full sequence length. The caveat tells a
+    caller to divide p_threshold by this count for a family-wise bound, so
+    a wrong count yields a wrong correction.
+    """
+
+    def _ppm(self, width):
+        """A uniform PPM of the given width, in gReLU's (4, L) layout."""
+        return np.full((4, width), 0.25)
+
+    def test_motif_width_reads_both_layouts_and_refuses_neither(self):
+        assert jt._motif_width(np.zeros((4, 11))) == 11
+        assert jt._motif_width(np.zeros((11, 4))) == 11
+        # Not an array, wrong rank, or no axis of size 4: unknown, not zero.
+        assert jt._motif_width(None) is None
+        assert jt._motif_width(np.zeros(7)) is None
+        assert jt._motif_width(np.zeros((3, 9))) is None
+
+    def test_count_is_per_motif_not_one_length_for_all(self):
+        sequence = "ACGT" * 25  # 100 bp, no N
+        motifs = {"short": self._ppm(6), "long": self._ppm(20)}
+
+        n_tests = jt._count_tested_windows(sequence, motifs)
+
+        # (100-6) + (100-20) windows per strand, both strands.
+        assert n_tests == ((100 - 6) + (100 - 20)) * 2
+        # The old formula would have charged both matrices 100 positions.
+        assert n_tests != len(motifs) * len(sequence) * 2
+
+    def test_n_windows_excludes_windows_over_an_n(self):
+        # 18 bp with 6 N at offset 3. A 6 bp motif is scored at starts
+        # 0..11 (len-L = 12 windows); starts 0..8 overlap the N run, so 3
+        # windows survive per strand.
+        sequence = "AAA" + "NNNNNN" + "AGGTTCAGG"
+        assert len(sequence) == 18
+
+        n_tests = jt._count_tested_windows(sequence, {"m": self._ppm(6)})
+
+        assert n_tests == 3 * 2
+
+    def test_motif_longer_than_the_sequence_contributes_nothing(self):
+        assert jt._count_tested_windows("ACGTAC", {"m": self._ppm(20)}) == 0
+
+    def test_unknown_width_yields_no_count_rather_than_a_partial_one(self):
+        motifs = {"good": self._ppm(6), "opaque": None}
+        assert jt._count_tested_windows("ACGT" * 25, motifs) is None
+
+    def test_scan_reports_the_count_and_its_basis(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        sequence = "ACGT" * 25
+        monkeypatch.setattr(
+            jt_mod,
+            "_load_jaspar_motifs",
+            lambda db: {"MA0001.1_A": self._ppm(6), "MA0002.1_B": self._ppm(20)},
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: _empty_hits(),
+        )
+
+        result = jt.jaspar_scan(sequence, pval_threshold=1e-3)
+
+        assert result["n_tests"] == ((100 - 6) + (100 - 20)) * 2
+        assert result["n_tests_basis"] == jt.N_TESTS_BASIS
+
+    def test_unavailable_width_says_so_instead_of_emitting_a_number(
+        self, monkeypatch
+    ):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs", lambda db: {"MA0000.1_TF0": None}
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences",
+            lambda **kw: _empty_hits(),
+        )
+
+        result = jt.jaspar_scan("ACGT" * 25, pval_threshold=1e-3)
+
+        assert result["n_tests"] is None
+        assert result["n_tests_basis"] == jt.N_TESTS_UNAVAILABLE_BASIS
+
+    def test_fimo_scan_passes_the_count_through(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod,
+            "jaspar_scan",
+            lambda **kw: {
+                "motifs": [],
+                "n_motifs_in_db": 2,
+                "database": "JASPAR2024_CORE_vertebrates",
+                "database_is_real": True,
+                "p_values_available": True,
+                "n_tests": 348,
+                "n_tests_basis": jt.N_TESTS_BASIS,
+                "n_hits_dropped_ambiguous_base": 0,
+            },
+        )
+
+        md = cbt.fimo_scan(
+            sequence="ACGT" * 25, motif_db="jaspar_2024", organism="human"
+        )["metadata"]
+
+        assert md["n_tests"] == 348
+        assert md["n_tests_basis"] == jt.N_TESTS_BASIS
+        # The old formula would have produced 2 * 100 * 2 = 400.
+        assert md["n_tests"] != md["n_motifs_scanned"] * 100 * 2
+
+    def test_fimo_scan_reports_null_when_the_count_is_unavailable(
+        self, monkeypatch
+    ):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(
+            jt_mod,
+            "jaspar_scan",
+            lambda **kw: {
+                "motifs": [],
+                "n_motifs_in_db": 2,
+                "database": "JASPAR2024_CORE_vertebrates",
+                "database_is_real": True,
+                "p_values_available": True,
+                "n_tests": None,
+                "n_tests_basis": jt.N_TESTS_UNAVAILABLE_BASIS,
+            },
+        )
+
+        md = cbt.fimo_scan(
+            sequence="ACGT" * 25, motif_db="jaspar_2024", organism="human"
+        )["metadata"]
+
+        assert md["n_tests"] is None
+        assert "not computed" in md["n_tests_basis"]
+
+    @requires_grelu
+    def test_start_window_count_matches_the_n_tests_formula(self):
+        """
+        Pin the window rule ``_count_tested_windows`` assumes against the
+        installed gReLU: at pthresh=1.0 memelite scores exactly
+        ``len(sequence) - L`` distinct start positions per strand.
+
+        If a gReLU or memelite upgrade starts scoring the final window,
+        this fails and the formula in ``_count_tested_windows`` needs the
+        ``+ 1`` back.
+        """
+        from grelu.interpret.motifs import scan_sequences
+
+        loaded = jt._load_jaspar_motifs("JASPAR2024_CORE_vertebrates")
+        rng = np.random.default_rng(7)
+
+        for length in (50, 200):
+            sequence = "".join(rng.choice(list("ACGT"), length))
+            for name in ("MA0004.1_Arnt", "MA0159.1_RARA::RXRA"):
+                width = jt._motif_width(loaded[name])
+                hits = scan_sequences(
+                    seqs=[sequence], motifs={name: loaded[name]}, pthresh=1.0
+                )
+                starts_per_strand = len({int(s) for s in hits["start"]})
+
+                assert starts_per_strand == length - width, (
+                    f"{name} (L={width}) over {length} bp scored "
+                    f"{starts_per_strand} start positions per strand, not "
+                    f"{length - width}"
+                )
+                assert jt._count_tested_windows(
+                    sequence, {name: loaded[name]}
+                ) == (length - width) * 2

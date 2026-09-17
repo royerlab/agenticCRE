@@ -276,4 +276,10 @@ class TestFimoScanDeclaresItsStatisticalLimits:
         assert md["multiple_testing_correction"] == "none"
         assert md["statistics_caveat"] == cbt.STATISTICS_CAVEAT
         assert "uniform" in md["background_model"].lower()
-        assert md["n_tests"] == 879 * 100 * 2
+        # This stub reports no hypothesis count, so fimo_scan must report
+        # none either. It used to compute n_motifs_in_db * len(sequence) * 2
+        # = 879 * 100 * 2, which charges every one of the 879 matrices the
+        # whole 100 bp regardless of how many start windows it fits in.
+        assert md["n_tests"] is None
+        assert md["n_tests"] != 879 * 100 * 2
+        assert "not computed" in md["n_tests_basis"]

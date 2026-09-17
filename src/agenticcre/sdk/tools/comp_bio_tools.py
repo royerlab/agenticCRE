@@ -120,9 +120,13 @@ STATISTICS_CAVEAT = (
     "P-VALUES ARE RAW AND UNCORRECTED. No multiple-testing correction "
     "(Bonferroni, Benjamini-Hochberg, or any other) is applied anywhere in "
     "this tool: metadata.multiple_testing_correction is always 'none'. One "
-    "scan tests metadata.n_tests (motif x position x strand) hypotheses, so "
-    "divide your threshold by n_tests yourself if you need a family-wise "
-    "bound. The null model also assumes a UNIFORM 0.25-per-base background, "
+    "scan tests metadata.n_tests hypotheses, one per (motif, start window, "
+    "strand), summed over the scanned motifs using each motif's own length; "
+    "metadata.n_tests_basis states the computation. Divide your threshold "
+    "by n_tests yourself if you need a family-wise bound. When n_tests is "
+    "null the count could not be computed and no family-wise bound can be "
+    "derived from this payload; n_tests_basis says why. "
+    "The null model also assumes a UNIFORM 0.25-per-base background, "
     "not the base composition of the organism or of the scanned sequence. "
     "Uniform-background log-odds over-score GC-rich windows, so hit counts "
     "rise with the GC content of the input and are NOT comparable between "
@@ -323,9 +327,12 @@ def fimo_scan(
        Nothing in this package applies Bonferroni, Benjamini-Hochberg, or
        any FDR procedure. A search of ``src/`` for any q-value or
        multiple-comparison symbol finds none, and that is the accurate
-       state of the code. One
-       call tests ``metadata.n_tests`` hypotheses (motif x position x
-       strand), reported so you can correct the threshold yourself.
+       state of the code. One call tests ``metadata.n_tests`` hypotheses,
+       one per (motif, start window, strand) summed over the scanned
+       motifs using each motif's own length, reported so you can correct
+       the threshold yourself. ``metadata.n_tests_basis`` states the
+       computation, and ``metadata.n_tests`` is ``None`` when the count
+       could not be derived.
        ``metadata.multiple_testing_correction`` is always ``"none"``.
        Do not read ``p_value`` as a q-value.
     2. **Uniform background.** The PWM log-odds are taken against a
@@ -393,7 +400,12 @@ def fimo_scan(
                 "coverage_caveat":    str,    # §3.2 negative-evidence wording
                 # --- statistical provenance (blocker B1c) ---
                 "multiple_testing_correction": "none",  # always
-                "n_tests":            int,    # motif x position x strand
+                # One hypothesis per (motif, start window, strand), summed
+                # over the scanned motifs using each one's own length.
+                # None when a motif length was not available; the basis
+                # string then says why.
+                "n_tests":            Optional[int],
+                "n_tests_basis":      str,
                 "background_model":   str,    # names the uniform assumption
                 "p_value_basis":      str,
                 "p_value_floor":      float,  # 4**-L of the longest PWM
@@ -520,6 +532,14 @@ def fimo_scan(
             # --- statistical provenance (blocker B1c) ---
             "multiple_testing_correction": "none",
             "n_tests": n_tests,
+            "n_tests_basis": (
+                "sum over scanned motifs of the start windows that contain "
+                "no N, times 2 for the two strands. A motif of length L is "
+                "scored at start positions 0 .. len(sequence)-L, which is "
+                "len(sequence)-L+1 windows per strand. Motif lengths come "
+                "from the loaded PWMs, so a short motif and a long one "
+                "contribute different counts."
+            ),
             "background_model": (
                 "uniform (0.25 per base) — NOT the base composition of the "
                 "organism or of the scanned sequence; the hit rate rises "
@@ -608,6 +628,10 @@ def _scan_via_jaspar(
                 "statistics_caveat": STATISTICS_CAVEAT,
                 "multiple_testing_correction": "none",
                 "n_tests": 0,
+                "n_tests_basis": (
+                    "no window was scored: this response is a refusal, not "
+                    "a scan"
+                ),
                 "background_model": "uniform (0.25 per base)",
                 "p_value_basis": "no p-values returned",
                 "p_value_floor": None,
@@ -676,7 +700,19 @@ def _scan_via_jaspar(
         )
 
     n_motifs_scanned = int(raw.get("n_motifs_in_db", 0) or len(matches))
-    n_positions = max(0, len(sequence))
+    # jaspar_scan counts the hypotheses from each matrix's own length. This
+    # used to be n_motifs_scanned * len(sequence) * 2, which charges every
+    # matrix the whole sequence length: a motif of length L is scored over
+    # start windows, not bases, and JASPAR matrix lengths vary from 4 bp to
+    # over 20 bp, so one len(sequence) factor was wrong for every motif.
+    # The caveat tells a caller to divide p_threshold by this count, so a
+    # wrong count yields a wrong correction. None when jaspar_scan could
+    # not compute it; n_tests_basis then says why.
+    n_tests = raw.get("n_tests")
+    n_tests_basis = raw.get(
+        "n_tests_basis",
+        "not computed: jaspar_scan did not report a hypothesis count",
+    )
     return {
         "matches": matches,
         "metadata": {
@@ -694,10 +730,11 @@ def _scan_via_jaspar(
             "coverage_caveat": COVERAGE_CAVEAT,
             "statistics_caveat": STATISTICS_CAVEAT,
             "multiple_testing_correction": "none",
-            # Upper bound on the hypotheses this scan tested: one per
-            # (motif, start position, strand). Divide p_threshold by this
-            # for a family-wise bound; the tool does not do it for you.
-            "n_tests": n_motifs_scanned * n_positions * 2,
+            # Hypotheses this scan could report a hit for: one per (motif,
+            # start window, strand). Divide p_threshold by this for a
+            # family-wise bound; the tool does not do it for you.
+            "n_tests": n_tests,
+            "n_tests_basis": n_tests_basis,
             "background_model": (
                 "uniform (FIMO default, 0.25 per base) — NOT the base "
                 "composition of the organism or of the scanned sequence"

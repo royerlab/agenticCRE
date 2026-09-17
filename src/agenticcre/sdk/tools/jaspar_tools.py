@@ -114,6 +114,104 @@ AMBIGUOUS_BASE_POLICY = (
 )
 
 
+#: How ``n_tests`` is computed on the gReLU JASPAR path, returned beside it
+#: so a caller can see the count is per motif rather than one length for
+#: all of them.
+N_TESTS_BASIS = (
+    "sum over scanned motifs of the start windows that contain no N, "
+    "times 2 for the two strands. A motif of length L is scored at start "
+    "positions 0 .. len(sequence)-L-1, which is len(sequence)-L windows "
+    "per strand -- one fewer than the len(sequence)-L+1 windows the motif "
+    "fits in, because memelite does not score the final start. Motif "
+    "lengths come from the loaded JASPAR matrices, so a short motif and a "
+    "long one contribute different counts."
+)
+
+#: Emitted in place of ``n_tests`` when a motif width could not be read.
+N_TESTS_UNAVAILABLE_BASIS = (
+    "not computed: at least one scanned motif did not expose a matrix "
+    "width, so the per-motif window count is unknown. No hypothesis count "
+    "is reported rather than one derived from a single assumed length."
+)
+
+
+def _motif_width(ppm: Any) -> Optional[int]:
+    """
+    Return the length in base pairs of one JASPAR matrix, or ``None``.
+
+    ``grelu.io.motifs.get_jaspar`` returns each matrix as a 2-D array with
+    the alphabet on one axis and position on the other. Verified against
+    gReLU 1.1.0 / JASPAR2024 CORE vertebrates: the arrays are
+    ``(4, L)`` and every column sums to 1. The transposed layout is
+    accepted too, so the width is whichever axis is not the alphabet.
+    ``None`` means the width could not be read, which is not the same as a
+    width of zero and must not be counted as one.
+    """
+    try:
+        shape = np.asarray(ppm).shape
+    except Exception:
+        return None
+    if len(shape) != 2:
+        return None
+    rows, cols = shape
+    if rows == PWM_ALPHABET_SIZE:
+        return int(cols)
+    if cols == PWM_ALPHABET_SIZE:
+        return int(rows)
+    return None
+
+
+def _count_tested_windows(
+    sequence: str, motif_ppms: Dict[str, Any]
+) -> Optional[int]:
+    """
+    Count the hypotheses one scan of ``sequence`` can report a hit for.
+
+    One hypothesis is one (motif, start window, strand). The count uses
+    each motif's own length, so it is not ``n_motifs x len(sequence) x 2``:
+    JASPAR matrix lengths run from 4 bp to over 20 bp and a single
+    sequence-length factor is wrong for every one of them.
+
+    Measured on gReLU 1.1.0 / memelite 0.2.0 at ``pthresh=1.0``, the number
+    of distinct start positions scored per strand was ``len(sequence) - L``
+    for all six combinations tried (sequence lengths 50, 137, 200 and 512
+    against the 6 bp MA0004.1 and the 17 bp MA0159.1 matrices). memelite
+    drops the final start window, hence ``len(sequence) - L`` and not
+    ``len(sequence) - L + 1``.
+    ``TestJasparNTestsUsesRealMotifLengths`` pins that rule against the
+    installed gReLU.
+
+    A window containing an N is excluded. ``jaspar_scan`` drops any hit
+    over such a window, so it can never report one, and counting it would
+    inflate the Bonferroni divisor a caller reads off ``n_tests``.
+
+    Returns ``None`` if any motif width could not be read, because a
+    partial count would understate the divisor.
+    """
+    n_prefix = np.concatenate((
+        [0],
+        np.cumsum(
+            np.fromiter(
+                (base == "N" for base in sequence),
+                dtype=np.int64,
+                count=len(sequence),
+            )
+        ),
+    ))
+
+    n_tests = 0
+    for ppm in motif_ppms.values():
+        width = _motif_width(ppm)
+        if width is None:
+            return None
+        n_windows = len(sequence) - width
+        if n_windows <= 0:
+            continue
+        n_in_window = n_prefix[width:width + n_windows] - n_prefix[:n_windows]
+        n_tests += int(np.count_nonzero(n_in_window == 0)) * 2
+    return n_tests
+
+
 def _pvalue_floor(length: int) -> float:
     """
     Smallest p-value a length-``length`` motif can justify under a uniform
@@ -192,6 +290,11 @@ def jaspar_scan(
                 - matched_seq: Matched sequence fragment
             - n_motifs: Total number of motif HITS returned (capped by top_n)
             - n_motifs_in_db: Number of PWMs actually scanned
+            - n_tests: Hypotheses this scan could report a hit for, one per
+              (motif, start window, strand), computed from each matrix's own
+              length. ``None`` when a matrix width could not be read.
+            - n_tests_basis: How ``n_tests`` was computed, or why it is
+              ``None``.
             - unique_tfs: Number of unique TFs
             - tf_summary: Dict mapping TF name to hit count
             - sequence_length: Length of input sequence
@@ -214,8 +317,11 @@ def jaspar_scan(
 
     Statistical caveats (both real, both unfixed):
         * The p-values are RAW. No multiple-testing correction is applied,
-          here or anywhere in this package. One scan tests roughly
-          ``n_motifs_in_db x positions x 2`` hypotheses.
+          here or anywhere in this package. One scan tests ``n_tests``
+          hypotheses, summed over the scanned motifs from each one's own
+          length. ``n_motifs_in_db x positions x 2`` is not that number:
+          it charges every matrix the full sequence length regardless of
+          how many windows the matrix fits in.
         * FIMO's null model assumes a uniform base composition. Hit counts
           rise with the GC content of the input, so they are not comparable
           between sequences of different GC content.
@@ -387,11 +493,19 @@ def jaspar_scan(
         motifs.append(motif_dict)
         tf_counts[tf_name] = tf_counts.get(tf_name, 0) + 1
 
+    n_tests = _count_tested_windows(sequence, motif_ppms)
     return {
         "motifs": motifs,
         "n_motifs": len(motifs),
         "n_motifs_in_db": len(motif_ppms),
         "n_hits_before_top_n": int(len(hits)),
+        # Hypotheses this scan could report a hit for, one per (motif,
+        # start window, strand), computed from each matrix's own length.
+        # None when a width could not be read. See _count_tested_windows.
+        "n_tests": n_tests,
+        "n_tests_basis": (
+            N_TESTS_BASIS if n_tests is not None else N_TESTS_UNAVAILABLE_BASIS
+        ),
         "unique_tfs": len(tf_counts),
         "tf_summary": tf_counts,
         "sequence_length": len(sequence),
