@@ -398,20 +398,27 @@ def fimo_scan(
                 "p_value_basis":      str,
                 "p_value_floor":      float,  # 4**-L of the longest PWM
                 "statistics_caveat":  str,    # STATISTICS_CAVEAT
-                # --- ambiguous bases ---
+                # --- ambiguous bases: present on EVERY path, refusals
+                # included ---
                 "ambiguous_base_policy": str,  # AMBIGUOUS_BASE_POLICY
                 "n_ambiguous_bases":  int,    # count of N in the input
-                "n_hits_dropped_ambiguous_base": int,
+                # int, or None on a refusal whose scan never completed,
+                # which measured no drop.
+                "n_hits_dropped_ambiguous_base": Optional[int],
               }
             }
 
     Ambiguous bases:
         No match is ever returned over a window containing an N, on
-        either scan path. ``metadata.ambiguous_base_policy`` states the
-        rule and ``metadata.n_ambiguous_bases`` says how much of the input
-        it applied to. An absent hit over an N is not negative evidence:
-        nothing was tested there, and ``metadata.n_tests`` on the PWM path
-        excludes those windows.
+        either scan path. All three ambiguous-base keys are present in
+        ``metadata`` on every path, a refusal included.
+        ``metadata.ambiguous_base_policy`` states the rule and
+        ``metadata.n_ambiguous_bases`` says how much of the input it
+        applied to; both are always populated.
+        ``metadata.n_hits_dropped_ambiguous_base`` is an int when a scan
+        ran and ``None`` on a refusal that never completed one. An absent
+        hit over an N is not negative evidence: nothing was tested there,
+        and ``metadata.n_tests`` excludes those windows on both paths.
 
     Raises:
         ValueError: invalid sequence, unsupported ``motif_db``, or
@@ -559,7 +566,9 @@ def _scan_via_jaspar(
     """
     from agenticcre.sdk.tools.jaspar_tools import jaspar_scan as _jaspar_scan
 
-    def _refuse(error: str, db_label: str) -> Dict[str, Any]:
+    def _refuse(
+        error: str, db_label: str, raw_result: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
         """
         Return an empty, explicitly-failed result.
 
@@ -572,7 +581,19 @@ def _scan_via_jaspar(
         argument decide the claim. ``tests/unit/test_jaspar_real_api.py``
         parses this function's call sites and rejects any that passes
         ``JASPAR_2024_DB_LABEL``.
+
+        The refusal carries the same ambiguous-base keys as a successful
+        scan, because the docstring promises them unconditionally and a
+        caller on this path needs the limitation as much as one on the
+        happy path. ``n_ambiguous_bases`` is read off the input, so it is
+        always an int. ``n_hits_dropped_ambiguous_base`` comes from
+        ``raw_result`` when the underlying scan reported one and is
+        ``None`` otherwise: a scan that never completed measured no drop,
+        and 0 would assert that no N-window hit existed.
         """
+        dropped = None
+        if raw_result is not None and "n_hits_dropped_ambiguous_base" in raw_result:
+            dropped = int(raw_result["n_hits_dropped_ambiguous_base"])
         return {
             "matches": [],
             "metadata": {
@@ -590,6 +611,9 @@ def _scan_via_jaspar(
                 "background_model": "uniform (0.25 per base)",
                 "p_value_basis": "no p-values returned",
                 "p_value_floor": None,
+                "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
+                "n_ambiguous_bases": sequence.count("N"),
+                "n_hits_dropped_ambiguous_base": dropped,
                 "error": error,
             },
         }
@@ -622,6 +646,7 @@ def _scan_via_jaspar(
             "fimo_scan refuses to relabel a fallback as a real database. "
             + str(raw.get("warning", "")),
             str(raw.get("database", "unknown")),
+            raw,
         )
     if not raw.get("p_values_available", False):
         return _refuse(
@@ -629,6 +654,7 @@ def _scan_via_jaspar(
             f"(p_values_available={raw.get('p_values_available')!r}), so "
             "fimo_scan cannot populate the p_value field it documents.",
             str(raw.get("database", "unknown")),
+            raw,
         )
 
     wanted = {t.upper() for t in (tf_filter or [])}

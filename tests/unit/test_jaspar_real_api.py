@@ -715,3 +715,106 @@ class TestRefusalNamesNoDatabase:
         assert len(values) == 1
         assert isinstance(values[0], ast.Constant)
         assert values[0].value is False
+
+
+class TestDeclaredAmbiguousBaseMetadataIsOnEveryPath:
+    """
+    ``fimo_scan`` documents ``ambiguous_base_policy``,
+    ``n_ambiguous_bases`` and ``n_hits_dropped_ambiguous_base`` as part of
+    ``metadata`` without qualifying the path. ``_refuse`` used to omit all
+    three, so a caller that hit the fallback or the error branch never
+    received the limitation the docstring promises is always there — the
+    one path where a caller is most likely to mis-read an empty match list
+    as negative evidence.
+    """
+
+    #: 6 N in a 18 bp sequence, so a wrong count is visible.
+    SEQ = "ACGTAC" + "NNNNNN" + "ACGTAC"
+
+    AMBIGUOUS_KEYS = (
+        "ambiguous_base_policy",
+        "n_ambiguous_bases",
+        "n_hits_dropped_ambiguous_base",
+    )
+
+    def _patch_jaspar_scan(self, monkeypatch, result):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        monkeypatch.setattr(jt_mod, "jaspar_scan", lambda **kw: result)
+
+    def _metadata(self, monkeypatch, result):
+        self._patch_jaspar_scan(monkeypatch, result)
+        return cbt.fimo_scan(
+            sequence=self.SEQ, motif_db="jaspar_2024", organism="human",
+        )["metadata"]
+
+    def test_error_branch_carries_the_policy_and_the_n_count(self, monkeypatch):
+        md = self._metadata(
+            monkeypatch,
+            {
+                "error": "JASPAR scan failed: OSError: no shared object",
+                "database": "JASPAR2024_CORE_vertebrates",
+                "database_is_real": True,
+                "p_values_available": False,
+            },
+        )
+
+        for key in self.AMBIGUOUS_KEYS:
+            assert key in md, f"refusal omits the documented key {key!r}"
+        assert md["ambiguous_base_policy"] == jt.AMBIGUOUS_BASE_POLICY
+        assert md["n_ambiguous_bases"] == 6
+        # No scan completed, so no drop was measured. 0 would assert that
+        # no N-window hit existed, which this path cannot know.
+        assert md["n_hits_dropped_ambiguous_base"] is None
+
+    def test_fallback_refusal_passes_the_measured_drop_count_through(
+        self, monkeypatch
+    ):
+        md = self._metadata(
+            monkeypatch,
+            {
+                "motifs": [],
+                "database": jt.FALLBACK_DATABASE_LABEL,
+                "database_is_real": False,
+                "p_values_available": False,
+                "n_hits_dropped_ambiguous_base": 3,
+                "warning": "NOT A MOTIF DATABASE SCAN.",
+            },
+        )
+
+        assert md["motif_db_is_real"] is False
+        assert md["ambiguous_base_policy"] == jt.AMBIGUOUS_BASE_POLICY
+        assert md["n_ambiguous_bases"] == 6
+        assert md["n_hits_dropped_ambiguous_base"] == 3
+
+    def test_no_p_values_refusal_carries_them_too(self, monkeypatch):
+        md = self._metadata(
+            monkeypatch,
+            {
+                "motifs": [],
+                "database": "JASPAR2024_CORE_vertebrates",
+                "database_is_real": True,
+                "p_values_available": False,
+                "n_hits_dropped_ambiguous_base": 0,
+            },
+        )
+
+        assert md["motif_db_is_real"] is False
+        assert "p_values_available" in md["error"]
+        assert md["ambiguous_base_policy"] == jt.AMBIGUOUS_BASE_POLICY
+        assert md["n_ambiguous_bases"] == 6
+        assert md["n_hits_dropped_ambiguous_base"] == 0
+
+    def test_pwm_path_carries_them(self, tmp_path, monkeypatch):
+        from tests.unit.test_fimo_scan import _write_test_pwm
+
+        _write_test_pwm(tmp_path)
+        monkeypatch.setenv("AGENTICCRE_HOCOMOCO_V12_PWM_DIR", str(tmp_path))
+
+        md = cbt.fimo_scan(
+            sequence=self.SEQ, motif_db="hocomoco_v12", p_threshold=1e-2
+        )["metadata"]
+
+        for key in self.AMBIGUOUS_KEYS:
+            assert key in md
+        assert md["n_ambiguous_bases"] == 6
