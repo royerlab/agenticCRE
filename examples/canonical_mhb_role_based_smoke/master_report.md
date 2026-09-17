@@ -3,9 +3,11 @@
 > Every naturalness figure below — 0.924 here, 0.9239 in `result_summary.txt` — came
 > from the pre-fix polygraph scorer, which fabricated a synthetic reference and returned
 > a near-constant around 0.92 regardless of input. Fixed by PR #228 on 2026-07-23; this
-> bundle is job 32573335 from 2026-05-09 and predates it. The honest AUROC for that
-> signal is 0.75 and 0.76 pooled, against the project's own bar of ~0.8
-> (`analysis/polygraph-validation/README.md:110`).
+> bundle is job 32573335 from 2026-05-09 and predates it. The defective scorer itself was never measured. The AUROCs on record — pooled 0.7644 for
+> `polygraph_score` against the natural zebrafish CRE catalog and 0.7503 for `quick_ood_score`
+> against DanioDecima training windows (`analysis/polygraph-validation/README.md:80-83`) —
+> belong to the real-reference implementation that replaced it, and both fall below the ~0.8
+> bar that document sets. There is no AUROC for the values printed here.
 >
 > Two conclusions rested on it and are withdrawn: that the sequence is "not
 > out-of-distribution", and that its functional problems are "not due to adversarial

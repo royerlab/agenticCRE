@@ -10,7 +10,11 @@ Each 'designed sequence' below is the 200 bp enhancer optimized by DanioDecima I
 > fabricated a synthetic reference and returned a near-constant around 0.92. The six
 > designs here score 0.9221, 0.9222, 0.9234, 0.9237 and 0.924 (×2) — a spread of
 > **0.0019 across the whole panel**, which is the signature of the defect rather than a
-> measurement. The honest AUROC for that scorer is 0.76/0.75. The `reference_set` notes in
+> measurement. The defective scorer itself was never measured. The AUROCs on record — pooled 0.7644 for
+> `polygraph_score` against the natural zebrafish CRE catalog and 0.7503 for `quick_ood_score`
+> against DanioDecima training windows (`analysis/polygraph-validation/README.md:80-83`) —
+> belong to the real-reference implementation that replaced it, and both fall below the ~0.8
+> bar that document sets. There is no AUROC for the values printed here. The `reference_set` notes in
 > this file contradict each other on the same run (`n_ref=5` on four rows,
 > `n_ref=1 natural / 1 synthetic` on two), which is further evidence the reference was not real.
 >
@@ -22,12 +26,16 @@ Each 'designed sequence' below is the 200 bp enhancer optimized by DanioDecima I
 > composites span 0.0586, so dropping the contaminated term cannot reorder them. Added
 > 2026-09-17, replacing that inference with a measurement: `naturalness` carries weight
 > 0.15 in `COMPONENT_WEIGHTS` (`src/agenticcre/sdk/qc.py:327-334`); recomputing each
-> composite from its own components reproduces every published value, and dropping the
+> composite from its own printed components reproduces five of the six published values
+> exactly at four decimals. The sixth, `ISM_random_seed_1337`, recomputes to 0.7420
+> against a published 0.7419, which is what summing components that were rounded to four
+> decimals will do; it is not a second measurement. Dropping the
 > naturalness term with the remaining five weights re-normalized gives 0.7787, 0.7786,
 > 0.7716, 0.7624, 0.7309 and 0.7102 down the table — the same order. There is one
 > exception that is not a real distinction: ranks 1 and 2 differ by 0.0001, and
 > `ISM_random_seed_42` and `ISM_random_seed_777` are the **same plasmid** (T=1.1187 vs
-> 1.1182, identical log_gap) because `decima_optimize` has no seed parameter. Effective
+> 1.1182, log_gap identical to the four decimals both are printed at, 1.7247) because
+> `decima_optimize` has no seed parameter. Effective
 > random-control n=1, not 2.
 >
 > Fixed by PR #228 (2026-07-23), which made `polygraph_score` fail closed. This report

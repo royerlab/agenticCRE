@@ -9,8 +9,12 @@ Campaign: SLURM job 34667013 · scaffold: pIGLET14a + mouse β-globin minimal pr
 > The `naturalness` figures in this report — 0.924, 0.923 and 0.924 — came from the
 > pre-fix polygraph scorer, which fabricated a synthetic reference and returned a
 > near-constant around 0.92. The three designs span **0.001**, which is the signature of
-> the defect rather than a measurement. The honest AUROC for that scorer is 0.76/0.75
-> (`analysis/polygraph-validation/README.md:110`). The comp-bio audit here was re-scored
+> the defect rather than a measurement. The defective scorer itself was never measured. The AUROCs on record — pooled 0.7644 for
+> `polygraph_score` against the natural zebrafish CRE catalog and 0.7503 for `quick_ood_score`
+> against DanioDecima training windows (`analysis/polygraph-validation/README.md:80-83`) —
+> belong to the real-reference implementation that replaced it, and both fall below the ~0.8
+> bar that document sets. There is no AUROC for the values printed here.
+> The comp-bio audit here was re-scored
 > 2026-07-05, which is 18 days *before* the fix landed in PR #228 on 2026-07-23, so this
 > report is inside the affected window.
 >
@@ -27,10 +31,13 @@ Campaign: SLURM job 34667013 · scaffold: pIGLET14a + mouse β-globin minimal pr
 >    warning lists, not from the composite (`src/agenticcre/sdk/qc.py:506-512`). The
 >    blocking issue in each row is telencephalon activity exceeding the MHB target, which
 >    is a Decima ratio and does not touch polygraph. All three still FAIL.
-> 2. **The ranking.** Recomputing each composite from its own components and the documented
->    weights reproduces the published value, then dropping the naturalness term and
->    re-normalizing over the remaining five weights gives 0.6696, 0.6624 and 0.6249 for
->    seed42, seed137 and seed888 — the same order as 0.708, 0.702, 0.669.
+> 2. **The ranking.** Recomputing each composite from its own printed components and the
+>    documented weights reproduces two of the three published values exactly at three
+>    decimals: seed42 0.708 and seed888 0.702. seed137 recomputes to 0.670 against a
+>    published 0.669, which is what summing components that were rounded to three decimals
+>    will do. Dropping the naturalness term and re-normalizing over the remaining five
+>    weights gives 0.6696 for seed42, 0.6624 for seed888 and 0.6249 for seed137 — the same
+>    order as 0.708, 0.702, 0.669.
 >
 > Do not quote a naturalness or a composite from this file. The FAIL verdict and the
 > telencephalon ratio are quotable.

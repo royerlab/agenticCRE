@@ -239,9 +239,14 @@ argument.** The pre-fix polygraph scorer returned a near-constant around 0.92
 whatever it was given, so a tight naturalness range across six designs is what you
 would see if the designs were near-identical *and* what you would see if they were
 wildly different. It cannot distinguish the two, so it supports nothing here. Six
-constructs that are effectively five, within 1.40x on the predictor, cannot test
-that predictor however well they are imaged. That conclusion stands on the two
-measurements that remain: 5 unique sequences in 6 records, and a 1.40x span in T. This is a design-of-experiment failure
+constructs that are effectively five, spanning 1.40x on the predictor, leave that
+predictor almost no range to be right or wrong over, so the batch has little power to
+test it. How little depends on the imaging noise, which this batch never measured.
+**Narrowed 2026-09-17.** This paragraph previously said the batch could not test the
+predictor at all, however well it was imaged. Neither the duplicate nor the 1.40x span
+establishes that, so the impossibility claim is withdrawn and the low-power claim
+replaces it. Both rest on the two measurements that remain: 5 unique sequences in 6
+records, and a 1.40x span in T. This is a design-of-experiment failure
 at the campaign stage, and the sprint inherited it without noticing.
 
 ### 3. The dominant software defect class is still live

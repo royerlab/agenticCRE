@@ -150,7 +150,7 @@ Design a 200 bp synthetic enhancer that drives EBFP specifically in the zebrafis
 
 1. **Biologist discovery** — 12 endogenous candidates anchored to MHB markers (en2b, pax2a, pax5, wnt1, pou3f3b) via the V3 Zebrahub-Multiome ATAC cache. Top pick: **en2b promoter peak chr2:29975673-29975873** (MHB-specific V3 z=9.55). [`biologist_report.json`]
 2. **Same-seed multi-objective ISM sweep** — 6 runs = {random_seed42, en2b warm-start} × {log_gap, simple, target_only}, 100 ISM iterations each, all at chr4 MHB_default with the 24-track 16hpf-background filter. [`ml_prediction_report.json`]
-3. **Uniform comp-biologist re-score** — every sequence re-scored at the same locus with the same celltype filter. JASPAR motif scan returned the `fallback_basic` DB (no homeodomain/PAX/SOX/POU/HER PWMs available) — limitation logged. Polygraph naturalness was non-discriminating (flat 0.922-0.924) and only confirms &quot;no OOD outlier flagged.&quot; [`interpretation_report.json`]
+3. **Uniform comp-biologist re-score** — every sequence re-scored at the same locus with the same celltype filter. JASPAR motif scan returned the `fallback_basic` DB (no homeodomain/PAX/SOX/POU/HER PWMs available) — limitation logged. Polygraph naturalness came from the pre-fix scorer against a fabricated reference and is <strong>RETRACTED 2026-09-17</strong>; the &quot;no OOD outlier flagged&quot; reading is withdrawn with it, and no naturalness measurement for these sequences exists in either direction. [`interpretation_report.json`]
 4. **Pareto front built from the uniform re-score**, not from per-run final_score (which is not comparable across objectives).
 
 ## Pareto front at MHB@16hpf

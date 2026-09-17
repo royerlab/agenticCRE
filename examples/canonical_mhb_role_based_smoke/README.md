@@ -97,9 +97,12 @@ fixes). Use as the reference example for:
 synthetic reference set and returned a near-constant around 0.92 regardless of input.
 Commit `b5ddc41` (PR #228, 2026-07-23) dropped the synthetic path and made
 `polygraph_score` fail closed. This bundle is job 32573335 from 2026-05-09, so it
-predates the fix. The honest AUROC measured for that signal is 0.75 and 0.76 pooled,
-against this project's own stated bar of about 0.8
-(`analysis/polygraph-validation/README.md:110`).
+predates the fix. The defective scorer itself was never measured. The AUROCs on record —
+pooled 0.7644 for `polygraph_score` against the natural zebrafish CRE catalog and 0.7503 for
+`quick_ood_score` against DanioDecima training windows
+(`analysis/polygraph-validation/README.md:80-83`) — belong to the real-reference
+implementation that replaced it, and both fall below this project's own stated bar of about
+0.8. There is no AUROC for the value printed here.
 
 **The QC composite `0.239` is invalid too**, because `naturalness` carries weight 0.15
 in it (`src/agenticcre/sdk/qc.py:327-334`).
