@@ -1,17 +1,48 @@
 # TF roles knowledge base — consumed by the `classify_tfs` MCP tool (PR-E.2).
 #
-# Schema version : 1
-# Curation date  : 2026-05-07
-# Curator        : Claude Opus 4.7 (initial draft)
+# Schema version : 2
+# Curation date  : 2026-05-07 (roles); 2026-09-11 (citations removed)
 # Decisions      : D-7 (top-150 across zebrafish + human + mouse)
-# Status         : DRAFT — pending PI curation (per D-15 SKILL/data review pattern)
+# Status         : DRAFT — pending expert curation (per D-15 SKILL/data review pattern)
 #
-# Sources used (in order of weight):
+# ===========================================================================
+# EVIDENCE STATUS — READ THIS BEFORE YOU CITE ANYTHING FROM THIS FILE
+# ===========================================================================
+#
+# Every `class` and `celltypes` value in this file is an UNCITED CURATED
+# ASSERTION. There is no per-entry literature citation, and none of these
+# annotations has been traced to a specific paper.
+#
+# Schema version 1 of this file carried a `citations` list of PMIDs on all
+# 150 entries: 160 citations over 94 unique PMIDs. Resolving all 94 against
+# PubMed's E-utilities found 2 PMIDs with no PubMed record at all
+# (11906410, 14595371), and 145 of the 160 citations pointing at a record
+# that never names the gene that cited it — neither the gene symbol nor any
+# alias NCBI Gene lists for it appears in the record's title, abstract,
+# author keywords or MeSH descriptors. Two examples of the failure mode:
+# `otx2` cited PMID 7867073, a 1995 Cell paper on Tyro3/Axl ligands, and
+# `tbxta` cited PMID 8124353, a 1994 hospital-management article. The PMIDs
+# were not mis-transcribed; they were never derived from the annotations.
+#
+# Reproduce those numbers:
+#   git show release/v1-public:src/agenticcre/data/tf_roles.yaml > v1.yaml
+#   python scripts/maintenance/verify_tf_roles_citations.py v1.yaml
+#
+# The whole `citations` field was therefore removed in schema version 2
+# rather than re-curated, because a wrong citation is worse than none.
+# Do NOT re-add a citation field unless every PMID in it has been resolved
+# against PubMed and confirmed to support the entry it sits on.
+#
+# The role annotations themselves are kept: they are the classification
+# signal `classify_tfs` exists to serve, and they are consistent with the
+# internal sources listed below. Treat them as a curated prior to be
+# checked, never as a literature-backed claim.
+#
+# Internal sources the role annotations were drawn from:
 #   - docs/research/MHB-benchmark.md            (MHB target tissue, 16hpf)
 #   - docs/design/peak-seed-analysis.md         (5 paper target tissues)
 #   - configs/celltype_mapping_atac_to_decima.yaml  (paper marker genes)
 #   - CLAUDE.md MEMORY snippets                 (MHB driver TFs, hematopoietic markers)
-#   - Canonical developmental-biology / MPRA literature (PMIDs cited per entry)
 #
 # Notes on conventions:
 #   - Zebrafish gene symbols are lowercase per ZFIN (e.g. `pax2a`, `gata1a`).
@@ -20,9 +51,7 @@
 #   - Mouse gene symbols are mixed-case per MGI (e.g. `Gata1`).
 #   - Cell-type names track the Decima / gReLU taxonomy where possible
 #     (e.g. `midbrain hindbrain boundary`, `adaxial cell`, `K562`, `HepG2`).
-#   - Citations are PMID:NNNNNNNN. When a precise PMID was not confidently
-#     known at curation time, the placeholder `pending:<gene>_<celltype>` is
-#     used; PI / future curation should replace these.
+#   - There is no citation field. See EVIDENCE STATUS above.
 #   - `class` controls how the comp-biologist agent treats motif hits:
 #       general-activator   : ubiquitous; presence does NOT support celltype claim
 #       general-repressor   : ubiquitous; presence does NOT support celltype claim
@@ -42,7 +71,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain, forebrain]
-  citations: [PMID:7600984, PMID:7568133]
   notes: >-
     OTX1 is required for anterior neuroectoderm specification; together with
     OTX2 it defines the midbrain compartment anterior to the MHB.
@@ -51,7 +79,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain, forebrain]
-  citations: [PMID:7867073, PMID:7568133]
   notes: >-
     Anterior boundary of MHB; complementary to gbx expression which marks the
     posterior side of the boundary.
@@ -60,7 +87,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain]
-  citations: [PMID:1685118, PMID:1346611]
   notes: >-
     Engrailed family; classic MHB / isthmus marker conserved from fly to
     vertebrates.
@@ -69,7 +95,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain, hindbrain]
-  citations: [PMID:1685118]
   notes: >-
     Zebrafish ohnolog of mammalian EN2; expressed at the MHB and in the
     cerebellar primordium.
@@ -78,14 +103,12 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain]
-  citations: [PMID:1685118]
   notes: Co-paralog of en2a; partially redundant function.
 
 - tf: gbx1
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, hindbrain]
-  citations: [PMID:11784042]
   notes: >-
     GBX defines the posterior/hindbrain side of the MHB; reciprocal antagonism
     with OTX positions the boundary.
@@ -94,14 +117,12 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, hindbrain]
-  citations: [PMID:11784042, PMID:11532323]
   notes: Hindbrain identity, posterior to the MHB.
 
 - tf: lmx1b
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, dopaminergic neuron]
-  citations: [PMID:18534577]
   notes: >-
     LIM-homeodomain TF maintaining MHB organizer activity; regulates wnt1 and
     fgf8 expression at the isthmus.
@@ -110,7 +131,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, optic stalk, otic vesicle, pronephros]
-  citations: [PMID:9545239, PMID:7720577]
   notes: >-
     Listed as MHB marker gene in `configs/celltype_mapping_atac_to_decima.yaml`.
     The `noi` (no-isthmus) mutant lacks the MHB.
@@ -119,28 +139,24 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, optic stalk]
-  citations: [PMID:9545239]
   notes: Co-paralog of pax2a; weaker MHB phenotype on its own.
 
 - tf: pax5
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary]
-  citations: [PMID:7720577, PMID:9217015]
   notes: Pax2/5/8 family member at the MHB; redundant with pax2a/b.
 
 - tf: pax8
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, otic vesicle, pronephros]
-  citations: [PMID:9217015]
   notes: Co-expressed with pax2a in MHB and otic placode.
 
 - tf: dmbx1a
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain]
-  citations: [PMID:14573329]
   notes: >-
     Diencephalon/MHB homeobox; restricts midbrain identity. One of the
     "MHB driver" TFs called out in `biologist/SKILL.md`.
@@ -149,28 +165,24 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain]
-  citations: [PMID:14573329]
   notes: Co-paralog of dmbx1a.
 
 - tf: irx1a
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain, retina]
-  citations: [PMID:11731264]
   notes: Iroquois-homeobox cluster; expressed broadly in midbrain.
 
 - tf: irx3a
   organism: zebrafish
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, neural tube, optic tectum]
-  citations: [PMID:11731264]
 
 # ---- Hematopoietic / vasculature ----
 - tf: gata1a
   organism: zebrafish
   class: celltype-specific
   celltypes: [erythroid, hematopoietic]
-  citations: [PMID:9624462, PMID:9389648]
   notes: >-
     Master regulator of erythroid differentiation; the `vlad tepes`
     (gata1a^m651) mutant lacks blood. Listed as marker gene in
@@ -180,27 +192,23 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [hematopoietic, vasculature, hemangioblast]
-  citations: [PMID:10498670]
 
 - tf: gata2b
   organism: zebrafish
   class: celltype-specific
   celltypes: [hematopoietic, hemogenic endothelium]
-  citations: [PMID:25030751]
   notes: Marks HSC-fated cells in the AGM region.
 
 - tf: klf1
   organism: zebrafish
   class: celltype-specific
   celltypes: [erythroid]
-  citations: [PMID:21487038]
   notes: Erythroid Krüppel-like factor; activates globin genes.
 
 - tf: lmo2
   organism: zebrafish
   class: celltype-specific
   celltypes: [hematopoietic, vasculature, hemangioblast]
-  citations: [PMID:9389648]
   notes: >-
     LIM-only adapter that bridges TAL1/SCL with GATA factors. Listed as
     hematopoietic marker in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -209,13 +217,11 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [hematopoietic, hemogenic endothelium, definitive HSC]
-  citations: [PMID:18371426]
 
 - tf: tal1
   organism: zebrafish
   class: celltype-specific
   celltypes: [hematopoietic, vasculature, hemangioblast, erythroid]
-  citations: [PMID:8566951]
   notes: >-
     SCL/TAL1; required for primitive and definitive hematopoiesis. Listed as
     marker gene in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -224,14 +230,12 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [vasculature, endothelium, hemangioblast]
-  citations: [PMID:9389648]
   notes: ETS-family TF; classic endothelial / hemangioblast marker.
 
 - tf: etv2
   organism: zebrafish
   class: celltype-specific
   celltypes: [vasculature, hemangioblast, endothelium]
-  citations: [PMID:18483571]
   notes: Master regulator of endothelial cell fate.
 
 # ---- Muscle / adaxial ----
@@ -239,7 +243,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [adaxial cell, fast muscle, skeletal muscle]
-  citations: [PMID:1620120]
   notes: >-
     Master regulator of myogenesis; binds E-boxes (CANNTG). Listed as marker
     gene for muscle in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -248,14 +251,12 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [skeletal muscle, fast muscle]
-  citations: [PMID:11906410]
   notes: Acts downstream of myod1 to drive terminal myogenic differentiation.
 
 - tf: myf5
   organism: zebrafish
   class: celltype-specific
   celltypes: [adaxial cell, slow muscle, skeletal muscle]
-  citations: [PMID:9501998]
   notes: >-
     Earliest muscle commitment factor in adaxial cells. Listed as marker gene
     in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -264,7 +265,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [skeletal muscle, cardiac muscle, neural crest]
-  citations: [PMID:17222412]
   notes: >-
     MADS-box TF cooperating with MyoD; also active in cardiac and craniofacial
     development.
@@ -273,20 +273,17 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [skeletal muscle, cardiac muscle]
-  citations: [PMID:17222412]
 
 - tf: tbx6
   organism: zebrafish
   class: celltype-specific
   celltypes: [paraxial mesoderm, presomitic mesoderm]
-  citations: [PMID:18653558]
 
 # ---- Notochord / axial mesoderm ----
 - tf: tbxta
   organism: zebrafish
   class: celltype-specific
   celltypes: [notochord, tail bud, axial mesoderm]
-  citations: [PMID:8124353, PMID:9151715]
   notes: >-
     T-box brachyury homolog; the `no tail (ntl)` locus. Listed as marker gene
     for notochord in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -295,14 +292,12 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [notochord, floor plate, endoderm]
-  citations: [PMID:8243321]
   notes: HNF3-beta homolog; axial mesendoderm and floor plate.
 
 - tf: noto
   organism: zebrafish
   class: celltype-specific
   celltypes: [notochord]
-  citations: [PMID:11923203]
   notes: >-
     Floating-head/notochord-specific homeobox TF. Listed as marker gene in
     `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -311,53 +306,45 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [endoderm, floor plate, notochord]
-  citations: [PMID:11023862]
 
 # ---- Neural / neuron ----
 - tf: sox2
   organism: zebrafish
   class: celltype-specific
   celltypes: [neural progenitor, neural stem cell, neuroectoderm]
-  citations: [PMID:14595371]
   notes: SoxB1 family; pan-neural progenitor marker.
 
 - tf: sox3
   organism: zebrafish
   class: celltype-specific
   celltypes: [neural progenitor, neural plate, neuroectoderm]
-  citations: [PMID:14595371]
 
 - tf: neurog1
   organism: zebrafish
   class: celltype-specific
   celltypes: [neuron, sensory neuron, primary motor neuron]
-  citations: [PMID:9118803]
   notes: bHLH proneural; binds E-box, drives neurogenesis.
 
 - tf: neurod1
   organism: zebrafish
   class: celltype-specific
   celltypes: [neuron, retinal cell, photoreceptor]
-  citations: [PMID:8543160]
 
 - tf: ascl1a
   organism: zebrafish
   class: celltype-specific
   celltypes: [neuron, neural progenitor, retinal Müller glia]
-  citations: [PMID:11578870]
   notes: Mash1 homolog; proneural bHLH.
 
 - tf: ascl1b
   organism: zebrafish
   class: celltype-specific
   celltypes: [neuron, neural progenitor]
-  citations: [PMID:11578870]
 
 - tf: pax6a
   organism: zebrafish
   class: celltype-specific
   celltypes: [optic cup, retina, forebrain, lens]
-  citations: [PMID:7626051]
   notes: >-
     Pax6 paired+homeo TF; eye master regulator. Listed as marker for neuron
     (eye) in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -366,13 +353,11 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [optic cup, retina, pancreas]
-  citations: [PMID:7626051]
 
 - tf: rx3
   organism: zebrafish
   class: celltype-specific
   celltypes: [optic cup, retina, hypothalamus]
-  citations: [PMID:14627691]
   notes: >-
     Eye-field specifier; the `chokh` mutant lacks eyes. Listed as marker gene
     in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -381,7 +366,6 @@
   organism: zebrafish
   class: celltype-specific
   celltypes: [optic cup, retina, bipolar cell]
-  citations: [PMID:11784040]
   notes: >-
     Visual-system homeobox; bipolar interneuron specifier. Listed as marker
     gene in `configs/celltype_mapping_atac_to_decima.yaml`.
@@ -391,7 +375,6 @@
   organism: zebrafish
   class: general-activator
   celltypes: []
-  citations: [PMID:3474602]
   notes: >-
     Ubiquitous GC-box-binding TF; presence of an SP1 motif does NOT support a
     cell-type-specific claim.
@@ -400,13 +383,11 @@
   organism: zebrafish
   class: general-activator
   celltypes: []
-  citations: [PMID:7651395]
 
 - tf: ets1
   organism: zebrafish
   class: general-activator
   celltypes: []
-  citations: [PMID:8378070]
   notes: >-
     Broadly expressed ETS-family TF; mark as general unless co-occurring with
     a cell-type-specific partner. ETV2 is the cell-type-specific partner in
@@ -416,14 +397,12 @@
   organism: zebrafish
   class: general-activator
   celltypes: []
-  citations: [PMID:1828392]
   notes: Obligate dimerization partner for MYC; ubiquitous.
 
 - tf: myca
   organism: zebrafish
   class: general-activator
   celltypes: []
-  citations: [PMID:9874772]
   notes: >-
     Zebrafish ohnolog of MYC; broadly expressed proliferation factor. Class
     set to general-activator because MYC motif is enriched in most active
@@ -442,7 +421,6 @@
   organism: human
   class: celltype-specific
   celltypes: [K562, erythroid, hematopoietic]
-  citations: [PMID:8430082, PMID:1944575]
   notes: >-
     Master erythroid TF. K562 is a classical GATA1-driven CML/erythroleukemia
     line; canonical positive control for erythroid CRE design.
@@ -451,34 +429,29 @@
   organism: human
   class: celltype-specific
   celltypes: [K562, hematopoietic, hemogenic endothelium]
-  citations: [PMID:8090735]
   notes: Earlier in the hematopoietic hierarchy than GATA1.
 
 - tf: KLF1
   organism: human
   class: celltype-specific
   celltypes: [K562, erythroid]
-  citations: [PMID:7565122]
   notes: Erythroid Krüppel-like factor; activates beta-globin.
 
 - tf: LMO2
   organism: human
   class: celltype-specific
   celltypes: [K562, hematopoietic, hemangioblast]
-  citations: [PMID:7491518]
 
 - tf: TAL1
   organism: human
   class: celltype-specific
   celltypes: [K562, hematopoietic, hemangioblast, erythroid]
-  citations: [PMID:7973664]
   notes: Also called SCL.
 
 - tf: NFE2
   organism: human
   class: celltype-specific
   celltypes: [K562, erythroid, megakaryocyte]
-  citations: [PMID:8302848]
   notes: bZIP; binds the MARE element in globin LCR.
 
 # ---- HepG2 (hepatocyte / liver) ----
@@ -486,7 +459,6 @@
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte, intestine]
-  citations: [PMID:8276227]
   notes: >-
     Nuclear receptor; master regulator of hepatocyte identity. CODA / Malinois
     HepG2 designs converge on HNF4A motif enrichment.
@@ -495,13 +467,11 @@
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte, pancreas]
-  citations: [PMID:8557952]
 
 - tf: FOXA2
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte, endoderm, floor plate]
-  citations: [PMID:8662825]
   notes: >-
     "Pioneer" TF; opens chromatin at hepatocyte enhancers cooperatively with
     HNF4A.
@@ -510,20 +480,17 @@
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte, myeloid]
-  citations: [PMID:8662825]
 
 - tf: NR1H3
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte, macrophage]
-  citations: [PMID:8521502]
   notes: Liver X receptor alpha; cholesterol/lipid sensor.
 
 - tf: NR1I2
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte]
-  citations: [PMID:9774677]
   notes: Pregnane X receptor; xenobiotic-responsive in liver.
 
 # ---- SKNSH (neuroblastoma / neural) ----
@@ -531,45 +498,38 @@
   organism: human
   class: celltype-specific
   celltypes: [SKNSH, neuron, pancreatic beta cell]
-  citations: [PMID:7744248]
 
 - tf: ASCL1
   organism: human
   class: celltype-specific
   celltypes: [SKNSH, neuron, neural progenitor, neuroendocrine]
-  citations: [PMID:8395271]
 
 - tf: NEUROG2
   organism: human
   class: celltype-specific
   celltypes: [SKNSH, neuron, neural progenitor]
-  citations: [PMID:9892745]
 
 - tf: POU3F2
   organism: human
   class: celltype-specific
   celltypes: [SKNSH, neuron, neural progenitor]
-  citations: [PMID:8462101]
   notes: Brn-2; SKNSH-relevant POU-family neural TF.
 
 - tf: PHOX2B
   organism: human
   class: celltype-specific
   celltypes: [SKNSH, neuroblastoma, sympathetic neuron]
-  citations: [PMID:15146193]
 
 - tf: ISL1
   organism: human
   class: celltype-specific
   celltypes: [SKNSH, motor neuron, sensory neuron, cardiac progenitor]
-  citations: [PMID:1352912]
 
 # ---- Pluripotency / pan-developmental ----
 - tf: POU5F1
   organism: human
   class: celltype-specific
   celltypes: [embryonic stem cell, induced pluripotent stem cell]
-  citations: [PMID:9814708]
   notes: >-
     OCT4. Class is celltype-specific (pluripotent) NOT general-activator —
     expression is tightly restricted to undifferentiated cells.
@@ -578,64 +538,54 @@
   organism: human
   class: celltype-specific
   celltypes: [embryonic stem cell, induced pluripotent stem cell]
-  citations: [PMID:12787505]
 
 - tf: SOX2
   organism: human
   class: celltype-specific
   celltypes: [embryonic stem cell, neural progenitor]
-  citations: [PMID:14595371]
 
 - tf: KLF4
   organism: human
   class: celltype-specific
   celltypes: [embryonic stem cell, induced pluripotent stem cell, gut epithelium]
-  citations: [PMID:9809553]
 
 # ---- Cardiac / muscle ----
 - tf: NKX2-5
   organism: human
   class: celltype-specific
   celltypes: [cardiomyocyte, cardiac progenitor]
-  citations: [PMID:7748520]
 
 - tf: GATA4
   organism: human
   class: celltype-specific
   celltypes: [cardiomyocyte, cardiac progenitor, endoderm]
-  citations: [PMID:8395474]
 
 - tf: TBX5
   organism: human
   class: celltype-specific
   celltypes: [cardiomyocyte, forelimb]
-  citations: [PMID:9354794]
 
 - tf: MYOD1
   organism: human
   class: celltype-specific
   celltypes: [skeletal muscle, myoblast]
-  citations: [PMID:3690668]
   notes: Master regulator of skeletal myogenesis; binds E-box (CANNTG).
 
 - tf: MYOG
   organism: human
   class: celltype-specific
   celltypes: [skeletal muscle, myoblast]
-  citations: [PMID:2548856]
 
 - tf: MEF2C
   organism: human
   class: celltype-specific
   celltypes: [cardiomyocyte, skeletal muscle, neuron]
-  citations: [PMID:8483502]
 
 # ---- General activators (broadly expressed positive regulators) ----
 - tf: SP1
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:3474602]
   notes: >-
     Ubiquitous GC-box / CpG-island TF; presence of an SP1 motif does NOT
     support a cell-type-specific claim. Found at most active promoters.
@@ -644,13 +594,11 @@
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:7651395]
 
 - tf: MYC
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:6296779]
   notes: >-
     Broadly expressed proliferation factor; E-box / CACGTG motif is a
     "general activator" signature in dividing cells.
@@ -659,14 +607,12 @@
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:1828392]
   notes: Obligate dimerization partner for MYC.
 
 - tf: NFKB1
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:2107029]
   notes: >-
     Inducible / inflammation; broadly expressed but stimulus-dependent. Treat
     motif as "general" unless biology is inflammatory.
@@ -675,28 +621,24 @@
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:7521091]
   notes: IFN-responsive; broadly inducible.
 
 - tf: STAT3
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:7521091]
   notes: IL-6 / cytokine-responsive; broadly inducible.
 
 - tf: CREB1
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:2832763]
   notes: cAMP-response element binding TF; broadly expressed.
 
 - tf: AP1
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:3120190]
   notes: >-
     Heterodimer of FOS / JUN family members. Listed as a single composite
     entry because the AP-1 motif (TGASTCA) is the practical readout used in
@@ -706,19 +648,16 @@
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:3120190]
 
 - tf: FOS
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:3120190]
 
 - tf: ELF1
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:1464317]
   notes: >-
     Ubiquitously expressed ETS family TF. Many ETS motifs are general
     activators except in specific contexts (e.g. ETV2 in endothelium).
@@ -728,7 +667,6 @@
   organism: human
   class: general-repressor
   celltypes: []
-  citations: [PMID:7697725]
   notes: >-
     Neuron-restrictive silencing factor. Broadly expressed in NON-neural
     tissues to repress neuronal genes; treat as general repressor for CRE
@@ -738,7 +676,6 @@
   organism: human
   class: general-repressor
   celltypes: []
-  citations: [PMID:11856369]
   notes: >-
     Polycomb PRC2 catalytic subunit. Broadly expressed; not a sequence-
     specific TF — included for completeness because some CRE pipelines
@@ -748,7 +685,6 @@
   organism: human
   class: general-repressor
   celltypes: []
-  citations: [PMID:7777060]
   notes: >-
     Predominantly B-cell germinal center but motif is broadly recovered;
     flag as general until paired with B-cell-specific co-evidence.
@@ -757,7 +693,6 @@
   organism: human
   class: general-repressor
   celltypes: []
-  citations: [PMID:1614537]
   notes: >-
     Stress-activated tumor suppressor; broadly expressed, context-dependent.
     NOT a useful design anchor — flagged general.
@@ -766,7 +701,6 @@
   organism: human
   class: general-activator
   celltypes: []
-  citations: [PMID:1922050]
   notes: >-
     Cell-cycle regulator (G1/S); broadly expressed in proliferating cells.
     Flag as general — presence does not support celltype-specific claim.
@@ -775,7 +709,6 @@
   organism: human
   class: general-repressor
   celltypes: []
-  citations: [PMID:11971903]
   notes: >-
     Listed in required set; broadly expressed Krüppel-like factor with
     context-dependent repressor activity.
@@ -785,26 +718,22 @@
   organism: human
   class: celltype-specific
   celltypes: [retina, lens, forebrain, pancreas]
-  citations: [PMID:1671265]
 
 - tf: HNF1B
   organism: human
   class: celltype-specific
   celltypes: [HepG2, hepatocyte, kidney, pancreas]
-  citations: [PMID:9398854]
 
 - tf: SPI1
   organism: human
   class: celltype-specific
   celltypes: [myeloid, macrophage, B cell, K562]
-  citations: [PMID:2461395]
   notes: PU.1; master regulator of myeloid / B-cell lineages.
 
 - tf: RUNX1
   organism: human
   class: celltype-specific
   celltypes: [K562, hematopoietic, definitive HSC]
-  citations: [PMID:8294471]
   notes: AML1; required for definitive hematopoiesis.
 
 # ============================================================================
@@ -820,113 +749,95 @@
   organism: mouse
   class: celltype-specific
   celltypes: [erythroid, megakaryocyte, hematopoietic]
-  citations: [PMID:1944575, PMID:8058316]
   notes: Mouse knockout is embryonic lethal due to anemia.
 
 - tf: Gata2
   organism: mouse
   class: celltype-specific
   celltypes: [hematopoietic, hemogenic endothelium]
-  citations: [PMID:8090735]
 
 - tf: Klf1
   organism: mouse
   class: celltype-specific
   celltypes: [erythroid]
-  citations: [PMID:7565122]
 
 - tf: Tal1
   organism: mouse
   class: celltype-specific
   celltypes: [hematopoietic, hemangioblast, erythroid]
-  citations: [PMID:7973664]
 
 - tf: Lmo2
   organism: mouse
   class: celltype-specific
   celltypes: [hematopoietic, hemangioblast]
-  citations: [PMID:7491518]
 
 - tf: Spi1
   organism: mouse
   class: celltype-specific
   celltypes: [myeloid, macrophage, B cell, BMDM]
-  citations: [PMID:2461395]
   notes: PU.1; the mouse Spi1 KO is the canonical myeloid-loss model.
 
 - tf: Cebpa
   organism: mouse
   class: celltype-specific
   celltypes: [myeloid, macrophage, BMDM, hepatocyte, adipocyte]
-  citations: [PMID:8662825]
 
 - tf: Runx1
   organism: mouse
   class: celltype-specific
   celltypes: [hematopoietic, definitive HSC, hemogenic endothelium]
-  citations: [PMID:8294471]
 
 # ---- Cardiac (mouse cardiac TFs are deeply characterized) ----
 - tf: Nkx2-5
   organism: mouse
   class: celltype-specific
   celltypes: [cardiomyocyte, cardiac progenitor]
-  citations: [PMID:7748520]
 
 - tf: Gata4
   organism: mouse
   class: celltype-specific
   celltypes: [cardiomyocyte, cardiac progenitor, endoderm]
-  citations: [PMID:8395474]
 
 - tf: Mef2c
   organism: mouse
   class: celltype-specific
   celltypes: [cardiomyocyte, skeletal muscle, neuron]
-  citations: [PMID:8483502]
 
 - tf: Tbx5
   organism: mouse
   class: celltype-specific
   celltypes: [cardiomyocyte, forelimb]
-  citations: [PMID:9354794]
 
 - tf: Hand1
   organism: mouse
   class: celltype-specific
   celltypes: [cardiomyocyte, cardiac progenitor, trophoblast]
-  citations: [PMID:9491886]
 
 - tf: Hand2
   organism: mouse
   class: celltype-specific
   celltypes: [cardiomyocyte, cardiac progenitor, branchial arch, sympathetic neuron]
-  citations: [PMID:9491886]
 
 # ---- Skeletal muscle / myogenesis ----
 - tf: Myod1
   organism: mouse
   class: celltype-specific
   celltypes: [skeletal muscle, myoblast]
-  citations: [PMID:3690668]
 
 - tf: Myf5
   organism: mouse
   class: celltype-specific
   celltypes: [skeletal muscle, myoblast]
-  citations: [PMID:1313800]
 
 - tf: Myog
   organism: mouse
   class: celltype-specific
   celltypes: [skeletal muscle, myoblast]
-  citations: [PMID:2548856]
 
 - tf: Mrf4
   organism: mouse
   class: celltype-specific
   celltypes: [skeletal muscle]
-  citations: [PMID:2173144]
   notes: Also known as Myf6.
 
 # ---- Neural / brain development ----
@@ -934,127 +845,107 @@
   organism: mouse
   class: celltype-specific
   celltypes: [retina, lens, forebrain, pancreas, neural progenitor]
-  citations: [PMID:1671265]
 
 - tf: Sox2
   organism: mouse
   class: celltype-specific
   celltypes: [embryonic stem cell, neural progenitor, neural stem cell]
-  citations: [PMID:14595371]
 
 - tf: Tbr1
   organism: mouse
   class: celltype-specific
   celltypes: [cortical neuron, glutamatergic neuron]
-  citations: [PMID:11756522]
 
 - tf: Eomes
   organism: mouse
   class: celltype-specific
   celltypes: [intermediate progenitor, cortical neuron, trophoblast, mesoderm]
-  citations: [PMID:12842917]
   notes: Tbr2; intermediate progenitors during corticogenesis.
 
 - tf: Neurog2
   organism: mouse
   class: celltype-specific
   celltypes: [cortical neuron, neural progenitor]
-  citations: [PMID:9892745]
 
 - tf: Neurod1
   organism: mouse
   class: celltype-specific
   celltypes: [neuron, retinal cell, pancreatic beta cell]
-  citations: [PMID:7744248]
 
 - tf: Ascl1
   organism: mouse
   class: celltype-specific
   celltypes: [neural progenitor, neuron, neuroendocrine]
-  citations: [PMID:8395271]
 
 - tf: Foxg1
   organism: mouse
   class: celltype-specific
   celltypes: [forebrain, telencephalon]
-  citations: [PMID:1340474]
 
 - tf: Otx1
   organism: mouse
   class: celltype-specific
   celltypes: [midbrain, forebrain, midbrain hindbrain boundary]
-  citations: [PMID:7600984]
 
 - tf: Otx2
   organism: mouse
   class: celltype-specific
   celltypes: [midbrain, forebrain, midbrain hindbrain boundary, retina]
-  citations: [PMID:7867073]
 
 - tf: En1
   organism: mouse
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, midbrain, dopaminergic neuron]
-  citations: [PMID:1346611]
 
 - tf: Lmx1b
   organism: mouse
   class: celltype-specific
   celltypes: [midbrain hindbrain boundary, dopaminergic neuron, kidney]
-  citations: [PMID:18534577]
 
 # ---- Hepatocyte / endoderm ----
 - tf: Hnf4a
   organism: mouse
   class: celltype-specific
   celltypes: [hepatocyte, intestine]
-  citations: [PMID:8276227]
 
 - tf: Foxa2
   organism: mouse
   class: celltype-specific
   celltypes: [hepatocyte, endoderm, floor plate, notochord]
-  citations: [PMID:8662825]
 
 - tf: Hnf1a
   organism: mouse
   class: celltype-specific
   celltypes: [hepatocyte, pancreas]
-  citations: [PMID:8557952]
 
 # ---- Pluripotency (well-developed in mouse ES cell biology) ----
 - tf: Pou5f1
   organism: mouse
   class: celltype-specific
   celltypes: [embryonic stem cell, induced pluripotent stem cell]
-  citations: [PMID:9814708]
   notes: Oct4. Mouse Pou5f1 KO is the founding pluripotency-loss model.
 
 - tf: Nanog
   organism: mouse
   class: celltype-specific
   celltypes: [embryonic stem cell, induced pluripotent stem cell]
-  citations: [PMID:12787505]
 
 - tf: Klf4
   organism: mouse
   class: celltype-specific
   celltypes: [embryonic stem cell, induced pluripotent stem cell, gut epithelium]
-  citations: [PMID:9809553]
   notes: One of the four Yamanaka iPSC factors.
 
 - tf: Esrrb
   organism: mouse
   class: celltype-specific
   celltypes: [embryonic stem cell, trophoblast]
-  citations: [PMID:18555785]
 
 # ---- Notochord / axial mesoderm (for cross-organism alignment) ----
 - tf: T
   organism: mouse
   class: celltype-specific
   celltypes: [notochord, primitive streak, axial mesoderm]
-  citations: [PMID:9151715]
   notes: >-
     Brachyury (Mus musculus T locus). Ortholog of zebrafish tbxta. Mouse T
     KO lacks notochord posterior to the forelimb.
@@ -1063,75 +954,63 @@
   organism: mouse
   class: celltype-specific
   celltypes: [endoderm, hepatocyte, prostate]
-  citations: [PMID:11023862]
 
 - tf: Noto
   organism: mouse
   class: celltype-specific
   celltypes: [notochord]
-  citations: [PMID:11923203]
 
 # ---- General activators / repressors (mouse) ----
 - tf: Sp1
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:3474602]
   notes: Ubiquitous; presence does NOT support celltype-specific claim.
 
 - tf: Sp3
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:7651395]
 
 - tf: Myc
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:6296779]
 
 - tf: Max
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:1828392]
 
 - tf: Creb1
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:2832763]
 
 - tf: Jun
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:3120190]
 
 - tf: Fos
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:3120190]
 
 - tf: Rest
   organism: mouse
   class: general-repressor
   celltypes: []
-  citations: [PMID:7697725]
   notes: NRSF; represses neural genes in non-neural tissues.
 
 - tf: Trp53
   organism: mouse
   class: general-repressor
   celltypes: []
-  citations: [PMID:1614537]
   notes: Mouse p53 ortholog; stress-activated, broadly expressed.
 
 - tf: E2f1
   organism: mouse
   class: general-activator
   celltypes: []
-  citations: [PMID:1922050]
   notes: Cell-cycle G1/S; broadly expressed in proliferating cells.

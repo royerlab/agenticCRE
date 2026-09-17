@@ -40,6 +40,28 @@ wrappers in ``src/agenticcre/mcp/analysis_server.py``:
   forbidden, ``class="unknown"`` is the correct response when evidence
   is absent.
 
+  Returns NO literature citations. ``tf_roles.yaml`` schema v1 carried a
+  ``citations`` PMID list of 160 citations over 94 unique PMIDs. Resolving
+  all 94 against PubMed found 2 PMIDs with no PubMed record, and for 145 of
+  the 160 citations the cited record never names the citing gene, so the
+  field was removed in schema v2 (2026-09-11) rather than re-curated. The
+  role annotations were kept and every response now carries
+  ``evidence_basis`` + ``ROLE_EVIDENCE_CAVEAT`` saying they are uncited
+  curated assertions. ``ROLE_EVIDENCE_CAVEAT`` states the rule behind the
+  145 and names the script that reproduces it.
+
+Statistical honesty
+-------------------
+Neither tool applies any multiple-testing correction, and ``fimo_scan``'s
+PWM null model assumes a uniform 0.25-per-base background. Both facts are
+stated in ``STATISTICS_CAVEAT`` and returned in every ``fimo_scan``
+payload (``metadata.multiple_testing_correction`` is always ``"none"``).
+A search of ``src/`` for any FDR or multiple-comparison symbol (q-value,
+Benjamini-Hochberg, statsmodels' correction helper) finds nothing. That is
+the accurate state of the package, not an oversight to paper over. The
+wording here deliberately avoids the literal identifiers so that such a
+search stays a reliable audit of the code rather than of this comment.
+
 Decisions enforced
 ------------------
 - D-7 (top-150 TF roles file)
@@ -51,7 +73,6 @@ Decisions enforced
 
 from __future__ import annotations
 
-import math
 import os
 import re
 from functools import lru_cache
@@ -61,6 +82,12 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from agenticcre.data import paths
+
+# One statement of the ambiguous-base rule for both scan paths. It lives in
+# jaspar_tools because that module owns the path where a hit is dropped;
+# importing it here keeps the two payloads from drifting apart. jaspar_tools
+# imports nothing from this module, so this is not circular.
+from agenticcre.sdk.tools.jaspar_tools import AMBIGUOUS_BASE_POLICY
 
 
 # ---------------------------------------------------------------------------
@@ -82,9 +109,123 @@ COVERAGE_CAVEAT = (
     "full caveat.)"
 )
 
+#: Statistical caveat attached to every ``fimo_scan`` response. Both
+#: limitations named here are real and unfixed: the null model assumes a
+#: uniform base composition, and no multiple-testing correction is applied
+#: to the reported p-values. A caller that treats ``p_value`` as an
+#: FDR-corrected q-value will over-call motifs, and one that compares hit
+#: counts between sequences of different GC content will see a difference
+#: that the background model alone can produce.
+STATISTICS_CAVEAT = (
+    "P-VALUES ARE RAW AND UNCORRECTED. No multiple-testing correction "
+    "(Bonferroni, Benjamini-Hochberg, or any other) is applied anywhere in "
+    "this tool: metadata.multiple_testing_correction is always 'none'. One "
+    "scan tests metadata.n_tests hypotheses, one per (motif, start window, "
+    "strand), summed over the scanned motifs using each motif's own length; "
+    "metadata.n_tests_basis states the computation. Divide your threshold "
+    "by n_tests yourself if you need a family-wise bound. When n_tests is "
+    "null the count could not be computed and no family-wise bound can be "
+    "derived from this payload; n_tests_basis says why. "
+    "The null model also assumes a UNIFORM 0.25-per-base background, "
+    "not the base composition of the organism or of the scanned sequence. "
+    "Uniform-background log-odds over-score GC-rich windows, so hit counts "
+    "rise with the GC content of the input and are NOT comparable between "
+    "sequences of different GC content. The p-value resolution is bounded "
+    "below by 4**-L for a motif of length L; it is never zero."
+)
+
+#: Evidence status of every ``classify_tfs`` role annotation. Schema v1 of
+#: ``tf_roles.yaml`` carried a ``citations`` list of PMIDs on all 150
+#: entries. The field was removed rather than re-curated. The role
+#: annotations are kept, and this string is what the tool says about them.
+#:
+#: The caveat quotes two measured quantities, both produced by
+#: ``scripts/maintenance/verify_tf_roles_citations.py`` against the schema-v1
+#: file (``git show release/v1-public:src/agenticcre/data/tf_roles.yaml``).
+#: Run of 2026-09-17: 150 entries, 160 citation instances, 94 unique PMIDs;
+#: 2 unique PMIDs return no PubMed record (11906410, 14595371, covering 5
+#: instances); 145 of the 160 instances cite a record that never names the
+#: citing gene. "Names the gene" is the script's stated rule: the gene
+#: symbol, or an alias NCBI Gene lists for that symbol in that organism,
+#: occurs as a whole token in the record's title, abstract, author keywords
+#: or MeSH descriptors. That rule is a proxy, not a verdict on whether a
+#: paper supports an annotation, so the caveat quotes the rule with the
+#: number. The 160 instances split 145 naming no gene, 10 producing a token
+#: match, and 5 sitting on the two PMIDs with no record. 3 of those 10
+#: matches rest on a token that does not identify the citing gene: "not"
+#: for mouse Noto, matched inside a Drosophila Bicoid paper, and "p53" for
+#: human TP53 and for mouse Trp53, both matched in PMID 1614537, which is
+#: an MDM2 paper. The token rule is therefore generous: it counts matches a
+#: reader would reject, so the 145 is a floor on the number of citations
+#: that do not support their annotation, not a ceiling. The script prints
+#: all 10 matches so a reader can judge each one.
+ROLE_EVIDENCE_CAVEAT = (
+    "UNCITED CURATED ASSERTION. The class and celltypes values come from "
+    "tf_roles.yaml, a hand-curated prior with NO per-entry literature "
+    "citation. Schema v1 of that file carried 160 PMID citations over 94 "
+    "unique PMIDs. Resolving all 94 against PubMed found 2 PMIDs with no "
+    "PubMed record, and for 145 of the 160 citations the cited record never "
+    "names the citing gene (its symbol or an NCBI Gene alias, in the title, "
+    "abstract, keywords or MeSH terms), so the whole citation field was "
+    "removed in schema v2. Reproduce with "
+    "scripts/maintenance/verify_tf_roles_citations.py. This tool therefore "
+    "returns no citations and cannot supply one. Do not present a "
+    "classification from this tool as literature-supported; cite a paper "
+    "you have read."
+)
+
+#: Per-classification form of ``ROLE_EVIDENCE_CAVEAT``. The full string is
+#: 728 characters. Repeating it on every classification AND again in
+#: metadata put 4368 of the 6448 characters of a 5-TF payload in the caveat;
+#: stating it once brings that payload to 3803 characters. Measured with
+#: json.dumps on classify_tfs(["gata1a", "pax2a", "myod1", "sox2",
+#: "FAKE_TF_XYZ123"], organism="zebrafish").
+#: A consumer may read one classification out of the list, so
+#: the item keeps the claim it must not lose — that the annotation carries
+#: no citation — and points at the one full copy for the rest. The
+#: disclosure is not reduced, only stated once.
+ROLE_EVIDENCE_CAVEAT_SHORT = (
+    "UNCITED CURATED ASSERTION. No literature citation exists for this "
+    "classification and this tool cannot supply one. Do not present it as "
+    "literature-supported. Full disclosure: metadata.evidence_caveat."
+)
+
+#: Field names that would present a literature claim. The YAML loader drops
+#: any of these so no unsourced citation can reach a caller, even if a
+#: future edit re-adds one to tf_roles.yaml. See ROLE_EVIDENCE_CAVEAT.
+CITATION_FIELD_NAMES = frozenset(
+    {
+        "citation",
+        "citations",
+        "doi",
+        "dois",
+        "pmid",
+        "pmids",
+        "pubmed",
+        "reference",
+        "references",
+        "refs",
+    }
+)
+
+#: The ``motif_db`` label that claims a real JASPAR 2024 scan. Blocker B1b:
+#: ``_scan_via_jaspar`` used to stamp this string on every result including
+#: ``jaspar_scan``'s consensus-regex fallback. It now assigns this label at
+#: exactly one place, downstream of the ``database_is_real`` and
+#: ``p_values_available`` gates, so a fallback can never wear it. Grep for
+#: the constant, not the string, to audit where the claim is made.
+JASPAR_2024_DB_LABEL = "jaspar_2024"
+
 #: Set of valid motif_db identifiers (kept centralized so signature
 #: validation, defaults, and tests all reference the same source).
-SUPPORTED_MOTIF_DBS = ("cisbp", "jaspar_2024", "hocomoco_v12", "vierstra_v2")
+SUPPORTED_MOTIF_DBS = ("cisbp", JASPAR_2024_DB_LABEL, "hocomoco_v12", "vierstra_v2")
+
+#: ``motif_db`` label for a refusal that read no database at all. Used when
+#: ``jaspar_scan`` returns an error: the motif matrices failed to load, or
+#: the scan raised, so nothing was read and no database name is earned.
+#: Naming the requested release here would repeat the mislabelling this
+#: work order removed, on the one branch that still had it.
+NO_DATABASE_READ_LABEL = "none_no_database_read"
 
 #: Per-organism default motif_db (revised §3.1, 2026-05-08).
 #: Zebrafish -> CisBP (5,298 PWMs with native zebrafish coverage incl. MHB
@@ -185,6 +326,37 @@ def fimo_scan(
     Scan a DNA sequence against a motif database with **organism-aware
     default** (revised §3.1, 2026-05-08).
 
+    STATISTICAL LIMITATIONS — both real, both unfixed, both returned in the
+    payload so a caller cannot miss them:
+
+    1. **No multiple-testing correction.** Every ``p_value`` is RAW.
+       Nothing in this package applies Bonferroni, Benjamini-Hochberg, or
+       any FDR procedure. A search of ``src/`` for any q-value or
+       multiple-comparison symbol finds none, and that is the accurate
+       state of the code. One call tests ``metadata.n_tests`` hypotheses,
+       one per (motif, start window, strand) summed over the scanned
+       motifs using each motif's own length, reported so you can correct
+       the threshold yourself. ``metadata.n_tests_basis`` states the
+       computation, and ``metadata.n_tests`` is ``None`` when the count
+       could not be derived.
+       ``metadata.multiple_testing_correction`` is always ``"none"``.
+       Do not read ``p_value`` as a q-value.
+    2. **Uniform background.** The PWM log-odds are taken against a
+       hardcoded 0.25-per-base background, not the base composition of the
+       organism or of the scanned sequence. Uniform-background log-odds
+       over-score GC-rich windows, so the hit rate rises with the GC
+       content of the input and hit counts are NOT comparable between
+       sequences of different GC content. Reported as
+       ``metadata.background_model``.
+
+    The p-value is also bounded below by ``4 ** -L`` for a motif of length
+    L (``metadata.p_value_floor``), which is the smallest value a uniform
+    i.i.d. null can support. It is never zero.
+
+    Wiring a real FIMO binary or a genomic background is out of scope
+    here; the point of these fields is that the limitation travels with
+    the number.
+
     Args:
         sequence: DNA sequence (A/C/G/T/N). Length ≥ 1.
         motif_db: One of ``"cisbp"``, ``"jaspar_2024"``,
@@ -212,23 +384,59 @@ def fimo_scan(
                   "tf_name":          str,    # canonical gene symbol
                   "position":         int,    # 0-based start
                   "strand":           "+"|"-",
-                  "score":            float,  # PWM log-odds
-                  "p_value":          float,
+                  "score":            float,  # PWM log-odds, uniform background
+                  "p_value":          float,  # RAW, uncorrected, >= 4**-L
                   "matched_sequence": str,
                 },
                 ...
               ],
               "metadata": {
-                "motif_db":           str,    # the resolved DB name (after default lookup)
+                # The resolved DB name (after default lookup). On a
+                # refusal this names whatever produced the response
+                # instead — NO_DATABASE_READ_LABEL when nothing was read —
+                # and motif_db_is_real is False.
+                "motif_db":           str,
                 "motif_db_default":   bool,   # True if motif_db was None and we picked
+                "motif_db_is_real":   bool,   # False => this is not a database scan
                 "p_threshold":        float,
                 "organism":           str,
                 "n_motifs_scanned":   int,
                 "n_matches":          int,
                 "sequence_length":    int,
                 "coverage_caveat":    str,    # §3.2 negative-evidence wording
+                # --- statistical provenance (blocker B1c) ---
+                "multiple_testing_correction": "none",  # always
+                # One hypothesis per (motif, start window, strand), summed
+                # over the scanned motifs using each one's own length.
+                # None when a motif length was not available; the basis
+                # string then says why.
+                "n_tests":            Optional[int],
+                "n_tests_basis":      str,
+                "background_model":   str,    # names the uniform assumption
+                "p_value_basis":      str,
+                "p_value_floor":      float,  # 4**-L of the longest PWM
+                "statistics_caveat":  str,    # STATISTICS_CAVEAT
+                # --- ambiguous bases: present on EVERY path, refusals
+                # included ---
+                "ambiguous_base_policy": str,  # AMBIGUOUS_BASE_POLICY
+                "n_ambiguous_bases":  int,    # count of N in the input
+                # int, or None on a refusal whose scan never completed,
+                # which measured no drop.
+                "n_hits_dropped_ambiguous_base": Optional[int],
               }
             }
+
+    Ambiguous bases:
+        No match is ever returned over a window containing an N, on
+        either scan path. All three ambiguous-base keys are present in
+        ``metadata`` on every path, a refusal included.
+        ``metadata.ambiguous_base_policy`` states the rule and
+        ``metadata.n_ambiguous_bases`` says how much of the input it
+        applied to; both are always populated.
+        ``metadata.n_hits_dropped_ambiguous_base`` is an int when a scan
+        ran and ``None`` on a refusal that never completed one. An absent
+        hit over an N is not negative evidence: nothing was tested there,
+        and ``metadata.n_tests`` excludes those windows on both paths.
 
     Raises:
         ValueError: invalid sequence, unsupported ``motif_db``, or
@@ -290,17 +498,73 @@ def fimo_scan(
 
     matches = _scan_with_pwms(seq, motifs, p_threshold)
 
+    # Hypotheses actually tested: one per (motif, start position, strand).
+    # A caller needing a family-wise bound divides p_threshold by this; the
+    # tool does not do it, and says so in multiple_testing_correction.
+    #
+    # `_scan_with_pwms` skips a window containing an N, so such a window is
+    # not a test and must not be counted as one. `n_prefix` is the prefix
+    # sum of the N indicator, so the count of N in the window starting at s
+    # is n_prefix[s + L] - n_prefix[s], and a window is tested when that is
+    # zero.
+    # The count is the same on the reverse-complement strand, whose N
+    # positions are the mirror image, hence the factor 2.
+    n_prefix = np.concatenate(
+        ([0], np.cumsum(np.fromiter((b == "N" for b in seq), dtype=np.int64,
+                                    count=len(seq))))
+    )
+    n_tests = 0
+    longest_pwm = 0
+    for m in motifs:
+        L = int(m["pwm"].shape[0])
+        if L == 0 or L > len(seq):
+            continue
+        longest_pwm = max(longest_pwm, L)
+        n_in_window = n_prefix[L:] - n_prefix[:-L]
+        n_tests += int(np.count_nonzero(n_in_window == 0)) * 2
+
     return {
         "matches": matches,
         "metadata": {
             "motif_db": motif_db,
             "motif_db_default": motif_db_was_default,
+            "motif_db_is_real": True,
             "p_threshold": p_threshold,
             "organism": organism,
             "n_motifs_scanned": len(motifs),
             "n_matches": len(matches),
             "sequence_length": len(seq),
             "coverage_caveat": COVERAGE_CAVEAT,
+            # --- statistical provenance (blocker B1c) ---
+            "multiple_testing_correction": "none",
+            "n_tests": n_tests,
+            "n_tests_basis": (
+                "sum over scanned motifs of the start windows that contain "
+                "no N, times 2 for the two strands. A motif of length L is "
+                "scored at start positions 0 .. len(sequence)-L, which is "
+                "len(sequence)-L+1 windows per strand. Motif lengths come "
+                "from the loaded PWMs, so a short motif and a long one "
+                "contribute different counts."
+            ),
+            "background_model": (
+                "uniform (0.25 per base) — NOT the base composition of the "
+                "organism or of the scanned sequence; the hit rate rises "
+                "with the GC content of the input"
+            ),
+            "p_value_basis": (
+                "exact discrete PWM score null under a uniform i.i.d. "
+                f"background, binned at {PWM_PVALUE_BIN_WIDTH} log2 units "
+                "per position; conservative (an upper bound on the true "
+                "p-value)"
+            ),
+            "p_value_floor": _pvalue_floor(longest_pwm),
+            "statistics_caveat": STATISTICS_CAVEAT,
+            # Ambiguous-base handling. This path skips an N-containing
+            # window before scoring it, so no hit is produced and none is
+            # dropped; n_tests above already excludes those windows.
+            "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
+            "n_ambiguous_bases": seq.count("N"),
+            "n_hits_dropped_ambiguous_base": 0,
         },
     }
 
@@ -315,8 +579,74 @@ def _scan_via_jaspar(
     organism: str,
     tf_filter: Optional[List[str]],
 ) -> Dict[str, Any]:
-    """Thin adapter that reuses jaspar_tools.jaspar_scan."""
+    """
+    Thin adapter that reuses ``jaspar_tools.jaspar_scan``.
+
+    Blocker B1b: this adapter used to stamp ``motif_db="jaspar_2024"`` on
+    whatever came back, including ``jaspar_scan``'s consensus-regex
+    fallback, which at the time fired for every call and carried a
+    hardcoded ``pvalue = 0.0001``. It now REFUSES a result that is not a
+    real database scan instead of relabelling it: a fallback reaches the
+    caller as an empty match list plus an explicit error, never as a
+    2024-database result.
+    """
     from agenticcre.sdk.tools.jaspar_tools import jaspar_scan as _jaspar_scan
+
+    def _refuse(
+        error: str, db_label: str, raw_result: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """
+        Return an empty, explicitly-failed result.
+
+        ``db_label`` names what produced the response, never a database
+        this call did not read. Pass ``NO_DATABASE_READ_LABEL`` when
+        nothing was read at all. ``motif_db_is_real`` is False here in
+        every case, by construction rather than by comparison: a refusal
+        returns no matches, so there is no database result to claim, and
+        the old ``db_label == JASPAR_2024_DB_LABEL`` test let the
+        argument decide the claim. ``tests/unit/test_jaspar_real_api.py``
+        parses this function's call sites and rejects any that passes
+        ``JASPAR_2024_DB_LABEL``.
+
+        The refusal carries the same ambiguous-base keys as a successful
+        scan, because the docstring promises them unconditionally and a
+        caller on this path needs the limitation as much as one on the
+        happy path. ``n_ambiguous_bases`` is read off the input, so it is
+        always an int. ``n_hits_dropped_ambiguous_base`` comes from
+        ``raw_result`` when the underlying scan reported one and is
+        ``None`` otherwise: a scan that never completed measured no drop,
+        and 0 would assert that no N-window hit existed.
+        """
+        dropped = None
+        if raw_result is not None and "n_hits_dropped_ambiguous_base" in raw_result:
+            dropped = int(raw_result["n_hits_dropped_ambiguous_base"])
+        return {
+            "matches": [],
+            "metadata": {
+                "motif_db": db_label,
+                "motif_db_is_real": False,
+                "p_threshold": p_threshold,
+                "organism": organism,
+                "n_motifs_scanned": 0,
+                "n_matches": 0,
+                "sequence_length": len(sequence),
+                "coverage_caveat": COVERAGE_CAVEAT,
+                "statistics_caveat": STATISTICS_CAVEAT,
+                "multiple_testing_correction": "none",
+                "n_tests": 0,
+                "n_tests_basis": (
+                    "no window was scored: this response is a refusal, not "
+                    "a scan"
+                ),
+                "background_model": "uniform (0.25 per base)",
+                "p_value_basis": "no p-values returned",
+                "p_value_floor": None,
+                "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
+                "n_ambiguous_bases": sequence.count("N"),
+                "n_hits_dropped_ambiguous_base": dropped,
+                "error": error,
+            },
+        }
 
     raw = _jaspar_scan(
         sequence=sequence,
@@ -327,21 +657,35 @@ def _scan_via_jaspar(
     )
 
     if "error" in raw:
-        # Surface the error inside the canonical schema so the caller
-        # sees the caveat regardless.
-        return {
-            "matches": [],
-            "metadata": {
-                "motif_db": "jaspar_2024",
-                "p_threshold": p_threshold,
-                "organism": organism,
-                "n_motifs_scanned": 0,
-                "n_matches": 0,
-                "sequence_length": len(sequence),
-                "coverage_caveat": COVERAGE_CAVEAT,
-                "error": raw["error"],
-            },
-        }
+        # jaspar_scan errored: the sequence was rejected, the matrices
+        # failed to load, or the scan itself raised. No database was read
+        # to completion in any of those cases, so the refusal must not
+        # carry a database name. The requested release is named inside
+        # `error` instead, where it reads as a request, not a result.
+        return _refuse(raw["error"], NO_DATABASE_READ_LABEL)
+
+    # Refuse to present a non-database result as a database scan. A
+    # missing flag is treated as not-real: an older or patched
+    # jaspar_scan that does not declare provenance gets no benefit of the
+    # doubt here.
+    if not raw.get("database_is_real", False):
+        return _refuse(
+            "jaspar_scan did not return a real motif-database result "
+            f"(database={raw.get('database')!r}, "
+            f"database_is_real={raw.get('database_is_real')!r}). "
+            "fimo_scan refuses to relabel a fallback as a real database. "
+            + str(raw.get("warning", "")),
+            str(raw.get("database", "unknown")),
+            raw,
+        )
+    if not raw.get("p_values_available", False):
+        return _refuse(
+            "jaspar_scan returned no p-values "
+            f"(p_values_available={raw.get('p_values_available')!r}), so "
+            "fimo_scan cannot populate the p_value field it documents.",
+            str(raw.get("database", "unknown")),
+            raw,
+        )
 
     wanted = {t.upper() for t in (tf_filter or [])}
     matches: List[Dict[str, Any]] = []
@@ -356,21 +700,69 @@ def _scan_via_jaspar(
                 "position": int(hit.get("start", 0)),
                 "strand": hit.get("strand", "+"),
                 "score": float(hit.get("score", 0.0)),
-                "p_value": float(hit.get("pvalue", 1.0)),
+                "p_value": float(hit.get("pvalue")),
                 "matched_sequence": hit.get("matched_seq", ""),
             }
         )
 
+    n_motifs_scanned = int(raw.get("n_motifs_in_db", 0) or len(matches))
+    # jaspar_scan counts the hypotheses from each matrix's own length. This
+    # used to be n_motifs_scanned * len(sequence) * 2, which charges every
+    # matrix the whole sequence length: a motif of length L is scored over
+    # start windows, not bases, and JASPAR matrix lengths vary (5 to 33 bp
+    # over the 879 matrices of JASPAR2024 CORE vertebrates, measured), so
+    # one len(sequence) factor was wrong for every motif.
+    # The caveat tells a caller to divide p_threshold by this count, so a
+    # wrong count yields a wrong correction. None when jaspar_scan could
+    # not compute it; n_tests_basis then says why.
+    n_tests = raw.get("n_tests")
+    n_tests_basis = raw.get(
+        "n_tests_basis",
+        "not computed: jaspar_scan did not report a hypothesis count",
+    )
     return {
         "matches": matches,
         "metadata": {
-            "motif_db": "jaspar_2024",
+            # Reached only past the database_is_real + p_values_available
+            # gates above. This is the ONLY assignment of the real-database
+            # label in this function.
+            "motif_db": JASPAR_2024_DB_LABEL,
+            "motif_db_is_real": True,
+            "jaspar_release": raw.get("database"),
             "p_threshold": p_threshold,
             "organism": organism,
-            "n_motifs_scanned": int(raw.get("unique_tfs", len(matches))),
+            "n_motifs_scanned": n_motifs_scanned,
             "n_matches": len(matches),
             "sequence_length": len(sequence),
             "coverage_caveat": COVERAGE_CAVEAT,
+            "statistics_caveat": STATISTICS_CAVEAT,
+            "multiple_testing_correction": "none",
+            # Hypotheses this scan could report a hit for: one per (motif,
+            # start window, strand). Divide p_threshold by this for a
+            # family-wise bound; the tool does not do it for you.
+            "n_tests": n_tests,
+            "n_tests_basis": n_tests_basis,
+            "background_model": (
+                "uniform (FIMO default, 0.25 per base) — NOT the base "
+                "composition of the organism or of the scanned sequence"
+            ),
+            "p_value_basis": "grelu_fimo_uniform_background",
+            # gReLU's FIMO does its own score binning, and this module has
+            # not derived its resolution limit, so there is no single
+            # floor to report for the whole scan. What IS enforced:
+            # jaspar_scan clamps any p-value that underflowed to 0.0 up to
+            # 4**-L for that hit's own length, and counts the clamps here.
+            "p_value_floor": None,
+            "n_p_values_floored": int(raw.get("n_p_values_floored", 0)),
+            # Ambiguous-base handling. jaspar_scan drops any hit whose
+            # window contains an N, so this path and the PWM path in
+            # fimo_scan return the same thing for N-containing input: no
+            # hit.
+            "ambiguous_base_policy": AMBIGUOUS_BASE_POLICY,
+            "n_ambiguous_bases": sequence.count("N"),
+            "n_hits_dropped_ambiguous_base": int(
+                raw.get("n_hits_dropped_ambiguous_base", 0)
+            ),
         },
     }
 
@@ -605,28 +997,149 @@ def _parse_meme_file(path: Path) -> Dict[str, Any]:
     }
 
 
+#: Bin width, in log2-odds units, for the discrete PWM score null
+#: distribution. Smaller means finer p-value resolution and a longer
+#: convolution; the cost is paid once per motif, not once per window.
+PWM_PVALUE_BIN_WIDTH = 0.01
+
+#: Alphabet size of the uniform background. Also fixes the smallest
+#: p-value any exact uniform null can produce for a length-L PWM:
+#: ``PWM_ALPHABET_SIZE ** -L``.
+PWM_ALPHABET_SIZE = 4
+
+
 def _pwm_log_odds(pwm: np.ndarray, pseudocount: float = 1e-3) -> np.ndarray:
-    """Convert a probability PWM to log2-odds vs uniform background (0.25)."""
+    """
+    Convert a probability PWM to log2-odds against a UNIFORM background.
+
+    The background is hardcoded at 0.25 per base. This is a real
+    limitation, not a modelling nicety: a uniform background over-scores
+    GC-rich windows relative to any genome with a GC content below 50%, so
+    hit counts are not comparable between sequences of different GC
+    content. It is stated in ``STATISTICS_CAVEAT`` and returned in
+    ``fimo_scan``'s ``metadata.background_model``. Wiring a genomic
+    background is deliberately out of scope here.
+    """
     p = pwm + pseudocount
     p = p / p.sum(axis=1, keepdims=True)
-    return np.log2(p / 0.25)
+    return np.log2(p / (1.0 / PWM_ALPHABET_SIZE))
+
+
+def _pwm_score_null(
+    log_odds: np.ndarray, bin_width: float = PWM_PVALUE_BIN_WIDTH
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Exact discrete null distribution of PWM scores under a uniform
+    background. Computed once per motif.
+
+    Returns ``(row_bins, sf)``:
+
+    * ``row_bins`` — integer array, shape (L, 4). The discretized score of
+      an L-mer whose base indices are ``b`` is
+      ``row_bins[arange(L), b].sum()``, an integer in
+      ``[0, len(sf) - 1]``.
+    * ``sf`` — survival function: ``sf[k]`` is the probability that a
+      uniformly random L-mer has discretized score >= k.
+
+    Each row is floored to its bin and then shifted to start at zero, so
+    the support of the convolution is exactly ``sum(row maxima) + 1`` and
+    NO probability mass is discarded. That is the bug this replaces: the
+    previous implementation sized the array as
+    ``ceil((bin_max - bin_min) / bin_width) + 1`` from the summed float
+    extrema, then shifted rows with ``np.roll`` and zeroed whatever rolled
+    past the end. Each row's shift was ``int(round(v / bin_width))``, and
+    rounding up cost bins the array did not have. Measured on a length-10
+    PWM with 0.99 on the consensus base at ``bin_width = 0.05``: the
+    per-row excess is 0.376 bins, the array holds 1569 bins, and the
+    maximal 10-mer needs index 1571 — 3 bins past the end. Their mass was
+    dropped, so the best possible 10-mer of a length-10 PWM scored
+    ``p = 0.0`` exactly. Checked against brute-force enumeration of all
+    ``4 ** L`` L-mers, the old code was anti-conservative on 21 of 21
+    test windows (see ``tests/unit/test_pwm_pvalue.py``).
+
+    Flooring each row makes the discretized score a lower bound on the
+    real score, so the tail probability read off ``sf`` is an upper bound
+    on the true p-value. The approximation is therefore conservative, and
+    its resolution is ``bin_width`` per position.
+    """
+    L, n_letters = log_odds.shape
+    if L == 0:
+        return np.zeros((0, n_letters), dtype=np.int64), np.ones(1)
+
+    row_bins = np.floor(log_odds / bin_width).astype(np.int64)
+    row_bins = row_bins - row_bins.min(axis=1, keepdims=True)
+
+    per_letter = 1.0 / n_letters
+    pmf = np.ones(1)
+    for row in row_bins:
+        row_pmf = np.zeros(int(row.max()) + 1)
+        for b in row:
+            row_pmf[int(b)] += per_letter
+        pmf = np.convolve(pmf, row_pmf)
+
+    # sf[k] = P(score >= k)
+    sf = np.cumsum(pmf[::-1])[::-1]
+    return row_bins, sf
+
+
+def _pvalue_floor(length: int) -> float:
+    """
+    Smallest p-value a length-``length`` PWM can justify under a uniform
+    i.i.d. background: ``4 ** -length``.
+
+    At least one L-mer — the observed one — scores >= the observed score,
+    and each L-mer has probability ``4 ** -L``, so the true p-value is at
+    least that. A returned p-value below this floor, zero included, is not
+    a tighter estimate; it is a number the null model cannot support.
+    """
+    if length <= 0:
+        return 1.0
+    return float(PWM_ALPHABET_SIZE) ** (-int(length))
+
+
+def _pwm_pvalue_from_null(
+    row_bins: np.ndarray, sf: np.ndarray, window: np.ndarray
+) -> float:
+    """
+    p-value of one window, read off the precomputed null (exact, given the
+    binning) and clamped to ``[_pvalue_floor(L), 1.0]``.
+
+    Cannot return 0: ``sf`` is a survival function whose last entry is the
+    probability of the top bin, which is at least ``4 ** -L``, and the
+    clamp enforces that bound regardless.
+    """
+    L = int(row_bins.shape[0])
+    if L == 0 or sf.size == 0:
+        return 1.0
+    idx = int(row_bins[np.arange(L), window].sum())
+    idx = min(max(idx, 0), sf.size - 1)
+    p = float(sf[idx])
+    return min(1.0, max(p, _pvalue_floor(L)))
 
 
 def _scan_with_pwms(
     sequence: str, motifs: List[Dict[str, Any]], p_threshold: float
 ) -> List[Dict[str, Any]]:
     """
-    Score every (motif, position, strand) and return matches above the
-    p-value threshold.
+    Score every (motif, position, strand) and return matches at or below
+    the p-value threshold.
 
-    The p-value is approximated as the empirical fraction of random L-mers
-    (uniform 0.25 background) that score ≥ the observed score. This is
-    a coarse approximation suitable for v1 -- see TODO note below.
+    The p-value is the exact probability, under a uniform 0.25-per-base
+    i.i.d. background, that a random L-mer's discretized score is at least
+    the observed window's. Two properties matter to a caller:
+
+    * It is never zero. It is clamped to ``_pvalue_floor(L) = 4 ** -L``,
+      the smallest value the null model can support.
+    * It is RAW. No multiple-testing correction is applied here or
+      anywhere in this package, even though one call to this function
+      tests ``len(motifs) x positions x 2`` hypotheses. ``fimo_scan``
+      reports that count as ``metadata.n_tests`` and sets
+      ``metadata.multiple_testing_correction`` to ``"none"``.
     """
     if not motifs:
         return []
 
-    # Pre-encode sequence as int index per base (N -> 4 placeholder).
+    # Pre-encode sequence as int index per base (N maps to the sentinel index 4).
     seq_idx = np.array(
         [_BASE_TO_INDEX.get(b, 4) for b in sequence], dtype=np.int8
     )
@@ -642,20 +1155,19 @@ def _scan_with_pwms(
         if L == 0 or L > len(sequence):
             continue
         log_odds = _pwm_log_odds(pwm)  # (L, 4)
-        # Approximate per-position max possible score (for normalization).
-        max_score = float(log_odds.max(axis=1).sum())
-        # Random-background p-value estimate via per-position score
-        # distribution (hash to a quick threshold rather than enumerate).
-        # We compute the cumulative score distribution analytically per
-        # position assuming uniform background.
+        # The null depends only on the PWM, so build it once per motif
+        # rather than once per window. The old code rebuilt the whole
+        # distribution inside the position loop.
+        row_bins, sf = _pwm_score_null(log_odds)
+        positions = np.arange(L)
 
         for strand_label, idx_array in (("+", seq_idx), ("-", rc_idx)):
             for start in range(0, len(sequence) - L + 1):
                 window = idx_array[start:start + L]
                 if (window == 4).any():
                     continue  # skip windows containing N
-                score = float(log_odds[np.arange(L), window].sum())
-                p = _pwm_pvalue_approx(log_odds, score)
+                score = float(log_odds[positions, window].sum())
+                p = _pwm_pvalue_from_null(row_bins, sf, window)
                 if p > p_threshold:
                     continue
                 if strand_label == "+":
@@ -678,53 +1190,6 @@ def _scan_with_pwms(
 
     matches.sort(key=lambda m: m["p_value"])
     return matches
-
-
-def _pwm_pvalue_approx(log_odds: np.ndarray, observed: float) -> float:
-    """
-    Coarse analytical p-value: probability that a random uniform L-mer
-    scores ≥ ``observed`` under the PWM.
-
-    Uses the convolution of the per-position score distribution. Assumes
-    uniform 0.25 background. This is the standard "exact" PWM p-value
-    computation for short (≤ 30 bp) motifs.
-    """
-    L, _ = log_odds.shape
-    # Per-position score support and probability (uniform background).
-    # Discretize each row into 4 equally-likely values (0.25 each).
-    # We accumulate a probability distribution over total scores via
-    # discrete convolution at a fixed bin width.
-    bin_width = 0.05
-    bin_min = float(log_odds.min(axis=1).sum())
-    bin_max = float(log_odds.max(axis=1).sum())
-    if bin_max <= bin_min:
-        return 1.0
-    n_bins = max(2, int(math.ceil((bin_max - bin_min) / bin_width)) + 1)
-    dist = np.zeros(n_bins)
-    # Initial row
-    for v in log_odds[0]:
-        idx = int(round((v - bin_min) / bin_width))
-        idx = min(max(idx, 0), n_bins - 1)
-        dist[idx] += 0.25
-    # Convolve in remaining rows
-    for i in range(1, L):
-        row_scores = log_odds[i]
-        new_dist = np.zeros(n_bins)
-        for v in row_scores:
-            shift = int(round(v / bin_width))
-            shifted = np.roll(dist, shift)
-            if shift > 0:
-                shifted[:shift] = 0.0
-            elif shift < 0:
-                shifted[shift:] = 0.0
-            new_dist += 0.25 * shifted
-        dist = new_dist
-
-    # Score bin for observed score.
-    obs_bin = int(round((observed - bin_min) / bin_width))
-    obs_bin = min(max(obs_bin, 0), n_bins - 1)
-    p = float(dist[obs_bin:].sum())
-    return max(min(p, 1.0), 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -750,6 +1215,14 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
     a small dict with ``yaml_version`` and entry counts. The lru_cache
     wrapper takes a string (Path is unhashable across Python versions in
     some setups) and is keyed per file path.
+
+    Every field named in ``CITATION_FIELD_NAMES`` is stripped from each
+    entry here, at the only point where the YAML enters the process. The
+    shipped schema-v2 file has no such field; the strip exists so that a
+    future edit re-adding one cannot leak an unverified literature claim
+    into a tool response. ``metadata["n_citation_fields_dropped"]`` counts
+    what was stripped, so a caller can tell the difference between "the
+    file is clean" and "the file was dirty and the loader caught it".
     """
     import yaml
 
@@ -758,12 +1231,14 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
         return {}, {
             "yaml_version": "missing",
             "n_entries": 0,
+            "n_citation_fields_dropped": 0,
             "path": str(path),
         }
     with path.open("r") as fh:
         data = yaml.safe_load(fh) or []
 
     index: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    n_dropped = 0
     for entry in data:
         if not isinstance(entry, dict):
             continue
@@ -771,11 +1246,22 @@ def _load_tf_roles_cached(path_str: str) -> Tuple[Dict[Tuple[str, str], Dict[str
         org = str(entry.get("organism", "")).strip()
         if not tf or not org:
             continue
-        index[(org, tf.lower())] = entry
+        clean = {}
+        for key, value in entry.items():
+            if str(key).strip().lower() in CITATION_FIELD_NAMES:
+                n_dropped += 1
+                continue
+            clean[key] = value
+        index[(org, tf.lower())] = clean
 
     return index, {
-        "yaml_version": "1",  # schema version per tf-roles-schema.md
+        # Schema v2 (2026-09-11): the `citations` field was removed after
+        # resolving its 94 unique PMIDs against PubMed found 2 with no
+        # PubMed record and 145 of its 160 citations pointing at a record
+        # that never names the citing gene. See ROLE_EVIDENCE_CAVEAT.
+        "yaml_version": "2",
         "n_entries": len(data),
+        "n_citation_fields_dropped": n_dropped,
         "path": str(path),
     }
 
@@ -800,6 +1286,19 @@ def classify_tfs(
     Classify each TF as ``general-activator`` / ``general-repressor`` /
     ``celltype-specific`` / ``unknown`` against ``tf_roles.yaml`` (D-7).
 
+    EVIDENCE STATUS — this tool returns NO literature citations, and it
+    cannot supply one. Every class / celltypes value is an uncited curated
+    assertion from ``tf_roles.yaml``. Schema v1 of that file carried a
+    ``citations`` PMID list on all 150 entries — 160 citations over 94
+    unique PMIDs. Resolving all 94 against PubMed found 2 PMIDs with no
+    PubMed record, and for 145 of the 160 citations the cited record never
+    names the citing gene, so the field was removed rather than re-curated
+    (schema v2, 2026-09-11).
+    Every returned classification carries ``evidence_basis`` and
+    ``evidence_caveat`` saying so, and ``metadata.evidence_caveat``
+    carries the full disclosure once. Do not present a classification from
+    this tool as literature-supported.
+
     Args:
         tf_list: TF gene symbols. Lookup is case-insensitive but we
             preserve the user's casing in the output.
@@ -822,7 +1321,15 @@ def classify_tfs(
                   "organism":          str,
                   "class":             str,
                   "celltypes":         List[str],
-                  "citations":         List[str],
+                  # No citation field. `evidence_basis` names what the
+                  # classification actually rests on; `evidence_caveat`
+                  # is ROLE_EVIDENCE_CAVEAT_SHORT, which states the claim
+                  # and points at metadata.evidence_caveat for the full
+                  # ROLE_EVIDENCE_CAVEAT.
+                  "evidence_basis":    "uncited_curated_assertion"
+                                       | "pubmed_hit_count_only"
+                                       | "no_evidence",
+                  "evidence_caveat":   str,
                   "source":            "tf_roles_yaml" | "pubmed_webfetch" | "unknown",
                   "matched_celltype":  bool,
                   "notes":             str,
@@ -830,11 +1337,15 @@ def classify_tfs(
                 ...
               ],
               "metadata": {
-                "yaml_version":         str,
-                "organism":             str,
-                "n_in_yaml":            int,
-                "n_pubmed_fallback":    int,
-                "n_unknown":            int,
+                "yaml_version":              str,   # "2" — no citation field
+                "organism":                  str,
+                "n_in_yaml":                 int,
+                "n_pubmed_fallback":         int,
+                "n_unknown":                 int,
+                "citations_available":       False, # always; see above
+                "evidence_caveat":           str,   # full ROLE_EVIDENCE_CAVEAT,
+                                                    # emitted once per call
+                "n_citation_fields_dropped": int,   # 0 for a clean YAML
               }
             }
 
@@ -871,7 +1382,8 @@ def classify_tfs(
                     "organism": organism,
                     "class": str(entry.get("class", "unknown")),
                     "celltypes": yaml_celltypes,
-                    "citations": list(entry.get("citations", []) or []),
+                    "evidence_basis": "uncited_curated_assertion",
+                    "evidence_caveat": ROLE_EVIDENCE_CAVEAT_SHORT,
                     "source": "tf_roles_yaml",
                     "matched_celltype": matched,
                     "notes": str(entry.get("notes", "")),
@@ -903,16 +1415,24 @@ def classify_tfs(
                         "organism": organism,
                         "class": "celltype-specific",
                         "celltypes": [celltype] if celltype else [],
-                        "citations": [],
+                        "evidence_basis": "pubmed_hit_count_only",
+                        "evidence_caveat": ROLE_EVIDENCE_CAVEAT_SHORT,
                         "source": "pubmed_webfetch",
                         "matched_celltype": bool(celltype),
                         "notes": (
-                            f"PubMed search returned "
-                            f"{pubmed_result['hit_count']} hits for "
+                            f"PubMed ESearch returned a HIT COUNT of "
+                            f"{pubmed_result['hit_count']} for the query "
                             f"{tf} + {organism}"
                             + (f" + {celltype}" if celltype else "")
-                            + "; classified celltype-specific via webfetch fallback. "
-                            "Curated evidence missing -- consider adding to tf_roles.yaml."
+                            + f" (threshold {PUBMED_FALLBACK_THRESHOLD}). "
+                            "A hit count is not a citation and not evidence "
+                            "of a regulatory role: no paper was retrieved, "
+                            "no PMID is available, and the count includes "
+                            "any paper mentioning the terms for any reason. "
+                            "Treat this class as a weak search-derived guess "
+                            "and verify it before use. Curated evidence is "
+                            "missing -- consider adding an entry to "
+                            "tf_roles.yaml."
                         ),
                     }
                 )
@@ -926,7 +1446,8 @@ def classify_tfs(
                 "organism": organism,
                 "class": "unknown",
                 "celltypes": [],
-                "citations": [],
+                "evidence_basis": "no_evidence",
+                "evidence_caveat": ROLE_EVIDENCE_CAVEAT_SHORT,
                 "source": "unknown",
                 "matched_celltype": False,
                 "notes": (
@@ -948,6 +1469,13 @@ def classify_tfs(
             "n_in_yaml": n_in_yaml,
             "n_pubmed_fallback": n_pubmed,
             "n_unknown": n_unknown,
+            # Structurally always False: tf_roles.yaml schema v2 has no
+            # citation field and the loader strips one if it reappears.
+            "citations_available": False,
+            "evidence_caveat": ROLE_EVIDENCE_CAVEAT,
+            "n_citation_fields_dropped": int(
+                yaml_meta.get("n_citation_fields_dropped", 0)
+            ),
         },
     }
 
