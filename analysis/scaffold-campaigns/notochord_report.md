@@ -4,6 +4,31 @@ Campaign: SLURM job 34667012 · scaffold: pIGLET14a + mouse β-globin minimal pr
 
 Each 'designed sequence' below is the 200 bp enhancer optimized by DanioDecima ISM; it is cloned UPSTREAM of the β-globin minimal promoter driving mNeonGreen.
 
+> ### ⚠ Polygraph naturalness and every QC composite in this report are INVALID — do not cite
+>
+> Every `naturalness_score` below was produced by the pre-fix polygraph scorer, which
+> fabricated a synthetic reference and returned a near-constant around 0.92. The six
+> designs here score 0.9221, 0.9222, 0.9234, 0.9237 and 0.924 (×2) — a spread of
+> **0.0019 across the whole panel**, which is the signature of the defect rather than a
+> measurement. The honest AUROC for that scorer is 0.76/0.75. The `reference_set` notes in
+> this file contradict each other on the same run (`n_ref=5` on four rows,
+> `n_ref=1 natural / 1 synthetic` on two), which is further evidence the reference was not real.
+>
+> **The QC `composite_score` values are equally invalid**, because `naturalness` is one of
+> their components: 0.8005, 0.8004, 0.7943, 0.7864, 0.7597 and 0.7419 all carry the
+> fabricated term. Do not quote a composite either.
+>
+> **The ranking survives.** Naturalness varies by 0.0019 across the panel while the
+> composites span 0.0586, so dropping the contaminated term cannot reorder them — with one
+> exception that is not a real distinction: ranks 1 and 2 differ by 0.0001, and
+> `ISM_random_seed_42` and `ISM_random_seed_777` are the **same plasmid** (T=1.1187 vs
+> 1.1182, identical log_gap) because `decima_optimize` has no seed parameter. Effective
+> random-control n=1, not 2.
+>
+> Fixed by PR #228 (2026-07-23), which made `polygraph_score` fail closed. This report
+> predates it. See `docs/manuscript/v1-triage-2026-08-19.md` §4 and
+> `analysis/notochord-16hpf/README.md` item 0 for the same defect in the sibling campaign.
+
 ## Summary (ranked)
 
 | Rank | Design | T_mean | B_mean | log_gap | passes 50%? | worst off-target | polygraph | QC | verdict |
