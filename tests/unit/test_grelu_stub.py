@@ -61,10 +61,11 @@ import json
 import sys
 
 if "--block" in sys.argv:
+    # Model an absent gReLU: the exception a missing package raises.
     class _NoGrelu:
         def find_spec(self, fullname, path=None, target=None):
             if fullname == "grelu" or fullname.startswith("grelu."):
-                raise ImportError("grelu is made unimportable for this test")
+                raise ModuleNotFoundError("No module named 'grelu'", name="grelu")
             return None
 
     sys.meta_path.insert(0, _NoGrelu())
@@ -139,6 +140,124 @@ def test_ensure_grelu_reports_the_stand_in_on_every_call():
 
     assert report["first"] == "stub"
     assert report["second"] == "stub"
+
+
+# ---------------------------------------------------------------------------
+# A broken gReLU must not be replaced either
+# ---------------------------------------------------------------------------
+
+# ensure_grelu() used to catch every ImportError and install the stand-in. An
+# environment with gReLU installed but unimportable, because a transitive
+# dependency is missing or a shared library will not load, therefore ran the
+# whole suite against the stand-in and reported a green summary. These tests
+# hold the narrowed rule: only ModuleNotFoundError for the top-level name
+# `grelu` means absent, and everything else means present and broken.
+#
+# This machine shows why the distinction is not academic. Measured 2026-09-17
+# in the gReLu conda env, `import grelu` succeeds whatever the library search
+# order, but `import grelu.data.dataset` raises OSError("Could not find/load
+# shared object file") from llvmlite unless that env's lib directory precedes
+# /hpc/apps/r/4.3/lib64 on LD_LIBRARY_PATH, because the system libstdc++.so.6
+# has no GLIBCXX_3.4.30. OSError is not an ImportError, so ensure_grelu never
+# caught it. The failures below are the ones it did catch.
+
+_FAILURE_PROBE = r"""
+import json
+import sys
+
+MODE = sys.argv[1]
+
+# Each entry is a failure of `import grelu` on a machine where gReLU IS
+# installed. None of them justifies the stand-in.
+FAILURES = {
+    # A transitive dependency of gReLU is not installed.
+    "missing-dependency": ModuleNotFoundError(
+        "No module named 'numba'", name="numba"
+    ),
+    # gReLU's own __init__ imports one of its submodules, and that submodule
+    # is not there.
+    "missing-submodule": ModuleNotFoundError(
+        "No module named 'grelu.data'", name="grelu.data"
+    ),
+    # Any other import-time failure, such as a renamed symbol in a dependency.
+    "broken-import": ImportError(
+        "cannot import name 'Tensor' from 'torch.nn'"
+    ),
+    # The control: gReLU is genuinely absent.
+    "absent": ModuleNotFoundError("No module named 'grelu'", name="grelu"),
+}
+
+
+class _FailingFinder:
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "grelu" or fullname.startswith("grelu."):
+            raise FAILURES[MODE]
+        return None
+
+
+sys.meta_path.insert(0, _FailingFinder())
+
+from tests.grelu_stub import ensure_grelu, is_stub
+
+try:
+    returned = ensure_grelu()
+except BaseException as exc:
+    report = {
+        "raised": type(exc).__name__,
+        "message": str(exc),
+        "cause": type(exc.__cause__).__name__ if exc.__cause__ else None,
+        "grelu_in_sys_modules": "grelu" in sys.modules,
+    }
+else:
+    report = {"raised": None, "returned": returned, "is_stub": is_stub()}
+
+print(json.dumps(report))
+"""
+
+
+def _failure_probe(mode):
+    """Run the failure probe in a fresh interpreter and return its report."""
+    env = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
+    argv = [sys.executable, "-c", _FAILURE_PROBE, mode]
+    run = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=300)
+    assert run.returncode == 0, f"probe failed:\n{run.stdout}\n{run.stderr}"
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
+@pytest.mark.parametrize(
+    "mode, named",
+    [
+        ("missing-dependency", "numba"),
+        ("missing-submodule", "grelu.data"),
+        ("broken-import", "Tensor"),
+    ],
+)
+def test_an_unimportable_grelu_raises_instead_of_being_replaced(mode, named):
+    """gReLU present and broken must fail the run, and name what failed."""
+    report = _failure_probe(mode)
+
+    assert report["raised"] == "ImportError"
+    assert named in report["message"]
+    assert "not installed" in report["message"]
+    # The stand-in must not be left behind for the next importer to find.
+    assert report["grelu_in_sys_modules"] is False
+
+
+def test_the_message_for_a_broken_grelu_says_gRelu_is_installed():
+    """The error must send the reader at the environment, not at the suite."""
+    report = _failure_probe("missing-dependency")
+
+    assert "gReLU is installed here" in report["message"]
+    assert report["cause"] == "ModuleNotFoundError"
+
+
+def test_a_missing_grelu_still_installs_the_stand_in():
+    """The control: the one failure that does justify the stand-in."""
+    report = _failure_probe("absent")
+
+    assert report["raised"] is None
+    assert report["returned"] == "stub"
+    assert report["is_stub"] is True
 
 
 @needs_grelu
