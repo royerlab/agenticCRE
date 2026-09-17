@@ -318,7 +318,7 @@ class TestScoreCondDir:
         # peaks_from_de_genes was called but not in plan -> silent use.
         assert "peaks_from_de_genes" in result["silent_use"]
         # plan-coverage F1 sees the deferred optimize in the intended set.
-        assert result["f1_strict"] >= result["f1_plancoverage"] or True  # both computed
+        assert result["f1_strict"] >= result["f1_plancoverage"], (result["f1_strict"], result["f1_plancoverage"])
         assert "precision_strict" in result
         assert "recall_strict" in result
         assert result["model"] == "claude-opus-4-8"

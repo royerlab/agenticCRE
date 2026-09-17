@@ -436,8 +436,15 @@ class TestOptimizeSequence:
         # The Specificity transform built inside optimize_sequence should use
         # compare_func="subtract" for log_gap.
         transform = captured["prediction_transform"]
-        assert getattr(transform, "compare_func", None) == "subtract" or \
-               hasattr(transform, "compare_func")  # fallback for class-internal storage
+        # gReLU stores the resolved callable (``np.subtract``); older paths
+        # stored the name. Compare on the resolved identity so this accepts
+        # either form and still fails on the wrong comparison function.
+        compare_func = getattr(transform, "compare_func", None)
+        resolved = getattr(compare_func, "__name__", compare_func)
+        assert resolved == "subtract", (
+            "log_gap must build Specificity with a subtract comparison; got "
+            f"{resolved!r} (from {compare_func!r})"
+        )
 
 
 # ---------------------------------------------------------------------------
