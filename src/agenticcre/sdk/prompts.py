@@ -435,13 +435,13 @@ def get_compute_environment_block(
 
     caveat = ""
 
+    ram_note = f", {profile.ram_gb:g} GB RAM" if profile.ram_gb else ""
     facts = f"""
 ## COMPUTE ENVIRONMENT
 
 Measured on this machine at start-up. These are facts, not estimates of intent.
 
-- Hardware: {hardware}, {profile.cpu_count} CPU cores{
-    f", {profile.ram_gb:g} GB RAM" if profile.ram_gb else ""}
+- Hardware: {hardware}, {profile.cpu_count} CPU cores{ram_note}
 - Platform: {profile.platform_system}/{profile.platform_machine}
 - Scheduling: {slurm}
 - **Optimizer pinned for this run: `{pinned}`**, costing {budget}
