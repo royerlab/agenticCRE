@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using these metadata.
+title: "AgenticCRE"
+abstract: >-
+  Agentic toolkit for data-driven cis-regulatory element design. AgenticCRE
+  designs synthetic regulatory DNA for a target cell type and developmental
+  stage, scores it against sequence-to-expression oracles, and records the
+  reasoning behind each design.
+type: software
+license: BSD-3-Clause
+repository-code: "https://github.com/royerlab/agenticCRE"
+
+# Authors of the software. Every commit on `main` is by one author
+# (`git shortlog -sn main`, 2026-09-17: 1260 commits, first 2025-11-17). The
+# project lead is named as the second author for supervision.
+#
+# This list is NOT the manuscript author list. That list is unresolved in the
+# tree: `docs/manuscript/paper-plan.md` open question 2 reads, verbatim,
+# "Authorship list and order. Currently only Loic on the title; Yang-Joon,
+# Mathias, collaborators TBD." (the tree spells the first name Loic with a
+# diaeresis). A maintainer must settle that list before release, and must confirm
+# this one with each person named.
+authors:
+  - given-names: Yang-Joon
+    family-names: Kim
+    email: yang-joon.kim@czbiohub.org
+  - given-names: "Loïc"
+    family-names: Royer
+
+# The zebrafish oracle this project designs against is a separate contribution by
+# a separate person. It is credited here rather than in the code comments that
+# used to carry it. There is no publication or DOI for it in this repository, so
+# this reference records what the tree records and no more.
+references:
+  - type: software
+    title: "DanioDecima zebrafish Decima checkpoints"
+    abstract: >-
+      Decima checkpoints fine-tuned on the Zebrahub multiome atlas (GRCz11, 304
+      task heads). Used by this project as its primary oracle. No public release
+      or DOI is recorded in this repository.
+    authors:
+      - given-names: Mathias
+        family-names: Voges
+    notes: >-
+      Training run recorded in this repository as 2025-06-18. Contributors whose
+      credit was moved out of tracked file comments are listed in AUTHORS.
