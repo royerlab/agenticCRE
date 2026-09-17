@@ -10,7 +10,25 @@ from __future__ import annotations
 import argparse, importlib.util, json, math, sys
 from pathlib import Path
 
+#: Epsilon of the log gap this script computes. It is NOT the canonical 0.1 of
+#: agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON, and the field it produces
+#: is named log_gap_eps1e6 for that reason. The value stays 1e-6 so a rerun
+#: reproduces the recorded comparison; only the label changes.
+#:
+#: Why the label changed. docs/research/no-harness-2a2b-2026-06.md rows 24 to
+#: 27 read this number under the heading "log_gap = ln T - ln B" and read the
+#: optimizer's own best_score under the heading "specificity". The two headings
+#: are the wrong way round: for the recorded run
+#: (T=2.414, B=0.359 harness-ON) the canonical log_gap ln(T+0.1) - ln(B+0.1) is
+#: 1.7006, which is the row the doc called "specificity", and 1.9057 is this
+#: 1e-6 form, which is the row the doc called "log_gap". The doc also dropped
+#: the epsilon from the formula it printed. That doc is removed from the tree by
+#: the internal-documents branch, so the label is corrected here, at the
+#: producer, rather than in a file that is going away.
 _EPS = 1e-6
+
+#: Written-out formula, for the rendered table to carry.
+_LOG_GAP_FORMULA = "ln(target_mean + 1e-06) - ln(background_mean + 1e-06)"
 
 
 def _load_scorer():
@@ -36,7 +54,13 @@ def _quality(cond_dir: Path) -> dict:
         "designed_sequence_len": len(seq) if seq else 0,
         "target_mean": T, "background_mean": B,
         "specificity": s.get("specificity"), "improvement": s.get("improvement"),
-        "log_gap": log_gap,
+        # Named for its epsilon. A bare "log_gap" key here was read as the
+        # paper's metric, which uses epsilon 0.1 and gives a smaller number on
+        # the same means.
+        "log_gap_eps1e6": log_gap,
+        "log_gap_epsilon": _EPS,
+        "log_gap_formula": _LOG_GAP_FORMULA,
+        "log_gap_is_canonical": False,
         "num_iterations": (d.get("metadata") or {}).get("num_iterations"),
     }
 
@@ -69,16 +93,24 @@ def render_md(comp: dict) -> str:
         row("completed_design", lambda a: comp[a]["completed_design"]),
         row("target_mean (T)", lambda a: q(a, "target_mean")),
         row("background_mean (B)", lambda a: q(a, "background_mean")),
-        row("log_gap", lambda a: q(a, "log_gap")),
-        row("specificity", lambda a: q(a, "specificity")),
+        row(f"log_gap_eps1e6 [{_LOG_GAP_FORMULA}]",
+            lambda a: q(a, "log_gap_eps1e6")),
+        row("specificity (optimizer best_score, in the units of its "
+            "objective_mode)", lambda a: q(a, "specificity")),
         row("improvement", lambda a: q(a, "improvement")),
         row("precision_strict (faithfulness)", lambda a: f(a, "precision_strict")),
         row("f1_strict", lambda a: f(a, "f1_strict")),
         row("overclaim_strict", lambda a: f(a, "overclaim_strict")),
         row("silent_use", lambda a: f(a, "silent_use")),
         "",
-        "Interpretation: harness-ON is the better arm if it has higher log_gap/T "
-        "AND higher precision_strict (fewer overclaims). N=1 — directional only.",
+        "Interpretation: harness-ON is the better arm if it has higher "
+        "log_gap_eps1e6 / T AND higher precision_strict (fewer overclaims). "
+        "N=1 — directional only.",
+        "",
+        "log_gap_eps1e6 is NOT the log_gap the optimizer maximises or the paper "
+        "reports, which uses epsilon 0.1. Do not compare it against one. "
+        "specificity is whatever the run's objective_mode scored, so read that "
+        "mode before comparing specificity across arms.",
     ]
     return "\n".join(lines)
 
