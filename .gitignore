@@ -383,15 +383,15 @@ analysis/designbench-review/designbench-review-v2.html
 analysis/designbench-review/designbench-review-v3.html
 analysis/designbench-review/runs-*.json
 
-# Wet-lab evaluation session agenda: untracked 2026-09-17. The document named two
-# external colleagues and what would be asked of them at a meeting that never got a
-# date. Their names are the content, so there is nothing to redact and leave behind.
-# The broad `archive/` rule near the top of this file already excludes the directory,
-# and `git check-ignore -v` names that rule rather than these two lines, because git
-# does not descend into an excluded directory. The two lines are kept so the reason is
-# recorded next to the paths.
-docs/archive/evaluation/vera-gordon-session-agenda.md
-docs/archive/evaluation/vera-gordon-session-agenda.html
+# The two evaluation session-agenda files under `docs/archive/evaluation/` were
+# untracked 2026-09-17. The document named two external colleagues and what would be
+# asked of them at a meeting that never got a date. Their names were the content, so
+# there was nothing to redact and leave behind, and no pattern is written here either,
+# because writing the path would put a colleague's name back into tracked content.
+# No pattern is needed: the broad `archive/` rule near the top of this file already
+# excludes the whole directory, and git does not descend into an excluded directory.
+# If that rule is ever narrowed, add explicit entries for those two paths. The commit
+# that untracked them names them.
 
 # Wet-lab validation imaging: untracked 2026-09-17, and this is not a file-size
 # policy. The theme holds 12 microscope images of a colleague's zebrafish embryos and
