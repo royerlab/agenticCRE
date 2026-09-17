@@ -246,12 +246,13 @@ class TestProseScrapeIsNotSuccess:
         assert "prose_scrape" in result.error_message
 
     def test_malformed_tool_output_plus_prose_is_not_success(self):
-        """A tool that sets status but returns no sequence closes no door.
+        """A malformed tool output plus a prose sequence fails twice over.
 
-        ``decima_optimize`` sets ``status="designed"`` before it reads
-        ``best_sequence``, so a malformed output leaves a success-looking
-        result with no sequence. The scrape then fills the gap. The
-        guard must still refuse the run.
+        ``decima_optimize`` returned no sequence, which
+        ``_record_design_outcome`` records as a failure of that tool.
+        The scrape then supplies a sequence from the prose. The run
+        keeps the tool's failure as its status and still reports where
+        the sequence it holds came from.
         """
         agent = AgenticCREAgent()
         agent._result.tool_calls.append(_tool_call({"best_score": 0.72}))
@@ -262,10 +263,17 @@ class TestProseScrapeIsNotSuccess:
         assert result.designed_sequence == PROSE_SEQUENCE
         assert result.sequence_provenance == "prose_scrape"
         assert result.success is False
-        assert result.status == STATUS_UNVERIFIED_SEQUENCE
+        assert result.status == "failed"
+        assert "decima_optimize returned no sequence" in result.error_message
+        assert "prose_scrape" in result.error_message
 
     def test_guard_does_not_mask_an_existing_error_status(self):
-        """An unrelated failure keeps its status; success still clears."""
+        """An unrelated failure keeps its status and its message.
+
+        The guard appends its own explanation rather than overwriting,
+        so the earlier failure survives and the result still says the
+        sequence it holds came from the prose.
+        """
         agent = AgenticCREAgent()
         agent._result.tool_calls.append(_errored_design_call())
         agent._result.status = "error"
@@ -275,7 +283,8 @@ class TestProseScrapeIsNotSuccess:
         result = agent.get_design_result(user_goal=DESIGN_GOAL)
 
         assert result.status == "error"
-        assert result.error_message == "GPU node died"
+        assert result.error_message.startswith("GPU node died")
+        assert "prose_scrape" in result.error_message
         assert result.success is False
         assert result.sequence_provenance == "prose_scrape"
 
@@ -360,6 +369,92 @@ class TestToolPathStillSucceeds:
 
         assert agent._result.designed_sequence is None
         assert agent._result.sequence_provenance == "unknown"
+        assert agent._result.status == "failed"
+        assert agent._result.success is False
+
+
+class TestAMissingToolSequenceIsAFailure:
+    """A design tool that returns no sequence has failed.
+
+    Each branch of ``_extract_tool_result`` set ``status="designed"``
+    and ``success=True`` before reading the sequence out of the output,
+    so a malformed output produced a result that claimed a design and
+    held nothing.
+    """
+
+    def test_status_is_failed_and_the_tool_is_named(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({"best_score": 0.72}))
+
+        agent._extract_results_from_tool_calls()
+
+        assert agent._result.status == "failed"
+        assert agent._result.success is False
+        assert "decima_optimize returned no sequence" in (
+            agent._result.error_message
+        )
+
+    def test_every_design_tool_branch_refuses(self):
+        """The four branches that can assign a sequence all agree."""
+        for tool, key in [
+            ("decima_optimize", "best_sequence"),
+            ("ledidi_optimize", "best_sequence"),
+            ("similarity_optimize", "best_sequence"),
+            ("multi_init_optimize", "best_sequence"),
+            ("ledidi_edit", "edited_sequence"),
+        ]:
+            agent = AgenticCREAgent()
+            agent._result.tool_calls.append(_tool_call(
+                {"best_score": 0.5},  # the sequence key is absent
+                tool=f"mcp__optimization__{tool}",
+            ))
+
+            agent._extract_results_from_tool_calls()
+
+            assert agent._result.status == "failed", tool
+            assert agent._result.success is False, tool
+            assert agent._result.designed_sequence is None, f"{tool}/{key}"
+
+    def test_an_empty_sequence_string_is_also_a_failure(self):
+        """An empty string is no sequence, whatever the tool meant by it."""
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({
+            "best_sequence": "", "best_score": 0.5,
+        }))
+
+        agent._extract_results_from_tool_calls()
+
+        assert agent._result.status == "failed"
+        assert agent._result.success is False
+
+    def test_a_sequence_still_reports_a_design(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({
+            "best_sequence": TOOL_SEQUENCE, "best_score": 0.5,
+        }))
+
+        agent._extract_results_from_tool_calls()
+
+        assert agent._result.status == "designed"
+        assert agent._result.success is True
+
+    def test_a_later_success_replaces_the_failure(self):
+        """A retry that works is a design, not a failure.
+
+        The orchestrator often calls a design tool twice. The status
+        must describe the sequence the result ends up holding.
+        """
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append(_tool_call({"best_score": 0.1}))
+        agent._result.tool_calls.append(_tool_call({
+            "best_sequence": TOOL_SEQUENCE, "best_score": 0.72,
+        }))
+
+        agent._extract_results_from_tool_calls()
+
+        assert agent._result.designed_sequence == TOOL_SEQUENCE
+        assert agent._result.status == "designed"
+        assert agent._result.success is True
 
 
 class TestSerializersCarryProvenance:
@@ -812,7 +907,8 @@ class TestProseScrapeCarriesNoScore:
         text = self._scraped_result_with_stale_scores().summary()
 
         assert "Scores:" not in text
-        assert "UNVERIFIED SEQUENCE" in text
+        assert "Sequence provenance: prose_scrape" in text
+        assert "no tool returned this sequence" in text
 
     def test_serialized_payload_carries_no_score(self):
         payload = self._scraped_result_with_stale_scores().to_dict()

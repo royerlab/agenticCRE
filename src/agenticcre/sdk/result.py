@@ -99,6 +99,14 @@ ORPHANED_SCORES_MESSAGE = (
     "metadata['scores_not_for_designed_sequence']."
 )
 
+# Error message for a design tool whose output carried no sequence. Such a
+# tool exists to return one, so an output without it is that tool failing,
+# not a design. Formatted with the bare tool name.
+MISSING_TOOL_SEQUENCE_MESSAGE = (
+    "{tool} returned no sequence. A tool whose purpose is to produce one "
+    "reported none, so this run designed nothing."
+)
+
 # Marks the provenance inside a FASTA header written by
 # DesignResult.to_fasta. One spelling, so a reader can grep a FASTA file
 # for it whether the header was generated or supplied by the caller.

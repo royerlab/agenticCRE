@@ -58,6 +58,7 @@ from agenticcre.sdk.prompts import (
     apply_celltype_resolution_mode,
 )
 from agenticcre.sdk.result import (
+    MISSING_TOOL_SEQUENCE_MESSAGE,
     ORPHANED_SCORES_MESSAGE,
     STATUS_UNVERIFIED_SEQUENCE,
     UNKNOWN_PROVENANCE_MESSAGE,
@@ -1255,6 +1256,34 @@ class AgenticCREAgent:
         """
         self._result.set_designed_sequence(sequence, provenance)
 
+    def _record_design_outcome(self, tool_name: str) -> None:
+        """Record the status a design tool's output earns.
+
+        Call after ``_set_designed_sequence``, so the sequence in the
+        result is the one this tool just reported.
+
+        Each branch of ``_extract_tool_result`` used to set
+        ``status="designed"`` and ``success=True`` unconditionally,
+        including when ``output.get("best_sequence")`` was absent. That
+        left a success-looking result holding no sequence. A tool in
+        ``SEQUENCE_PRODUCING_TOOLS`` exists to return a sequence, so an
+        output without one is that tool failing.
+
+        Args:
+            tool_name: Bare tool name, named in the error message.
+        """
+        if self._result.designed_sequence:
+            self._result.status = "designed"
+            self._result.success = True
+            return
+
+        self._result.status = "failed"
+        self._result.success = False
+        if not self._result.error_message:
+            self._result.error_message = MISSING_TOOL_SEQUENCE_MESSAGE.format(
+                tool=tool_name
+            )
+
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
         if tool_name in ("decima_optimize", "ledidi_optimize"):
@@ -1270,8 +1299,7 @@ class AgenticCREAgent:
                 "target_mean": output.get("target_mean", 0),
                 "background_mean": output.get("background_mean", 0),
             })
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "similarity_optimize":
             self._set_designed_sequence(
@@ -1286,8 +1314,7 @@ class AgenticCREAgent:
                 "sequence_similarity": output.get("similarity", 0),
             })
             self._result.metadata["optimization_method"] = "similarity_weighted"
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "multi_init_optimize":
             self._set_designed_sequence(
@@ -1299,8 +1326,7 @@ class AgenticCREAgent:
                 "specificity": output.get("best_score", 0),
             })
             self._result.metadata["optimization_method"] = "multi_init"
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "ledidi_edit":
             self._set_designed_sequence(
@@ -1310,8 +1336,7 @@ class AgenticCREAgent:
                 "final_score": output.get("final_score", 0),
                 "num_edits": output.get("num_edits", 0),
             })
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "decima_predict":
             self._result.metadata["last_prediction"] = {
@@ -1442,6 +1467,11 @@ class AgenticCREAgent:
         place so this guard never masks a different failure; ``success``
         is cleared in every case.
 
+        The explanation is appended to any error message already
+        present, rather than written only into an empty field. A
+        prose-scraped result must always say so, and appending preserves
+        the earlier failure instead of replacing it.
+
         Any scores already in ``self._result.scores`` were computed by a
         tool for some other sequence, because the scrape only runs when
         no tool returned one. Leaving them beside a prose-scraped
@@ -1466,11 +1496,14 @@ class AgenticCREAgent:
             )
             self._result.scores = {}
 
-        if not self._result.error_message:
-            message = UNVERIFIED_SEQUENCE_MESSAGE
-            if moved_scores:
-                message += " " + ORPHANED_SCORES_MESSAGE
-            self._result.error_message = message
+        explanation = UNVERIFIED_SEQUENCE_MESSAGE
+        if moved_scores:
+            explanation += " " + ORPHANED_SCORES_MESSAGE
+        existing = self._result.error_message
+        if not existing:
+            self._result.error_message = explanation
+        elif UNVERIFIED_SEQUENCE_MESSAGE not in existing:
+            self._result.error_message = f"{existing} {explanation}"
 
     # -----------------------------------------------------------------
     # PR-F (D-4, D-5): role-based pipeline — master report assembly
