@@ -43,7 +43,7 @@ Every zebrafish SI number is legacy-scaffold (chr4/EBFP or pIGLET/EBFP) or scaff
 …and it is in **no SI slot**. The exposure is not any individual panel — it is the asymmetry: the SI characterises the pipeline at ~10× inflated legacy activity while the sequences going to Vera are real-scaffold. Fix by **promoting `scaffold-campaigns` into a slot**, not by relabelling legacy panels.
 
 ### 1.2 ⚠ NEW polygraph contamination, in the asset above
-`@/analysis/scaffold-campaigns/sequences/mhb_ranked.csv` carries `polygraph = [0.924, 0.923, 0.924]`; `notochord_ranked.csv` carries `[0.924, 0.924, 0.923, 0.922, 0.922, 0.924]`. Both **tracked**, committed `9aecc78` on 2026-07-05 — **18 days before** the 2026-07-23 fail-closed fix. Unlike `examples/mhb_16hpf_demo_run/README.md:38` and `analysis/notochord-16hpf/README.md:21`, this theme has **no do-not-cite caveat**.
+`@/analysis/scaffold-campaigns/sequences/mhb_ranked.csv` carries `polygraph = [0.924, 0.923, 0.924]`; `notochord_ranked.csv` carries `[0.924, 0.924, 0.923, 0.922, 0.922, 0.924]`. Both **tracked**, committed `9aecc78` on 2026-07-05 — **18 days before** the 2026-07-23 fail-closed fix. Unlike `examples/mhb_16hpf_demo_run/README.md:38` and `analysis/notochord-16hpf/README.md:21`, this theme had **no do-not-cite caveat**. **Fixed 2026-09-17**: both reports and both ranked CSVs now carry the retraction, and the retracted columns are renamed `polygraph_RETRACTED_INVALID` / `qc_composite_RETRACTED_INVALID`.
 
 It is not inert: `notochord_report.md` embeds naturalness 0.9221–0.9237 as a **component of `qc_composite`** (0.74–0.80, WARN), and those composites feed the per-design verdict column. Clean this theme before using it for §1.1.
 
