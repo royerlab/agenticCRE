@@ -36,7 +36,7 @@ checkpoint changes the *weights*, not the *interface*.
 
 | Attribute | Value |
 |---|---|
-| **Lab artifact path** | ``/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
+| **Lab artifact path** | ``/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
 | **Training data** | Zebrahub multiome (annotated_data/objects_v2) |
 | **Head count** | 304 heads, where one head = (anatomical label, timepoint). 154 labels x 10 timepoints, SPARSE (~20% occupancy) — not a cross product, and not 304 per timepoint. |
 | **Reference genome** | GRCz11 |
@@ -105,5 +105,5 @@ unambiguously means DanioDecima for zebrafish.
 
 > **Anti-recipe disclaimer (M1-domain contract).** Checkpoint paths
 > evolve; treat the artifact path as guidance and verify with
-> ``ls -la /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/``
+> ``ls -la /hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/``
 > before submitting a long SLURM job.

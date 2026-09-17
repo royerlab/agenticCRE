@@ -36,19 +36,19 @@ import pandas as pd
 
 # Human_Decima_0 checkpoint = our default (pretrained_decima-human_rep0, epoch=5)
 CHECKPOINT = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/"
     "experiments/decima_experiments_20250618_111138/"
     "pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 )
 
 # Mathias' reference CSVs (Human_Decima_0 adaxial_cell from analysis_25ct_20250619)
 MATHIAS_EVOLUTION_CSV = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/design/"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/design/"
     "evolved_25ct_20250619/evolved_25ct_20250619_220840/"
     "evolved_promoter_Human_Decima_0_seed42_adaxial_cell_16hpf_single.csv"
 )
 MATHIAS_TRAJECTORY_CSV = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/design/"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/design/"
     "analysis_25ct_20250619/analysis_25ct_20250619_220840/"
     "evolved_promoter_Human_Decima_0_seed42_adaxial_cell_16hpf_single_trajectory.csv"
 )

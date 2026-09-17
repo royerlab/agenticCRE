@@ -43,7 +43,7 @@ source $(conda info --base)/etc/profile.d/conda.sh
 conda activate gReLu
 
 # Set environment variables
-export DECIMA_CHECKPOINT_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+export DECIMA_CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # Use custom genomepy cache to avoid corruption from concurrent cluster jobs
 # Each test gets its own subdirectory

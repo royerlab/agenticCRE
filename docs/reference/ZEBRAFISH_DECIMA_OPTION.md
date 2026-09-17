@@ -451,7 +451,7 @@ OFFTARGET_TASKS = [61, 67, 74, 73, 75]  # Brain, heart, neural
 
 ```python
 # Checkpoint directory
-CHECKPOINT_DIR = "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/..."
+CHECKPOINT_DIR = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/..."
 
 # Genomic location
 CHROMOSOME = "4"

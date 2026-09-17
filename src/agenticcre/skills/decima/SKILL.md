@@ -15,7 +15,7 @@ a 524 kb genomic context window.
 
 The active checkpoint for this project is **DanioDecima** — a
 zebrafish-specific training of the Decima architecture maintained at
-``/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/...``
+``/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/...``
 (see ``daniodecima/SKILL.md`` for checkpoint provenance and the exact
 artifact path).
 
@@ -114,7 +114,7 @@ standard SLURM dispatch — they manage their own SLURM submission).
 > a deep-learning framework for cell-type-resolved gene expression
 > prediction."* (2024). Project checkpoint: DanioDecima, trained on
 > Zebrahub multiome. Lab artifact path:
-> ``/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/``.
+> ``/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/``.
 
 ---
 

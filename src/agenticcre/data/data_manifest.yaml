@@ -49,7 +49,7 @@ artifacts:
     # Mirrors the HPC `version_0/` layout. Must be a prefix of `dest`.
     dest_dir: "models/daniodecima/version_0"
     env_var: DECIMA_CHECKPOINT_DIR
-    legacy_default: "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+    legacy_default: "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
     # Zenodo publishes MD5, so record it in Zenodo's own "<algo>:<hex>" spelling
     # (copy the `checksum` field straight out of the REST record). While this is
     # TBD, fetch-data verifies against the MD5 the Zenodo API reports instead --

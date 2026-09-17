@@ -22,7 +22,7 @@ This document provides comprehensive information about the Decima model checkpoi
 
 **Model Checkpoint:**
 ```
-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
+/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0
 ```
 
 **Key Configuration:**
@@ -194,7 +194,7 @@ visualize_specificity_metrics.py
 
 **Model Type:** Decima (sequence-to-function model for regulatory elements)
 
-**Source:** `/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/`
+**Source:** `/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/`
 
 **Checkpoint Details:**
 - Pre-trained on human data (`pretrained_decima-human`)
@@ -219,7 +219,7 @@ All analysis scripts use the **same prediction function** (`ZebrafishDecimaTools
 
 **Full Path:**
 ```
-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
+/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/epoch=5-step=5514.ckpt
 ```
 
 **File Size:** 2.0 GB
@@ -232,7 +232,7 @@ All analysis scripts use the **same prediction function** (`ZebrafishDecimaTools
 
 From `hparams.yaml` located at:
 ```
-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/hparams.yaml
+/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/hparams.yaml
 ```
 
 #### **Model Configuration:**
@@ -264,7 +264,7 @@ From `hparams.yaml` located at:
 
 There's also a `last.ckpt` checkpoint:
 ```
-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/last.ckpt
+/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/checkpoints/last.ckpt
 ```
 (Also 2.0 GB, created June 19, 2025)
 
@@ -280,7 +280,7 @@ The `ZebrafishDecimaTools` class automatically finds and loads this checkpoint w
 from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
 tools = ZebrafishDecimaTools(
-    checkpoint_dir="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    checkpoint_dir="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
     genome='GRCz11',
     tss_location=('4', 29480218),
     window_size=524288,
@@ -302,7 +302,7 @@ The checkpoint contains the full model weights initialized from the human Decima
 ## Directory Structure
 
 ```
-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/
+/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0/
 ├── checkpoints/
 │   ├── epoch=5-step=5514.ckpt    (2.0 GB) ← Used by scripts
 │   └── last.ckpt                  (2.0 GB)
@@ -359,7 +359,7 @@ def _load_model(self):
 
 ## References
 
-- Decima source code: `/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/`
+- Decima source code: `/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/`
 - ZebraHub project: Related to zebrafish regulatory sequence analysis
 - Original human Decima: WandB project `grelu/borzoi`
 

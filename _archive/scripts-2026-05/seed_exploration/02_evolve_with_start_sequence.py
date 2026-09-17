@@ -169,7 +169,7 @@ def load_model(checkpoint_path, device):
     import grelu.sequence.utils
 
     # Add decima source to path
-    src_dir = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
+    src_dir = '/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/'
     sys.path.insert(0, src_dir)
     from lightning import LightningModel
 
@@ -191,7 +191,7 @@ def load_data(data_dir):
     if data_out_files:
         adata_path = data_out_files[0]
     else:
-        save_dir = "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1/"
+        save_dir = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/data/celltypes_chrom_split_v1/"
         adata_path = os.path.join(save_dir, "zebrahub_aggregated.h5ad")
 
     print(f"Loading data from: {adata_path}")

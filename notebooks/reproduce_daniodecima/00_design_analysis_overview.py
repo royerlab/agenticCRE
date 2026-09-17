@@ -52,11 +52,11 @@ sns.set_theme(style="whitegrid", font_scale=1.1)
 
 # Base paths
 DESIGN_DIR = Path(
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/design"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/design"
 )
 LOGS_DIR = DESIGN_DIR / "logs"
 EXPERIMENTS_DIR = Path(
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments"
 )
 RESULTS_DIR = Path(
     "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/reproduce_daniodecima"

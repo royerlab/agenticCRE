@@ -121,7 +121,7 @@ tissue_types:
 
 # Decima checkpoint paths per "version" of the model.
 decima_checkpoints:
-  zebrahub: "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+  zebrahub: "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
   daniocell: "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # V3 parts-list data files (all CSVs; see /hpc/scratch/.../peak-parts-list-motifs/)

@@ -19,7 +19,7 @@ import pandas as pd
 # Output from 00_evolve_combined.py uses this naming convention:
 DEFAULT_OURS = "results/reproduce-adaxial-cell/evolved_promoter_Human_Decima_0_seed42_adaxial_cell_16hpf_single.csv"
 DEFAULT_MATHIAS = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/design/"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/design/"
     "evolved_25ct_20250619/evolved_25ct_20250619_220840/"
     "evolved_promoter_Human_Decima_0_seed42_adaxial_cell_16hpf_single.csv"
 )

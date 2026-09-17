@@ -38,7 +38,7 @@ print()
 # ============================================================================
 
 # Input file (Mathias's data)
-mathias_file = Path("/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/design/"
+mathias_file = Path("/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/design/"
                     "evolved_promoters_bg_mean_16hpf_20250611/"
                     "evolved_promoter_HumanBorzoi_rep0_seed42_myotome_16hpf_simple.csv")
 
