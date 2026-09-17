@@ -44,6 +44,7 @@ requires_grelu = pytest.mark.skipif(
     reason="gReLU + pyjaspar not importable in this environment",
 )
 
+
 def _empty_hits():
     """An empty gReLU scan_sequences frame, for tests about metadata only."""
     pd = pytest.importorskip("pandas")
@@ -529,6 +530,11 @@ class TestAmbiguousBasesAreNotScored:
     (``if (window == 4).any(): continue``). These tests hold the two paths
     to the same rule. GRCz11 has assembly gaps, so real safe-harbor flanks
     reach this code with N in them.
+
+    These fixtures force every hit to the ``+`` strand and the real gapped
+    test uses symmetric N flanks, so none of them can detect a
+    reverse-strand frame error. That case lives in
+    ``TestReverseStrandAmbiguousBaseMapping``.
     """
 
     def _hits_with(self, matched, start, end):
@@ -1047,3 +1053,161 @@ class TestJasparNTestsUsesRealMotifLengths:
                 assert jt._count_tested_windows(
                     sequence, {name: loaded[name]}
                 ) == (length - width) * 2
+
+
+class TestReverseStrandAmbiguousBaseMapping:
+    """
+    The N-drop reads the scanned window back off the input as
+    ``sequence[start:end]``, which assumes gReLU reports forward-frame
+    coordinates for a hit on either strand. The earlier fixtures could not
+    test that assumption: ``_hits_with`` forces every hit to the ``+``
+    strand, and the real gapped test uses symmetric N flanks, so a hit
+    mirrored to ``len(sequence) - end : len(sequence) - start`` lands on an
+    N run of the same length either way and the drop count comes out right
+    for the wrong reason.
+
+    The convention holds. Measured on gReLU 1.1.0 / memelite 0.2.0,
+    JASPAR2024 CORE vertebrates, a 200 bp random sequence (seed 11) at
+    pthresh=1e-3: 249 hits, 142 of them on the ``-`` strand, and for all
+    142 ``matched_seq == sequence[start:end]`` while 0 of 142 matched
+    ``revcomp(sequence[start:end])``. ``end - start`` equalled the matrix
+    width for every hit on both strands. The mapping is therefore correct,
+    but "correct today" is not a test, so the fixture below fails if the
+    frames are ever swapped and the real scan below re-measures the
+    convention against the installed gReLU.
+    """
+
+    #: 2 N, then 20 unambiguous bases, then 8 N. Asymmetric on purpose: a
+    #: window mirrored about the sequence midpoint lands somewhere with a
+    #: different N content, so the mirrored mapping gives a different
+    #: answer instead of the same one.
+    SEQ = "NN" + "ACGTACGTACGTACGTACGT" + "NNNNNNNN"
+
+    def _hits(self):
+        pd = pytest.importorskip("pandas")
+        # Window [2, 8) is clean and window [22, 28) is all N, in the
+        # forward frame. Mirrored, [2, 8) becomes [22, 28) and the other
+        # way round, so a frame error swaps which hit is dropped.
+        return pd.DataFrame(
+            {
+                "motif": ["MA0001.1_KEEP_MINUS", "MA0002.1_DROP_MINUS",
+                          "MA0003.1_KEEP_PLUS"],
+                "sequence": [0, 0, 0],
+                "seq_idx": [0, 0, 0],
+                "start": [2, 22, 4],
+                "end": [8, 28, 10],
+                "strand": ["-", "-", "+"],
+                "fimo_score": [7.0, 0.0, 6.0],
+                "fimo_p-value": [5e-4, 5e-4, 5e-4],
+                "matched_seq": ["", "", ""],
+            }
+        )
+
+    def _scan(self, monkeypatch):
+        import agenticcre.sdk.tools.jaspar_tools as jt_mod
+
+        assert len(self.SEQ) == 30
+        assert "N" not in self.SEQ[2:8]
+        assert set(self.SEQ[22:28]) == {"N"}
+        monkeypatch.setattr(
+            jt_mod, "_load_jaspar_motifs",
+            lambda db: {f"MA000{i}.1_TF{i}": np.full((4, 6), 0.25) for i in range(3)},
+        )
+        monkeypatch.setattr(
+            "grelu.interpret.motifs.scan_sequences", lambda **kw: self._hits()
+        )
+        return jt.jaspar_scan(
+            self.SEQ, pval_threshold=1e-3, return_positions=True
+        )
+
+    def test_minus_strand_window_is_read_in_the_forward_frame(self, monkeypatch):
+        result = self._scan(monkeypatch)
+
+        kept = {m["motif_id"] for m in result["motifs"]}
+        # The clean minus-strand hit survives and the N-covered one does
+        # not. A mirrored mapping inverts exactly this pair.
+        assert "MA0001.1" in kept, (
+            "the clean minus-strand hit at [2, 8) was dropped, so the "
+            "window was not read in the forward frame"
+        )
+        assert "MA0002.1" not in kept, (
+            "the minus-strand hit over the N run at [22, 28) survived, so "
+            "the window was not read in the forward frame"
+        )
+        assert "MA0003.1" in kept
+        assert result["n_hits_dropped_ambiguous_base"] == 1
+
+    def test_both_strands_are_present_in_the_fixture(self, monkeypatch):
+        """Guard the fixture itself: if a later edit forces one strand,
+        this class stops testing what it claims to."""
+        strands = set(self._hits()["strand"])
+        assert strands == {"+", "-"}
+
+        result = self._scan(monkeypatch)
+        assert {m["strand"] for m in result["motifs"]} == {"+", "-"}
+        for m in result["motifs"]:
+            assert "N" not in m["matched_seq"]
+
+    @requires_grelu
+    def test_real_scan_reports_both_strands_in_the_forward_frame(self):
+        """
+        Re-measure the convention the N-drop depends on. If a gReLU or
+        memelite upgrade starts reporting reverse-strand coordinates in the
+        reverse frame, this fails and ``jaspar_scan`` needs the mapping.
+        """
+        from grelu.interpret.motifs import scan_sequences
+
+        rng = np.random.default_rng(11)
+        sequence = "".join(rng.choice(list("ACGT"), 200))
+        loaded = jt._load_jaspar_motifs("JASPAR2024_CORE_vertebrates")
+        hits = scan_sequences(seqs=[sequence], motifs=loaded, pthresh=1e-3)
+
+        minus = [h for _, h in hits.iterrows() if str(h["strand"]) == "-"]
+        assert minus, "the fixture must produce minus-strand hits"
+
+        for hit in minus:
+            start, end = int(hit["start"]), int(hit["end"])
+            window = sequence[start:end]
+            matched = str(hit["matched_seq"])
+            assert matched == window, (
+                f"minus-strand hit at [{start}, {end}) reports "
+                f"matched_seq={matched!r}, not the forward-frame window "
+                f"{window!r}"
+            )
+            assert matched != jt._reverse_complement(window) or len(window) == 0
+            assert end - start == jt._motif_width(loaded[str(hit["motif"])])
+
+    @requires_grelu
+    def test_real_scan_with_asymmetric_gaps_drops_only_covered_hits(self):
+        """
+        Asymmetric flanks, so a frame error changes the answer. With 100 N
+        before the core and 10 after, the forward-frame window of a hit
+        near the start of the core maps, under a mirrored frame, into the
+        short tail instead of the long head.
+        """
+        rng = np.random.default_rng(11)
+        core = "".join(rng.choice(list("ACGT"), 200))
+        sequence = "N" * 100 + core + "N" * 10
+
+        result = jt.jaspar_scan(
+            sequence, pval_threshold=1e-3, top_n=10 ** 7, return_positions=True
+        )
+
+        assert result["motifs"], "the fixture must produce surviving hits"
+        assert result["n_hits_dropped_ambiguous_base"] > 0, (
+            "the fixture is meant to exercise the drop"
+        )
+        assert {m["strand"] for m in result["motifs"]} == {"+", "-"}, (
+            "both strands must survive, or this fixture does not test the "
+            "reverse-strand mapping"
+        )
+        for m in result["motifs"]:
+            assert "N" not in m["matched_seq"]
+            # Every surviving hit sits inside the core, in the forward
+            # frame. Under a mirrored frame a hit in the first 10 bp of
+            # the core would survive with a window read from the tail.
+            assert 100 <= m["start"] < m["end"] <= 300, (
+                f"surviving hit at [{m['start']}, {m['end']}) is outside "
+                f"the unambiguous core [100, 300)"
+            )
+            assert m["matched_seq"] == sequence[m["start"]:m["end"]]

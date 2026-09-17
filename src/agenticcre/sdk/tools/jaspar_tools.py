@@ -448,10 +448,20 @@ def jaspar_scan(
         end = int(hit["end"])
         strand = str(hit["strand"])
 
-        # The scanned window, read back off the input sequence. FIMO
-        # reports start/end on the forward strand for both strands, so
-        # this is the right slice either way, and it resolves whether or
-        # not `return_positions` was asked for.
+        # The scanned window, read back off the input sequence. memelite
+        # reports start/end in the forward frame for a hit on either
+        # strand, so this is the right slice either way, and it resolves
+        # whether or not `return_positions` was asked for.
+        #
+        # Measured, not assumed. gReLU 1.1.0 / memelite 0.2.0, JASPAR2024
+        # CORE vertebrates, 200 bp random sequence (numpy default_rng seed
+        # 11) at pthresh=1e-3: 249 hits, 142 on the `-` strand. For all 142,
+        # matched_seq == sequence[start:end]; for 0 of 142 it equalled
+        # revcomp(sequence[start:end]). end - start equalled the matrix
+        # width for every hit on both strands.
+        # TestReverseStrandAmbiguousBaseMapping re-measures that against
+        # the installed gReLU and holds a fixture that fails if this slice
+        # is ever mirrored for the reverse strand.
         window = sequence[start:end]
 
         # Drop a hit over an ambiguous base. gReLU's FIMO one-hot-encodes
