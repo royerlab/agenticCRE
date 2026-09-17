@@ -117,10 +117,11 @@ Checked against `src/agenticcre/data/data_manifest.yaml` and the `(model, organi
 | Mouse | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`mouse_rep0.ckpt`) | predict + optimize |
 | Zebrafish | DanioDecima | **Lab-internal** | Not published | predict + greedy ISM |
 
-gReLU downloads the five public checkpoints on demand, so the human and mouse path needs no
-manual staging. `mammalian_optimize` raises `NotImplementedError` for `model="decima"`, which is
-why that row reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject
-`organism="mouse"`; Borzoi is the only mouse oracle.
+gReLU downloads the five public checkpoints on demand, so no checkpoint needs manual staging.
+Reference data is a separate requirement; see the genome FASTA paragraph below.
+`mammalian_optimize` raises `NotImplementedError` for `model="decima"`, which is why that row
+reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject `organism="mouse"`; Borzoi is
+the only mouse oracle.
 
 The zebrafish checkpoint has no public source. `data_manifest.yaml` gives its repository as the
 placeholder `TBD-org/daniodecima` and its fallback as a path under `/hpc/scratch`, so
@@ -131,9 +132,17 @@ Every zebrafish result in this project therefore runs through weights and data t
 outside the lab cannot obtain today. `docs/reference/DATA.md` and
 `docs/reference/decima-checkpoints.md` hold the detail.
 
-Reference genomes are public. Borzoi builds a 524,288 bp genomic context
-(`src/agenticcre/construct/borzoi_context.py`), so the mammalian path needs a genome FASTA: GRCh38
-from GENCODE for human, mm10 from UCSC for mouse. Stage them with `agenticcre fetch-data`.
+Reference genomes are public, and two of the four mammalian models read one. Borzoi builds a
+524,288 bp genomic context around the element (`src/agenticcre/construct/borzoi_context.py:97`),
+so it needs a genome FASTA: GRCh38 from GENCODE for human, mm10 from UCSC for mouse. Stage one
+with `agenticcre fetch-data -a human_grch38_fasta` or `-a mouse_mm10_fasta`. Without it,
+`resolve_borzoi_fasta_path` raises `FileNotFoundError` and names the artifact to fetch. Human
+Decima reads an hg38 FASTA through `resolve_hg38_fasta`
+(`src/agenticcre/oracles/mammalian_decima.py:214`), which checks a manifest artifact named
+`hg38_fasta`, then `~/.local/share/genomes/hg38/hg38.fa`, then passes the literal string `hg38`
+to genomepy. `data_manifest.yaml` declares no `hg38_fasta`, so staging `human_grch38_fasta` does
+not serve Decima and the genomepy fallback is what runs. `catlas` and `mpra-gosai` score the
+element sequence alone and read no genome.
 
 ## Where each part runs
 
