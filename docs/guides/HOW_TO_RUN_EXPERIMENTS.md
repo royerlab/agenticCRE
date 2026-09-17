@@ -587,7 +587,7 @@ If you use this tool in your research, please cite:
 - `core_architecture_design.md` - Architecture details
 
 **Support:**
-- Contact Mathias Voges for Decima model questions
+- Open a GitHub issue for DanioDecima model questions: https://github.com/royerlab/agenticCRE/issues
 - Open GitHub issue for bugs/feature requests
 
 ---
