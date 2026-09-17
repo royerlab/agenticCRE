@@ -21,8 +21,14 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from tests.grelu_stub import ensure_grelu
+
 torch = pytest.importorskip("torch")
-pytest.importorskip("grelu")
+# gReLU is conda-only and pulls a GPU stack, so it is not a dependency of this
+# package. A module-level importorskip here hid this file from every CI run.
+# The stand-in reimplements the encoder helpers below on torch, checked
+# channel-for-channel against gReLU; a gReLu env still gets the real package.
+ensure_grelu()
 
 from grelu.sequence.format import (  # noqa: E402
     BASE_TO_INDEX_HASH,

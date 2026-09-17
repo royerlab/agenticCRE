@@ -20,8 +20,14 @@ from __future__ import annotations
 
 import pytest
 
+from tests.grelu_stub import ensure_grelu
+
 pytest.importorskip("torch")
-pytest.importorskip("grelu")
+# gReLU is conda-only and pulls a GPU stack, so it is not a dependency of this
+# package. A module-level importorskip here hid this file from every CI run.
+# The stand-in supplies the few pure helpers the code path reaches; a gReLu env
+# still gets the real package.
+ensure_grelu()
 
 from agenticcre.construct import get_insertion_site  # noqa: E402
 from agenticcre.sdk.tools import ledidi_tools as lt  # noqa: E402
@@ -39,6 +45,15 @@ def test_ledidi_edit_accepts_an_insertion_site():
 
 def test_insertion_site_reaches_get_tools_instance(monkeypatch):
     """The requested site must be forwarded, not dropped."""
+    # This test patches `_check_ledidi_available` to True, so the real
+    # `import ledidi` inside ledidi_edit has to succeed. Ledidi is not a
+    # dependency of this package. On a plain-pip runner the call raises
+    # ModuleNotFoundError, which the module-level grelu skip used to hide. The
+    # skip names the package, so a reader can see what is missing.
+    pytest.importorskip(
+        "ledidi",
+        reason="ledidi_edit imports ledidi once _check_ledidi_available is patched",
+    )
     seen = {}
 
     class _Stub:
@@ -114,6 +129,27 @@ def test_benchmark_harness_pins_ledidi_to_the_matched_locus(scaffold, tmp_path):
     from pathlib import Path
 
     bench = Path(lt.__file__).parents[4] / "analysis/mhb-optimizer-benchmark"
+
+    # run_opt.main() is called without --start-fasta below, so the harness
+    # reads its start sequence from si3_config.SEED42_CONFIG. That is an
+    # absolute path into a second checkout, and it exists only on the machine
+    # the benchmark was run on. On a plain-pip runner the call raises
+    # FileNotFoundError, which the module-level grelu skip used to hide. The
+    # skip names the file, so a reader can see what is missing.
+    # Registered under its real name, because run_optimizer.py does
+    # `from si3_config import ...` and one of its dataclasses resolves a
+    # string annotation through sys.modules[cls.__module__].
+    spec_c = importlib.util.spec_from_file_location(
+        "si3_config", bench / "si3_config.py")
+    cfg = importlib.util.module_from_spec(spec_c)
+    sys.modules["si3_config"] = cfg
+    spec_c.loader.exec_module(cfg)
+    if not cfg.SEED42_CONFIG.exists():
+        pytest.skip(
+            f"the harness reads its start sequence from {cfg.SEED42_CONFIG}, "
+            "which is absent here"
+        )
+
     sys.path.insert(0, str(bench))
     spec_v = importlib.util.spec_from_file_location(
         "si3_verify_legacy", bench / "verify_legacy_equivalence.py")

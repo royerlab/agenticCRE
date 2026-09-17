@@ -25,6 +25,10 @@ Usage:
     print(response.text)
 """
 
+import inspect
+import warnings
+
+from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
 from ..backend import LLMBackend
@@ -36,6 +40,35 @@ from ..types import (
     ToolUseBlock,
     TokenUsage,
 )
+
+
+@lru_cache(maxsize=None)
+def _create_accepts_temperature(messages_cls: type) -> bool:
+    """
+    Report whether this Anthropic SDK accepts `temperature` on Messages.create.
+
+    The anthropic SDK removed `temperature` from `Messages.create` in the 1.x
+    line. The signature is keyword-only and has no `**kwargs`, so a 1.x client
+    raises `TypeError: Messages.create() got an unexpected keyword argument
+    'temperature'` instead of ignoring the value. The 0.x line accepts it.
+    Ask the installed SDK what it takes instead of assuming a version.
+
+    Args:
+        messages_cls: The class of the client's `messages` resource.
+
+    Returns:
+        True if `temperature` is safe to pass.
+    """
+    try:
+        params = inspect.signature(messages_cls.create).parameters
+    except (AttributeError, TypeError, ValueError):
+        # An unreadable signature is not evidence of removal. Keep the old
+        # behavior and let the SDK raise if it must.
+        return True
+    if "temperature" in params:
+        return True
+    # A `**kwargs` sink forwards the value to the API, so the call is still safe.
+    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
 class ClaudeBackend(LLMBackend):
@@ -134,7 +167,9 @@ class ClaudeBackend(LLMBackend):
             system: System prompt
             tools: Tool definitions for function calling
             max_tokens: Maximum response tokens
-            temperature: Sampling temperature
+            temperature: Sampling temperature. The anthropic 1.x SDK removed this
+                parameter. Against such an SDK the value is dropped, the API
+                default applies, and the method raises a RuntimeWarning.
             **kwargs: Additional Anthropic-specific parameters
 
         Returns:
@@ -153,10 +188,27 @@ class ClaudeBackend(LLMBackend):
         request_kwargs: Dict[str, Any] = {
             "model": self.model,
             "max_tokens": max_tokens,
-            "temperature": temperature,
             "messages": messages,
             **kwargs,
         }
+
+        # anthropic 1.x dropped `temperature` from Messages.create, so passing it
+        # raises TypeError there. Send it only when the installed SDK accepts it.
+        # `temperature` is a named parameter of this method, so a caller's value
+        # always binds to it and never reaches `**kwargs`: the key cannot already
+        # be in request_kwargs here, and dropping it is not an operation on the
+        # dict but a decision not to add it.
+        if _create_accepts_temperature(type(self._client.messages)):
+            request_kwargs["temperature"] = temperature
+        else:
+            warnings.warn(
+                "The installed anthropic SDK does not accept `temperature` on "
+                f"Messages.create, so temperature={temperature} was dropped and "
+                "the API default applies. Install anthropic<1 to control "
+                "sampling temperature.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
 
         if system:
             request_kwargs["system"] = system

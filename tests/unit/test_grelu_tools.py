@@ -16,10 +16,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-# gReLU is a heavy, conda-only dependency (not in the pip [dev] extras). Skip
-# this module when it is unavailable — e.g. in CI's plain-pip environment. It
-# still runs in the gReLu conda env where grelu is installed.
-pytest.importorskip("grelu")
+# gReLU is a heavy, conda-only dependency (not in the pip [dev] extras). A
+# module-level importorskip here hid this file from every CI run. The stand-in
+# supplies `grelu.resources` and `grelu.design` as patchable modules, which is
+# all these tests need, since each one patches `load_model` and `evolve`. A
+# gReLu env still gets the real package.
+from tests.grelu_stub import ensure_grelu
+
+ensure_grelu()
 
 
 # ---------------------------------------------------------------------------
@@ -432,8 +436,15 @@ class TestOptimizeSequence:
         # The Specificity transform built inside optimize_sequence should use
         # compare_func="subtract" for log_gap.
         transform = captured["prediction_transform"]
-        assert getattr(transform, "compare_func", None) == "subtract" or \
-               hasattr(transform, "compare_func")  # fallback for class-internal storage
+        # gReLU stores the resolved callable (``np.subtract``); older paths
+        # stored the name. Compare on the resolved identity so this accepts
+        # either form and still fails on the wrong comparison function.
+        compare_func = getattr(transform, "compare_func", None)
+        resolved = getattr(compare_func, "__name__", compare_func)
+        assert resolved == "subtract", (
+            "log_gap must build Specificity with a subtract comparison; got "
+            f"{resolved!r} (from {compare_func!r})"
+        )
 
 
 # ---------------------------------------------------------------------------
