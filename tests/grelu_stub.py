@@ -2,12 +2,17 @@
 
 Why this exists
 ---------------
-Eight unit test modules used to open with ``pytest.importorskip("grelu")``.
-``grelu`` is declared nowhere in ``pyproject.toml``, so CI never installed it,
-never collected those modules, and reported a green summary that did not name
-the tests it had dropped. Measured in this worktree, that was 120 tests: the
-optimizers, the objective-strictness ranking, the Ledidi encoder, the
-Decima cell-type guard and scaffold placement.
+Eight unit test modules guarded themselves with
+``pytest.importorskip("grelu")``. ``grelu`` is declared nowhere in
+``pyproject.toml``, so CI never installed it and reported a green summary that
+did not name the tests it had dropped. Six of the eight carried the guard at
+module level and collected nothing. That is 120 tests, measured in this
+worktree as the difference between 1584 collected at 5a1ac91 and 1704 with
+those six restored, and they are the numeric core: the optimizers, the Ledidi
+encoder and the Decima cell-type guard. The other two,
+``test_objective_strictness.py`` and ``test_scaffold_placement.py``, call
+``importorskip`` inside a test body, so CI collected their 13 and 6 tests and
+skipped 3 of them at run time.
 
 gReLU is a conda-only package that pulls a GPU stack, so it does not belong in
 the base dependencies of this package. The helpers those tests reach are small
@@ -20,11 +25,13 @@ The format, mutate and utils functions below are transcriptions of the gReLU
 implementations they replace. ``tests/unit/test_grelu_stub.py`` runs each one
 side by side with the installed gReLU package and compares the value, the shape
 and the dtype. Against ``grelu`` 1.1.0, the version in the gReLu conda env on
-this machine, all 79 of those comparisons pass. They cover the strings "ACGT",
-"NNNN", "ACGTN", "AAAA", "TGCANACGT" and "ACGTACGTAC", the batch ["ACGTN",
-"NNNNN", "ACGTA"], both values of ``add_batch_axis``, the ``mutate`` alleles
-"G", "GG", "N", 2 and [2, 3] at four positions, and seeds 0, 1 and 42 for
-``generate_random_sequences`` in all three output formats.
+this machine, all 79 gReLU-dependent tests in that module pass: 78 comparisons
+and one check that the run is against gReLU and not this stand-in. The
+comparisons cover the strings "ACGT", "NNNN", "ACGTN", "AAAA", "TGCANACGT" and
+"ACGTACGTAC", the batch ["ACGTN", "NNNNN", "ACGTA"], both values of
+``add_batch_axis``, the ``mutate`` alleles "G", "GG", "N", 2 and [2, 3] at four
+positions, and seeds 0, 1 and 42 for ``generate_random_sequences`` in all three
+output formats.
 
 Four differences are known, and none is reached by the tests that use this
 module. They were observed against ``grelu`` 1.1.0 on 2026-09-11 and are not
@@ -38,8 +45,9 @@ asserted by the parity tests, which would then break on a gReLU upgrade:
    accepts a DataFrame of genomic intervals; this module takes strings only.
 3. ``get_compare_func`` here resolves "divide" and "subtract" only and raises
    ``ValueError`` on any other name. gReLU also resolves "log2FC" and raises
-   ``NotImplementedError``. For "divide" and "subtract" both return the same
-   function object.
+   ``NotImplementedError``. For "divide" this module returns the same function
+   object gReLU returns, and the same holds for "subtract"; the two names
+   resolve to different objects, as they must.
 4. ``Specificity`` is not a transcription. See its own docstring.
 
 ``intervals_to_strings``, ``load_model`` and ``evolve`` are not reimplemented

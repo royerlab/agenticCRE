@@ -37,17 +37,25 @@ dependencies = [
     "scipy>=1.9",
     # Upper bound is deliberate and must stay. The anthropic 1.x line removed
     # `temperature` from Messages.create, and 1.x also renames the transport
-    # (httpx2). `>=0.39.0` alone resolved to 1.5.0, which is what the code is
-    # not written against; `<2` would not help, because 1.x is the break.
-    # Verified against the 1.5.0 wheel: `temperature` appears nowhere in the
-    # package, and the call raises
+    # (httpx2). `<2` would not help, because 1.x is the break.
+    #
+    # Read from https://pypi.org/pypi/anthropic/json on 2026-09-17: 115
+    # non-yanked releases satisfy `>=0.39.0,<1`, and the bound resolves to
+    # 0.125.0. Without the bound the same requirement resolves to 1.6.0. In
+    # the 1.6.0 wheel the string `temperature` does not appear anywhere in the
+    # package, and all four Messages.create definitions declare the same 21
+    # parameters besides `self`, with no `**kwargs` sink, so passing
+    # temperature there raises
     #   TypeError: Messages.create() got an unexpected keyword argument 'temperature'
-    # `>=0.39.0,<1` resolves to 0.125.0 today, not to the 0.75.0 a gReLu env
-    # happens to hold, so check the resolved version and not just the installed
-    # one. Both were exercised through ClaudeBackend.chat, and
-    # tests/test_llm_backends.py + test_llm_config.py + test_llm_migration.py
-    # pass against each (76 passed). Raise this bound only with a run of
-    # tests/unit against the newer SDK.
+    # Importing that wheel in this environment fails earlier still, with
+    # ModuleNotFoundError: No module named 'httpx2'.
+    #
+    # In the 0.125.0 wheel `temperature` is a parameter of Messages.create.
+    # tests/test_llm_backends.py, tests/test_llm_config.py and
+    # tests/test_llm_migration.py report 76 passed against 0.125.0 and 76
+    # passed against the 0.75.0 that a gReLu conda env happens to hold, so
+    # check the resolved version and not only the installed one. Raise this
+    # bound only with a run of tests/unit against the newer SDK.
     "anthropic>=0.39.0,<1",
     "openai>=1.0",
     "claude-agent-sdk>=0.1.45",

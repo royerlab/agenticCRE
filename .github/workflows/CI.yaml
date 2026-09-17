@@ -50,25 +50,28 @@ jobs:
     - name: Run formatting/linting
       run:  make lint
 
-    # Why this step exists. Eight unit modules used to open with
+    # Why this step exists. Six unit modules opened with a module-level
     # `pytest.importorskip("grelu")`. grelu is declared nowhere in
     # pyproject.toml, so this runner never installed it and never collected
-    # those modules, and `make test` still reported a green summary. It named
-    # the skip count but not the 120 tests it had dropped, and those 120 are
-    # the numeric core: the optimizers, the objective-strictness ranking, the
-    # Ledidi encoder, the Decima cell-type guard, scaffold placement. Nothing
-    # in the build could tell that state from a healthy one.
+    # those six, and `make test` still reported a green summary. It named the
+    # skip count but not the 120 tests it had dropped, and those 120 are the
+    # numeric core: the optimizers, the Ledidi encoder, the Decima cell-type
+    # guard. Two further modules, test_objective_strictness.py and
+    # test_scaffold_placement.py, called `importorskip` inside a test body, so
+    # this runner did collect their 13 and 6 tests and skipped 3 of them at
+    # run time. Nothing in the build could tell that state from a healthy one.
     #
     # So the count is now an assertion rather than a line of output. Every
-    # count below was measured against `tests/ -m 'not e2e and not slow'`, the
-    # scope `make test` runs, on an environment with grelu, polygraph,
-    # biopython and decima made unimportable to match what
-    # `pip install -e .[dev]` gives this runner. On 2026-09-11: 1584 before
-    # the fix, 1704 after, and 1790 once tests/unit/test_grelu_stub.py added
-    # its 86. On 2026-09-17, after that module grew to 91: 1795. The floor
-    # sits 19 under the current count, so removing a handful of tests on
-    # purpose does not turn the build red, while losing a module does. Against
-    # the regression this replaces, 1584 is 192 below the floor.
+    # count below was re-measured on 2026-09-17 against
+    # `tests/ -m 'not e2e and not slow'`, the scope `make test` runs, on an
+    # environment with grelu, polygraph, biopython and decima made
+    # unimportable to match what `pip install -e .[dev]` gives this runner.
+    # At 5a1ac91, the commit this branch starts from: 1584 collected. At this
+    # branch head: 1795, of which tests/unit/test_grelu_stub.py contributes 91
+    # and the six restored modules 120. The floor sits 19 under 1795, so
+    # removing a handful of tests on purpose does not turn the build red,
+    # while losing a module does. Against the regression this replaces, 1584
+    # is 192 below the floor.
     - name: Check the collected test count against the floor
       run: |
         set -o pipefail
@@ -80,10 +83,13 @@ jobs:
 
         FLOOR = 1776           # real count on this runner: 1795 (2026-09-17)
 
-        # Every one of these was invisible to CI until the grelu skip guard was
-        # replaced. The count floor alone would not say which module vanished,
-        # and a module that collects nothing is the exact shape of the failure
-        # this step exists to catch, so each is also checked directly.
+        # Six of these collected nothing in CI until the grelu skip guard was
+        # replaced. test_objective_strictness.py and test_scaffold_placement.py
+        # were collected and skipped 3 tests at run time; they stay in this list
+        # so that moving either guard back to module level turns the build red.
+        # The count floor alone would not say which module vanished, and a
+        # module that collects nothing is the exact shape of the failure this
+        # step exists to catch, so each is also checked directly.
         # Real per-module counts, same measurement as the floor:
         HIDDEN_MODULES = {
             "tests/unit/test_decima_predict_celltype_guard.py": 5,
