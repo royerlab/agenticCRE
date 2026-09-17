@@ -1,10 +1,31 @@
+> ### ⚠ RETRACTED 2026-09-17: the Polygraph naturalness in this report is invalid
+>
+> Every naturalness figure below — 0.924 here, 0.9239 in `result_summary.txt` — came
+> from the pre-fix polygraph scorer, which fabricated a synthetic reference and returned
+> a near-constant around 0.92 regardless of input. Fixed by PR #228 on 2026-07-23; this
+> bundle is job 32573335 from 2026-05-09 and predates it. The honest AUROC for that
+> signal is 0.75 and 0.76 pooled, against the project's own bar of ~0.8
+> (`analysis/polygraph-validation/README.md:110`).
+>
+> Two conclusions rested on it and are withdrawn: that the sequence is "not
+> out-of-distribution", and that its functional problems are "not due to adversarial
+> extrapolation". Neither the positive nor the negative reading is available — there is
+> no valid naturalness measurement for this sequence. The QC composite 0.239 is also
+> invalid, because naturalness carries weight 0.15 in it
+> (`src/agenticcre/sdk/qc.py:327-334`).
+>
+> The **REJECT verdict stands.** `compute_qc` sets the status from the blocking-issue and
+> warning lists, not from the composite (`src/agenticcre/sdk/qc.py:506-512`), and the
+> blocking issues here are the off-target rate, the missing MHB driver motifs and the
+> MyoD hit. None of them reads polygraph.
+
 **Interpretation report validated.** Complete structure confirmed:
 - `has_blocking_issues = true` with 3 blocking issues
 - **Off-target expression**: 88.5% of tasks (269/304) exceed 50% of MHB target
 - **Missing MHB motifs**: No JASPAR2024 hits for expected OTX2, EN2, GBX2, PAX2, LMX1A/B
 - **Off-target MyoD motif**: Muscle differentiation TF (not MHB-appropriate)
 - **QC composite score**: 0.239 (FAIL)
-- **Naturalness**: 0.924 (acceptable, not OOD)
+- **Naturalness**: 0.924 — **RETRACTED, invalid, do not cite** (see the retraction note at the top of this file)
 - **Infrastructure validation**: Pipeline executed successfully
 
 ---
@@ -58,11 +79,11 @@ GATATTTGGGATGGAGACGCATGATTCATGGCTAGTTCGGAGAGCGAACGGCGGAGGCCTAG
 - **Missing**: No hits for expected MHB drivers (OTX2, EN2, GBX2, PAX2, LMX1A/B)
 - **Caveat**: JASPAR2024 has known homeodomain coverage gaps for zebrafish; CisBP would provide higher resolution (unavailable in this environment)
 
-**Naturalness (Polygraph)**: 0.924 (acceptable, not OOD) — functional problems not due to model extrapolation
+**Naturalness (Polygraph)**: 0.924 — **RETRACTED, invalid, do not cite.** The "acceptable, not OOD" reading and the "functional problems not due to model extrapolation" conclusion are both withdrawn.
 
 **QC Composite Score**: 0.239 (FAIL)
 - Expression: 0.154, Specificity: 0.064, Off-target safety: 0.0 ❌
-- Naturalness: 0.924 ✓, Complexity: 1.0 ✓
+- Naturalness: 0.924 **RETRACTED (invalid)**, Complexity: 1.0 ✓
 
 ---
 
