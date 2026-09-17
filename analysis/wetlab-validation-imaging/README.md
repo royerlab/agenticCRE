@@ -97,8 +97,11 @@ plane. On in-focus planes the two arms' off-embryo GFP backgrounds agree to
 **The design arm uses the same display range as the tbxta figures.** GFP `vmin`
 5571 and `vmax` 12721, brightfield `vmin` 3271 and `vmax` 29364, pooled once
 across all three fields of view and applied unchanged to both arms. The two arms
-are therefore directly comparable, and a brightness difference between the two
-GFP figures is a difference in the data rather than in the rendering.
+are therefore directly comparable **as renderings**, and a brightness difference
+between the two GFP figures is a difference in the data rather than in the
+rendering. It is **not** an enhancer comparison: the two constructs differ on
+three axes — element species, element length and promoter architecture — so the
+arms themselves are not matched. See the correction below.
 `05_qc_render.py` recomputes the pooled range and raises if any shared-mode panel
 deviates from it.
 
@@ -107,24 +110,31 @@ trunk, a punctate line running from behind the head towards the tail. The p99.9
 values, **12392** for the positive control against **9713** for `randomseed`, describe
 the rendering and the acquisition. They are **not** an enhancer comparison: under Tol2
 they carry the two embryos' integration sites and copy numbers, and the two arms also
-differ in promoter architecture (see the correction below). The brightfield panel carries the morphology the GFP
+differ on three axes — element species, element length and promoter architecture
+(see the correction below). The brightfield panel carries the morphology the GFP
 panel is read against: head to the left, yolk mid-frame, somite striation along
 the trunk.
 
-## The V1 panels, and why they support a comparison the Leica batch does not
+## The V1 panels, and why they support an acquisition comparison the Leica batch does not
 
 The six `v1_*` figures come from the 2026-08-10 **Micro-Manager** acquisition, the
 one mirrored into `results/`. They are cropped to a single common box, 2402 x 1522
 px before downsampling, with each embryo centred, so they tile without resizing.
 Nothing is drawn on the pixels.
 
-These two arms **are** directly comparable, and the panels carry one display range
-across both: brightfield 3548-25291, fluorescence 26-3885. One rig, one session,
+These two arms **are** directly comparable **as acquisitions**, and the panels
+carry one display range across both: brightfield 3548-25291, fluorescence 26-3885. One rig, one session,
 one objective; exposure identical at 10 ms brightfield and 500 ms mNeonGreen,
 verified across all 76 frame-metadata blocks; binning 1; and matched 10-plane
 projection windows so neither arm collects more depth. On that shared range tbxta
 carries a bright punctate line along the dorsal trunk and random-seed is dimmer
 and more diffuse. That difference is in the data rather than the rendering.
+
+It is still not an enhancer comparison. The two constructs differ on three axes —
+element species, element length and promoter architecture — and under Tol2 they
+also carry different integration sites and copy numbers, so the brightness gap
+has at least five candidate causes before enhancer strength is one of them. See
+the correction below.
 
 This is the opposite of the Leica `.lif` batch, where zero of sixteen fluorescence
 classes spanned more than one construct and the file supported exactly one
