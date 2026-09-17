@@ -186,7 +186,7 @@ pip install -e .'[dev]'
 make env-laptop         # creates the 'agenticcre-local' conda env + dev extras + pre-commit
 
 # `agenticcre design` (default `--engine sdk`) and `agenticcre stream` reach the model through
-# the Claude Code CLI, so they need the CLI on PATH and no API key of their own:
+# the Claude Code CLI, so they need the CLI and no API key of their own:
 npm install -g @anthropic-ai/claude-code
 
 # `design --dry-run` and `design --engine legacy` call the `anthropic` SDK directly, so they do
@@ -194,9 +194,10 @@ npm install -g @anthropic-ai/claude-code
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-The CLI authenticates from a logged-in Claude account or, failing that, from `ANTHROPIC_API_KEY`.
-`agenticcre predict`, `list-celltypes`, `watch`, `ism-demo`, `seeds-demo`, `review` and `replay`
-call no model and need neither.
+The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. `_find_claude_cli`
+(`src/agenticcre/agent.py:111`) looks for the binary in `AGENTICCRE_CLAUDE_BIN`, then on `PATH`,
+then in `~/claude-code/bin` and `~/.local/bin`. `agenticcre predict`, `list-celltypes`, `watch`,
+`ism-demo`, `seeds-demo`, `review` and `replay` call no model and need neither credential.
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with
 > `make env-decima-hf` (`gReLu-decima-hf`). See
