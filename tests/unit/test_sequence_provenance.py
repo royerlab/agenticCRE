@@ -21,6 +21,8 @@ These tests pin:
    A run that attempted none and quotes a sequence keeps its status.
 8. A prose-scraped result carries no score, because no oracle scored the
    sequence it holds.
+9. The legacy ``AgenticCREClient`` reaches the same verdict as the
+   agent: no tool sequence, no design.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from pathlib import Path
 import pytest
 
 from agenticcre.agent import AgenticCREAgent
+from agenticcre.sdk.client import AgenticCREClient
 from agenticcre.sdk.result import (
     ORPHANED_SCORES_MESSAGE,
     STATUS_UNVERIFIED_SEQUENCE,
@@ -192,8 +195,6 @@ class TestSuccessNeedsAProvenance:
 
     def test_the_legacy_client_records_tool_provenance(self):
         """``sdk/client.py`` assigns through the same setter."""
-        from agenticcre.sdk.client import AgenticCREClient
-
         result = DesignResult()
         AgenticCREClient._extract_results(
             None,  # type: ignore[arg-type]
@@ -204,6 +205,115 @@ class TestSuccessNeedsAProvenance:
 
         assert result.designed_sequence == TOOL_SEQUENCE
         assert result.sequence_provenance == "tool"
+
+
+class TestTheLegacyClientNeedsAToolSequenceToo:
+    """``AgenticCREClient`` must reach the same verdict as the agent.
+
+    ``design()`` decided its status with
+    ``result.designed_sequence is not None``. An empty string out of a
+    tool output is not None, so the run reported ``status="designed"``,
+    ``success=True`` while ``sequence_provenance`` stayed "unknown" --
+    the shape the agent's ``_record_design_outcome`` refuses. The
+    decision now lives in ``_finalize_result_status`` and reads the
+    truthy sequence and the provenance.
+    """
+
+    @staticmethod
+    def _design_call(success: bool = True) -> dict:
+        """A recorded decima_optimize call, in the shape client.py reads."""
+        return {
+            "tool_name": "decima_optimize",
+            "tool_input": {},
+            "success": success,
+        }
+
+    def test_an_empty_tool_sequence_is_not_a_design(self):
+        result = DesignResult()
+        result.tool_calls.append(self._design_call())
+        AgenticCREClient._extract_results(
+            None,  # type: ignore[arg-type]
+            "decima_optimize",
+            {"best_sequence": "", "best_score": 0.72},
+            result,
+        )
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.designed_sequence == ""
+        assert result.sequence_provenance == "unknown"
+        assert result.status == "failed"
+        assert result.success is False
+        assert result.error_message == (
+            "Optimization completed but no sequence returned"
+        )
+
+    def test_a_sequence_with_no_provenance_is_not_a_design(self):
+        """A caller that bypassed the setter accounts for nothing."""
+        result = DesignResult()
+        result.tool_calls.append(self._design_call())
+        result.designed_sequence = TOOL_SEQUENCE
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.status == "failed"
+        assert result.success is False
+
+    def test_a_tool_sequence_is_still_a_design(self):
+        result = DesignResult()
+        result.tool_calls.append(self._design_call())
+        AgenticCREClient._extract_results(
+            None,  # type: ignore[arg-type]
+            "decima_optimize",
+            {"best_sequence": TOOL_SEQUENCE, "best_score": 0.72},
+            result,
+        )
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.status == "designed"
+        assert result.success is True
+
+    def test_an_analysis_run_still_completes(self):
+        """The other branches are untouched."""
+        result = DesignResult()
+        result.tool_calls.append({
+            "tool_name": "jaspar_scan", "tool_input": {}, "success": True,
+        })
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.status == "completed"
+        assert result.success is True
+
+    def test_a_run_with_no_tool_calls_still_completes(self):
+        result = DesignResult()
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.status == "completed"
+        assert result.success is True
+
+    def test_a_failed_design_tool_still_reports_optimization_failed(self):
+        result = DesignResult()
+        result.tool_calls.append(self._design_call(success=False))
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.status == "failed"
+        assert result.error_message == "Optimization failed"
+
+    def test_an_errored_analysis_run_still_reports_an_error(self):
+        result = DesignResult()
+        result.tool_calls.append({
+            "tool_name": "jaspar_scan", "tool_input": {}, "success": False,
+        })
+
+        AgenticCREClient._finalize_result_status(result)
+
+        assert result.status == "error"
+        assert result.success is False
+        assert result.error_message == "Task encountered errors"
 
 
 class TestProseScrapeIsNotSuccess:

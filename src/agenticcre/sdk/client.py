@@ -1093,6 +1093,44 @@ class AgenticCREClient:
         result.reasoning = reasoning_trace
 
         # Finalize result status
+        self._finalize_result_status(result)
+
+        # Save reasoning trace to log files
+        self.logger.save_reasoning_trace(reasoning_trace)
+        self.logger.end_session(result)
+
+        session.complete(result)
+
+        if self.verbose:
+            print()
+            print(result.summary())
+            if reasoning_trace.steps:
+                print()
+                print(reasoning_trace.summary())
+
+        return session if return_session else result
+
+    @staticmethod
+    def _finalize_result_status(result: DesignResult) -> None:
+        """Decide the status a finished legacy-client run earns.
+
+        Split out of ``design()`` so the decision can be read and tested
+        on its own.
+
+        A run reports a design only when it holds a sequence a tool
+        returned. The test used to be
+        ``result.designed_sequence is not None``, which let an empty
+        string out of a tool output through as ``status="designed"``,
+        ``success=True`` while ``sequence_provenance`` stayed "unknown".
+        ``set_designed_sequence`` resets the provenance on a falsy
+        sequence, so reading the provenance here also covers a caller
+        that set ``designed_sequence`` directly.
+        ``AgenticCREAgent._record_design_outcome`` applies the same two
+        conditions, so the two orchestrators now agree.
+
+        Args:
+            result: The result to stamp. Modified in place.
+        """
         # Check if this was a design task (decima_optimize or similar was called)
         design_tools = {'decima_optimize', 'similarity_optimize', 'multi_init_optimize'}
         optimization_called = any(
@@ -1102,7 +1140,7 @@ class AgenticCREClient:
             not tc.get('success', True) for tc in result.tool_calls
         )
 
-        if result.designed_sequence is not None:
+        if result.designed_sequence and result.sequence_is_tool_derived:
             # Sequence was designed successfully
             result.status = "designed"
             result.success = True
@@ -1132,21 +1170,6 @@ class AgenticCREClient:
             # No tools were called
             result.status = "completed"
             result.success = True
-
-        # Save reasoning trace to log files
-        self.logger.save_reasoning_trace(reasoning_trace)
-        self.logger.end_session(result)
-
-        session.complete(result)
-
-        if self.verbose:
-            print()
-            print(result.summary())
-            if reasoning_trace.steps:
-                print()
-                print(reasoning_trace.summary())
-
-        return session if return_session else result
 
     def _extract_results(
         self,
