@@ -88,7 +88,7 @@ Each biologist tool call is preceded by a recorded *"what am I trying to learn"*
 
 - **Independent rediscovery of the seed-exploration anchors:** the top-3 DE genes here (`mbd3b`, `si:ch211-212k18.5`, `sox19a`) are *exactly* the three endogenous seeds used in the PR #18 MHB seed-exploration study.
 - **pax2a panel agreement:** the chr13 pax2a peaks (−3.1 kb / −2.2 kb) line up with the pax2a-anchored MHB panel recovered by PR #166's biologist run.
-- **Continuity with the optimization track:** `her5` (chr14), `en2a/en2b`, `wnt1`, and `pax2a` are the same loci behind the AutoDesign her5/en2a basins and the wet-lab pick3. See `docs/research/mhb-prior-work-survey-2026-06-04.md` for the full prior-work map.
+- **Continuity with the optimization track:** `her5` (chr14), `en2a/en2b`, `wnt1`, and `pax2a` are the same loci behind the AutoDesign her5/en2a basins and the wet-lab pick3.
 
 ---
 

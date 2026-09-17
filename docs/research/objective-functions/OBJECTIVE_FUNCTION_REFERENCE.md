@@ -356,7 +356,6 @@ Analysis script: `scripts/run-ISM/analyze_celltype_profiles.py`
 |----------|---------|
 | `docs/research/MHB-benchmark.md` | Full 8-way MHB comparison with trajectory plots and per-celltype analysis |
 | `docs/lessons/objective-function-evaluation-protocol.md` | Mandatory per-celltype evaluation protocol |
-| `docs/research/objective-function-lit-search.md` | Literature review (13 papers) on objective function design |
 | `docs/research/objective-functions/MATHEMATICAL_RATIONALE.md` | Gradient analysis: why log-gap wins |
 | `docs/research/objective-functions/TEMPORAL_OBJECTIVE_IMPLEMENTATION.md` | Temporal multi-timepoint objective extensions |
 | `scripts/plotting/` | Publication figures visualizing the benchmark results |

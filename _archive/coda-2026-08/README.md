@@ -97,7 +97,7 @@ whereas Malinois' weights were machine-local and unreachable from a fresh clone.
 
 ## References
 
-- Adversarial review: `docs/reviews/mammalian-agent-adversarial-review-2026-08-07.md`
+- Adversarial review: the mammalian agent adversarial review (not in this repository; see docs/README.md)
 - Gosai et al., "Machine-guided design of cell-type-targeting cis-regulatory
   elements", *Nature* 634:1211-1220 (2024)
 - Upstream boda2: https://github.com/sjgosai/boda2

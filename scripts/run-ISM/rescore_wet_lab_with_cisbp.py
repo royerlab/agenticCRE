@@ -43,7 +43,8 @@ WET_LAB_CANDIDATES = {
     ),
 }
 
-# MHB-driver TFs we want to track explicitly (per docs/research/motif-scan-mhb.md)
+# MHB-driver TFs we want to track explicitly (the list the MHB motif scan reported;
+# that report is not in this repository; see docs/README.md)
 MHB_DRIVERS = [
     "OTX1", "OTX2", "EN1", "EN2", "GBX1", "GBX2",
     "LMX1A", "LMX1B", "DMBX1", "IRX1", "IRX2", "IRX3", "IRX4", "IRX5",

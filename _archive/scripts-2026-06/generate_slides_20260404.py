@@ -447,7 +447,7 @@ def slide_12_next_steps(prs):
 
     add_textbox(slide,
         LEFT_MARGIN, Inches(6.35), Inches(11.7), Inches(0.6),
-        "Script: scripts/motif_scan/motif_scanner.py   |   Results: results/motif_scan/mhb_piglet/   |   Report: docs/research/motif-scan-mhb.md",
+        "Script: scripts/motif_scan/motif_scanner.py   |   Results: results/motif_scan/mhb_piglet/",
         font_size=FOOTNOTE_SIZE, color=GREY,
     )
 

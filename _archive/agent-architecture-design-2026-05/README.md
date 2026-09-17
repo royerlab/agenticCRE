@@ -4,9 +4,9 @@ Reference code from the `agent-architecture-design` branch, rescued on 2026-08-1
 
 Two docs on `main` point at this work as if it lived in a branch:
 
-- `docs/archive/architecture/spatialagent-lessons.md:233` — "The implementation is
+- the SpatialAgent lessons note at line 233 (not in this repository; see docs/README.md) — "The implementation is
   **already in the branch** `agent-architecture-design`".
-- `docs/archive/parked/agent-architecture-design.md` — "Contains a full
+- the parked agent-architecture design note (not in this repository; see docs/README.md) — "Contains a full
   SpatialAgent-inspired implementation of ... 21 new tests ... This worktree stays
   as a reference."
 
@@ -60,7 +60,7 @@ has not been executed against current `main`.
 
 ## Why it is archived rather than merged
 
-`docs/archive/parked/agent-architecture-design.md` records the decision, and that
+the parked agent-architecture design note (not in this repository; see docs/README.md) records the decision, and that
 decision still stands: `SkillRegistry` was deliberately not ported to v1 because
 "recipes / skill matching would short-circuit the LLM reasoning we want biologist
 colleagues to grade." `main` instead loads a skill body per role through
@@ -77,11 +77,11 @@ backfill. The synthesis server was ported as M3.
 
 ## If you resume this work
 
-`docs/archive/parked/agent-architecture-design.md` states the resume trigger:
+the parked agent-architecture design note (not in this repository; see docs/README.md) states the resume trigger:
 re-evaluate `SkillRegistry` only if biologist evaluation shows the agent's
 reasoning consistently misses workflow patterns even when given domain knowledge.
 
-`docs/archive/architecture/spatialagent-lessons.md` carries the design rationale
+the SpatialAgent lessons note (not in this repository; see docs/README.md) carries the design rationale
 that outlives the code: why a keyword scorer is the default matcher rather than an
 LLM matcher (no pre-turn latency, same query gives the same skill across runs, and
 a miss falls back to the generic prompt instead of injecting the wrong skill), and
