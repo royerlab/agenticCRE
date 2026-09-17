@@ -339,7 +339,7 @@ Skill documents under `src/agenticcre/skills/` are status-gated prompt content. 
 (`src/agenticcre/skills/__init__.py:77`) returns a body only when the file's frontmatter reads
 `status: production`, and returns `""` otherwise. On this tree no skill body reaches any prompt.
 The four names the code asks for are `biologist`, `ai-ml-scientist`, `comp-biologist` and
-`model-selection` (`sdk_agents.py:366`, `:601`, `:917`), and all four are
+`model-selection` (`sdk_agents.py:366`, `:600`, `:917`), and all four are
 `scaffold-pending-curation`, so `load_skill` returns `""` for each. The 5 of 13 skills that do
 read `status: production` are all model skills (`decima`, `daniodecima`, `grelu-borzoi`,
 `grelu-catlas`, `grelu-mpra-gosai`), and no call site asks for them. Every agent therefore runs on
