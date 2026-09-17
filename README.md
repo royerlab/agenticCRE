@@ -118,13 +118,19 @@ Checked against `src/agenticcre/data/data_manifest.yaml` and the `(model, organi
 | Human | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`human_rep0.ckpt`) | predict + optimize |
 | Human | ATAC-CATlas (`catlas`) | Public | `Genentech/human-atac-catlas-model` | predict + optimize |
 | Human | MPRA-Gosai (`mpra-gosai`) | Public | `Genentech/human-mpra-gosai-2024-model` | predict + optimize |
-| Human | HF Decima (`decima`) | Public | `Genentech/decima-model` (`rep0.ckpt`) | predict only |
+| Human | HF Decima (`decima`) | Public | `Genentech/decima-model` (`rep0.safetensors`) | predict only |
 | Mouse | Borzoi (`borzoi`) | Public | `Genentech/borzoi-model` (`mouse_rep0.ckpt`) | predict + optimize |
 | Zebrafish | DanioDecima | **Lab-internal** | Not published | predict + greedy ISM |
 
-gReLU downloads the five public checkpoints on demand, so no checkpoint needs manual staging.
-Installing gReLU is a separate matter, covered in the opening. Staging reference data is another;
-see the genome FASTA paragraph below.
+No checkpoint needs manual staging. gReLU downloads four of them on demand: the two Borzoi
+replicates, ATAC-CATlas and MPRA-Gosai are the four entries of `MODEL_REGISTRY`
+(`src/agenticcre/tools/grelu_tools.py:61`). Decima is the fifth and does not go through gReLU.
+`MammalianDecimaLoader._download_checkpoint` calls `huggingface_hub.hf_hub_download` itself
+(`src/agenticcre/oracles/mammalian_decima.py:312`), from the separate `gReLu-decima-hf` env. Its
+default filename is `rep0.safetensors`, not the `rep0.ckpt` that `data_manifest.yaml` names,
+because `load_from_checkpoint` on the `.ckpt` raises `UnpicklingError` under torch 2.6 and later
+(`mammalian_decima.py:19`). Installing gReLU is a separate matter, covered in the opening.
+Staging reference data is another; see the genome FASTA paragraph below.
 `mammalian_optimize` raises `NotImplementedError` for `model="decima"`, which is why that row
 reads prediction-only. `catlas`, `mpra-gosai` and `decima` reject `organism="mouse"`; Borzoi is
 the only mouse oracle.
@@ -139,22 +145,28 @@ through weights and data that a reader outside the lab cannot obtain today.
 `docs/reference/DATA.md` and `docs/reference/decima-checkpoints.md` hold the detail.
 
 Reference genomes are public, and two of the four mammalian models read one. Borzoi builds a
-524,288 bp genomic context around the element (`src/agenticcre/construct/borzoi_context.py:97`),
-so it needs a genome FASTA: GRCh38 from GENCODE for human, mm10 from UCSC for mouse. Stage one
-with `agenticcre fetch-data -a human_grch38_fasta` or `-a mouse_mm10_fasta`. Without it,
-`resolve_borzoi_fasta_path` raises `FileNotFoundError` and names the artifact to fetch. Human
-Decima reads an hg38 FASTA through `resolve_hg38_fasta`
-(`src/agenticcre/oracles/mammalian_decima.py:214`), which checks a manifest artifact named
-`hg38_fasta`, then `~/.local/share/genomes/hg38/hg38.fa`, then passes the literal string `hg38`
-to genomepy. `data_manifest.yaml` declares no `hg38_fasta`, so staging `human_grch38_fasta` does
-not serve Decima and the genomepy fallback is what runs. `catlas` and `mpra-gosai` score the
-element sequence alone and read no genome.
+524,288 bp genomic context around the element (`BORZOI_CONTEXT_LENGTH`,
+`src/agenticcre/construct/borzoi_context.py:23`), so it needs a genome FASTA: GRCh38 from
+GENCODE for human, mm10 from UCSC for mouse. Stage one with `agenticcre fetch-data -a
+human_grch38_fasta` or `-a mouse_mm10_fasta`. Without it, `resolve_borzoi_fasta_path` raises
+`FileNotFoundError` and names the artifact to fetch.
+
+Human Decima reads an hg38 FASTA through `resolve_hg38_fasta`
+(`src/agenticcre/oracles/mammalian_decima.py:214`). That function does not read the data
+manifest. It calls `agenticcre.data.paths.resolve("hg38_fasta")`, which reads the
+`AGENTICCRE_HG38_FASTA` environment variable, then `configs/paths.yaml`, then the shared config
+(`src/agenticcre/data/paths.py:51`). With none of those set it tries
+`~/.local/share/genomes/hg38/hg38.fa`, then passes the literal string `hg38` to genomepy.
+Staging `human_grch38_fasta` therefore does not serve Decima, because that artifact resolves
+through a different module, `agenticcre.paths`. Set `AGENTICCRE_HG38_FASTA` to reuse a FASTA you
+already hold, or let genomepy download one. `catlas` and `mpra-gosai` score the element sequence
+alone and read no genome.
 
 ## Where each part runs
 
 | Hardware | What works |
 |---|---|
-| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Everything outside `SLURM_ELIGIBLE_TOOLS` runs in process, so the eight tools in that set are the only ones a CPU host cannot route. A CPU host routes the gReLU tools locally and then fails at `import grelu` unless you installed gReLU yourself. |
+| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Routing does not depend on the GPU. Every tool outside `SLURM_ELIGIBLE_TOOLS` always runs in process, and on a host with no `sbatch` the eight in that set run in process too, where they need a GPU and fail. A CPU login node that has `sbatch` submits those eight to SLURM instead. Either way a gReLU tool fails at `import grelu` first unless you installed gReLU yourself. |
 | One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
 | SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
 
@@ -202,7 +214,7 @@ export ANTHROPIC_API_KEY=sk-ant-...
 The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. `_find_claude_cli`
 (`src/agenticcre/agent.py:111`) looks for the binary in `AGENTICCRE_CLAUDE_BIN`, then on `PATH`,
 then in `~/claude-code/bin` and `~/.local/bin`. `agenticcre predict`, `list-celltypes`, `watch`,
-`ism-demo`, `seeds-demo`, `review` and `replay` call no model and need neither credential.
+`ism-demo`, `seeds-demo`, `review` and `replay` call no language model and need no credential.
 
 > The mammalian native HF Decima checkpoint uses a separate conda env, created with
 > `make env-decima-hf` (`gReLu-decima-hf`). See
@@ -274,7 +286,7 @@ if result.master_report is not None:
 
 `claude-opus-4-7` is the default for `AgenticCREAgent`, for `AgenticCREAgent.run` and for
 `agenticcre design --engine sdk`. The legacy engine behind `--engine legacy` and `--dry-run`
-defaults to `claude-opus-4-6` because it sends a raw `temperature`, which `cli/main.py:205`
+defaults to `claude-opus-4-6` because it sends a raw `temperature`, which `cli/main.py:207`
 records as rejected by newer models. The SDK-native path sends no raw `temperature`.
 
 ### Command-line interface
