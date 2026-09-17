@@ -1,9 +1,19 @@
 """Golden pins for the canonical ``log_gap`` definition.
 
-Eighteen sites in ``src/`` compute a target-vs-background gap, and they reduce
-to four distinct formulas. The name ``log_gap`` was attached to more than one of
-them. This module pins the canonical definition so a change to any formula fails
-a test rather than moving a published number quietly.
+Fifteen sites in ``src/`` compute a target-vs-background log gap, and they
+reduce to four distinct formulas. The name ``log_gap`` was attached to more than
+one of them. This module pins the canonical definition so a change to any
+formula fails a test rather than moving a published number quietly.
+
+The count comes from this command, less the three continuation lines it counts
+twice (``qc.py:372``, ``ledidi_tools.py:292``, ``zebrafish_decima_tools.py:3000``),
+less ``zebrafish_decima_tools.py:2970``, which is a sequence entropy and not a
+gap, plus ``decima_tools.py`` itself, which the pattern no longer matches:
+
+    grep -rn "np\\.log(\\|math\\.log(\\|np\\.log2(\\|torch\\.log(" \\
+      --include=*.py src/agenticcre/ | grep -v "_retired" \\
+      | grep -iE "target|background|bg_mean|tm_vals"
+
 
 Canonical definition, established by measurement rather than by assertion:
 

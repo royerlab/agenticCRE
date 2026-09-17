@@ -209,8 +209,8 @@ def reset_tools_instance():
 # =============================================================================
 # CANONICAL log_gap DEFINITION
 # =============================================================================
-# Eighteen sites in src/ compute a target-vs-background gap, and they reduce to
-# four distinct formulas. Measured side by side on the seven published
+# Fifteen sites in src/ compute a target-vs-background log gap, and they reduce
+# to four distinct formulas. Measured side by side on the seven published
 # (target_mean, background_mean) pairs in
 # analysis/mhb-optimizer-benchmark/sequences/si3_rederived.csv:
 #
