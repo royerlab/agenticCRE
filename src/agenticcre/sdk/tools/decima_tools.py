@@ -209,16 +209,26 @@ def reset_tools_instance():
 # =============================================================================
 # CANONICAL log_gap DEFINITION
 # =============================================================================
-# Four distinct formulas in src/ carried the name ``log_gap`` or produced a
-# specificity score. Measured side by side on the seven published
+# Eighteen sites in src/ compute a target-vs-background gap, and they reduce to
+# four distinct formulas. Measured side by side on the seven published
 # (target_mean, background_mean) pairs in
 # analysis/mhb-optimizer-benchmark/sequences/si3_rederived.csv:
 #
 #   D1  log2(max(T,1e-8) / max(B,1e-8))   this module, before this change
-#   D2  ln(T+0.1)  - ln(B+0.1)            optimizer, Pareto ranker, Ledidi,
+#   D2  ln(T+0.1)  - ln(B+0.1)            tools/zebrafish_decima_tools.py
+#                                         (optimize_sequence default),
+#                                         sdk/tools/pareto_tools.py,
+#                                         sdk/tools/ledidi_tools.py,
 #                                         sdk/result.py
-#   D3  ln(T+0.01) - ln(B+0.01)           sdk/qc.py
+#   D3  ln(T+0.01) - ln(B+0.01)           sdk/qc.py, cli/ism_viewer.py,
+#                                         cli/stream.py, and
+#                                         optimize_sequence_fastseqprop's
+#                                         ratio_epsilon default
 #   D4  ln(T+1e-6) - ln(B+1e-6)           tools/grelu_tools.py
+#
+# D2 and D3 share source lines in zebrafish_decima_tools.py: which one a run
+# gets is decided by the entry point's ratio_epsilon default, not by the code
+# at the call site.
 #
 # Only D2 reproduces the published ``log_gap`` column, to a maximum absolute
 # difference of 1.188e-06 over those seven rows (the CSV stores six decimals).
