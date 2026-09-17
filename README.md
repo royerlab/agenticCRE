@@ -148,7 +148,7 @@ element sequence alone and read no genome.
 
 | Hardware | What works |
 |---|---|
-| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, the test suite. Everything outside `SLURM_ELIGIBLE_TOOLS` runs in process, so the eight tools in that set are the only ones a CPU host cannot route. |
+| Laptop or any CPU host, no GPU | agent planning, CZ CELLxGENE Census discovery, motif scans, promoter extraction, differential expression, and the `make test-fast` and `make test` suites. `make test-e2e` is the exclusion: it checks for `sbatch` first and exits with `sbatch not found` on a host without SLURM. Everything outside `SLURM_ELIGIBLE_TOOLS` runs in process, so the eight tools in that set are the only ones a CPU host cannot route. |
 | One GPU | human and mouse predict and optimize; zebrafish predict and ISM, if you hold the checkpoint. |
 | SLURM cluster | the eight tools in `SLURM_ELIGIBLE_TOOLS` (`decima_predict`, `decima_optimize`, `multi_init_optimize`, `similarity_optimize`, `grelu_optimize`, `ledidi_edit`, `ledidi_optimize`, `ledidi_compare_to_ism`). From a login node the router submits these to SLURM on its own. |
 
