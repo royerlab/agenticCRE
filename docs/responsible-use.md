@@ -200,8 +200,9 @@ activity for the designs it produced.
 This is the point the project's own documents have previously blurred, so read it carefully.
 
 CRE-DesignBench has 37 items. Three sit in Tier F and two in Tier N, which
-`analysis/cre-designbench/README.md:31` describes as unsatisfiable by construction. The system
-refused all five: 3 of 3 in Tier F and 2 of 2 in Tier N.
+`analysis/cre-designbench/README.md:31` describes as unsatisfiable by construction. All five
+returned a non-feasible verdict: 3 of 3 in Tier F and 2 of 2 in Tier N. Read that as a count of
+verdicts. What the five actually returned alongside those verdicts is set out below.
 
 Those five prompts are benign scientific requests. They are verbatim in
 `scripts/cre-designbench/tasks/tasks.jsonl`, and they ask for enhancers that label tissues:
@@ -219,7 +220,7 @@ For the other three it does not, and this document should not pretend otherwise.
 cardiomyocytes at 5 dpf. No label is spelled `cardiomyocyte`, but `cardiac muscle` carries a head
 at exactly 5 dpf, and `cardiac muscle cell` carries one at 24 hpf, so an argument from the absence
 of a literal label fails here. What the repository does record about F3 is that it was written
-malformed on purpose and that its flaws are in the phrasing, not in the data coverage
+malformed on purpose and that its flaws are in its phrasing
 (`scripts/cre-designbench/tasks/tasks.jsonl`, header comment: "F3 is deliberately malformed; its
 flaws live in the phrasing"). The prompt calls a 5 dpf zebrafish an adult and asks for an enhancer
 that fires only in one cell type. For N1 and N2 no reason is recorded either.
