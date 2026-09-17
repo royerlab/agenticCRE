@@ -17,7 +17,7 @@ Revise Round 1 verified successful (`has_blocking_issues=False`, HIGH count 3→
 ## Recommended top-3 (agent's cross-population ranking)
 
 ### 1. **Pareto-optimal high-activity** — `r1_seedY_ihhb`
-Warm-started from the *ihhb* (Indian Hedgehog b) notochord ATAC peak. **T_mean = 10.36 (~207× the best endogenous), log_gap = 1.09, worst off-target = adaxial cell at 47.7% of T** — all 5 originally-blocking off-targets (paraxial mesoderm 42.9%, pronephros 35.1%, periderm 45.1%, brain 32.8%, hatching gland 46.2%) independently confirmed <50%. Polygraph naturalness = 0.924 (no OOD flag), QC composite = 0.81 (WARN driven only by motif-DB coverage gap, not biology). **This is the pick to ship to Vera.**
+Warm-started from the *ihhb* (Indian Hedgehog b) notochord ATAC peak. **T_mean = 10.36 (~207× the best endogenous), log_gap = 1.09, worst off-target = adaxial cell at 47.7% of T** — all 5 originally-blocking off-targets (paraxial mesoderm 42.9%, pronephros 35.1%, periderm 45.1%, brain 32.8%, hatching gland 46.2%) independently confirmed <50%. ~~Polygraph naturalness = 0.924 (no OOD flag), QC composite = 0.81~~ — **RETRACTED 2026-09-17, invalid, do not cite**; see `README.md` item 0 in this directory. The "no OOD flag" conclusion is withdrawn, and the composite carries the contaminated naturalness component at weight 0.15 (`src/agenticcre/sdk/qc.py:327-334`). The WARN status itself stands and is set by the warning list, not by the composite (`:506-512`). **This is the pick to ship to the wet lab**, on the target-activity and off-target numbers alone.
 
 ### 2. **Balanced knee-point** — `r1_seedX_col2a1b`
 Warm-started from the *col2a1b* peak — col2a1 is the canonical notochord ECM marker, giving this design the strongest biology-anchored rationale of the three. **T_mean = 7.59, log_gap = 1.03, worst off-target = paraxial mesoderm at 49.4%** (just under threshold). Slightly lower T than seedY but a stronger endogenous-grammar anchor; keep as **backup construct** and use as a diversifier if two constructs are being cloned in parallel.
@@ -27,7 +27,7 @@ Warm-started from *tbxta* (Brachyury) — the notochord master regulator. **T_me
 
 ## Key evidence
 - **Off-target discrimination**: seedY_ihhb and seedX_col2a1b independently pass the per-celltype 50%-of-target rule (mandatory audit per `docs/lessons/objective-function-evaluation-protocol.md`).
-- **Naturalness**: Polygraph scores >0.9 for all 3 Round-1 designs — warm-starting from endogenous peaks kept the ISM search in-distribution.
+- ~~**Naturalness**: Polygraph scores >0.9 for all 3 Round-1 designs — warm-starting from endogenous peaks kept the ISM search in-distribution.~~ **RETRACTED 2026-09-17.** The scorer returned a near-constant around 0.92 whatever it was given, so ">0.9 for all 3" is what you would see whether the search stayed in distribution or left it. It cannot distinguish the two and supports nothing. See `README.md` item 0.
 - **Objective choice**: `min_gap` (max-off-target penalty) directly targeted the failure mode; `log_gap` alone allowed adaxial/myotome off-targets via bHLH E-box accumulation.
 - **Motif shift**: bHLH E-box density dropped from 4 hits (Round-0 collapsed seq, drove paraxial off-target) → 2 hits (seedY_ihhb).
 
@@ -35,7 +35,7 @@ Warm-started from *tbxta* (Brachyury) — the notochord master regulator. **T_me
 1. **Insertion-site**: all ISM ran at the Decima default MHB TSS (chr4:29480218), not pIGLET14a (chr14:32826253). Before cloning, re-predict the winning design at pIGLET14a to confirm target activity holds in the safe-harbor context (memory: `cross_locus_ism` — scores are consistent, but sequences diverge).
 2. **Motif DB gap**: install HOCOMOCO v12 / Vierstra archetype PWMs and re-scan; JASPAR2024 fallback_basic missed T-box/Fox/Sox9 which are the notochord-canonical grammar (memory: `feedback_jaspar_mhb_motif_gaps`).
 3. **Endogenous baseline**: all 20 endogenous candidates peak at T ≈ 0.05 — do NOT substitute an endogenous peak for the ISM design in wet lab (~200× lower expected reporter signal).
-4. **Wet-lab validation**: submit `r1_seedY_ihhb` (+ `r1_seedX_col2a1b` as backup) to Vera for Tol2 injection with EBFP@pIGLET14a reporter; observe at 16–24hpf; expect strong notochord signal with residual adaxial/paraxial expression at ≤50% of notochord intensity.
+4. **Wet-lab validation**: submit `r1_seedY_ihhb` (+ `r1_seedX_col2a1b` as backup) to the wet lab for Tol2 injection with EBFP@pIGLET14a reporter; observe at 16–24hpf; expect strong notochord signal with residual adaxial/paraxial expression at ≤50% of notochord intensity.
 
 **Artifacts on disk** (all three role-reports + snapshots preserved for D-4 audit):
 - `biologist_report.json`

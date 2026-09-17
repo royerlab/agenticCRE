@@ -47,7 +47,7 @@ Every zebrafish SI number is legacy-scaffold (chr4/EBFP or pIGLET/EBFP) or scaff
 
 It is not inert: `notochord_report.md` embeds naturalness 0.9221–0.9237 as a **component of `qc_composite`** (0.74–0.80, WARN), and those composites feed the per-design verdict column. Clean this theme before using it for §1.1.
 
-Related: `analysis/notochord-16hpf/` contradicts itself — `README.md:21` says the values are invalid and must not be cited, while `master_report.md:20` cites "Polygraph naturalness = 0.924, QC composite = 0.81" as evidence for *"This is the pick to ship to Vera."*
+Related: `analysis/notochord-16hpf/` contradicted itself — `README.md:21` says the values are invalid and must not be cited, while `master_report.md:20` cited "Polygraph naturalness = 0.924, QC composite = 0.81" as evidence for the pick to ship. **Fixed 2026-09-17**: both that line and the "Naturalness" summary bullet at `master_report.md:30` now carry the retraction, and the pick rests on the target-activity and off-target numbers alone.
 
 ### 1.3 Timepoint vocabulary — two checkpoints, don't conflate them
 `sdk/prompts.py:855` advertises `10/14/16/18/24hpf`; `18hpf` exists in neither checkpoint.
