@@ -456,10 +456,44 @@ class TestSerializersCarryProvenance:
 
         assert fasta.splitlines()[0].endswith("_provenance-prose_scrape")
 
-    def test_explicit_fasta_header_is_left_alone(self):
-        result = DesignResult(designed_sequence=TOOL_SEQUENCE)
+    def test_explicit_fasta_header_still_carries_provenance(self):
+        """A caller-supplied header must not strip the provenance.
 
-        assert result.to_fasta(header=">mine").splitlines()[0] == ">mine"
+        A FASTA is how the sequence leaves this process. A bare header
+        would hand a reader a prose-scraped string with no way to tell.
+        """
+        result = DesignResult(
+            designed_sequence=PROSE_SEQUENCE,
+            sequence_provenance=SequenceProvenance.PROSE_SCRAPE.value,
+        )
+
+        header = result.to_fasta(header=">mine").splitlines()[0]
+
+        assert header == ">mine_provenance-prose_scrape"
+
+    def test_an_explicit_header_keeps_the_callers_identifier(self):
+        result = DesignResult(
+            designed_sequence=TOOL_SEQUENCE,
+            sequence_provenance=SequenceProvenance.TOOL.value,
+        )
+
+        header = result.to_fasta(header=">mhb_candidate_3").splitlines()[0]
+
+        assert header.startswith(">mhb_candidate_3")
+        assert header.endswith("_provenance-tool")
+
+    def test_a_header_that_already_says_it_is_not_repeated(self):
+        """Re-serializing a FASTA header does not stack the suffix."""
+        result = DesignResult(
+            designed_sequence=TOOL_SEQUENCE,
+            sequence_provenance=SequenceProvenance.TOOL.value,
+        )
+        once = result.to_fasta().splitlines()[0]
+
+        twice = result.to_fasta(header=once).splitlines()[0]
+
+        assert twice == once
+        assert twice.count("_provenance-") == 1
 
     def test_master_report_json_on_disk_carries_provenance(self, tmp_path: Path):
         """The persisted master report names the provenance."""

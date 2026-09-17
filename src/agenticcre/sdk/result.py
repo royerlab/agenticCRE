@@ -99,6 +99,11 @@ ORPHANED_SCORES_MESSAGE = (
     "metadata['scores_not_for_designed_sequence']."
 )
 
+# Marks the provenance inside a FASTA header written by
+# DesignResult.to_fasta. One spelling, so a reader can grep a FASTA file
+# for it whether the header was generated or supplied by the caller.
+PROVENANCE_HEADER_TOKEN = "_provenance-"
+
 # Error message for a result whose sequence records no provenance at all.
 # Distinct from UNVERIFIED_SEQUENCE_MESSAGE: there the scrape is known to
 # have produced the sequence, here nothing is known about it.
@@ -718,8 +723,17 @@ class DesignResult:
         """
         Format the designed sequence as FASTA.
 
+        A FASTA file is how a sequence leaves this process, so the
+        provenance is appended to the header whichever way the header
+        was built. A caller-supplied header used to arrive bare, which
+        stripped the one fact a later reader needs about a sequence
+        scraped from the agent's prose.
+
         Args:
-            header: Optional custom header (auto-generated if not provided)
+            header: Optional custom header (auto-generated if not
+                provided). The provenance is appended to it. A header
+                that already carries the provenance is left as it is,
+                so re-serializing does not repeat the suffix.
 
         Returns:
             FASTA-formatted string
@@ -731,12 +745,13 @@ class DesignResult:
             header = f">{self.target_celltype}_{self.timepoint}_designed"
             if self.specificity_score:
                 header += f"_score{self.specificity_score:.3f}"
-            # Carry provenance into the FASTA so a sequence read back
-            # from disk cannot pass as a tool-derived design.
-            header += (
-                f"_provenance-"
-                f"{normalize_sequence_provenance(self.sequence_provenance)}"
-            )
+
+        suffix = (
+            f"{PROVENANCE_HEADER_TOKEN}"
+            f"{normalize_sequence_provenance(self.sequence_provenance)}"
+        )
+        if suffix not in header:
+            header += suffix
 
         return f"{header}\n{self.designed_sequence}"
 
