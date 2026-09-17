@@ -176,7 +176,7 @@ function cmt(run, code, txt) {
 }
 var DQ = String.fromCharCode(34);
 var nm = document.querySelector('input.sl-n[name="name__R3"]');
-nm.value = 'Vera, ' + DQ + 'the reviewer' + DQ;
+nm.value = 'Reviewer-A, ' + DQ + 'the reviewer' + DQ;
 nm.dispatchEvent(new Event('input', {bubbles: true}));
 set('F2', 'BIO-1', 'Y');
 set('F2', 'BIO-2', 'N');       cmt('F2', 'BIO-2', 'wrong stage, and\nit says so');
@@ -200,7 +200,7 @@ R = JSON.stringify({
   stored: !!raw,
   storedMarks: raw ? Object.keys(JSON.parse(raw).marks).length : 0,
   csvHasNastyComment: csv.indexOf('"wrong stage, and\nit says so"') >= 0,
-  csvHasNastyName: csv.indexOf('"Vera, ' + DQ + DQ + 'the reviewer' + DQ + DQ + DQ) >= 0,
+  csvHasNastyName: csv.indexOf('"Reviewer-A, ' + DQ + DQ + 'the reviewer' + DQ + DQ + DQ) >= 0,
   flag: rs.filter(function (r) { return r.flag_false_premise === 'Y'; }).length,
   quote: (rs.filter(function (r) { return r.quote; })[0] || {}).quote || ''
 });

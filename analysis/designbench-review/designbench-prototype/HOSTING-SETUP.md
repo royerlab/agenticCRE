@@ -143,7 +143,7 @@ the cross-origin POST works.
 Give each reviewer their own slot:
 
 ```
-https://YOUR-URL/?rv=R1     -> Vera
+https://YOUR-URL/?rv=R1     -> Reviewer-A
 https://YOUR-URL/?rv=R2     -> ...
                             -> up to ?rv=R7
 ```

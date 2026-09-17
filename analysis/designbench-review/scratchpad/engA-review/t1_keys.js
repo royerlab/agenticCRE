@@ -1,11 +1,11 @@
 // FINDING 1 candidate: does a client/server key-name mismatch fail loudly or silently?
 const load = require('./load.js');
-const GOOD = {name:'Vera',run:'P4',item:'BIO-6',score:'N',comment:'markers are myeloid',
+const GOOD = {name:'Reviewer-A',run:'P4',item:'BIO-6',score:'N',comment:'markers are myeloid',
               flag_false_premise:'Y',quote:'blood island',first_touch:'2026-08-26T10:00:00Z',
               last_touch:'2026-08-26T10:01:00Z',secs_on_item:60};
 // A plausible frontend drift: eng-B is writing a NEW renderer whose rubric rows are keyed
 // `code` (the DOM contract says tr[data-code]) and whose flag is `wrong` (name="..__WRONG__..").
-const DRIFT = {name:'Vera',run:'P4',code:'BIO-6',score:'N',comment:'markers are myeloid',
+const DRIFT = {name:'Reviewer-A',run:'P4',code:'BIO-6',score:'N',comment:'markers are myeloid',
                wrong:'Y',quote:'blood island',first:'2026-08-26T10:00:00Z',
                last:'2026-08-26T10:01:00Z',secs:60};
 
