@@ -19,7 +19,7 @@ import pytest
 
 from agenticcre.agent import AgenticCREAgent
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks
-from agenticcre.sdk.result import DesignResult, ReasoningTrace
+from agenticcre.sdk.result import DesignResult, ReasoningTrace, SequenceProvenance
 
 
 class TestReasoningHooksIntegration:
@@ -161,6 +161,7 @@ class TestFileLoggingIntegration:
             # End session
             result = DesignResult(
                 designed_sequence="ATCG" * 50,
+                sequence_provenance=SequenceProvenance.TOOL.value,
                 target_celltype="myotome",
                 status="designed",
                 success=True,

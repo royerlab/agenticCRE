@@ -58,12 +58,18 @@ from agenticcre.sdk.prompts import (
     apply_celltype_resolution_mode,
 )
 from agenticcre.sdk.result import (
+    MISSING_TOOL_SEQUENCE_MESSAGE,
+    ORPHANED_SCORES_MESSAGE,
+    STATUS_UNVERIFIED_SEQUENCE,
+    UNKNOWN_PROVENANCE_MESSAGE,
+    UNVERIFIED_SEQUENCE_MESSAGE,
     BiologistReport,
     DesignResult,
     InterpretationReport,
     MasterReport,
     MLPredictionReport,
     ReasoningTrace,
+    SequenceProvenance,
 )
 
 
@@ -158,6 +164,27 @@ BASELINE_TOOLS = [
     "mcp__discovery__*",
     "mcp__mammalian__*",
 ]
+
+
+# Tools whose output can populate ``DesignResult.designed_sequence``. A run
+# that called one of these was trying to produce a design, whether or not the
+# call returned a sequence or raised an error. Keep in sync with the branches
+# of ``AgenticCREAgent._extract_tool_result`` that call
+# ``_set_designed_sequence``.
+SEQUENCE_PRODUCING_TOOLS = frozenset({
+    "decima_optimize",
+    "ledidi_optimize",
+    "similarity_optimize",
+    "multi_init_optimize",
+    "ledidi_edit",
+})
+
+# Keys in ml_prediction_report.json that hold the AI/ML role's design runs.
+# The role writes one of these only when the plan sent it to design a
+# sequence, so a report carrying any of them is a recorded design objective.
+# Read by ``AgenticCREAgent._ml_report_declares_design``; kept in sync with
+# ``_coerce_ml_report_data``, which merges all three into ``ism_designs``.
+ML_REPORT_DESIGN_KEYS = ("ism_designs", "ism_runs", "de_novo_ism")
 
 
 # Injected as the next user turn when the agent calls AskUserQuestion during a
@@ -1203,10 +1230,66 @@ class AgenticCREAgent:
                 continue
             self._extract_tool_result(tool_name, tool_output)
 
+    def _set_designed_sequence(
+        self,
+        sequence: Optional[str],
+        provenance: SequenceProvenance,
+    ) -> None:
+        """Assign ``designed_sequence`` together with where it came from.
+
+        Every assignment site goes through here so the provenance record
+        always describes the sequence currently held. A falsy sequence
+        resets the provenance to "unknown" rather than leaving a stale
+        claim behind.
+
+        ``DesignResult.sequence_provenance`` is the only record. Nothing
+        copies it into ``metadata``: a second copy can disagree with the
+        field, and a reader cannot tell which half to believe. Every
+        serializer reads the field — ``to_dict``, ``summary``,
+        ``to_fasta``, ``cli._save_results`` and the master report's
+        ``audit_json``.
+
+        Args:
+            sequence: The sequence to record. May be None when a tool
+                returned no sequence.
+            provenance: Where the sequence came from.
+        """
+        self._result.set_designed_sequence(sequence, provenance)
+
+    def _record_design_outcome(self, tool_name: str) -> None:
+        """Record the status a design tool's output earns.
+
+        Call after ``_set_designed_sequence``, so the sequence in the
+        result is the one this tool just reported.
+
+        Each branch of ``_extract_tool_result`` used to set
+        ``status="designed"`` and ``success=True`` unconditionally,
+        including when ``output.get("best_sequence")`` was absent. That
+        left a success-looking result holding no sequence. A tool in
+        ``SEQUENCE_PRODUCING_TOOLS`` exists to return a sequence, so an
+        output without one is that tool failing.
+
+        Args:
+            tool_name: Bare tool name, named in the error message.
+        """
+        if self._result.designed_sequence:
+            self._result.status = "designed"
+            self._result.success = True
+            return
+
+        self._result.status = "failed"
+        self._result.success = False
+        if not self._result.error_message:
+            self._result.error_message = MISSING_TOOL_SEQUENCE_MESSAGE.format(
+                tool=tool_name
+            )
+
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
         if tool_name in ("decima_optimize", "ledidi_optimize"):
-            self._result.designed_sequence = output.get("best_sequence")
+            self._set_designed_sequence(
+                output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -1216,11 +1299,12 @@ class AgenticCREAgent:
                 "target_mean": output.get("target_mean", 0),
                 "background_mean": output.get("background_mean", 0),
             })
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "similarity_optimize":
-            self._result.designed_sequence = output.get("best_sequence")
+            self._set_designed_sequence(
+                output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
@@ -1230,28 +1314,29 @@ class AgenticCREAgent:
                 "sequence_similarity": output.get("similarity", 0),
             })
             self._result.metadata["optimization_method"] = "similarity_weighted"
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "multi_init_optimize":
-            self._result.designed_sequence = output.get("best_sequence")
+            self._set_designed_sequence(
+                output.get("best_sequence"), SequenceProvenance.TOOL
+            )
             self._result.target_celltype = output.get("target_celltype")
             self._result.timepoint = output.get("timepoint")
             self._result.scores.update({
                 "specificity": output.get("best_score", 0),
             })
             self._result.metadata["optimization_method"] = "multi_init"
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "ledidi_edit":
-            self._result.designed_sequence = output.get("edited_sequence")
+            self._set_designed_sequence(
+                output.get("edited_sequence"), SequenceProvenance.TOOL
+            )
             self._result.scores.update({
                 "final_score": output.get("final_score", 0),
                 "num_edits": output.get("num_edits", 0),
             })
-            self._result.status = "designed"
-            self._result.success = True
+            self._record_design_outcome(tool_name)
 
         elif tool_name == "decima_predict":
             self._result.metadata["last_prediction"] = {
@@ -1280,18 +1365,145 @@ class AgenticCREAgent:
                     import sys
                     print(f"[logging] qc_report write failed: {e}", file=sys.stderr)
 
-    def _extract_sequence_from_text(self) -> None:
-        """Try to extract a designed sequence from the final agent text."""
+    def _run_attempted_design(self) -> bool:
+        """Report whether this run tried to produce a sequence.
+
+        Read from what the run recorded, never from how the goal was
+        worded. Either signal is enough:
+
+        1. ``tool_calls`` holds a call to a tool in
+           ``SEQUENCE_PRODUCING_TOOLS``. The call is recorded by name
+           before its output is read, so a design tool that errored or
+           returned no sequence still counts as an attempt.
+        2. ``ml_prediction_report.json`` declares at least one design
+           run (see ``_ml_report_declares_design``). That report is the
+           plan's design objective in recorded form.
+
+        The goal text is not a signal. A keyword list cannot separate
+        "design an enhancer" from "analyse the design of this
+        enhancer", and it misses every design verb nobody thought to
+        add ("create", "build", "mutate", a noun-only goal). Both
+        errors are silent, and the false positive is the worse one: it
+        writes a sequence the run only quoted into
+        ``designed_sequence``.
+
+        A run with neither signal attempted no design and claims none.
+        ``_extract_sequence_from_text`` parks any sequence in the prose
+        under ``metadata`` instead of reporting it as this run's
+        output.
+        """
+        for call in self._result.tool_calls:
+            bare_name = _strip_mcp_prefix(call.get("tool_name", ""))
+            if bare_name in SEQUENCE_PRODUCING_TOOLS:
+                return True
+        return self._ml_report_declares_design()
+
+    def _ml_report_declares_design(self) -> bool:
+        """Report whether the AI/ML role's report declares a design run.
+
+        Reads ``${SESSION_DIR}/ml_prediction_report.json`` as the role
+        wrote it, without schema coercion: this runs before
+        master-report assembly and only needs to know whether any of
+        ``ML_REPORT_DESIGN_KEYS`` carries content. A missing,
+        unreadable or malformed report reads as "no design declared".
+        """
+        session_dir = self._session_dir()
+        if session_dir is None:
+            return False
+        report_path = session_dir / "ml_prediction_report.json"
+        if not report_path.exists():
+            return False
+        data = self._safe_load_json(report_path)
+        if not isinstance(data, dict):
+            return False
+        return any(data.get(key) for key in ML_REPORT_DESIGN_KEYS)
+
+    def _extract_sequence_from_text(self, attempted_design: bool) -> None:
+        """Try to extract a designed sequence from the final agent text.
+
+        No tool produced this sequence and no oracle scored it: the
+        regex reads the orchestrator's own prose. On a run that
+        attempted a design the sequence is kept so a human can inspect
+        what the run claimed, and it is tagged ``prose_scrape`` so
+        ``_apply_sequence_provenance_guard`` can stop the run reporting
+        success.
+
+        On a run that attempted no design, a sequence in the prose is
+        not the run's output — the agent may be quoting a reference
+        element it read. Writing it to ``designed_sequence`` there
+        would claim a design the run never made. The match is recorded
+        under ``metadata["unattributed_final_text_sequence"]`` instead,
+        so nothing is lost, and ``designed_sequence`` stays unset.
+
+        Args:
+            attempted_design: Result of ``_run_attempted_design``.
+        """
         if self._result.designed_sequence:
             return  # Already have one from tool calls
 
-        # Look for DNA sequences in the final text (200+ bp of ATCG)
+        # Look for DNA sequences in the final text (100+ bp of ATCG)
         pattern = r"[ATCG]{100,}"
         matches = re.findall(pattern, self._final_text)
-        if matches:
-            # Take the longest match
-            longest = max(matches, key=len)
-            self._result.designed_sequence = longest
+        if not matches:
+            return
+        # Take the longest match
+        longest = max(matches, key=len)
+        if not attempted_design:
+            self._result.metadata["unattributed_final_text_sequence"] = longest
+            return
+        self._set_designed_sequence(longest, SequenceProvenance.PROSE_SCRAPE)
+
+    def _apply_sequence_provenance_guard(self) -> None:
+        """Stop a prose-scraped sequence reporting as a completed design.
+
+        A sequence the model typed in its own final text is not a
+        design. The run keeps the sequence for inspection but reports
+        ``status="unverified_sequence"`` and ``success=False``, which
+        also makes a silent no-op run (issue #268) visible in the
+        persisted session metadata instead of indistinguishable from a
+        real design.
+
+        An already-recorded ``failed`` or ``error`` status is left in
+        place so this guard never masks a different failure; ``success``
+        is cleared in every case.
+
+        The explanation is appended to any error message already
+        present, rather than written only into an empty field. A
+        prose-scraped result must always say so, and appending preserves
+        the earlier failure instead of replacing it.
+
+        Any scores already in ``self._result.scores`` were computed by a
+        tool for some other sequence, because the scrape only runs when
+        no tool returned one. Leaving them beside a prose-scraped
+        sequence contradicts the error message written here, and a
+        reader cannot tell which half to believe. The guard moves them
+        to ``metadata["scores_not_for_designed_sequence"]`` and clears
+        ``scores``, so the result claims no score for the sequence it
+        holds.
+        """
+        if not self._result.sequence_is_prose_scraped:
+            return
+
+        if self._result.status in ("pending", "designed", "completed") or \
+                self._result.success:
+            self._result.status = STATUS_UNVERIFIED_SEQUENCE
+        self._result.success = False
+
+        moved_scores = bool(self._result.scores)
+        if moved_scores:
+            self._result.metadata["scores_not_for_designed_sequence"] = dict(
+                self._result.scores
+            )
+            self._result.scores = {}
+
+        explanation = UNVERIFIED_SEQUENCE_MESSAGE
+        if moved_scores:
+            explanation += " " + ORPHANED_SCORES_MESSAGE
+        existing = self._result.error_message
+        if not existing:
+            self._result.error_message = explanation
+        elif UNVERIFIED_SEQUENCE_MESSAGE not in existing:
+            self._result.error_message = f"{existing} {explanation}"
 
     # -----------------------------------------------------------------
     # PR-F (D-4, D-5): role-based pipeline — master report assembly
@@ -1943,6 +2155,12 @@ class AgenticCREAgent:
             "ml": ml.to_dict() if ml else None,
             "interpretation": interp.to_dict() if interp else None,
             "revise_history": list(revise_history),
+            # Provenance of DesignResult.designed_sequence, so a reader
+            # of the persisted master_report.json can tell a
+            # tool-derived design from a string scraped out of the
+            # agent's own text.
+            "sequence_provenance": self._result.sequence_provenance,
+            "designed_sequence_present": bool(self._result.designed_sequence),
             "missing_reports": [
                 name for name, present in [
                     ("biologist", biologist is not None),
@@ -2029,11 +2247,20 @@ class AgenticCREAgent:
         - PR-F: master report assembled from on-disk per-role reports
           (no-op when no role reports were produced — legacy path).
 
+        On a run that attempted a design, a sequence that came only
+        from the agent's own text is reported as
+        ``status="unverified_sequence"`` with ``success=False``. See
+        ``_apply_sequence_provenance_guard``. A run that attempted no
+        design (``_run_attempted_design`` reads its recorded tool calls
+        and role reports) keeps its status, and a sequence quoted in
+        its prose is parked in ``metadata``.
+
         Args:
             user_goal: The original user goal. Used to populate
                 ``MasterReport.user_goal``. May be empty for legacy
                 callers — master report assembly still works (the
-                user_goal field will simply be empty).
+                user_goal field will simply be empty). It does not
+                decide whether the run attempted a design.
             clarifications: Captured 4-question clarification answers
                 (D-6). When None and the role-based pipeline produced
                 reports, falls back to ``_default_clarifications()``.
@@ -2041,8 +2268,16 @@ class AgenticCREAgent:
         # Try extracting from tool outputs
         self._extract_results_from_tool_calls()
 
-        # Fallback: try extracting from text
-        self._extract_sequence_from_text()
+        # Fallback: try extracting from text. Only a run that attempted
+        # a design scrapes its own prose; on any other run a quoted
+        # sequence is not the run's output and must not be claimed as
+        # one.
+        self._extract_sequence_from_text(self._run_attempted_design())
+
+        # A prose-scraped sequence is not a design. Runs before the
+        # status block below so the "pending" branch cannot promote it
+        # to designed/success.
+        self._apply_sequence_provenance_guard()
 
         # Attach reasoning trace
         self._result.reasoning = self.get_reasoning_trace()
@@ -2065,8 +2300,18 @@ class AgenticCREAgent:
         # Set status if still pending
         if self._result.status == "pending":
             if self._result.designed_sequence:
-                self._result.status = "designed"
-                self._result.success = True
+                # Only a tool-derived sequence is a design. A sequence
+                # with no provenance behind it was assigned by someone
+                # who bypassed _set_designed_sequence, and this is the
+                # line that would turn it into a reported design.
+                if self._result.sequence_is_tool_derived:
+                    self._result.status = "designed"
+                    self._result.success = True
+                else:
+                    self._result.status = STATUS_UNVERIFIED_SEQUENCE
+                    self._result.success = False
+                    if not self._result.error_message:
+                        self._result.error_message = UNKNOWN_PROVENANCE_MESSAGE
             elif self._result.tool_calls:
                 self._result.status = "completed"
                 self._result.success = True

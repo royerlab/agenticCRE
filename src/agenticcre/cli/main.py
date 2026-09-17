@@ -640,6 +640,10 @@ def _save_results(result, output: Path):
     with open(result_file, 'w') as f:
         json.dump({
             "designed_sequence": result.designed_sequence,
+            # Where the sequence came from. Written next to the sequence
+            # so a reader of this file cannot mistake a string scraped
+            # from the agent's prose for a tool-derived design.
+            "sequence_provenance": result.sequence_provenance,
             "target_celltype": result.target_celltype,
             "timepoint": result.timepoint,
             "scores": result.scores,
