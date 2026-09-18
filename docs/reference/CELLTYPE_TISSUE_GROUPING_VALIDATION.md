@@ -1,5 +1,24 @@
 # Zebrafish Celltype Tissue Grouping Validation Report
 
+> **Corrections before you read this.** This is a literature proposal for grouping cell
+> types, not a validated result, and the summary below says so: of the 14 groups it proposes
+> it rates 6 as needing no change and 8 as needing modification. It ships because
+> `data/celltype_tissue_groups_refined.json` names it as its `validation_source`, and that
+> JSON is loaded by `src/agenticcre/design/multi_tissue_loss.py` and
+> `src/agenticcre/utils/gene_lookup.py`. Three bounds apply.
+>
+> - **The group memberships do not cover the 154 cell types.** The 14 group sizes printed
+>   below sum to 119, so 35 labels sit in no group. In the JSON the 14 groups hold 125
+>   members, so 29 sit in no group there.
+> - **The JSON's `celltype_to_group_mapping` holds 3 entries.** It is not a resolver for 154
+>   labels. Check that a label is present before you rely on its group.
+> - **The 14 is a count of proposed groups, not of cell types.** Do not cite this file as
+>   support for a "14 cell types" framing. The cell-type numbers for this project are 154
+>   anatomical labels and 304 task heads.
+>
+> No result in this release depends on these groupings. See
+> [`docs/limitations.md` §14](../limitations.md).
+
 **Date**: 2025-12-08
 **Purpose**: Validate and refine celltype tissue groupings for regulatory sequence design
 **Data Source**: 154 celltypes from Zebrahub atlas

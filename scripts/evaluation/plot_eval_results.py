@@ -5,9 +5,8 @@
     The manuscript figure is produced by
         scripts/visualization/publication/plot_si7_plan_quality.py
     which is style-verified, asserts its ground truth before rendering, and
-    emits vector PDF + SVG. Use that. This script is retained only because
-    docs/manuscript/si-component-map-2026-08-03.md (lines 313, 444) designates
-    its command, and removing it would strand that reference.
+    emits vector PDF + SVG. Use that. This script is retained only because the
+    figure-slot map designated its command; that map is not in this repository; see docs/README.md.
 
     Two independent reasons not to trust this script's numbers:
 
@@ -28,7 +27,7 @@
 
     It also uses RdYlGn (not colourblind-safe) and rasterises its heatmap.
 
-    Background: docs/superpowers/specs/2026-08-11-si7-respec-design.md
+    Background: analysis/eval-plan-quality/figures/si7-plan-quality/README.md
 
 Generate Figure 3A: Agent plan quality evaluation results.
 

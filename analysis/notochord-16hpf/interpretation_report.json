@@ -2,7 +2,7 @@
  "_contamination_warning": {
   "status": "INVALID \u2014 do not cite any naturalness or OOD value in this file.",
   "evidence": "This run's own records state the cause. The round-1 report's polygraph_small_reference issue reads verbatim: \"polygraph_score returned n_natural=1, n_synthetic=2 for zebrafish_enhancers reference set\". The reference set held 3 sequences and 2 of them were synthetic, so fabricated sequences outnumbered real ones 2:1. A naturalness score computed against that reference is meaningless whether or not the output varies.",
-  "timeline": "This file was generated 2026-07-02 (see generated_utc). Commit b5ddc41, 2026-07-23, \"feat(polygraph): route polygraph_score to the engine (CRE catalog) + drop synthetic path\", removed the synthetic path. The run predates the fix by three weeks. See PR #228 and docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md.",
+  "timeline": "This file was generated 2026-07-02 (see generated_utc). Commit b5ddc41, 2026-07-23, \"feat(polygraph): route polygraph_score to the engine (CRE catalog) + drop synthetic path\", removed the synthetic path. The run predates the fix by three weeks. See PR #228. The design spec for the fix is not part of the public release; the public correction is docs/limitations.md section 3.",
   "affected_fields": [
    "naturalness_per_sequence \u2014 all values",
    "per_sequence[].polygraph_naturalness",

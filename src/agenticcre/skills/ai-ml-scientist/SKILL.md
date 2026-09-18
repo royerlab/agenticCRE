@@ -6,7 +6,7 @@ spec_anchors:
   - DECISIONS.md D-1 (model-agnostic dispatchers — predict_activity / optimize_sequence)
   - DECISIONS.md D-13 revised 2026-05-07 (forward-pass on candidates + 1–3 separate random-seed ISM runs; no warm-start coupling)
   - DECISIONS.md D-14 (random seeds belong here, NOT to the biologist)
-  - human-curation-review.md §4.2
+  - docs/reference/human-curation-review.md §4.2
 curation_source: docs/design/skill-drafts/ai-ml-scientist.md (PR #121, awaiting PI curation)
 ---
 

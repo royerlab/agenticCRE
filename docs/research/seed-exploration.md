@@ -1,5 +1,13 @@
 # Seed Sequence Exploration for Directed Evolution
 
+> **Corrections before you read this.** Every number here is a legacy chr4 + EBFP
+> reporter-scaffold number and is not comparable to a pIGLET14a reporter number
+> ([`docs/limitations.md` §4](../limitations.md)). Each condition ran once, so the spread
+> across conditions measures the effect of the **start sequence**, not run-to-run variation:
+> the optimizer takes no seed argument. See [`docs/limitations.md` §6](../limitations.md).
+> This file is kept because `src/agenticcre/sdk/prompts.py` cites it as the source of the
+> seed-strategy guidance it gives the agent.
+
 **Branch**: `seed-seq-init`
 **Worktree**: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration`
 **PR**: https://github.com/royerlab/agenticCRE/pull/18

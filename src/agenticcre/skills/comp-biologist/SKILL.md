@@ -5,9 +5,9 @@ status: scaffold-pending-curation
 spec_anchors:
   - DECISIONS.md D-4 (revise loop, capped at 2 rounds, gated by has_blocking_issues)
   - DECISIONS.md D-7 (classify_tfs reads tf_roles.yaml; top-150 across zf/hu/mo)
-  - human-curation-review.md §3.1 revised 2026-05-08 (organism-aware default — zebrafish -> CisBP; human/mouse -> JASPAR2024; HOCOMOCO v12 secondary; Vierstra v2 additional option)
-  - human-curation-review.md §3.2 (negative-evidence policy — BINDING regardless of curation status)
-  - human-curation-review.md §3.3 (required propagation into role description / decision questions / pitfalls / worked example)
+  - docs/reference/human-curation-review.md §3.1 revised 2026-05-08 (organism-aware default — zebrafish -> CisBP; human/mouse -> JASPAR2024; HOCOMOCO v12 secondary; Vierstra v2 additional option)
+  - docs/reference/human-curation-review.md §3.2 (negative-evidence policy — BINDING regardless of curation status)
+  - docs/reference/human-curation-review.md §3.3 (required propagation into role description / decision questions / pitfalls / worked example)
 curation_source: docs/design/skill-drafts/comp-biologist.md (PR #120, awaiting PI curation)
 ---
 
@@ -15,7 +15,7 @@ curation_source: docs/design/skill-drafts/comp-biologist.md (PR #120, awaiting P
 <!-- is curating the substantive content in PR #120. -->
 <!-- -->
 <!-- IMPORTANT: Section 5 (Pitfalls) is NOT a scaffold. It encodes the -->
-<!-- §3.2 motif policy from human-curation-review.md verbatim. That -->
+<!-- §3.2 motif policy from docs/reference/human-curation-review.md verbatim. That -->
 <!-- policy is treated as a binding decision (decision-grade per §3 of -->
 <!-- the curation review) and must remain even before the PI curates -->
 <!-- the rest of this file. The PI will only refine sections that have -->
@@ -108,7 +108,7 @@ Anchored to lab benchmark documents and curation reviews:
 ## 5. Pitfalls
 
 This section encodes the **negative-evidence policy** from
-``docs/status/human-curation-review.md`` §3.2 verbatim. It is
+``docs/reference/human-curation-review.md`` §3.2 verbatim. It is
 **decision-grade** and applies regardless of curation status of the
 rest of this file.
 

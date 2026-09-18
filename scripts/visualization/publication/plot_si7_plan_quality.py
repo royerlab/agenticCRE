@@ -56,10 +56,10 @@ Of the five axes this eval records:
                agent disobey the prompt". NOT SCOREABLE.
 
 What this figure still cannot claim is harness *value*: there is no
-vanilla-LLM arm, and docs/archive/evaluation/hard-benchmark-design-2026-05-28.md
-Part 2 concluded these targets are solvable by defaulting. Full reasoning, the
-options rejected, and the revision record:
-docs/superpowers/specs/2026-08-11-si7-respec-design.md
+vanilla-LLM arm, and the hard-benchmark design note (not in this repository; see docs/README.md)
+concluded these targets are solvable by defaulting. The reasoning, the options
+rejected and the revision record are in
+analysis/eval-plan-quality/figures/si7-plan-quality/README.md
 
 WHY ``keep_default_na=False`` IS MANDATORY
 ------------------------------------------

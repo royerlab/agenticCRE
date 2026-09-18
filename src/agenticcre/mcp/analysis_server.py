@@ -675,7 +675,7 @@ async def compute_qc_score_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 #
 # These two tools were added by PR-E.2 (D-7) to support the comp-biologist
 # sub-agent. Both encode the negative-motif-evidence caveat from §3.2 of
-# docs/status/human-curation-review.md: absence of a motif hit at a given
+# docs/reference/human-curation-review.md: absence of a motif hit at a given
 # threshold/database does NOT mean the TF cannot bind.
 
 @tool(
@@ -767,7 +767,7 @@ async def fimo_scan_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "celltype-specific / unknown against the curated tf_roles.yaml "
         "(top-150 across zebrafish + human + mouse, per D-7). Falls back "
         "to a PubMed esearch via WebFetch for unknowns when a webfetch "
-        "hook is wired in. Per §3.2 of human-curation-review.md: never "
+        "hook is wired in. Per §3.2 of docs/reference/human-curation-review.md: never "
         "fabricate a classification — class='unknown' is the correct "
         "response when no curated or PubMed evidence exists.",
         "classify_tfs",

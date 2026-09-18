@@ -262,7 +262,7 @@ For publication, create a resolved immutable environment for each supported acce
 
 analysis/mhb-optimizer-benchmark/README.md:37-74 documents a useful benchmark but reuses trajectories from another worktree, gitignores raw outputs, uses unequal default oracle budgets, and gives only non-ISM methods one matched seed. The caveats are admirably explicit; they also mean this is not a self-contained one-command regeneration.
 
-docs/manuscript/figure-provenance.md:16-35 still contains TBD producing commits. docs/manuscript/sections/methods.md:81-85 still has a checkpoint-hash TODO. docs/research/reproduce_daniodecima/README.md:58-70 depends on an external repository and absolute scratch paths.
+The figure-provenance log still contained TBD producing commits, the manuscript methods draft still had a checkpoint-hash TODO, and the DanioDecima reproduction note depended on an external repository and absolute scratch paths. All three are not in this repository; see docs/README.md.
 
 Verdict: a reader cannot currently reproduce manuscript benchmark tables and figures from a fresh clone plus documented public assets.
 

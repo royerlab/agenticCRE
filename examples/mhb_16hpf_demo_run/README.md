@@ -41,7 +41,8 @@ Open **[`run2_full_pipeline_trace.html`](run2_full_pipeline_trace.html)** in a b
 - **Polygraph naturalness/OOD values predate the fix** — any naturalness/OOD polygraph values in
   `run2_full_pipeline_trace.html` were produced by a synthetic-reference fallback (unseeded random
   reference) and are INVALID; do not cite them. See
-  `docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md`.
+  `docs/superpowers/specs/2026-07-23-polygraph-real-references-design.md`. The public correction
+  is `docs/limitations.md` section 3.
 
   **Widened 2026-09-17. The same values are in three more tracked files in this bundle** and were
   not covered by the sentence above: `session_20260609_222330_c69322ed/result_summary.txt` prints

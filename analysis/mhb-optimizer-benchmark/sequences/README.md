@@ -7,7 +7,7 @@ python analysis/mhb-optimizer-benchmark/rescue_source_data.py \
     --out-dir analysis/mhb-optimizer-benchmark/sequences
 ```
 
-Design spec: `docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`
+Design spec: not part of the public release.
 
 ## Files
 

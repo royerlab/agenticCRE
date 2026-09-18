@@ -70,7 +70,7 @@ The local ignored CLAUDE.md contains important operational knowledge, but also:
 - a May milestone saying Borzoi context is not automatic at CLAUDE.md:158;
 - strategic direction text for NeurIPS 2026 at CLAUDE.md:177-181, while the owner brief targets Nature Methods.
 
-The manuscript methods draft is not current: docs/manuscript/sections/methods.md:3-4, 15, 23-25, 33, and 81-85 retains old counts/capabilities and a checkpoint-hash TODO. The existing docs/manuscript/manuscript-code-audit-2026-06-16.md:102-147 already records several of these gaps, showing known drift rather than a newly introduced problem.
+The manuscript methods draft was not current: it retained old counts, old capabilities and a checkpoint-hash TODO, and the manuscript-versus-code audit already recorded several of those gaps, showing known drift rather than a newly introduced problem. Both documents are not in this repository; see docs/README.md.
 
 ### Broken and stale documentation paths
 
@@ -78,7 +78,7 @@ The manuscript methods draft is not current: docs/manuscript/sections/methods.md
 - scripts/README.md:33-55 maps script directories archived in June.
 - source comments and docs reference missing design/status documents, including docs/design/role-based-agent-refactor-DECISIONS.md.
 - docs/architecture/sdk-architecture.md and execution-model.md describe older server topology and resource values.
-- docs/manuscript/figure-provenance.md:16-35 remains a template with TBD commits.
+- The figure-provenance log remained a template with TBD commits (not in this repository; see docs/README.md).
 
 Documentation needs an owner and generated checks: link validation, MCP inventory generation, and smoke commands in CI.
 
