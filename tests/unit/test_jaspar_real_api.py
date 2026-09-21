@@ -26,8 +26,19 @@ import numpy as np
 
 import pytest
 
-from agenticcre.sdk.tools import comp_bio_tools as cbt
-from agenticcre.sdk.tools import jaspar_tools as jt
+from tests.grelu_stub import ensure_grelu
+
+# Install the stand-in before any test body runs, as the other eight
+# grelu-dependent test modules do. Without this the file passed ONLY when some
+# earlier-sorting module happened to install it first: run alone, all nine tests
+# below died in monkeypatch.setattr("grelu.interpret.motifs...", ...), which
+# resolves its dotted target by importing the module. CI runs the whole suite,
+# so the order held by luck -- `pytest tests/unit/test_jaspar_real_api.py` did
+# not, and neither would any -k filter or shuffled ordering.
+ensure_grelu()
+
+from agenticcre.sdk.tools import comp_bio_tools as cbt  # noqa: E402
+from agenticcre.sdk.tools import jaspar_tools as jt  # noqa: E402
 
 
 def _grelu_jaspar_available() -> bool:
