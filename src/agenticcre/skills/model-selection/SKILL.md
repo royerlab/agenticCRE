@@ -5,7 +5,7 @@ status: scaffold-pending-curation
 spec_anchors:
   - DECISIONS.md D-1 (model-agnostic dispatchers; gReLU is a family, not a single oracle)
   - DECISIONS.md D-3 (stub Skills documented, not yet integrated — model-selection mentions them by status)
-  - human-curation-review.md §4.2
+  - docs/reference/human-curation-review.md §4.2
 curation_source: docs/design/skill-drafts/model-selection.md (PR #121, awaiting PI curation)
 ---
 

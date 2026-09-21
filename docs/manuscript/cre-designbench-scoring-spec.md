@@ -1,5 +1,16 @@
 # CRE-DesignBench scoring specification
 
+> **Corrections before you read this.** This document ships because
+> `scripts/cre-designbench/score_bench.py` prints its path to the user at lines 300 and 483,
+> `scripts/cre-designbench/make_fig2a_refusal.py` cites it, and
+> `scripts/cre-designbench/tests/test_score_bench.py` asserts that the scorer names it.
+> Deleting it would make the shipped scorer print a path that does not exist. It is a
+> specification and it authors no answer key, so it establishes no result. Two named
+> collaborators and a role assignment were removed from its gap-list table before release.
+> Item counts in it describe the run it was written for; see
+> [`docs/limitations.md` section 13](../limitations.md) before pooling any count.
+
+
 **Date:** 2026-08-12 · **Status:** specification + scorer. **No answer key is authored here.**
 **Scope:** what `items_internal.csv` must contain, who may fill each column, and what is
 computable before it exists.
@@ -26,7 +37,7 @@ Two figures are now available, and they are independent:
 
 | Figure | Needs a key? | Status |
 |---|---|---|
-| **2a-refusal** — calibrated refusal + contract compliance by tier | **No** | **Computable today.** `score_bench.py --mode keyless` produces it from committed data |
+| **2a-refusal** — refusal rate + contract compliance by tier (**not** a safety result; Tier-F/Tier-N struck 2026-09-17, see v1-triage D1) | **No** | **Computable today.** `score_bench.py --mode keyless` produces it from committed data |
 | **2a-quality** — per-axis decision quality vs expert judgement | Yes | Blocked only on ~2.5 h × 3 raters + reconciliation |
 
 Recommendation: build 2a-refusal now as the guaranteed panel, and book the raters in week 1 for
@@ -160,9 +171,9 @@ Two flags I removed after checking, because my first implementation manufactured
 |---|---|---|---|
 | 1 | Freeze the dedup rule as `last` in the methods text; state the X3/X5 retry caveat | either | 15 min |
 | 2 | Render **2a-refusal** from `--mode keyless` | either | 0.5 day |
-| 3 | Book Yang-Joon, Vera, Gordon for a rating session | PI | week 1 |
+| 3 | Book three raters for a rating session | project lead | week 1 |
 | 4 | Each rater fills the 5 judgement columns for 37 items, **blind to the agent's output** | 3 raters | ~2.5 h each |
-| 5 | Reconcile disagreements into one frozen key; record `rater_id` | PI | 0.5 day |
+| 5 | Reconcile disagreements into one frozen key; record `rater_id` | project lead | 0.5 day |
 | 6 | Implement Krippendorff α over the three independent passes | either | 0.5 day |
 | 7 | Run `--mode keyed`, render **2a-quality** | either | 0.5 day |
 

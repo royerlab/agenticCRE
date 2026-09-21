@@ -21,7 +21,7 @@ from __future__ import print_function
 import sys
 from collections import Counter
 
-H5AD = ("/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
+H5AD = ("/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/"
         "decima_experiments_20250618_111138/"
         "pretrained_decima-human_rep0_lr3e-05_seed42/version_0/"
         "data_out_decima_pretrained_decima-human_rep0_lr3e-05_seed42_"

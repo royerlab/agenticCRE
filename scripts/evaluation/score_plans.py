@@ -42,7 +42,7 @@ On the eval_run2_strict run every behaviour check is invalid -- two golds
 contradict the prompt and three are keyword-matcher false negatives. Do not
 report it as an agent result without reading the block above `score_target`'s
 behavioural branch. Full evidence:
-docs/superpowers/specs/2026-08-11-si7-respec-design.md
+analysis/eval-plan-quality/figures/si7-plan-quality/README.md
 
 Usage:
     python score_plans.py \
@@ -449,8 +449,10 @@ def score_target(target: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, An
     #     standard abbreviation "MHB", so a correct decomposition scores wrong.
     #
     # The detector is deliberately NOT repaired here: fixing it would silently
-    # re-score committed results rather than relabel a column. See
-    # docs/superpowers/specs/2026-08-11-si7-respec-design.md sections D1/D3.
+    # re-score committed results rather than relabel a column. The detector was
+    # repaired later, in 8923050, and the repaired behaviour axis reads 5/5 with 0
+    # false positives on 10 controls. See
+    # analysis/eval-plan-quality/figures/si7-plan-quality/README.md.
     else:
         oracle_score = "n/a"
         objective_score = "n/a"

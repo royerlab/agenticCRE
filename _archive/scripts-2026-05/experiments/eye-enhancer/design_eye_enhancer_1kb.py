@@ -31,7 +31,7 @@ from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 # =============================================================================
 
 # Model paths
-CHECKPOINT_DIR = "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_DIR = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # Output directory
 OUTPUT_DIR = Path("results/eye_enhancer_24hpf_1kb")

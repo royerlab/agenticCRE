@@ -37,7 +37,7 @@ cd $PROJECT_DIR
 mkdir -p logs
 
 # Set environment variables
-export DECIMA_CHECKPOINT_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+export DECIMA_CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # Create unique cache directory for this run to avoid corruption
 RUN_ID=$(date +%Y%m%d_%H%M%S)_$SLURM_JOB_ID

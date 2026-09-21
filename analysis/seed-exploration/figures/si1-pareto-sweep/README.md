@@ -61,7 +61,7 @@ contrast is 3-way with `target_only` as a deliberate null control.
 | Score table (80 rows × 41 cols, final round) | `analysis/seed-exploration/data/pareto-sweep-mhb/sweep_predictions_percelltype.csv` | **yes** |
 | Composed-figure script | `scripts/visualization/publication/plot_si1_figure.py` | yes |
 | Standalone-panel script | `scripts/visualization/publication/plot_si1_pareto_sweep.py` | yes |
-| Written record | `docs/archive/design/pareto-analysis-mhb.md` | yes |
+| Written record | internal design document | **no — not part of the public release** |
 | Sweep definition | `_archive/scripts-2026-05/seed_exploration/08_submit_pareto_sweep.sh` | yes |
 | Original generators | `_archive/scripts-2026-05/seed_exploration/{09_analyze_pareto_sweep.py,14_pareto_diagnosis.py}` | yes |
 | Alternate committed score table (80 runs) | `auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json` | yes |
@@ -94,9 +94,10 @@ scale-confounded — it grows with T. That is why panel b/c plot log-gap.
 Main off-target leakers, mean(off-target / target) over all 80 runs:
 **telencephalon 0.933 · neural tube 0.817 · spinal cord neural tube 0.741 ·
 trigeminal placode 0.677 · floor plate 0.653** — all adjacent neural tissue.
-Corrected 2026-08-06: the archived doc previously named *neural crest* and
-*somite*, which rank 10th (0.478) and **22nd of 24** (0.371). See
-`docs/archive/design/pareto-analysis-mhb.md` conclusion 7.
+Corrected 2026-08-06: the earlier internal write-up named *neural crest* and
+*somite*, which rank 10th (0.478) and **22nd of 24** (0.371). The ranks above are
+the corrected ones and come from the committed score table named in the provenance
+list. That write-up is not part of the public release.
 
 ## Caveats that must reach the caption
 

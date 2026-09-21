@@ -406,7 +406,7 @@ The zebrafish-specific approach automatically saves:
 **Solution:** Check the checkpoint path in `src/agenticcre/tools/grelu_tools.py`:
 ```python
 checkpoint_paths = {
-    'human': '/hpc/scratch/group.data.science/mathias.voges/...'
+    'human': '/hpc/scratch/group.data.science/REDACTED-USER/...'
 }
 ```
 
@@ -587,7 +587,7 @@ If you use this tool in your research, please cite:
 - `core_architecture_design.md` - Architecture details
 
 **Support:**
-- Contact Mathias Voges for Decima model questions
+- Open a GitHub issue for DanioDecima model questions: https://github.com/royerlab/agenticCRE/issues
 - Open GitHub issue for bugs/feature requests
 
 ---

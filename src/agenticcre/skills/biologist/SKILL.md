@@ -7,7 +7,7 @@ spec_anchors:
   - DECISIONS.md D-11 (biologist does not call predict_activity or pre-screen by model score)
   - DECISIONS.md D-12 (composite ranking score in BiologistReport.candidates[].provenance)
   - DECISIONS.md D-14 (biologist anchors candidates to endogenous loci; random seeds belong to AI/ML scientist)
-  - human-curation-review.md §4.2 (SKILL.md review checklist)
+  - docs/reference/human-curation-review.md §4.2 (SKILL.md review checklist)
 curation_source: docs/design/skill-drafts/biologist.md (PR #114, awaiting PI curation)
 ---
 
@@ -16,7 +16,7 @@ curation_source: docs/design/skill-drafts/biologist.md (PR #114, awaiting PI cur
 <!-- Until that PR merges and is moved here, the loader returns "" for -->
 <!-- this role and the agent's base prompt in sdk_agents.py governs. -->
 <!-- The 8-section template below mirrors the curation review checklist -->
-<!-- (human-curation-review.md §4.2) so the curated content drops in -->
+<!-- (docs/reference/human-curation-review.md §4.2) so the curated content drops in -->
 <!-- without restructuring. -->
 
 # biologist-agent — SKILL

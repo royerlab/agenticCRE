@@ -648,7 +648,7 @@ The modular design allows:
 
 ### Related Work
 
-- **Decima Model**: Zebrafish regulatory prediction model (Mathias Voges, EMBL)
+- **Decima Model**: Zebrafish regulatory prediction model (DanioDecima checkpoint; see `src/agenticcre/skills/daniodecima/SKILL.md`)
 - **ISM Analysis**: In Silico Mutagenesis for interpretability
 - **Directed Evolution**: ISM-guided optimization for cell-type specificity
 

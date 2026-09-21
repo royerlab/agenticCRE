@@ -3,7 +3,7 @@
 # prune_worktrees.sh — remove worktrees that the 2026-08-11 disposition review
 # cleared as SUNSET, with every guard re-checked at run time.
 #
-# Decision record: docs/reviews/worktree-disposition-2026-08-11.md
+# The worktree disposition decision record is not in this repository; see docs/README.md.
 #
 # WHAT THIS DOES NOT DO
 #   - It never deletes, renames, or force-updates a branch. Worktree removal only.
@@ -350,7 +350,6 @@ run_batch() {
 
 # --------------------------------------------------------------------- MAIN ---
 say "prune_worktrees.sh — $( [ "$EXECUTE" -eq 1 ] && echo 'EXECUTE' || echo 'DRY RUN (no changes)' )"
-say "decision record: docs/reviews/worktree-disposition-2026-08-11.md"
 say ""
 
 if [ ! -d "$ROOT_WT/.git" ] && [ ! -f "$ROOT_WT/.git" ]; then

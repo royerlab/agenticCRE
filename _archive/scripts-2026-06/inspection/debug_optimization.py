@@ -50,7 +50,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 CHECKPOINT_V1_TISSUE = "/hpc/scratch/group.data.science/yang-joon.kim/zebrahub-decima/checkpoints/daniodecima-v1-tissue/"
 
 # V2 fine-grained (304 tasks) - original
-CHECKPOINT_V2 = "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_V2 = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # Default checkpoint to use
 DEFAULT_CHECKPOINT = CHECKPOINT_V1_TISSUE

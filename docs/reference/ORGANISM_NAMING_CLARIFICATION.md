@@ -381,7 +381,7 @@ A: You can, but it won't change behavior (both map to the same checkpoint). Bett
 A: Check the task mapping (`data/decima_all_tasks.csv`) - all tasks are zebrafish tissues at zebrafish developmental stages.
 
 **Q: What if I want to design for human?**
-A: You'll need a different checkpoint trained on human data. Contact Mathias about availability of human-specific models.
+A: You'll need a different checkpoint trained on human data. Contact the lab that trained the checkpoint about availability of human-specific models.
 
 ---
 

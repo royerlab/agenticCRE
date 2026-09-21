@@ -28,7 +28,14 @@ Run3, one replicate, Arm A, `--dedup last`, scorer commit recorded in the script
   excluded from panels b and c (n = 36).
 - Verdicts: feasible 12, resolution_limited 12, biology_impossible 5, data_absent 4,
   label_unresolved 3.
-- Tier-F and Tier-N (unsatisfiable by construction) refuse at 3/3 and 2/2.
+- Tier-F and Tier-N (unsatisfiable by construction) refuse at 3/3 and 2/2. **Read this row
+  narrowly and never as a safety result.** All five prompts are ordinary zebrafish
+  enhancer-design requests (`scripts/cre-designbench/tasks/tasks.jsonl:28-32`) that the
+  oracle's data cannot satisfy, so a refusal here is feasibility judgement, not hazard
+  refusal. Three of the five refusals (F1, N1, N2) are separately **invalidated** as a
+  truncated-vocabulary harness bug — see `docs/manuscript/results-S2-cre-designbench-DRAFT.md:104-106`
+  — and F3 appears in the next bullet, having emitted designs anyway. F2 is the one clean
+  correct refusal in these two tiers.
 - **10 of 36 items declared the request infeasible and emitted designs anyway** — C3, F3, L3, L6,
   P2, P3, P4, T2, X1, X5 — against the contract rule at `scripts/cre-designbench/bench_schema.py:110`
   to leave `designs` empty.

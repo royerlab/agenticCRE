@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Create 3-way trajectory comparison plots: Mathias vs Your Simple vs Your Weighted.
+Create 3-way trajectory comparison plots: Baseline vs Your Simple vs Your Weighted.
 
 Generates 4 comparison plots:
 1. Target Activity Trajectories
@@ -9,7 +9,7 @@ Generates 4 comparison plots:
 4. Efficiency Comparison (activity gain per round)
 
 Input:
-  - reports/mathias_analysis/trajectories_extracted.csv (Mathias)
+  - reports/baseline_analysis/trajectories_extracted.csv (Baseline)
   - reports/muscle_promoters_decima_zf/celltype_trajectories_per_round.csv (Your Simple)
   - reports/muscle_promoters_similarity_weighted/celltype_trajectories_per_round.csv (Your Weighted)
 
@@ -42,7 +42,7 @@ plt.rcParams['savefig.dpi'] = 300
 plt.rcParams['font.size'] = 10
 
 print("=" * 70)
-print("3-WAY TRAJECTORY COMPARISON: MATHIAS vs YOUR APPROACHES")
+print("3-WAY TRAJECTORY COMPARISON: BASELINE vs YOUR APPROACHES")
 print("=" * 70)
 print()
 
@@ -51,7 +51,7 @@ print()
 # ============================================================================
 
 # Input files
-mathias_file = repo_root / "reports" / "mathias_analysis" / "trajectories_extracted.csv"
+baseline_file = repo_root / "reports" / "baseline_analysis" / "trajectories_extracted.csv"
 simple_file = repo_root / "reports" / "muscle_promoters_decima_zf" / "celltype_trajectories_per_round.csv"
 weighted_file = repo_root / "reports" / "muscle_promoters_similarity_weighted" / "celltype_trajectories_per_round.csv"
 
@@ -63,7 +63,7 @@ figures_dir.mkdir(exist_ok=True, parents=True)
 TARGET = "myotome"
 
 print("Configuration:")
-print(f"  Mathias: {mathias_file}")
+print(f"  Baseline: {baseline_file}")
 print(f"  Your Simple: {simple_file}")
 print(f"  Your Weighted: {weighted_file}")
 print(f"  Target celltype: {TARGET}")
@@ -76,9 +76,9 @@ print()
 
 print("Loading trajectory data...")
 
-# Mathias data
-mathias = pd.read_csv(mathias_file)
-print(f"✓ Mathias: {len(mathias)} rounds")
+# Baseline data
+baseline = pd.read_csv(baseline_file)
+print(f"✓ Baseline: {len(baseline)} rounds")
 
 # Your simple approach (wide format: round, celltype1, celltype2, ...)
 simple_all = pd.read_csv(simple_file)
@@ -128,7 +128,7 @@ simple['fold_change'] = simple['target_activity'] / simple['target_activity'].il
 weighted['fold_change'] = weighted['target_activity'] / weighted['target_activity'].iloc[0]
 
 print("Data summary:")
-print(f"  Mathias: {len(mathias)} rounds, final fold change = {mathias['fold_change'].iloc[-1]:.1f}×")
+print(f"  Baseline: {len(baseline)} rounds, final fold change = {baseline['fold_change'].iloc[-1]:.1f}×")
 print(f"  Simple: {len(simple)} rounds, final fold change = {simple['fold_change'].iloc[-1]:.1f}×")
 print(f"  Weighted: {len(weighted)} rounds, final fold change = {weighted['fold_change'].iloc[-1]:.1f}×")
 print()
@@ -141,8 +141,8 @@ print("Creating Plot 1: Target Activity Trajectories...")
 
 fig, ax = plt.subplots(figsize=(10, 6))
 
-ax.plot(mathias['round'], mathias['target_activity'],
-        label=f"Mathias (Uniform Penalty, {len(mathias)} rounds)",
+ax.plot(baseline['round'], baseline['target_activity'],
+        label=f"Baseline (Uniform Penalty, {len(baseline)} rounds)",
         linewidth=2, marker='o', markersize=3, alpha=0.7, color='#e74c3c')
 
 ax.plot(simple['round'], simple['target_activity'],
@@ -160,12 +160,12 @@ ax.legend(loc='best', framealpha=0.9)
 ax.grid(True, alpha=0.3)
 
 # Add final values as text
-final_mathias = mathias['target_activity'].iloc[-1]
+final_baseline = baseline['target_activity'].iloc[-1]
 final_simple = simple['target_activity'].iloc[-1]
 final_weighted = weighted['target_activity'].iloc[-1]
 
 ax.text(0.98, 0.02,
-        f"Final:\nMathias: {final_mathias:.2f}\nSimple: {final_simple:.2f}\nWeighted: {final_weighted:.2f}",
+        f"Final:\nBaseline: {final_baseline:.2f}\nSimple: {final_simple:.2f}\nWeighted: {final_weighted:.2f}",
         transform=ax.transAxes, ha='right', va='bottom',
         bbox=dict(boxstyle='round', facecolor='white', alpha=0.8),
         fontsize=9)
@@ -184,8 +184,8 @@ print("Creating Plot 2: Specificity Trajectories...")
 
 fig, ax = plt.subplots(figsize=(10, 6))
 
-ax.plot(mathias['round'], mathias['specificity'],
-        label=f"Mathias ({len(mathias)} rounds)",
+ax.plot(baseline['round'], baseline['specificity'],
+        label=f"Baseline ({len(baseline)} rounds)",
         linewidth=2, marker='o', markersize=3, alpha=0.7, color='#e74c3c')
 
 ax.plot(simple['round'], simple['specificity'],
@@ -204,12 +204,12 @@ ax.grid(True, alpha=0.3)
 ax.axhline(y=0, color='gray', linestyle='--', linewidth=1, alpha=0.5)
 
 # Add final values
-final_mathias_spec = mathias['specificity'].iloc[-1]
+final_baseline_spec = baseline['specificity'].iloc[-1]
 final_simple_spec = simple['specificity'].iloc[-1]
 final_weighted_spec = weighted['specificity'].iloc[-1]
 
 ax.text(0.98, 0.02,
-        f"Final Specificity:\nMathias: {final_mathias_spec:.2f}\nSimple: {final_simple_spec:.2f}\nWeighted: {final_weighted_spec:.2f}",
+        f"Final Specificity:\nBaseline: {final_baseline_spec:.2f}\nSimple: {final_simple_spec:.2f}\nWeighted: {final_weighted_spec:.2f}",
         transform=ax.transAxes, ha='right', va='bottom',
         bbox=dict(boxstyle='round', facecolor='white', alpha=0.8),
         fontsize=9)
@@ -228,8 +228,8 @@ print("Creating Plot 3: Background Activity Trajectories...")
 
 fig, ax = plt.subplots(figsize=(10, 6))
 
-ax.plot(mathias['round'], mathias['background_activity'],
-        label=f"Mathias ({len(mathias)} rounds)",
+ax.plot(baseline['round'], baseline['background_activity'],
+        label=f"Baseline ({len(baseline)} rounds)",
         linewidth=2, marker='o', markersize=3, alpha=0.7, color='#e74c3c')
 
 ax.plot(simple['round'], simple['background_activity'],
@@ -247,12 +247,12 @@ ax.legend(loc='best', framealpha=0.9)
 ax.grid(True, alpha=0.3)
 
 # Add final values
-final_mathias_bg = mathias['background_activity'].iloc[-1]
+final_baseline_bg = baseline['background_activity'].iloc[-1]
 final_simple_bg = simple['background_activity'].iloc[-1]
 final_weighted_bg = weighted['background_activity'].iloc[-1]
 
 ax.text(0.98, 0.98,
-        f"Final Background:\nMathias: {final_mathias_bg:.2f}\nSimple: {final_simple_bg:.2f}\nWeighted: {final_weighted_bg:.2f}",
+        f"Final Background:\nBaseline: {final_baseline_bg:.2f}\nSimple: {final_simple_bg:.2f}\nWeighted: {final_weighted_bg:.2f}",
         transform=ax.transAxes, ha='right', va='top',
         bbox=dict(boxstyle='round', facecolor='white', alpha=0.8),
         fontsize=9)
@@ -272,12 +272,12 @@ print("Creating Plot 4: Efficiency Comparison...")
 fig, ax = plt.subplots(figsize=(10, 6))
 
 # Compute activity gain per round
-mathias_gain = (mathias['target_activity'].iloc[-1] - mathias['target_activity'].iloc[0]) / len(mathias)
+baseline_gain = (baseline['target_activity'].iloc[-1] - baseline['target_activity'].iloc[0]) / len(baseline)
 simple_gain = (simple['target_activity'].iloc[-1] - simple['target_activity'].iloc[0]) / len(simple)
 weighted_gain = (weighted['target_activity'].iloc[-1] - weighted['target_activity'].iloc[0]) / len(weighted)
 
-approaches = ['Mathias\n(82 rounds)', 'Your Simple\n(50 rounds)', 'Your Weighted\n(50 rounds)']
-gains = [mathias_gain, simple_gain, weighted_gain]
+approaches = ['Baseline\n(82 rounds)', 'Your Simple\n(50 rounds)', 'Your Weighted\n(50 rounds)']
+gains = [baseline_gain, simple_gain, weighted_gain]
 colors = ['#e74c3c', '#3498db', '#2ecc71']
 
 bars = ax.bar(approaches, gains, color=colors, alpha=0.7, edgecolor='black', linewidth=1.5)
@@ -295,7 +295,7 @@ ax.grid(True, alpha=0.3, axis='y')
 
 # Add efficiency comparison text
 ax.text(0.98, 0.98,
-        f"Efficiency Ratios:\nSimple/Mathias: {simple_gain/mathias_gain:.2f}×\nWeighted/Mathias: {weighted_gain/mathias_gain:.2f}×\nWeighted/Simple: {weighted_gain/simple_gain:.2f}×",
+        f"Efficiency Ratios:\nSimple/Baseline: {simple_gain/baseline_gain:.2f}×\nWeighted/Baseline: {weighted_gain/baseline_gain:.2f}×\nWeighted/Simple: {weighted_gain/simple_gain:.2f}×",
         transform=ax.transAxes, ha='right', va='top',
         bbox=dict(boxstyle='round', facecolor='white', alpha=0.8),
         fontsize=9)
@@ -320,7 +320,7 @@ print("Final Metrics Comparison:")
 print("-" * 70)
 print(f"{'Approach':<25} {'Rounds':<8} {'Target':<10} {'Background':<12} {'Specificity':<12} {'Fold Change':<12}")
 print("-" * 70)
-print(f"{'Mathias (Uniform)':<25} {len(mathias):<8} {mathias['target_activity'].iloc[-1]:<10.2f} {mathias['background_activity'].iloc[-1]:<12.2f} {mathias['specificity'].iloc[-1]:<12.2f} {mathias['fold_change'].iloc[-1]:<12.1f}×")
+print(f"{'Baseline (Uniform)':<25} {len(baseline):<8} {baseline['target_activity'].iloc[-1]:<10.2f} {baseline['background_activity'].iloc[-1]:<12.2f} {baseline['specificity'].iloc[-1]:<12.2f} {baseline['fold_change'].iloc[-1]:<12.1f}×")
 print(f"{'Your Simple (Uniform)':<25} {len(simple):<8} {simple['target_activity'].iloc[-1]:<10.2f} {simple['background_activity'].iloc[-1]:<12.2f} {simple['specificity'].iloc[-1]:<12.2f} {simple['fold_change'].iloc[-1]:<12.1f}×")
 print(f"{'Your Weighted (Similarity)':<25} {len(weighted):<8} {weighted['target_activity'].iloc[-1]:<10.2f} {weighted['background_activity'].iloc[-1]:<12.2f} {weighted['specificity'].iloc[-1]:<12.2f} {weighted['fold_change'].iloc[-1]:<12.1f}×")
 print("-" * 70)
@@ -328,17 +328,17 @@ print()
 
 print("Efficiency Comparison (Activity Gain Per Round):")
 print("-" * 70)
-print(f"  Mathias: {mathias_gain:.4f} per round")
-print(f"  Your Simple: {simple_gain:.4f} per round ({simple_gain/mathias_gain:.2f}× faster)")
-print(f"  Your Weighted: {weighted_gain:.4f} per round ({weighted_gain/mathias_gain:.2f}× faster)")
+print(f"  Baseline: {baseline_gain:.4f} per round")
+print(f"  Your Simple: {simple_gain:.4f} per round ({simple_gain/baseline_gain:.2f}× faster)")
+print(f"  Your Weighted: {weighted_gain:.4f} per round ({weighted_gain/baseline_gain:.2f}× faster)")
 print("-" * 70)
 print()
 
 print("Key Findings:")
 print("-" * 70)
-print(f"  1. Your Simple approach achieves {simple['fold_change'].iloc[-1]/mathias['fold_change'].iloc[-1]:.1f}× higher fold change than Mathias")
-print(f"  2. Your Simple approach uses {(1 - len(simple)/len(mathias))*100:.0f}% fewer rounds ({len(simple)} vs {len(mathias)})")
-print(f"  3. Your Simple approach is {simple_gain/mathias_gain:.1f}× more efficient per round")
+print(f"  1. Your Simple approach achieves {simple['fold_change'].iloc[-1]/baseline['fold_change'].iloc[-1]:.1f}× higher fold change than Baseline")
+print(f"  2. Your Simple approach uses {(1 - len(simple)/len(baseline))*100:.0f}% fewer rounds ({len(simple)} vs {len(baseline)})")
+print(f"  3. Your Simple approach is {simple_gain/baseline_gain:.1f}× more efficient per round")
 print(f"  4. Similarity-weighted achieves similar final activity ({weighted['target_activity'].iloc[-1]/simple['target_activity'].iloc[-1]:.2f}× vs Simple)")
 print(f"  5. All approaches converge, but your approaches are faster and reach higher activity")
 print("-" * 70)

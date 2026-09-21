@@ -325,7 +325,7 @@ results.append(hit)
 
 # ---- the FLAG instrument-feedback channel (shape agreed with eng-frontend) -------
 def flag_row(run, item, text):
-    return ["R1", "Vera", "run3", run, item, "", text, "", "", "", "", ""]
+    return ["R1", "Reviewer-A", "run3", run, item, "", text, "", "", "", "", ""]
 
 
 # 24. a flag row is read, reported, and is not a mark

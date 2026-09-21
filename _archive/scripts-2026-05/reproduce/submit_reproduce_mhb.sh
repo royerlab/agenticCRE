@@ -11,9 +11,9 @@
 #SBATCH --constraint="h100|h200"
 
 # ---------------------------------------------------------------------------
-# Reproduce Mathias' midbrain_hindbrain_boundary directed evolution (Human_Decima_0)
+# Reproduce the baseline's midbrain_hindbrain_boundary directed evolution (Human_Decima_0)
 #
-# This calls Mathias' actual 00_evolve_combined.py script with the exact
+# This calls the baseline's actual 00_evolve_combined.py script with the exact
 # same parameters from 00_submit_evolve_combined.sh (analysis_25ct_20250619).
 #
 # Expected: specificity ~2.60 after 100 rounds
@@ -45,15 +45,15 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 # --- Paths ---
 
 EVOLVE_SCRIPT="/hpc/projects/data.science/yangjoon.kim/step/decima-applications-main/notebooks/9_design/00_evolve_combined.py"
-MODEL_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-DATA_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1"
+MODEL_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+DATA_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/data/celltypes_chrom_split_v1"
 OUTPUT_DIR="/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/reproduce-mhb"
 mkdir -p "$OUTPUT_DIR"
 
 # --- Job info ---
 
 echo "========================================"
-echo "REPRODUCE: Mathias midbrain_hindbrain_boundary (Human_Decima_0)"
+echo "REPRODUCE: Baseline midbrain_hindbrain_boundary (Human_Decima_0)"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 echo "GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || echo 'N/A')"

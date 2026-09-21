@@ -2,18 +2,18 @@
 """
 Analyze intermediate optimization rounds to understand:
 1. When/how similarity-weighted differs from simple approach
-2. Why your simple approach beats Mathias despite same loss function
+2. Why your simple approach beats Baseline despite same loss function
 3. Off-target activity patterns at key milestones
 
 Analyzes rounds: 0 (initial), 10, 20, 30, 40, 50 (final)
 
 Input:
-  - reports/mathias_analysis/trajectories_extracted.csv (Mathias)
+  - reports/baseline_analysis/trajectories_extracted.csv (Baseline)
   - reports/muscle_promoters_decima_zf/celltype_trajectories_per_round.csv (Your Simple)
   - reports/muscle_promoters_similarity_weighted/celltype_trajectories_per_round.csv (Your Weighted)
 
 Output:
-  - reports/mathias_analysis/intermediate_analysis.txt
+  - reports/baseline_analysis/intermediate_analysis.txt
   - reports/figures/intermediate_offtarget_comparison.png
   - reports/figures/intermediate_divergence_metrics.png
 
@@ -49,12 +49,12 @@ print()
 # ============================================================================
 
 # Input files
-mathias_file = repo_root / "reports" / "mathias_analysis" / "trajectories_extracted.csv"
+baseline_file = repo_root / "reports" / "baseline_analysis" / "trajectories_extracted.csv"
 simple_file = repo_root / "reports" / "muscle_promoters_decima_zf" / "celltype_trajectories_per_round.csv"
 weighted_file = repo_root / "reports" / "muscle_promoters_similarity_weighted" / "celltype_trajectories_per_round.csv"
 
 # Output files
-output_dir = repo_root / "reports" / "mathias_analysis"
+output_dir = repo_root / "reports" / "baseline_analysis"
 figures_dir = repo_root / "reports" / "figures" / "intermediate_analysis"
 output_dir.mkdir(exist_ok=True, parents=True)
 figures_dir.mkdir(exist_ok=True, parents=True)
@@ -76,8 +76,8 @@ print()
 
 print("Loading data...")
 
-# Mathias
-mathias = pd.read_csv(mathias_file)
+# Baseline
+baseline = pd.read_csv(baseline_file)
 
 # Your approaches (wide format)
 simple_all = pd.read_csv(simple_file)
@@ -87,7 +87,7 @@ weighted_all = pd.read_csv(weighted_file)
 target_col_simple = TARGET
 target_col_weighted = TARGET
 
-print(f"✓ Loaded Mathias: {len(mathias)} rounds")
+print(f"✓ Loaded Baseline: {len(baseline)} rounds")
 print(f"✓ Loaded Simple: {len(simple_all)} rounds, {len(simple_all.columns)-1} celltypes")
 print(f"✓ Loaded Weighted: {len(weighted_all)} rounds, {len(weighted_all.columns)-1} celltypes")
 print()
@@ -104,12 +104,12 @@ results = []
 for round_num in ANALYSIS_ROUNDS:
     result = {'round': round_num}
 
-    # Mathias (if round exists)
-    if round_num <= len(mathias):
-        m_row = mathias.iloc[round_num - 1]  # 0-indexed
-        result['mathias_target'] = m_row['target_activity']
-        result['mathias_background'] = m_row['background_activity']
-        result['mathias_specificity'] = m_row['specificity']
+    # Baseline (if round exists)
+    if round_num <= len(baseline):
+        m_row = baseline.iloc[round_num - 1]  # 0-indexed
+        result['baseline_target'] = m_row['target_activity']
+        result['baseline_background'] = m_row['background_activity']
+        result['baseline_specificity'] = m_row['specificity']
 
     # Simple (if round exists)
     if round_num <= len(simple_all):
@@ -157,9 +157,9 @@ df_analysis['weighted_simple_target_diff'] = df_analysis['weighted_target'] - df
 df_analysis['weighted_simple_bg_diff'] = df_analysis['weighted_background'] - df_analysis['simple_background']
 df_analysis['weighted_simple_spec_diff'] = df_analysis['weighted_specificity'] - df_analysis['simple_specificity']
 
-# How different is your simple vs Mathias (same loss function mystery)?
-df_analysis['simple_mathias_target_diff'] = df_analysis['simple_target'] - df_analysis['mathias_target']
-df_analysis['simple_mathias_bg_diff'] = df_analysis['simple_background'] - df_analysis['mathias_background']
+# How different is your simple vs Baseline (same loss function mystery)?
+df_analysis['simple_baseline_target_diff'] = df_analysis['simple_target'] - df_analysis['baseline_target']
+df_analysis['simple_baseline_bg_diff'] = df_analysis['simple_background'] - df_analysis['baseline_background']
 
 print("✓ Computed divergence metrics")
 print()
@@ -188,12 +188,12 @@ with open(output_txt, 'w') as f:
         f.write(f"Round {round_num}\n")
         f.write(f"{'='*80}\n\n")
 
-        # Mathias
-        if pd.notna(row.get('mathias_target')):
-            f.write(f"Mathias (Uniform Penalty):\n")
-            f.write(f"  Target:     {row['mathias_target']:7.4f}\n")
-            f.write(f"  Background: {row['mathias_background']:7.4f}\n")
-            f.write(f"  Specificity: {row['mathias_specificity']:7.4f}\n\n")
+        # Baseline
+        if pd.notna(row.get('baseline_target')):
+            f.write(f"Baseline (Uniform Penalty):\n")
+            f.write(f"  Target:     {row['baseline_target']:7.4f}\n")
+            f.write(f"  Background: {row['baseline_background']:7.4f}\n")
+            f.write(f"  Specificity: {row['baseline_specificity']:7.4f}\n\n")
 
         # Simple
         if pd.notna(row.get('simple_target')):
@@ -217,10 +217,10 @@ with open(output_txt, 'w') as f:
             f.write(f"    Background diff: {row['weighted_simple_bg_diff']:+7.4f}\n")
             f.write(f"    Specificity diff: {row['weighted_simple_spec_diff']:+7.4f}\n\n")
 
-        if pd.notna(row.get('simple_mathias_target_diff')):
-            f.write(f"  Simple vs Mathias (SAME LOSS FUNCTION):\n")
-            f.write(f"    Target diff:     {row['simple_mathias_target_diff']:+7.4f}\n")
-            f.write(f"    Background diff: {row['simple_mathias_bg_diff']:+7.4f}\n\n")
+        if pd.notna(row.get('simple_baseline_target_diff')):
+            f.write(f"  Simple vs Baseline (SAME LOSS FUNCTION):\n")
+            f.write(f"    Target diff:     {row['simple_baseline_target_diff']:+7.4f}\n")
+            f.write(f"    Background diff: {row['simple_baseline_bg_diff']:+7.4f}\n\n")
 
         f.write("\n")
 
@@ -280,11 +280,11 @@ with open(output_txt, 'w') as f:
     f.write(f"   - Final convergence: Both reach ~7.34 target activity\n")
     f.write(f"   - Interpretation: Minimal practical difference at convergence\n\n")
 
-    f.write("2. SIMPLE vs MATHIAS MYSTERY (Same Loss Function):\n")
+    f.write("2. SIMPLE vs BASELINE MYSTERY (Same Loss Function):\n")
     final_simple = df_analysis[df_analysis['round'] == 50].iloc[0]['simple_target']
-    final_mathias = df_analysis[df_analysis['round'] == 50].iloc[0]['mathias_target']
-    f.write(f"   - Final target: Simple={final_simple:.2f}, Mathias={final_mathias:.2f}\n")
-    f.write(f"   - Difference: {final_simple - final_mathias:.2f} ({(final_simple/final_mathias - 1)*100:.1f}% higher)\n")
+    final_baseline = df_analysis[df_analysis['round'] == 50].iloc[0]['baseline_target']
+    f.write(f"   - Final target: Simple={final_simple:.2f}, Baseline={final_baseline:.2f}\n")
+    f.write(f"   - Difference: {final_simple - final_baseline:.2f} ({(final_simple/final_baseline - 1)*100:.1f}% higher)\n")
     f.write(f"   - Potential causes to investigate:\n")
     f.write(f"     a) Different initial sequences\n")
     f.write(f"     b) Different model versions (Decima vs Borzoi)\n")
@@ -293,7 +293,7 @@ with open(output_txt, 'w') as f:
 
     f.write("3. OPTIMIZATION TRAJECTORIES:\n")
     f.write(f"   - Your approaches show steeper initial climb\n")
-    f.write(f"   - Mathias shows more gradual, linear progression\n")
+    f.write(f"   - Baseline shows more gradual, linear progression\n")
     f.write(f"   - All three approaches eventually plateau\n\n")
 
     f.write("=" * 80 + "\n")
@@ -371,16 +371,16 @@ ax1.set_title('Similarity-Weighted vs Simple: Divergence Over Time', fontsize=13
 ax1.legend(loc='best', fontsize=9)
 ax1.grid(True, alpha=0.3)
 
-# Plot 2: Simple vs Mathias (same loss function)
+# Plot 2: Simple vs Baseline (same loss function)
 ax2 = axes[1]
-ax2.plot(df_analysis['round'], df_analysis['simple_mathias_target_diff'],
+ax2.plot(df_analysis['round'], df_analysis['simple_baseline_target_diff'],
          marker='o', linewidth=2, label='Target Difference', color='#e74c3c')
-ax2.plot(df_analysis['round'], df_analysis['simple_mathias_bg_diff'],
+ax2.plot(df_analysis['round'], df_analysis['simple_baseline_bg_diff'],
          marker='s', linewidth=2, label='Background Difference', color='#3498db')
 ax2.axhline(y=0, color='gray', linestyle='--', linewidth=1, alpha=0.5)
 ax2.set_xlabel('Optimization Round', fontsize=11, fontweight='bold')
-ax2.set_ylabel('Activity Difference (Simple - Mathias)', fontsize=11, fontweight='bold')
-ax2.set_title('Simple vs Mathias: Mystery of Same Loss Function, Different Results', fontsize=13, fontweight='bold')
+ax2.set_ylabel('Activity Difference (Simple - Baseline)', fontsize=11, fontweight='bold')
+ax2.set_title('Simple vs Baseline: Mystery of Same Loss Function, Different Results', fontsize=13, fontweight='bold')
 ax2.legend(loc='best', fontsize=9)
 ax2.grid(True, alpha=0.3)
 

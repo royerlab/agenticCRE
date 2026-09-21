@@ -54,8 +54,8 @@ python scripts/evaluation/score_plans.py \
 Verified 2026-08-11: this reproduces the committed CSV byte-for-byte.
 
 ⚠ `scripts/evaluation/plot_eval_results.py` is **deprecated and is not this
-figure**. It is retained only because `docs/manuscript/si-component-map-2026-08-03.md`
-designates its command. See its module docstring.
+figure**. It is retained only because the manuscript component map designates its
+command; that map is not part of the public release. See its module docstring.
 
 ## Provenance
 
@@ -72,8 +72,8 @@ load-bearing for how the figure must be read (see *Caveats*).
 | Figure script | `scripts/visualization/publication/plot_si7_plan_quality.py` | yes |
 | Scorer | `scripts/evaluation/score_plans.py` | yes |
 | Gold standards | `configs/eval_targets/*.yaml` (15 files) | yes |
-| Re-specification record + revision | `docs/superpowers/specs/2026-08-11-si7-respec-design.md` (read §11) | yes |
-| Benchmark-design critique | `docs/archive/evaluation/hard-benchmark-design-2026-05-28.md` | yes |
+| Re-specification record + revision | internal design document | **no — not part of the public release** |
+| Benchmark-design critique | internal review document | **no — not part of the public release** |
 | Raw run outputs (15 × `plan_result.json`) | `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict/target_*/` | **no — gitignored scratch, single copy** |
 
 ## What the panels show
@@ -205,10 +205,12 @@ declared field is what the gold grades, so it is a genuine miss.
    extents and refuses to save on a column collision or a right-edge overrun.
    Read the PNG before believing the harness.
 
-9. **The benchmark itself is saturated, and there is no vanilla-LLM arm.**
-   `docs/archive/evaluation/hard-benchmark-design-2026-05-28.md` §Part 2
+9. **The benchmark itself is saturated, and there is no vanilla-LLM arm.** An
+   internal benchmark-design review, which is not part of the public release,
    concluded these targets are solvable by defaulting, so they test whether the
-   harness *fires*, not whether it *adds value*. Neither proportion in panel a
+   harness *fires*, not whether it *adds value*. That conclusion cannot be
+   rechecked from this repository; treat it as the reason for the caveat, not as
+   a verifiable result. Neither proportion in panel a
    can be attributed to the harness. Establishing value needs the
    retrieval-mandatory v2 benchmark with the 3-condition comparison, which does
    not exist yet.

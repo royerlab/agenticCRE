@@ -1,4 +1,4 @@
-id,source,target_mean,background_mean,log_gap,passes_50pct,worst_offtarget,polygraph,qc_status,verdict
+id,source,target_mean,background_mean,log_gap,passes_50pct,worst_offtarget,polygraph_RETRACTED_INVALID,qc_status,verdict
 ISM_random_seed_42,ism_random,1.1187,0.1994,1.7247,True,floor plate,0.924,,pass
 ISM_random_seed_777,ism_random,1.1182,0.1993,1.7247,True,floor plate,0.924,,pass
 ISM_NOTO16_C02_noto_v2,ism_warmstart,1.0583,0.1902,1.7164,True,floor plate,0.923,,pass

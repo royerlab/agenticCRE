@@ -62,13 +62,13 @@ def write(path, rows):
 
 if __name__ == "__main__":
     # one reviewer, complete
-    write(os.path.join(HERE, "R1.csv"), rows_for("R1", "Vera", 1))
+    write(os.path.join(HERE, "R1.csv"), rows_for("R1", "Reviewer-A", 1))
     # one reviewer, two runs unfinished -> completeness must catch it
     inc = set((r, it) for r in ("Z3", "Z4") for it in ITEMS[:7])
     write(os.path.join(HERE, "R2_incomplete.csv"),
-          rows_for("R2", "Gordon", 2, incomplete=inc))
+          rows_for("R2", "Reviewer-B", 2, incomplete=inc))
     # three reviewers who disagree on a known set of cells
     dis = set((r, "VER-1") for r in RUNS[:12]) | set((r, "BIO-6") for r in RUNS[:6])
-    for i, (slot, nm) in enumerate([("R1", "Vera"), ("R2", "Gordon"), ("R3", "Ana")]):
+    for i, (slot, nm) in enumerate([("R1", "Reviewer-A"), ("R2", "Reviewer-B"), ("R3", "Ana")]):
         write(os.path.join(HERE, "multi_%s.csv" % slot),
               rows_for(slot, nm, 10 + i, disagree_on=dis))

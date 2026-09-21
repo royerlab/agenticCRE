@@ -1,5 +1,22 @@
 # Optimizer implementation audit
 
+> **Correction, later than this document.** The re-derived ranking below was itself retired.
+> A 25-run replication on the real reporter scaffold (5 optimizers x the same 5 start
+> sequences) puts AdaLead first at mean log_gap 1.1310 and greedy ISM second at 1.1177, with
+> the two separated by 0.0133 against a standard error of 0.0134 — not separated at all. The
+> arm this document ranks first, SA at one proposal, places third at 1.0748. Recompute from
+> `analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv`.
+>
+> **Print no optimizer ranking from any figure or table in this repository.** What is
+> printable is the discrete-versus-gradient family split, stated with its 59.8x to 108.9x
+> forward-pass asymmetry. See [`docs/limitations.md` §1](../limitations.md).
+>
+> This document is kept in the public release because
+> `src/agenticcre/tools/zebrafish_decima_tools.py`, `tests/unit/test_ledidi_encoding.py` and
+> `tests/unit/test_optimizer_mock_probes.py` cite it as the authority for their behaviour. Its
+> value is the method — every correction in it came from recomputing a number from the artifact
+> that produced it — not its table.
+
 **Date:** 2026-08-11, with updates through 2026-08-12
 **Author:** ml-scientist agent
 **Scope:** AdaLead, Simulated Annealing, FastSeqProp (STE and Gumbel), Ledidi, against greedy ISM. Oracle wiring reviewed second.

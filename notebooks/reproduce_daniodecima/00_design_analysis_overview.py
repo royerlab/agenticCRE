@@ -15,7 +15,7 @@
 # %% [markdown]
 # # Directed Evolution Sequence Design: Analysis & Replication Guide
 #
-# This notebook analyzes Mathias's directed evolution experiments for designing
+# This notebook analyzes the baseline's directed evolution experiments for designing
 # cell-type-specific promoter sequences (200bp) in zebrafish at 16hpf.
 #
 # **Pipeline summary**: 16 fine-tuned models (4 types x 4 replicates) x 25 cell types
@@ -52,11 +52,11 @@ sns.set_theme(style="whitegrid", font_scale=1.1)
 
 # Base paths
 DESIGN_DIR = Path(
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/design"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/design"
 )
 LOGS_DIR = DESIGN_DIR / "logs"
 EXPERIMENTS_DIR = Path(
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments"
 )
 RESULTS_DIR = Path(
     "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/reproduce_daniodecima"
@@ -1000,7 +1000,7 @@ print(f"Saved checkpoint metadata: {RESULTS_DIR / 'checkpoint_metadata.csv'}")
 # mkdir -p "$GENOMEPY_CACHE_DIR" "$GENOMEPY_CONFIG_DIR"
 #
 # module load anaconda/latest
-# source activate pytorch  # Mathias's env; use gReLu for yours
+# source activate pytorch  # the baseline's env; use gReLu for yours
 # ```
 #
 # **To re-run only the 2 failed tasks:**
@@ -1110,7 +1110,7 @@ print(f'  motifs = load_all_motifs("{analysis_base}")')
 # %% [markdown]
 # ### 3.6 Existing Downstream Analysis References
 #
-# Mathias created several downstream analysis scripts:
+# The baseline run includes several downstream analysis scripts:
 #
 # - **`02_summarize_results_designs.py`** -- Motif occurrence tables across all 16
 #   models. Recommended for current pipeline output.

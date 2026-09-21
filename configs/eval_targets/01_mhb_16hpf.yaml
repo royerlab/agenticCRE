@@ -29,7 +29,7 @@ acceptable_alternatives:
 
 rationale:
   oracle: "Zebrafish target at a well-supported timepoint → DanioDecima is the only zebrafish oracle available"
-  objective: "log_gap validated as best for lightsheet imaging: only 4/24 off-targets >50% of target in 8-way MHB benchmark (docs/research/MHB-benchmark.md)"
+  objective: "log_gap is the default for lightsheet imaging. The 8-way MHB benchmark ran one job per objective and recorded 4/24 off-targets >50% of target for log_gap, the cleanest per-celltype profile in that run (docs/research/MHB-benchmark.md). n=1 per objective, so do not read it as one objective beating another."
   seed_strategy: "Random seeds preferred — ATAC peak seeds do NOT predict DanioDecima expression specificity (PR #75 negative result). Endogenous seeds plateau early (seed exploration finding)."
-  insertion_site: "pIGLET14a preferred for Vera's constructs. Cross-locus comparison showed scores consistent across loci but sequences diverge to ~54% identity — must optimize at intended insertion site."
-  optimizer: "ISM is default; ISM >> FastSeqProp (docs/research/fastseqprop-sweep.md); SA/AdaLead are acceptable alternatives but ISM is simplest and proven."
+  insertion_site: "pIGLET14a preferred for the wet-lab constructs. Cross-locus comparison showed scores consistent across loci but sequences diverge to ~54% identity — must optimize at intended insertion site."
+  optimizer: "ISM is the default because it is the simplest and the most exercised path. Do not read that as a ranking: no optimizer ordering in this repository survives replication (docs/limitations.md section 1). SA and AdaLead are acceptable alternatives."

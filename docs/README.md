@@ -1,95 +1,110 @@
-# AgenticCRE Documentation
+# AgenticCRE documentation
 
-Navigation hub for all project documentation.
-
----
-
-## Directory Structure
-
-### [guides/](guides/) — How-To Guides
-- **[QUICK_START.md](guides/QUICK_START.md)** — SDK-native quick start (env setup, Python API, CLI)
-- **[HOW_TO_RUN_EXPERIMENTS.md](guides/HOW_TO_RUN_EXPERIMENTS.md)** — Design regulatory sequences step by step
-- **[HOW_TO_RUN_AGENT.md](guides/HOW_TO_RUN_AGENT.md)** — Run the agentic design system
-- **[SEQUENCE_EVALUATION_GUIDE.md](guides/SEQUENCE_EVALUATION_GUIDE.md)** — TF motif scanning and biological interpretation
-- **[GENOME_WIDE_ANALYSIS.md](guides/GENOME_WIDE_ANALYSIS.md)** — Genome-wide promoter activity prediction
-- **[WORKFLOW.md](guides/WORKFLOW.md)** — Complete 3-phase pipeline
-- **[SDK_HOOKS.md](guides/SDK_HOOKS.md)** — SDK hooks for customization
-
-### [architecture/](architecture/) — Current System Architecture
-- **[sdk-architecture.md](architecture/sdk-architecture.md)** — Agent SDK integration, 6 MCP servers, role sub-agents, hooks, data model
-- **[execution-model.md](architecture/execution-model.md)** — Login-node vs SLURM routing
-- **[hook-ipc-modes.md](architecture/hook-ipc-modes.md)** — Hook IPC options and workarounds
-
-### [reference/](reference/) — Stable Reference Material
-- **[DATA.md](reference/DATA.md)** — External datasets & model checkpoint paths (env vars / `configs/paths.yaml`)
-- **[CELLTYPE_TISSUE_GROUPING_VALIDATION.md](reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md)** — 14 zebrafish tissue groups (biological validation)
-- **[ORGANISM_NAMING_CLARIFICATION.md](reference/ORGANISM_NAMING_CLARIFICATION.md)** — Zebrafish vs human model naming
-- **[decima-checkpoints.md](reference/decima-checkpoints.md)** — DanioDecima model checkpoints
-- **[decima_zebrahub_finetuned_checkpoint.md](reference/decima_zebrahub_finetuned_checkpoint.md)** — Zebrahub finetuned checkpoint
-- **[ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md)** — Full genomic context approach
-- **[census-doc.md](reference/census-doc.md)** — CZ CELLxGENE Census discovery tools
-- **[grelu-doc.md](reference/grelu-doc.md)** — gReLU mammalian (Borzoi / ATAC-CATlas / MPRA-Gosai) support
-- **[mammalian-caveats.md](reference/mammalian-caveats.md)** — Human/mouse support caveats
-
-### [research/](research/) — Experiment Results & Analysis
-- **[MHB-benchmark.md](research/MHB-benchmark.md)** — 8-way objective function comparison
-- **[pareto-master-mhb.md](research/pareto-master-mhb.md)** — Pareto-Master MHB: 146 candidates × 4 schemes
-- **[fastseqprop-sweep.md](research/fastseqprop-sweep.md)** — FastSeqProp hyperparameter sweep
-- **[seed-exploration.md](research/seed-exploration.md)** — Seed strategy analysis
-- **[objective-function-for-lightsheet.md](research/objective-function-for-lightsheet.md)** — Lightsheet imaging objectives
-- **[objective-function-lit-search.md](research/objective-function-lit-search.md)** — Literature review (13 papers)
-- **[sequence-length-report.md](research/sequence-length-report.md)** — Sequence length comparison
-- **[objective-functions/](research/objective-functions/)** — Canonical objective function reference (4 files)
-- **[reproduce_daniodecima/](research/reproduce_daniodecima/)** — DanioDecima reproduction infrastructure
-
-### [lessons/](lessons/) — Critical Protocols
-- **[objective-function-evaluation-protocol.md](lessons/objective-function-evaluation-protocol.md)** — **MANDATORY** per-celltype analysis protocol
-
-### [manuscript/](manuscript/) — Paper Drafts & Audits
-- **[README.md](manuscript/README.md)** — Manuscript workspace overview
-- **[paper-plan.md](manuscript/paper-plan.md)** — Paper plan
-- **[manuscript-code-audit-2026-06-16.md](manuscript/manuscript-code-audit-2026-06-16.md)** — Manuscript-vs-code adversarial audit (authoritative architecture correction source)
-- **[figure-provenance.md](manuscript/figure-provenance.md)** — Figure provenance
-- **[sections/](manuscript/sections/)** — Draft sections (abstract, intro, methods, results, discussion, supplementary)
-
-### [demos/](demos/) — Worked Examples
-- **[mhb-16hpf-biologist-reasoning-trace.md](demos/mhb-16hpf-biologist-reasoning-trace.md)** — Annotated biologist reasoning trace (MHB @ 16hpf)
-
-### [envs/](envs/) — Environment Setup
-- **[grelu-decima-hf.md](envs/grelu-decima-hf.md)** — Isolated `gReLu-decima-hf` env for mammalian HF Decima
-
-### [archive/](archive/) — Historical Records
-~45 files organized into subfolders:
-- `pre-sdk-migration/` — Pre-SDK architecture docs (7 files)
-- `resolved-investigations/` — Completed investigations (10 files)
-- `superseded-plans/` — Frozen or completed plans (8 files)
-- `session-notes/` — Old session notes
-- Plus ~23 previously archived files
+Start with [**limitations.md**](limitations.md). It lists the claims in this repository that a
+reader can misread, states what is true instead, and gives the command that produces each
+number. Read it before you quote any figure or score from `analysis/`.
 
 ---
 
-## Quick Navigation
+## Get running
 
-### Design a regulatory sequence
-1. [guides/QUICK_START.md](guides/QUICK_START.md) → 2. [guides/HOW_TO_RUN_EXPERIMENTS.md](guides/HOW_TO_RUN_EXPERIMENTS.md) → 3. [guides/SEQUENCE_EVALUATION_GUIDE.md](guides/SEQUENCE_EVALUATION_GUIDE.md)
+| File | What it covers |
+|---|---|
+| [guides/QUICK_START.md](guides/QUICK_START.md) | Environment setup, Python API, CLI |
+| [reference/desktop-install.md](reference/desktop-install.md) | Install on a laptop and fetch the checkpoint |
+| [reference/external-data-setup.md](reference/external-data-setup.md) | External datasets and where they go |
+| [reference/DATA.md](reference/DATA.md) | Dataset and checkpoint paths, env vars, `configs/paths.yaml` |
+| [envs/grelu-decima-hf.md](envs/grelu-decima-hf.md) | The isolated `gReLu-decima-hf` env for mammalian HF Decima |
 
-### Understand objective functions
-1. [research/objective-functions/OBJECTIVE_FUNCTION_REFERENCE.md](research/objective-functions/OBJECTIVE_FUNCTION_REFERENCE.md) (all 9 modes)
-2. [research/MHB-benchmark.md](research/MHB-benchmark.md) (8-way comparison)
-3. [research/objective-functions/MATHEMATICAL_RATIONALE.md](research/objective-functions/MATHEMATICAL_RATIONALE.md) (gradient analysis)
-4. [lessons/objective-function-evaluation-protocol.md](lessons/objective-function-evaluation-protocol.md) (**mandatory** protocol)
+## Design a sequence
 
-### Understand the agent architecture
-1. [architecture/sdk-architecture.md](architecture/sdk-architecture.md) (current SDK architecture)
-2. [architecture/execution-model.md](architecture/execution-model.md) (SLURM routing)
+1. [guides/HOW_TO_RUN_EXPERIMENTS.md](guides/HOW_TO_RUN_EXPERIMENTS.md) — design a regulatory sequence step by step
+2. [guides/HOW_TO_RUN_AGENT.md](guides/HOW_TO_RUN_AGENT.md) — run the agentic system
+3. [guides/SEQUENCE_EVALUATION_GUIDE.md](guides/SEQUENCE_EVALUATION_GUIDE.md) — motif scanning and interpretation
+4. [lessons/objective-function-evaluation-protocol.md](lessons/objective-function-evaluation-protocol.md) — the per-cell-type protocol, mandatory after any run
 
----
+Also: [guides/WORKFLOW.md](guides/WORKFLOW.md) (the three-phase pipeline),
+[guides/GENOME_WIDE_ANALYSIS.md](guides/GENOME_WIDE_ANALYSIS.md),
+[guides/SDK_HOOKS.md](guides/SDK_HOOKS.md),
+[demos/mhb-16hpf-biologist-reasoning-trace.md](demos/mhb-16hpf-biologist-reasoning-trace.md)
+(an annotated run).
 
-## External Resources
+## Objective functions
 
-- **Main README**: [`../README.md`](../README.md)
-- **Contributing**: [`../CONTRIBUTING.md`](../CONTRIBUTING.md)
+The code implements nine objective modes. The reference for them is
+[research/objective-functions/](research/objective-functions/):
 
----
+- [OBJECTIVE_FUNCTION_REFERENCE.md](research/objective-functions/OBJECTIVE_FUNCTION_REFERENCE.md) — all modes, with their formulas
+- [MATHEMATICAL_RATIONALE.md](research/objective-functions/MATHEMATICAL_RATIONALE.md) — gradient behaviour
+- [TEMPORAL_OBJECTIVE_IMPLEMENTATION.md](research/objective-functions/TEMPORAL_OBJECTIVE_IMPLEMENTATION.md) — the temporal variant
+- [reference/objective-harness.md](reference/objective-harness.md) — what the harness computes and which choices are policy
 
-*Last updated: 2026-06*
+Two objective definitions coexist in the code and they disagree. Read
+[limitations.md §2](limitations.md) before you compare one `log_gap` to another.
+
+The benchmark behind the default choice is
+[research/MHB-benchmark.md](research/MHB-benchmark.md). It ran once per objective on the legacy
+scaffold; its own header states the bounds.
+
+## Architecture
+
+| File | What it covers |
+|---|---|
+| [architecture/sdk-architecture.md](architecture/sdk-architecture.md) | Agent SDK integration, MCP servers, role sub-agents, hooks, data model |
+| [architecture/execution-model.md](architecture/execution-model.md) | Login-node versus SLURM routing |
+| [architecture/hook-ipc-modes.md](architecture/hook-ipc-modes.md) | Hook IPC options and their workarounds |
+
+Server and tool counts, with the command that reproduces them, are in the
+[top-level README](../README.md).
+
+## Oracles and cell-type vocabularies
+
+| File | What it covers |
+|---|---|
+| [reference/decima-checkpoints.md](reference/decima-checkpoints.md) | The DanioDecima checkpoints |
+| [reference/decima_zebrahub_finetuned_checkpoint.md](reference/decima_zebrahub_finetuned_checkpoint.md) | The Zebrahub-finetuned checkpoint |
+| [reference/daniodecima-zenodo-checkpoint-mismatch.md](reference/daniodecima-zenodo-checkpoint-mismatch.md) | **Open defect:** Zenodo publishes the wrong checkpoint file |
+| [reference/ZEBRAFISH_DECIMA_OPTION.md](reference/ZEBRAFISH_DECIMA_OPTION.md) | The full genomic-context approach |
+| [reference/grelu-doc.md](reference/grelu-doc.md) | gReLU: Borzoi, ATAC-CATlas, MPRA-Gosai |
+| [reference/mammalian-caveats.md](reference/mammalian-caveats.md) | Human and mouse support caveats |
+| [reference/census-doc.md](reference/census-doc.md) | CZ CELLxGENE Census discovery tools |
+| [reference/ORGANISM_NAMING_CLARIFICATION.md](reference/ORGANISM_NAMING_CLARIFICATION.md) | Zebrafish versus human model naming |
+| [reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md](reference/CELLTYPE_TISSUE_GROUPING_VALIDATION.md) | Literature validation of 14 proposed tissue groupings over 154 cell types |
+| [reference/optimizer-routing-map.md](reference/optimizer-routing-map.md) | Which optimizer each entry point reaches |
+
+The zebrafish checkpoint carries 304 task heads, not 304 cell types. See
+[limitations.md §10](limitations.md). One timepoint the registry still offers has no head at
+all: [limitations.md §9](limitations.md).
+
+## Evaluation and benchmarks
+
+| File | What it covers |
+|---|---|
+| [manuscript/cre-designbench-scoring-spec.md](manuscript/cre-designbench-scoring-spec.md) | What the benchmark scorer reads and who may fill each column |
+| [evaluation/mammalian-celltype-resolution-eval.md](evaluation/mammalian-celltype-resolution-eval.md) | The resolution-mode evaluation behind the agent's grounding rule |
+| [reviews/optimizer-implementation-audit-2026-08-11.md](reviews/optimizer-implementation-audit-2026-08-11.md) | Optimizer correctness audit; its own ranking was later retired, see its header |
+
+Benchmark item counts from different runs are not interchangeable:
+[limitations.md §13](limitations.md).
+
+## Operational notes
+
+| File | What it covers |
+|---|---|
+| [lessons/agentic-headless-run-gotchas.md](lessons/agentic-headless-run-gotchas.md) | Headless-run failure modes |
+| [lessons/async-ism-fire-and-forget.md](lessons/async-ism-fire-and-forget.md) | Submitting ISM without blocking |
+| [research/seed-exploration.md](research/seed-exploration.md) | Start-sequence choice; see its header for the bounds |
+| [manuscript-figure-index.md](manuscript-figure-index.md) | Where each committed analysis figure lives |
+
+## Not in this repository
+
+Internal working records — session notes, dated handoffs, plans, reviews, retrospectives and
+unpublished manuscript drafts — are not part of the public release. Every correction they
+carried that still governs something you can read here is in
+[limitations.md](limitations.md).
+
+## Elsewhere
+
+- [Top-level README](../README.md)
+- [CONTRIBUTING](../CONTRIBUTING.md)
+- [SECURITY](../SECURITY.md)

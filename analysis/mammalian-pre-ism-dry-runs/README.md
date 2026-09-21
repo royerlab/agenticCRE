@@ -4,9 +4,10 @@ Three scripted dry runs of the mammalian MCP routing path, recovered from the
 `feature/mammalian-design` worktree before it was removed. They loaded no model weights and
 called no optimizer.
 
-`docs/archive/handoff/mammalian-track-review-handoff-2026-05-25.md` already describes all
-three runs, with session IDs, tool sequences, tool arguments, and Census result counts. Read
-that first. This file records where the raw logs now live, and corrects one claim in it.
+An internal handoff document described all three runs, with session IDs, tool sequences, tool
+arguments and Census result counts. It is not part of the public release, so this file is now
+the only description of these runs in the repository. It records where the raw logs live, and
+it carries the one correction that document needed.
 
 ## Where the logs are
 

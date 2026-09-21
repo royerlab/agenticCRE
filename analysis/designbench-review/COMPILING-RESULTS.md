@@ -25,7 +25,7 @@ corpus.
 To report on a subset, name the files:
 
 ```bash
-bash testrun/collect.sh testrun/inbox/kim.csv testrun/inbox/vera.csv
+bash testrun/collect.sh testrun/inbox/kim.csv testrun/inbox/reviewer-a.csv
 ```
 
 Paths are relative to `analysis/designbench-review`, not to `inbox/`. Bare
@@ -50,7 +50,7 @@ inherits any mistake here.
 
 ```
 kim.csv     reviewer Yang-Joon Kim   45 marks, 0 notes, 0 flags | prescore: display
-vera.csv    reviewer Vera Janssen    45 marks, 0 notes, 0 flags | prescore: display
+reviewer-a.csv    reviewer Reviewer-A    45 marks, 0 notes, 0 flags | prescore: display
 rubric: 15 items | run set: 34 runs | metadata: runs-run4b.json
 ```
 
@@ -115,7 +115,7 @@ The most useful thing in this section is the override list:
 ```
 Reviewers who OVERRODE a pre-filled value (5) -- these are real findings:
    Yang-Joon Kim  L5/DEC-2  pre-filled Y -> marked NA-item
-   Vera Janssen   P1/DEC-3  pre-filled NA-agent -> marked Y
+   Reviewer-A   P1/DEC-3  pre-filled NA-agent -> marked Y
 ```
 
 A reviewer who looked at a suggested answer and disagreed has told you

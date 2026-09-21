@@ -382,3 +382,35 @@ analysis/designbench-review/designbench-review-v2.html
 # and reproduced by the generator.
 analysis/designbench-review/designbench-review-v3.html
 analysis/designbench-review/runs-*.json
+
+# The two evaluation session-agenda files under `docs/archive/evaluation/` were
+# untracked 2026-09-17. The document named two external colleagues and what would be
+# asked of them at a meeting that never got a date. Their names were the content, so
+# there was nothing to redact and leave behind, and no pattern is written here either,
+# because writing the path would put a colleague's name back into tracked content.
+# No pattern is needed: the broad `archive/` rule near the top of this file already
+# excludes the whole directory, and git does not descend into an excluded directory.
+# If that rule is ever narrowed, add explicit entries for those two paths. The commit
+# that untracked them names them.
+
+# Wet-lab validation imaging: untracked 2026-09-17, and this is not a file-size
+# policy. The theme holds 12 microscope images of a colleague's zebrafish embryos and
+# a README describing an unpublished experiment, naming who did the bench work and
+# recording that the batch carried no negative control. No consent to publish any of
+# it is recorded anywhere in this repository, and this repository is going public.
+#
+# What the untracking does and does not do. It removes these paths from the current
+# tree and from a fresh checkout of that tree. It does NOT remove the blobs from
+# history: the project decided on 2026-09-17 not to rewrite history, so a full clone
+# still receives every earlier version, including the README that names the person who
+# did the bench work. Whether that history is acceptable in a public repository is a
+# separate decision and it is still open. Do not read "untracked" as a publication
+# boundary.
+#
+# Anyone who applies the untracking commit in a checkout that still holds these files
+# loses their working copies unless they save them first.
+#
+# Do NOT re-add any path under here without a recorded consent decision from the
+# person who did the bench work. Last rule in the file, so it wins over the
+# analysis/*/figures re-include above.
+analysis/wetlab-validation-imaging/

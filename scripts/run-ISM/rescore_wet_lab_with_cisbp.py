@@ -9,7 +9,7 @@ exactly the MHB drivers JASPAR2024 lacks).
 Rather than rebase 191 commits while wet-lab is pending, we vendor the
 production module into `scripts/run-ISM/_vendored_from_main/` and call
 it directly. This produces the gold-standard zebrafish motif annotation
-for Vera's synthesis order.
+for the wet-lab synthesis order.
 
 This file should be deleted after a proper rebase onto main.
 """
@@ -43,7 +43,8 @@ WET_LAB_CANDIDATES = {
     ),
 }
 
-# MHB-driver TFs we want to track explicitly (per docs/research/motif-scan-mhb.md)
+# MHB-driver TFs we want to track explicitly (the list the MHB motif scan reported;
+# that report is not in this repository; see docs/README.md)
 MHB_DRIVERS = [
     "OTX1", "OTX2", "EN1", "EN2", "GBX1", "GBX2",
     "LMX1A", "LMX1B", "DMBX1", "IRX1", "IRX2", "IRX3", "IRX4", "IRX5",

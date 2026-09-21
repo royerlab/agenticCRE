@@ -198,7 +198,7 @@ Before the cell-type-specific experiments documented above, the initial directed
 
 **Checkpoint Path**:
 ```
-/hpc/mydata/mathias.voges/Projects/research/zf-decima/outputs/grelu/decima/lightning_logs/5ly2p4gy/checkpoints/epoch=9-step=9190.ckpt
+/hpc/mydata/REDACTED-USER/Projects/research/zf-decima/outputs/grelu/decima/lightning_logs/5ly2p4gy/checkpoints/epoch=9-step=9190.ckpt
 ```
 
 **Key Characteristics**:
@@ -215,7 +215,7 @@ Before the cell-type-specific experiments documented above, the initial directed
 
 **Checkpoint Directory**:
 ```
-/hpc/mydata/mathias.voges/Projects/research/zf-decima/outputs/grelu/decima/lightning_logs/umv5p24k/checkpoints/
+/hpc/mydata/REDACTED-USER/Projects/research/zf-decima/outputs/grelu/decima/lightning_logs/umv5p24k/checkpoints/
 ```
 
 **Key Characteristics**:

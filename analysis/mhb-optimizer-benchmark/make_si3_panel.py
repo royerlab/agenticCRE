@@ -45,7 +45,7 @@ analytically per method. Not GPU-hours -- though measured wall-clock tracks it w
 All inputs are committed CSVs under sequences/. Legacy scaffold (chr4 + EBFP): rankings and
 ratios are scaffold-independent, absolute T values are NOT.
 
-Spec: docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md
+Spec: not part of the public release.
 """
 from __future__ import annotations
 

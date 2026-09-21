@@ -26,7 +26,12 @@ fixes). Use as the reference example for:
   `has_blocking_issues=True` with a REJECT verdict — this is a smoke
   test, not a real design.
 - **Not a hand-authored reference**. The `master_report.md` is what
-  the agent itself produced. It hasn't been edited.
+  the agent itself produced. Its measurements have not been edited. On
+  2026-09-17 a retraction banner was added at the top and the three
+  naturalness lines were marked retracted in place; the withdrawn wording
+  is quoted verbatim in `master_report.json` under
+  `retraction_2026_09_17.withdrawn_verbatim`, so the record still shows
+  what the agent concluded.
 
 ## Run parameters
 
@@ -75,8 +80,43 @@ fixes). Use as the reference example for:
 - **Comp-biologist verdict: REJECT** — 269/304 tasks (88.5%) exceed
   50% of MHB target; missing all expected MHB driver motifs
   (OTX2/EN2/GBX2/PAX2/LMX1); MyoD motif inappropriately present
-- **Naturalness 0.924** — sequence is biologically plausible despite
-  poor specificity (i.e., the failure is real, not an OOD artifact)
+- ~~**Naturalness 0.924** — sequence is biologically plausible despite
+  poor specificity (i.e., the failure is real, not an OOD artifact)~~
+  **RETRACTED 2026-09-17.** The 0.924 is invalid (pre-fix polygraph scorer,
+  see "Retracted numbers" below) and so is the plausibility reading drawn
+  from it. The failure being real does not depend on it: the blocking
+  issues are the off-target rate, the missing MHB driver motifs and the
+  MyoD hit, and `compute_qc` sets REJECT from those and not from the
+  composite (`src/agenticcre/sdk/qc.py:506-512`).
+
+## Retracted numbers
+
+**Every polygraph naturalness value in this bundle is invalid. Do not cite one.**
+`0.924` in `master_report.md` and `master_report.json`, and `0.9239` in
+`result_summary.txt`, all came from the pre-fix polygraph scorer, which fabricated a
+synthetic reference set and returned a near-constant around 0.92 regardless of input.
+Commit `b5ddc41` (PR #228, 2026-07-23) dropped the synthetic path and made
+`polygraph_score` fail closed. This bundle is job 32573335 from 2026-05-09, so it
+predates the fix. The defective scorer itself was never measured. The AUROCs on record —
+pooled 0.7644 for `polygraph_score` against the natural zebrafish CRE catalog and 0.7503 for
+`quick_ood_score` against DanioDecima training windows
+(`analysis/polygraph-validation/README.md:80-83`) — belong to the real-reference
+implementation that replaced it, and both fall below this project's own stated bar of about
+0.8. There is no AUROC for the value printed here.
+
+**The QC composite `0.239` is invalid too**, because `naturalness` carries weight 0.15
+in it (`src/agenticcre/sdk/qc.py:327-334`).
+
+**The REJECT verdict is not affected and is still quotable.** `compute_qc` decides
+`overall_status` from the blocking-issue and warning lists rather than from the
+composite (`src/agenticcre/sdk/qc.py:506-512`). The blocking issues in this bundle are
+the off-target rate (269 of 304 tasks above 50% of target), the absent MHB driver
+motifs and the MyoD hit. None of them reads polygraph.
+
+The full retraction record, including the withdrawn interpretation quoted verbatim, is
+the `retraction_2026_09_17` object at the top of `master_report.json`. The same defect
+is annotated for the sibling campaigns in `analysis/notochord-16hpf/README.md` item 0
+and `analysis/scaffold-campaigns/notochord_report.md`.
 
 ## Cross-validation entry points
 

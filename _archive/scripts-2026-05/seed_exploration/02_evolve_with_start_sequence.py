@@ -72,7 +72,7 @@ def parse_args():
     parser.add_argument("--early_stopping_patience", type=int, default=50, help="Early stopping patience")
     parser.add_argument("--min_improvement", type=float, default=0.001, help="Min improvement threshold")
 
-    # Genomic coordinates (defaults match Mathias' production run)
+    # Genomic coordinates (defaults match the baseline's production run)
     parser.add_argument("--chrom", default="4", help="Chromosome for insertion")
     parser.add_argument("--tss_start", type=int, default=29480218, help="TSS start position")
     parser.add_argument("--window_size", type=int, default=524288, help="Sequence window size")
@@ -169,7 +169,7 @@ def load_model(checkpoint_path, device):
     import grelu.sequence.utils
 
     # Add decima source to path
-    src_dir = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
+    src_dir = '/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/'
     sys.path.insert(0, src_dir)
     from lightning import LightningModel
 
@@ -191,7 +191,7 @@ def load_data(data_dir):
     if data_out_files:
         adata_path = data_out_files[0]
     else:
-        save_dir = "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1/"
+        save_dir = "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/data/celltypes_chrom_split_v1/"
         adata_path = os.path.join(save_dir, "zebrahub_aggregated.h5ad")
 
     print(f"Loading data from: {adata_path}")

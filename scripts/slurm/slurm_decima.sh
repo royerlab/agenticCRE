@@ -40,7 +40,7 @@ if command -v conda &> /dev/null; then
 fi
 
 # Set default checkpoint directory
-export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:-/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0}"
+export DECIMA_CHECKPOINT_DIR="${DECIMA_CHECKPOINT_DIR:-/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0}"
 
 # Parse command line arguments
 ACTION=""

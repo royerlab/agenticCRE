@@ -85,8 +85,8 @@ if [ ! -d "$REPO_ROOT" ]; then
 fi
 
 EVOLVE_SCRIPT="${REPO_ROOT}/scripts/seed_exploration/02_evolve_with_start_sequence.py"
-MODEL_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-DATA_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1"
+MODEL_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+DATA_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/data/celltypes_chrom_split_v1"
 BASE_OUTPUT="${REPO_ROOT}/results/${DIR_NAME}"
 
 # ============================================================================

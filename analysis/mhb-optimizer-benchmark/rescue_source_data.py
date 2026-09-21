@@ -10,7 +10,7 @@ Three of SI-3's six panels depend on data that exists in exactly one place on di
 This writes small DERIVED CSVs (public-repo rule: summaries, not raw run logs) plus a raw backup
 of the at-risk sources.
 
-Spec: docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md (step 0)
+Spec: not part of the public release (step 0).
 """
 
 from __future__ import annotations

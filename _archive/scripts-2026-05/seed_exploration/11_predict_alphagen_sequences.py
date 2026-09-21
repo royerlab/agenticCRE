@@ -41,12 +41,12 @@ ALPHAGEN_CSV = os.environ.get(
 
 MODEL_DIR = os.environ.get(
     "AGENTICCRE_DECIMA_CHECKPOINT",
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/"
     "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
 )
 DATA_DIR = os.environ.get(
     "DECIMA_DATA_DIR",
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/data/celltypes_chrom_split_v1",
+    "/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/data/celltypes_chrom_split_v1",
 )
 
 # Default insertion site: chr4 MHB locus
@@ -102,7 +102,7 @@ def load_model(checkpoint_path, device):
     train_params = ckpt['hyper_parameters']['train_params']
     data_params = ckpt['hyper_parameters'].get('data_params', {})
 
-    src_dir = '/hpc/mydata/mathias.voges/Projects/research/seq2fun/step/decima-main/src/decima/'
+    src_dir = '/hpc/mydata/REDACTED-USER/Projects/research/seq2fun/step/decima-main/src/decima/'
     sys.path.insert(0, src_dir)
     from lightning import LightningModel
 

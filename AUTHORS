@@ -1,2 +1,55 @@
-# Authors ordered by date of first contribution
-# each line should be of the form $First $Last <$email>
+# Authors and contributors
+#
+# The LICENSE names "the respective contributors, as shown by the AUTHORS file",
+# so this file is what that clause resolves to. It held two comment lines and no
+# names until 2026-09-17.
+#
+# This file and CITATION.cff are the only places in this repository that carry a
+# personal name. Every other tracked file refers to a person by role. That rule is
+# mechanical so it can be checked by a command rather than by judgement:
+#
+#   git grep -I -iE 'janssen|voges|mathias|giovanni' -- . ':!AUTHORS' ':!CITATION.cff'
+#   git grep -I -iwE 'vera|gordon'                   -- . ':!AUTHORS' ':!CITATION.cff'
+#
+# Emails are recorded only where the repository already records them. Two
+# contributors are listed by given name because no surname for them appears
+# anywhere in this repository, and guessing one would be worse than leaving it
+# open. A maintainer must complete those two lines, and confirm this whole list
+# with each person, before the repository is made public.
+
+## Software
+
+Every commit on `main` is by one author, counted with `git shortlog -sn main`
+on 2026-09-17: 1260 commits over two identity strings, first 2025-11-17, most
+recent 2026-09-11.
+
+Yang-Joon Kim <yang-joon.kim@czbiohub.org>   code, documentation, analysis
+
+## Scientific contributions
+
+These people contributed work this repository depends on or reports. Their credit
+used to sit in file comments, skill front-matter and prose across the tree; it was
+moved here on 2026-09-17 so that removing names from the rest of the tree did not
+remove the credit with them.
+
+Mathias Voges (Royer lab)   DanioDecima and Decima zebrafish checkpoints;
+                            the baseline directed-evolution runs that
+                            `src/agenticcre/sdk/tools/decima_tools.py` and the
+                            `_archive/scripts-2026-05/reproduce/` scripts
+                            reproduce and compare against
+Vera Janssen                wet-lab construct design and injection; the
+                            pIGLET14a reporter scaffold the campaigns score at
+Gordon <surname not recorded in this repository>
+                            wet-lab work and benchmark-task review
+Giovanni <surname not recorded in this repository>
+                            listed as a manuscript author in
+                            `docs/manuscript/`; contribution not recorded in
+                            this repository
+Loïc Royer (Royer lab)      project supervision
+
+## Open
+
+The manuscript author list is unresolved in the tree
+(`docs/manuscript/paper-plan.md`, open question 2, "authorship list and order ...
+collaborators TBD"), so this file records contributions and does not assert an
+author order.

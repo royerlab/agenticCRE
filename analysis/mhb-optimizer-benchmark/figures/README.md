@@ -222,5 +222,4 @@ Regenerate the six rescued CSVs with `python ../rescue_source_data.py --out-dir 
    `harmonize.py` pairs this score with the *run-total* wall-clock, so E0 panel C mixes operating
    points; `budget_walltime.csv` keeps `time_to_best_s` and `wall_total_s` in separate columns.
 
-Design: `@/docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`
-Plan: `@/docs/superpowers/plans/2026-08-10-si3-optimizer-figure.md`
+Design and plan documents for this figure are not part of the public release.

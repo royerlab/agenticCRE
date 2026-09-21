@@ -36,12 +36,12 @@ checkpoint changes the *weights*, not the *interface*.
 
 | Attribute | Value |
 |---|---|
-| **Lab artifact path** | ``/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
+| **Lab artifact path** | ``/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0`` |
 | **Training data** | Zebrahub multiome (annotated_data/objects_v2) |
 | **Head count** | 304 heads, where one head = (anatomical label, timepoint). 154 labels x 10 timepoints, SPARSE (~20% occupancy) — not a cross product, and not 304 per timepoint. |
 | **Reference genome** | GRCz11 |
 | **Pretraining** | Initialized from the human Decima checkpoint, then zebrafish-tuned (lr=3e-5, seed=42) |
-| **Owner** | Mathias Voges (Royer lab); see CLAUDE.md "Reference Data Paths" |
+| **Owner** | Royer lab; see CLAUDE.md "Reference Data Paths". Contributor credit is in `AUTHORS` and `CITATION.cff`. |
 
 ## Default parameters
 
@@ -50,7 +50,7 @@ zebrafish-specific use:
 
 | Parameter | Default | Notes |
 |---|---|---|
-| ``insertion_site`` | ``MHB_default`` (chr4:29480218) | Use ``pIGLET14a`` for Vera Janssen wet-lab constructs (see CLAUDE.md construct registry). |
+| ``insertion_site`` | ``MHB_default`` (chr4:29480218) | Use ``pIGLET14a`` for the wet-lab constructs (see CLAUDE.md construct registry). |
 | ``cargo`` | EBFP (717 bp; FP registry) | Other FPs available: GFP, eGFP, sfGFP, mStayGold, mNeonGreen, mCherry, mKate2, mScarlet3, tdTomato, iRFP670. |
 | ``conda env`` | ``gReLu`` | Do NOT ``pip install decima`` — pins gReLU ≤ 1.0.10 and breaks HuggingFace zoo. |
 
@@ -105,5 +105,5 @@ unambiguously means DanioDecima for zebrafish.
 
 > **Anti-recipe disclaimer (M1-domain contract).** Checkpoint paths
 > evolve; treat the artifact path as guidance and verify with
-> ``ls -la /hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/``
+> ``ls -la /hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/``
 > before submitting a long SLURM job.

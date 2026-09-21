@@ -53,7 +53,7 @@ fi
 GTF_PATH="$1"
 
 # Configuration
-CHECKPOINT_DIR="/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+CHECKPOINT_DIR="/hpc/scratch/group.data.science/REDACTED-USER/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 OUTPUT_DIR="results/genome_wide_promoters"
 BATCH_SIZE=512
 DEVICE="cuda"

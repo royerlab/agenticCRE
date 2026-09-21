@@ -210,14 +210,13 @@ in-panel collisions**, and the one flagged pair involving the suptitle was measu
 gap**. The harness compares label bounding boxes without clipping to the view, so it also counts
 tick-label objects for ticks that lie outside the axes and are never drawn.
 
-Design: `docs/superpowers/specs/2026-08-10-si3-optimizer-choice-figure-design.md`
-Plan: `docs/superpowers/plans/2026-08-10-si3-optimizer-figure.md`
+Design and plan documents for this figure are not part of the public release.
 
 ---
 
 ## SI-3 replication (in progress) — 5 shared starts × 5 optimizers on the real reporter
 
-Design: `docs/superpowers/specs/2026-08-12-si3-replication-design.md` (approved).
+The design document for this replication is not part of the public release.
 Replaces every n=1 arm above with n=5 on **matched random start sequences**, so the
 ordering either survives replication or is reported as unresolved. **Nothing above
 carries over**: those runs are legacy chr4/EBFP and are not comparable to the real

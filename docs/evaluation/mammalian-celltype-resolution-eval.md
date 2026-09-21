@@ -1,5 +1,12 @@
 # Mammalian celltype-resolution eval: substring vs fetch-all
 
+> **Corrections before you read this.** This document ships because
+> `scripts/eval/score_mammalian_resolution.py` names it as the write-up of the evaluation
+> whose result the shipped grounding rule rests on. Read the "Powered eval" section first: the
+> N=5 conclusion earlier in the file was reversed by the N=15 run, and the notice below the
+> title says so. Do not quote an N=5 number as a result.
+
+
 > ⚠️ **Superseded in part by the powered N=15 eval (see "Powered eval" section
 > at the bottom).** The N=5 result below reported "fetch_all more reproducible";
 > at N=15 that **reverses** (substring is more reproducible on the multi-label
