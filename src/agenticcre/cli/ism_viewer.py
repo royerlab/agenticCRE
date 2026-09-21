@@ -30,6 +30,17 @@ from rich.rule import Rule
 
 from agenticcre.cli.theme import make_console
 
+#: Epsilon of the log_gap this viewer draws. Equal to
+#: ``agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON``, which is what
+#: ``optimize_sequence`` maximises. Asserted equal by
+#: tests/regression/test_log_gap_canonical.py, so the two cannot drift apart.
+#: Not imported, to keep the terminal UI free of the tool-layer import.
+LOG_GAP_EPSILON = 0.1
+
+#: Epsilon of the "ratio" metric, which is a different quantity and keeps its
+#: own value. Named so the two are not read as one setting.
+RATIO_EPSILON = 0.01
+
 
 # DNA base colors — LOCKED to the shared handoff palette (red/green/amber/blue).
 # Kept in sync with agcre.{A,T,G,C} in cli/theme.py for sequence legibility.
@@ -194,19 +205,37 @@ class ISMViewer:
         return normalized
 
     def _compute_metric(self, target: float, bg: float) -> float:
-        """Compute specificity metric from target and background values."""
+        """Compute specificity metric from target and background values.
+
+        This viewer recomputes the metric from the trajectory CSV's target and
+        background columns; it does not read the run's own score. So the
+        epsilon here has to be the one the run is maximising, or the curve on
+        screen can rank rounds differently from the optimizer that is producing
+        them. It used to be 0.01 against the optimizer's 0.1.
+        """
         if self.metric == "log_gap":
-            return math.log(target + 0.01) - math.log(bg + 0.01)
+            return (
+                math.log(target + LOG_GAP_EPSILON)
+                - math.log(bg + LOG_GAP_EPSILON)
+            )
         elif self.metric == "ratio":
-            return target / (bg + 0.01)
+            return target / (bg + RATIO_EPSILON)
         else:  # simple
             return target - bg
 
     @property
     def _metric_label(self) -> str:
-        """Human-readable label for the current metric."""
+        """Human-readable label for the current metric.
+
+        The label carries the epsilon. A bare "log_gap" on screen read as the
+        paper's metric while the number was computed with a different epsilon.
+        """
         if self.metric == "simple":
             return "Specificity"
+        if self.metric == "log_gap":
+            return f"Specificity (log_gap, eps={LOG_GAP_EPSILON:g})"
+        if self.metric == "ratio":
+            return f"Specificity (ratio, eps={RATIO_EPSILON:g})"
         return f"Specificity ({self.metric})"
 
     def poll_once(self) -> List[ISMRound]:

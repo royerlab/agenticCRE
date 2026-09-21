@@ -208,6 +208,288 @@ def reset_tools_instance():
 
 
 # =============================================================================
+# CANONICAL log_gap DEFINITION
+# =============================================================================
+# Sixteen sites under src/agenticcre/ compute a target-vs-background log gap.
+# Count them with
+#
+#     python scripts/maintenance/audit_log_gap_sites.py
+#
+# which parses the files and reports each site's log base and epsilon. Do not
+# re-derive the count with grep. The count of fifteen that this comment carried
+# earlier came from grepping for a log call and filtering the matching lines for
+# the words "target" or "background", which drops
+# sdk/tools/pareto_tools.py:80, whose operands are named t and b, and which
+# needed hand corrections for expressions split over two lines. The grep also
+# reached fifteen by subtracting a sequence-entropy line that its own filter had
+# already excluded, so two errors cancelled.
+#
+# What the auditor reports, run against this tree and against the base commit
+# 9c11580 (--root on an extracted base tree):
+#
+#   base 9c11580   15 log-difference sites, 4 distinct written forms; plus this
+#                  module's log2-of-a-ratio, which is a log gap but not a
+#                  difference of logs, for 16 sites in total
+#   this branch    16 log-difference sites, 6 distinct written forms
+#
+# The written-form count went up because this branch replaced two hardcoded
+# 0.01 literals with named constants and named one of its own. No new quantity
+# appeared; the two CLI sites moved onto the canonical epsilon.
+#
+# A written form is not a quantity. Several sites write a parameter name, so
+# the quantity a run gets is fixed by the entry point and not by the call site.
+# Reading the entry-point defaults out of the signatures:
+#
+#   D1  log2(max(T,1e-8) / max(B,1e-8))   this module, before this change.
+#                                         Gone: no site computes it now.
+#   D2  ln(T+0.1)  - ln(B+0.1)            THE CANONICAL ONE. this module,
+#                                         optimize_sequence
+#                                         (zebrafish_decima_tools.py:798,
+#                                         ratio_epsilon=0.1),
+#                                         _compute_objective (:1687, 0.1),
+#                                         pareto_tools.rank_pareto (EPS=0.1),
+#                                         ledidi_tools.py (0.1),
+#                                         result.py (0.1), and, after this
+#                                         change, cli/ism_viewer.py and
+#                                         cli/stream.py, which recompute a
+#                                         displayed curve for a run the
+#                                         optimizer is scoring at 0.1
+#   D3  ln(T+0.01) - ln(B+0.01)           qc.py (QC_LOG_GAP_EPSILON; stays
+#                                         0.01 because its thresholds are
+#                                         calibrated there, and it now declares
+#                                         the formula in its own report) and
+#                                         optimize_sequence_gradient
+#                                         (:2787, ratio_epsilon=0.01)
+#   D4  ln(T+1e-6) - ln(B+1e-6)           grelu_tools.py:591
+#
+# zebrafish_decima_tools.py:2999 is one source line that yields D2 or D3
+# depending on which entry point called it.
+#
+# D4 is only the trajectory-CSV fallback in grelu_tools.py. The gReLU optimizer
+# scores with a Specificity transform built at grelu_tools.py:378 with
+# compare_func="subtract" and off_aggfunc="max", and returns its
+# prediction_score at :468 — target mean minus the LARGEST background, with no
+# logarithm — under objective="log_gap". That is a fifth quantity shipped under
+# this name. It is not fixed here; it is in the PR body as open.
+#
+# Only D2 reproduces the published ``log_gap`` column. Check it against the
+# committed artifact, without a model or a GPU:
+#
+#     PYTHONPATH=src python scripts/maintenance/verify_published_log_gap.py
+#
+# That recomputes all seven rows of
+# analysis/mhb-optimizer-benchmark/sequences/si3_rederived.csv from their own
+# target_mean and background_mean columns. Maximum absolute difference
+# 2.302e-08. The same run reports D1 reading 1.5841x to 2.2638x the canonical
+# value on those rows, a spread wider than the 1/ln(2) = 1.4427x the log base
+# alone explains, because D1 clamps its operands instead of adding an epsilon
+# and a clamp does not regularise a small background: on (T=0.01, B=0.001) D1
+# gives 3.321928 where D2 gives 0.085360. For a fixed T the clamp does bound
+# the result, at log2(T/1e-8), which is 26.575425 at T=1. D1 is the wrong
+# quantity because of its shape at small B, not because it diverges.
+#
+# D2 is therefore canonical. It is also the form specified in
+# docs/lessons/objective-function-evaluation-protocol.md ("log(T+e) - log(B+e)")
+# and the form the flagship campaign ran
+# (analysis/mhb-optimizer-benchmark/si3_config.py: RATIO_EPSILON = 0.1).
+#
+# Reproduce the table with tests/regression/test_log_gap_canonical.py.
+
+#: Epsilon of the canonical definition. Additive, inside each log. Matches the
+#: optimizer default (tools/zebrafish_decima_tools.py ``_compute_objective``)
+#: and the published campaign's ``RATIO_EPSILON``.
+LOG_GAP_EPSILON = 0.1
+
+#: Identifier for the FORMULA FAMILY: natural log, epsilon added inside each
+#: log. It does not identify the epsilon, and it is deliberately the same
+#: string for the 0.1 and 0.01 variants, which differ by up to 1.4846x on the
+#: published pairs. A consumer must read ``log_gap_epsilon`` as well, or
+#: ``log_gap_is_canonical``, which is True only at ``LOG_GAP_EPSILON``. Branch
+#: on those fields rather than on the presence of the ``log_gap`` key: the key
+#: name alone has named several different quantities in this repository.
+LOG_GAP_DEFINITION_ID = "ln_additive_eps"
+
+#: Human-readable formula for the canonical definition.
+LOG_GAP_FORMULA = "ln(target_mean + eps) - ln(background_mean + eps)"
+
+
+def canonical_log_gap(
+    target_mean: float,
+    background_mean: float,
+    epsilon: float = LOG_GAP_EPSILON,
+) -> float:
+    """Return the canonical ``log_gap``: ``ln(T+eps) - ln(B+eps)``.
+
+    This is the quantity the optimizer maximises, the quantity the Pareto
+    ranker sorts on, and the quantity the paper reports. Use it for any new
+    specificity number so a fifth definition does not appear.
+
+    Args:
+        target_mean: Mean predicted activity over the target tasks.
+        background_mean: Mean predicted activity over the background tasks.
+        epsilon: Additive regulariser inside each log. Defaults to
+            ``LOG_GAP_EPSILON``; pass another value only to reproduce a run
+            that used one, and record which value you passed.
+
+    Returns:
+        The log gap, in natural-log units. Positive when the sequence is more
+        active in the target than in the background.
+
+    Raises:
+        ValueError: If ``epsilon`` is not positive, or if either mean is below
+            ``-epsilon``, which would make a log argument non-positive. Both
+            are reported rather than silently clamped: a clamp is what let the
+            previous definition return a value unbounded in the background.
+    """
+    if epsilon <= 0:
+        raise ValueError(f"epsilon must be > 0; got {epsilon!r}")
+    t_arg = float(target_mean) + epsilon
+    b_arg = float(background_mean) + epsilon
+    if t_arg <= 0 or b_arg <= 0:
+        raise ValueError(
+            f"log_gap undefined: target_mean={target_mean!r}, "
+            f"background_mean={background_mean!r} with epsilon={epsilon!r} "
+            f"gives a non-positive log argument. Decima activities are "
+            f"non-negative, so this indicates an upstream problem."
+        )
+    return float(np.log(t_arg) - np.log(b_arg))
+
+
+def log_gap_provenance(epsilon: float = LOG_GAP_EPSILON) -> Dict[str, Any]:
+    """Return the identity block that accompanies a ``log_gap`` in a payload.
+
+    A consumer reading the payload alone can then tell which of the
+    repository's definitions the value holds, without consulting a docstring.
+
+    Merged in by exactly three call sites, which are the ones that emit a
+    canonical value: ``decima_predict`` when a target_celltype is given,
+    ``decima_optimize`` on a single-target non-temporal ``log_gap`` run, and
+    ``pareto_tools.rank_pareto``. It is NOT merged everywhere a ``log_gap`` key
+    appears. ``qc.py`` reports its own epsilon=0.01 variant and declares it with
+    its own ``log_gap_*`` fields; ``grelu_tools.py`` reports an unrelated
+    quantity under ``objective="log_gap"`` and declares nothing. Both are in the
+    PR body as open.
+
+    Args:
+        epsilon: The epsilon the reported value actually used. Pass the run's
+            own value; the returned ``log_gap_is_canonical`` is then False and
+            a consumer is warned rather than misled.
+    """
+    return {
+        "log_gap_definition_id": LOG_GAP_DEFINITION_ID,
+        "log_gap_formula": LOG_GAP_FORMULA,
+        "log_gap_epsilon": float(epsilon),
+        "log_gap_log_base": "e",
+        "log_gap_is_canonical": epsilon == LOG_GAP_EPSILON,
+    }
+
+
+#: Formula for each objective_mode, for the modes where the two scorers on the
+#: ``decima_optimize`` path compute the same expression. ``best_score`` comes
+#: from ``optimize_sequence``'s own scoring loop and ``start_score`` from
+#: ``_compute_objective``, both in tools/zebrafish_decima_tools.py, and
+#: ``improvement`` is their difference. A mode belongs here only when those two
+#: agree, which was checked line by line for each entry:
+#:
+#:   log_gap      loop :1390, helper :1703   both ln(T+eps) - ln(B+eps)
+#:   simple       loop :1400, helper :1705   both target_mean - background_mean
+#:   target_only  loop :1395, helper :1707   both target_mean
+#:
+#: A mode absent from this map reports ``objective_formula = None`` rather than
+#: a guess, and ``OBJECTIVE_FORMULA_CAVEATS`` says why when the reason is known.
+OBJECTIVE_FORMULAS = {
+    "log_gap": LOG_GAP_FORMULA,
+    "simple": "target_mean - background_mean",
+    "target_only": "target_mean",
+}
+
+#: Why a mode has no single nameable formula. Emitted as
+#: ``objective_formula_caveat`` so a payload refusing to name a formula says
+#: what it found instead of going silent.
+OBJECTIVE_FORMULA_CAVEATS = {
+    "hybrid_ratio": (
+        "best_score uses a similarity-weighted background "
+        "(zebrafish_decima_tools.py:1317: target_mean / (weighted_bg + eps)) "
+        "while start_score uses the plain background mean "
+        "(:1709: target_mean / (background_mean + eps)), so improvement "
+        "subtracts two different quantities. Do not compare either against a "
+        "log_gap."
+    ),
+    "hybrid_weighted_ratio": (
+        "best_score uses a similarity-weighted background "
+        "(zebrafish_decima_tools.py:1317: target_mean / (weighted_bg + eps)) "
+        "while start_score uses the plain background mean "
+        "(:1709: target_mean / (background_mean + eps)), so improvement "
+        "subtracts two different quantities. Do not compare either against a "
+        "log_gap."
+    ),
+    "two_phase": (
+        "best_score switches formula at phase_switch_round, from "
+        "target_mean - background_mean to "
+        "target_mean / (weighted_bg + eps), so one run's scores are not on "
+        "one scale."
+    ),
+}
+
+
+#: Formula for a temporal run, which does not score a target-vs-background gap
+#: at all. ``optimize_sequence`` sets ``use_temporal`` from ``temporal_pattern``
+#: (zebrafish_decima_tools.py:888) and then scores with the temporal objective
+#: at :1290, bypassing the objective_mode cascade entirely. Every
+#: ``use_<mode>`` flag is defined with ``and not use_temporal``, so the
+#: cascade's stamping chain falls through to its else-branch, which echoes the
+#: REQUESTED objective_mode (:1673). With the default objective_mode="log_gap",
+#: a temporal run therefore returns objective_mode="log_gap" for a score that is
+#: not a log gap, and it reports background_mean=0.0 (:1293). Naming the
+#: temporal objective here, and withholding the log_gap identity block, is what
+#: stops that echo becoming a false canonical claim.
+TEMPORAL_OBJECTIVE_FORMULA = (
+    "temporal_objective(predictions): pattern-matched trajectory score, "
+    "not a target-vs-background gap; background_mean is reported as 0.0"
+)
+
+
+def _objective_formula(
+    objective_mode: str,
+    multitarget: bool,
+    temporal: bool = False,
+) -> Optional[str]:
+    """Name the formula ``best_score`` was computed with.
+
+    A temporal run is named first, because ``objective_mode`` in its payload is
+    the mode the caller asked for and not the one that scored the run.
+
+    A K-target run does not return a bare gap. ``_compute_multitarget_objective``
+    computes one gap per target against the shared background mean and then
+    takes a soft-min, so the worst target dominates. Reporting that score under
+    the single-target formula would be a new mislabelling of exactly the kind
+    this module now guards against, so the multi-target wrapper is named.
+
+    Returns None when no single expression describes the score. The caller then
+    emits ``objective_formula_caveat`` if ``OBJECTIVE_FORMULA_CAVEATS`` has a
+    reason, so the payload says what it found rather than going quiet.
+    """
+    if temporal:
+        return TEMPORAL_OBJECTIVE_FORMULA
+    inner = OBJECTIVE_FORMULAS.get(objective_mode)
+    if inner is None or not multitarget:
+        return inner
+    return f"soft_min_over_targets(beta) of per-target ({inner})"
+
+
+def _resolved_objective_epsilon(result: Dict[str, Any]) -> float:
+    """Return the epsilon the optimizer actually used for this run.
+
+    ``optimize_sequence`` echoes ``ratio_epsilon`` into its result on the paths
+    that take one. ``decima_optimize`` never overrides the parameter, so the
+    fallback is the optimizer's own default, which equals ``LOG_GAP_EPSILON``.
+    Reading the echoed value keeps the payload honest if that default moves.
+    """
+    echoed = result.get("ratio_epsilon")
+    return float(echoed) if echoed is not None else LOG_GAP_EPSILON
+
+
+# =============================================================================
 # TOOL FUNCTIONS
 # =============================================================================
 
@@ -256,7 +538,16 @@ def decima_predict(
             - std: Standard deviation
             - predictions: Full array (only if return_full=True)
             - target_mean / background_mean / log_gap (only when target_celltype
-              is provided): celltype-specific target-vs-background summary
+              is provided): celltype-specific target-vs-background summary.
+              ``log_gap`` is the canonical ``ln(T+eps) - ln(B+eps)`` with
+              eps=0.1, the quantity a single-target ``decima_optimize`` run
+              with objective_mode="log_gap" maximises. A multi-target run
+              maximises a soft-min over per-target gaps, which is a different
+              quantity; see decima_optimize's ``objective_formula``.
+            - log_gap_definition_id / log_gap_formula / log_gap_epsilon /
+              log_gap_log_base / log_gap_is_canonical (alongside log_gap):
+              which definition the value holds. Branch on
+              ``log_gap_definition_id``, not on the key name.
 
     Example:
         >>> result = decima_predict("ATCGATCG" * 25)
@@ -342,11 +633,13 @@ def decima_predict(
         result["background_count"] = int(len(background_idx))
         result["target_mean"] = target_mean
         result["background_mean"] = background_mean
-        # log_gap = log of target-vs-background expression ratio (positive when
-        # the sequence is more active in the target than the background).
-        result["log_gap"] = float(
-            np.log2(max(target_mean, 1e-8) / max(background_mean, 1e-8))
-        )
+        # Canonical log_gap: the quantity the optimizer maximises and the paper
+        # reports. This key previously held log2(max(T,1e-8)/max(B,1e-8)),
+        # which read 1.5841x to 2.2638x larger on the published pairs. The
+        # provenance block names the formula in the payload so the two can
+        # never be confused again.
+        result["log_gap"] = canonical_log_gap(target_mean, background_mean)
+        result.update(log_gap_provenance())
 
     if return_full:
         result["predictions"] = predictions.tolist()
@@ -481,9 +774,25 @@ def decima_optimize(
     Returns:
         Dict with:
             - best_sequence: Optimized DNA sequence
-            - best_score: Final specificity/objective score
-            - start_score: Initial specificity score
+            - best_score: Final objective score, in the units of objective_mode
+            - start_score: Initial objective score, same units
             - improvement: Score improvement (best - start)
+            - objective_formula: The formula best_score was computed with, or
+              None when no single expression describes it
+            - objective_formula_caveat: Why objective_formula is None, when the
+              reason is known. The hybrid and two_phase modes score
+              best_score and start_score with different expressions, so their
+              improvement subtracts two different quantities.
+            - objective_epsilon: The epsilon that formula used
+            - log_gap_definition_id / log_gap_formula / log_gap_epsilon /
+              log_gap_log_base / log_gap_is_canonical: present only on a
+              single-target, non-temporal run with objective_mode ==
+              "log_gap", which is the case where best_score IS a log_gap.
+              Same block decima_predict emits, so the two are comparable.
+              A multi-target run scores a soft-min over per-target gaps and a
+              temporal run scores the temporal objective while echoing the
+              requested objective_mode, so neither carries the block; read
+              objective_formula for those.
             - num_iterations: Number of iterations run
             - target_mean: Mean activity in target cell types
             - background_mean: Mean activity in background
@@ -693,6 +1002,22 @@ def decima_optimize(
             else float(result["best_score"]) - start_score
         ),
         "objective_mode": result.get("objective_mode", objective_mode),
+        # best_score / start_score / improvement are in the units of
+        # objective_mode. Name that unit in the payload: "log_gap" alone has
+        # meant four different formulas in this repository.
+        "objective_epsilon": _resolved_objective_epsilon(result),
+        "objective_formula": _objective_formula(
+            result.get("objective_mode", objective_mode),
+            bool(result.get("multitarget")),
+            temporal=temporal_pattern is not None,
+        ),
+        "objective_formula_caveat": (
+            None
+            if temporal_pattern is not None
+            else OBJECTIVE_FORMULA_CAVEATS.get(
+                result.get("objective_mode", objective_mode)
+            )
+        ),
         # Multi-target coverage. Present for every run so a summariser cannot
         # claim all K targets were optimized without contradicting these.
         "n_targets_requested": result.get("n_targets_requested"),
@@ -725,6 +1050,24 @@ def decima_optimize(
         "history": history_records,  # Per-round optimization history
         "output_csv": output_csv,  # Path where history was saved
     }
+
+    # On a single-target, non-temporal log_gap run, best_score IS a log_gap, so
+    # it carries the same identity block decima_predict emits and the two
+    # numbers are directly comparable. Two cases are deliberately excluded
+    # because their objective_mode says "log_gap" while the score is something
+    # else:
+    #   multi-target: the score is a soft-min over per-target gaps, so the
+    #       worst target dominates and the value is not a gap.
+    #   temporal: temporal_pattern makes optimize_sequence score with the
+    #       temporal objective and then echo the requested objective_mode, so
+    #       "log_gap" in the payload is the request and not the formula.
+    # objective_formula names the actual formula in both cases.
+    if (
+        output["objective_mode"] == "log_gap"
+        and not output.get("multitarget")
+        and temporal_pattern is None
+    ):
+        output.update(log_gap_provenance(output["objective_epsilon"]))
 
     # Add temporal fields if using temporal objective
     if temporal_pattern is not None:
@@ -783,7 +1126,11 @@ DECIMA_TOOL_SCHEMAS = [
         "description": (
             "Predict regulatory activity of a DNA sequence across 304 zebrafish "
             "cell types at various developmental timepoints. Returns summary statistics "
-            "(mean, max, min, std) of the predicted activity."
+            "(mean, max, min, std) of the predicted activity. With a target_celltype "
+            "the result also carries log_gap and a log_gap_definition_id / "
+            "log_gap_formula / log_gap_epsilon block naming the formula behind the "
+            "value. Read that block before comparing a log_gap against any other "
+            "number: the name alone has meant four different formulas here."
         ),
         "input_schema": {
             "type": "object",

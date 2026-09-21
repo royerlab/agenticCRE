@@ -222,7 +222,25 @@ def _build_design_report(session_dir: Path) -> str:
                 f"- Predicted background activity: **{m['background_mean']:.3f}**"
             )
         if m.get("log_gap") is not None:
-            lines.append(f"- log_gap specificity: **{m['log_gap']:.3f}**")
+            # The QC gate computes its log gap at epsilon 0.01, not the 0.1 the
+            # optimizer maximises and the paper reports, so this line must not
+            # print it under the bare name "log_gap". qc.py now declares the
+            # formula beside the value; print what it declares, and fall back to
+            # naming the epsilon only when an older report carries none.
+            formula = m.get("log_gap_formula")
+            epsilon = m.get("log_gap_epsilon")
+            if formula:
+                label = f"specificity, {formula}"
+            elif epsilon is not None:
+                label = f"specificity, ln(T+{epsilon:g}) - ln(B+{epsilon:g})"
+            else:
+                label = "specificity, QC log gap of undeclared epsilon"
+            lines.append(f"- {label}: **{m['log_gap']:.3f}**")
+            if not m.get("log_gap_is_canonical"):
+                lines.append(
+                    "  - Not the log_gap the optimizer maximises or the paper "
+                    "reports. Do not compare it against one."
+                )
         if m.get("n_off_targets"):
             lines.append(
                 f"- Off-targets above 50% target: "

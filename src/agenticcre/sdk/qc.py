@@ -46,6 +46,40 @@ from typing import Any, Dict, List, Optional
 # =============================================================================
 
 
+#: Epsilon of the log_gap THIS MODULE computes. It is 0.01, not the canonical
+#: 0.1 of agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON, and it stays 0.01
+#: deliberately.
+#:
+#: The reason is that the gate's thresholds were calibrated against a value
+#: measured at this epsilon. ``_score_specificity`` divides by 1.5 and its
+#: anchor is the 1.324 in auto_design/program_mhb.md:213, whose own table
+#: column records epsilon = 0.01. Rescoring the same (target_mean,
+#: background_mean) pair at 0.1 instead lowers the value: over the seven
+#: published arms in analysis/mhb-optimizer-benchmark/sequences/si3_rederived.csv
+#: the 0.01 value is 1.0872x to 1.4846x the 0.1 value, and the specificity
+#: sub-score it produces is 0.0207 to 0.1061 HIGHER than the canonical value
+#: would produce. Both ranges are pinned by
+#: tests/regression/test_log_gap_canonical.py, which derives them from that
+#: CSV rather than restating them.
+#:
+#: So moving this epsilon would retune every specificity sub-score and every
+#: threshold that reads it, silently. Until the anchor and the 1.5 divisor are
+#: re-derived at the canonical epsilon, the gate keeps its own epsilon and
+#: DECLARES it: the report carries log_gap_epsilon, log_gap_formula and
+#: log_gap_is_canonical beside the value, and the rendered table names the
+#: formula in the row label. An unlabelled variant of the paper's metric inside
+#: a quality gate is how the mislabelling this module now declares began.
+QC_LOG_GAP_EPSILON = 0.01
+
+#: Formula family of the value above, in the vocabulary
+#: agenticcre.sdk.tools.decima_tools uses. Same family as the canonical
+#: definition, different epsilon, so a consumer must read both.
+QC_LOG_GAP_DEFINITION_ID = "ln_additive_eps"
+
+#: The formula, written out, for the report to show.
+QC_LOG_GAP_FORMULA = "ln(target_mean + 0.01) - ln(background_mean + 0.01)"
+
+
 class QCStatus(str, Enum):
     PASS = "PASS"
     WARN = "WARN"
@@ -59,7 +93,15 @@ class CREQualityMetrics:
     # Expression / specificity
     target_mean: Optional[float] = None
     background_mean: Optional[float] = None
-    log_gap: Optional[float] = None  # log(T+ε) − log(B+ε)
+    #: ln(T + QC_LOG_GAP_EPSILON) - ln(B + QC_LOG_GAP_EPSILON). NOT the
+    #: canonical log_gap the optimizer maximises and the paper reports, which
+    #: uses epsilon 0.1. The four fields below say so in the payload; read them
+    #: before comparing this against a log_gap from anywhere else.
+    log_gap: Optional[float] = None
+    log_gap_epsilon: Optional[float] = None
+    log_gap_formula: Optional[str] = None
+    log_gap_definition_id: Optional[str] = None
+    log_gap_is_canonical: Optional[bool] = None
 
     # Off-target structure (MHB-benchmark style)
     n_off_targets: int = 0
@@ -149,7 +191,12 @@ class CREQualityReport:
         if m.background_mean is not None:
             lines.append(f"| background_mean | {m.background_mean:.3f} |")
         if m.log_gap is not None:
-            lines.append(f"| log_gap | {m.log_gap:.3f} |")
+            # The row label carries the formula. A bare "log_gap" here read as
+            # the paper's metric, which uses a different epsilon.
+            lines.append(
+                f"| log_gap [{m.log_gap_formula or QC_LOG_GAP_FORMULA}] "
+                f"| {m.log_gap:.3f} |"
+            )
         if m.n_off_targets:
             lines.append(f"| off-targets above 50% target | "
                          f"{m.off_targets_above_50pct_target} / {m.n_off_targets} |")
@@ -252,7 +299,11 @@ def _score_expression(target_mean: Optional[float]) -> Optional[float]:
 def _score_specificity(log_gap: Optional[float]) -> Optional[float]:
     """0..1 score for log-gap specificity.
 
-    Anchor: MHB log_gap baseline = 1.324; 1.5+ is excellent.
+    Anchor: MHB log_gap baseline = 1.324, from auto_design/program_mhb.md:213,
+    whose table column records epsilon = 0.01. The divisor below and this
+    anchor are therefore both on the QC_LOG_GAP_EPSILON scale, and the score
+    is only meaningful for a log_gap computed at that epsilon. 1.5+ is
+    excellent on that scale.
     """
     if log_gap is None:
         return None
@@ -367,9 +418,13 @@ def compute_qc(
         naturalness=naturalness,
     )
     if target_mean is not None and background_mean is not None:
-        eps = 0.01
+        eps = QC_LOG_GAP_EPSILON
         metrics.log_gap = math.log(max(target_mean, 0) + eps) - \
                           math.log(max(background_mean, 0) + eps)
+        metrics.log_gap_epsilon = eps
+        metrics.log_gap_formula = QC_LOG_GAP_FORMULA
+        metrics.log_gap_definition_id = QC_LOG_GAP_DEFINITION_ID
+        metrics.log_gap_is_canonical = False
 
     if background_per_celltype and target_mean is not None:
         metrics.n_off_targets = len(background_per_celltype)

@@ -28,14 +28,23 @@ def test_quality_and_faithfulness_extracted(tmp_path):
     _mk(off, harness=False, T=0.4, B=0.2, seq="ACGT"*50, called=["de_analysis"])
     comp = cmp.build_comparison(on, off)
     assert comp["harness_on"]["quality"]["target_mean"] == 0.9
-    assert math.isclose(comp["harness_on"]["quality"]["log_gap"],
+    # The field is named for its epsilon. A bare "log_gap" key was read as the
+    # paper's metric, which uses epsilon 0.1.
+    assert "log_gap" not in comp["harness_on"]["quality"]
+    assert math.isclose(comp["harness_on"]["quality"]["log_gap_eps1e6"],
                         math.log(0.9 + 1e-6) - math.log(0.1 + 1e-6), rel_tol=1e-6)
+    assert comp["harness_on"]["quality"]["log_gap_epsilon"] == 1e-6
+    assert comp["harness_on"]["quality"]["log_gap_is_canonical"] is False
     assert comp["harness_off"]["quality"]["target_mean"] == 0.4
     # faithfulness present for both arms
     assert "precision_strict" in comp["harness_on"]["faithfulness"]
     assert "precision_strict" in comp["harness_off"]["faithfulness"]
     md = cmp.render_md(comp)
     assert "target_mean" in md and "precision_strict" in md
+    # The rendered table names the formula rather than printing a bare
+    # "log_gap" row.
+    assert "log_gap_eps1e6 [ln(target_mean + 1e-06)" in md
+    assert "is NOT the log_gap the optimizer maximises" in md
 
 def test_handles_missing_design(tmp_path):
     on = tmp_path / "claude-opus-4-8__harness"; on.mkdir()
