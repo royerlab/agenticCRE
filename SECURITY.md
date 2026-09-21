@@ -1,148 +1,138 @@
-# Security Policy
+# Security policy
 
-## API Key Security
+## What this document covers, and what it does not
 
-**⚠️ CRITICAL: Never commit API keys to version control**
+This document covers two things: how to handle credentials in this repository, and how to report
+a vulnerability in it. That is its whole scope.
 
-### Best Practices
+It is not the project's position on safety. Two other documents hold the rest, and a reader
+looking for either of them should go there rather than inferring an answer from this file:
 
-1. **Environment Variables (Recommended)**
-   ```bash
-   # Add to ~/.bashrc or ~/.bash_profile
-   export ANTHROPIC_API_KEY=your_key_here
-   export OPENAI_API_KEY=your_key_here
+| Question | Document |
+|---|---|
+| What the software is for, where its predictions hold, and what its output does not show | [docs/responsible-use.md](docs/responsible-use.md) |
+| What a live agent run is permitted to do on the host machine | [README.md](README.md), section "Security: what a live run grants" |
 
-   # Reload
-   source ~/.bashrc
-   ```
+The second of those is the one most often assumed to live here. It does not. A live agent run
+receives an unsandboxed shell on the machine you start it from, and this document implements no
+control over that. Read the README section before the first live command.
 
-2. **Never Hardcode Keys**
-   ```python
-   # ❌ NEVER DO THIS
-   api_key = "sk-ant-api03-..."
+## Credentials
 
-   # ✅ ALWAYS DO THIS
-   import os
-   api_key = os.environ.get("ANTHROPIC_API_KEY")
-   ```
+**Never commit an API key.**
 
-3. **Check Before Committing**
-   ```bash
-   # Verify no keys in staged files
-   git diff --cached | grep -E "(sk-|sk-ant-)"
-
-   # Check entire repo
-   grep -r "sk-ant-" . --exclude-dir=.git
-   ```
-
-### Protected Patterns (.gitignore)
-
-The following patterns are automatically ignored:
-- `.env` and `.env.*` files
-- `*.key`, `*.pem`, `*.crt` files
-- `secrets/` and `credentials/` directories
-- Any file matching `*_secrets.{yaml,yml,json}`
-- Data directories that may contain sensitive information
-
-### What to Do if a Key is Committed
-
-**If you accidentally commit an API key:**
-
-1. **Immediately rotate the key**
-   - Anthropic: https://console.anthropic.com/settings/keys
-   - OpenAI: https://platform.openai.com/api-keys
-
-2. **Remove from git history**
-   ```bash
-   # Using git-filter-repo (recommended)
-   git filter-repo --path-match 'path/to/file' --invert-paths
-
-   # Or BFG Repo-Cleaner
-   bfg --replace-text passwords.txt
-   ```
-
-3. **Force push (if already pushed)**
-   ```bash
-   git push origin main --force
-   ```
-   **⚠️ Warning:** Force push affects all collaborators
-
-4. **Notify collaborators** to pull the cleaned history
-
-### Secure Configuration
-
-For project-specific configurations:
-
-1. **Use template files**
-   ```bash
-   # Commit template
-   configs/config.template.yaml
-
-   # Ignore actual config
-   configs/config.yaml  # In .gitignore
-   ```
-
-2. **Document setup in README**
-   ```markdown
-   ## Setup
-   1. Copy `config.template.yaml` to `config.yaml`
-   2. Fill in your API keys
-   3. Never commit `config.yaml`
-   ```
-
-### Data Security
-
-**Single-cell data and biological data may contain sensitive information:**
-
-- All `data/` subdirectories are in `.gitignore`
-- Store data outside the repo when possible
-- Use symbolic links if needed: `ln -s /path/to/data data/raw`
-- Document data sources in README without including actual data
-
-### Reporting Security Issues
-
-If you discover a security vulnerability:
-
-1. **Do NOT open a public issue**
-2. Email: [security contact to be added]
-3. Include:
-   - Description of vulnerability
-   - Steps to reproduce
-   - Potential impact
-   - Suggested fix (if any)
-
-### Pre-commit Hooks
-
-We recommend using pre-commit hooks to prevent accidental commits:
+### Keep keys in the environment
 
 ```bash
-# Install pre-commit
-pip install pre-commit
-pre-commit install
+# Add to ~/.bashrc or ~/.bash_profile (~/.zshrc on macOS)
+export ANTHROPIC_API_KEY=your_key_here
+export OPENAI_API_KEY=your_key_here
 
-# Add detect-secrets hook
-# Edit .pre-commit-config.yaml to include:
-# - repo: https://github.com/Yelp/detect-secrets
-#   rev: v1.4.0
-#   hooks:
-#   - id: detect-secrets
+# Reload
+source ~/.bashrc
 ```
 
-### CI/CD Security
+### Never hard-code a key
 
-When setting up CI/CD:
+```python
+# Wrong: the key is in the source file.
+api_key = "<paste-key-here>"
 
-1. **Use GitHub Secrets** for API keys
-2. **Never log API keys** in CI output
-3. **Use repository secrets**, not environment variables in YAML
-4. **Rotate keys** if CI configuration changes
+# Right: the key stays in the environment.
+import os
+api_key = os.environ.get("ANTHROPIC_API_KEY")
+```
 
-### Additional Resources
+The wrong example above carries an inert placeholder. A secret scanner therefore leaves this
+file alone, and a reader cannot mistake the example for a real credential.
 
-- [GitHub: Removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
-- [OWASP: Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
-- [Anthropic Security Best Practices](https://docs.anthropic.com/claude/docs/security-best-practices)
+### Check before you commit
+
+```bash
+# Staged files only
+git diff --cached | grep -E "sk-(ant-)?[A-Za-z0-9]"
+
+# Whole tree, excluding this file, which contains the patterns themselves
+grep -rI "sk-ant-" . --exclude-dir=.git --exclude=SECURITY.md
+```
+
+Exclude `SECURITY.md` from the second command. Without the exclusion it matches the search
+patterns printed above and reports a hit that is not a key.
+
+### Patterns `.gitignore` already covers
+
+- `.env` and `.env.*`
+- `*.key`, `*.pem`, `*.crt`
+- `secrets/` and `credentials/`
+- Any file matching `*_secrets.{yaml,yml,json}`
+- The data directories, which may hold unpublished data
+
+### If a key reaches the history
+
+Do these in order.
+
+1. Rotate the key first, before anything else. Anthropic:
+   https://console.anthropic.com/settings/keys OpenAI: https://platform.openai.com/api-keys
+2. Remove it from the history with `git filter-repo --path-match 'path/to/file' --invert-paths`,
+   or with BFG Repo-Cleaner.
+3. Force-push only if the commit already reached the remote. A force push rewrites history for
+   every collaborator.
+4. Tell the collaborators to pull the rewritten history.
+
+### Project configuration
+
+Commit a template and ignore the filled-in file. Commit `configs/config.template.yaml` and add
+`configs/config.yaml` to `.gitignore`. Document the copy step in the README.
+
+## Data
+
+Single-cell and imaging data in this project may be unpublished, and some of it belongs to
+collaborators.
+
+- Four `data/` subdirectories are in `.gitignore`: `data/raw/`, `data/processed/`,
+  `data/profiles/` and `data/similarities/` (`.gitignore`). No other `data/` path is ignored, and
+  29 files under `data/` are tracked (`git ls-files data/ | wc -l`). Put new data in one of those
+  four directories, or add the path to `.gitignore` before the first commit. Do not assume a
+  `data/` path is ignored because of where it sits.
+- Keep data outside the repository where you can. Use a symlink: `ln -s /path/to/data data/raw`.
+- Record the source of each dataset in `docs/reference/DATA.md` without committing the data.
+
+Eight zebrafish data artifacts are lab-internal. `src/agenticcre/data/data_manifest.yaml`
+records a planned Zenodo deposition for each one and no record identifier yet: every `doi` field
+reads `TBD`. The zebrafish checkpoint is different. The manifest gives it Zenodo record 20348536
+and DOI 10.5281/zenodo.20348536, and records that as of 2026-09-10 the published file under that
+record is the wrong checkpoint, with a re-upload pending. Read the manifest entry before you
+treat either as published. `README.md`, section "Model weights and access", holds the rest.
+
+## Pre-commit hooks
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+To add secret scanning, put the `Yelp/detect-secrets` hook in `.pre-commit-config.yaml`.
+
+## CI and CD
+
+Store keys as GitHub repository secrets. Never print a key into CI output. Rotate a key whenever
+the CI configuration changes.
+
+## Reporting a vulnerability
+
+Do not open a public issue.
+
+**Security contact: not yet set. A maintainer must fill this in.** Until it is filled in, report
+privately to a maintainer through whatever channel you already use to reach them.
+
+Include the description, the steps to reproduce, the impact, and a suggested fix if you have one.
+
+## Further reading
+
+- [GitHub: removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+- [OWASP secrets-management cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
+- [Anthropic security best practices](https://docs.anthropic.com/claude/docs/security-best-practices)
 
 ---
 
-**Last Updated:** November 17, 2025
+Last reviewed 2026-09-17.
