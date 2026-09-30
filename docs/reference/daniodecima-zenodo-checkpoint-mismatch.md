@@ -20,17 +20,58 @@ correct download still fails at model load.
 
 Both live in one directory on the HPC and both are 2,062,750,524 bytes.
 
-| File | md5 | Role |
-|---|---|---|
-| `epoch=5-step=5514.ckpt` | `c15bb5c184ac8685253dde9b1fc01388` | **The one to publish.** Lowest validation loss. What every result used. |
-| `last.ckpt` | `46b73ffeba2469aabed01064bcc715c4` | Final epoch. **Currently on Zenodo** as `DanioDecima-Human_Decima_rep0.ckpt`. |
+| File | epoch | global_step | md5 | Role |
+|---|---|---|---|---|
+| `epoch=5-step=5514.ckpt` | 5 | 5,514 | `c15bb5c184ac8685253dde9b1fc01388` | **The one to publish.** Validation minimum. What every AgenticCRE result used. |
+| `last.ckpt` | **14** | **13,785** | `46b73ffeba2469aabed01064bcc715c4` | Where training stopped. **Currently on Zenodo** as `DanioDecima-Human_Decima_rep0.ckpt`. |
 
 The Zenodo record lists md5 `46b73ffeba2469aabed01064bcc715c4` for
 `DanioDecima-Human_Decima_rep0.ckpt`, which is `last.ckpt`. That is how the
 mismatch was identified: the published md5 was compared against both local files.
 
-The difference between the two is small but real. Epoch 5 is the best validation
-loss; `last.ckpt` is simply wherever training stopped.
+**Correction, 2026-09-30.** An earlier version of this document called the
+difference "small but real". That was wrong, and understated it badly. The two
+checkpoints are **nine epochs apart** — `epoch=5` is the validation minimum the
+monitor kept, and `last.ckpt` is where training ran out under
+`early_stopping_patience: 10`, so it is nine epochs past that minimum. Read
+directly out of the two checkpoint files:
+
+```
+epoch=5-step=5514.ckpt     epoch=5   global_step=5514   early_stopping_patience=10
+last.ckpt                  epoch=14  global_step=13785  early_stopping_patience=10
+```
+
+They are different models, not two saves of one.
+
+## Swapping the file changes which published numbers reproduce
+
+This is the part that makes the re-upload a decision rather than a correction,
+and it was missing from the first version of this document.
+
+**Measured 2026-09-24 (by a separate investigation, not re-verified here):** on
+rep0, `last.ckpt` predicts about **22% lower** notochord activity than the
+`epoch=5` checkpoint — mean T 1.9647 against 1.6089. The two agree closely in
+*rank* (notochord-column r = 0.957) while disagreeing in *level*, which is the
+combination most likely to go unnoticed.
+
+The same investigation reports that Evolutionary Scale's published within-gene
+correlations reproduce with `last.ckpt` and **not** with `epoch=5`: on the 3,835
+held-out genes at 16 hpf, `last.ckpt` gives r = 0.7774 / 0.2432 / 0.2199 on the
+raw / centered / z-scored notochord panels against ES's reported
+0.78 / 0.24 / 0.22, while `epoch=5` gives 0.7695 / 0.3018 / 0.2398 and matches
+none of them.
+
+So publishing `epoch=5` in place of the current file will make the record stop
+reproducing the correlations ES has already reported. That may well still be the
+right thing to do — `epoch=5` is the validation minimum and is what every
+AgenticCRE result used — but it is a deliberate choice about which set of
+published numbers the record should reproduce, and whoever owns the record should
+make it knowingly. The alternative is to publish **both files, each named with its
+epoch**, and let consumers choose; that costs 2 GB and removes the ambiguity
+permanently.
+
+Whichever route is taken, a T or an r from one checkpoint is not comparable to one
+from the other unless both name the checkpoint file.
 
 ## Where the local files are
 
@@ -89,9 +130,12 @@ download reports success; the failure arrives later and names something unrelate
 
 ## What to correct
 
-**1. Publish the epoch 5 checkpoint.** Upload
+**1. Publish the epoch 5 checkpoint — knowing what that changes.** Upload
 `checkpoints/epoch=5-step=5514.ckpt` and confirm the record reports md5
-`c15bb5c184ac8685253dde9b1fc01388`.
+`c15bb5c184ac8685253dde9b1fc01388`. Read "Swapping the file changes which
+published numbers reproduce" above first: this replaces the checkpoint that
+reproduces ES's reported correlations with the one that does not. Publishing both
+files, each named with its epoch, is the option that avoids having to choose.
 
 **2. Expect a new record id.** Zenodo cannot replace a file inside a published
 record. A re-upload creates a **new version** with a **new record id**. Consumers
