@@ -339,6 +339,28 @@ def evolve(*args, **kwargs):
     )
 
 
+def scan_sequences(*args, **kwargs):
+    """Not reimplemented: scans sequences against real JASPAR position-weight matrices.
+
+    Present so that `monkeypatch.setattr("grelu.interpret.motifs.scan_sequences", ...)`
+    can resolve its dotted target. pytest imports the module to resolve a string
+    target, so without this entry the patch call raises ModuleNotFoundError before
+    the test body runs, which is what took nine tests in
+    tests/unit/test_jaspar_real_api.py red on plain-pip CI.
+
+    It raises rather than returning plausible hits on purpose. The tests that reach
+    this guard against FABRICATED motif output -- p-values underflowing to zero,
+    hits scored over ambiguous N bases, counts emitted without a basis. A stand-in
+    that invented hits would be the defect those tests exist to catch.
+    """
+    raise NotImplementedError(
+        "tests.grelu_stub does not reimplement grelu.interpret.motifs.scan_sequences, "
+        "which scans against real JASPAR matrices. Every unit test that reaches it "
+        "patches it; an unpatched call is a test bug, not a missing feature. A test "
+        "that needs REAL scanning belongs behind @requires_grelu."
+    )
+
+
 # --------------------------------------------------------------------------
 # installation
 # --------------------------------------------------------------------------
@@ -372,6 +394,14 @@ _MODULE_CONTENTS = {
     },
     "grelu.resources": {"load_model": load_model},
     "grelu.design": {"evolve": evolve},
+    # Added 2026-09-21. tests/unit/test_jaspar_real_api.py patches
+    # "grelu.interpret.motifs.scan_sequences" by DOTTED STRING, and pytest
+    # imports the module to resolve that. The table previously declared no
+    # grelu.interpret, so `import grelu` succeeded while `import
+    # grelu.interpret` failed -- which is why CI reported
+    # "No module named 'grelu.interpret'" and not "No module named 'grelu'".
+    "grelu.interpret": {},
+    "grelu.interpret.motifs": {"scan_sequences": scan_sequences},
 }
 
 _BANNER = (

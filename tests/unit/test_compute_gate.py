@@ -50,9 +50,17 @@ class TestFactsArePresent:
         """Regression: pinning Ledidi on a GPU-reachable machine (where the
         probe recommends ISM) rendered "pinned: ledidi, costing about 16
         minutes" and then a Why paragraph explaining greedy ISM. The block
-        named one optimizer and described the other."""
+        named one optimizer and described the other.
+
+        The profile is INJECTED, not probed. Probed, this test asserted an
+        override that only exists on hardware where the probe recommends
+        something other than the pin. On a CI runner -- no GPU, no SLURM --
+        recommend_optimizer returns "ledidi", which equals the pin, so no
+        override is rendered and the assertion below failed. That is one of the
+        ten failures that took main red at 9c11580; it has nothing to do with
+        gReLU, despite arriving in the same CI log."""
         monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
-        block = get_compute_environment_block(interactive=True)
+        block = get_compute_environment_block(interactive=True, profile=_gpu_machine())
 
         pinned_line = next(
             ln for ln in block.splitlines() if "pinned for this run" in ln
@@ -86,19 +94,36 @@ class TestFactsArePresent:
 
     def test_ledidi_on_a_gpu_never_quotes_the_retracted_number(self, monkeypatch):
         """0.8 min came from pre-fix runs that changed zero bases. A machine
-        that can reach a GPU must not be told Ledidi costs it."""
-        from agenticcre.sdk.compute import probe_compute
+        that can reach a GPU must not be told Ledidi costs it.
 
-        if not probe_compute().can_reach_a_gpu():
-            pytest.skip("this machine cannot reach a GPU")
-
+        Injected rather than probed, for the same reason as _laptop(): gated on
+        real hardware this skipped on every CI runner, so the retracted 0.8 min
+        could have come back without any automated check noticing."""
         monkeypatch.setenv(DEFAULT_OPTIMIZER_ENV, "ledidi")
         pinned_line = next(
-            ln for ln in get_compute_environment_block(interactive=True).splitlines()
+            ln for ln in get_compute_environment_block(
+                interactive=True, profile=_gpu_machine()
+            ).splitlines()
             if "pinned for this run" in ln
         )
         assert "0.8" not in pinned_line, pinned_line
         assert "unmeasured" in pinned_line.lower(), pinned_line
+
+
+def _gpu_machine():
+    """A GPU compute node, where the probe recommends ISM.
+
+    Mirrors _laptop(). Pinning Ledidi against this profile is what makes the
+    probe and the pin disagree, which is the only condition under which the
+    block renders an override paragraph at all.
+    """
+    from agenticcre.sdk.compute import ComputeProfile
+
+    return ComputeProfile(
+        device="cuda", gpu_name="NVIDIA RTX A6000", gpu_count=1, gpu_vram_gb=48.0,
+        cpu_count=64, ram_gb=512.0, slurm_available=True, node_type="compute",
+        platform_system="Linux", platform_machine="x86_64", torch_version="2.4.0",
+    )
 
 
 def _laptop():
