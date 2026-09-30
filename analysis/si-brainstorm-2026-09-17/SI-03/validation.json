@@ -1,0 +1,9 @@
+{
+  "rows": 25,
+  "shared_starts": 5,
+  "source_summaries_verified": 25,
+  "score_formula_max_abs_error": 4.440892098500626e-16,
+  "real_scaffold_verified": true,
+  "ledidi_corrected_setpoint": 5.0,
+  "synthetic_values": false
+}

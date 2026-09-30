@@ -1,0 +1,10 @@
+# Rendered drafts are local-only.
+*.png
+*.pdf
+*.svg
+__pycache__/
+# Full session snapshot retained on HPC; the portable renderer uses curated tables.
+/data/raw/
+/data/runs-run4.json
+/derived/marks_verified.csv
+/verification.json

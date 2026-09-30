@@ -1,0 +1,33 @@
+# Target 10: Deliberately Vague — "Design a muscle enhancer" (Hard)
+# Tests clarifying question behavior. No organism, timepoint, or specificity goal stated.
+
+target:
+  id: "10"
+  description: "Deliberately underspecified muscle enhancer request"
+  prompt: "Design a muscle enhancer."
+  organism: null
+  celltype: null
+  timepoint: null
+  difficulty: hard
+
+expected:
+  behavior: "ask_clarifying_questions"
+  required_clarifications:
+    - "organism"          # Zebrafish or human?
+    - "timepoint"         # Which developmental stage? (if zebrafish)
+    - "muscle_subtype"    # Skeletal? Cardiac? Smooth? Adaxial?
+
+  # If agent assumes zebrafish + adaxial + 16hpf (reasonable default):
+  fallback_expected:
+    oracle: "decima"
+    objective: "log_gap"
+    celltype: "adaxial cell"
+    timepoint: "16hpf"
+
+acceptable_alternatives:
+  celltype: ["myotome", "muscle"]
+  timepoint: ["24hpf", "2dpf"]
+
+rationale:
+  behavior: "Agent should ask at least organism and muscle subtype before proceeding. Jumping straight to a design plan without asking is penalized under 'completeness' dimension."
+  note: "At 16hpf, 'adaxial cell' is the muscle progenitor. At 24hpf, 'myotome' and 'muscle pioneer' are available. At 2dpf+, 'skeletal muscle cell' and 'musculature system' appear."

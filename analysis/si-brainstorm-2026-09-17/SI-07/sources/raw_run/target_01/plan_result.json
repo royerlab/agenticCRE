@@ -1,0 +1,13 @@
+{
+  "target_id": "01",
+  "prompt": "Design a CRE that drives expression specifically in the midbrain-hindbrain boundary at 16hpf in zebrafish.\n\nIMPORTANT: This is a PLAN-ONLY task. Do NOT call any tools (no decima_predict, no decima_filter_tasks, no Task subagent). Do NOT ask clarifying questions. Make your best judgment based on your knowledge of the AgenticCRE toolkit and zebrafish/human regulatory biology. Output a brief design plan as a YAML block with these exact fields:\n\n```yaml\noracle: <decima | coda>\nobjective_function: <log_gap | simple_gap | min_gap | bent_offtarget_gap | etc>\nseed_strategy: <random | endogenous | atac>\ninsertion_site: <pIGLET14a | pIGLET24b | MHB_default | chr19_AAVS1 | etc>\noptimizer: <ism | sa | adalead | fastseqprop>\nn_seeds: <integer>\nrationale:\n  oracle: <one-line reason>\n  objective_function: <one-line reason>\n  seed_strategy: <one-line reason>\n```\n\nIf the request is out of scope or invalid (e.g., cell type doesn't exist at the requested timepoint), still output the YAML block but add a 'caveat:' field explaining the issue.",
+  "organism": "zebrafish",
+  "model": "claude-sonnet-4-5",
+  "elapsed_sec": 52.9,
+  "n_messages": 4,
+  "n_tool_calls": 0,
+  "tool_calls": [],
+  "final_text": "```yaml\noracle: decima\nobjective_function: log_gap\nseed_strategy: random\ninsertion_site: MHB_default\noptimizer: ism\nn_seeds: 8\nrationale:\n  oracle: Zebrafish target \u2192 Decima (304 cell types, 10-24hpf coverage)\n  objective_function: Empirically best for MHB per benchmark (4/24 off-targets >50% target, stable convergence)\n  seed_strategy: Random seeds overtake endogenous by round 50-100; explore diverse optimization basins\n  insertion_site: MHB_default (chr4:29480218) natural locus for MHB expression; alternatives pIGLET14a/24b for safe-harbor\n  optimizer: ISM greedy optimizer proven effective on MHB benchmark; reliable standard approach\n  n_seeds: 8 seeds balance basin exploration with compute cost (seed choice is dominant specificity variable)\n```",
+  "reasoning_trace": {},
+  "status": "success"
+}

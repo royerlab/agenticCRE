@@ -1,0 +1,296 @@
+{
+  "results/peaks-parts-list/epidermis/validation_stats_daniocell.json": {
+    "tissue": "epidermis",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "epidermis",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": -0.37293233082706767,
+    "spearman_pvalue": 0.1053477229621267,
+    "decima_log_gap_mean": -0.2342711660494888,
+    "decima_log_gap_std": 0.3934137132942576,
+    "decima_log_gap_range": [
+      -0.5342172865779644,
+      0.7801629371903516
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/epidermis/validation_stats_zebrahub.json": {
+    "tissue": "epidermis",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "epidermal cell",
+    "timepoint": "19hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 26,
+    "spearman_rho_v3_vs_decima": -0.3533834586466165,
+    "spearman_pvalue": 0.12640665077932206,
+    "decima_log_gap_mean": -0.6352633089304189,
+    "decima_log_gap_std": 0.27161099071098516,
+    "decima_log_gap_range": [
+      -0.9099186164432451,
+      -0.01203660387044736
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/hatching_gland/validation_stats_daniocell.json": {
+    "tissue": "hatching_gland",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "hatching gland",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": 0.14736842105263157,
+    "spearman_pvalue": 0.5352473458918693,
+    "decima_log_gap_mean": -0.07510857168039901,
+    "decima_log_gap_std": 0.0709140725506789,
+    "decima_log_gap_range": [
+      -0.21769033991080855,
+      0.07276482074332247
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/hatching_gland/validation_stats_zebrahub.json": {
+    "tissue": "hatching_gland",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "hatching gland cell",
+    "timepoint": "16hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 24,
+    "spearman_rho_v3_vs_decima": -0.24962406015037594,
+    "spearman_pvalue": 0.28851258969719185,
+    "decima_log_gap_mean": -0.09209205074936785,
+    "decima_log_gap_std": 0.07699476910764178,
+    "decima_log_gap_range": [
+      -0.22614111814704674,
+      0.03189621199446613
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/hemangioblasts/validation_stats_daniocell.json": {
+    "tissue": "hemangioblasts",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "hemangioblasts",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": -0.22255639097744356,
+    "spearman_pvalue": 0.3456206337468547,
+    "decima_log_gap_mean": 0.6149394427466955,
+    "decima_log_gap_std": 0.5628722521986134,
+    "decima_log_gap_range": [
+      0.15635095907421004,
+      2.1504390526535473
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/hemangioblasts/validation_stats_zebrahub.json": {
+    "tissue": "hemangioblasts",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "hematopoietic system",
+    "timepoint": "16hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 24,
+    "spearman_rho_v3_vs_decima": -0.35639097744360904,
+    "spearman_pvalue": 0.12298631080226882,
+    "decima_log_gap_mean": 0.15627876570513463,
+    "decima_log_gap_std": 0.3634869989157704,
+    "decima_log_gap_range": [
+      -0.2244933593312346,
+      0.9982005478266295
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/hindbrain/validation_stats_daniocell.json": {
+    "tissue": "hindbrain",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "hindbrain",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": 0.1639097744360902,
+    "spearman_pvalue": 0.4898669433807742,
+    "decima_log_gap_mean": -0.5717054617774567,
+    "decima_log_gap_std": 0.18356555069622701,
+    "decima_log_gap_range": [
+      -0.9848308994430139,
+      -0.26440974277169804
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/hindbrain/validation_stats_zebrahub.json": {
+    "tissue": "hindbrain",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "hindbrain neural tube",
+    "timepoint": "19hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 26,
+    "spearman_rho_v3_vs_decima": 0.05413533834586466,
+    "spearman_pvalue": 0.8206745196973446,
+    "decima_log_gap_mean": -0.17831057317442048,
+    "decima_log_gap_std": 0.11586840274827459,
+    "decima_log_gap_range": [
+      -0.4254017643836061,
+      0.14528590676784514
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/midbrain_hindbrain_boundary/validation_stats_daniocell.json": {
+    "tissue": "midbrain_hindbrain_boundary",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "midbrain-hindbrain boundary",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": 0.32481203007518794,
+    "spearman_pvalue": 0.16232315576999945,
+    "decima_log_gap_mean": -0.948064626105368,
+    "decima_log_gap_std": 0.131158612859163,
+    "decima_log_gap_range": [
+      -1.2541223211713652,
+      -0.6837154843814326
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/midbrain_hindbrain_boundary/validation_stats_zebrahub.json": {
+    "tissue": "midbrain_hindbrain_boundary",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "midbrain hindbrain boundary",
+    "timepoint": "16hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 24,
+    "spearman_rho_v3_vs_decima": 0.051127819548872175,
+    "spearman_pvalue": 0.8304946161837171,
+    "decima_log_gap_mean": -0.06908803978247662,
+    "decima_log_gap_std": 0.10571533964449206,
+    "decima_log_gap_range": [
+      -0.2633770422089161,
+      0.12618754724430703
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/neural_crest/validation_stats_daniocell.json": {
+    "tissue": "neural_crest",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "neural crest",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": 0.05714285714285714,
+    "spearman_pvalue": 0.8108800461568323,
+    "decima_log_gap_mean": -0.12897521295355333,
+    "decima_log_gap_std": 0.20189794992083995,
+    "decima_log_gap_range": [
+      -0.7922378957333156,
+      0.16106611272701876
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/neural_crest/validation_stats_zebrahub.json": {
+    "tissue": "neural_crest",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "neural crest",
+    "timepoint": "16hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 24,
+    "spearman_rho_v3_vs_decima": 0.22406015037593985,
+    "spearman_pvalue": 0.34228635081121406,
+    "decima_log_gap_mean": -0.0201494017695463,
+    "decima_log_gap_std": 0.11262667721126805,
+    "decima_log_gap_range": [
+      -0.17072611161562878,
+      0.16004763657943188
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/optic_cup/validation_stats_daniocell.json": {
+    "tissue": "optic_cup",
+    "decima_version": "daniocell",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "optic cup",
+    "timepoint": "14-21",
+    "n_seeds": 20,
+    "n_tasks": 1047,
+    "n_target_tasks": 1,
+    "n_background_tasks": 73,
+    "spearman_rho_v3_vs_decima": 0.4526315789473684,
+    "spearman_pvalue": 0.04507568878304835,
+    "decima_log_gap_mean": -1.4471052399936863,
+    "decima_log_gap_std": 0.20044658518364955,
+    "decima_log_gap_range": [
+      -1.8617011961322527,
+      -1.106861899916502
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  },
+  "results/peaks-parts-list/optic_cup/validation_stats_zebrahub.json": {
+    "tissue": "optic_cup",
+    "decima_version": "zebrahub",
+    "checkpoint_dir": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+    "celltype": "optic vesicle",
+    "timepoint": "16hpf",
+    "n_seeds": 20,
+    "n_tasks": 304,
+    "n_target_tasks": 1,
+    "n_background_tasks": 24,
+    "spearman_rho_v3_vs_decima": -0.051127819548872175,
+    "spearman_pvalue": 0.8304946161837171,
+    "decima_log_gap_mean": -0.11616951685140316,
+    "decima_log_gap_std": 0.11383539859710141,
+    "decima_log_gap_range": [
+      -0.3025736194650084,
+      0.06707546376396456
+    ],
+    "fp_name": "EBFP",
+    "insertion_site": "pIGLET14a"
+  }
+}

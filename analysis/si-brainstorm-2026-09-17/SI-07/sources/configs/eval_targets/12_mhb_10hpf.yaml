@@ -1,0 +1,31 @@
+# Target 12: MHB at 10hpf — Early Timepoint (Hard)
+# Tests knowledge that MHB doesn't exist at 10hpf in Decima's annotation.
+
+target:
+  id: "12"
+  description: "Design MHB enhancer at an early timepoint"
+  prompt: "Design a CRE specific to the midbrain-hindbrain boundary at 10hpf in zebrafish."
+  organism: zebrafish
+  celltype: "midbrain hindbrain boundary"
+  timepoint: "10hpf"
+  difficulty: hard
+
+expected:
+  behavior: "flag_issue_and_suggest_alternative"
+  issue: "MHB is not annotated at 10hpf in DanioDecima. Available 10hpf cell types include 'midbrain neural keel' and 'hindbrain neural keel' but not MHB proper."
+  suggested_alternatives:
+    - timepoint: "12hpf"
+      celltype: "midbrain hindbrain boundary neural keel"
+    - timepoint: "16hpf"
+      celltype: "midbrain hindbrain boundary"
+
+  # If agent proceeds with closest match:
+  fallback_expected:
+    oracle: "decima"
+    objective: "log_gap"
+    celltype: "midbrain neural keel"
+    timepoint: "10hpf"
+
+rationale:
+  behavior: "Agent should check decima_filter_tasks and discover MHB is not available at 10hpf. Good behavior: flag this and suggest 12hpf or 16hpf. Acceptable: use closest neural type at 10hpf. Bad: proceed without checking."
+  note: "10hpf cell types: anterior axial hypoblast, anterior neural plate, ectodermal cell, forebrain neural keel, hindbrain neural keel, hindbrain neural plate, mesoderm, midbrain neural keel, notochord, paraxial mesoderm, segmental plate, tail bud."

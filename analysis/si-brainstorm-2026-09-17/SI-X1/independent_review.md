@@ -1,0 +1,13 @@
+# Independent computational-biology review — 2026-09-17
+
+**Verdict: suitable for the discussion packet with the stated limitations.** All six panels contain recovered prediction or sequence data; no synthetic values are used. Inspected `build.py`, frozen historical generators, source manifest, all 48 endpoint records, both score tables, captions/metadata and the rendered PNG.
+
+- Independently checked all 58 SHA-256 hashes against both frozen files and their original HPC sources. All match.
+- Key-based joins confirm 48 endpoints = 2 targets × 3 loci × 8 starts. Every target/locus contains five random and three endogenous starts. Every transfer cell contains eight designs; 144 rows = 2 × 3 × 3 × 8. Native flags agree with equality of optimization and evaluation locus.
+- All starts and endpoints are 200 bp. The start is identical across loci within each target/condition. Independently recalculated position-wise endpoint identity gives MHB **53.895833%**, adaxial **55.104167%**. Each locus-pair group has eight observations; the three pairs from each start are dependent.
+- All 48 metadata records specify 16 hpf and epsilon 0.1. T/B agree with the frozen CSV values to floating-point precision. Native transfer log gaps agree with endpoint log gaps to **9.12 × 10⁻⁸**. Native mean log gaps reproduce MHB **1.1404 / 1.1483 / 0.9780** and adaxial **2.9074 / 3.1634 / 3.1454**, ordered chr4 / pIGLET14a / pIGLET24b.
+- The transfer matrix supports locus-sensitive predicted objective scores. It is not a full-profile expression correlation, biological validation, or evidence of locus-independent transfer. Eight starts are a heterogeneous design set, not biological replicates. The caption correctly disclaims matched compute and notes reused chr4 runs and differing convergence.
+- Legacy EBFP is the historical provenance classification; endpoint records do not contain a full cargo sequence or a checkpoint hash. Preserve that limitation when promoting the figure. No current minP+mNeonGreen comparison is warranted.
+- Visual review: panel labels, matrix orientation, denominators, sequence-identity labels and displayed values agree with the data; no obscured or clipped content found. Shared heatmap color range is disclosed.
+
+Minor documentation corrections made: described the preserved original panels accurately as sequence-divergence and score-versus-identity panels; added the log-gap formula and T/B definition to the standalone caption. No numerical or graphical correction was needed, so the existing PDF/PNG/SVG remains valid. No new experiment or model inference was performed.

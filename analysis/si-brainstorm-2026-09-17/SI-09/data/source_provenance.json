@@ -1,0 +1,32 @@
+[
+  {
+    "source_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/eval/score_mammalian_resolution.py",
+    "local_path": "data/source/score_mammalian_resolution.py",
+    "sha256": "48638575e7051e84a01f2dd5f2936a26467374a6815f27b88fc6f45afa2ff842",
+    "tracked": true
+  },
+  {
+    "source_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/e2e-tests/mammalian_resolution_ground_truth.json",
+    "local_path": "data/source/mammalian_resolution_ground_truth.json",
+    "sha256": "28f8a4255ddd2b1d0b861015f7829bd27d558ac4a4c931e12f9328c78e0dd3e0",
+    "tracked": true
+  },
+  {
+    "source_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/e2e-tests/mammalian_resolution_eval.py",
+    "local_path": "data/source/mammalian_resolution_eval.py",
+    "sha256": "6eb0a41cdea5c3fdf4a407a05cf83b4f1c7279668a5369ec21b37ead0a39d59b",
+    "tracked": true
+  },
+  {
+    "source_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/evaluation/mammalian-celltype-resolution-eval.md",
+    "local_path": "data/source/mammalian-celltype-resolution-eval.md",
+    "sha256": "9fded20b7a57db1e9fd06d528a79da72525656effbc71b2e0f37394cf35af024",
+    "tracked": true
+  },
+  {
+    "source_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/tests/unit/test_resolution_scorer.py",
+    "local_path": "data/source/test_resolution_scorer.py",
+    "sha256": "ef4b0c98b2e1a41637db5ce2bb326256f5c49b60804d5fb6a3473f3a06b27bcf",
+    "tracked": true
+  }
+]

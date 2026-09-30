@@ -1,0 +1,39 @@
+{
+  "id": "SI-X1",
+  "title": "Cross-locus ISM and score transfer",
+  "status": "REAL_DATA",
+  "claim": "Similar native objective scores can accompany divergent final sequences and locus-sensitive predicted score transfer.",
+  "sources": [
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
+    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/cross_locus/plot_cross_locus_panels.py",
+    "sources_manifest.json (58 exact source paths)"
+  ],
+  "limitations": [
+    "Optional cross-locus promotion; no existing numbered SI slot.",
+    "Legacy EBFP experiment context according to historical provenance; endpoint metadata does not independently encode the full cargo sequence.",
+    "Five random and three endogenous starts per target are a heterogeneous design set, not eight biological replicates.",
+    "Chr4 runs are reused historical runs; loci have different convergence histories, so this is not a matched-compute comparison.",
+    "Identities compare optimized 200-bp elements at corresponding positions; the three locus pairs per start are not independent replicates.",
+    "Predicted log-gap transfer is not full-profile expression correlation or wet-lab transfer.",
+    "Mean transfer heatmaps summarize eight designs per cell; per-design data are supplied."
+  ],
+  "panels": [
+    {
+      "label": "A / D",
+      "title": "Native objective scores",
+      "evidence": "48 recorded endpoints across 2 targets \u00d73 loci \u00d78 starts."
+    },
+    {
+      "label": "B / E",
+      "title": "Sequence identity",
+      "evidence": "Identity recalculated from 48 archived best sequences; common start sequence checked within every condition."
+    },
+    {
+      "label": "C / F",
+      "title": "Transferred scores",
+      "evidence": "144 saved cross-locus predictions; 8 designs per heatmap cell."
+    }
+  ],
+  "regenerate": "python build.py"
+}

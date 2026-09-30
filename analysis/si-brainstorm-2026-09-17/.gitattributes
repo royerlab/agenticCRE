@@ -1,0 +1,4 @@
+# Preserve byte-exact frozen inputs, including source line endings.
+SI-*/data/** -text -whitespace
+SI-*/sources/** -text -whitespace
+SI-*/provenance/** -text -whitespace

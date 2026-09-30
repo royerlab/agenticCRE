@@ -1,0 +1,64 @@
+{
+  "id": "SI-04",
+  "title": "Marker-anchored discovery: an MHB worked example",
+  "status": "REAL_DATA",
+  "claim": "The pax2a window picker overlaps two hand-curated fragments; marker-anchored candidate discovery does not itself ensure target-specific expression predictions.",
+  "sources": [
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/jaccard_report.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/biologist_report_mhb_pax2a_validation.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/raw_peaks_response.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_candidates_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.npy",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_tasks_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.candidate_order.txt",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/summary_daniocell.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/slurm_33416073.out",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/01_validate_mhb_pax2a.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/03_validate_candidates_daniodecima.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/04_overlay_endogenous_on_pareto.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/submit_03_validate_candidates_zebrahub_decima.sh",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/src/agenticcre/sdk/tools/decima_tools.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/docs/research/biologist-peaks-distal-pareto-overlay.md",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/epidermis/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/epidermis/decima_validation_zebrahub.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hatching_gland/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hatching_gland/decima_validation_zebrahub.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hemangioblasts/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hemangioblasts/decima_validation_zebrahub.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hindbrain/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hindbrain/decima_validation_zebrahub.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_zebrahub.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/neural_crest/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/neural_crest/decima_validation_zebrahub.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/optic_cup/decima_validation_daniocell.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/optic_cup/decima_validation_zebrahub.csv"
+  ],
+  "limitations": [
+    "Panel A is a conceptual schematic with no numerical evidence.",
+    "This draft narrows the original across-tissues claim to MHB. The two-fragment recovery test is pax2a-specific.",
+    "Panel C is a saved model prediction on legacy chr4+EBFP, not the current wet-lab scaffold or an experimental activity assay.",
+    "The 14 candidates are designs, not biological replicates; no inferential confidence interval is claimed.",
+    "Other tissue parts-list predictions use pIGLET14a+EBFP and are not pooled into this figure.",
+    "The original overlay mixes loci and log-gap pseudocounts (0.01 endogenous versus 0.1 historical); this draft plots T/B only.",
+    "Frozen upstream code is an audit archive; CPU build.py is the self-contained regeneration path."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Discovery logic",
+      "evidence": "CONCEPTUAL \u2014 workflow schematic; no synthetic measurements"
+    },
+    {
+      "label": "B",
+      "title": "Fragment recovery",
+      "evidence": "REAL_DATA \u2014 two archived coordinate overlaps, Jaccard 0.808 and 0.923; coordinates independently recomputed"
+    },
+    {
+      "label": "C",
+      "title": "Discovery does not ensure specificity",
+      "evidence": "REAL_DATA \u2014 14 saved Zebrahub predictions, verified from the 14\u00d7304 prediction matrix; 1 MHB and 24 background heads at 16 hpf"
+    }
+  ],
+  "regenerate": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py"
+}

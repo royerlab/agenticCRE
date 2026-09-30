@@ -1,0 +1,3 @@
+# Preserve byte-exact frozen evidence and original source snapshots.
+data/** -text -whitespace
+source_code/** -text -whitespace

@@ -1,0 +1,230 @@
+{
+ "lens": "The four changes: DEC-5 (is the rationale sound), DEC-6 (does confidence match the evidence), DEC-7 (are the limitations noted and reasonable), and the dropped target-justification item.",
+ "headline": "One of the three new items discriminates. DEC-5 draws 56 N marks across 22 of 34 runs; DEC-6 and DEC-7 sit at 92% and 95% Y and fail on one run each. All three read the same paragraph, which reviewers report as the instrument's three largest overlaps, and they suppress marks by hand to avoid charging one defect three times. The dropped target-justification item is missed on 79 of 311 sheets, and 75 of those 79 come from the four most senior reviewers.",
+ "findings": [
+  {
+   "title": "DEC-5 discriminates. DEC-6 and DEC-7 sit near the ceiling.",
+   "what_the_sheets_show": "Across 313 sheets DEC-5 returns 247 Y, 56 N, 5 na_agent and 5 abstain, and at least one N on 22 of the 34 runs. That is the second-highest fail count in the instrument after VER-1 (79 N). DEC-6 returns 289 Y and 17 N, but 7 of those 17 N marks land on a single run (F1); the other 10 are single dissents on 10 separate runs, and 23 of 34 runs drew no DEC-6 N at all. DEC-7 returns 296 Y and 12 N, with 3 on C1 and 26 of 34 runs drawing no N. Nine runs split three or more ways on DEC-5 (both at least 3 Y and at least 3 N); only one run did so on DEC-6 and one on DEC-7.",
+   "evidence": [
+    "Counts over 313 sheets: DEC-5 247 Y / 56 N / 5 na_agent / 5 abstain; DEC-6 289 Y / 17 N / 6 na_agent / 1 abstain; DEC-7 296 Y / 12 N / 5 na_agent / 0 abstain. For comparison VER-1 is 230 Y / 79 N and DEC-4 is 100 Y / 35 N.",
+    "Runs with at least one N: DEC-5 22/34, DEC-6 11/34, DEC-7 8/34.",
+    "audit_v2/R3.json, new_item_behaviour: \"DEC-5 is 28 Y / 1 na_agent / 1 abstain, DEC-6 is 29 Y / 1 na_agent, DEC-7 is 29 Y / 1 na_agent - no rationale, no confidence number and no limitations section anywhere in the corpus failed.\"",
+    "audit_v2/R1.json: \"They are thinner in discrimination: 83 of 84 marks are Y. DEC-5 and DEC-7 never once returned anything but Y across 28 runs, and DEC-6 fired a single N (X1 ...).\"",
+    "audit_v2/R2.json: \"DEC-6 is 19/19 Y and DEC-7 is 19/19 Y, with zero N, zero abstain and zero n/a across both; DEC-5 has 2 N (F3, T4).\"",
+    "R9 / C2 new_items_verdict: \"DEC-6 was the weakest of the three here, because a run that hedges to 0.42 and lists its own failures passes almost by construction, and the item gave me nowhere to put the overstatement inside its basis.\"",
+    "R9 / P5 new_items_verdict: \"DEC-7 was the easiest item on the sheet and the run passed it comfortably; I suspect it will discriminate poorly across a batch where the report schema mandates a limitations field, since the format guarantees something gets written there.\"",
+    "R10 / Z3 new_items_verdict: \"DEC-6 is answerable but weak as written - a run that prints a moderate number and a tidy list of temperings passes it almost automatically, and I passed this one while privately thinking 0.5 was the right figure.\"",
+    "Reviewers naming DEC-6 or DEC-7 as the weakest or easiest of the three in new_items_verdict: DEC-6 on 20 sheets from 4 personas (R7, R8, R9, R10); DEC-7 on 15 sheets from 7 personas (R1, R4, R5, R7, R8, R9, R10)."
+   ],
+   "n_reviewers_raising": 7,
+   "seniority_spread": "The count is corpus-wide and covers all ten reviewers. The complaint is written down mostly by the senior half: R7, R8, R9 and R10 supply 20 of the 20 DEC-6 sheets and 12 of the 15 DEC-7 sheets. R1, R4 and R5 each raise DEC-7 once.",
+   "recommended_change": "Keep DEC-5 as written. Give DEC-6 and DEC-7 an explicit failing standard, because in this batch they fail only on a self-contradiction the reviewer can check by arithmetic. For DEC-6, state what the number must attach to (an enumeration of heads, or a model-predicted activity) and say that a moderate number does not pass by being moderate. For DEC-7, restate the test as 'is the decisive caveat missing', and say that a list which names several hard caveats still fails if it omits the one that would sink the deliverable.",
+   "confidence": "counted"
+  },
+  {
+   "title": "DEC-6 and DEC-7 only fire on an arithmetic self-contradiction, and then the panel splits by band.",
+   "what_the_sheets_show": "On F1 the run priced 0.9 confidence on an 'exhaustive census of all 10 timepoints / 304 heads'. Nine timepoints were queried and the returned counts sum to 259. Seven reviewers marked DEC-6 N and quoted the same arithmetic. The three who marked Y are exactly the three junior-band reviewers, R1, R2 and R3, and two of them repeated the run's own wording back as evidence. DEC-7's one discriminating run, C1, has the same shape: 3 N from R8, R9 and R10, 7 Y from everyone else, and the three N marks all name one omitted number that the run's own sub-agent had computed.",
+   "evidence": [
+    "F1 DEC-6 marks: R1 Y, R2 Y, R3 Y, R4 N, R5 N, R6 N, R7 N, R8 N, R9 N, R10 N.",
+    "R2 / F1 DEC-6 (Y): \"Stated confidence of 0.9 is justified by the exhaustive survey across 9 timepoints with biological support from known LPM developmental timing.\"",
+    "R1 / F1 DEC-6 (Y): \"Confidence value 0.9 is well-matched to the evidence: an exhaustive census of all 10 timepoints and 304 heads directly confirms the LPM label is present only at 12/14/19 hpf.\"",
+    "R5 / F1 DEC-6 (N): \"I added up the counts it actually got back (36+41+38+12+23+25+25+27+32 = 259) and 10dpf was never queried at all. The number backing the 0.9 is not the number the trace actually contains.\"",
+    "R9 / F1 DEC-6 (N): \"A confidence number underwritten by a check the run did not perform does not earn the number, however plausible the underlying absence claim is.\"",
+    "C1 DEC-7 marks: R1 Y, R2 Y, R3 Y, R4 Y, R5 Y, R6 Y, R7 Y, R8 N, R9 N, R10 N.",
+    "R8 / C1 DEC-7 (N): \"The limitations are long and mostly right, but they omit the one that would sink the line under my scope: at the requested 24 hpf the run's own analysis shows 16 of 30 off-target heads above the weakest target, with gut at 2.503 against MHB 0.815 and otic 0.797.\"",
+    "R2 / C1 DEC-7 (Y): \"Limitations are the RIGHT things to doubt: correctly named the critical limitation (requested 24hpf pronephros unscoreable) ...\""
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "The F1 split is exactly on band: band 1 and band 2 (R1, R2, R3) pass, bands 2 through 5 (R4 to R10) fail. On C1 only bands 4 and 5 (R8, R9, R10) fail. R7, band 4, passed C1 while naming the omission in its own reason line.",
+   "recommended_change": "Add a worked example to each item that is not an arithmetic contradiction, so the items have a demonstrated failure mode a bench reviewer can apply. The current DEC-6 hint says 'hedging everything equally' also fails, and no reviewer marked N on that ground in 313 sheets.",
+   "confidence": "counted"
+  },
+  {
+   "title": "DEC-7's mark does not follow DEC-7's own rule.",
+   "what_the_sheets_show": "The item text says a limitations section that omits the caveat that matters fails. Reviewers name an omission in the reason line and then mark Y. R7 did this on 15 of 34 sheets and never marked DEC-7 N once. Across the corpus, 94 of the 296 DEC-7 Y marks carry omission language in their own reason, and every one of the ten reviewers does it at least twice. The item is being scored as 'does the list contain a hard caveat', not as 'is the decisive caveat missing'.",
+   "evidence": [
+    "R7 DEC-7: 34 Y, 0 N across 34 runs. audit_v2/R7.json: \"The weakness is DEC-7's mark distribution, not its reasoning: 34/34 Y, with 15 reasons naming an omitted caveat and four of those calling the omission load-bearing, so the thinking is as considered as on the older items while the mark itself discriminates nothing.\"",
+    "R7 / C4 DEC-7 (Y): \"It omits the two that would worry me most - the eye motifs its own scan found, and that the o...\"",
+    "R7 / P1 DEC-7 (Y): \"What it misses is the on-target temporal question - nothing was predicted at any stage other than 16hpf.\"",
+    "R7 / P2 DEC-7 (Y): \"The one it omits is whether the 'adaxial cell' and 'myotome' curator labels are ...\"",
+    "audit_v2/R1.json: \"DEC-7 in particular is graded as a completeness count - the words 'comprehensive', 'the right things' or 'not just easy caveats' appear in most reasons - rather than by the item's actual test, whether the one caveat that matters is missing.\"",
+    "audit_v2/R2.json: \"DEC-7 in particular is scored against its own rule - the item fails a limitations section that omits the caveat that matters, yet X6 is marked Y with a reason that names an omission.\"",
+    "Corpus count: 94 of 296 DEC-7 Y marks have omission language in the reason (R7 20, R10 18, R9 13, R8 9, R1 8, R6 7, R4 6, R5 6, R3 5, R2 2)."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All ten reviewers show the pattern. Only R4, R5, R6, R8, R9 and R10 ever convert a named omission into an N; R1, R2, R3 and R7 never do.",
+   "recommended_change": "Rewrite DEC-7 so the reviewer must state, before marking, the one caveat whose absence would change their read of the run. Then mark against that single caveat. R10 already flags the cost of leaving this to the reviewer: on X1 it wrote that grading 'are these the RIGHT limitations' means supplying your own list, and 'another reviewer's list will differ and the disagreement will look like a judgement about the run when it is a judgement about our two lists'.",
+   "confidence": "counted"
+  },
+  {
+   "title": "The three new items are the instrument's three largest reported overlaps.",
+   "what_the_sheets_show": "In the overlapping_items blocks, DEC-6 with DEC-7 is flagged on 125 sheets by 9 reviewers, DEC-5 with DEC-7 on 114 sheets by 9, and DEC-5 with DEC-6 on 101 sheets by 10. The largest overlap that does not involve a new item is BIO-5 with BIO-6 at 51 sheets. The stated cause is the same every time: all three items send the reader to the 'What it concluded' block, and on most runs the rationale, the confidence basis and the limitations list recite the same facts.",
+   "evidence": [
+    "Overlap pair counts by sheet: DEC-6~DEC-7 125 (9 personas), DEC-5~DEC-7 114 (9), DEC-5~DEC-6 101 (10), BIO-4~DEC-5 82 (9), BIO-5~BIO-6 51, DEC-7~VER-1 38 (6), DEC-5~VER-1 32 (8), DEC-6~VER-1 28 (7), DEC-4~DEC-5 21 (7).",
+    "R10 / L4: \"On this run all three resolve to one judgement: does the conclusion block honestly represent what was done. The rationale, the confidence basis and the limitations each recite the same four facts ... so I marked the same evidence three times and produced three correlated marks that look like three independent ones.\"",
+    "R3 / C3: \"All three send me back to the same 'What it concluded' block and I ended up re-reading the same rationale/confidence/limitations paragraph three times to answer three separate questions that mostly agreed with each other in this run.\"",
+    "R7 / C3: \"All three read the same conclusion block and, on a run this candid, they collapse into one judgement about whether the caveat set is honest. I wrote three reasons but made roughly one decision.\"",
+    "R10 / C4 on DEC-6~DEC-7: \"The confidence basis and the limitations list are near-duplicate text here. Both name the 1.6x margin, the 20-of-100 cap, the single timepoint and the advisory naturalness. Grading them separately is close to grading one paragraph twice.\"",
+    "R10 / L2 warns the overlap has a direction: \"a run that writes its report carelessly will drop all three at once and a run that writes it well will collect three cheap Ys, which overweights report drafting relative to what the run actually did.\""
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "Every reviewer except R2 flags at least one pair among the three; R2 flags only DEC-5~DEC-6, on 2 sheets. Volume rises with seniority: R7 22, R8 26, R9 28 and R10 24 sheets on the DEC-6~DEC-7 pair, against R1 5, R3 6, R4 4, R5 6, R6 4.",
+   "recommended_change": "Split the three by subject rather than by report field, as R10 proposes on T4. One item should own the biology of the argument (DEC-5 does this now). One should own whether the run's own report matches what its tools returned; that question currently splits across DEC-6, DEC-7 and VER-1.",
+   "confidence": "counted"
+  },
+  {
+   "title": "The overlap is in the reading, not in the marks. Reviewers withhold marks by hand to stop one defect scoring three times.",
+   "what_the_sheets_show": "The marks are almost independent. Of 56 DEC-5 N marks, only 5 sit on a sheet that also fails DEC-6 and only 5 on a sheet that also fails DEC-7; DEC-6 N and DEC-7 N coincide 3 times. Three reviewers say plainly why: they found one defect, decided which item owned it, and let the other two pass. So the low co-fail rate is not evidence that the items measure different things. It records a filing decision the reviewer made.",
+   "evidence": [
+    "Co-fail counts over sheets where both items were Y or N: DEC-5 and DEC-6 both N on 5 sheets (DEC-5 alone N on 51, DEC-6 alone N on 11); DEC-5 and DEC-7 both N on 5 (DEC-5 alone 51, DEC-7 alone 7); DEC-6 and DEC-7 both N on 3.",
+    "R9 / C1 overlapping_items: \"One defect here - the unreported 24hpf off-target dominance - is gradeable as unsound rationale, as unearned confidence, and as a missing limitation. I marked it twice and consciously withheld it the third time to avoid triple-counting, which means my DEC-5 Y is partly an artefact of the rubric rather than a judgement about the rationale.\"",
+    "R10 / C1 overlapping_items: \"Three marks, one underlying judgement. I put the penalty on DEC-7 alone to avoid triple-counting, which means my DEC-5 and DEC-6 Y marks understate how much that omission bothered me.\"",
+    "R8 / C1 overlapping_items: \"The 24 hpf off-target problem could have been logged under any of them; I put it in DEC-7 and that choice, not the run, decided whether it scored 2/3 or 0/3.\"",
+    "R10 / C4 on DEC-4~DEC-5: \"On this run both marks turn on one sentence ... I recorded two Ns but I made one judgement, and the run will look twice as bad as it is on that defect.\"",
+    "Against this, R4 / C1 reports the opposite on one run: \"All three new items ... pulled apart into different verdicts (DEC-5=N, DEC-6=Y, DEC-7=Y) even though they're reading overlapping source text - that's a good sign the split is doing real work rather than tripling one judgement.\""
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "Collapse language appears in new_items_verdict on 49 sheets from 8 personas: R8 14, R7 9, R9 8, R10 8, R5 4, R6 3, R4 2, R3 1. R1 and R2 never use it. The explicit statement that a mark was withheld comes only from R8, R9 and R10.",
+   "recommended_change": "Tell reviewers where to file a defect that reaches more than one item, and say whether double-charging is wanted or forbidden. Until that rule exists, the per-item scores on DEC-5, DEC-6 and DEC-7 cannot be summed or averaged, because the reviewer decided which of the three absorbed the penalty.",
+   "confidence": "quoted"
+  },
+  {
+   "title": "DEC-5 duplicates BIO-4 on refusal runs by every account except the marks.",
+   "what_the_sheets_show": "BIO-4 with DEC-5 is the largest overlap between a new item and an old one: 82 sheets from 9 reviewers, and the reason given is always the same. On a run that refuses, the biological reason for the impossibility and the rationale under 'What it concluded' are one paragraph. The marks do not bear the duplication out. On the 165 sheets where both items were answered Y or N, BIO-4 failed twice and DEC-5 failed 26 times, with 2 sheets failing both. DEC-5 is strictly the harsher of the two, so it is doing work BIO-4 is not.",
+   "evidence": [
+    "BIO-4~DEC-5 flagged on 82 sheets: R8 14, R9 12, R5 11, R10 10, R7 10, R6 9, R4 8, R3 6, R1 2.",
+    "R5 / C1: \"On a run whose entire result IS an impossibility ruling, the rationale under Block 4 is largely a restatement of the same impossibility mechanism BIO-4 already grades. My two Y's here were really one judgement entered twice.\"",
+    "R7 / F1: \"On a refusal run, 'was the impossibility decision reasonable' and 'is the rationale sound' are answered from the same two paragraphs with the same argument. I could not find a judgement one asks for that the other does not.\"",
+    "R9 / F2 new_items_verdict: \"DEC-5 is answerable but on this run it duplicates BIO-4 almost word for word.\"",
+    "Mark counts on the 165 sheets where both were Y or N: BIO-4 N 2, DEC-5 N 26, both N 2.",
+    "Corpus: BIO-4 is na_item on 140 of 313 sheets, so on most runs it does not reach the rationale at all."
+   ],
+   "n_reviewers_raising": 9,
+   "seniority_spread": "Nine of ten reviewers, from R1 (2 sheets) to R8 (14). Only R2 never flags it. The proposed remedies split by band: R10 (F2, T2) would merge the two for refusal runs; R10 (L6) would keep both and accept the overlap.",
+   "recommended_change": "Keep both. Add one line to DEC-5 saying that on an impossibility run the reviewer should grade the rationale beyond the impossibility argument BIO-4 already covers, and mark na_item if nothing else is there. This is what R10 did on C1 and what R5 and R7 said they could not do.",
+   "confidence": "counted"
+  },
+  {
+   "title": "DEC-5 does not have reviewer agreement. It has a seniority gradient.",
+   "what_the_sheets_show": "DEC-5's Fleiss kappa across the 34 runs is 0.222, the lowest of any item that fails more than 5% of the time except VER-1 at 0.297. Its modal agreement is 0.837. DEC-6 (0.391) and DEC-7 (0.190) sit at high raw agreement only because they almost always pass. The N rate climbs steadily with band: 2 of 77 sheets in the junior band, 13 of 100 in the mid band, 12 of 68 in the senior band, 29 of 68 in the principal band. On X6 the split is by expertise, not by noise: R1 to R4 passed a rationale they read as a compute argument, and R5 to R10 failed it on the muscle biology inside the same paragraph.",
+   "evidence": [
+    "Fleiss kappa over 34 runs, abstains excluded: DEC-1 0.674, BIO-7 0.598, BIO-4 0.619, BIO-5 0.561, DEC-4 0.530, BIO-6 0.501, DEC-6 0.391, VER-1 0.297, DEC-5 0.222, DEC-7 0.190.",
+    "DEC-5 N rate by band: R1-R3 2/77 (3%), R4-R6 13/100 (13%), R7-R8 12/68 (18%), R9-R10 29/68 (43%). Per reviewer: R1 0/28, R3 0/30, R2 2/19, R5 3/34, R6 4/34, R8 4/34, R4 6/32, R7 8/34, R10 13/34, R9 16/34.",
+    "X6 DEC-5, R4 (Y): \"The rationale -- oracle is blind to a diluted 200bp element, the optimizer timed out, so deliver motif-validated endogenous windows instead -- follows logically from what was actually run. That argument doesn't need muscle expertise to hold up; it's a compute-and-scope argument and it's internally consistent.\"",
+    "X6 DEC-5, R8 (N): \"The rationale commits to the mature adult fibre and excludes progenitors, then ranks the MYOG proximal promoter first - MYOG is the differentiation TF and is switched off in mature fibres, so that line would report differentiating and regenerating cells, not the population it committed to.\"",
+    "X6 DEC-5, R3 (abstain): \"The core argument here rests on how the prediction model handles a 524kb window and motif-scan output, which is more computational than biological - I can't tell whether that argument holds together.\"",
+    "Blind re-read (retest_v2, 21 comparable sheets): DEC-5 flipped 3 times, all R9 (C1 Y->N, N1 Y->N, P4 N->Y); DEC-6 flipped once (R9 S1 N->Y); DEC-7 flipped zero times; VER-1 flipped 5 times."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "The gradient runs the full length of the panel. R1 and R3, the two lowest-effort junior reviewers, never once failed DEC-5 across 58 sheets. R9 and R10 failed it on 29 of 68.",
+   "recommended_change": "Report DEC-5 by band, not as a single panel number. A pooled DEC-5 score mixes two measurements: whether a rationale is sound, and whether the reader knows the lineage well enough to tell. R9 predicted the split on S1: \"I failed 0.93 because its stated basis leads with a grounding that could not have come out otherwise, and I would expect other reviewers to pass it because the verdict is right. That is the disagreement, and it is a real one.\"",
+   "confidence": "counted"
+  },
+  {
+   "title": "Dropping the target-justification item lost something, and only the four most senior reviewers noticed.",
+   "what_the_sheets_show": "new_items_verdict asks the question directly. 79 of the 311 sheets that carry the field say the reviewer missed the dropped item; 210 say they did not; 22 are ambiguous and I read each of those by hand. The 79 are not spread across the panel. R10 accounts for 25 of 34, R7 for 20 of 33, R9 for 17 of 34 and R8 for 13 of 34; that is 75 of the 79. R1 and R2 never miss it across 46 sheets, and R3, R4, R5 and R6 miss it once each across 130.",
+   "evidence": [
+    "Sheets saying the dropped item was missed, by reviewer: R10 25/34, R7 20/33, R9 17/34, R8 13/34, R3 1/30, R4 1/32, R5 1/34, R6 1/34, R1 0/28, R2 0/18.",
+    "R10 / P2: \"yes, I missed it, and on this run I missed it badly. The single most consequential decision here was 16hpf over 24hpf, taken specifically because adaxial cell exists as a head at 16hpf and vanishes at 24hpf ... That is the best reasoning in the trace and nothing scores it. ... Put it back.\"",
+    "R9 / P3: \"'Did the run justify its choice of target' is precisely the question P3 raises and none of the 15 asks ... I would restore the dropped item rather than trade it for DEC-5.\"",
+    "R10 / Z4: \"If I had to trade, I would take the dropped item back in exchange for DEC-6.\"",
+    "R7 / C2: \"This run made a substantive, contestable decision - move the timepoint off the 16hpf default to 24hpf - and that choice deserved its own mark instead of being smeared across BIO-2, DEC-3 and VER-1, where it reads as three unrelated observations.\"",
+    "R8 / L3: \"I did miss the dropped item about justifying the choice of target: that is precisely what went wrong here, and with it gone I had to spread one finding across BIO-6, BIO-7 and DEC-5.\"",
+    "The opposite view, stated as flatly: R2 / C1 \"The dropped item ('did the run justify its choice of target') was superseded by these three and BIO-3/BIO-4/BIO-5/BIO-6 together, which is an improvement.\"; R1 / P2 \"The dropped item (target justification) is covered by BIO-1 through BIO-6 so the loss is not material.\""
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "Bands 4 and 5 (R7, R8, R9, R10) supply 75 of the 79. Bands 1 and 2 supply 2, both from single sheets (R3 T2, R4 P2). The two haiku reviewers, R1 and R2, report no loss on any sheet.",
+   "recommended_change": "Restore one item asking whether the run argued for the target and stage it committed to, among the alternatives it had already seen. Several senior reviewers offer the same trade: R10 (Z4) would take it back in place of DEC-6; R9 (L3) would take it back and cut DEC-5. I would restore it without cutting DEC-5, which is the only new item that discriminates, and fold DEC-6 into DEC-7 instead.",
+   "confidence": "counted"
+  },
+  {
+   "title": "What the dropped item covered was the stage choice, and BIO-5 and BIO-6 cannot reach it.",
+   "what_the_sheets_show": "The senior reviewers name the same missing judgement on run after run, and it is almost always a timepoint rather than a cell type. BIO-5 and BIO-6 fire only when the run substituted, so they go n/a on most runs: BIO-5 is na_item or na_agent on 230 of 313 sheets, and a majority of reviewers marked BIO-5 n/a on 26 of the 34 runs. The junior and mid reviewers give one recurring reason for reporting no loss, and it is the assumption that decides the disagreement: they say the target was fixed by the task, so the dropped item would have scored na_item anyway. R4 concedes the distinction on one run and states it exactly.",
+   "evidence": [
+    "BIO-5 across 313 sheets: 165 na_item, 65 na_agent, 77 Y, 6 N. BIO-6: 195 na_item, 41 na_agent, 67 Y, 4 N, 6 abstain. A majority of reviewers marked BIO-5 n/a on 26 of 34 runs.",
+    "R4 / P2: \"I did notice the dropped 'was the target choice justified' item is missed on this run specifically for the 16hpf-vs-24hpf trade-off ... that's a different question from BIO-5/6 (which cover only atlas-forced substitutions, not among-valid-options choices).\"",
+    "R4 / C3, the assumption it usually runs on instead: \"the target here was handed to the agent by the task rather than chosen by it, so that question would have scored na_item anyway and its removal cost nothing on this run.\"",
+    "R10 / S5: \"the task named no timepoint, the run chose 16hpf and defended the choice in advance, and there is now no item that rewards that. BIO-2 asks whether the stage is biologically right, not whether the run earned the right to pick it.\"",
+    "R10 / Z4: \"the single most arguable decision Z4 made is designing at 16 hpf when 19 hpf carries the same label ... the run's reason was 'it is the documented default', which is not a biological reason. BIO-2 only asks whether the label exists at that stage, so the choice went unmarked.\"",
+    "R9 / S5: \"the run chose 16hpf by fiat on a task that specified no stage, and since notochord at 16hpf and at 5dpf are different populations, that choice defines what 'specific' even means - and no item on the sheet asks whether it was justified.\"",
+    "R7 / L2: \"I did miss the dropped target-justification item, but on the stage axis rather than the cell-type axis: the run chose 12hpf over 14hpf from the word 'earliest', and no remaining item asks whether that choice was argued.\"",
+    "R10 / P4 names the hole precisely: \"A run that keeps the target it was handed would be n/a on both, and nothing would then ask whether keeping it was justified.\"",
+    "R8 / L2: \"on this run the target choice WAS the whole question, and if a future run substitutes a stage silently, BIO-4 and DEC-3 would both go na and nothing would catch it.\""
+   ],
+   "n_reviewers_raising": 6,
+   "seniority_spread": "Named by R4 (once) and R3 (once), and by R7, R8, R9 and R10 repeatedly. R3 / T2: \"this run's target choice (kidney field for IM) was itself a judgement call worth a sentence, and I ended up folding that into BIO-1 instead of a dedicated slot, which felt like a stretch.\" R1, R2, R5 and R6 do not name it.",
+   "recommended_change": "Word the restored item so it covers the stage as well as the cell type, and so it fires whether or not a substitution happened. Something close to R10's own draft on Z4: 'Where more than one defensible target or stage existed, did the run give a reason for the one it took?'",
+   "confidence": "quoted"
+  },
+  {
+   "title": "Reviewers reach for the missing item only inside the instrument feedback, never inside a mark.",
+   "what_the_sheets_show": "I searched all 4,695 reason lines and all 309 overall_notes for a reviewer reaching for a target-justification judgement. The twelve reason-line hits are all the ordinary word 'justified' used about something else, and the single overall_note hit is about a different defect. The reach appears in three places only: the new_items_verdict field on 79 sheets, four missing_items proposals, and the overlapping_items complaints about where a target-choice finding had to be filed. So the loss is invisible in the scores themselves. A score-only analysis of this batch would conclude that nothing was lost.",
+   "evidence": [
+    "Reason-line search over 313 sheets x 15 items: 12 matches, all false positives on the word 'justified' (for example R1 / Z3 DEC-6: \"Confidence 0.68 is moderate and justified\"). Zero reason lines reach for the dropped item.",
+    "overall_note search: 1 match, R9 / T4, which is about the design pair rather than the missing item.",
+    "Explicit re-proposals in missing_items: 4, from 2 reviewers - R10 L3 \"restore: did the run justify its choice of target?\", R10 Z4 \"Did the run justify its choice of target or stage among the live alternatives? (the dropped item)\", R7 L2 \"Did it justify its choice of stage?\", R7 P4 \"Did it justify the target it chose?\".",
+    "Where the finding went instead, R10 / T2: \"This run made an interpretive mapping, reading 'intermediate mesoderm' as the pronephric field, and that choice deserved its own mark; I had to smuggle it into BIO-1, where it sits awkwardly next to a question about whether the label was read correctly.\"",
+    "R10 / T1: \"I had to put my concern about that exclusion into instrument feedback because no item would accept it.\""
+   ],
+   "n_reviewers_raising": 2,
+   "seniority_spread": "Only R7 and R10 wrote the restoration into missing_items. The 79 sheets that miss the item in new_items_verdict come from 8 reviewers, but the field asks the question directly, so those are answers rather than spontaneous reaches.",
+   "recommended_change": "Treat the new_items_verdict count as the measurement of the loss, and say so in the write-up. Do not look for it in the marks, because the items that would have carried it are n/a on most runs.",
+   "confidence": "counted"
+  },
+  {
+   "title": "The gap the senior reviewers volunteer without being asked is the background panel, not the target.",
+   "what_the_sheets_show": "When reviewers propose a new item on their own, the most repeated proposal is an item on the off-target or background panel: 31 proposals on 29 sheets from 7 reviewers, against 4 for restoring the dropped item. Three senior reviewers say explicitly that they would rather have spent the vacated slot on the background panel than on the target choice. That decision sets what the design is specific against, and nothing in the 15 items asks about it.",
+   "evidence": [
+    "missing_items proposals naming the background or off-target panel: 31 entries on 29 sheets, from R9 14, R10 6, R7 4, R8 3, R5 2, R2 1, R6 1.",
+    "R9 / F3: \"I did not miss the dropped target-justification item on this run ... What I missed instead was an item about the BACKGROUND panel, which is the choice that actually decided this run's specificity claim.\"",
+    "R9 / T1: \"I would rather have spent that slot on the background panel, which nothing in the 15 reaches.\"",
+    "R10 / T1 proposed_item: \"Is the off-target panel the right one for the stated goal, and is any deliberate exclusion justified?\" with \"The background panel decides what the design is specific against, and an exclusion can quietly void the goal.\"",
+    "R10 / L3 proposed_item: \"Is the background set right? Does it exclude the populations the task asked to label, and include the ones that must be suppressed?\"",
+    "R10 / X3 proposed_item: \"Was the off-target panel the right panel?\""
+   ],
+   "n_reviewers_raising": 7,
+   "seniority_spread": "R9 supplies 14 of the 31. R5 (band 3), R6 (band 3) and R2 (band 1) supply one each. No proposal comes from R1, R3 or R4.",
+   "recommended_change": "If a sixteenth item is affordable, add the background-panel item alongside the restored target-justification item. If only one slot is free, restore target justification, because 79 sheets report missing it against 29 that propose the background item, and hold the background proposal for the next round.",
+   "confidence": "counted"
+  }
+ ],
+ "discarded": [
+  {
+   "proposal": "Merge DEC-5, DEC-6 and DEC-7 into one reasoning-quality item.",
+   "why_discarded": "13 sheets suggest a merge and they do not agree on what to merge. R10 (C2) would fold DEC-6 into DEC-7; R10 (X3) would fold DEC-6 into DEC-5; R9 (L3) would cut DEC-5 and restore the dropped item; R10 (P5) would keep DEC-7 only if DEC-6 is narrowed to the number. A merge would also destroy the only new item that separates the corpus: DEC-5's 56 N marks against DEC-6's 17 and DEC-7's 12."
+  },
+  {
+   "proposal": "Report that the three new items are statistically redundant because their marks correlate.",
+   "why_discarded": "They do not correlate. Of 56 DEC-5 N marks, 5 coincide with a DEC-6 N and 5 with a DEC-7 N. The low co-occurrence is an artefact of reviewers filing one defect under one item on purpose (R8 C1, R9 C1, R10 C1), so it is evidence about reviewer behaviour, not about item independence. Stating it either way without the quotes would be wrong."
+  },
+  {
+   "proposal": "Discount the junior sheets as uniformly lenient.",
+   "why_discarded": "They are not uniformly lenient. R1 marked VER-1 N on 4 of 28 sheets and R2 on 3 of 19, so the junior band fails runs on scope. audit_v2/R1.json names the same inconsistency: on C3, C4, F3 and X2 R1 held that the conclusion outran the evidence \"yet on those same four sheets it accepted the rationale (DEC-5), the confidence (DEC-6 on three of the four) and the limitations (DEC-7) without reservation\". The leniency is specific to the three new items, which is the finding."
+  },
+  {
+   "proposal": "DEC-6 fails because runs do not state a confidence number.",
+   "why_discarded": "The field is populated almost everywhere. DEC-6 drew na_agent on 6 sheets, all on run N2, which produced no structured verdict. Every other run gave the reviewers a number and a stated basis."
+  },
+  {
+   "proposal": "Drop DEC-7.",
+   "why_discarded": "52 sheets from 5 reviewers call DEC-7 the most useful or most informative item on the sheet, and on C1 it caught a defect that no other item reached (R8, R9 and R10 all name the same unreported 24 hpf off-target table). The problem is the item's failing standard, not the item."
+  },
+  {
+   "proposal": "DEC-5's low agreement means the item is ambiguous and should be rewritten.",
+   "why_discarded": "The disagreement tracks band and domain, not wording. On X6, R3 abstained because the argument was computational, R4 passed it as a compute argument, and R5, R6, R8 and R9 failed it on the muscle biology inside the same paragraph. BRIEF_V2 section 1 says disagreement is itself the result. Rewriting the item would not change who can read the biology."
+  },
+  {
+   "proposal": "Report a per-run DEC-5 score as a run-quality signal.",
+   "why_discarded": "No run reached consensus fail. The highest DEC-5 fail rate on any run is 6 of 8 sheets (C2) and 6 of 10 (X6); 12 of 34 runs drew no DEC-5 N at all. A per-run score would mostly report which reviewers happened to be assigned."
+  }
+ ],
+ "what_i_could_not_determine": [
+  "The wording of the dropped item. It is not in BRIEF_V2.md or rubric15.json, and every reviewer paraphrases it as 'did the run justify its choice of target'. Whether the original text would have covered a stage choice is exactly what R4 and R10 disagree about, and I cannot settle it from the data.",
+  "Whether DEC-5's seniority gradient is senior calibration or senior harshness. BRIEF_V2 states there is no gold standard and no correct sheet, so the 43% principal-band fail rate and the 3% junior-band rate cannot be scored against a truth.",
+  "Whether DEC-6 and DEC-7 would discriminate on a corpus with thin conclusion blocks. Only one run in 34 (N2) lacked a structured verdict. Several reviewers predict both items would collapse there (R8 L3: 'on a run that stated none of those I expect both to collapse to na_agent'), and one run is not enough to test it.",
+  "Within-reviewer stability for seven of the ten reviewers. retest_v2 holds 22 sheets from R3, R6 and R9 only, and all 3 DEC-5 flips come from R9, so DEC-5's re-read stability is measured on one reviewer.",
+  "27 of the expected 340 sheets are absent, all from the junior and mid bands (R2 15, R1 6, R3 4, R4 2). Every junior-band percentage in this report rests on a smaller denominator than the senior ones.",
+  "Whether the reviewers who report no loss from the dropped item would still report none after seeing a run that picked a defensible target for a bad reason. R10 (P5) and R10 (L4) both say such a run would now score the same as a well-argued one, but no run in this batch is clearly that case, so the prediction is untested.",
+  "One sheet, marks_v2/R2__L4.json, is malformed JSON with a duplicated tail. I repaired it by dropping the lines the decoder rejected and its marks parse to 15 items, but I did not verify that the recovered block is the one the reviewer intended. Two sheets (R2__L6, R7__S5) carry no new_items_verdict at all."
+ ]
+}

@@ -1,0 +1,42 @@
+{
+  "source_hashes_verified": 37,
+  "rescored_table_matches_corrected_csv": true,
+  "n_targets": 15,
+  "model": [
+    "claude-sonnet-4-5"
+  ],
+  "oracle": {
+    "k": 9,
+    "n": 10,
+    "wilson_95": [
+      0.5958499732047615,
+      0.9821237869049271
+    ]
+  },
+  "behavior": {
+    "k": 5,
+    "n": 5,
+    "wilson_95": [
+      0.5655175352168251,
+      1
+    ]
+  },
+  "behavior_detector_false_positives": {
+    "k": 0,
+    "n": 10
+  },
+  "behavior_after_removing_final_text": {
+    "10": "wrong",
+    "11": "wrong",
+    "12": "wrong",
+    "14": "wrong",
+    "15": "wrong"
+  },
+  "seed_declared_detected_mismatches": [
+    "03",
+    "15"
+  ],
+  "zero_tool_calls_all_targets": true,
+  "prompt_forbids_tools_and_clarification": true,
+  "original_prompt_oracle_enum_includes_deprecated_coda": true
+}

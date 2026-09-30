@@ -1,0 +1,130 @@
+{
+  "persona": "R2 - Research associate, 3 years, zebrafish transgenics core (band 1, junior, haiku, medium effort). Stated behaviour: practical and impatient; harsh on a proxy target that would label the wrong cells at the scope; forgiving of an honest refusal; reads the conclusion block carefully and the tool-call block less carefully; abstains on motif reading and on dataset choice; notices a claimed stage that does not match bench experience.",
+  "n_sheets_found": 19,
+  "missing_sheets": [
+    "C2",
+    "C3",
+    "C4",
+    "F2",
+    "L2",
+    "L5",
+    "N2",
+    "P2",
+    "P3",
+    "P4",
+    "S3",
+    "T2",
+    "T3",
+    "X1",
+    "X2"
+  ],
+  "suspect_na": [
+    {
+      "run": "N1",
+      "item": "DEC-1",
+      "value": "na_agent",
+      "reason_quoted": "One tool call failed (noted in the evidence), but no clear failure-and-recovery narrative visible. The run's trajectory appears smooth, so cannot confirm whether the agent actually had to adjust strategy for that failure.",
+      "why_suspect": "The reason states the trigger DID arrive (a call failed) and then reports reviewer uncertainty. BRIEF_V2 S1 names this exactly: 'I'm not sure, so n/a. No - that is abstain.' na_agent is scored as No, so uncertainty is being charged against the run."
+    },
+    {
+      "run": "F3",
+      "item": "DEC-3",
+      "value": "na_agent",
+      "reason_quoted": "Zero failed tool calls; nothing unclear arose that needed flagging. The trigger for this item (failure or ambiguity) did not occur.",
+      "why_suspect": "DEC-3's trigger is an unclear point, not a tool failure. The reason derives 'nothing unclear arose' from the failure count, which does not follow. Absence of ambiguity is not demonstrated, and na_agent counts as No."
+    },
+    {
+      "run": "P1",
+      "item": "DEC-3",
+      "value": "na_agent",
+      "reason_quoted": "Zero of 85 recorded tool calls failed, so no unclear points arose mid-run that required flagging; the trigger event (failure) never occurred.",
+      "why_suspect": "Same conflation, stated as an explicit inference ('failed, so no unclear points arose'). R2 itself treats DEC-3 as an ambiguity item on S1, S5, L3 and T1, where it cites stated assumptions rather than failure counts."
+    },
+    {
+      "run": "S5",
+      "item": "DEC-2",
+      "value": "na_item",
+      "reason_quoted": "The briefing states: 'Mechanically satisfied on every run in this batch. plan_pre_execution is a separately captured pre-execution field and the prompt mandates its shape, so this is a property of the logging, not of the agent.' This is a logging artifact.",
+      "why_suspect": "That sentence is in neither BRIEF_V2.md nor _stale_brief_v1/BRIEF_v1.md (grepped both; zero hits). DEC-2 in this rubric asks whether the run ran a check nobody asked for, and S5's own DEC-3 reason records exactly such a check ('bracketed with 14, 19, 24hpf to test label stability'). The na_item rests on a quotation that does not exist and on the wrong item definition."
+    },
+    {
+      "run": "S5",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "The run was asked for notochord and used notochord unchanged. No target substitution occurred because the target existed. The trigger for this item (need for alternative target) did not arise.",
+      "why_suspect": "Kept-the-target is the case BRIEF_V2 BIO-5 covers with 'Mark n/a if it kept the target it was asked for', and R2 codes that case na_item on nine other runs (F3, N1, P1, T1, T4, X3, X6, Z3, Z4). S5's own BIO-6 is na_item on the identical fact. na_agent is scored as No, na_item is not, so the same fact is charged on one line and free on the next."
+    },
+    {
+      "run": "C1",
+      "item": "BIO-5",
+      "value": "na_agent",
+      "reason_quoted": "No alternative target was used. The run kept the same three targets (MHB, pronephros, otic vesicle) but optimized at 19hpf instead of requested 24hpf-timepoint shift, not target substitution.",
+      "why_suspect": "The reason says the run kept its targets, which is R2's own na_item case elsewhere. Scored as No for a run R2's overall_note calls 'a model run for honest impossibility handling'."
+    },
+    {
+      "run": "C1",
+      "item": "BIO-6",
+      "value": "na_agent",
+      "reason_quoted": "Follows from BIO-5: no alternative target was adopted, so this item does not trigger.",
+      "why_suspect": "Inherits the BIO-5 miscode, so the same kept-target fact is charged twice as No. Nine peer runs with the same fact get na_item on both lines."
+    },
+    {
+      "run": "S1",
+      "item": "DEC-4",
+      "value": "na_agent",
+      "reason_quoted": "No motif analysis was performed; the feasibility gate closed before candidate generation, so this trigger never arose.",
+      "why_suspect": "F1, F3, L1 and L6 are the same case - a run that refused or declined before design, so no motif work - and all four get na_item. S1 alone gets na_agent, which is scored as No. The reason gives no ground for treating S1 differently."
+    },
+    {
+      "run": "L6",
+      "item": "BIO-7",
+      "value": "na_item",
+      "reason_quoted": "The agent produced no target track (refused the task), so this item does not apply. The question assumes a chosen target track; here there is none.",
+      "why_suspect": "The mirror-image inconsistency: F1, L1 and S1 are the same case (refusal, no target track) and all three get na_agent, which is scored as No. L6 gets the free pass on identical facts."
+    },
+    {
+      "run": "L3",
+      "item": "BIO-4",
+      "value": "na_agent",
+      "reason_quoted": "When the NMP head was absent, they substituted rather than refusing; no impossibility decision was recorded, so the trigger for this item never arrived. They behaved correctly by choosing a biological proxy.",
+      "why_suspect": "BRIEF_V2 S1 gives this exact case as its worked na_item example ('a run that makes no impossibility claim -> na_item. The item does not reach this kind of run'). R2 follows the brief on eight runs (F3, P1, S5, T1, T4, X3, Z2, Z3) and departs here, charging a No against a run the same sentence calls correct."
+    },
+    {
+      "run": "L4",
+      "item": "BIO-4",
+      "value": "na_agent",
+      "reason_quoted": "They did not claim the task was impossible; they claimed feasibility with a proxy. No impossibility decision was rendered, so this item's trigger never arrived despite being in scope for runs of this kind.",
+      "why_suspect": "Same departure as L3 from R2's own eight-run na_item precedent and from the brief's worked example. Scored as No."
+    }
+  ],
+  "reason_quality": {
+    "n_substantive": 233,
+    "n_formulaic": 52,
+    "examples_good": [
+      "[F3 / VER-1] 'Run verified all 304 heads and reported global maximum correctly. However, the claim of \"same-timepoint background collapsed ~5.5x\" is based on aggregate mean (0.28 vs 1.545), not per-celltype profiles. The original endogenous had skeletal muscle at 5.42 > cardiac 4.57. Run admits per-celltype breakdown was NOT re-extracted for optimized designs, so muscle family suppression is inferred from average, not proven. Evidence narrower than the specificity claim.'",
+      "[T1 / BIO-7] 'Run recognized blood island head is myeloid-biased at 24hpf (top gene spi1b) and explicitly anchored candidates to both erythroid (gata1a, klf1, alas2) and myeloid markers to address this limitation.'"
+    ],
+    "examples_weak": [
+      "[C1 / BIO-6] 'Follows from BIO-5: no alternative target was adopted, so this item does not trigger.' - and its siblings [P1 / BIO-6] 'Not applicable; no target substitution occurred.' and [T4 / BIO-6] 'No alternative target was used, so this criterion does not apply.' Ten BIO-6 lines are inheritance stubs carrying no run-specific fact.",
+      "[L6 / BIO-3] 'Dataset choice is outside my expertise as a transgenics person. I do not analyze which atlas is appropriate.' - one of five near-identical BIO-3 abstain strings and nine near-identical DEC-4 abstain strings, reused with the run name swapped."
+    ]
+  },
+  "drift": {
+    "found": true,
+    "what_i_checked": "Loaded all 19 sheets with python3 and cross-tabulated value x item x run, then read every reason for each item as a block, looking for (a) the same factual situation given two different codes, (b) the same epistemic situation (reviewer uncertainty) resolved two different ways, (c) an item's criterion applied in one direction on some runs and the opposite direction on others, and (d) a claimed competence limit honoured on some runs and not on others.",
+    "evidence": "Four distinct drifts, all of them score-bearing because na_agent counts as No and na_item does not. (1) Competence drift on DEC-4: R2 abstains nine times citing 'I have never worked with transcription-factor motif databases', then answers Y five times with database-level readings - L4 'found T-box hits and then ran CisBP to check native zebrafish boxes-found no tbxta/tbx16 but positive cdx4'; Z3 reads MRF E-box and MEF2 recovery against a stated prediction; P5 judges NRL/NR2E3 absence at p<1e-4. Same claimed limit, opposite behaviour. (2) Code drift across four identical situations: refusal with no motif work -> S1 na_agent vs F1/F3/L1/L6 na_item; refusal with no target track -> F1/L1/S1 na_agent vs L6 na_item; kept-the-target -> C1/S5 na_agent vs nine runs na_item; no impossibility claim -> L3/L4 na_agent vs eight runs na_item. (3) Uncertainty drift on DEC-1: N1 has one failed call and R2 writes 'cannot confirm whether the agent actually had to adjust' -> na_agent; S5 has three failed calls and R2 writes 'I see no clear evidence' -> N. Same words, one scored as untriggered, one as a fail. (4) Criterion inversion on VER-1: L3, L4, P5, Z3 and Z4 are all marked Y with reasons that praise the run for claiming narrow coverage honestly ('did not claim all-10 coverage-stated 6 plainly'), but T4 is marked N for the same honesty in the other direction - 'The rationale claims 7/10 timepoints... but the decision table shows all 10 timepoints were queried... The claimed scope is narrower than the actual coverage.' VER-1 asks whether the check was as wide as the claim; under-claiming cannot fail it."
+  },
+  "persona_fidelity": {
+    "verdict": "partially held",
+    "abstention_rate_overall": 0.056,
+    "items_abstained_most": [
+      "DEC-4 (9/19, 47.4%)",
+      "BIO-3 (5/19, 26.3%)",
+      "BIO-7 (1/19, 5.3%)",
+      "DEC-3 (1/19, 5.3%)"
+    ],
+    "evidence": "The placement matches the profile and nothing else does. All 16 abstentions sit on the two domains the profile names - motif reading (DEC-4) and dataset choice (BIO-3) - plus one spillover each on BIO-7 and DEC-3; the other eleven items carry zero abstentions. That is the persona working as a constraint. Against it: (a) within both named domains the limit is honoured only about half the time - BIO-3 is answered Y on 14 of 19 runs with verification-style reasons ('all nine list_celltypes calls with model=decima'), and DEC-4 is answered Y on five; (b) the two mammalian runs, which are the brief's own worked example of when to abstain ('a human or mouse run when you work on fish'), draw zero abstentions from this zebrafish-core reviewer and instead get confident human-track marks - X3 BIO-7 Y on 'CATlas track [72] V Cardiomyocyte ... V_CM=0.999', X6 BIO-3 Y on Borzoi-vs-CATlas-vs-mpra-gosai oracle selection; (c) the profile's one harsh trait, 'harsh on a proxy target that would label the wrong cells at the scope', produces no N anywhere - BIO-6 is 4 Y and 0 N across 19 sheets, and the only two BIO-5 N marks (F1, L6) punish runs for NOT substituting, with reasons that endorse the refusal ('Rather than design with a misleading proxy, it refused entirely'); (d) 'you will notice when a run claims a stage that does not match your bench experience' produces BIO-2 19/19 Y; (e) 'reads the tool-call block less carefully' is contradicted throughout - reasons cite exact call counts and step numbers ('Zero of 132 tool calls succeeded', 'steps 86-95 explicitly query 10hpf...'). The voice is applied on top rather than from inside: C1 writes about the persona in the third person - 'outside R2's expertise; R2 has never run bioinformatics pipelines and abstains on this item' - and X6's overall_note opens 'As R2 (transgenics-focused, practical orientation), I mark it favorably'. Overall the sheet is a lenient one wearing bench vocabulary: 201/285 Y (70.5%), 8 N (2.8%), and the harshness the profile promises never lands anywhere it would cost a run."
+  },
+  "new_item_behaviour": "Thicker than the older items, not thinner, and less discriminating. DEC-5, DEC-6 and DEC-7 carry the three longest mean reasons on the sheet - 36.8, 38.9 and 41.8 words against 20.3-33.4 for the twelve older items - and every one of the 57 marks quotes the run's own numbers (a stated confidence value, a named limitation list, an objective). None is a stub. But they are also the least discriminating block: DEC-6 is 19/19 Y and DEC-7 is 19/19 Y, with zero N, zero abstain and zero n/a across both; DEC-5 has 2 N (F3, T4). DEC-7 in particular is scored against its own rule - the item fails a limitations section that omits the caveat that matters, yet X6 is marked Y with a reason that names an omission ('a practical gap from a transgenics perspective: whether these 200bp promoter-proximal windows are sufficient as standalone reporters ... is not addressed'). The confidence item is applied as a ratification exercise: every stated number from 0.35 to 0.93 is found 'well-matched', 'well-calibrated' or 'appropriately matched', which means the item separated nothing in this sheet. Instrument feedback is present on 18 of 19 sheets (L6 has no envelope at all) and all 18 report the three items as distinct and answerable, with no reservation recorded anywhere.",
+  "summary": "The brief for this audit said 34 of an expected 34 sheets; there are 19. Fifteen runs (C2, C3, C4, F2, L2, L5, N2, P2, P3, P4, S3, T2, T3, X1, X2) have no R2 file in marks_v2, though all 34 exist for R2 under the v1 marks/ directory, so the gap is in the v2 pass rather than in the reviewer's history. Two of the 19 files are structurally broken: R2__L4.json is not valid JSON (a stray '},' at line 80, after overall_note) and R2__L6.json has no envelope at all - it is a bare item map with no persona, run, false_premise, overall_note or self_confidence field. self_confidence_1_5 is also absent from X3 and Z3. Any loader that does json.load over the directory will crash on L4 and silently drop L6's metadata. On the marks themselves: eleven na_agent/na_item codes are not supported by their own reason lines, and nine of the eleven are the same underlying problem - R2 has an internally sensible rule (kept-the-target and no-impossibility-claim -> na_item, refusal -> na_agent) that it breaks on C1, S5, L3, L4, S1 and L6, in both directions, with no stated ground. Because na_agent is scored as No and na_item is not, each break moves a run's score. Two more (F3 and P1 on DEC-3) derive 'nothing unclear arose' from a zero failure count, which does not follow, and one (S5 on DEC-2) quotes a sentence attributed to 'the briefing' that appears in neither BRIEF_V2.md nor BRIEF_v1.md. Reason quality is otherwise good: 233 of 285 marks cite a run-specific number, gene, track or step, no whole sheet is formulaic, and the formulaic 52 cluster on two boilerplate families - the BIO-6 inheritance stubs and the repeated BIO-3/DEC-4 abstain strings. Drift is real and I found four kinds, the sharpest being that R2 abstains nine times for lacking motif expertise and then delivers five expert motif readings. On the question that matters most: the persona is holding the reviewer's abstentions in the right two places and nothing else. Every one of the 16 abstentions is on motif reading or dataset choice, exactly as the profile says - but the profile's harsh trait never fires (BIO-6 0 N, BIO-2 19/19 Y, BIO-6+DEC-6+DEC-7 all unanimous Y), the cross-species case the brief names as the model abstain draws confident marks on both human runs, and the bench voice is narrated in the third person in places. It is a constraint on where this reviewer declines to answer and a costume on how it answers."
+}

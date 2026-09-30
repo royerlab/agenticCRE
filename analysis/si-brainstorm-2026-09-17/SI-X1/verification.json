@@ -1,0 +1,10 @@
+{
+  "optimization_rows": 48,
+  "transfer_rows": 144,
+  "sequence_rows": 48,
+  "mean_pairwise_identity_percent": {
+    "MHB": 53.895833333333336,
+    "adaxial": 55.104166666666664
+  },
+  "common_start_sequences_confirmed": true
+}

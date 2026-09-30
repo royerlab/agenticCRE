@@ -1,0 +1,17 @@
+# Rendered figures and packets are local-only; rebuild from source.
+*.png
+*.pdf
+*.svg
+__pycache__/
+# Local inventory includes generated render bytes and workstation paths.
+/file_inventory.csv
+/filename_changes_2026-09-30.json
+/SI_figure_paths.txt
+# Full response corpus and scheduler output remain in the HPC snapshot.
+/SI-09/data/raw/
+*.out
+# Frozen SI-7 documentation is small provenance accompanying its scoring inputs.
+!/SI-07/sources/docs/archive/
+!/SI-07/sources/docs/archive/**
+!/SI-07/sources/analysis/eval-plan-quality/figures/
+!/SI-07/sources/analysis/eval-plan-quality/figures/**

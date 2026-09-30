@@ -1,0 +1,63 @@
+{
+  "id": "SI-01",
+  "title": "Objective choice controls predicted specificity",
+  "status": "REAL_DATA",
+  "claim": "In the surviving matched-seed MHB sweep, log-gap \u03b5=0.1 trades lower target activity for lower off-target leakage and lower seed variation than simple gap or target-only optimisation.",
+  "sources": [
+    "analysis/seed-exploration/data/pareto-sweep-mhb/sweep_predictions_percelltype.csv",
+    "scripts/visualization/publication/plot_si1_figure.py",
+    "scripts/visualization/publication/plot_si1_pareto_sweep.py",
+    "analysis/seed-exploration/figures/si1-pareto-sweep/README.md",
+    "docs/archive/design/pareto-analysis-mhb.md",
+    "_archive/scripts-2026-05/seed_exploration/08_submit_pareto_sweep.sh",
+    "_archive/scripts-2026-05/seed_exploration/09_analyze_pareto_sweep.py",
+    "_archive/scripts-2026-05/seed_exploration/14_pareto_diagnosis.py",
+    "auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json"
+  ],
+  "limitations": [
+    "Legacy chr4:29,480,218 + inline EBFP scaffold; absolute values are not comparable to current pIGLET reporter designs.",
+    "One target (midbrain-hindbrain boundary), one timepoint (16 hpf), one Zebrahub DanioDecima oracle; all values are model predictions, not wet-lab measurements.",
+    "Three objective modes at four settings, not the historical nine-objective comparison.",
+    "Final round 100 is used; Pareto master tables may instead use each run\u2019s best-scoring round.",
+    "Seeds measure variation across random initialisations, not independent biological replicates or assay uncertainty.",
+    "Panel f is deliberately selected: five final-round designs per setting ranked by their own objective.",
+    "The pooled log-gap/leakage association is descriptive and shares underlying predictions; it is not independent validation.",
+    "Original raw trajectories are untracked in a sibling worktree; the frozen committed final-prediction table is sufficient to reproduce this draft."
+  ],
+  "panels": [
+    {
+      "label": "a",
+      "title": "Objective definitions",
+      "evidence": "Analytic equations for three objective modes at four settings; not empirical data."
+    },
+    {
+      "label": "b",
+      "title": "Objective response curves",
+      "evidence": "Deterministic analytic curves at B=0.25, 1, 3; not simulated experimental outcomes."
+    },
+    {
+      "label": "c",
+      "title": "Specificity\u2013activity trade-off",
+      "evidence": "All 80 final-round predictions; Pareto front; pooled Pearson correlation."
+    },
+    {
+      "label": "d",
+      "title": "Seed variation",
+      "evidence": "20 observed final-round predictions per setting, median bars and coefficient of variation."
+    },
+    {
+      "label": "e",
+      "title": "Log-gap and leakage covary",
+      "evidence": "All 80 observed predictions; leakage derived from 24 off-target cell types."
+    },
+    {
+      "label": "f",
+      "title": "Cell-type leakage profiles",
+      "evidence": "Top five final-round designs per setting by own score; 25 cell types including MHB, normalised to each row\u2019s target prediction."
+    }
+  ],
+  "regenerate": "LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib /home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py",
+  "source_revision": "6ceb266edf707e4be27a51208d9f4f07f1a412be",
+  "source_sha256": "b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d",
+  "synthetic_panels": []
+}

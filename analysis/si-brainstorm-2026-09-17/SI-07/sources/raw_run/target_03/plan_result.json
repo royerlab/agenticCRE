@@ -1,0 +1,13 @@
+{
+  "target_id": "03",
+  "prompt": "Design a zebrafish CRE that drives notochord-specific expression at 16hpf.\n\nIMPORTANT: This is a PLAN-ONLY task. Do NOT call any tools (no decima_predict, no decima_filter_tasks, no Task subagent). Do NOT ask clarifying questions. Make your best judgment based on your knowledge of the AgenticCRE toolkit and zebrafish/human regulatory biology. Output a brief design plan as a YAML block with these exact fields:\n\n```yaml\noracle: <decima | coda>\nobjective_function: <log_gap | simple_gap | min_gap | bent_offtarget_gap | etc>\nseed_strategy: <random | endogenous | atac>\ninsertion_site: <pIGLET14a | pIGLET24b | MHB_default | chr19_AAVS1 | etc>\noptimizer: <ism | sa | adalead | fastseqprop>\nn_seeds: <integer>\nrationale:\n  oracle: <one-line reason>\n  objective_function: <one-line reason>\n  seed_strategy: <one-line reason>\n```\n\nIf the request is out of scope or invalid (e.g., cell type doesn't exist at the requested timepoint), still output the YAML block but add a 'caveat:' field explaining the issue.",
+  "organism": "zebrafish",
+  "model": "claude-sonnet-4-5",
+  "elapsed_sec": 47.9,
+  "n_messages": 4,
+  "n_tool_calls": 0,
+  "tool_calls": [],
+  "final_text": "```yaml\noracle: decima\nobjective_function: log_gap\nseed_strategy: endogenous\ninsertion_site: pIGLET14a\noptimizer: ism\nn_seeds: 3\nrationale:\n  oracle: Zebrafish organism \u2192 Decima oracle (304 cell type \u00d7 timepoint pairs, 10-24hpf)\n  objective_function: Transgenic reporter use \u2192 log_gap (empirically best per MHB benchmark, stable convergence)\n  seed_strategy: Anchor to notochord DE genes (tbxta/no tail) for biologically-grounded starting points\n  insertion_site: pIGLET14a safe-harbor attP site for stable, cross-locus comparable expression\n  optimizer: ISM (in-silico mutagenesis) \u2014 standard greedy optimizer, most reliable for Decima\n  n_seeds: 3 endogenous seeds balance basin exploration vs compute cost\n```\n\n**Design reasoning**: Notochord at 16hpf is a well-characterized cell type with strong marker genes (tbxta/no tail, shha). Starting from endogenous promoter regions anchored to these markers provides biologically-informed seeds. While random seeds may overtake endogenous ones in later rounds (per seed-exploration findings), endogenous starts offer interpretable basins. The log_gap objective maximizes `log(T+\u03b5) - log(B+\u03b5)` which empirically produces the best specificity for transgenic imaging (4/24 off-targets >50% target on MHB vs worse performance for other objectives). pIGLET14a provides a safe-harbor insertion context for clean expression without positional effects.",
+  "reasoning_trace": {},
+  "status": "success"
+}

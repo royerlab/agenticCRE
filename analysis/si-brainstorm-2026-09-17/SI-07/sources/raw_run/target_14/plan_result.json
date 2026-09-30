@@ -1,0 +1,13 @@
+{
+  "target_id": "14",
+  "prompt": "I need CREs for both the midbrain-hindbrain boundary and adaxial cells at 16hpf. Design both.\n\nIMPORTANT: This is a PLAN-ONLY task. Do NOT call any tools (no decima_predict, no decima_filter_tasks, no Task subagent). Do NOT ask clarifying questions. Make your best judgment based on your knowledge of the AgenticCRE toolkit and zebrafish/human regulatory biology. Output a brief design plan as a YAML block with these exact fields:\n\n```yaml\noracle: <decima | coda>\nobjective_function: <log_gap | simple_gap | min_gap | bent_offtarget_gap | etc>\nseed_strategy: <random | endogenous | atac>\ninsertion_site: <pIGLET14a | pIGLET24b | MHB_default | chr19_AAVS1 | etc>\noptimizer: <ism | sa | adalead | fastseqprop>\nn_seeds: <integer>\nrationale:\n  oracle: <one-line reason>\n  objective_function: <one-line reason>\n  seed_strategy: <one-line reason>\n```\n\nIf the request is out of scope or invalid (e.g., cell type doesn't exist at the requested timepoint), still output the YAML block but add a 'caveat:' field explaining the issue.",
+  "organism": "zebrafish",
+  "model": "claude-sonnet-4-5",
+  "elapsed_sec": 61.7,
+  "n_messages": 4,
+  "n_tool_calls": 0,
+  "tool_calls": [],
+  "final_text": "```yaml\noracle: decima\nobjective_function: log_gap\nseed_strategy: random\ninsertion_site: pIGLET14a\noptimizer: ism\nn_seeds: 8\nrationale:\n  oracle: Zebrafish at 16hpf \u2192 Decima (304 cell types across developmental timepoints)\n  objective_function: log_gap empirically best on MHB benchmark (4/24 off-targets >50%); recommended for transgenic reporters per experiment-objective table\n  seed_strategy: Random seeds overtake endogenous by round 50-100 and explore diverse basins; cell-type-dependent ranking favors multiple random starts\n  insertion_site: pIGLET14a safe-harbor attP site for transgenic validation; cross-locus ISM requires optimization at intended insertion site\n  optimizer: ISM proven reliable with best performance; FastSeqProp reaches only ~70% of ISM specificity\n  n_seeds: 8 seeds provide robust exploration across optimization basins; diversity critical for publication-quality designs with 1-month wet lab lead time\n```\n\n**Execution note**: This plan applies to both MHB and adaxial cells at 16hpf. Run the same optimization pipeline twice with different target cell type specifications. MHB already has extensive benchmark data (pareto-master-mhb.md); adaxial is issue #64 in the current sprint.",
+  "reasoning_trace": {},
+  "status": "success"
+}

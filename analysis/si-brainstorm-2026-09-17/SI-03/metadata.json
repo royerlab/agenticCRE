@@ -1,0 +1,77 @@
+{
+  "id": "SI-03",
+  "title": "Optimizer choice on the real reporter",
+  "status": "REAL_DATA",
+  "claim": "Five shared starts support an endpoint comparison on the real reporter, while leaving AdaLead versus ISM superiority unresolved; method settings and total compute differ.",
+  "sources": [
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_all_runs.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_start_sequences.fasta",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/collect_si3_replication.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/make_si3_replication_figure.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/si3_config.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/run_optimizer.py",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s0/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s1/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s2/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s3/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s4/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s0/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s1/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s2/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s3/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s4/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s0/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s1/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s2/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s3/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s4/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s0_ybar5/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s1_ybar5/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s2_ybar5/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s3_ybar5/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s4_ybar5/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s0/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s1/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s2/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s3/summary.json",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s4/summary.json"
+  ],
+  "limitations": [
+    "n=5 shared random starts, one target, timepoint, checkpoint and reporter.",
+    "Predicted activity, not wet-lab reporter expression.",
+    "Forward counts do not measure backward work or total compute; mixed GPUs preclude wall-clock method ranking.",
+    "Descriptive unadjusted t intervals; no equivalence claim.",
+    "Uses August 24 corrected Ledidi setpoint 5.0; older README values and placement prose are stale."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Endpoints across five starts",
+      "evidence": "25 source CSV endpoints; per-method mean and 95% t CI."
+    },
+    {
+      "label": "B",
+      "title": "Compare the same starting sequences",
+      "evidence": "Five within-start paired differences per comparator to ISM; descriptive 95% t intervals."
+    },
+    {
+      "label": "C",
+      "title": "Score versus observed forward work",
+      "evidence": "Instrumented forward-row counts, verified against all 25 raw summaries; backward work additional."
+    },
+    {
+      "label": "D",
+      "title": "Specificity and predicted brightness",
+      "evidence": "Stored T and mean background predictions for all 25 returned hard sequences."
+    }
+  ],
+  "regenerate": "python build.py",
+  "outputs": [
+    "SI-03.pdf",
+    "SI-03.png",
+    "SI-03.svg"
+  ],
+  "synthetic_content": false,
+  "latest_source_commit": "3f80315cbefd1bd9cb951bf13341a56c800abe3d"
+}

@@ -1,0 +1,20 @@
+{
+  "pooled": [
+    {
+      "model": "zebrahub",
+      "n": 140,
+      "rho": 0.02184076447049048,
+      "p": 0.7978449913273697
+    },
+    {
+      "model": "daniocell",
+      "n": 140,
+      "rho": 0.42517329601364506,
+      "p": 1.6386390412191913e-07
+    }
+  ],
+  "within_tissue_tests": 14,
+  "nominal_p_lt_005": 1,
+  "bh_q_lt_005": 0,
+  "method": "scipy.stats.spearmanr, two-sided asymptotic p-values; BH across 14 within-tissue tests"
+}

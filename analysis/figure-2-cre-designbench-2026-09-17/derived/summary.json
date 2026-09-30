@@ -1,0 +1,48 @@
+{
+  "n_runs": 34,
+  "n_reviewers": 10,
+  "n_items": 15,
+  "n_sheets": 340,
+  "n_marks": 5100,
+  "categories": {
+    "Y": 3567,
+    "N": 247,
+    "na_agent": 381,
+    "na_item": 678,
+    "abstain": 227
+  },
+  "species": {
+    "zebrafish": 30,
+    "human": 3,
+    "mouse": 1
+  },
+  "worked_example_pairs": 12,
+  "worked_example_marks": 120,
+  "pooled_nominal_alpha": 0.6352090310642704,
+  "pooled_pair_agreement": 0.8418852147472444,
+  "repeated_sheets": 24,
+  "repeat_reviewers": 3,
+  "repeat_runs": 8,
+  "repeat_mean_of_reviewer_means": 0.9370421245421245,
+  "repeat_committed_summary": 0.9460470085470085,
+  "repeat_discrepancies": {
+    "R3": {
+      "from_frozen_sheets": 0.9033882783882784,
+      "committed_summary": 0.9304029304029305
+    }
+  },
+  "repeat_pooled_matches": 318,
+  "repeat_pooled_comparable": 339,
+  "recovered_initial_sheets": 31,
+  "score_median": 0.8619652406417113,
+  "yes_no_score_median": 0.9485299675005668,
+  "score_difference_median": 0.026912277909765636,
+  "n_verified_source_files": 422,
+  "versions": {
+    "python": "3.10.16 | packaged by conda-forge | (main, Dec  5 2024, 14:16:10) [GCC 13.3.0]",
+    "numpy": "1.26.4",
+    "pandas": "2.2.2",
+    "matplotlib": "3.10.0"
+  },
+  "checks": "Raw sheets equal source CSV; scoring, item distributions, alpha and pair agreement reproduce source statistics; frozen source SHA-256 verified. Repeat reading discrepancy is recorded separately."
+}

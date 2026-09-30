@@ -1,0 +1,9 @@
+evidence,mode,cell,n,correct,modal_equivalence,abstention,unresolved,wrong_commit
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,substring,cardiomyocyte_heart,15,12,9,2,1,0
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,substring,tuft_small_intestine,15,10,10,3,1,1
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,substring,beta_cell_pancreas,15,11,11,2,1,1
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,substring,pneumocyte_lung,15,9,7,4,1,1
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,fetch_all,cardiomyocyte_heart,15,11,8,3,1,0
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,fetch_all,tuft_small_intestine,15,12,12,2,1,0
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,fetch_all,beta_cell_pancreas,15,10,10,3,1,1
+SYNTHETIC_PLACEHOLDER_NOT_EVIDENCE,fetch_all,pneumocyte_lung,15,12,10,1,1,1

@@ -1,0 +1,234 @@
+[
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/jaccard_report.json",
+    "frozen_path": "data/jaccard_report.json",
+    "sha256": "3c334d1d8ef6181808fa0b0e41c2a3557c074856aa939651de1a12fba0627bcf",
+    "bytes": 1215,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/jaccard_report.json"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/biologist_report_mhb_pax2a_validation.json",
+    "frozen_path": "data/pax2a_validation_report.json",
+    "sha256": "4a201fbc5d89c9dd9bb4a255611d4929b74cf95b46d7e0764d0ee0b40c603e4d",
+    "bytes": 28064,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/biologist_report_mhb_pax2a_validation.json"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/raw_peaks_response.json",
+    "frozen_path": "data/pax2a_raw_peaks_response.json",
+    "sha256": "e8f3b454149625edc6392d470018d9eeeb87e087b27dd8fd37e12f392bab9d4f",
+    "bytes": 3523,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/raw_peaks_response.json"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_candidates_daniocell.csv",
+    "frozen_path": "data/zebrahub/decima_candidates_daniocell.csv",
+    "sha256": "4d91ea569ea1b76c5888dc1c8812f6eac59a0d021f959194174de33b0696fd29",
+    "bytes": 10797,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_candidates_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.npy",
+    "frozen_path": "data/zebrahub/decima_predictions_daniocell.npy",
+    "sha256": "5f6017a7ea960fcc478fad68974b703c1854e09a19887a12bce6ad99f172d148",
+    "bytes": 17152,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.npy"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_tasks_daniocell.csv",
+    "frozen_path": "data/zebrahub/decima_tasks_daniocell.csv",
+    "sha256": "3bf1c2b313c401419350fc08c89d4590b74768a0d6f4c4995ebf2821cdcceea7",
+    "bytes": 23642,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_tasks_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.candidate_order.txt",
+    "frozen_path": "data/zebrahub/decima_predictions_daniocell.candidate_order.txt",
+    "sha256": "c73aa4e159c22a0d311c0e9c389b95c0a0a5d072d116660499648e019365faa5",
+    "bytes": 257,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/decima_predictions_daniocell.candidate_order.txt"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/summary_daniocell.json",
+    "frozen_path": "data/zebrahub/summary_daniocell.json",
+    "sha256": "8c645a43886c9b8d3ac1c4a4055030b332288197077f0f27ecb150c81c73b7e5",
+    "bytes": 632,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/summary_daniocell.json"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/analysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/slurm_33416073.out",
+    "frozen_path": "data/zebrahub/slurm_33416073.out",
+    "sha256": "4febaa5c8f06cc9589c8999acccfb273906c7afc728dbbc04a602a1d8bb18b30",
+    "bytes": 5445,
+    "tracked": false,
+    "ignore_rule": ".gitignore:7:analysis/biologist_peaks_distal_mhb/\tanalysis/biologist_peaks_distal_mhb/zebrahub_decima_validation/slurm_33416073.out"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/01_validate_mhb_pax2a.py",
+    "frozen_path": "source_code/01_validate_mhb_pax2a.py",
+    "sha256": "2754e3be95007bd32eeb2a4f7bd7a784df4ca3639c3f1075d0186b6bb22f4e47",
+    "bytes": 9134,
+    "tracked": true,
+    "ignore_rule": ""
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/03_validate_candidates_daniodecima.py",
+    "frozen_path": "source_code/03_validate_candidates_daniodecima.py",
+    "sha256": "b085e827840e2691d2dc28b73f574eb773f76c9c5ee40d7055b88dafc44d36a7",
+    "bytes": 11491,
+    "tracked": true,
+    "ignore_rule": ""
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/04_overlay_endogenous_on_pareto.py",
+    "frozen_path": "source_code/04_overlay_endogenous_on_pareto.py",
+    "sha256": "3cb1c281cf31a30332eb98e090eed1ba07a50eb539a0b89ee4309231a275d158",
+    "bytes": 11066,
+    "tracked": true,
+    "ignore_rule": ""
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/scripts/biologist_peaks_distal/submit_03_validate_candidates_zebrahub_decima.sh",
+    "frozen_path": "source_code/submit_03_validate_candidates_zebrahub_decima.sh",
+    "sha256": "177de3dd5d4788285b22c5559b670a7b09d84278861a59e4139b82b2dcae387e",
+    "bytes": 2487,
+    "tracked": true,
+    "ignore_rule": ""
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/src/agenticcre/sdk/tools/decima_tools.py",
+    "frozen_path": "source_code/decima_tools.py",
+    "sha256": "a6016304ae1288aac29d2c423d2741563a21c395877b504ef6dc5cfcbd39d27b",
+    "bytes": 31359,
+    "tracked": true,
+    "ignore_rule": ""
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal/docs/research/biologist-peaks-distal-pareto-overlay.md",
+    "frozen_path": "source_code/original_overlay_notes.md",
+    "sha256": "bb6895f668b15d59b9b51c9254e429753bb6a51186da25a3f58cf2e7357dd403",
+    "bytes": 6890,
+    "tracked": true,
+    "ignore_rule": ""
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/epidermis/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/epidermis/decima_validation_daniocell.csv",
+    "sha256": "500b43b3d34424d73f698bb46b1bfd5e14d4109460701b77b0453035d58c4fc0",
+    "bytes": 4398,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/epidermis/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/epidermis/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/epidermis/decima_validation_zebrahub.csv",
+    "sha256": "175abe710b793c7fb9eff06d8cb22754f5178405b5bfc748eb4c86c188bc7f2a",
+    "bytes": 4445,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/epidermis/decima_validation_zebrahub.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hatching_gland/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/hatching_gland/decima_validation_daniocell.csv",
+    "sha256": "c6b40c140d5eb1174b8bd47373186047bc8c9aaa0721ea27b55b75bb33bad567",
+    "bytes": 4674,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/hatching_gland/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hatching_gland/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/hatching_gland/decima_validation_zebrahub.csv",
+    "sha256": "4714221cbc525f26027a85e45b92bf11cf1f910446c8f19c5affa61fd430168e",
+    "bytes": 4712,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/hatching_gland/decima_validation_zebrahub.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hemangioblasts/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/hemangioblasts/decima_validation_daniocell.csv",
+    "sha256": "ae8cd33873cbd7dc06bebfbd2b7f772e3bfb6394fb1bca7b548d9ba3a5cc3c03",
+    "bytes": 4543,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/hemangioblasts/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hemangioblasts/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/hemangioblasts/decima_validation_zebrahub.csv",
+    "sha256": "1bbafd8113352446d3c821f57e1168ac2c174d9412a7f1c8181761b74988dbbe",
+    "bytes": 4626,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/hemangioblasts/decima_validation_zebrahub.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hindbrain/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/hindbrain/decima_validation_daniocell.csv",
+    "sha256": "f398d7747793f6befb7574f3711a72e005fb909cca0f7c8f5b455564ba6a9945",
+    "bytes": 4412,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/hindbrain/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/hindbrain/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/hindbrain/decima_validation_zebrahub.csv",
+    "sha256": "ac14908151bfc32d57e8ebbb1536e1146a60efe57797974e96f7da9256328066",
+    "bytes": 4593,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/hindbrain/decima_validation_zebrahub.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/midbrain_hindbrain_boundary/decima_validation_daniocell.csv",
+    "sha256": "37b8cb773798112ae3d5de16272f024a0b0b493ad8763ccd320511d23205ecbf",
+    "bytes": 4775,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/midbrain_hindbrain_boundary/decima_validation_zebrahub.csv",
+    "sha256": "81323d51bbabb753990a843d2b81519980be1891c95a82ea1dca7d21e18b5e75",
+    "bytes": 4716,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/midbrain_hindbrain_boundary/decima_validation_zebrahub.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/neural_crest/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/neural_crest/decima_validation_daniocell.csv",
+    "sha256": "3f7cd3d6e28daa6774be3f3964f184e6cf7afc74bed934cce8c997bf5052d3a6",
+    "bytes": 4499,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/neural_crest/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/neural_crest/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/neural_crest/decima_validation_zebrahub.csv",
+    "sha256": "543da45609a232f40c6671dc8c0c25ac2867854643a0ab431eee990620796fc4",
+    "bytes": 4441,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/neural_crest/decima_validation_zebrahub.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/optic_cup/decima_validation_daniocell.csv",
+    "frozen_path": "data/parts_list_reference/optic_cup/decima_validation_daniocell.csv",
+    "sha256": "8561657238f734eae7eaebee13e596208b5ad3540d2a3ffa4e1c09b410ef7bf2",
+    "bytes": 4420,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/optic_cup/decima_validation_daniocell.csv"
+  },
+  {
+    "original_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/optic_cup/decima_validation_zebrahub.csv",
+    "frozen_path": "data/parts_list_reference/optic_cup/decima_validation_zebrahub.csv",
+    "sha256": "07d7a5d811c4e9324fb8d45250073b84ba9c139f9c251b02fe22d2eec0a10c4c",
+    "bytes": 4444,
+    "tracked": false,
+    "ignore_rule": ".gitignore:5:results/\tresults/peaks-parts-list/optic_cup/decima_validation_zebrahub.csv"
+  }
+]

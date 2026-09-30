@@ -1,0 +1,229 @@
+{
+  "root_head": "4ba3212a34a32df640f7ab1908725497e2d15c24",
+  "sources": [
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_results.csv",
+      "frozen": "data/si3_replication_results.csv",
+      "tracked": true,
+      "sha256": "502501f5e2a879d4cb8a0c166e688924c9c47730c7ac5fbee4126c1f18ef18ef",
+      "bytes": 4174
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_replication_all_runs.csv",
+      "frozen": "data/si3_replication_all_runs.csv",
+      "tracked": true,
+      "sha256": "62d28872fc4ade2c7e041b20bb97acc091dfdc14ce1d7e6cc32cb53f73ea8e1e",
+      "bytes": 5702
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/sequences/si3_start_sequences.fasta",
+      "frozen": "data/si3_start_sequences.fasta",
+      "tracked": true,
+      "sha256": "b0a966a8cb2c406017c65922f8c9fdb501e02acc11547eaf7112e916f0c62bbc",
+      "bytes": 1460
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/collect_si3_replication.py",
+      "frozen": "data/source_code/collect_si3_replication.py",
+      "tracked": true,
+      "sha256": "cb8075743f597f3748c6bb12ffd5078b8874d8fe351045156c6e4e75715a325e",
+      "bytes": 6560
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/make_si3_replication_figure.py",
+      "frozen": "data/source_code/make_si3_replication_figure.py",
+      "tracked": true,
+      "sha256": "cbf70769f2e0a887e0c994b868c2dea2fe281a3ef25a3c4c1b3d63893f3e382d",
+      "bytes": 11105
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/si3_config.py",
+      "frozen": "data/source_code/si3_config.py",
+      "tracked": true,
+      "sha256": "9174642386052db8c1bdef0b22d2ad346254a7a8cf50a5d4d4b56f504372d1ad",
+      "bytes": 15312
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/analysis/mhb-optimizer-benchmark/run_optimizer.py",
+      "frozen": "data/source_code/run_optimizer.py",
+      "tracked": true,
+      "sha256": "5b9dcc540877bf9e902a63a28d14fd072fea5f1ef923fb98b7e80ccae8808e6f",
+      "bytes": 36806
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s0/summary.json",
+      "frozen": "data/raw_summaries/adalead_real_s0.json",
+      "tracked": false,
+      "sha256": "bb63cce8c368bb3bf4db6af43ff28f7f4ab7e8443e75066518aaf3cd78251308",
+      "bytes": 22192
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s1/summary.json",
+      "frozen": "data/raw_summaries/adalead_real_s1.json",
+      "tracked": false,
+      "sha256": "2f68e87ba10e230fadf3bdb683676d812d55209f6e9f088a5d079174224ef810",
+      "bytes": 22203
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s2/summary.json",
+      "frozen": "data/raw_summaries/adalead_real_s2.json",
+      "tracked": false,
+      "sha256": "d0caba24310d636e14b5379fb0b11b9525cf67e406f724186d44475a80c63423",
+      "bytes": 22266
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s3/summary.json",
+      "frozen": "data/raw_summaries/adalead_real_s3.json",
+      "tracked": false,
+      "sha256": "9f7f46019b4d2b62cd1a1bf1fd253a8ff81602f9851c9d6bac88ac17a05d5959",
+      "bytes": 22274
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/adalead_real_s4/summary.json",
+      "frozen": "data/raw_summaries/adalead_real_s4.json",
+      "tracked": false,
+      "sha256": "dfe0f37d8c8621bd51a06bc7a06e9c18d622d144f7a9545f118f4d18b0658f83",
+      "bytes": 22215
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s0/summary.json",
+      "frozen": "data/raw_summaries/fastseqprop_ste_real_s0.json",
+      "tracked": false,
+      "sha256": "6980021387853b337afe9178a25e6776e81725c87ee60c3b2ba74aaca4f50c7c",
+      "bytes": 22518
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s1/summary.json",
+      "frozen": "data/raw_summaries/fastseqprop_ste_real_s1.json",
+      "tracked": false,
+      "sha256": "196dbd619c8b0095fd2afa9029199f012938988a101596d0180f90f09231e228",
+      "bytes": 22456
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s2/summary.json",
+      "frozen": "data/raw_summaries/fastseqprop_ste_real_s2.json",
+      "tracked": false,
+      "sha256": "73cf7ab0d780eaf8ee59d330d2d45c91ef407a5972c73427c5402e3a5d2162f9",
+      "bytes": 22527
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s3/summary.json",
+      "frozen": "data/raw_summaries/fastseqprop_ste_real_s3.json",
+      "tracked": false,
+      "sha256": "54e1dbe042ea85b01b822da62f76e1ae4a933c818736123fa76215ad9ad2b2ad",
+      "bytes": 22502
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/fastseqprop_ste_real_s4/summary.json",
+      "frozen": "data/raw_summaries/fastseqprop_ste_real_s4.json",
+      "tracked": false,
+      "sha256": "7ab6d7d4e7444f29595e1bc38c33666ec1d71a913e4f4cbd2310316b2651f15c",
+      "bytes": 22567
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s0/summary.json",
+      "frozen": "data/raw_summaries/ism_real_s0.json",
+      "tracked": false,
+      "sha256": "cebba444f743f06d14d8a2e95334552d0d70373c8e22e17e4a7ebfb04f45d72e",
+      "bytes": 22051
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s1/summary.json",
+      "frozen": "data/raw_summaries/ism_real_s1.json",
+      "tracked": false,
+      "sha256": "a57c3a4006b68609486039b9da8bf4cf0cf3f6a97e92c335194ff59a3388a248",
+      "bytes": 22050
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s2/summary.json",
+      "frozen": "data/raw_summaries/ism_real_s2.json",
+      "tracked": false,
+      "sha256": "473d9d901c5b42ea6bf54fb49992efda76fef344e1ec37ef2267d0922d8cbbcf",
+      "bytes": 22005
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s3/summary.json",
+      "frozen": "data/raw_summaries/ism_real_s3.json",
+      "tracked": false,
+      "sha256": "7a23d73853a9c69df16f0264b98752a90d7a9c9d327f8ee0319441cdb1aaa106",
+      "bytes": 22065
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ism_real_s4/summary.json",
+      "frozen": "data/raw_summaries/ism_real_s4.json",
+      "tracked": false,
+      "sha256": "0e7a591f47bebf53b7bde949bc646438d7180d63ee3ccebe3704051c207c1d60",
+      "bytes": 22037
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s0_ybar5/summary.json",
+      "frozen": "data/raw_summaries/ledidi_real_s0_ybar5.json",
+      "tracked": false,
+      "sha256": "61c39f5fd08e8df9a71ad4f793ffedcd5ec2c7c9744b93493b8d0f9e37d9726a",
+      "bytes": 22584
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s1_ybar5/summary.json",
+      "frozen": "data/raw_summaries/ledidi_real_s1_ybar5.json",
+      "tracked": false,
+      "sha256": "766f5d8328603b3214d8dc431c9ba34e8ad4667142c53a515c91d4a95ff1cd88",
+      "bytes": 22556
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s2_ybar5/summary.json",
+      "frozen": "data/raw_summaries/ledidi_real_s2_ybar5.json",
+      "tracked": false,
+      "sha256": "cb799b088e1d7abeca309ae2c454dad42661cbc12580e03cdc3395dafd473c39",
+      "bytes": 22546
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s3_ybar5/summary.json",
+      "frozen": "data/raw_summaries/ledidi_real_s3_ybar5.json",
+      "tracked": false,
+      "sha256": "581d754c0a2b9d5f8a407a015c98663bffea6617ef2d4b1cbaab5074a083aa8d",
+      "bytes": 22587
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/ledidi_real_s4_ybar5/summary.json",
+      "frozen": "data/raw_summaries/ledidi_real_s4_ybar5.json",
+      "tracked": false,
+      "sha256": "5ea5a562a279013f6da1331da2228ae1144415d1e27175bc86c6c5c3ee8f2905",
+      "bytes": 22564
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s0/summary.json",
+      "frozen": "data/raw_summaries/sa_real_s0.json",
+      "tracked": false,
+      "sha256": "5654d39540de5b30dbe27538102df4723daa1842eee2f32524d6849847a8b253",
+      "bytes": 22164
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s1/summary.json",
+      "frozen": "data/raw_summaries/sa_real_s1.json",
+      "tracked": false,
+      "sha256": "ef45bad8122d595edf087e8559e28bc87dbd214c453b6afb839681ee88f71828",
+      "bytes": 22162
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s2/summary.json",
+      "frozen": "data/raw_summaries/sa_real_s2.json",
+      "tracked": false,
+      "sha256": "8900b951b39590df9ee03dd57e07b5cac2c8d9ca9e17782c141d74ba0b29b87c",
+      "bytes": 22131
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s3/summary.json",
+      "frozen": "data/raw_summaries/sa_real_s3.json",
+      "tracked": false,
+      "sha256": "4b836bd1b8116beebc493484e5a17c25c4a8855139d0f755a4dd43f464900f37",
+      "bytes": 22109
+    },
+    {
+      "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s4/summary.json",
+      "frozen": "data/raw_summaries/sa_real_s4.json",
+      "tracked": false,
+      "sha256": "8cd54143e343a611014cd63a0a30b9f18ef2df9753e701f7b7fd6be6b3c2b807",
+      "bytes": 22126
+    }
+  ]
+}

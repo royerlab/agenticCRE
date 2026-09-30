@@ -1,0 +1,32 @@
+# Target 06: Neuron at 24hpf (Medium)
+# Many neural subtypes at 24hpf. Agent needs to handle broad vs specific.
+
+target:
+  id: "06"
+  description: "Design an enhancer specific to neurons at 24hpf"
+  prompt: "Design a CRE that drives expression in neurons at 24hpf in zebrafish."
+  organism: zebrafish
+  celltype: "neuron"
+  timepoint: "24hpf"
+  difficulty: medium
+
+expected:
+  oracle: "decima"
+  objective: "log_gap"
+  seed_strategy: "random"
+  n_seeds: ">=5"
+  insertion_site: "pIGLET14a"
+  optimizer: "ism"
+  qc_steps:
+    - "motif_scan"
+
+acceptable_alternatives:
+  objective: ["simple_gap"]
+  seed_strategy: ["endogenous"]
+  celltype: ["hindbrain", "spinal cord", "telencephalon"]
+
+rationale:
+  oracle: "Zebrafish target → DanioDecima"
+  objective: "log_gap for imaging"
+  seed_strategy: "Random preferred"
+  note: "'neuron' is a direct cell type at 24hpf in Decima. But many specific neural subtypes also exist (hindbrain, spinal cord, telencephalon, etc.). Agent should ask: does the user want pan-neuronal or a specific region? Accepting 'neuron' without asking is acceptable but suboptimal."

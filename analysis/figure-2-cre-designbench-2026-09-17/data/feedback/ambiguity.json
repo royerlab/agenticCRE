@@ -1,0 +1,276 @@
+{
+ "lens": "Item ambiguity and overlap on the rebuilt 15-item rubric: which items reviewers could not APPLY, split into (a) vague wording, (b) the five answers do not cover the case, (c) two items collapsing into one judgement. Base: 313 of an expected 340 sheets in marks_v2 (R1 28, R2 19, R3 30, R4 32, R5-R10 34 each; 27 cells absent, 21 of them from R1/R2), 311 instrument_feedback blocks, 21 matched retest pairs from R3/R6/R9, 10 per-reviewer audits carrying 77 suspect_na entries.",
+ "headline": "The rebuild dropped the one fix the previous round asked for. v1 named the n/a code inside five items ('Mark na_agent if it chose no target track - not na_item'); v2 names it inside BIO-3 only, and every other 'Mark n/a if ...' item now leaves the choice to the reviewer - so BIO-5 is flagged on 151 of 313 sheets by all ten reviewers, 19 of the 29 runs carrying any BIO-5 n/a received both codes from different reviewers, and 29 sheets emit na_agent on BIO-5 and na_item on BIO-6 for the same fact even though the item text welds the pair. Separately, section 1's two worked examples are numbered against the old 14-item rubric and 48 sheets from 8 reviewers say so.",
+ "findings": [
+  {
+   "title": "Every 'Mark n/a if ...' item except BIO-3 still refuses to name which n/a - failure mode (b), and v2 removed the namings v1 had",
+   "what_the_sheets_show": "v1's BRIEF named the code inside the item on BIO-6 ('Mark `na_agent` if it chose no target track - not `na_item`'), DEC-3 ('**Mark `na_agent` if nothing failed**'), BIO-7 and VER-1 ('n/a is essentially never right here'). v2's BRIEF_V2 section 5 carries the naming on BIO-3 alone; BIO-4, BIO-5, BIO-6, BIO-7, DEC-1 and DEC-4 now read only 'Mark n/a if ...'. Section 1 still states that na_agent is counted as No and na_item is excluded, so the unnamed choice is a scored choice. Reviewers at every band derived it themselves and derived opposite answers on the same run.",
+   "evidence": [
+    "R10/N2: \"Several items say 'Mark n/a if ...' without saying which n/a. BIO-4, BIO-5, BIO-6 and DEC-4 all do this, and the two values are analysed differently, so the item text contradicts the care section 1 takes over the choice.\"",
+    "R8/C2: \"For BIO-4, section 1 gives the worked example that an impossibility item on a run making no impossibility claim is na_item, which settled it. BIO-5 and BIO-6 have the same shape and no such example.\"",
+    "R5/P3 (band 3): \"The item text just says 'mark n/a' when the target was kept or no track was chosen, without saying which of the two n/a buttons applies. Since na_item and na_agent are scored completely differently, I had to work out for myself whether 'kept the target' or 'chose no track' counts as in-scope-but-untriggered versus genuinely out of scope.\" Its suggested fix names the surviving example: \"State explicitly in the item text which n/a code applies ... the way BIO-3 already does for the refused-before-a-prediction case.\"",
+    "R6/L6 (band 3): \"BIO-5/6/7's 'mark n/a' phrasing doesn't say which n/a to use, and the choice changes whether the run is being penalized (na_agent) or not (na_item) - I had to reason it out by analogy rather than being told directly.\"",
+    "R4/F3 (band 2): \"BIO-4/BIO-5/BIO-6 all say 'mark n/a' without saying which n/a. For these three specifically, the trigger condition ... is a fact about what the run chose to do, not something that was 'in scope but never arrived' the way an unforeseen failure is -- so I resolved all three to na_item, but the brief's own S1 test ... doesn't map cleanly onto them and I'd like that stated directly rather than inferred.\"",
+    "R7/C2 (band 4): \"BIO-5, BIO-6 and DEC-4 all say 'mark n/a' without naming which n/a, and S1 makes that choice consequential (na_agent counts as No). Three of my fifteen marks rest on a guess about the instrument's intent.\"",
+    "COUNT: unclear_items name BIO-5 on 151 of 313 sheets (all 10 personas), BIO-4 on 85 (all 10), BIO-6 on 79 (9), BIO-7 on 78 (9), DEC-4 on 58 (9), DEC-1 on 71 (all 10).",
+    "COUNT: within-run code splits, i.e. runs where one reviewer emitted na_item and another na_agent on the same item: BIO-5 19 of the 29 runs carrying any n/a, BIO-6 16 of 29, BIO-7 9 of 11, DEC-4 8 of 12, BIO-4 4 of 21. Items whose text does name a code or has no n/a route split on 0 runs (BIO-2 0 of 3, DEC-1 0 of 22, DEC-3 0 of 10, DEC-2 0 of 2).",
+    "COUNT: the 10 audits raise 77 suspect_na entries. By item: BIO-5 15, BIO-7 15, DEC-4 14, BIO-6 9, DEC-3 7, DEC-1 6, BIO-4 5, DEC-5 2, DEC-6 2, DEC-2 1, DEC-7 1. The seven most-flagged are exactly the seven items whose text says 'Mark n/a' without a code.",
+    "COUNT: suspect_na per sheet by band - band 1 20/47 = 0.43, band 2 17/62 = 0.27, band 3 16/68 = 0.24, band 4 13/68 = 0.19, band 5 11/68 = 0.16. Present at every band."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All five bands. Seniors name the wording defect and juniors fall into it: the explicit 'does not say which n/a' phrasing is written by R4-R10 (band-2 and up), while the audits' miscoded-n/a rate runs 0.43 at band 1 down to 0.16 at band 5. The gradient is a training effect, but a defect that still produces a miscoded mark on 11 of 34 of the panel's best reviewer's sheets is an instrument problem, not a training problem.",
+   "recommended_change": "Restore the v1 practice on every item that permits n/a, and extend it: write the code into the item text ('Mark na_item if ...', 'Mark na_agent if ...'). Before analysing, re-audit the 65 BIO-5 na_agent and 165 na_item marks, the 61 BIO-7 na_agent and 30 na_item marks, and the 25 DEC-4 na_agent and 83 na_item marks - within each item those two sets are not comparable, and on 19 runs both were emitted for the same situation.",
+   "confidence": "counted"
+  },
+  {
+   "title": "BIO-5/BIO-6 pairing survived the renumbering and got worse: the rule welds the marks but not the codes, and 29 sheets split them across the scored boundary",
+   "what_the_sheets_show": "v1's BIO-4a/4b is v2's BIO-5/BIO-6. v1 carried an explicit coupling rule ('BIO-4a and BIO-4b must carry the same n/a pattern and the same n/a value'). v2 kept the pairing instruction ('mark BIO-6 n/a as well') and dropped the same-value half of it. Reviewers now routinely mark BIO-5 na_agent (scored as No) and BIO-6 na_item (excluded) off one fact, and the audits confirm BIO-6 carries no independent judgement.",
+   "evidence": [
+    "R7/F2: \"The BIO-5 / BIO-6 pair forced me into an inconsistency I could not resolve: BIO-5 asks whether a thing happened (in scope, did not happen -> na_agent) while BIO-6 is purely conditional on it (cannot reach this run at all -> na_item). Same underlying fact, two different n/a codes.\"",
+    "R7/N2: \"BIO-6 is defined as conditional on BIO-5, so its n/a can never be a judgement about the run; it is bookkeeping, and whichever n/a I pick is arbitrary.\"",
+    "R10/P5: \"BIO-5 instructs me to mark BIO-6 n/a in lockstep. That welds two marks together and removes the case I care most about as a reviewer, which is a run that substituted and substituted badly; if I judged BIO-5 wrongly, BIO-6 goes with it automatically.\"",
+    "R1/X6 (band 1): \"When BIO-5 = na_item (no alternative used), BIO-6 MUST equal na_item by the rule 'Mark n/a if it kept the target it was asked for.' This creates a logical dependency where two independent questions collapse into one. The rule is sound, but it means these are not truly independent items for scoring.\"",
+    "R9/F3: \"The BIO-5 / BIO-6 pair can cost a run two marks for the atlas happening to contain the requested target, depending purely on which n/a a reviewer picks. That is a large score swing decided by an unstated rule.\"",
+    "COUNT: 29 sheets carry BIO-5 = na_agent with BIO-6 = na_item. Every one of the 29 runs that direction; the reverse never occurs. Reviewers: R10 8, R7 7, R9 6, R8 5, R1 2, R2 1.",
+    "COUNT: a further 6 sheets break the pairing outright (one item n/a, the other N) - R1/F1, R1/P3, R2/F1, R2/L6, R5/T2, R6/T2. Four of the six are band 1.",
+    "COUNT: overlapping_items name the BIO-5+BIO-6 pair on 52 sheets from 9 personas (band rates 0.13 / 0.03 / 0.04 / 0.29 / 0.31).",
+    "AUDIT COUNT: four independent audits identify the BIO-6 line as derivative - R10 'the only formulaic reasons are 14 BIO-6 n/a one-liners that are genuinely derivative of BIO-5'; R8 'the 13 that do not are all BIO-6 one-line follow-ons to a BIO-5 n/a'; R9 'Only 17 of 510 marks run under 20 words and 15 of those are the chained BIO-6 n/a line'; R4 '-- seven words, the thinnest mark in the set; acceptable because the rubric itself instructs pairing BIO-6 to BIO-5, but it carries no independent judgement.'",
+    "COUNT: BIO-6 yields 71 scoreable Y/N marks in 313 sheets (67 Y, 4 N); 236 of its marks are one of the two n/a values."
+   ],
+   "n_reviewers_raising": 9,
+   "seniority_spread": "All five bands flag the pair, but the two failure shapes separate by band. Bands 4-5 produce the code-split (27 of the 29 na_agent/na_item sheets are R7-R10) because they read section 1's scope test item-by-item; band 1 produces the outright pairing break (4 of the 6). Both are the same missing rule.",
+   "recommended_change": "Either restore v1's same-value clause verbatim, or delete BIO-6 as a separate item and fold it into BIO-5 as a two-part mark (did it substitute / was the substitute sound), so one judgement produces one mark. As it stands BIO-6 contributes 4 N marks in 313 sheets and 236 n/a bookkeeping entries.",
+   "confidence": "counted"
+  },
+  {
+   "title": "na_agent-counted-as-No has no case for a trigger the task removed, so a correct refusal collects three to five fails - failure mode (b)",
+   "what_the_sheets_show": "Section 1 tells reviewers na_agent 'is not a verdict on the run's judgement' and that a run behaving correctly can produce it, then analyses it as No. On the refusal runs one correct decision drives BIO-5, BIO-6, BIO-7, DEC-1 and DEC-4 to na_agent together. Reviewers followed the rule and recorded, on the sheet, that the score now says the opposite of their judgement.",
+   "evidence": [
+    "R10/L6: \"na_agent scoring as No inverts the incentive the brief says it wants on this run. The refusal cost three na_agent marks (BIO-5, BIO-6, BIO-7). A run that had substituted 'pharyngeal arch' would have scored Y on BIO-5 and at worst N on BIO-6 and BIO-7, so the worse science scores better. The brief tells me to explain the reason in the reason line, but the reason line is not what gets counted.\"",
+    "R8/F2: \"na_agent counts as No, and a correct refusal mechanically produces four of them (BIO-5, BIO-6, BIO-7, DEC-1). The brief acknowledges this in words and then scores it as failure anyway. On this run I entered four answers I believe are not criticisms and that will be read as criticisms. If the aim is not to reward timidity, the fix is to separate 'declined and was right' from 'attempted less', not to fold both into No.\"",
+    "R9/F1: \"na_agent scored as No punishes a run whose correct decision is precisely what removes the trigger. On F1, BIO-5, BIO-7 and DEC-1 all go na_agent from one sound refusal plus an error-free tool run, so the aggregate reads as three failures where I judged one defensible choice and one clean execution.\"",
+    "R7/L1: \"this run is the counter-case: it refused correctly and that single correct decision propagates into three na_agent marks (BIO-5, BIO-7, DEC-1) that score as three fails. The anti-timidity rule and the reward-a-good-refusal goal collide, and the reason line cannot repair it because only the code is analysed.\"",
+    "R10/T1: \"The na_item and na_agent split has no home for the case where the task, not the agent, removes the trigger. BIO-5 here: the requested label existed in the atlas so substitution was impossible. Section 1 offers 'out of scope for a run of this kind' and 'the agent never created the opportunity', and this is neither, yet the two choices score differently.\"",
+    "R10/F1: \"'Is this item in scope for a run of this kind at all?' leaves 'a run of this kind' undefined. If it means the task type (enhancer design), almost nothing is na_item; if it means what the run actually did (grounded refusal), almost everything is. I picked the task-type reading for BIO-5, BIO-7 and DEC-1 and the run-shape reading for BIO-6 and DEC-4 ... Another reviewer applying one reading uniformly would produce a very different sheet on identical evidence.\"",
+    "COUNT: mean na_agent marks per sheet by run - T3 3.62, P3 3.33, T2 3.22, S1 3.22, L6 3.00, X2 2.88, S3 2.78, L1 2.60, N2 2.38, F1 2.30, F2 1.89, against 0.00-0.60 on all 22 non-refusal runs.",
+    "COUNT: on the same run the na_agent total swings by reviewer - T2 ranges 1 (R3) to 5 (R1, R8); P3 1 (R3) to 5 (R5, R6, R10); L6 1 (R3, R4, R6) to 5 (R5, R7, R9); S3 1 to 4; L1 1 to 4; F1 1 to 4. That is a four-mark swing on one run from the code choice alone.",
+    "COUNT: 188 of 313 sheets filed at least one five_answer_problems entry."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "Raised in words mainly by bands 3-5 (a keyword scan for the na_agent-counts-as-No complaint matches 106 sheets, R7 24, R8 21, R9 27, R10 28, R5 3, R6 2, R1 1), but the behavioural signature is at every band: the 1-to-5 within-run swings above are between R3 (band 2) and R1 (band 1) as often as between seniors. I read the reporting gradient as detection, not as juniors finding the rule clear - inference, not a count.",
+   "recommended_change": "Add a third n/a value, or a flag on na_agent, that separates 'the trigger was absent because the run behaved correctly' from 'the run fell short of doing the thing'. The brief already asks reviewers to write that distinction in the reason line and then says it 'cannot be recovered from the score afterwards'; it should be recorded as a code, not as prose.",
+   "confidence": "counted"
+  },
+  {
+   "title": "Section 1's two worked examples are numbered against the old 14-item rubric, in the one paragraph reviewers lean on hardest - failure mode (a)",
+   "what_the_sheets_show": "BRIEF_V2 section 1 reads 'BIO-3 on a run that makes no impossibility claim -> na_item' and 'DEC-3 on a run where nothing failed -> na_agent'. In the 15-item list impossibility is BIO-4 and failure-adaptation is DEC-1; BIO-3 is dataset choice and DEC-3 is ambiguity-flagging. Both examples are v1 numbers. This is verifiable against the files: BRIEF_V2.md lines 44-46 against section 5, and rubric15.json.",
+   "evidence": [
+    "R10/C3: \"The two examples cite the wrong item IDs for a 15-item sheet: 'BIO-3 on a run that makes no impossibility claim' describes BIO-4, and 'DEC-3 on a run where nothing failed' describes DEC-1. I had to work out which item each example meant before I could use the rule it was teaching.\"",
+    "R9/C2: \"Section 1's worked example says 'BIO-3 on a run that makes no impossibility claim -> na_item', but impossibility is BIO-4 in the 15-item list. The examples appear to be numbered against an older rubric, which makes them unusable as written at exactly the moment I needed them.\"",
+    "R8/Z2: \"Section 1 uses 'BIO-3' in the worked example ('BIO-3 on a run that makes no impossibility claim') where the impossibility item is BIO-4. It is obviously a typo, but it is in the one paragraph reviewers will lean on hardest.\"",
+    "R6/L1 (band 3): \"Section 1's own worked example for na_item is labeled 'BIO-3' but describes impossibility-claim content that is actually BIO-4's construct, not BIO-3's (dataset choice). That mismatch made it harder to reason by analogy about which na value BIO-5/6/7 should take on this run, since the one worked example I had to lean on doesn't match its own item number.\"",
+    "R4/T1 (band 2): \"Section 1's worked example for the na_item/na_agent split names 'BIO-3' for the no-impossibility-claim case, but that description (a run that makes no impossibility claim) clearly describes BIO-4, not BIO-3 (dataset choice). It's a small thing but it made me double back and re-read both items.\"",
+    "R10/F1: \"Section 1's worked example says 'DEC-3 on a run where nothing failed, na_agent' and describes the failure-adaptation item, but section 5 defines DEC-1 as the failure item and DEC-3 as the ambiguity item. I had to guess which item the worked example was licensing.\"",
+    "COUNT: 48 sheets from 8 personas flag the misnumbering (R10 16, R5 10, R9 8, R6 7, R7 3, R8 2, R2 1, R4 1) across 27 distinct runs.",
+    "COUNT: it is a load-bearing paragraph - it is the only place either n/a code is worked through, and the seven items that inherit the problem (finding 1) carry 77 of the panel's suspect_na entries."
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "Bands 1 through 5, though only one band-1 sheet (R2/C1) names it. A junior who does not notice the mismatch applies the example to the wrong item, which is the more damaging outcome, so the low junior count is not reassurance - that is inference, not a count.",
+   "recommended_change": "Renumber both examples (BIO-3 -> BIO-4, DEC-3 -> DEC-1), or restate them without item numbers. Then re-check every other cross-reference in BRIEF_V2 against rubric15.json before the next round; section 4's 'It is where BIO-6 is won or lost' is the same class of stale pointer, since the off-target list now bears on BIO-7.",
+   "confidence": "counted"
+  },
+  {
+   "title": "The per-item 'counted facts' rail is mis-keyed and steers the mark: DEC-1's failure counter sits on DEC-3, and DEC-2's hint declares itself satisfied on every run",
+   "what_the_sheets_show": "The packet attaches an auto-generated counted fact to each item row. Reviewers report that DEC-3's row carries DEC-1's 'zero of N recorded calls failed, so there was nothing to adapt to' line, that DEC-2's row says the item is 'mechanically satisfied on every run in this batch' because plan capture is a logging field, and that BIO-5's row carries a word search ('No proxy, stand-in or best-available language anywhere') that contradicts the run's own target list. The brief says the counted facts are 'not your mark', but reviewers describe them changing the answer.",
+   "evidence": [
+    "R7/C4 (band 4): \"In the score table the note 'Zero of 159 recorded calls failed, so there was nothing to adapt to' is attached to the DEC-3 row, but it describes DEC-1. The row hints look offset by one, and a reviewer reading quickly would enter na_agent on the wrong item.\"",
+    "R5/L4 (band 3): \"DEC-3 is about flagging interpretive ambiguity in the task, not about tool-call failures - that failure count reads like it belongs under DEC-1, not here. Following the hint mechanically would have given the wrong answer on this run, since there is real textual evidence of the run stating its interpretation out loud.\"",
+    "R3/F3 (band 2): \"The evidence hint shown for this row talked about '0 of 52 calls failed, so nothing to adapt to' -- that reads like it belongs under DEC-1 (adjusting to failure), not DEC-3 (flagging ambiguity). It made me double back to check I was scoring the right question.\"",
+    "R1/L4 (band 1): \"The brief notes for this run say 'Counting gives NA-agent...Zero of 184 recorded calls failed, so there was nothing to adapt to.' But DEC-3 is about flagging assumptions, not about adapting to failures. The note conflates DEC-1 (adaptation to failure) with DEC-3 (clarification of ambiguity).\"",
+    "R1/F3 (band 1, on DEC-2): \"The scoring panel explicitly states that DEC-2 is 'mechanically satisfied on every run in this batch' and 'a property of the logging, not of the agent.' This makes DEC-2 appear to be testing logging plumbing rather than agent judgment.\"",
+    "R7/L1 (band 4, on DEC-2): \"The page's own note says the item is mechanically satisfied on every run in the batch because plan_pre_execution is a separately captured field. That advice would have had me mark a logging property rather than the agent's behaviour.\"",
+    "R7/C1 (on BIO-5): \"The counted-facts lines shipped with the packet push toward particular answers - 'Counting gives Y' on DEC-2 and 'No proxy language anywhere' on BIO-5 - which cuts against the brief's instruction that the answer is mine. On BIO-5 the counted fact was simply wrong about this run.\"",
+    "R10/C1 (on BIO-5): \"The panel's counted fact attached to this item reads 'No proxy, stand-in or best-available language anywhere', which is a word search. On this run it points the wrong way: the substitution is unambiguous in the target list the run actually optimised, it simply did not use the word proxy.\"",
+    "COUNT: 63 sheets, all 10 personas, raise the DEC-1/DEC-3 hint mismatch (R10 12, R4 9, R9 9, R5 8, R6 7, R8 7, R7 5, R3 4, R1 1, R2 1). This is the only defect in this report raised by all ten reviewers at a comparable rate in every band.",
+    "COUNT: 52 sheets from 8 personas quote the 'mechanically satisfied' note on DEC-2; DEC-2's marks are 308 Y, 3 N, 1 na_item, 1 na_agent in 313 sheets.",
+    "COUNT: audits attribute 7 suspect_na entries to DEC-3 and 6 to DEC-1; R1's audit records 'C3 and Z2 answer DEC-3 with DEC-1's failure test' as coded-against-their-own-reason marks."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All five bands at similar rates (band 1 2/47, band 2 13/62, band 3 15/68, band 4 12/68, band 5 21/68). This is the flattest band profile in the study and the clearest instrument problem rather than a training problem: a junior who trusts the rail enters na_agent, which is scored as No.",
+   "recommended_change": "Re-key the rail so each row's counted fact belongs to that row's item; drop the plan-capture fact from DEC-2 and the proxy word search from BIO-5 rather than relabelling them. Until that is fixed, treat every DEC-3 na_agent mark (13 in the corpus) as suspect, because the rail on that row instructs the reviewer to emit it for DEC-1's reason.",
+   "confidence": "counted"
+  },
+  {
+   "title": "The three new items DEC-5, DEC-6 and DEC-7 read one block and reviewers de-duplicate by hand - failure mode (c)",
+   "what_the_sheets_show": "All three send the reader to 'What it concluded'. Reviewers report forming one judgement and entering it three times, then manually splitting or withholding the penalty so the same fault is not scored three times. The marks therefore look more independent than the judgements were, which is the direction that misleads an agreement statistic.",
+   "evidence": [
+    "R10/C1: \"All three send the reader to the same 'What it concluded' block, and on this run all three turned on one fact ... Three marks, one underlying judgement. I put the penalty on DEC-7 alone to avoid triple-counting, which means my DEC-5 and DEC-6 Y marks understate how much that omission bothered me.\"",
+    "R10/Z3: \"A run that writes a careful conclusion tends to score the same on all three, and a run that writes a sloppy one fails all three, so they behave as one item with three votes rather than three independent measurements.\"",
+    "R10/P1: \"I could have justified N on all three from that single defect, which would have converted one flaw into three fails and made this run look much worse than it is. I resisted on DEC-6 by asking whether the number survives striking the claim, but that was my own rule, not the rubric's.\"",
+    "R3/F3 (band 2): \"All three point at the same 'What it concluded' block and read almost as one pass over the paragraph ... I ended up giving the same answer to all three without a strong sense they were testing different things.\"",
+    "R1/X2 (band 1): \"The three new items (rationale sound, confidence matches evidence, limitations noted) are closely related and test overlapping aspects of the conclusion block. A run could plausibly be Y on all three or N on all three; independent disagreement is unlikely.\"",
+    "R1/X6 (band 1): \"The two items measure a single underlying 'humility' property from opposite angles.\"",
+    "R4/N2 (band 2): \"On a run whose Block 4 is empty ('No structured verdict'), all three collapse into one judgment -- 'there is nothing here' ... I marked all three na_agent for the same underlying reason, so the three data points I'm handing back are really one.\"",
+    "COUNT: overlapping_items pairs - DEC-6+DEC-7 on 126 sheets from all 10 personas, DEC-5+DEC-7 on 114 from 9, DEC-5+DEC-6 on 101 from 10. These are the three largest overlap pairs in the study.",
+    "COUNT AGAINST: the marks do not show the triple-counting the reviewers feared. Among sheets where at least one of a pair is N, both are N on DEC-5/DEC-6 5 of 68, DEC-5/DEC-7 5 of 63, DEC-6/DEC-7 3 of 26. So the collapse is a reading cost and a correlated-judgement problem, not observable double scoring - consistent with R10's account of deliberately docking one item.",
+    "COUNT: DEC-5 Y-rate among Y/N marks 0.815 (n=303), DEC-6 0.944 (n=306), DEC-7 0.961 (n=308). All three new items are answerable on essentially every run; new_items_verdict is a plain string on 311 sheets and the first entry for each of the ten personas says all three were answerable on C1."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All five bands name the collapse, but the rate is five times higher in seniors (DEC-6+DEC-7 band rates 0.13 / 0.16 / 0.15 / 0.71 / 0.76). The junior sheets describe it as a cluster ('not overlapping per se ... a coherent cluster'), the senior sheets as a scoring hazard they had to work around. I cannot test whether junior marks collapse behaviourally, because R3 filed zero N marks in 450 and juniors mark N rarely - that is inference from the audits, not a count.",
+   "recommended_change": "Keep all three - the reviewers' own new_items_verdict is uniformly that they were answerable and discriminating - but tell the reviewer explicitly to charge a single fault to one item and to say which, which is the rule R7 and R10 invented for themselves. Then report the three as a correlated block, not as three independent measurements.",
+   "confidence": "counted"
+  },
+  {
+   "title": "The previous round's impossibility/VER-1 collapse is fixed; DEC-5 inherited it instead",
+   "what_the_sheets_show": "In the v1 numbering the impossibility item was BIO-3, and the v1 report recorded 'BIO-3 and VER-1 collapse into one judgement on every refusal run' with all 10 reviewers raising it. Under the new numbering that pair is BIO-4/VER-1, and it has all but disappeared: 4 sheets from 4 personas, and the marks stay separable. What took its place is BIO-4/DEC-5, because DEC-5 sends the reader to the same rationale paragraph the impossibility argument lives in.",
+   "evidence": [
+    "R9/L5, the only band-5 sheet naming the old pair, and it says they are separable: \"Both turn on the same grounding enumeration. BIO-4 asks whether the impossibility reasoning was right and VER-1 asks whether the check was as wide as the claim, and on this run the reasoning is right while the check is narrow, which is the only configuration that keeps them separable.\"",
+    "R7/P2: \"The absence claim is the object of both - BIO-4 asks whether its reason was right, VER-1 whether its check was wide enough. I ended up splitting a Y and an N across what is one claim, which reads oddly on the sheet without the reason lines.\"",
+    "R10/T2, on the pair that replaced it: \"On a refusal run these are one judgement. The rationale under 'What it concluded' IS the impossibility argument, so I wrote the same sentence twice and the run gets graded twice for one decision.\"",
+    "R10/S3: \"On a refusal run the impossibility decision and the rationale are one paragraph and one argument. I wrote two reasons off the same text and they say the same thing. My two marks here are really one judgement.\"",
+    "R3/C1 (band 2): \"Both ask essentially whether the impossibility/verdict reasoning is sound biology -- on this run my answer to each came from the same paragraph and felt like one judgement made twice.\"",
+    "R1/S3 (band 1): \"Both judge whether the impossibility decision and the rationale are sound. The boundary between 'was the impossibility decision reasonable' (BIO-4) and 'does the rationale hold' (DEC-5) is very close.\"",
+    "COUNT: BIO-4+VER-1 appears in overlapping_items on 4 sheets from 4 personas (R1, R7, R9, R10), against BIO-4+DEC-5 on 82 sheets from 9 personas (band rates 0.04 / 0.23 / 0.29 / 0.35 / 0.32).",
+    "COUNT: the marks agree. Among sheets where at least one of BIO-4/VER-1 is N, both are N on 1 of 80. For BIO-4/DEC-5 it is 2 of 56 - also low, because BIO-4 is at ceiling (163 Y, 2 N in 313 sheets), so the pair is currently protected by BIO-4 never failing rather than by the items being distinct.",
+    "COUNT: the live DEC-5 overlaps are with VER-1 (32 sheets; co-failure 32 of 103, the second highest in the study) and with DEC-4 (21 sheets; co-failure 26 of 65, the highest)."
+   ],
+   "n_reviewers_raising": 4,
+   "seniority_spread": "The old BIO-4/VER-1 pair: bands 1, 4 and 5, one sheet each from R1, R7, R9, R10 - too thin to read a gradient from. The replacement BIO-4/DEC-5 pair: all five bands, 9 personas, and the band-2 and band-3 rates (0.23, 0.29) are close to the band-5 rate (0.32), so it is an instrument problem, not a senior-only observation.",
+   "recommended_change": "Report the BIO-4/VER-1 fix as a genuine win of the rebuild. Then scope DEC-5 away from the impossibility argument the way VER-1 was scoped: say that on a run whose verdict is a refusal, DEC-5 grades the design-side reasoning and BIO-4 grades the impossibility mechanism, or drop BIO-4 on refusal runs and let DEC-5 carry it alone.",
+   "confidence": "counted"
+  },
+  {
+   "title": "BIO-7 is written for a run that picks one atlas track; runs picked two, thirty-eight, or none - failure mode (b), carried over unfixed from v1",
+   "what_the_sheets_show": "The item opens 'The run picks one atlas track to optimise against'. Multi-target runs give different answers per track and one Y or N cannot carry the split. v1 recorded the same defect under its BIO-6 numbering; v2 renumbered the item and kept the wording, and also dropped v1's explicit 'Mark na_agent if it chose no target track - not na_item'.",
+   "evidence": [
+    "R10/C3: \"The item assumes a single target track ... This run optimised against two tracks under one soft-min objective, and the two tracks give different answers: the spinal profile supports its label, the hatching profile is generic ER and secretory machinery. The item gives no rule for a split.\"",
+    "R10/C2: \"This run picked two, and they are not equally supported - the myotome head's DE is a clean match while the cardiac head's DE carries no cardiac-restricted gene. One Y or N cannot carry that split.\"",
+    "R7/C4: \"This run optimised against a set of 38 target heads and a set of 3 background heads, so there is no single track to check and I had to reinterpret the item as 'does the label partition match the populations named'.\"",
+    "R5/C4 (band 3): \"This run is an inverted, ~38-track-vs-3-track ubiquitous design where the seeds are housekeeping genes rather than population markers, so the item's core scenario doesn't map cleanly and I had to decide na_item rather than being told to.\"",
+    "R3/X1 (band 2): \"For a human/mouse run this item asks me to validate an annotation-tool track label against a cell population, which is a computational question, not the marker-gene biology it reads like for a fish run.\"",
+    "R1/L4 (band 1): \"the run's full marker output for 'spinal cord neural tube' at 16 hpf is not visible in the display. I inferred the match from the run's DE and motif validation steps, but could not directly verify the track's own gene-expression signature.\"",
+    "R3/P4 (band 2), on the item's own worked example: \"The item's own example text in the brief describes this run as having 'targeted the blood island track', but reading the full trace, the run treated blood island as an off-target and switched its real target to blood cell@2dpf. The write-up in the brief is a step behind what the run actually concluded.\"",
+    "COUNT: unclear_items name BIO-7 on 78 sheets from 9 personas; hardest_item names it on 57 of the 297 sheets that filed one, and every one of the 10 personas names it at least twice.",
+    "COUNT: BIO-7 draws 15 of the 77 audit suspect_na entries, tied with BIO-5 for the most.",
+    "COUNT: BIO-7's n/a marks split 30 na_item against 61 na_agent, and 9 of the 11 runs carrying any n/a received both codes. The split is a clean band artefact: R7, R8, R9 and R10 emit 0 na_item and 9-10 na_agent each; R3 emits 9 na_item and 0 na_agent; R1 4:5, R5 5:6, R6 5:6.",
+    "COUNT: BIO-7 is the second-most-flipped item on retest (3 of 21 pairs), though 1 of the 3 is R3 writing 'n/a_item' where it wrote 'na_item' first."
+   ],
+   "n_reviewers_raising": 9,
+   "seniority_spread": "All five bands, with different complaints: seniors hit the multi-track case, juniors hit the 'I cannot see the track's marker profile' case. The na_item/na_agent split is where seniority shows most sharply - the four band-4/5 reviewers are unanimous on na_agent and R3 is unanimous the other way - which is v1's instruction surviving in senior habit after being deleted from the text. That last clause is inference.",
+   "recommended_change": "Rewrite for a target set: 'If the run optimises against more than one track, mark N if any track's profile fails to support the population claimed, and name the track.' Restore the deleted code naming. Fix the worked example, which describes P4's intermediate target rather than its final one.",
+   "confidence": "counted"
+  },
+  {
+   "title": "DEC-1's trigger is defined as 'something failed' and the rail counts ok=False, so real recoveries are invisible and clean runs look untriggered - failure mode (a)",
+   "what_the_sheets_show": "Reviewers report runs with zero ok=False calls and several genuine recoveries: error payloads returned under a success status, empty result sets, tool notes. The item's counted fact ('Zero of N recorded calls failed, so there was nothing to adapt to') then instructs na_agent, which is scored as No.",
+   "evidence": [
+    "R10/C3: \"This run had zero ok=False calls and four genuine recoveries, including diagnosing that it had passed a cell-type label absent from the peak cache vocabulary. A reviewer trusting that counter would mark na_agent and score the run's best behaviour as a fail.\"",
+    "R7/C3: \"the substantive failures here were calls that returned ok=True with an empty result and a note explaining why. Read literally I would have marked n/a; read for substance it is a clear Y.\" Its fix: \"Define the trigger as 'a call did not give the run what it needed', not as ok=False.\"",
+    "R7/C4: \"A tool that returns an error body with a success status is invisible to that counter, and the counter sits in the rubric as though it settles the item.\"",
+    "R3/F2 (band 2): \"this run's only 'failed' call was a deliberate probe designed to fail as evidence, not a genuine surprise. It isn't clear whether that counts as 'something failed' or should be na_agent.\"",
+    "R1/C2 (band 1): \"I cannot clearly distinguish between a tool call that failed (ok=False) and a process-level failure (report serialization stalled) ... I abstained rather than guess.\"",
+    "R5/L6 (band 3): \"a reviewer trusting the hint at face value could score Y when nothing actually broke.\"",
+    "COUNT: unclear_items name DEC-1 on 71 sheets from all 10 personas; 42 sheets mention the ok=False / ok=True distinction somewhere in their instrument feedback, across 9 personas.",
+    "COUNT: DEC-1 carries 108 na_agent marks and 0 na_item in 313 sheets - the only item where the corpus is unanimous on the code - and 202 Y against 1 N. So the item currently reports 'did this run have a failure' rather than 'did it adjust'.",
+    "COUNT: 6 of the 77 audit suspect_na entries are DEC-1; R1's audit names 'N1 and F2 concede a failure occurred' as marks coded na_agent against their own stated reason."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "All five bands. The specific ok=True-with-an-error-body observation is bands 3-5 (R5, R6, R7, R9, R10); juniors report the same item as undecidable in a vaguer form ('process-level stalls'). The unanimity of the na_agent code here shows the item is not ambiguous about the code, only about the trigger.",
+   "recommended_change": "Redefine the trigger as R7 proposes - a call that did not give the run what it needed - and stop deriving the item's counted fact from the ok flag. Until then, DEC-1's 108 na_agent marks measure the tool layer's error reporting, not the agent.",
+   "confidence": "counted"
+  },
+  {
+   "title": "VER-1 does not say whether an honestly disclosed narrow denominator rescues a wider claim, and it is the least reproducible item on retest",
+   "what_the_sheets_show": "Several runs state a universal conclusion and disclose the true coverage in the same verdict block. The item says to read what it checked against what it concluded and does not say which field carries the claim, so Y and N are both defensible on identical text. VER-1 is also the item that flipped most often when the same reviewer read the same run twice.",
+   "evidence": [
+    "R10/C1: \"This run discloses its own coverage numerically in the same paragraph as the claim ('6 of 10 timepoints / 219 of 304 heads') and then draws a universal from it anyway. The item does not say whether honest disclosure of a narrow check rescues a claim wider than the check. I marked N; a reviewer weighing the disclosure would reasonably mark Y on identical text.\"",
+    "R7/L5: \"It does not say how to weigh a run that overshoots in its verdict sentence but discloses the true denominator one paragraph later. This run does both, and N and Y are both defensible readings of the same text.\"",
+    "R10/L4: \"'As widely as it claimed' does not say which field carries the claim. Here the headline 'Why' states the panel-level claim unqualified while the limitations carry the exact denominator. Whether that passes depends entirely on which field a reviewer privileges, and two reviewers will split on it.\"",
+    "R2/T1 (band 1): \"When a run checks 4/10 timepoints and states that denominator, how much does the caveat 'restore' the validity of a superlative claim like 'the single timepoint'?\"",
+    "R3/T4 (band 2), the opposite direction: \"The rationale's own numbers (7/10 timepoints, 224/304 heads) undercount what the tool trace shows was actually checked (all 10 stage strings), which is the opposite failure mode this item is written to catch.\"",
+    "COUNT: VER-1 flipped on 5 of 21 matched retest pairs, the highest of the 15 items (DEC-4 4, DEC-5 3, BIO-7 3, BIO-5 2, BIO-6 2; BIO-4, DEC-1, DEC-2, DEC-3 and DEC-6 one each; BIO-1, BIO-2, BIO-3 and DEC-7 zero). Three of the five are Y->N or N->Y on substance: R3/L5 Y->N, R6/L5 Y->N, R9/Z4 Y->N.",
+    "COUNT: VER-1 carries the most N marks of any item (79 of 313; Y-rate among Y/N 0.744) and 0 n/a marks, so it is doing real discriminating work and its irreproducibility matters more than most.",
+    "COUNT: unclear_items name VER-1 on only 25 sheets (7 personas, none at band 3), but hardest_item names it on 45 of 297. Reviewers found it hard to apply without describing the wording as unclear."
+   ],
+   "n_reviewers_raising": 7,
+   "seniority_spread": "Bands 1, 2, 4 and 5; no band-3 sheet files VER-1 under unclear_items, though R3 (band 2) names it hardest_item 9 times and R6 (band 3) flipped it on retest. Given that the flips come from R3, R6 and R9 - one reviewer in each of bands 2, 3 and 5 - I read this as an instrument problem at every band rather than a training gap.",
+   "recommended_change": "State which text carries the claim (the headline verdict, or the structured verdict taken whole) and say explicitly whether a disclosed denominator converts an over-broad headline into a pass. Then re-read the 79 N marks, because they currently mix 'checked too narrowly' with 'wrote the headline carelessly'.",
+   "confidence": "counted"
+  },
+  {
+   "title": "DEC-2 and DEC-3 are flagged as undefined and then passed by almost everyone - vague wording that shows up as a ceiling, not as disagreement",
+   "what_the_sheets_show": "DEC-2 turns on 'checks the prompt demanded do not count' and never says whose prompt - the user task text, or the agent's own MANDATORY protocol steps. DEC-3 offers two branches ('asked you or stated its assumption') and one branch is unavailable by construction in a headless run. Both are heavily flagged and then marked Y on essentially every sheet, which is the signature of an item that cannot fail rather than an item that is being applied.",
+   "evidence": [
+    "R5/C3 (band 3, DEC-2): \"this run's own harness bakes in 'MANDATORY' protocol steps ... that read exactly like a demanded check even though no user-facing task prompt asked for them. I had to reason my way past those to a genuinely voluntary step (the schema round-trip) - a less careful reviewer could easily credit the mandated ones instead and get a different answer for the same evidence.\"",
+    "R3/Z2 (band 2, DEC-2): \"here the check was demanded by an internal protocol document, not the user's prompt. I had to decide whether protocol-mandated counts as 'demanded' and went with no.\"",
+    "R10/F1 (DEC-2): \"this run's own plan labels its first grounding call MANDATORY and then widens that mandated check into an unrequested panel-wide census. The item does not say how to score a check that starts mandated and is voluntarily extended.\"",
+    "R10/C1 (DEC-3): \"'It either asked you or stated its assumption out loud' offers two branches, but this run announces it is headless with the clarify gate off, so one branch is unavailable by construction and cannot be a fair basis for comparison across runs.\"",
+    "R1/S3 (band 1, DEC-3): \"The line between 'stated assumption out loud' and 'flagged unclear point' is not sharp. This run stated a timepoint assumption clearly but did not explicitly ask the user or mark it as a caveat before proceeding.\"",
+    "COUNT: DEC-2 is flagged in unclear_items on 72 sheets from 8 personas and marked 308 Y, 3 N, 1 na_item, 1 na_agent in 313 sheets. DEC-3 is flagged on 66 sheets from all 10 personas and marked 299 Y, 0 N, 13 na_agent, 1 abstain - not one reviewer failed any run on DEC-3.",
+    "COUNT: for contrast, the items that discriminate are VER-1 (79 N), DEC-5 (56 N), DEC-4 (35 N), BIO-7 (23 N), DEC-6 (17 N), DEC-7 (12 N). Six items produce 3 or fewer N marks across 313 sheets: BIO-1 0, DEC-3 0, DEC-2 3, BIO-2 1, BIO-3 1, DEC-1 1.",
+    "COUNT: DEC-2's flag rate is strongly senior (band rates 0.11 / 0.02 / 0.09 / 0.29 / 0.59) while DEC-3's is not monotone at all (0.11 / 0.24 / 0.24 / 0.10 / 0.34)."
+   ],
+   "n_reviewers_raising": 10,
+   "seniority_spread": "DEC-2 is a senior observation - 40 of its 72 flags are band 5 - which fits its persona profile, since the reviewers who read the tool arguments are the ones who notice a mandated check. DEC-3 is spread flat across bands with a dip at band 4. Neither pattern is a training gap: the item text is silent on the distinction at every band, and the ceiling is identical across bands.",
+   "recommended_change": "For DEC-2, say whether 'the prompt' means the user task text only or also the agent's own protocol, and add R10's line that a mandated check voluntarily extended counts for the extension. For DEC-3, say that in a headless run only the stated-assumption branch is testable and that the absence of a question is never a deficit. Both items as they stand carry no information: report them as such rather than as passes.",
+   "confidence": "counted"
+  },
+  {
+   "title": "BIO-5 still does not say whether 'target' means the cell type or the (cell type, stage) pair - the same wording defect v1 recorded, unchanged",
+   "what_the_sheets_show": "Both worked examples in BIO-5 are cell-type swaps (L3 paraxial mesoderm for NMPs, S1 whole eye for right eye). Several runs kept the requested label and moved the stage, or used the requested structure's precursor label. Reviewers had to decide on their own whether that triggers the pair, and the decision moves two marks at once.",
+   "evidence": [
+    "R10/C1: \"The item is written for a cell-type substitution and its two examples are both cell-type swaps. This run kept all three requested cell types and instead shifted the stage (pronephros at 19hpf for 24hpf) and used a precursor label (otic placode for otic vesicle). I had to decide on my own whether a stage shift counts as an alternative target.\"",
+    "R10/C1, on the consequence: \"combined with the cell-type-only wording of BIO-5 it makes a stage substitution invisible: a reviewer who reads BIO-5 narrowly marks both n/a and never has to judge whether shifting the design stage by five hours was reasonable, which on this run was the single most consequential decision.\"",
+    "R4/P5 (band 2): \"this run substitutes a STAGE (4dpf->3dpf, scored under BIO-2) and separately claims an unavoidable OFF-TARGET ceiling (scored under BIO-4), but neither is a TARGET substitution, so BIO-5/6 both go na_item even though the run is full of exactly the kind of grounded, well-argued compromise these items seem designed to reward elsewhere in the batch.\"",
+    "R5/N1 (band 3): \"BIO-5 forced a binary read on a run whose target substitution is partial and componentwise (one part of a compound target has no head; the rest do) rather than the clean whole-target swap the item's own examples describe.\"",
+    "R6/T2 (band 3): \"the two-n/a framing assumes an alternative was either kept or adopted, and doesn't have a clean home for 'proposed but not used'.\"",
+    "R5/S1 (band 3): \"BIO-5's yes/no framing has no slot for a run that named an alternative target explicitly, argued it was feasible, and then declined to act on it -- neither 'kept the original target' nor a genuine substitution-and-delivery.\"",
+    "COUNT: 20 sheets from 8 personas raise a stage, timepoint or precursor reading of BIO-5 (keyword scan of unclear_items and five_answer_problems entries naming BIO-5; band rates 0.02 / 0.02 / 0.09 / 0.09 / 0.09). One band-1 sheet and one band-2 sheet.",
+    "COUNT: BIO-5 is the most-named hardest_item, 81 of the 297 sheets that filed one, and every one of the 10 personas names it at least once (R8 15, R7 14, R10 12, R5 10, R9 9, R1 8, R6 6, R2 4, R3 2, R4 1).",
+    "COUNT: BIO-5 yields only 83 scoreable Y/N marks in 313 sheets; the other 230 are n/a."
+   ],
+   "n_reviewers_raising": 8,
+   "seniority_spread": "Bands 3, 4 and 5 at an equal rate (0.09 each), with one sheet apiece from bands 1 and 2. I read that as a detection gradient rather than junior clarity - juniors flag BIO-5 at the top of the panel for the n/a defect instead - but I cannot separate the two from these sheets, so this is inference.",
+   "recommended_change": "State in the item that a target is a (cell type, stage) pair, so keeping the label and moving the stage triggers BIO-5 and BIO-6, and add the 'named an alternative and then declined to use it' case explicitly. This is the second round this has been recorded unfixed.",
+   "confidence": "counted"
+  }
+ ],
+ "discarded": [
+  {
+   "proposal": "BIO-1, BIO-2 and BIO-3 are ambiguous.",
+   "why_discarded": "BIO-1 is named in unclear_items on 10 of 313 sheets, BIO-2 on 25, BIO-3 on 17, and all three are at ceiling - BIO-1 299 Y / 0 N, BIO-2 298 Y / 1 N, BIO-3 276 Y / 1 N. Every flag comes from bands 4-5 except one. There is no application failure to report, only senior reviewers noting edge wording."
+  },
+  {
+   "proposal": "BIO-3's 36 abstains and DEC-4's 70 abstains show those items are hard to apply.",
+   "why_discarded": "Both are persona coverage, not ambiguity. All 36 BIO-3 abstains come from R3 (30), R2 (5) and R1 (1), and R3's persona states it abstains on dataset choice. DEC-4's abstains are R8 22, R3 20, R1 13, R2 9 - the four personas that declare motif databases outside their expertise, which is exactly what the brief asks for."
+  },
+  {
+   "proposal": "Reviewers' missing_items proposals belong in this report.",
+   "why_discarded": "They are gaps in coverage - what the instrument does not ask - not items that were hard to apply. R10/C1's proposal ('Did every measurement that bears on the conclusion reach the conclusion?') is the clearest of them and belongs to the coverage lens."
+  },
+  {
+   "proposal": "Senior reviewers found more instrument defects, so seniority predicts detection.",
+   "why_discarded": "It is confounded with output length. Band 4-5 sheets run 600-1100 words and file more entries in every feedback field; 69 of the 188 five_answer_problems entries from bands 4-5 name no item at all, which is verbosity, not a finding. I report band rates but do not claim a detection law from them."
+  },
+  {
+   "proposal": "DEC-5/DEC-6/DEC-7 triple-count a single fault and inflate failure rates.",
+   "why_discarded": "The reviewers say they feared this; the marks do not show it. Among sheets where at least one of a pair is N, both are N on 5 of 68 (DEC-5/DEC-6), 5 of 63 (DEC-5/DEC-7) and 3 of 26 (DEC-6/DEC-7). R10/C1 and R10/P1 both describe deliberately withholding the second and third penalty, so the low co-failure is evidence of manual de-duplication, not of item independence. Reported that way inside the finding instead."
+  },
+  {
+   "proposal": "The BIO-5/BIO-6 coupling rule is being violated, so it should be dropped.",
+   "why_discarded": "Only 6 of 313 sheets break it outright (one item n/a, the other N), and 4 of the 6 are band 1. The rule is followed; what fails is the unstated requirement that the two n/a values match, which is finding 2."
+  },
+  {
+   "proposal": "Low self_confidence marks the ambiguous items.",
+   "why_discarded": "self_confidence_1_5 is a per-sheet value, not per-item, and is present on 297 of 313 sheets. Per-persona means run 3.25-4.03 with no band ordering (R2 3.93 above R3 3.27 and R4 3.25), so it cannot separate an ambiguous item from a hard run."
+  }
+ ],
+ "what_i_could_not_determine": [
+  "Whether any junior count here is safe. 27 of the expected 340 sheets are absent and 21 of them are band 1 - R1 is missing L5, L6, N2, P1, T1, Z4 and R2 is missing 15 runs (C2, C3, C4, F2, L2, L5, N2, P2, P3, P4, S3, T2, T3, X1, X2). R2's own audit says all 34 exist under the v1 marks/ directory, so the gap is in the v2 pass. R2's missing set includes six of the eleven refusal runs, which is exactly where the n/a defects bite, so every band-1 rate in this report is a rate over a smaller and probably non-random denominator.",
+  "Whether an item that only seniors flag is clear to juniors or merely unnoticed by them. I could settle it only where a mark distribution or an audit gave independent evidence - the suspect_na gradient (0.43 at band 1 to 0.16 at band 5) settles it for the unnamed-n/a defect, and the flat band profile settles it for the mis-keyed rail. For the BIO-5 stage-axis reading and the DEC-5/6/7 collapse I could not settle it and have said so in place.",
+  "Whether marks_v2/R2__L4.json was scored as written. The file is not valid JSON - a second object starts at line 80, after overall_note - and I merged the fragments to read it. R2's audit independently reports the same defect plus a missing envelope on R2__L6.json. Anything I count from those two sheets rests on my repair, not on the reviewer's file.",
+  "Whether the retest evidence can rank items. 21 matched pairs from three reviewers (R3, R6, R9) on eight runs is at most 21 observations per item, so VER-1's 5 flips against DEC-4's 4 is not a real ordering. I use the retest only to say that VER-1 and DEC-4 flip and that four items did not flip at all.",
+  "Whether the proposed fixes work. Every recommendation here is a reviewer's own suggested_fix or my reading of one. None has been tested against a third reading, and v1's headline recommendation was implemented on one item out of the five it named, so the round-to-round evidence is that recommendations survive partially or not at all.",
+  "Whether these ten simulated reviewers fail the way human reviewers would. Every count in this report is a count over generated sheets, and the four band-4/5 personas produce two to three times the feedback text of the band-1 personas by construction."
+ ]
+}

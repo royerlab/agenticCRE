@@ -1,0 +1,20 @@
+{
+  "n_candidates": 14,
+  "celltype": "midbrain hindbrain boundary",
+  "timepoint": "16hpf",
+  "n_target_tasks": 1,
+  "n_background_tasks": 24,
+  "decima_checkpoint": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+  "insertion_site": null,
+  "decima_target_mean": {
+    "mean": 0.07698608369433455,
+    "min": 0.015587368048727512,
+    "max": 0.20338207483291626
+  },
+  "decima_log_gap": {
+    "mean": -0.12523207729977312,
+    "min": -0.8107339151421056,
+    "max": 0.07893665107608028,
+    "n_positive": 4
+  }
+}

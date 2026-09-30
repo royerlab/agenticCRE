@@ -1,0 +1,38 @@
+[
+  {
+    "path": "data/marks_long.csv",
+    "sha256": "4e48fc4357a9f598cfe7ba7e9a8772033dd01db7905c6ee95791995d651ed697"
+  },
+  {
+    "path": "data/source_stats.json",
+    "sha256": "f2790468fbf961bf1a3a075d74d536194b9e0c3133cbb0cd655c6d20731f8945"
+  },
+  {
+    "path": "data/case_C3_trace_excerpt.json",
+    "sha256": "b48d3dce953eaf6bef6afe292239c5ea8e8043f32e4025986e145fa9852f53ad"
+  },
+  {
+    "path": "data/zebrahub_decima_heads.json",
+    "sha256": "cfe58cac65e491891a529fcd14216c00ec38ef713f6d06d3dade31f7f1f8955d"
+  },
+  {
+    "path": "derived/item_summary.csv",
+    "sha256": "800d375b0455e0356259eac2ad560bf27582d9606824c725beda782a3cd681cc"
+  },
+  {
+    "path": "derived/run_scores.csv",
+    "sha256": "73e8920b3e6ce6d2fcdb8580d361f07a9ecfbdcbba40a59f82282c1e126610e3"
+  },
+  {
+    "path": "derived/case_C3_evidence.json",
+    "sha256": "8264c5318f4e3c81aa0ebd7a47e4a52d67aba4b42808ddfbef12838dc67272ca"
+  },
+  {
+    "path": "derived/summary.json",
+    "sha256": "d892539955af7fc9e7ac6a2402b9241e102daf0cd68607abc2168a538b684048"
+  },
+  {
+    "path": "derived/repeat_readings.csv",
+    "sha256": "0ca04cc2cb1071b7e51f452d60a08980fef421c68a11ec8e60c2cbd2ca6e7807"
+  }
+]

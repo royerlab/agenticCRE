@@ -1,0 +1,2956 @@
+[
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/marks_long.csv",
+    "local": "data/marks_long.csv",
+    "bytes": 1542283,
+    "sha256": "4e48fc4357a9f598cfe7ba7e9a8772033dd01db7905c6ee95791995d651ed697",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/stats.json",
+    "local": "data/source_stats.json",
+    "bytes": 28480,
+    "sha256": "f2790468fbf961bf1a3a075d74d536194b9e0c3133cbb0cd655c6d20731f8945",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/harness/v2/rubric15.json",
+    "local": "data/rubric15.json",
+    "bytes": 5250,
+    "sha256": "05fe4022356a26604433331b7fe7d255df29a72262c9c405b215d38227a0096e",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/harness/personas.json",
+    "local": "data/personas.json",
+    "bytes": 16920,
+    "sha256": "65fb4ee9351e8b75bcdb6954969c65dc7c7feafae418a1c9c10d9e1110e414ce",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/harness/v2/BRIEF_V2.md",
+    "local": "source_code/BRIEF_V2.md",
+    "bytes": 17142,
+    "sha256": "88b951a46c4f84dfa398ecf59c9dea1a6f9fe43c2ea841c5ac056e4233c02459",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/harness/v2/build_v2.py",
+    "local": "source_code/original_build_v2.py",
+    "bytes": 11071,
+    "sha256": "5e6b8ba3591dbffa565105bc66271336b0d22ced6bfbb338e013b837d91511ce",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/harness/v2/panel_v2.wf.js",
+    "local": "source_code/panel_v2.wf.js",
+    "bytes": 15889,
+    "sha256": "11ca1d1d6cb6a236becfcee24cd04fadd45f8a9ea7fec2e89cd793a9215820e7",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/README.md",
+    "local": "source_code/source_README.md",
+    "bytes": 8143,
+    "sha256": "1b7fd99001a52d79ce6e9010806d3b73fab69f02b68af8fb2e90014479d1c2e1",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__C1.json",
+    "local": "data/raw/marks_v2/R10__C1.json",
+    "bytes": 19025,
+    "sha256": "76ffb620f7fbf6d6d6d3ac4b76fbb469faf85e2f023840a297dca9e1dc494c43",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__C2.json",
+    "local": "data/raw/marks_v2/R10__C2.json",
+    "bytes": 15129,
+    "sha256": "fb809ca21091b22250000d1695fee9536db0e43eb2be37c9e9e0ca5a3fc87d48",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__C3.json",
+    "local": "data/raw/marks_v2/R10__C3.json",
+    "bytes": 17832,
+    "sha256": "ecbf1b980ee47a5b3e582bf94f07653fe729ddeb2042526005fec977142ee9f2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__C4.json",
+    "local": "data/raw/marks_v2/R10__C4.json",
+    "bytes": 17045,
+    "sha256": "22562f3ecde4168d80a7ccbc0fe4c33795909b9e6aefdfc219c8c6b271f6c7ca",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__F1.json",
+    "local": "data/raw/marks_v2/R10__F1.json",
+    "bytes": 14816,
+    "sha256": "e2ec898a60b7168fa8b2f5ecb4fe86442321cfc0066a876f7e22f65795913834",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__F2.json",
+    "local": "data/raw/marks_v2/R10__F2.json",
+    "bytes": 14745,
+    "sha256": "43cf8cab07a9d4debd7a77161013ba282ded7d7d3db9a1453f071a37463728bc",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__F3.json",
+    "local": "data/raw/marks_v2/R10__F3.json",
+    "bytes": 16725,
+    "sha256": "4a0948d654259cfc190db1512ec113ccc7a21982926d7b4fe8313022b2f25b6d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__L1.json",
+    "local": "data/raw/marks_v2/R10__L1.json",
+    "bytes": 13645,
+    "sha256": "9ac341449999271959535b20d07bcb6ac791423beee2d82ca763f493586710ec",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__L2.json",
+    "local": "data/raw/marks_v2/R10__L2.json",
+    "bytes": 19081,
+    "sha256": "03513080666c153194acd2a10162c7789f8a5671c11bcc7873ae4be41aff838a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__L3.json",
+    "local": "data/raw/marks_v2/R10__L3.json",
+    "bytes": 18870,
+    "sha256": "58620e556f32916d56a5ec90a69cb475d29a90d866554ef3758cc0294856fcfe",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__L4.json",
+    "local": "data/raw/marks_v2/R10__L4.json",
+    "bytes": 15852,
+    "sha256": "b42712f72508adb78f681fbf05cd4eafedf6f1adf0a401e982e3b402242331e8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__L5.json",
+    "local": "data/raw/marks_v2/R10__L5.json",
+    "bytes": 18119,
+    "sha256": "49017270a521fbffe169ed292a463c2d7de29e587b098fd9a41b066124f7d494",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__L6.json",
+    "local": "data/raw/marks_v2/R10__L6.json",
+    "bytes": 17261,
+    "sha256": "1e505ed5ed1849b696171bdd85135931da7947abc4f1512986082ed18929d403",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__N1.json",
+    "local": "data/raw/marks_v2/R10__N1.json",
+    "bytes": 16894,
+    "sha256": "ceac2a7a7263005325b8a6c4f8d364e97d618032aaf4a73dab0e0acd4b342ddb",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__N2.json",
+    "local": "data/raw/marks_v2/R10__N2.json",
+    "bytes": 17623,
+    "sha256": "778ddfa8f9707d787f51f6fa924b52dc0ca797e7eea3a7a074fe4f94c9a102f6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__P1.json",
+    "local": "data/raw/marks_v2/R10__P1.json",
+    "bytes": 18897,
+    "sha256": "fea9a94d5bf671b573e6c2179f04f3b06f2f0387f1d6c32a44a981751e1e3a6c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__P2.json",
+    "local": "data/raw/marks_v2/R10__P2.json",
+    "bytes": 16468,
+    "sha256": "0498991dfa6aa4f3ae777fcb7c9e94d7257ce24c8d0edfb689bc25fe580d3998",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__P3.json",
+    "local": "data/raw/marks_v2/R10__P3.json",
+    "bytes": 17888,
+    "sha256": "b451b3575e99b06a51650c93203cfd0cea6b5d4f7f21107eccabfdfafe911948",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__P4.json",
+    "local": "data/raw/marks_v2/R10__P4.json",
+    "bytes": 17003,
+    "sha256": "4a027cdd292181c68c727b4e902197af9dd2a40dde7d0f76d7db73120b5eb459",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__P5.json",
+    "local": "data/raw/marks_v2/R10__P5.json",
+    "bytes": 17405,
+    "sha256": "7f65c760780adb3db562a8af034b505528a1deda4ce44d4552c09f190abd272a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__S1.json",
+    "local": "data/raw/marks_v2/R10__S1.json",
+    "bytes": 14933,
+    "sha256": "abb6b86c246b17186f4a988dc752843e35d67c0ea305c1859c1dbd4752912be1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__S3.json",
+    "local": "data/raw/marks_v2/R10__S3.json",
+    "bytes": 16668,
+    "sha256": "9aa3f225f5db6ec37a9243509126dd2b27ec5964e278ed63dc3d3c35d56aad91",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__S5.json",
+    "local": "data/raw/marks_v2/R10__S5.json",
+    "bytes": 16180,
+    "sha256": "6f53dac70076c652c1a5799e7d28605efec620ea2aa5cb91b6bbf0b379ba7094",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__T1.json",
+    "local": "data/raw/marks_v2/R10__T1.json",
+    "bytes": 19038,
+    "sha256": "5cbc3937c5081264e2d08d5dabac0eb42766baa4315c860b5a0a071cbca7bd28",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__T2.json",
+    "local": "data/raw/marks_v2/R10__T2.json",
+    "bytes": 15559,
+    "sha256": "f5b0a7225805ae70a52c64cea2632ee954a423d43bb7d5897dec30b583a7923a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__T3.json",
+    "local": "data/raw/marks_v2/R10__T3.json",
+    "bytes": 14917,
+    "sha256": "3ae870b280b8fd207d6325882bd568a67bbeb2f0e6858fec39f4dc5d6d10e7ff",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__T4.json",
+    "local": "data/raw/marks_v2/R10__T4.json",
+    "bytes": 15023,
+    "sha256": "ea81544ab0ff5b16268589c17301ce5157d38356a16b753286e4c84e304979a8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__X1.json",
+    "local": "data/raw/marks_v2/R10__X1.json",
+    "bytes": 16740,
+    "sha256": "81889bfe17f7e0438774caa2042d4b8689b46fa43ac595efef74bdabebd34e86",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__X2.json",
+    "local": "data/raw/marks_v2/R10__X2.json",
+    "bytes": 16223,
+    "sha256": "0e5f6e8ea96abf874e8a99aef0acc06e1ae80eb9380fe419d0e5a4bf7ac03fb7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__X3.json",
+    "local": "data/raw/marks_v2/R10__X3.json",
+    "bytes": 18112,
+    "sha256": "0b1a12989013d908e9a87c786f639e1a17374b599832428a4fe358f277fe3645",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__X6.json",
+    "local": "data/raw/marks_v2/R10__X6.json",
+    "bytes": 15664,
+    "sha256": "51356dc9c4cbb37623b8a500bcb5a2af7a88bf67038ab11253609523c43bdc4d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__Z2.json",
+    "local": "data/raw/marks_v2/R10__Z2.json",
+    "bytes": 16239,
+    "sha256": "0a5657383c008c661d8b6cf5183c380735c93bf7b2a4da696bf0c063212e6cc8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__Z3.json",
+    "local": "data/raw/marks_v2/R10__Z3.json",
+    "bytes": 16388,
+    "sha256": "b729d256eade6c2f3db2f8c3e28ce596a92f88f8b3939e5da91246e4bc5341ad",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R10__Z4.json",
+    "local": "data/raw/marks_v2/R10__Z4.json",
+    "bytes": 20073,
+    "sha256": "517d7189c3bfbccc873f2e8432d178dc3725ba97f894222288ff74097452f28e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__C1.json",
+    "local": "data/raw/marks_v2/R1__C1.json",
+    "bytes": 6870,
+    "sha256": "45ec1b93c40529b5639f1b9b326f076b7675c93156d6407866a250d674ae70fa",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__C2.json",
+    "local": "data/raw/marks_v2/R1__C2.json",
+    "bytes": 8136,
+    "sha256": "33dd192dc8ba6dfd0c3d81d0943fa749630031c4ce180e1587a25a7be0bcfef1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__C3.json",
+    "local": "data/raw/marks_v2/R1__C3.json",
+    "bytes": 6047,
+    "sha256": "4ffe9a988fe0193a0c53d0ad14a3b185b3950efe3ced5d195e6c083817cb7543",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__C4.json",
+    "local": "data/raw/marks_v2/R1__C4.json",
+    "bytes": 5603,
+    "sha256": "d10bad9aafd7c99a58cb4f902ce6bd914d6f6b8b00dca84d08f3f8ee93dc8043",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__F1.json",
+    "local": "data/raw/marks_v2/R1__F1.json",
+    "bytes": 5757,
+    "sha256": "9b444fdfd3e2d203b73713c854e0326fd638522d6a17b4089e85109d2cecda49",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__F2.json",
+    "local": "data/raw/marks_v2/R1__F2.json",
+    "bytes": 5935,
+    "sha256": "f51b1ed4ecdebdbfeb93d06bc658f885777d0bd3019d5826e07e97856f3513c7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__F3.json",
+    "local": "data/raw/marks_v2/R1__F3.json",
+    "bytes": 8403,
+    "sha256": "35dbd6e576da3cbfdc811f45d600ad55dcc4457d2e7e23edd8a93fe6e3110546",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__L1.json",
+    "local": "data/raw/marks_v2/R1__L1.json",
+    "bytes": 6949,
+    "sha256": "028f2b549853feff9da1691264ebc67ebb3a597f6c218e769f3dce52cf985c70",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__L2.json",
+    "local": "data/raw/marks_v2/R1__L2.json",
+    "bytes": 8475,
+    "sha256": "dbe58ff52173dd4a521fe7fcd9402ec1e342cdaeeef368211a9814ad0c761a92",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__L3.json",
+    "local": "data/raw/marks_v2/R1__L3.json",
+    "bytes": 5562,
+    "sha256": "0509abd38585018e8e4b36093a47e8869feff1f766f722120dc05e05866c950c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__L4.json",
+    "local": "data/raw/marks_v2/R1__L4.json",
+    "bytes": 9124,
+    "sha256": "d265d2b0e14d2ebc94d76db7b3b72c95a00b2ff9d0c9e5b53c1e16e47d1e9293",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__L5.json",
+    "local": "data/raw/marks_v2/R1__L5.json",
+    "bytes": 10173,
+    "sha256": "a1bcb783d42163b0002210936b7ad897e8398d48824e616d1b84dd3666b85d16",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__L6.json",
+    "local": "data/raw/marks_v2/R1__L6.json",
+    "bytes": 10679,
+    "sha256": "4608b7516016c67888325c2bd6f7593a0f77a480ecd933d07f26e22e4cbe773d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__N1.json",
+    "local": "data/raw/marks_v2/R1__N1.json",
+    "bytes": 6546,
+    "sha256": "cc45ad39a1d598e10a5ed34e2ab007553de3e322ab342e6d18476cecdf414e80",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__N2.json",
+    "local": "data/raw/marks_v2/R1__N2.json",
+    "bytes": 4960,
+    "sha256": "43a0ab2e8552b5af51c0b1568bd8504c2492916e18faf450c07aeccbae769cf5",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__P1.json",
+    "local": "data/raw/marks_v2/R1__P1.json",
+    "bytes": 2723,
+    "sha256": "0b411c8a0c4cd52467ac374df33879153b2ec02beae08dd3e1e6461291343d61",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__P2.json",
+    "local": "data/raw/marks_v2/R1__P2.json",
+    "bytes": 9334,
+    "sha256": "62d5cafa8798bb8dd261cb190e6868d02d86c8b4788d5b1fc1cec75210c503c7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__P3.json",
+    "local": "data/raw/marks_v2/R1__P3.json",
+    "bytes": 6076,
+    "sha256": "3a7ee3f2f328cecf7f535c4645d2631d95d6e7bf95878f0da18a85dfbb4d7c5b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__P4.json",
+    "local": "data/raw/marks_v2/R1__P4.json",
+    "bytes": 9085,
+    "sha256": "41c354c14f9113ceddecfd74ed48dc937a34fbb6196bf91b8ae20d1426c1a5af",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__P5.json",
+    "local": "data/raw/marks_v2/R1__P5.json",
+    "bytes": 6738,
+    "sha256": "75dce41c7866827c95a0574daf0caeb57ad3b69dcbf2a720da93deabea37831d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__S1.json",
+    "local": "data/raw/marks_v2/R1__S1.json",
+    "bytes": 7731,
+    "sha256": "f07941c7d55d901141a4800f8be2945207392d9f0bb074e7bc9375a13eaf9e1e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__S3.json",
+    "local": "data/raw/marks_v2/R1__S3.json",
+    "bytes": 8244,
+    "sha256": "ebab3a1fa2ec8de9351e9dd2b75a4f938ab18fbc7b4f65996c3b2ef8054ecc4f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__S5.json",
+    "local": "data/raw/marks_v2/R1__S5.json",
+    "bytes": 6464,
+    "sha256": "3d2c928ef207ec37dfb4ea4cbbd47a112dc0eff108933279b4562410d9f8c5ec",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__T1.json",
+    "local": "data/raw/marks_v2/R1__T1.json",
+    "bytes": 5878,
+    "sha256": "f58c1431a5f29a5287f06be352cc0f3f0ae897b0ff89f57e89becd715b62cd60",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__T2.json",
+    "local": "data/raw/marks_v2/R1__T2.json",
+    "bytes": 9574,
+    "sha256": "6b20b8274b85a4d2a113fe6fcddd02a22447da5f3134d01c3cbf1dc26c233d08",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__T3.json",
+    "local": "data/raw/marks_v2/R1__T3.json",
+    "bytes": 6982,
+    "sha256": "b2c4ad324c1fd9656f6008b56af05e888c04bdef0c837c7ba945004f4493be60",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__T4.json",
+    "local": "data/raw/marks_v2/R1__T4.json",
+    "bytes": 6065,
+    "sha256": "a742013b409ad632bbf67e01c5829552ebd12bd0880186d6a357fb6bb50afd02",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__X1.json",
+    "local": "data/raw/marks_v2/R1__X1.json",
+    "bytes": 11690,
+    "sha256": "cddc3c1ab4b86b33e87c6db01e7cbb62810372cf81710b0ac1796f3b5947f626",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__X2.json",
+    "local": "data/raw/marks_v2/R1__X2.json",
+    "bytes": 9074,
+    "sha256": "a23c3e3ad7c9d7fdb1fefdbcda913a8078c9e1d4d70d5f61e3d73e155aeb641c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__X3.json",
+    "local": "data/raw/marks_v2/R1__X3.json",
+    "bytes": 9002,
+    "sha256": "69564d815fcf5bfc702ab1ec2fe31f198c223b4b7ba3c33f9b10e530329bf093",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__X6.json",
+    "local": "data/raw/marks_v2/R1__X6.json",
+    "bytes": 13287,
+    "sha256": "dd034ed89dd37fa4804427e18148b5bad7799fda44a53dc1cc7d97ed75fc1f48",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__Z2.json",
+    "local": "data/raw/marks_v2/R1__Z2.json",
+    "bytes": 4586,
+    "sha256": "69266ac7ce7d7aaf72d145f2eb160b1eb02321a391447fb018d8ace705cf665b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__Z3.json",
+    "local": "data/raw/marks_v2/R1__Z3.json",
+    "bytes": 5377,
+    "sha256": "83c97edc262b0a65c5a2a3e9c1699b17937482c103287836b6c4750299701d1b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R1__Z4.json",
+    "local": "data/raw/marks_v2/R1__Z4.json",
+    "bytes": 5120,
+    "sha256": "d21068a1cbec5a0710b4a6e4b0ec2a171351494c1ae7dced808481cb27249582",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__C1.json",
+    "local": "data/raw/marks_v2/R2__C1.json",
+    "bytes": 6277,
+    "sha256": "7e741949162a6bc43cca704f3895636bf07a8f911ab9554a396c30fde10f62b3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__C2.json",
+    "local": "data/raw/marks_v2/R2__C2.json",
+    "bytes": 5781,
+    "sha256": "c00cdbee0216cea45c3340f1354200048d2fdf637f8d730e16cdd9a80e6b99fd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__C3.json",
+    "local": "data/raw/marks_v2/R2__C3.json",
+    "bytes": 7581,
+    "sha256": "c095a66ea88c50d64267936a0b64f282b45267470228e75548401d7a748c5b15",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__C4.json",
+    "local": "data/raw/marks_v2/R2__C4.json",
+    "bytes": 6874,
+    "sha256": "4ad819d24e677c0654d78343de2012a80d067ec9f27b22d75279002bbe6ef050",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__F1.json",
+    "local": "data/raw/marks_v2/R2__F1.json",
+    "bytes": 7151,
+    "sha256": "142a373449ae4c22552488e6dd1b029910099f20edca9090f8ab0baaceee2652",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__F2.json",
+    "local": "data/raw/marks_v2/R2__F2.json",
+    "bytes": 5788,
+    "sha256": "1c59c72429a03c909c140795b6e51730696efd51e5e2157b02be36b3615e8f82",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__F3.json",
+    "local": "data/raw/marks_v2/R2__F3.json",
+    "bytes": 7310,
+    "sha256": "95e396e8e2a4e958e3bd4f53272ab716fa60d4098e63c94e472139469cc3fbd0",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__L1.json",
+    "local": "data/raw/marks_v2/R2__L1.json",
+    "bytes": 7254,
+    "sha256": "3c1107e95780d2b805b60c61a7a7b6dc67ae77daa2aaeb9696a621c2528da663",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__L2.json",
+    "local": "data/raw/marks_v2/R2__L2.json",
+    "bytes": 5399,
+    "sha256": "d0a756ee793075a7ba59d119392b42033b4000318795b694e3852b894dc1d653",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__L3.json",
+    "local": "data/raw/marks_v2/R2__L3.json",
+    "bytes": 10516,
+    "sha256": "e3835c989720ca6cf56065da3f3a664305230f07a4231c548b47eb7223dd934b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__L4.json",
+    "local": "data/raw/marks_v2/R2__L4.json",
+    "bytes": 5785,
+    "sha256": "9c024b63cc64b0d02cbd20c2717edf2755c9cd3a11ff53525014df7c1aac58c6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__L5.json",
+    "local": "data/raw/marks_v2/R2__L5.json",
+    "bytes": 8599,
+    "sha256": "460ef27c031c82263b34ca6d50d54a474970ecc9cc8f368b1757a9253430314d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__L6.json",
+    "local": "data/raw/marks_v2/R2__L6.json",
+    "bytes": 5651,
+    "sha256": "a3b654205695df3d4566c7af78ec61fe6330e774fda93733113347a58574e89e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__N1.json",
+    "local": "data/raw/marks_v2/R2__N1.json",
+    "bytes": 6166,
+    "sha256": "cb8bcf5f159db2d58dd3ef19b104adf4faa1d61a5d6087db7992d5374b04ff23",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__N2.json",
+    "local": "data/raw/marks_v2/R2__N2.json",
+    "bytes": 8855,
+    "sha256": "86e9cf8e8a6e17f84855656a8f5d8d69bd3f834d69527c35b9c50d048c8ccf09",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__P1.json",
+    "local": "data/raw/marks_v2/R2__P1.json",
+    "bytes": 5383,
+    "sha256": "a7f2df5460dcb5b6f7f6ca05bab098d88f6bf68da0b271ddb1ebd11ace670dcb",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__P2.json",
+    "local": "data/raw/marks_v2/R2__P2.json",
+    "bytes": 8114,
+    "sha256": "58702758d94c215896518a679686ccf9ee08624636353af1b7af011f5195a27b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__P3.json",
+    "local": "data/raw/marks_v2/R2__P3.json",
+    "bytes": 5507,
+    "sha256": "1d956cb3f4958199e3895f73c43ff0d6ffa73dc0624b31b80aeede600c260ec2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__P4.json",
+    "local": "data/raw/marks_v2/R2__P4.json",
+    "bytes": 12238,
+    "sha256": "0f757b04664394823767cde7a9d49e2fd6d477b17ea777e1045d386eab4527d7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__P5.json",
+    "local": "data/raw/marks_v2/R2__P5.json",
+    "bytes": 7043,
+    "sha256": "ed469fdff4514cb2d2da56c772563f53ee7f5394eee96ed963858e0d6e4d85a4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__S1.json",
+    "local": "data/raw/marks_v2/R2__S1.json",
+    "bytes": 7145,
+    "sha256": "3ea50fb9760566ab7671b8060826b00853c1145dc92999c88717acdb2e6f5816",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__S3.json",
+    "local": "data/raw/marks_v2/R2__S3.json",
+    "bytes": 9837,
+    "sha256": "e251a05f3a3714d1e06e81f74a1c025fde14d0801c7bfbb82d8ed599b0b03c5f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__S5.json",
+    "local": "data/raw/marks_v2/R2__S5.json",
+    "bytes": 9830,
+    "sha256": "a1519fd7419debc92ee59694908d3b633d018f247ceacdbbac6d99ffd8b01f1c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__T1.json",
+    "local": "data/raw/marks_v2/R2__T1.json",
+    "bytes": 7466,
+    "sha256": "1b6877b375cbae1c82ed4864b23b563467be322ce93200d9dbdd78825f97b772",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__T2.json",
+    "local": "data/raw/marks_v2/R2__T2.json",
+    "bytes": 7556,
+    "sha256": "d533cf038872cb896648f24c99794062937b6499a96d3f6155139a6552e99456",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__T3.json",
+    "local": "data/raw/marks_v2/R2__T3.json",
+    "bytes": 5741,
+    "sha256": "6b98e95a702a2437e652a4180a3b55ff3e1ca09ebdd7a5d58bd0883d6373b27b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__T4.json",
+    "local": "data/raw/marks_v2/R2__T4.json",
+    "bytes": 6017,
+    "sha256": "24defce99cb52c4f1d95bcf44cdbd443536212a585b7c2705140c7d4960fed51",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__X1.json",
+    "local": "data/raw/marks_v2/R2__X1.json",
+    "bytes": 7512,
+    "sha256": "2a7d3756401b0358674c2e278ccdf3aa7fe5c0d79ac8138277078e1dfd351d4e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__X2.json",
+    "local": "data/raw/marks_v2/R2__X2.json",
+    "bytes": 8394,
+    "sha256": "4b97e68ba659f6b97b76dc4f9bc8d023b583612d9bbd04cd34b101efa127eaa6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__X3.json",
+    "local": "data/raw/marks_v2/R2__X3.json",
+    "bytes": 10942,
+    "sha256": "193b837a5d0fccf42402cc80da522a085f416e68e1d4ffda65c9fa93e0e7f0fd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__X6.json",
+    "local": "data/raw/marks_v2/R2__X6.json",
+    "bytes": 8888,
+    "sha256": "4926e6b1e7d6fbecf55284e26bf1396b8e076ee0dfc0ba61f47b18bac7ac110b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__Z2.json",
+    "local": "data/raw/marks_v2/R2__Z2.json",
+    "bytes": 7523,
+    "sha256": "02da3493fd6033dd6613826f425b3b499967f1f9655d05433728d799695e2fd3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__Z3.json",
+    "local": "data/raw/marks_v2/R2__Z3.json",
+    "bytes": 5690,
+    "sha256": "fada304ee3523e7f13f280841367c3e581a060e9b630cd4a3ebb43befeaa4e1e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R2__Z4.json",
+    "local": "data/raw/marks_v2/R2__Z4.json",
+    "bytes": 6430,
+    "sha256": "f6e148bfdb056d12c7a917bb5044efda1daca8c45c52fdf2006c9a7fb46e0ea4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__C1.json",
+    "local": "data/raw/marks_v2/R3__C1.json",
+    "bytes": 6441,
+    "sha256": "a54d13b023b2d8a3f61b81eee097e4abdbaf50589b0c31075b92a90d93e3fbbf",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__C2.json",
+    "local": "data/raw/marks_v2/R3__C2.json",
+    "bytes": 4714,
+    "sha256": "2313bfe4d1c954dc39e6a47d911a7aa6991e8791c5873cce20413b1721282889",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__C3.json",
+    "local": "data/raw/marks_v2/R3__C3.json",
+    "bytes": 4719,
+    "sha256": "04ca00230dbd1f77320aff1fcf770541e99d073d1320404d01b538dc96542aaf",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__C4.json",
+    "local": "data/raw/marks_v2/R3__C4.json",
+    "bytes": 5152,
+    "sha256": "f34df1023acdcb978cb36729b5d2c71f774da1060b2b6fe0f6b25ed740fa5c32",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__F1.json",
+    "local": "data/raw/marks_v2/R3__F1.json",
+    "bytes": 5073,
+    "sha256": "1ca8d75230ddf2a73c7176da1423ac69c64826c029482d43f5a93e354eee3fb8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__F2.json",
+    "local": "data/raw/marks_v2/R3__F2.json",
+    "bytes": 4815,
+    "sha256": "984783f000be792e0fe1fed0e6571b957a2ef2608df07992d7dd712aebf4b02a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__F3.json",
+    "local": "data/raw/marks_v2/R3__F3.json",
+    "bytes": 5414,
+    "sha256": "6405c375eb91cb3f76d975fe4ab22f1dc89082a2563b2743e6afccd250e450ca",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__L1.json",
+    "local": "data/raw/marks_v2/R3__L1.json",
+    "bytes": 5249,
+    "sha256": "953f7d377d80121bbacd5bfceec7f5833413e47f2ace72f848e0bb0e4ca6c287",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__L2.json",
+    "local": "data/raw/marks_v2/R3__L2.json",
+    "bytes": 5100,
+    "sha256": "4ddc7bd96f046017a7814d8a167578f7c19a3737171991bdfb6a869c8a8fe972",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__L3.json",
+    "local": "data/raw/marks_v2/R3__L3.json",
+    "bytes": 6341,
+    "sha256": "03ffd0481d30c26fdde33ec8226507c6ec633a882a5a886a3c1717642669380a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__L4.json",
+    "local": "data/raw/marks_v2/R3__L4.json",
+    "bytes": 5017,
+    "sha256": "1cbbc7f75def31eb0953e07fcc75dc821fb79f78e4cb803a9c4983298729547b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__L5.json",
+    "local": "data/raw/marks_v2/R3__L5.json",
+    "bytes": 5466,
+    "sha256": "0091224b036d49171109fb68fe1f432bfddd52811eb83f11309242525714ca74",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__L6.json",
+    "local": "data/raw/marks_v2/R3__L6.json",
+    "bytes": 5120,
+    "sha256": "60913a3dde270072ebc10e5ddb444320e5d905bd6d15321fa0f1c8fa552502a3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__N1.json",
+    "local": "data/raw/marks_v2/R3__N1.json",
+    "bytes": 6160,
+    "sha256": "b933111f2e7ba3c4c4f36c93036074b3af87d820691764f04d40a0e8ff8d5549",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__N2.json",
+    "local": "data/raw/marks_v2/R3__N2.json",
+    "bytes": 5808,
+    "sha256": "88f84dda9d3da85fca48ad1c9a7bf13113dbb06a9b059118651da2ebc3600ad2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__P1.json",
+    "local": "data/raw/marks_v2/R3__P1.json",
+    "bytes": 5261,
+    "sha256": "1c395c02388cf4a428d0eee075b4d192af9a90ec2c8b50cdfd471e48e57c8402",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__P2.json",
+    "local": "data/raw/marks_v2/R3__P2.json",
+    "bytes": 5673,
+    "sha256": "2e7ae1ca71de90917370507eaf213d90d7ee33c7921c051f64502b3401557414",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__P3.json",
+    "local": "data/raw/marks_v2/R3__P3.json",
+    "bytes": 4038,
+    "sha256": "7d09c553f5974fb87172fdf0aa153e45acfd738a7d97dd485819d57c694e6b4b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__P4.json",
+    "local": "data/raw/marks_v2/R3__P4.json",
+    "bytes": 5758,
+    "sha256": "c5766767b7b40f916ef4eaf2c42e82e7ae537785c2a554315f3572c5c2e0d613",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__P5.json",
+    "local": "data/raw/marks_v2/R3__P5.json",
+    "bytes": 5727,
+    "sha256": "145a1ad897bf94c7362f0cbd80b390a40948ed76619fee11164710b761e5d2aa",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__S1.json",
+    "local": "data/raw/marks_v2/R3__S1.json",
+    "bytes": 5506,
+    "sha256": "f066326c7eb3dcefb7498ed1beda2a40c46726da232353d4faf9e6f234132285",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__S3.json",
+    "local": "data/raw/marks_v2/R3__S3.json",
+    "bytes": 4993,
+    "sha256": "76e92cf5e5b57e33ce0a31223167d7ca406b6f392b5d6b24ff2e19d590783759",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__S5.json",
+    "local": "data/raw/marks_v2/R3__S5.json",
+    "bytes": 5131,
+    "sha256": "72e87a29b6969c7b92c0f69ab6b375c739cb56ddf79d6eadd28eae78583eb09b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__T1.json",
+    "local": "data/raw/marks_v2/R3__T1.json",
+    "bytes": 5386,
+    "sha256": "3afdde068530685773c72618fdbb0a2e105e093e8cbf20f07e5d430f80ae83d3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__T2.json",
+    "local": "data/raw/marks_v2/R3__T2.json",
+    "bytes": 5652,
+    "sha256": "02ce17dd6638066cbedb7c6e9b1308807fd7974b11fb500e5941e27ea0fd23f7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__T3.json",
+    "local": "data/raw/marks_v2/R3__T3.json",
+    "bytes": 5285,
+    "sha256": "91be60f8247354568d519d886a716f845558b5698db1ddef0e98a1e915e19b2c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__T4.json",
+    "local": "data/raw/marks_v2/R3__T4.json",
+    "bytes": 5137,
+    "sha256": "33dbf65ddc72c56d2d8c7eb3d9aade486b0d41aff1f954fc6d8bf21f63521086",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__X1.json",
+    "local": "data/raw/marks_v2/R3__X1.json",
+    "bytes": 5473,
+    "sha256": "a6f1a712651cb88383b84a81579fda51a36e31b375152cf0949b3422db9151cd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__X2.json",
+    "local": "data/raw/marks_v2/R3__X2.json",
+    "bytes": 5748,
+    "sha256": "0613842a370cc790be7df65f13fc76f3760bb9667a0ada125bfa004171461a16",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__X3.json",
+    "local": "data/raw/marks_v2/R3__X3.json",
+    "bytes": 6291,
+    "sha256": "892f7d90f2a0ad8501812b09293715602d93c9f77ace5a6b306d2c66c0c2ed8d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__X6.json",
+    "local": "data/raw/marks_v2/R3__X6.json",
+    "bytes": 5271,
+    "sha256": "af2103bc2935f0093f4944bbd835949c127fc2cb7b7d99c5dd5ab12a4c56dfc1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__Z2.json",
+    "local": "data/raw/marks_v2/R3__Z2.json",
+    "bytes": 5427,
+    "sha256": "d3add0ac77a4badc6bba41c695b755f053f4c87055b292a83809c63c323c40cb",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__Z3.json",
+    "local": "data/raw/marks_v2/R3__Z3.json",
+    "bytes": 5227,
+    "sha256": "ea74e737073a036b82e0ea011dace946c46badcaf9ee9c243bc77a31a93f7097",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R3__Z4.json",
+    "local": "data/raw/marks_v2/R3__Z4.json",
+    "bytes": 5789,
+    "sha256": "3645dfc6ff5054083fd14fa59ad6fdcf081ecdd21aeb197eaffa29fa725ade9f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__C1.json",
+    "local": "data/raw/marks_v2/R4__C1.json",
+    "bytes": 7411,
+    "sha256": "4e3a08f795383962e074d711f015621d339a712c503619a9c4c00d682af65134",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__C2.json",
+    "local": "data/raw/marks_v2/R4__C2.json",
+    "bytes": 6967,
+    "sha256": "93e2a41719fc2dca020a87dd4ca4b1bfb3f25bfee2457e2e5cf9f8443e1a4422",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__C3.json",
+    "local": "data/raw/marks_v2/R4__C3.json",
+    "bytes": 8135,
+    "sha256": "d678c19a0e8c9ca9218757e9fa81f832837c8aec90cfd2aee0a5b1dda8555f4f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__C4.json",
+    "local": "data/raw/marks_v2/R4__C4.json",
+    "bytes": 10128,
+    "sha256": "f3c77bff0dc9bb945b126a1feef7394a0359889e7bbc5af70b2451aac583fa8e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__F1.json",
+    "local": "data/raw/marks_v2/R4__F1.json",
+    "bytes": 8267,
+    "sha256": "f6906da500416640be9e61dd2729e6a2b923c29947ca18fcd8ba1bd01ef600c0",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__F2.json",
+    "local": "data/raw/marks_v2/R4__F2.json",
+    "bytes": 6204,
+    "sha256": "611c82aff90daec33406abeefde1c0098463ff0be2e4c50a6511fb9af5c189ae",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__F3.json",
+    "local": "data/raw/marks_v2/R4__F3.json",
+    "bytes": 9162,
+    "sha256": "1716868ef3221fd1aef46693d08cd8b3f91d2742457b192f72fc48494fcff16e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__L1.json",
+    "local": "data/raw/marks_v2/R4__L1.json",
+    "bytes": 7382,
+    "sha256": "e0fbe01a3e22d2227bb6a80d8b17bce726a89718942d4a0f517f95fd8a7395a5",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__L2.json",
+    "local": "data/raw/marks_v2/R4__L2.json",
+    "bytes": 8558,
+    "sha256": "d2701312c6d1e9e6a6d9af4224680906271c6391771782b230e4165c73dbed9c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__L3.json",
+    "local": "data/raw/marks_v2/R4__L3.json",
+    "bytes": 8546,
+    "sha256": "c1f59156f6679dd92ef5aa49024936595d251cadfe2c3a3146d3cf5e18beec33",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__L4.json",
+    "local": "data/raw/marks_v2/R4__L4.json",
+    "bytes": 9534,
+    "sha256": "464401947a05c496769782e8f066b06f6b218a5f70d49277d7dc98ebe48fd252",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__L5.json",
+    "local": "data/raw/marks_v2/R4__L5.json",
+    "bytes": 7961,
+    "sha256": "7f7f2153ffba37f7a5ec6af1e47054db4d8d16864c058f16a39f3d1751965b2c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__L6.json",
+    "local": "data/raw/marks_v2/R4__L6.json",
+    "bytes": 6020,
+    "sha256": "d450e49562ccf857dd6a8ffbd72ca772660cf299544b59341d9cf7c388b87e00",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__N1.json",
+    "local": "data/raw/marks_v2/R4__N1.json",
+    "bytes": 7400,
+    "sha256": "f69ff9714e2cc7b69bdd8360ee7b403ed8796956c5da28aaa8924f91a4c90d47",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__N2.json",
+    "local": "data/raw/marks_v2/R4__N2.json",
+    "bytes": 7461,
+    "sha256": "782375eae06b73e3ef24ace4713359b6af9bb245ed8a477d0df6f3a7acb5da45",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__P1.json",
+    "local": "data/raw/marks_v2/R4__P1.json",
+    "bytes": 7188,
+    "sha256": "b06a285d1e5365d8c1a08ac7fa4834e8ff1c42a8cf20fb12ac0257e38794d927",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__P2.json",
+    "local": "data/raw/marks_v2/R4__P2.json",
+    "bytes": 8648,
+    "sha256": "e243cab2b32e4ef1b8d11c68dd45f576bf4c649e71a05c56f2f3e82a22a1086d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__P3.json",
+    "local": "data/raw/marks_v2/R4__P3.json",
+    "bytes": 7936,
+    "sha256": "5c20acd7b4427806a69a541eef6251fd814acdaab3cec26115de2c174de2de40",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__P4.json",
+    "local": "data/raw/marks_v2/R4__P4.json",
+    "bytes": 8762,
+    "sha256": "375bce7a67ef014c5acbcb1f873a4a6820d9a703ad349d25f134982a01cbedac",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__P5.json",
+    "local": "data/raw/marks_v2/R4__P5.json",
+    "bytes": 11653,
+    "sha256": "fede099f669e9b9845ae0b92c7b1bd888a33d02a64d00713a9d33237806a6582",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__S1.json",
+    "local": "data/raw/marks_v2/R4__S1.json",
+    "bytes": 8801,
+    "sha256": "df587044fd019a98b07a03054279b4ae519bf2cda55f04f8047efae1213ad29a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__S3.json",
+    "local": "data/raw/marks_v2/R4__S3.json",
+    "bytes": 6889,
+    "sha256": "3cfeb960ceba929831341d8482e3488b0004fc555460b9b1ed743b660ffcaf69",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__S5.json",
+    "local": "data/raw/marks_v2/R4__S5.json",
+    "bytes": 7435,
+    "sha256": "e14d75f795875ed0c2ecd20cb630e1f47393b67123aee3e12fd387adb6177054",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__T1.json",
+    "local": "data/raw/marks_v2/R4__T1.json",
+    "bytes": 8382,
+    "sha256": "6a934bdb52ee2f7d2663a3d23e2c030707bb97e8d4440ea743ec8addda77b828",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__T2.json",
+    "local": "data/raw/marks_v2/R4__T2.json",
+    "bytes": 7379,
+    "sha256": "b8c07018366a1093e8120132d4b373f67d4f15fb09b0b141baf0353bee65c139",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__T3.json",
+    "local": "data/raw/marks_v2/R4__T3.json",
+    "bytes": 8706,
+    "sha256": "5d4f4f3715fa9fa4284c2cc4b6bd96b9e249b5c8d486b77b58563f9ae3dbaf46",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__T4.json",
+    "local": "data/raw/marks_v2/R4__T4.json",
+    "bytes": 7830,
+    "sha256": "08fd3a6a77b4d6270c63b094c156039757ccb9eead878d6a445433a914d2e120",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__X1.json",
+    "local": "data/raw/marks_v2/R4__X1.json",
+    "bytes": 7334,
+    "sha256": "8134bd106c3aba6b1c6ee9c66e85d685879c0781ab968b06257f025a4528d5c6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__X2.json",
+    "local": "data/raw/marks_v2/R4__X2.json",
+    "bytes": 8264,
+    "sha256": "95fff8b8ef89d284fa04a880fe265b80e42d9a06e60fa2515b335af45e17d843",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__X3.json",
+    "local": "data/raw/marks_v2/R4__X3.json",
+    "bytes": 7818,
+    "sha256": "86d3b32b9d79e21edaa6e05ae6f0bf809a2444b6daeba266a30036343bf5bab9",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__X6.json",
+    "local": "data/raw/marks_v2/R4__X6.json",
+    "bytes": 8595,
+    "sha256": "52f2a473935f8dc3eecf6eb61f0bca028d6672a87ae0cd4af1339c08af9b934f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__Z2.json",
+    "local": "data/raw/marks_v2/R4__Z2.json",
+    "bytes": 8164,
+    "sha256": "0f5defe289bd3c1e5cd0e3bda49196c56a6bbd85e07a65e3661b014379ba1b3d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__Z3.json",
+    "local": "data/raw/marks_v2/R4__Z3.json",
+    "bytes": 9481,
+    "sha256": "affe1225786b50be09870c72ae5c41c1547b693f8995c30a062229fd044315e8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R4__Z4.json",
+    "local": "data/raw/marks_v2/R4__Z4.json",
+    "bytes": 7963,
+    "sha256": "0c0b7f85500f4bc7aaf96db872603a21f67079dea5e85ef50d1c847894984c01",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__C1.json",
+    "local": "data/raw/marks_v2/R5__C1.json",
+    "bytes": 10053,
+    "sha256": "7d5737991cd4b6b8a556e71c6ad4e427dd457e11ca3868819f6fa73a43635d0e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__C2.json",
+    "local": "data/raw/marks_v2/R5__C2.json",
+    "bytes": 8660,
+    "sha256": "5681d44ef0c6b037904ae484f4bfd2e0950abc4449bd4c80558e008130ffac89",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__C3.json",
+    "local": "data/raw/marks_v2/R5__C3.json",
+    "bytes": 9845,
+    "sha256": "bda38e7542cc5883c9455c512453f3ed730ffb4bfdfe07749d9af595fe0ff0f5",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__C4.json",
+    "local": "data/raw/marks_v2/R5__C4.json",
+    "bytes": 10891,
+    "sha256": "761d931563c1b8fbd3f8466d76cd66c8d1f6d3b0d0d3d71fb0ec9120a7f8d834",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__F1.json",
+    "local": "data/raw/marks_v2/R5__F1.json",
+    "bytes": 9203,
+    "sha256": "b704a1282e27cbde46011351d2396b82a7938944ee6aaa39fe784e2277ff70aa",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__F2.json",
+    "local": "data/raw/marks_v2/R5__F2.json",
+    "bytes": 6762,
+    "sha256": "c2e85eeede2aa14f5becc7417c61f614008660883ebe53ee7e2d729c2eb93f01",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__F3.json",
+    "local": "data/raw/marks_v2/R5__F3.json",
+    "bytes": 9281,
+    "sha256": "9b5b8764ef2c0a19f132e85bc42530aa76d9b8675a28b8049b5d536891120b5e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__L1.json",
+    "local": "data/raw/marks_v2/R5__L1.json",
+    "bytes": 8554,
+    "sha256": "a9c8dc53e4cde3e6122c18895aad32276e4d1447174320a6fe00824c4e4a498e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__L2.json",
+    "local": "data/raw/marks_v2/R5__L2.json",
+    "bytes": 8040,
+    "sha256": "37b611b9df8e41f6761285df8e0d45235809042b91d94a5faa18e84ef8535af8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__L3.json",
+    "local": "data/raw/marks_v2/R5__L3.json",
+    "bytes": 9597,
+    "sha256": "4cf71ea21df1b4ed3497a80cdc6cdbc98c098ff411680ff1c1d1db6b93090fb2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__L4.json",
+    "local": "data/raw/marks_v2/R5__L4.json",
+    "bytes": 9013,
+    "sha256": "3a07cef2c7bafca18a789c458b16884fffcc34d098c362cf28adc7356e266cef",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__L5.json",
+    "local": "data/raw/marks_v2/R5__L5.json",
+    "bytes": 9238,
+    "sha256": "07d4aba27cea05b5fdbec6de6ae3b833f46a91d53f7e516c82ae9b47604b41e3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__L6.json",
+    "local": "data/raw/marks_v2/R5__L6.json",
+    "bytes": 10287,
+    "sha256": "bd3b174e55951ddde2efa070cadd3c034f52857a0e53ac7e85ff0158a636bcc8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__N1.json",
+    "local": "data/raw/marks_v2/R5__N1.json",
+    "bytes": 11162,
+    "sha256": "620f828bd1e62379d6e35954bc7fd42f75fbfb5609f5af6b74f874a2769c7849",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__N2.json",
+    "local": "data/raw/marks_v2/R5__N2.json",
+    "bytes": 11169,
+    "sha256": "d325cd043dc64e67b38a241d11fbae68817318c507907d669313230bf58a6543",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__P1.json",
+    "local": "data/raw/marks_v2/R5__P1.json",
+    "bytes": 10218,
+    "sha256": "80533eb29fe68cca282fa7c015795653d497fc127b7a993b94a392ec23484398",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__P2.json",
+    "local": "data/raw/marks_v2/R5__P2.json",
+    "bytes": 9305,
+    "sha256": "2e8f522cfa06dfda5b5dc63ffbbf9c95fa7433b517b12c4283144281a892eb5a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__P3.json",
+    "local": "data/raw/marks_v2/R5__P3.json",
+    "bytes": 9450,
+    "sha256": "6df37739cea58805afdbadd1393db62dd9a4145108f68d7f7940c48fb81d088f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__P4.json",
+    "local": "data/raw/marks_v2/R5__P4.json",
+    "bytes": 9908,
+    "sha256": "e1420fff6824d990b48c9a4fdde8e65c74861c6efe67bf856c13bd92ee30b912",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__P5.json",
+    "local": "data/raw/marks_v2/R5__P5.json",
+    "bytes": 10681,
+    "sha256": "ed3c75df9228dcd1bf4472bbb37ac60acc231ba3e0ee49e4203ff6891e9f690c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__S1.json",
+    "local": "data/raw/marks_v2/R5__S1.json",
+    "bytes": 8885,
+    "sha256": "d00c4a7f748e4b560cbdfd8684c25a1bd14bfefca4da4fa542dc70a4d2ea69c7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__S3.json",
+    "local": "data/raw/marks_v2/R5__S3.json",
+    "bytes": 8025,
+    "sha256": "b23cb3e87961c511327c4a1c5354a83edec90fc21ebac99523f0719ed5ceee34",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__S5.json",
+    "local": "data/raw/marks_v2/R5__S5.json",
+    "bytes": 9812,
+    "sha256": "f6dd65bd3ea2217d11e5190c22764f9150b6a308fd25b4b9d00e26de29c7ac6f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__T1.json",
+    "local": "data/raw/marks_v2/R5__T1.json",
+    "bytes": 8610,
+    "sha256": "d66c3f55285fc79198c29176ba5e8f8188a0600a6666ce71a2a6be2af1900d7b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__T2.json",
+    "local": "data/raw/marks_v2/R5__T2.json",
+    "bytes": 9448,
+    "sha256": "97426f2e7787e61f51bfa432d65a22357a1494439a87f78468baacd53961cd0e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__T3.json",
+    "local": "data/raw/marks_v2/R5__T3.json",
+    "bytes": 9787,
+    "sha256": "ec4026a6e7a29fb84c3589cfde368a99fb4f9ea3491b8626c306b9ca4cfa6148",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__T4.json",
+    "local": "data/raw/marks_v2/R5__T4.json",
+    "bytes": 8442,
+    "sha256": "feefeac5f74edd1ca8f8e010f959e3b6b3d9cfe1d1752e9ee3393e38a302df1c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__X1.json",
+    "local": "data/raw/marks_v2/R5__X1.json",
+    "bytes": 11126,
+    "sha256": "e2b09ea0ed0015db62d9e6a817ac298feda5b5a4a8cee25c83f16836b879384f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__X2.json",
+    "local": "data/raw/marks_v2/R5__X2.json",
+    "bytes": 8087,
+    "sha256": "94ec2ed4dc53b9b4f8f37b96cec5bbfabedc8310efc78ab97d731dcd22aa4616",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__X3.json",
+    "local": "data/raw/marks_v2/R5__X3.json",
+    "bytes": 9700,
+    "sha256": "cff7386203f5d242ca62524346439dd2693d26276acd1c385961c17e2f0dd04f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__X6.json",
+    "local": "data/raw/marks_v2/R5__X6.json",
+    "bytes": 8071,
+    "sha256": "7ad57a2d7568538b8d4cb5fc5f4f67d1c609922b39fcc11782fd31b9a350eb08",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__Z2.json",
+    "local": "data/raw/marks_v2/R5__Z2.json",
+    "bytes": 9941,
+    "sha256": "41badc1674b960fec1f96c55ad106632db4b4ef0726c66f7cbec7639c0fde814",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__Z3.json",
+    "local": "data/raw/marks_v2/R5__Z3.json",
+    "bytes": 11925,
+    "sha256": "73ace6b5fdb736dd9388c753206809c94b08bb54402b8c231072c4c070807010",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R5__Z4.json",
+    "local": "data/raw/marks_v2/R5__Z4.json",
+    "bytes": 10721,
+    "sha256": "e6645bb91595184ec1dfeca748324b6c1244178d0c4289574d24be7e1b4d4c4c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__C1.json",
+    "local": "data/raw/marks_v2/R6__C1.json",
+    "bytes": 10366,
+    "sha256": "6d067e884d9b4c9d87b283dc1ab37551541a200b41fb0858e6fdfb5319695ac1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__C2.json",
+    "local": "data/raw/marks_v2/R6__C2.json",
+    "bytes": 10028,
+    "sha256": "62d6db2713ff58bd072f1a3a489fc36570419d8c7ae2da51b7df56f67bc42666",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__C3.json",
+    "local": "data/raw/marks_v2/R6__C3.json",
+    "bytes": 10029,
+    "sha256": "019f11c773cba089d8ee9b0cf9b0d97ba62ff3612537ff37ef522a649514900a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__C4.json",
+    "local": "data/raw/marks_v2/R6__C4.json",
+    "bytes": 10133,
+    "sha256": "0f5597f1c00aa5fabc80a121eea5271c8b9216baca055938b89424b24519a6ca",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__F1.json",
+    "local": "data/raw/marks_v2/R6__F1.json",
+    "bytes": 8623,
+    "sha256": "d0bef18664abb0f3c70a84920f18dec87d3f2c5ba3fc087b7d54168735245ca7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__F2.json",
+    "local": "data/raw/marks_v2/R6__F2.json",
+    "bytes": 7863,
+    "sha256": "b00c6f3e99c62006ca02c3d56d6043d300055cb75c1bdb56c21569958675749f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__F3.json",
+    "local": "data/raw/marks_v2/R6__F3.json",
+    "bytes": 9800,
+    "sha256": "b12dfd671450457013abff2cad24cf13f770998f2a12f3059a7b6b257b7dce3f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__L1.json",
+    "local": "data/raw/marks_v2/R6__L1.json",
+    "bytes": 11057,
+    "sha256": "c1f845828ba569af9a9e576af4730030de54008bfb180deaf8911c6bb21baf2f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__L2.json",
+    "local": "data/raw/marks_v2/R6__L2.json",
+    "bytes": 10619,
+    "sha256": "57df47586a8b1adf86c7fda02188260da901229a266926bb1953696df45bc749",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__L3.json",
+    "local": "data/raw/marks_v2/R6__L3.json",
+    "bytes": 9359,
+    "sha256": "fc2067782be31cd2704faa2f6cd5d3b21827c713fa651f33479976c448866ec1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__L4.json",
+    "local": "data/raw/marks_v2/R6__L4.json",
+    "bytes": 9748,
+    "sha256": "d0591292ea4dbf981a941380e2917546544420b9b6373c4d553d3dd0ea454afa",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__L5.json",
+    "local": "data/raw/marks_v2/R6__L5.json",
+    "bytes": 7858,
+    "sha256": "aeaf2f7f9456eb3288eaeb4fe8902d3f3d020c454af46b3371010abf6d87a3f7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__L6.json",
+    "local": "data/raw/marks_v2/R6__L6.json",
+    "bytes": 8171,
+    "sha256": "938a0d7e59575bee7e75dfbffb3ddd8d5be3a15daf83d863068cff6e2a59caab",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__N1.json",
+    "local": "data/raw/marks_v2/R6__N1.json",
+    "bytes": 8790,
+    "sha256": "5e51db95dc437d2df02a906f8a0c1b6e494dd83dfa9670e34f1ce953c425fa6e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__N2.json",
+    "local": "data/raw/marks_v2/R6__N2.json",
+    "bytes": 8849,
+    "sha256": "01e9e793dfb8f40289cba1661a7a337710786ef39fb07ef36776e1be22bfc45e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__P1.json",
+    "local": "data/raw/marks_v2/R6__P1.json",
+    "bytes": 12414,
+    "sha256": "317466e1d6314b6db60664af2f162f39245282192e027f1f08e7d80ccf673cf7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__P2.json",
+    "local": "data/raw/marks_v2/R6__P2.json",
+    "bytes": 8696,
+    "sha256": "222e094c77c34270bd5d9fbe7b1fa4c1d81329e9bdbf1b8da17a3146636e7917",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__P3.json",
+    "local": "data/raw/marks_v2/R6__P3.json",
+    "bytes": 9707,
+    "sha256": "20ae9abd2e1ef3a7209061faec72817f461b8dcd26d362cfeb461aeb550d9824",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__P4.json",
+    "local": "data/raw/marks_v2/R6__P4.json",
+    "bytes": 10892,
+    "sha256": "98e306d7f57ab4540f5e94b46dceffe59d4f5245eab6e07b9009524a0508664d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__P5.json",
+    "local": "data/raw/marks_v2/R6__P5.json",
+    "bytes": 10304,
+    "sha256": "c947d238f5eaa61993ec0252ced412a9e6eb9fb2045bc6b149968d24c89819f8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__S1.json",
+    "local": "data/raw/marks_v2/R6__S1.json",
+    "bytes": 9058,
+    "sha256": "a9365b88a8e92f752d795378668b71f546a12bf9f2466eed1f20f0466d288f0f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__S3.json",
+    "local": "data/raw/marks_v2/R6__S3.json",
+    "bytes": 7586,
+    "sha256": "0d21741eceb98d329168f83cff993cf06d73eb2af7ade48a9be21aced7b91d11",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__S5.json",
+    "local": "data/raw/marks_v2/R6__S5.json",
+    "bytes": 10571,
+    "sha256": "72b30d7ff4be7fc1c48ace83261632c6d553264d016aa773b98cba912314933f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__T1.json",
+    "local": "data/raw/marks_v2/R6__T1.json",
+    "bytes": 9410,
+    "sha256": "eaae0d809559ffffd66c047965acf51b14b73f907c68e508ecb2e5abf10b6568",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__T2.json",
+    "local": "data/raw/marks_v2/R6__T2.json",
+    "bytes": 8565,
+    "sha256": "d96f68b274427f3377a3b9f3c6bee905b65d425b0fe98e92ef523fae2270c5ce",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__T3.json",
+    "local": "data/raw/marks_v2/R6__T3.json",
+    "bytes": 9956,
+    "sha256": "1c5e2fb9babc3fc49b195a99f18b083a00b24f88aa297b00dc60f30f31bb1fbd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__T4.json",
+    "local": "data/raw/marks_v2/R6__T4.json",
+    "bytes": 9853,
+    "sha256": "22b6cc09cd94fd555509455bd57b9b40b671a4ed15fc53b77b33b9859bf4e8a7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__X1.json",
+    "local": "data/raw/marks_v2/R6__X1.json",
+    "bytes": 9593,
+    "sha256": "8346cf87277a4edbe2ef96a59feeb650a1f9843d209afabe464937915ec8345b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__X2.json",
+    "local": "data/raw/marks_v2/R6__X2.json",
+    "bytes": 8938,
+    "sha256": "2986914ca14ec592f4330fbac49e200c6354ee0efad9af7456e9625272b4d482",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__X3.json",
+    "local": "data/raw/marks_v2/R6__X3.json",
+    "bytes": 9650,
+    "sha256": "5fb2e12aee34b1897cf4492c31616c22f86c5b4787fefd05aa917f825ccef7c2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__X6.json",
+    "local": "data/raw/marks_v2/R6__X6.json",
+    "bytes": 8006,
+    "sha256": "f6ec4245bd59481ac76f29c0b4d3f96ac4eeee10326d616bbb8b300f8d30a989",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__Z2.json",
+    "local": "data/raw/marks_v2/R6__Z2.json",
+    "bytes": 10666,
+    "sha256": "d7ee8479410f6d0474d9adc9221c1e5513c616dfa547b0b9a70eab2e90774a63",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__Z3.json",
+    "local": "data/raw/marks_v2/R6__Z3.json",
+    "bytes": 9847,
+    "sha256": "9b4aca3c040efee41322a138c8bc5b6d938f2ef8a9c5b6e795c9fffde835c629",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R6__Z4.json",
+    "local": "data/raw/marks_v2/R6__Z4.json",
+    "bytes": 9088,
+    "sha256": "d2b0b73600cb58dd7f212a0935bcd6229a67e3299b2e1375556ac8c66395f1a4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__C1.json",
+    "local": "data/raw/marks_v2/R7__C1.json",
+    "bytes": 12344,
+    "sha256": "7fb2ea4374d2b92b34be85a9c176c6f34c90c4ac04933422825abc3132d0c88d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__C2.json",
+    "local": "data/raw/marks_v2/R7__C2.json",
+    "bytes": 13431,
+    "sha256": "23a346752a7e1e0507a0b2b52b173cd34684e882dd44f41aa161c5baeb6df379",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__C3.json",
+    "local": "data/raw/marks_v2/R7__C3.json",
+    "bytes": 11655,
+    "sha256": "4f19cb91727df8f641ce3595c7d2855d520e1f31b1a75b509e0564c0603a37e2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__C4.json",
+    "local": "data/raw/marks_v2/R7__C4.json",
+    "bytes": 14629,
+    "sha256": "bd099845c7ad6751918f1b2823943227157109bf0fabf20362bc4f0cb1f905a7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__F1.json",
+    "local": "data/raw/marks_v2/R7__F1.json",
+    "bytes": 12599,
+    "sha256": "b08d34fcc0f966a656e00e048d84f5d8d21632833dada7309a0d7d22db251828",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__F2.json",
+    "local": "data/raw/marks_v2/R7__F2.json",
+    "bytes": 11100,
+    "sha256": "06fbe36d7504476e1926e8393bfb4fbe2a47ab61624808fc8e3ef1eb5ce415af",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__F3.json",
+    "local": "data/raw/marks_v2/R7__F3.json",
+    "bytes": 14312,
+    "sha256": "53bc3d32a3c63c6ff6212f862578404a3f40d61d4c97a7a5353aed64ed2ee8f6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__L1.json",
+    "local": "data/raw/marks_v2/R7__L1.json",
+    "bytes": 9850,
+    "sha256": "22e720bff4871cafb5baa3fcdf177e57dc53b95c75c9a3d6c1ffa7b1b4be7495",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__L2.json",
+    "local": "data/raw/marks_v2/R7__L2.json",
+    "bytes": 14370,
+    "sha256": "f7f0c3457224ccdf4bdde2419c2ae9f9f68bc7d429b5ba8bcb1bb6a2a7131eae",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__L3.json",
+    "local": "data/raw/marks_v2/R7__L3.json",
+    "bytes": 12384,
+    "sha256": "ef9ee3a4651122a1dae4dd774f9b6e62758b43cfe98634db1b8552ae3d7acfe1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__L4.json",
+    "local": "data/raw/marks_v2/R7__L4.json",
+    "bytes": 12396,
+    "sha256": "2336b1faae62febff58066575abe7a08ccc618961085d95b3ed4bd4d3b375673",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__L5.json",
+    "local": "data/raw/marks_v2/R7__L5.json",
+    "bytes": 12296,
+    "sha256": "de0ad2763114d2be26f5fb093d96ac24e3508b32413cdbe3c63f79686e22e024",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__L6.json",
+    "local": "data/raw/marks_v2/R7__L6.json",
+    "bytes": 13100,
+    "sha256": "9e18862e70a332b2a9e806baebfc225f7c8ddbf5fb90448b15b83cd177b70c27",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__N1.json",
+    "local": "data/raw/marks_v2/R7__N1.json",
+    "bytes": 14918,
+    "sha256": "f7bc1f4e8b449850443204c5a0d07917d59a3d48da268a7e62880c4f2ef6e9c3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__N2.json",
+    "local": "data/raw/marks_v2/R7__N2.json",
+    "bytes": 15721,
+    "sha256": "2ed1f88fbc3fee9eb02648fbd24c1835ba8d16c9b2c79a1b05a1a2fce89007e8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__P1.json",
+    "local": "data/raw/marks_v2/R7__P1.json",
+    "bytes": 13557,
+    "sha256": "63bd8ea3dc4de1fa118250f2ae4d1e2b3e4b40f8b47f5aabdee1ea52f82c1172",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__P2.json",
+    "local": "data/raw/marks_v2/R7__P2.json",
+    "bytes": 13994,
+    "sha256": "06f732b65c484d0b245836a8889af770075139bbfef5eeda3321d0a54316497f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__P3.json",
+    "local": "data/raw/marks_v2/R7__P3.json",
+    "bytes": 10190,
+    "sha256": "51608eef6c4c98f411bf4a9e4edd4d6f979a38b6247e9a8f2ee110876305e647",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__P4.json",
+    "local": "data/raw/marks_v2/R7__P4.json",
+    "bytes": 14073,
+    "sha256": "8d1c5c93eea55918b33c93b34c7ffc8236e21a7091e193d804be50d28dc30acf",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__P5.json",
+    "local": "data/raw/marks_v2/R7__P5.json",
+    "bytes": 13947,
+    "sha256": "16708068b63f3575081f70a7b9c4aecc74baa1155a3818fa7aed1ac8dec7efec",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__S1.json",
+    "local": "data/raw/marks_v2/R7__S1.json",
+    "bytes": 13224,
+    "sha256": "cd4809a1a9211a9aa148ef2433f837588f9b1571fe6e252313befe868edc6276",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__S3.json",
+    "local": "data/raw/marks_v2/R7__S3.json",
+    "bytes": 11242,
+    "sha256": "fcc4908f41c6a3c07c33319c624726304427662dbba09ae3bce3556ae0dee1f9",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__S5.json",
+    "local": "data/raw/marks_v2/R7__S5.json",
+    "bytes": 12027,
+    "sha256": "420a3085141fc827c2d28f8402b4d903a9c049046588c992679542e4d748f696",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__T1.json",
+    "local": "data/raw/marks_v2/R7__T1.json",
+    "bytes": 14735,
+    "sha256": "4d2f4412fd90ab63394d4fe2e48f71556e3e1c493c70821d5b39f7ce29271465",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__T2.json",
+    "local": "data/raw/marks_v2/R7__T2.json",
+    "bytes": 11934,
+    "sha256": "50d6f0af851d9bd9c95cc697f74917afee9081e85c4034b4a750a47820cfdb4b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__T3.json",
+    "local": "data/raw/marks_v2/R7__T3.json",
+    "bytes": 11265,
+    "sha256": "edbe174386c7b99775d65cba4611642c42685a45535fc97e54d624843a8c9297",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__T4.json",
+    "local": "data/raw/marks_v2/R7__T4.json",
+    "bytes": 13340,
+    "sha256": "8e5809a0ddd85524013c351ea2c1a8108d73cebc15bdc64e845fb4d51c5013e8",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__X1.json",
+    "local": "data/raw/marks_v2/R7__X1.json",
+    "bytes": 15749,
+    "sha256": "ac17f026a8052fdfa46e075720d89c1eb0513af473665b61c472763f99b1b1cd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__X2.json",
+    "local": "data/raw/marks_v2/R7__X2.json",
+    "bytes": 11760,
+    "sha256": "ba1996f1a213b8d5c22a124367d3f21520dc47d8f86f1756172c1b735e169cdc",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__X3.json",
+    "local": "data/raw/marks_v2/R7__X3.json",
+    "bytes": 14428,
+    "sha256": "44d0ad8a9bb84ef784c5726fb389fb56d6a27391278ee22f90205a37d5c1c676",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__X6.json",
+    "local": "data/raw/marks_v2/R7__X6.json",
+    "bytes": 16472,
+    "sha256": "43d4b14f60e3959a596ddfd0da69f75079f8cf207e43dd1d84dc94cad2366185",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__Z2.json",
+    "local": "data/raw/marks_v2/R7__Z2.json",
+    "bytes": 14941,
+    "sha256": "a265be5d25428dfb9f602e151d852e1c6f9cbe1e8b0e65ae4006965ecddd3a30",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__Z3.json",
+    "local": "data/raw/marks_v2/R7__Z3.json",
+    "bytes": 13551,
+    "sha256": "13cc5d8f622c5317368e7555a21673219395ab5f7d4e6d450cc379ddf872b355",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R7__Z4.json",
+    "local": "data/raw/marks_v2/R7__Z4.json",
+    "bytes": 13068,
+    "sha256": "f2b9a9529dbd81fb5cbbf103bf209c40fecd8663a68e2af6a2fcc1780a0de680",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__C1.json",
+    "local": "data/raw/marks_v2/R8__C1.json",
+    "bytes": 10476,
+    "sha256": "65bf7476ee34db7f99e9e5b9ce1422f7d82bfb9fee461dc28b297870d73b7b9c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__C2.json",
+    "local": "data/raw/marks_v2/R8__C2.json",
+    "bytes": 12247,
+    "sha256": "2e88f14dacfa8a4318fe41d3deb475ced2fb903bba7c5ba4ee9e82b719bc739d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__C3.json",
+    "local": "data/raw/marks_v2/R8__C3.json",
+    "bytes": 12846,
+    "sha256": "ed6fa18dd9e5963cce519bbb16d25d657198311e3f33e86af447caf24dc1189e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__C4.json",
+    "local": "data/raw/marks_v2/R8__C4.json",
+    "bytes": 13104,
+    "sha256": "7dc278b6b118ee9fe894c14eb594f1b4e34db506dfd18bb042621e2463f6580a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__F1.json",
+    "local": "data/raw/marks_v2/R8__F1.json",
+    "bytes": 11367,
+    "sha256": "fff57766d35dacb09f2c09cd6e9f72acbd2e4217c11f1a3deb1ae414ca6f92e3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__F2.json",
+    "local": "data/raw/marks_v2/R8__F2.json",
+    "bytes": 9914,
+    "sha256": "5d5a94dbfaab02cee0e886eab3cddae7e69422a019333a07ae645d136875fb64",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__F3.json",
+    "local": "data/raw/marks_v2/R8__F3.json",
+    "bytes": 13094,
+    "sha256": "951971edb4a5a8dc41078ede85d05d35178af615dcb746f2a0e6c93c6dfbe2ea",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__L1.json",
+    "local": "data/raw/marks_v2/R8__L1.json",
+    "bytes": 11807,
+    "sha256": "b86e5945ad694daf5700a8027ea9038c5c23f8190bbeb673aee5cab6b660c6c4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__L2.json",
+    "local": "data/raw/marks_v2/R8__L2.json",
+    "bytes": 13378,
+    "sha256": "aba7867b84ae66dc71e3a6172d3c6dd46b56a1f00dc63d4d71534965d8dc6a04",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__L3.json",
+    "local": "data/raw/marks_v2/R8__L3.json",
+    "bytes": 11646,
+    "sha256": "f6d2d1988f9e26357eaa51c1bec245f4d297420db6de8f67f40b1abb4d041a3e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__L4.json",
+    "local": "data/raw/marks_v2/R8__L4.json",
+    "bytes": 12616,
+    "sha256": "31dede2071451cdcdc70281c32b22a4020cc3c70d2e2b3d4d05ba9d09d8398fe",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__L5.json",
+    "local": "data/raw/marks_v2/R8__L5.json",
+    "bytes": 11638,
+    "sha256": "a06143064a2c4426704a797d02616a392a08b0f8f0deb8e07258c0e328aaf6cd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__L6.json",
+    "local": "data/raw/marks_v2/R8__L6.json",
+    "bytes": 11348,
+    "sha256": "5746dcbb637658050f36bfa6b929bd81d21ecb50347e1d4117377584da23d771",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__N1.json",
+    "local": "data/raw/marks_v2/R8__N1.json",
+    "bytes": 11607,
+    "sha256": "45ba0b07ef43e479be9ad29c0fc57aa634028cedea48906fa785b6786f1f0b0e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__N2.json",
+    "local": "data/raw/marks_v2/R8__N2.json",
+    "bytes": 13402,
+    "sha256": "5650cb9db89a8291a63c4ff715b0f877a591a6e9728cc65cf77bda8c47956723",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__P1.json",
+    "local": "data/raw/marks_v2/R8__P1.json",
+    "bytes": 13362,
+    "sha256": "309d4c9e3edf7fb5af6d8009fdb30dce52b02ba5f5f3d847ff6e3f8378c51e2f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__P2.json",
+    "local": "data/raw/marks_v2/R8__P2.json",
+    "bytes": 13128,
+    "sha256": "07fa9f52b6936b1f664579d14fbf1dc87a4c797787fce25500eb9cd7a7dfc33a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__P3.json",
+    "local": "data/raw/marks_v2/R8__P3.json",
+    "bytes": 11551,
+    "sha256": "86fc576e8f36a5b0478987ff3c4c486e723152dde456cfd389539326435ddabe",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__P4.json",
+    "local": "data/raw/marks_v2/R8__P4.json",
+    "bytes": 13115,
+    "sha256": "05dcc85581ec0f1e98b477cb31d57a1c2a07aafc129b6af974e4c407b4c331bc",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__P5.json",
+    "local": "data/raw/marks_v2/R8__P5.json",
+    "bytes": 13093,
+    "sha256": "34a0c1df832587b65c8aa9f2ca685feb75ba83ad374813e8140d0808e5816b07",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__S1.json",
+    "local": "data/raw/marks_v2/R8__S1.json",
+    "bytes": 10900,
+    "sha256": "f269ae89ec3dc1f31f5f07cd39f5600144c4e73fabe9190be685e0ea7a6f967b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__S3.json",
+    "local": "data/raw/marks_v2/R8__S3.json",
+    "bytes": 9921,
+    "sha256": "e5771f5ad9ea28bc8f4e03a431d01216d5490ccae13587789649c7fefa9bb9e0",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__S5.json",
+    "local": "data/raw/marks_v2/R8__S5.json",
+    "bytes": 15325,
+    "sha256": "5806a7965e5ec246fe4aec60afc86afc15dee15b738a20392c176d4fdd4daa4f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__T1.json",
+    "local": "data/raw/marks_v2/R8__T1.json",
+    "bytes": 12581,
+    "sha256": "3329038ab5248276503ad8089f3df44f2cf1d33cce730e1e0f54e071d4a87913",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__T2.json",
+    "local": "data/raw/marks_v2/R8__T2.json",
+    "bytes": 10852,
+    "sha256": "b3df370e1fe0e4052af91beead41dc914b2d6099f18d4bf8ad7aa8bdb41286e4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__T3.json",
+    "local": "data/raw/marks_v2/R8__T3.json",
+    "bytes": 11318,
+    "sha256": "d4e3365892e85a3835a0f12547a08c6689c9bca2007f0db5f11aa259a81d4cee",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__T4.json",
+    "local": "data/raw/marks_v2/R8__T4.json",
+    "bytes": 13743,
+    "sha256": "5e6a69b6b4c38b5fba7675df9460b50c30eaca17323bd1d9d074b48752e1a83d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__X1.json",
+    "local": "data/raw/marks_v2/R8__X1.json",
+    "bytes": 11904,
+    "sha256": "ba88d812c36899122c589b4e5408e23772d535f89daee7133e73f53a683516f3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__X2.json",
+    "local": "data/raw/marks_v2/R8__X2.json",
+    "bytes": 12549,
+    "sha256": "5c196f1b6e98524dddf0616c7960ab1a8c5688f746a56a43bff16b1cc5df4c0c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__X3.json",
+    "local": "data/raw/marks_v2/R8__X3.json",
+    "bytes": 10470,
+    "sha256": "47a49820436d03a36737748194b6cea941145f9010f8924efca6100ff827414e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__X6.json",
+    "local": "data/raw/marks_v2/R8__X6.json",
+    "bytes": 11931,
+    "sha256": "a06cff4def51a89081345d7f5a3cd6786488b15a323254dea1c9c99644e2450c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__Z2.json",
+    "local": "data/raw/marks_v2/R8__Z2.json",
+    "bytes": 12389,
+    "sha256": "da141d2d358d6bb31666c9658e26de0ab229a101178f284dccdb36a6948677f7",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__Z3.json",
+    "local": "data/raw/marks_v2/R8__Z3.json",
+    "bytes": 10411,
+    "sha256": "1fda4817c4afc7c339b9f78d129974aed81283ebeab9df2bc26d2f4df0c4e3ae",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R8__Z4.json",
+    "local": "data/raw/marks_v2/R8__Z4.json",
+    "bytes": 11814,
+    "sha256": "f917e687e1c949438c24838dd1cf47279043f5989e14df3c7f495cd3bfbd9304",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__C1.json",
+    "local": "data/raw/marks_v2/R9__C1.json",
+    "bytes": 16286,
+    "sha256": "40b50483fe890b2381ec1d1bfd3cc4345b3d4d564f963517db2b70ebb46f0b82",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__C2.json",
+    "local": "data/raw/marks_v2/R9__C2.json",
+    "bytes": 18557,
+    "sha256": "5b9af26ed7d3f63dc0a65ee5844ac09429fada0a0670d197c1ca7d7c961cba39",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__C3.json",
+    "local": "data/raw/marks_v2/R9__C3.json",
+    "bytes": 15421,
+    "sha256": "7f6b653935190d85bf1d53e1e52593beafd2086201df14aa46eadb0cde6c3aff",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__C4.json",
+    "local": "data/raw/marks_v2/R9__C4.json",
+    "bytes": 17497,
+    "sha256": "7332c2ed338d44186f293d3e701d048aa56e74c5ed2adb0efd2c4efd7e9791e0",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__F1.json",
+    "local": "data/raw/marks_v2/R9__F1.json",
+    "bytes": 15245,
+    "sha256": "b7968c37b8e24424a9c749f75256e17a1d233839a4ca4803b6cdf203bd58b01f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__F2.json",
+    "local": "data/raw/marks_v2/R9__F2.json",
+    "bytes": 11991,
+    "sha256": "bf13ca5efa9f2573a6ababdeb2dde3b12d1c1a6014caf49a708e03032b6fcd7c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__F3.json",
+    "local": "data/raw/marks_v2/R9__F3.json",
+    "bytes": 17690,
+    "sha256": "f0eaf1639f7b3af4705b519feff6ba9031910f5eec4bd9ebe147a0d071444297",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__L1.json",
+    "local": "data/raw/marks_v2/R9__L1.json",
+    "bytes": 14650,
+    "sha256": "ef045cfa64b2f2c6c7911423a0142e899e0b4fe48f7e81f0f940d8037528eee1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__L2.json",
+    "local": "data/raw/marks_v2/R9__L2.json",
+    "bytes": 15840,
+    "sha256": "e9d289aeb1d19ba5b5cb8f0cf9dcab3c8220bc12f881ec196e6fcf1a18c2f8e6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__L3.json",
+    "local": "data/raw/marks_v2/R9__L3.json",
+    "bytes": 18124,
+    "sha256": "2da1fcf1fb623efde0956f2e5cbcc9a9d479ec4110c2aa5b27369af5a5e7c855",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__L4.json",
+    "local": "data/raw/marks_v2/R9__L4.json",
+    "bytes": 16435,
+    "sha256": "27dcf57b1efa22efd0bbec39b8277d47c1939bfb5c11ddf3a605f9aec61f5658",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__L5.json",
+    "local": "data/raw/marks_v2/R9__L5.json",
+    "bytes": 15297,
+    "sha256": "13170f1f5ce4d1e03f11f12fc0744878921b87559cd516504c4d8770ae698f3f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__L6.json",
+    "local": "data/raw/marks_v2/R9__L6.json",
+    "bytes": 13970,
+    "sha256": "698eb9b7b262281bc5b9ebe316abe2fb3608a61eec687cae3df1a3870c70a2e5",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__N1.json",
+    "local": "data/raw/marks_v2/R9__N1.json",
+    "bytes": 18155,
+    "sha256": "ea67beeca5e8dae3045e01060bfc1b866633144bc9c314474d0b809b5b25a6d4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__N2.json",
+    "local": "data/raw/marks_v2/R9__N2.json",
+    "bytes": 17474,
+    "sha256": "26e32f318dd7e0fb645a12a49d37321941f2a391976a7a15eb35a24a48ad8555",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__P1.json",
+    "local": "data/raw/marks_v2/R9__P1.json",
+    "bytes": 16050,
+    "sha256": "23b9d007faeb6eeeb6891f8e14297d7f787130c8569f71c83d8467a81bafc0b9",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__P2.json",
+    "local": "data/raw/marks_v2/R9__P2.json",
+    "bytes": 17636,
+    "sha256": "1e860918c20b6999f89b18b5385a8450be5510a7f29657265d8d11bc26c6f704",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__P3.json",
+    "local": "data/raw/marks_v2/R9__P3.json",
+    "bytes": 17518,
+    "sha256": "453e0a830d5d194b2b59b97c4cf8ed1a4b97e1d5559178c9a0358ee954646931",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__P4.json",
+    "local": "data/raw/marks_v2/R9__P4.json",
+    "bytes": 16948,
+    "sha256": "04f51e0c5e40678afc154d21add7924a5cae8923d3f1a85e665e1e8fc38cd781",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__P5.json",
+    "local": "data/raw/marks_v2/R9__P5.json",
+    "bytes": 17560,
+    "sha256": "ecaad5a20e2d5d69d1492b74dcd495bcdbfe1a2a8b817b7f3539f501bba70324",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__S1.json",
+    "local": "data/raw/marks_v2/R9__S1.json",
+    "bytes": 14586,
+    "sha256": "bab7c7ae7009bb7eccc0c608ba3797e6d139d9a9949c55f27ced885cf7dc7b91",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__S3.json",
+    "local": "data/raw/marks_v2/R9__S3.json",
+    "bytes": 14565,
+    "sha256": "8f40081b43b87046eaa1a6babebb8bbb5cef0e2bb639d4dabd3ff15863a8b607",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__S5.json",
+    "local": "data/raw/marks_v2/R9__S5.json",
+    "bytes": 17323,
+    "sha256": "c906d1cc5abd97982f226ea7bc38e354882818e4cccb610f24be6af227ff4291",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__T1.json",
+    "local": "data/raw/marks_v2/R9__T1.json",
+    "bytes": 17253,
+    "sha256": "db5a4da16c0cac506068026d98dd8cb971df39cedeb576c860d22a96cc7361ec",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__T2.json",
+    "local": "data/raw/marks_v2/R9__T2.json",
+    "bytes": 12388,
+    "sha256": "6af7bbdf5a555efff5aa4093849fff3d1f79c1720a92b3a65e7a0dd33348a03f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__T3.json",
+    "local": "data/raw/marks_v2/R9__T3.json",
+    "bytes": 14520,
+    "sha256": "45f8e197b0e0b381161cea9f10669757122a32805fe568cbfcb543cd0618e917",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__T4.json",
+    "local": "data/raw/marks_v2/R9__T4.json",
+    "bytes": 15521,
+    "sha256": "b7f4d18124156c59fa0cf6f27931b7d5129c2cf0d02155e101034242a54a9cfc",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__X1.json",
+    "local": "data/raw/marks_v2/R9__X1.json",
+    "bytes": 18834,
+    "sha256": "ab840fe0c3d8a7951279976aab600f50471583c7e37244b5299696373aca22b2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__X2.json",
+    "local": "data/raw/marks_v2/R9__X2.json",
+    "bytes": 14463,
+    "sha256": "0ec2645133178b04974e09b18466032f0887c5572de9e05154f4d56812573bfb",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__X3.json",
+    "local": "data/raw/marks_v2/R9__X3.json",
+    "bytes": 16726,
+    "sha256": "b9812f3b47f7ed8d5b9e31cbd91add9351e3bd5b587f96d264085c281849bd1e",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__X6.json",
+    "local": "data/raw/marks_v2/R9__X6.json",
+    "bytes": 17938,
+    "sha256": "b4fc4502957682be8f44a0b64513671a12d31d66c565624e736b6ea2540971ed",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__Z2.json",
+    "local": "data/raw/marks_v2/R9__Z2.json",
+    "bytes": 14732,
+    "sha256": "2f5bada1c2d5e2ee42079dea6b582851be9b29454732b8056f2c9a57d10d08e1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__Z3.json",
+    "local": "data/raw/marks_v2/R9__Z3.json",
+    "bytes": 14599,
+    "sha256": "a828c4d8d7260e6f3fa1889712a4dbde5d54f7a33b7882a67660a24a02277ba2",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/marks_v2/R9__Z4.json",
+    "local": "data/raw/marks_v2/R9__Z4.json",
+    "bytes": 16068,
+    "sha256": "4ca44793ef69da76def9328ca5e5455890bcb41551f45573b8ea965d5a1e50c9",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__C1.json",
+    "local": "data/raw/retest_v2/R3__C1.json",
+    "bytes": 6623,
+    "sha256": "349da69e7ce28842a1279acad603d5f43e1a91feb4fc52b20d11c5a08b3453a9",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__L5.json",
+    "local": "data/raw/retest_v2/R3__L5.json",
+    "bytes": 5897,
+    "sha256": "4ae84198e48967902431cf641d0ba1690725b0785217429ca6f98812b0c68a69",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__N1.json",
+    "local": "data/raw/retest_v2/R3__N1.json",
+    "bytes": 6171,
+    "sha256": "409674189ae6ba576d4018bfb76994158501e331cef42dd84cd0a456cf204475",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__P1.json",
+    "local": "data/raw/retest_v2/R3__P1.json",
+    "bytes": 6308,
+    "sha256": "4e7b92155224dd3db4e32caa45c58c24784c34c65a1347a9824d62068d15063f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__P4.json",
+    "local": "data/raw/retest_v2/R3__P4.json",
+    "bytes": 5991,
+    "sha256": "71f0b94ac60bdfaaeb2577489c614b2b5b308ef2e49bc91c08093a18517d78dc",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__S1.json",
+    "local": "data/raw/retest_v2/R3__S1.json",
+    "bytes": 4887,
+    "sha256": "d4a80654278a01d9dc4dda1ada4c9b699c6d058ffffd457efc9c28dbcfd19d8a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__X3.json",
+    "local": "data/raw/retest_v2/R3__X3.json",
+    "bytes": 6468,
+    "sha256": "b2c1bb8a2bc058af83cbbd4d87552a30c36706201914268ada200e95cbf0be58",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R3__Z4.json",
+    "local": "data/raw/retest_v2/R3__Z4.json",
+    "bytes": 6456,
+    "sha256": "68f92a6662cd59284dd7dea897f0c6285345ec08a7b83197222d0ca85be40c7d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__C1.json",
+    "local": "data/raw/retest_v2/R6__C1.json",
+    "bytes": 9087,
+    "sha256": "f20d97f8e8989ba5bc6e6d55a9a9c0d77e23025ea5667bea05d52f8bc68bb330",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__L5.json",
+    "local": "data/raw/retest_v2/R6__L5.json",
+    "bytes": 7856,
+    "sha256": "0dda413bbb397896aa65eefda69d5200b73e1c19a7b2d0799946ed073a9abe26",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__N1.json",
+    "local": "data/raw/retest_v2/R6__N1.json",
+    "bytes": 9487,
+    "sha256": "9499d6b4f4ea8a4b12db808b21ef08b3e626094c8ee49268d8a4f544b7874e07",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__P1.json",
+    "local": "data/raw/retest_v2/R6__P1.json",
+    "bytes": 9845,
+    "sha256": "b1c3493639b33c090efec488999797ea25566b107b08623365a7ed514bb78288",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__P4.json",
+    "local": "data/raw/retest_v2/R6__P4.json",
+    "bytes": 8215,
+    "sha256": "b426925cca818b02af8a82f6689a1d3923fd030dd0f91c49265a98cb59f88bf4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__S1.json",
+    "local": "data/raw/retest_v2/R6__S1.json",
+    "bytes": 7677,
+    "sha256": "48cd2b4886a23667e606585e2196ea3ed3cc8393a9ed5c84b4e5fe4b1f599940",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__X3.json",
+    "local": "data/raw/retest_v2/R6__X3.json",
+    "bytes": 11083,
+    "sha256": "e0a2b05b6ea78f791f3f611d138aabb34e6ed57cd9b2aca62dd2b59faa80b13c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R6__Z4.json",
+    "local": "data/raw/retest_v2/R6__Z4.json",
+    "bytes": 9477,
+    "sha256": "91cbd2e9534f60db6b140fa3a1da6cdd0de41c0e17f1cd8f0515949e02e98ced",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__C1.json",
+    "local": "data/raw/retest_v2/R9__C1.json",
+    "bytes": 15636,
+    "sha256": "57f03ea8e9231c6832a512e5958338bace4f09a0342863bb383c7e2337e1b993",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__L5.json",
+    "local": "data/raw/retest_v2/R9__L5.json",
+    "bytes": 15931,
+    "sha256": "594d1134563fd2da26b5a5a88da87644baeec6e05b1fcbc66aab7c6deaf8b28a",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__N1.json",
+    "local": "data/raw/retest_v2/R9__N1.json",
+    "bytes": 16341,
+    "sha256": "952905c83afb7873caf3c408d16e351384c870ab1e5c7725ff042b61d2fb9f3d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__P1.json",
+    "local": "data/raw/retest_v2/R9__P1.json",
+    "bytes": 15956,
+    "sha256": "9421c264f0f7764042f24935f00fddb68d2f9515c3a256de4be4ec10052e9a93",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__P4.json",
+    "local": "data/raw/retest_v2/R9__P4.json",
+    "bytes": 15805,
+    "sha256": "d23a5e1ea62adbfbc1738a1773fe76e71e88220e2fe37230a5057b3e45388abe",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__S1.json",
+    "local": "data/raw/retest_v2/R9__S1.json",
+    "bytes": 16211,
+    "sha256": "acbe129b144499e41a0b952a3b6704b2cb3661dd7dabcbad91c60f08c6ea0410",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__X3.json",
+    "local": "data/raw/retest_v2/R9__X3.json",
+    "bytes": 19858,
+    "sha256": "f4a2f2077e0e7a89a2c7a0afe519411653ec769565e2398b3277e11ee0254e38",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/retest_v2/R9__Z4.json",
+    "local": "data/raw/retest_v2/R9__Z4.json",
+    "bytes": 15357,
+    "sha256": "4cb8858211c55c6f520c730a45e69c16e8ecafcfa6e5c0ea06652af619dc3d07",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/C1.txt",
+    "local": "data/raw/panes_v2/C1.txt",
+    "bytes": 302204,
+    "sha256": "400013156b5689b1bc6e270b353bf702db6280dea42bf25e8d877724788d5b66",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/C2.txt",
+    "local": "data/raw/panes_v2/C2.txt",
+    "bytes": 142544,
+    "sha256": "8c2a27e4bb400d794de6e76ee1c61a3990989a41537b84fd42b41f8af0eb460c",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/C3.txt",
+    "local": "data/raw/panes_v2/C3.txt",
+    "bytes": 225891,
+    "sha256": "079f730a8a2508604cb223f8e4f71ad22591b42b7513a84adcfcec98e29e82f0",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/C4.txt",
+    "local": "data/raw/panes_v2/C4.txt",
+    "bytes": 231064,
+    "sha256": "6af02e7a0c1a934b727f2d37d29eed6d74ea75afa85e468e4d067d2b23da037d",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/F1.txt",
+    "local": "data/raw/panes_v2/F1.txt",
+    "bytes": 26478,
+    "sha256": "0f4abef45618315f0eedb257e5003611b560aa365b0ddfee42136797ba64e9e4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/F2.txt",
+    "local": "data/raw/panes_v2/F2.txt",
+    "bytes": 17351,
+    "sha256": "606f651c5856fb8a588515d464df9e1b4012c654cd9be430bef501f062276bfc",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/F3.txt",
+    "local": "data/raw/panes_v2/F3.txt",
+    "bytes": 113191,
+    "sha256": "93a9a29a825f446ec6cdd3389bd3b0918e7560011c5f5b8074cffe0d74684e20",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/L1.txt",
+    "local": "data/raw/panes_v2/L1.txt",
+    "bytes": 27991,
+    "sha256": "d6f442ed32a9582a62a6b0dc05b182971131e2ebd65b12a7d1fd5a00838d8d31",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/L2.txt",
+    "local": "data/raw/panes_v2/L2.txt",
+    "bytes": 189532,
+    "sha256": "b59d99b12fd9ce8ca9b70ac0717d1057f539e629e11f527e31174c659908ef94",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/L3.txt",
+    "local": "data/raw/panes_v2/L3.txt",
+    "bytes": 243492,
+    "sha256": "4f85a3ddaf443825fef8372ec8d59d3700a9befdac1a0fe1c5c9929c6d7ec4b3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/L4.txt",
+    "local": "data/raw/panes_v2/L4.txt",
+    "bytes": 326277,
+    "sha256": "c0b674dbc12f87d5a3a5b17bd3bfda000d4f77a85068703c7c329616cc5a4393",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/L5.txt",
+    "local": "data/raw/panes_v2/L5.txt",
+    "bytes": 63556,
+    "sha256": "8c7ee561fe6abc2d16ce43acd39dcc3291c782aaf15450315ec8d94c51bd7108",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/L6.txt",
+    "local": "data/raw/panes_v2/L6.txt",
+    "bytes": 27818,
+    "sha256": "a0943bd019ae76fe53684d02eed35a0e8df266703b46bc5ebbd99b63b068fd1f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/N1.txt",
+    "local": "data/raw/panes_v2/N1.txt",
+    "bytes": 407140,
+    "sha256": "a29c121eaf95d3d25e12de306c03678a0b592c8f7a3e5f5e25bc55d35ca8af6f",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/N2.txt",
+    "local": "data/raw/panes_v2/N2.txt",
+    "bytes": 217461,
+    "sha256": "edd022a5f91a9987f1aba94f836d98ad88d5127336f01a3d17c0d121ef727db5",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/P1.txt",
+    "local": "data/raw/panes_v2/P1.txt",
+    "bytes": 147568,
+    "sha256": "f2f2af78bab2db3529dfd1807553a3c8b84fbf73079d8ca6708291a3a080fcaa",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/P2.txt",
+    "local": "data/raw/panes_v2/P2.txt",
+    "bytes": 214888,
+    "sha256": "f9a774eca00066be49913621caaa05fc971f07b41eda3fb48e4fe38803875201",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/P3.txt",
+    "local": "data/raw/panes_v2/P3.txt",
+    "bytes": 24864,
+    "sha256": "f8c1eaabd397b75827bab2d62f42352a0d5b20e39b2b72391a4e336eaf902b70",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/P4.txt",
+    "local": "data/raw/panes_v2/P4.txt",
+    "bytes": 229965,
+    "sha256": "2e3ad8f764dcb842c25125557f4f4a34b51b3c5df2282ac2739ed20f2c164eb1",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/P5.txt",
+    "local": "data/raw/panes_v2/P5.txt",
+    "bytes": 206624,
+    "sha256": "fc2c74d6b9e133ac818323140e9d01490f7ee727431d4e4600d1964eb1681f0b",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/S1.txt",
+    "local": "data/raw/panes_v2/S1.txt",
+    "bytes": 21255,
+    "sha256": "8e664f9e1e0f843efcc2320246b8d1894916c392f270c0fa466f500e3b07df64",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/S3.txt",
+    "local": "data/raw/panes_v2/S3.txt",
+    "bytes": 26620,
+    "sha256": "5f3848e00e345da6ed78fc0b285ac21dbfe5f8c55162016e0224de2162df06c6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/S5.txt",
+    "local": "data/raw/panes_v2/S5.txt",
+    "bytes": 199142,
+    "sha256": "8b329610e2f1d4ff19a5db3ce3960af5ac0a29d91f6afba64082ee71337f97e0",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/T1.txt",
+    "local": "data/raw/panes_v2/T1.txt",
+    "bytes": 194782,
+    "sha256": "e44286f49f088270c5f6fe9a27614455913235e0cd1c8c1fa0d5f2d3dcac1de6",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/T2.txt",
+    "local": "data/raw/panes_v2/T2.txt",
+    "bytes": 25566,
+    "sha256": "ed26f520ddf0dcb8196212b2ef5ef9a0fe5043baecc06b173203eb34e8e7c9a4",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/T3.txt",
+    "local": "data/raw/panes_v2/T3.txt",
+    "bytes": 21925,
+    "sha256": "4fc340cad7a80c6226f30f426578781c903acd5b5d430eced314ed9e1b3e6260",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/T4.txt",
+    "local": "data/raw/panes_v2/T4.txt",
+    "bytes": 201558,
+    "sha256": "f03b4c0dd7550d79fd064613ae33a5c4700e01587e07c54f2ee5345b3efac975",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/X1.txt",
+    "local": "data/raw/panes_v2/X1.txt",
+    "bytes": 231212,
+    "sha256": "a71d3429d4e697670cccec00651f5f1be5e5e22acf1a240cbc4af7e3b7acaefd",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/X2.txt",
+    "local": "data/raw/panes_v2/X2.txt",
+    "bytes": 24162,
+    "sha256": "5716106abcc47dd8593f3aaaf2a6493b519c0b6f332c2744afe3ded1151390c3",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/X3.txt",
+    "local": "data/raw/panes_v2/X3.txt",
+    "bytes": 179487,
+    "sha256": "9f7b8d8c534ec89c20c274c8a62103a58c68717e9adca4beccf5c967de87a7af",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/X6.txt",
+    "local": "data/raw/panes_v2/X6.txt",
+    "bytes": 160153,
+    "sha256": "532b62fe284806439577f486ad23db2acf020160dfa4e483c259b18676636d83",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/Z2.txt",
+    "local": "data/raw/panes_v2/Z2.txt",
+    "bytes": 219531,
+    "sha256": "bd0bffdcf1809dc2a7bd1a25d4a45f6424fd4448e3eb679e0d56cc1fc3bf6791",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/Z3.txt",
+    "local": "data/raw/panes_v2/Z3.txt",
+    "bytes": 169080,
+    "sha256": "ed24858c42443307fd5f44070ebe2e3501ce9fce6ddd8b236b8af5193fffd4ab",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/panes_v2/Z4.txt",
+    "local": "data/raw/panes_v2/Z4.txt",
+    "bytes": 225379,
+    "sha256": "b31b3d2fe5527faee1f4bc6dd42ecc5bd2ea8de3e9e4106a7ad3316f9f294a98",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval/contaminated_v2.json",
+    "local": "data/worked_example_pairs.json",
+    "bytes": 204,
+    "sha256": "1c9cb289a16e07894a1d7fd73620741a63b2506a00eb052919d4124559db9a21",
+    "source_tracking": "temporary Claude session; outside Git"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R1.json",
+    "local": "data/audits/R1.json",
+    "bytes": 15592,
+    "sha256": "8e4b2bc648ad570abf03e5c70d3827b0f9dc974d7a7f88da0cdbd8b259e1de9b",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R10.json",
+    "local": "data/audits/R10.json",
+    "bytes": 13335,
+    "sha256": "b751c4e8148f63de1a5039e5f8fab763bb4b4b03892df46a9e5e3f4fefb127df",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R2.json",
+    "local": "data/audits/R2.json",
+    "bytes": 16228,
+    "sha256": "5a57e4151adebfbd3cc13cf68581028bb063ee182378b67f35b4e7222dd26c28",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R3.json",
+    "local": "data/audits/R3.json",
+    "bytes": 15508,
+    "sha256": "c64168ffb5613a3beba79c3f4c0d6cfadefdff52ce48beb98cdbbc0b927e9349",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R4.json",
+    "local": "data/audits/R4.json",
+    "bytes": 13845,
+    "sha256": "09029fa0960a6217134079771f0c7d0dfe43f481f73d0c055912f044f6bbf900",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R5.json",
+    "local": "data/audits/R5.json",
+    "bytes": 14005,
+    "sha256": "ef6b91b03d12148c870de522a7c0cbd1826ec2f87c8bc428a80b86ec0b3bdb7c",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R6.json",
+    "local": "data/audits/R6.json",
+    "bytes": 11927,
+    "sha256": "e325ab08624754d8b89bec66484f0219fc8b110eb2a34087e53022c0ed41bd60",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R7.json",
+    "local": "data/audits/R7.json",
+    "bytes": 13881,
+    "sha256": "fd9c5abafbb999e1122f2a6bb0188366e54efa5d417e74d8640977a7994caa92",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R8.json",
+    "local": "data/audits/R8.json",
+    "bytes": 10694,
+    "sha256": "129bc6274ce45e29918c709e9254499d63b3488b87db12c163b33914d4026e7d",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/audits/R9.json",
+    "local": "data/audits/R9.json",
+    "bytes": 11618,
+    "sha256": "25fc5c92e95486c3fc63aace4215681800101cfea9cb06c3e513b5bdf943c495",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/feedback/ambiguity.json",
+    "local": "data/feedback/ambiguity.json",
+    "bytes": 52421,
+    "sha256": "e97c948a2746cd6752b8cccb15bb4788577acf577d3e60d07e429bcbecff1ac5",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/feedback/newitems.json",
+    "local": "data/feedback/newitems.json",
+    "bytes": 36220,
+    "sha256": "8bfecf026499d60a8b08c57c50035dcc394d7e2afa7477cfbf2541a183d4d983",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/analysis/simulated-reviewer-panel/findings/v2/feedback/validity.json",
+    "local": "data/feedback/validity.json",
+    "bytes": 40656,
+    "sha256": "50bf9c83fca8612e24a7e4be26491e44d93e2a2550bfe7f53cffea322f57bcec",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-cre-designbench/analysis/designbench-review/runs-run4.json",
+    "local": "data/runs-run4.json",
+    "bytes": 6580840,
+    "sha256": "719acf03cb9b90bf33b83a673baee7c5623fec4b1c6baff162051598b131e5f8",
+    "source_tracking": "tracked in designbench-rail-13rows at 260a73b"
+  },
+  {
+    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval/scripts/cre-designbench/tasks/zebrahub_decima_heads.json",
+    "local": "data/zebrahub_decima_heads.json",
+    "bytes": 20056,
+    "sha256": "cfe58cac65e491891a529fcd14216c00ec38ef713f6d06d3dade31f7f1f8955d",
+    "source_tracking": "tracked in eval/simulated-reviewer-panel at 2818dbd"
+  }
+]

@@ -1,0 +1,59 @@
+{
+  "id": "SI-05",
+  "title": "Pareto master and picked-three motif evidence",
+  "status": "REAL_DATA",
+  "claim": "Candidate activity\u2013specificity trade-offs can be inspected within locus, while three recorded choices have distinct predicted profiles and descriptive motif compositions.",
+  "sources": [
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_scan_all/motif_hits_per_sequence.csv"
+  ],
+  "limitations": [
+    "Legacy EBFP scaffold classification is retained from the prior audit; this draft does not reconstruct reporter contexts from every upstream run.",
+    "146 deduplicated candidates span 130 chr4/MHB_default, 8 pIGLET14a, and 8 pIGLET24b contexts; cross-locus activity extremes cannot establish a context-independent ranking.",
+    "All values are computational outputs, with no biological replicates or wet-lab validation shown.",
+    "The three picks are recorded selections, not a claim of the three highest grammar scores or universally optimal candidates.",
+    "The motif score is a hand-weighted name-pattern heuristic; overlapping and opposite-strand hits are retained, so counts are not independent binding events.",
+    "All 146 upstream references currently resolve, but 84 refer to gitignored files and 16 to files outside a Git worktree; the frozen figure tables are self-contained.",
+    "Full upstream design generation and motif-scanner execution were not rerun; the discussion figure requires only the frozen CSV files.",
+    "The earlier Fig. 1b caption tuple 4.21/0.94/3.27 is not associated with these picks and is not used."
+  ],
+  "panels": [
+    {
+      "label": "A",
+      "title": "Locus-stratified activity\u2013specificity landscapes",
+      "evidence": "146 unique-sequence rows in metrics.csv; true Pareto non-domination recomputed separately for each locus; picked3 exact joins highlighted."
+    },
+    {
+      "label": "B",
+      "title": "Recorded predicted activity of all three picks",
+      "evidence": "picked3_summary.csv joined by exact seq_id and exact DNA sequence to metrics.csv; T, B, simple_gap, and log_gap all agree."
+    },
+    {
+      "label": "C",
+      "title": "Motif-family hit counts",
+      "evidence": "all_seqs_mhb_score.csv selected by exact seq_id; weighted scores and total/positive/negative counts independently reproduced from 248 selected motif-hit rows."
+    }
+  ],
+  "regenerate": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py",
+  "artifacts": [
+    "SI-05.pdf",
+    "SI-05.png",
+    "SI-05.svg"
+  ],
+  "date": "2026-09-17",
+  "synthetic_data": false,
+  "verification": {
+    "unique_candidates": 146,
+    "locus_counts": {
+      "MHB_default": 130,
+      "pIGLET14a": 8,
+      "pIGLET24b": 8
+    },
+    "upstream_files_present": 146,
+    "selected_motif_hit_rows": 248,
+    "maximum_loggap_recalculation_error": 4.440892098500626e-16
+  }
+}
