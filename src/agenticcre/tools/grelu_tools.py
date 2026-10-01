@@ -410,26 +410,35 @@ class GReLUTools:
             )
 
         start_time = time.time()
-        evolve_df = grelu.design.evolve(
-            seqs=[start_sequence],
-            model=self._model,
-            method="ism",
-            prediction_transform=spec_transform,
-            max_iter=max_iterations,
-            positions=positions,
-            devices=self.device,
-            num_workers=num_workers,
-            batch_size=evolve_batch_size,
-            for_each=True,
-            return_seqs="all",
-            # Do not ask gReLU to return predictions for every candidate mutant.
-            # For Borzoi, this can materialize thousands of 524 kb predictions
-            # during a post-evolve gather and OOM the job.  We only need the
-            # best sequence per iteration for the AgenticCRE trajectory CSV, so
-            # we re-predict that small list below.
-            return_preds=False,
-            verbose=verbose,
-        )
+        # evolve attaches the objective to this cached model, but some gReLU
+        # versions only reset it on success. Restore prior state on every exit,
+        # including OOM/cancellation, so later predictions retain their task axis.
+        previous_transform = getattr(self._model, "transform", None)
+        try:
+            evolve_df = grelu.design.evolve(
+                seqs=[start_sequence],
+                model=self._model,
+                method="ism",
+                prediction_transform=spec_transform,
+                max_iter=max_iterations,
+                positions=positions,
+                devices=self.device,
+                num_workers=num_workers,
+                batch_size=evolve_batch_size,
+                for_each=True,
+                return_seqs="all",
+                # Do not ask gReLU to return predictions for every candidate mutant.
+                # For Borzoi, this can materialize thousands of 524 kb predictions
+                # during a post-evolve gather and OOM the job.  We only need the
+                # best sequence per iteration for the AgenticCRE trajectory CSV, so
+                # we re-predict that small list below.
+                return_preds=False,
+                verbose=verbose,
+            )
+        finally:
+            self._model.reset_transform()
+            if previous_transform is not None:
+                self._model.add_transform(previous_transform)
         elapsed = time.time() - start_time
 
         best_seqs_per_iter = self._extract_best_per_iter(evolve_df, start_sequence)
