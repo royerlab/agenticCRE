@@ -185,3 +185,73 @@ def test_invalid_dna_preserves_jaspar_validation_error():
     assert "Invalid characters" in result["error"]
     assert result["windows"] == []
     assert result["database_is_real"] is False
+
+
+@pytest.mark.parametrize("base, complement", [
+    ("R", "Y"), ("Y", "R"), ("K", "M"), ("M", "K"),
+    ("B", "V"), ("V", "B"), ("D", "H"), ("H", "D"),
+    ("N", "N"), ("S", "S"), ("W", "W"),
+])
+def test_iupac_reverse_complement_in_both_cases(base, complement):
+    assert mw._revcomp(base) == complement
+    assert mw._revcomp(base.lower()) == complement.lower()
+
+
+@pytest.mark.parametrize("consensus", ["ARTC", "artc"])
+def test_ambiguous_consensus_retains_true_reverse_hits_only(monkeypatch, consensus):
+    import pandas as pd
+
+    table = pd.DataFrame([{"motif": "TEST", "consensus": consensus, "direct": "test_tf"}])
+    monkeypatch.setattr(mw.pd, "read_csv", lambda *args, **kwargs: table)
+    mw._load_cisbp_zebrafish.cache_clear()
+    try:
+        forward = mw._scan_cisbp("NNAGTCNNNN")
+        reverse = mw._scan_cisbp(mw._revcomp("NNAGTCNNNN"))
+        assert [(h["pos"], h["end"], h["strand"]) for h in forward] == [(2, 6, "+")]
+        assert [(h["pos"], h["end"], h["strand"]) for h in reverse] == [(4, 8, "-")]
+        assert mw._scan_cisbp("GAGT") == []
+    finally:
+        mw._load_cisbp_zebrafish.cache_clear()
+
+
+@pytest.mark.parametrize("sequence, strand, positions", [
+    ("AAAAA", "+", [0, 1]),
+    ("TTTTT", "-", [0, 1]),
+    ("AAAANAAAA", "+", [0, 5]),
+    ("TTTTNTTTT", "-", [0, 5]),
+])
+def test_cisbp_retains_overlapping_and_separated_occurrences(monkeypatch, sequence, strand, positions):
+    motif = {"motif": "TEST", "tfs": ["test_tf"], "direct_tfs": ["test_tf"],
+             "regex_fwd": re.compile("AAAA"), "regex_rev": re.compile("TTTT"), "length": 4}
+    monkeypatch.setattr(mw, "_load_cisbp_zebrafish", lambda: [motif])
+    hits = mw._scan_cisbp(sequence)
+    assert [(h["pos"], h["end"], h["strand"]) for h in hits] == [
+        (p, p + 4, strand) for p in positions
+    ]
+    assert all(h["match"] == sequence[h["pos"]:h["end"]] for h in hits)
+
+
+def test_truncated_motif_is_not_credited_to_candidate(stub_cisbp):
+    result = mw.score_motif_windows("N"*8 + "ACGTAC" + "N"*6, "zebrafish",
+                                    window=10, stride=10, top_k=2, celltype_motifs=["tf_a"])
+    assert len(result["windows"]) == 2
+    assert all(w["hit_count"] == 0 for w in result["windows"])
+    assert all(w["celltype_weighted_count"] == 0 for w in result["windows"])
+    assert all(w["hit_positions"] == [] for w in result["windows"])
+
+
+def test_motif_ending_at_window_boundary_is_retained(stub_cisbp):
+    result = mw.score_motif_windows("N"*8 + "ACGTAC" + "N"*6, "zebrafish",
+                                    window=14, stride=14)
+    candidate = result["windows"][0]
+    assert candidate["hit_count"] == 1
+    assert candidate["hit_positions"][0]["end"] == candidate["end"]
+
+
+def test_every_returned_window_count_is_reproducible_by_rescanning(stub_cisbp):
+    sequence = "N"*8 + "ACGTAC" + "N"*9 + "TTTAA" + "N"*26 + "GTACGT" + "N"*20
+    result = mw.score_motif_windows(sequence, "zebrafish", window=20, stride=10, top_k=100)
+    for candidate in result["windows"]:
+        assert candidate["hit_count"] == len(mw._scan_cisbp(candidate["sequence"]))
+        assert all(candidate["start"] <= h["pos"] < h["end"] <= candidate["end"]
+                   for h in candidate["hit_positions"])

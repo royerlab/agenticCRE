@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import re
 from functools import lru_cache
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import pandas as pd
 
@@ -54,7 +54,10 @@ _IUPAC_TO_REGEX = {
     "v": "[ACG]", "V": "[ACG]",
 }
 
-_COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
+_COMPLEMENT = str.maketrans(
+    "ACGTRYSWKMBDHVNacgtryswkmbdhvn",
+    "TGCAYRSWMKVHDBNtgcayrswmkvhdbn",
+)
 
 
 def _revcomp(seq: str) -> str:
@@ -110,13 +113,24 @@ def _load_cisbp_zebrafish() -> List[Dict[str, Any]]:
     return out
 
 
+def _overlapping_matches(pattern: re.Pattern, sequence: str) -> Iterator[re.Match]:
+    """Retain every matching start position, including overlapping sites."""
+    start = 0
+    while True:
+        match = pattern.search(sequence, start)
+        if match is None:
+            return
+        yield match
+        start = match.start() + 1
+
+
 def _scan_cisbp(sequence: str) -> List[Dict[str, Any]]:
     """Return raw motif hits ``[{motif, tf, pos, strand, match}]`` on both strands."""
     seq = sequence.upper()
     hits: List[Dict[str, Any]] = []
     for entry in _load_cisbp_zebrafish():
         primary_tf = entry["tfs"][0] if entry["tfs"] else entry["motif"]
-        for m in entry["regex_fwd"].finditer(seq):
+        for m in _overlapping_matches(entry["regex_fwd"], seq):
             hits.append(
                 {
                     "motif": entry["motif"],
@@ -128,7 +142,7 @@ def _scan_cisbp(sequence: str) -> List[Dict[str, Any]]:
                     "match": m.group(0),
                 }
             )
-        for m in entry["regex_rev"].finditer(seq):
+        for m in _overlapping_matches(entry["regex_rev"], seq):
             hits.append(
                 {
                     "motif": entry["motif"],
@@ -200,7 +214,7 @@ def _aggregate_window(
     else:
         target_set = set()
     for h in hits:
-        if h["pos"] < win_start or h["pos"] >= win_end:
+        if h["pos"] < win_start or h["pos"] >= win_end or h["end"] > win_end:
             continue
         tf = h["tf"]
         per_tf[tf] = per_tf.get(tf, 0) + 1
@@ -250,7 +264,8 @@ def score_motif_windows(
             switches to this count when given.
         pval_threshold: p-value threshold for JASPAR scanning (ignored for
             zebrafish path).
-        include_hit_positions: include per-hit positions inside each window.
+        include_hit_positions: include fully contained per-hit positions inside
+            each window; coordinates remain relative to the full input sequence.
 
     Human/mouse results retain the upstream database, fallback warning and
     p-value availability. Scan failures return ``error`` and no ranked windows;
