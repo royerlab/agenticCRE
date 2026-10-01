@@ -117,6 +117,40 @@ def load_task_mappings(
     return task_to_celltype, celltype_timepoint_to_tasks
 
 
+def build_temporal_objective(
+    target_celltype: str,
+    timepoints: Optional[List[str]],
+    temporal_pattern: str,
+    *,
+    peak_timepoint: Optional[str] = None,
+    lambda_offtarget: float = 1.0,
+    lambda_pattern: float = 0.3,
+    lambda_smooth: float = 0.1,
+    lambda_magnitude: float = 0.1,
+    project_root: Optional[Path] = None,
+) -> "TemporalSpecificityObjective":
+    """Build the same validated temporal objective for SDK and optimizer scoring."""
+    if timepoints is None or len(timepoints) < 2:
+        raise ValueError(
+            "timepoints must be provided with at least 2 timepoints when using "
+            f"temporal_pattern. Got: {timepoints}"
+        )
+    config = PatternConfig(
+        pattern_type=TemporalPattern(temporal_pattern.lower()),
+        peak_timepoint=peak_timepoint,
+    )
+    return TemporalSpecificityObjective(
+        target_celltype=target_celltype,
+        timepoints=timepoints,
+        pattern=config,
+        lambda_offtarget=lambda_offtarget,
+        lambda_pattern=lambda_pattern,
+        lambda_smooth=lambda_smooth,
+        lambda_magnitude=lambda_magnitude,
+        project_root=project_root,
+    )
+
+
 class TemporalSpecificityObjective:
     """
     Objective function that jointly optimizes celltype specificity and temporal patterns.
@@ -523,6 +557,7 @@ class TemporalSpecificityObjective:
 
             # Pattern info
             "pattern_type": self.pattern_config.pattern_type.value,
+            "peak_timepoint": self.pattern_config.peak_timepoint,
             "pattern_penalty": self._compute_pattern_penalty(trajectory),
 
             # Smoothness info

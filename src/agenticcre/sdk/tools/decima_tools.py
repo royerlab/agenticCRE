@@ -870,72 +870,95 @@ def decima_optimize(
         if verbose:
             print(f"Generated random starting sequence: {len(start_sequence)} bp")
 
-    # Get initial score for comparison
+    temporal_objective = None
+    if temporal_pattern is not None:
+        from agenticcre.design.temporal_objective import build_temporal_objective
+
+        # Validate the requested stages before prediction; the single-stage
+        # timepoint argument does not participate in a temporal experiment.
+        temporal_objective = build_temporal_objective(
+            target_celltype=target_celltype,
+            timepoints=timepoints,
+            temporal_pattern=temporal_pattern,
+            peak_timepoint=peak_timepoint,
+            lambda_offtarget=lambda_offtarget,
+            lambda_pattern=lambda_pattern,
+            lambda_smooth=lambda_smooth,
+            lambda_magnitude=lambda_magnitude,
+        )
+
     initial_pred = tools.predict_activity(start_sequence, cargo_seq)
+    if temporal_objective is not None:
+        initial_diagnostics = temporal_objective.get_diagnostics(initial_pred)
+        start_score = float(initial_diagnostics["total_score"])
+        # Equal stage weighting matches the temporal objective, even where
+        # the number of background heads differs across stages.
+        start_target_mean = float(np.mean(initial_diagnostics["target_means"]))
+        start_background_mean = float(np.mean(initial_diagnostics["offtarget_means"]))
+    else:
+        # Resolve targets up front. Reports which requested cell types have no head
+        # instead of failing with a bare "not found", so the caller can correct the
+        # name without a second tool call.
+        resolution = tools.resolve_targets(target_celltype, timepoint)
 
-    # Resolve targets up front. Reports which requested cell types have no head
-    # instead of failing with a bare "not found", so the caller can correct the
-    # name without a second tool call.
-    resolution = tools.resolve_targets(target_celltype, timepoint)
+        if resolution["n_resolved"] == 0:
+            return {
+                "error": (
+                    f"No tasks found for {resolution['requested']} at {timepoint}"
+                ),
+                "targets_requested": resolution["requested"],
+                "targets_dropped": resolution["unresolved"],
+                "near_misses": resolution.get("near_misses"),
+                "needs_biological_judgement": resolution.get(
+                    "needs_biological_judgement"
+                ),
+                "available_celltypes": resolution.get("available_celltypes", []),
+                "hint": (
+                    "Cell type names must match the checkpoint vocabulary exactly. "
+                    "See near_misses for similar-LOOKING names, but note the score "
+                    "is string similarity, not biological relatedness: at 16hpf "
+                    "'cardiomyocyte' scores highest against 'myotome' (heart vs "
+                    "skeletal muscle). Pick the biologically correct label from "
+                    "available_celltypes, then retry."
+                ),
+                "best_sequence": start_sequence,
+                "best_score": 0.0,
+            }
 
-    if resolution["n_resolved"] == 0:
-        return {
-            "error": (
-                f"No tasks found for {resolution['requested']} at {timepoint}"
-            ),
-            "targets_requested": resolution["requested"],
-            "targets_dropped": resolution["unresolved"],
-            "near_misses": resolution.get("near_misses"),
-            "needs_biological_judgement": resolution.get(
-                "needs_biological_judgement"
-            ),
-            "available_celltypes": resolution.get("available_celltypes", []),
-            "hint": (
-                "Cell type names must match the checkpoint vocabulary exactly. "
-                "See near_misses for similar-LOOKING names, but note the score "
-                "is string similarity, not biological relatedness: at 16hpf "
-                "'cardiomyocyte' scores highest against 'myotome' (heart vs "
-                "skeletal muscle). Pick the biologically correct label from "
-                "available_celltypes, then retry."
-            ),
-            "best_sequence": start_sequence,
-            "best_score": 0.0,
-        }
+        target_indices = np.array(resolution["target_indices"])
+        background_indices = np.array(resolution["background_indices"])
+        _multitarget = resolution["n_resolved"] > 1
 
-    target_indices = np.array(resolution["target_indices"])
-    background_indices = np.array(resolution["background_indices"])
-    _multitarget = resolution["n_resolved"] > 1
+        start_target_mean = float(initial_pred[target_indices].mean())
+        start_background_mean = float(initial_pred[background_indices].mean())
 
-    start_target_mean = float(initial_pred[target_indices].mean())
-    start_background_mean = float(initial_pred[background_indices].mean())
-
-    # Score the starting sequence with the SAME objective the run will use.
-    # This was previously hardcoded to the `simple` formula (T - B), so for a
-    # log_gap run `improvement` subtracted a raw difference from a log ratio.
-    # Where the objective does not support the mode, report None rather than a
-    # number that mixes scales.
-    try:
-        if _multitarget:
-            start_score = float(
-                tools._compute_multitarget_objective(
-                    initial_pred,
-                    resolution["target_groups"],
-                    background_indices,
-                    objective_mode=objective_mode,
-                    softmin_beta=softmin_beta,
-                )[0]
-            )
-        else:
-            start_score = float(
-                tools._compute_objective(
-                    initial_pred,
-                    target_indices,
-                    background_indices,
-                    objective_mode=objective_mode,
-                )[0]
-            )
-    except (ValueError, AttributeError):
-        start_score = None
+        # Score the starting sequence with the SAME objective the run will use.
+        # This was previously hardcoded to the `simple` formula (T - B), so for a
+        # log_gap run `improvement` subtracted a raw difference from a log ratio.
+        # Where the objective does not support the mode, report None rather than a
+        # number that mixes scales.
+        try:
+            if _multitarget:
+                start_score = float(
+                    tools._compute_multitarget_objective(
+                        initial_pred,
+                        resolution["target_groups"],
+                        background_indices,
+                        objective_mode=objective_mode,
+                        softmin_beta=softmin_beta,
+                    )[0]
+                )
+            else:
+                start_score = float(
+                    tools._compute_objective(
+                        initial_pred,
+                        target_indices,
+                        background_indices,
+                        objective_mode=objective_mode,
+                    )[0]
+                )
+        except (ValueError, AttributeError):
+            start_score = None
 
     # Auto-generate output_csv path if not provided. Prefix with the
     # coordinator's scratch dir (AGENTICCRE_SLURM_OUTPUT_DIR) when set so
