@@ -21,17 +21,20 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-# Singleton dict: (model, organism) -> GReLUTools instance
-_tools_instances: Dict[Tuple[str, str], Any] = {}
+# Singleton dict: (model, organism, resolved device) -> GReLUTools instance
+_tools_instances: Dict[Tuple[str, str, Union[str, int]], Any] = {}
 
 
 def get_grelu_tools_instance(
     model: str = "mpra-gosai",
     organism: str = "human",
-    device: Union[str, int] = 0,
+    device: Optional[Union[str, int]] = None,
 ) -> Any:
-    """Get or create a GReLUTools singleton for the (model, organism) pair."""
-    key = (model, organism)
+    """Get or create a model on the requested device, resolved on this host."""
+    from agenticcre.tools.grelu_tools import resolve_grelu_device
+
+    device = resolve_grelu_device(device)
+    key = (model, organism, device)
     if key not in _tools_instances:
         from agenticcre.tools.grelu_tools import GReLUTools
 
@@ -56,6 +59,7 @@ def grelu_predict(
     model: str = "mpra-gosai",
     celltypes: Optional[List[Union[str, int]]] = None,
     aggregate_length: str = "sum",
+    device: Optional[Union[str, int]] = None,
 ) -> Dict[str, Any]:
     """Predict regulatory activity for a DNA sequence using a gReLU model.
 
@@ -65,6 +69,7 @@ def grelu_predict(
             sequence must already be wrapped in genomic flanks — use the
             construct registry (AAVS1 for human, Rosa26 for mouse) to build
             the full-length input before calling this tool.
+        device: CPU, CUDA index/name, or None for automatic selection on the execution host.
         organism: "human" or "mouse".
         model: "borzoi", "catlas", or "mpra-gosai". See module docstring
             for supported (model, organism) pairs.
@@ -81,7 +86,7 @@ def grelu_predict(
             "filtered": {track_label: value, ...}  # only if celltypes given
         }
     """
-    tools = get_grelu_tools_instance(model=model, organism=organism)
+    tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.predict_activity(
         sequence=sequence,
         celltypes=celltypes,
@@ -95,10 +100,12 @@ def grelu_list_celltypes(
     contains: Optional[str] = None,
     assay: Optional[str] = None,
     max_rows: int = 200,
+    device: Optional[Union[str, int]] = None,
 ) -> Dict[str, Any]:
     """List / filter the tasks (celltypes / tracks) available in a gReLU model.
 
     Args:
+        device: CPU, CUDA index/name, or None for automatic selection on the execution host.
         organism: "human" or "mouse".
         model: "borzoi", "catlas", or "mpra-gosai".
         contains: optional substring query; matched case-insensitively across
@@ -114,7 +121,7 @@ def grelu_list_celltypes(
             "columns": [...], "tracks": [{...}, ...]
         }
     """
-    tools = get_grelu_tools_instance(model=model, organism=organism)
+    tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
     return tools.list_celltypes(contains=contains, assay=assay, max_rows=max_rows)
 
 
@@ -133,6 +140,7 @@ def grelu_optimize(
     batch_size: int = 64,
     num_workers: int = 2,
     verbose: bool = True,
+    device: Optional[Union[str, int]] = None,
 ) -> Dict[str, Any]:
     """Optimize a DNA sequence for cell-type specificity via ISM directed evolution.
 
@@ -144,6 +152,7 @@ def grelu_optimize(
     Args:
         target_celltype: string (substring query) or list thereof, or integer
             track indices. Tracks are resolved via the model's tasks DataFrame.
+        device: CPU, CUDA index/name, or None for automatic selection on the execution host.
         organism: "human" or "mouse".
         model: "borzoi", "catlas", or "mpra-gosai". For Borzoi, the
             `start_sequence` must be a pre-constructed 524kb sequence — wrap a
@@ -176,7 +185,9 @@ def grelu_optimize(
         {
             "best_sequence": str, "best_score": float, "best_iteration": int,
             "target_mean_final": float, "background_mean_final": float,
-            "num_iterations": int, "objective": str, "output_csv": str,
+            "num_iterations": int,  # executed mutation rounds (seed is round 0)
+            "max_iterations": int, "requested_max_iterations": int,
+            "objective": str, "output_csv": str,
             "time_elapsed": float, "model": str, "organism": str,
             "target_indices": [...], "off_target_indices": [...]
         }
@@ -187,7 +198,7 @@ def grelu_optimize(
     else:
         target_celltypes = list(target_celltype)
 
-    tools = get_grelu_tools_instance(model=model, organism=organism)
+    tools = get_grelu_tools_instance(model=model, organism=organism, device=device)
 
     # Normalize element_window
     window_tuple = None
@@ -232,6 +243,12 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": ["string", "integer"],
+                    "description": (
+                        'cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                    ),
+                },
                 "sequence": {
                     "type": "string",
                     "description": (
@@ -283,6 +300,12 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": ["string", "integer"],
+                    "description": (
+                        'cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                    ),
+                },
                 "organism": {
                     "type": "string",
                     "enum": ["human", "mouse"],
@@ -330,6 +353,12 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": ["string", "integer"],
+                    "description": (
+                        'cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                    ),
+                },
                 "target_celltype": {
                     "type": ["string", "array"],
                     "items": {"type": ["string", "integer"]},

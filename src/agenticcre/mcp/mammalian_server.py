@@ -101,12 +101,8 @@ def _json_content(result: Any) -> Dict[str, Any]:
                 ),
             },
             "device": {
-                "type": "string",
-                "default": "cpu",
-                "description": (
-                    "Decima only: 'cpu' (~16 s/forward) or 'cuda'/'cuda:0'. "
-                    "Use a GPU for anything beyond a handful of sequences."
-                ),
+                "type": ["string", "integer"],
+                "description": "cpu, cuda, cuda:N, or GPU index. Default: automatic for gReLU, CPU for Decima.",
             },
             "include_reference_delta": {
                 "type": "boolean",
@@ -124,7 +120,7 @@ async def mammalian_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_mammalian()
     model = mod._normalise_model(args.get("model", "mpra-gosai"))
     # Human Decima deliberately defaults to its CPU subprocess bridge. The
-    # gReLU models always request accelerator routing (device is Decima-only).
+    # gReLU models retain scheduler routing; the worker honors device selection.
     if model == "decima" and str(args.get("device", "cpu")).lower() == "cpu":
         result = await asyncio.to_thread(mod.mammalian_predict, **args)
     else:
@@ -140,6 +136,7 @@ async def mammalian_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 _GRELU_OPTIMIZE_PAYLOAD_KEYS = {
+    "device",
     "target_celltype",
     "off_target_celltypes",
     "start_sequence",
@@ -208,6 +205,12 @@ def _mammalian_to_grelu_optimize_payload(
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'cpu, cuda, cuda:N, or GPU index. Default: automatic for gReLU, CPU for Decima.'
+                ),
+            },
             "target_celltype": {"type": ["string", "integer", "array"]},
             "organism": {
                 "type": "string",
@@ -312,6 +315,12 @@ async def mammalian_known_cres_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'cpu, cuda, cuda:N, or GPU index. Default: automatic for gReLU, CPU for Decima.'
+                ),
+            },
             "organism": {
                 "type": "string",
                 "enum": ["human", "mouse", "homo_sapiens", "mus_musculus"],

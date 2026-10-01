@@ -36,6 +36,28 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
 
+def resolve_grelu_device(device: Optional[Union[str, int]] = None) -> Union[str, int]:
+    """Resolve on the execution host; gReLU accepts CPU or a CUDA index.
+
+    Explicit CPU never probes or initializes CUDA. Normalize aliases so caches
+    cannot reuse a model loaded on a different device.
+    """
+    if device is None or device == "auto":
+        import torch
+        return 0 if torch.cuda.is_available() else "cpu"
+    if isinstance(device, str):
+        device = device.lower().strip()
+        if device == "cpu":
+            return "cpu"
+        if device == "cuda":
+            return 0
+        if device.startswith("cuda:") and device[5:].isdigit():
+            return int(device[5:])
+    if isinstance(device, int) and not isinstance(device, bool) and device >= 0:
+        return device
+    raise ValueError("device must be 'auto', 'cpu', 'cuda', 'cuda:N', or a non-negative GPU index")
+
+
 def _ensure_cuda_alloc_conf() -> None:
     """Default the CUDA allocator to expandable_segments to cut fragmentation.
 
@@ -110,7 +132,7 @@ class GReLUTools:
         self,
         model: str = "mpra-gosai",
         organism: str = "human",
-        device: Union[str, int] = 0,
+        device: Optional[Union[str, int]] = None,
     ):
         key = (model, organism)
         if key not in MODEL_REGISTRY:
@@ -121,7 +143,7 @@ class GReLUTools:
         self.model_name = model
         self.organism = organism
         self.config = dict(MODEL_REGISTRY[key])
-        self.device = device
+        self.device = resolve_grelu_device(device)
 
         self._model = None
         self._tasks_df = None
@@ -352,6 +374,7 @@ class GReLUTools:
                 f"('log_gap' is a deprecated alias for difference); got {objective!r}"
             )
         objective_formula = "T - B" if objective == "difference" else "T / B"
+        requested_max_iterations = max_iterations
         max_iterations = clamp_opt_iterations(max_iterations)
         if max_iterations < 0:
             raise ValueError("max_iterations and AGENTICCRE_MAX_OPT_ITERS must be non-negative")
@@ -506,6 +529,13 @@ class GReLUTools:
         best_sequence = best_seqs_per_iter[min(best_idx, len(best_seqs_per_iter) - 1)]
         best_score = float(best_row["prediction_score"])
 
+        # gReLU records seed evaluation as iter=0, including the final
+        # non-improving round before early stopping.
+        num_iterations = (
+            int(evolve_df["iter"].max())
+            if "iter" in evolve_df.columns
+            else max(0, len(best_seqs_per_iter) - 1)
+        )
         return {
             "best_sequence": best_sequence,
             "best_score": best_score,
@@ -516,7 +546,9 @@ class GReLUTools:
             "off_target_indices": off_idx,
             "target_mean_final": float(tm_vals[-1]),
             "background_mean_final": float(bm_vals[-1]),
-            "num_iterations": int(max_iterations),
+            "num_iterations": num_iterations,
+            "max_iterations": int(max_iterations),
+            "requested_max_iterations": int(requested_max_iterations),
             "objective": objective,
             "objective_requested": objective_requested,
             "objective_formula": objective_formula,
@@ -543,7 +575,7 @@ class GReLUTools:
         gc.collect()
         try:
             import torch
-            if torch.cuda.is_available():
+            if self.device != "cpu" and torch.cuda.is_available():
                 torch.cuda.empty_cache()
         except Exception:
             pass

@@ -322,3 +322,28 @@ Optional — slower without but still functional.
   - `grelu.data.dataset`: .../autoapi/grelu/data/dataset/index.html
   - `grelu.io.genome`: .../autoapi/grelu/io/genome/index.html
 - **HuggingFace collection**: https://huggingface.co/Genentech
+
+
+## AgenticCRE execution devices and iteration counts
+
+`grelu_predict`, `grelu_list_celltypes`, `grelu_optimize`, and their mammalian
+wrappers accept `device="cpu"`, `"cuda"`, `"cuda:N"`, or a non-negative GPU
+index. Omitted gReLU devices select GPU 0 if CUDA is available on the execution
+host, otherwise CPU. An explicit CPU request is retained through scheduler
+routing. Cached models are separate for each device. Human Decima continues to
+default to CPU. CPU selection is supported; large-context models can still
+require substantial RAM and runtime.
+
+Optimization results report `num_iterations` as the executed mutation rounds,
+excluding the seed evaluation at round 0. `max_iterations` is the effective
+budget after the configured cap, while `requested_max_iterations` records the
+budget received by the low-level optimizer. Early stopping can make the
+executed count smaller than either budget.
+
+Human Decima resolves the `human_grch38_fasta` artifact staged by `fetch-data`
+after explicit hg38 environment/configuration overrides. Missing configured
+files raise an error. When a `.fai` index is present, chromosome 1 must use UCSC
+naming and its GRCh38 length; this catches common assembly/naming mismatches.
+An unindexed custom FASTA is trusted as configured hg38, so its assembly must
+be verified by the caller. Selecting every Decima head retains predictions;
+background statistics and the gap are null with `comparison_available=false`.

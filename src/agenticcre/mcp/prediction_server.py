@@ -189,6 +189,12 @@ async def decima_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                ),
+            },
             "sequence": {
                 "type": "string",
                 "description": (
@@ -246,6 +252,12 @@ async def grelu_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                ),
+            },
             "organism": {
                 "type": "string",
                 "enum": ["human", "mouse"],
@@ -371,6 +383,12 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'gReLU only: cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                ),
+            },
             "sequence": {
                 "type": "string",
                 "description": "DNA sequence (ATCG only).",
@@ -449,6 +467,12 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'gReLU only: cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                ),
+            },
             "model": {
                 "type": "string",
                 "enum": [
@@ -506,6 +530,12 @@ async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "device": {
+                "type": ["string", "integer"],
+                "description": (
+                    'gReLU only: cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.'
+                ),
+            },
             "model": {
                 "type": "string",
                 "enum": [

@@ -478,12 +478,16 @@ def summarise(
         }
         summary["background"] = {
             "n_tracks": int(background.size),
-            "mean": float(background.mean()),
-            "std": float(background.std()),
-            "min": float(background.min()),
-            "max": float(background.max()),
+            "mean": float(background.mean()) if background.size else None,
+            "std": float(background.std()) if background.size else None,
+            "min": float(background.min()) if background.size else None,
+            "max": float(background.max()) if background.size else None,
         }
-        summary["gap"] = float(target.mean() - background.mean())
+        summary["comparison_available"] = bool(background.size)
+        summary["comparison_unavailable_reason"] = (
+            None if background.size else "All tracks selected; no background tracks remain."
+        )
+        summary["gap"] = float(target.mean() - background.mean()) if background.size else None
     return summary
 
 

@@ -34,6 +34,7 @@ def test_mammalian_predict_dispatches_to_grelu(monkeypatch: pytest.MonkeyPatch) 
             "model": "mpra-gosai",
             "celltypes": ["K562"],
             "aggregate_length": "mean",
+            "device": None,
         }
     ]
 
@@ -254,6 +255,7 @@ def test_mammalian_list_celltypes_grelu_dispatch(monkeypatch: pytest.MonkeyPatch
             "contains": "cardio",
             "assay": "RNA",
             "max_rows": 12,
+            "device": None,
         }
     ]
 

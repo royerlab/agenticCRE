@@ -43,7 +43,8 @@ async def test_public_route_enforces_ceiling_at_executed_optimizer(
     result = json.loads(response["content"][0]["text"])
     assert "error" not in result, result
     assert evolve.call_args.kwargs["max_iter"] == expected
-    assert result["num_iterations"] == expected
+    assert result["num_iterations"] == 0  # Synthetic trajectory contains only the seed.
+    assert result["max_iterations"] == expected
 
 
 @pytest.mark.parametrize("cap,requested", [("-1", 10), (None, -1), ("invalid", 2)])

@@ -957,3 +957,61 @@ def test_predict_rejects_unknown_kwargs() -> None:
 
     with pytest.raises(TypeError, match="unexpected keyword"):
         MammalianDecimaLoader().predict("G" * 200, anchor_gene="ALB", bogus=1)
+
+
+@pytest.mark.parametrize("reference_delta", [False, True])
+def test_all_heads_prediction_is_strict_json_without_background(
+    in_process_decima: RecordingModel, reference_delta: bool
+) -> None:
+    from agenticcre.oracles import MammalianDecimaLoader
+    result = MammalianDecimaLoader(device="cpu").predict(
+        "G" * 200, celltypes=list(dict.fromkeys(_task_table()["cell_type"])),
+        anchor_gene="ALB", metadata_h5ad="/cache/metadata.h5ad", genome_fasta="/genome.fa",
+        include_reference_delta=reference_delta, return_tracks=True,
+    )
+    json.dumps(result, allow_nan=False)
+    summary = result["summary"]
+    assert len(result["track_predictions"]) == N_TASKS
+    assert summary["target"]["n_tracks"] == N_TASKS
+    assert summary["background"] == {"n_tracks": 0, "mean": None, "std": None, "min": None, "max": None}
+    assert summary["gap"] is None
+    assert summary["comparison_available"] is False
+    assert "no background" in summary["comparison_unavailable_reason"]
+    if reference_delta:
+        assert result["reference_summary"]["comparison_available"] is False
+
+
+def test_summarise_single_head_has_no_background():
+    import numpy as np
+    import pandas as pd
+    from agenticcre.oracles._decima_worker import summarise
+    result = summarise(np.array([1.]), pd.DataFrame({"cell_type": ["a"]}), [0])
+    assert result["target"]["mean"] == 1
+    assert result["gap"] is None
+    json.dumps(result, allow_nan=False)
+
+
+def test_public_predict_uses_fetched_hg38_without_lab_configuration(
+    in_process_decima, monkeypatch, tmp_path
+):
+    from agenticcre import paths as manifest_paths
+    from agenticcre.data import paths as data_paths
+    from agenticcre.oracles import MammalianDecimaLoader, _decima_worker
+    monkeypatch.setenv("AGENTICCRE_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("AGENTICCRE_HG38_FASTA", raising=False)
+    monkeypatch.setattr(data_paths, "_local_config", lambda: {})
+    monkeypatch.setattr(data_paths, "_shared_config", lambda: {})
+    fasta = manifest_paths.cache_path("human_grch38_fasta")
+    fasta.parent.mkdir(parents=True)
+    fasta.write_text(">chr1\nACGT\n")
+    original = _decima_worker.build_one_hot
+    seen = []
+    def recording_build(result, gene, genome_fasta, **kwargs):
+        seen.append(genome_fasta)
+        return original(result, gene, genome_fasta, **kwargs)
+    monkeypatch.setattr(_decima_worker, "build_one_hot", recording_build)
+    result = MammalianDecimaLoader(device="cpu").predict(
+        "G" * 200, celltypes=["hepatocyte"], anchor_gene="ALB",
+        metadata_h5ad="/cache/metadata.h5ad")
+    assert result["ok"] is True
+    assert seen == [str(fasta)]
