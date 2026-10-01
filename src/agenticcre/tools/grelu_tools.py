@@ -170,17 +170,11 @@ class GReLUTools:
         df = self._tasks_df
 
         if contains is not None:
-            mask = np.zeros(len(df), dtype=bool)
-            for col in df.columns:
-                if df[col].dtype == object:
-                    mask |= (
-                        df[col].astype(str).str.contains(contains, case=False, na=False)
-                    ).to_numpy()
-            df = df[mask]
+            df = df[self._match_task_text(df, contains)]
 
         if assay is not None and "assay" in df.columns:
             df = df[
-                df["assay"].astype(str).str.contains(assay, case=False, na=False)
+                df["assay"].astype(str).str.contains(assay, case=False, na=False, regex=False)
             ]
 
         return {
@@ -195,11 +189,26 @@ class GReLUTools:
             ).to_dict(orient="records"),
         }
 
+    @staticmethod
+    def _match_task_text(df, query: str, *, exact_first: bool = False) -> np.ndarray:
+        """Match label text literally; punctuation is part of the label."""
+        columns = df.select_dtypes(include=["object", "string", "category"]).columns
+        mask = np.zeros(len(df), dtype=bool)
+        if exact_first:
+            for col in columns:
+                mask |= df[col].astype(str).str.casefold().eq(query.casefold()).to_numpy()
+            if mask.any():
+                return mask
+        for col in columns:
+            mask |= df[col].astype(str).str.contains(
+                query, case=False, na=False, regex=False
+            ).to_numpy()
+        return mask
+
     def _resolve_celltypes(
         self, names_or_idx: List[Union[str, int]]
     ) -> List[int]:
-        """Resolve a mixed list of integer indices and string substring queries
-        to a sorted, deduplicated list of track indices."""
+        """Resolve indices or literal labels (exact first, substring fallback)."""
         if not names_or_idx:
             return []
         self._load_model()
@@ -216,12 +225,10 @@ class GReLUTools:
                 indices.append(idx)
                 continue
 
-            mask = np.zeros(len(df), dtype=bool)
-            for col in df.columns:
-                if df[col].dtype == object:
-                    mask |= (
-                        df[col].astype(str).str.contains(str(item), case=False, na=False)
-                    ).to_numpy()
+            query = str(item).strip()
+            if not query:
+                raise ValueError("Celltype query must not be empty or whitespace.")
+            mask = self._match_task_text(df, query, exact_first=True)
             found = df.index[mask].tolist()
             if not found:
                 raise ValueError(
