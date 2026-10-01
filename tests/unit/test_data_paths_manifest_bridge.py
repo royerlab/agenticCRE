@@ -116,3 +116,68 @@ def test_get_tools_instance_resolves_the_staged_checkpoint(monkeypatch):
     assert seen["checkpoint_dir"] == str(
         manifest_paths.cache_dir_path("daniodecima_checkpoint")
     )
+
+
+def _stage_hg38():
+    dest = manifest_paths.cache_path("human_grch38_fasta")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(">chr1\nACGT\n")
+    return dest
+
+
+def test_hg38_fetch_cache_is_shared_by_both_resolvers_and_loader(monkeypatch):
+    from agenticcre.oracles.mammalian_decima import resolve_hg38_fasta
+    monkeypatch.delenv("AGENTICCRE_HG38_FASTA", raising=False)
+    monkeypatch.delenv("AGENTICCRE_HUMAN_FASTA", raising=False)
+    dest = _stage_hg38()
+    assert "GRCh38" in manifest_paths.artifact("human_grch38_fasta")["source"]["url"]
+    assert str(manifest_paths.resolve("human_grch38_fasta")) == str(dest)
+    assert dpaths.resolve("hg38_fasta") == str(dest)
+    assert resolve_hg38_fasta() == str(dest)
+
+
+@pytest.mark.parametrize("override", ["environment", "local", "shared"])
+def test_custom_hg38_override_precedes_staged_genome(monkeypatch, tmp_path, override):
+    from agenticcre.oracles.mammalian_decima import resolve_hg38_fasta
+    monkeypatch.delenv("AGENTICCRE_HG38_FASTA", raising=False)
+    _stage_hg38()
+    custom = tmp_path / "custom.fa"
+    custom.write_text(">chr1\nACGT\n")
+    if override == "environment":
+        monkeypatch.setenv("AGENTICCRE_HG38_FASTA", str(custom))
+    else:
+        config = (tmp_path / "repo" / "configs" / "paths.yaml") if override == "local" else (tmp_path / "no-such-config.yaml")
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(f"hg38_fasta: {custom}\n")
+        dpaths.reset_cache()
+    assert resolve_hg38_fasta() == str(custom)
+
+
+def test_missing_hg38_override_is_not_silently_replaced(monkeypatch, tmp_path):
+    from agenticcre.oracles.mammalian_decima import resolve_hg38_fasta, DecimaEnvUnavailable
+    _stage_hg38()
+    monkeypatch.setenv("AGENTICCRE_HG38_FASTA", str(tmp_path / "absent.fa"))
+    with pytest.raises(DecimaEnvUnavailable, match="does not exist"):
+        resolve_hg38_fasta()
+
+
+@pytest.mark.parametrize("chrom,length,valid", [("chr1", 248956422, True), ("chr1", 249250621, False), ("1", 248956422, False)])
+def test_indexed_reference_rejects_wrong_assembly_or_naming(monkeypatch, tmp_path, chrom, length, valid):
+    from agenticcre.oracles.mammalian_decima import resolve_hg38_fasta, DecimaEnvUnavailable
+    custom = _stage_hg38()
+    monkeypatch.setenv("AGENTICCRE_HG38_FASTA", str(custom))
+    custom.with_suffix(".fa.fai").write_text(f"{chrom}\t{length}\t6\t4\t5\n")
+    if valid:
+        assert resolve_hg38_fasta() == str(custom)
+    else:
+        with pytest.raises(DecimaEnvUnavailable, match="requires hg38/GRCh38"):
+            resolve_hg38_fasta()
+
+
+def test_missing_hg38_cache_retains_genomepy_fallback(monkeypatch, tmp_path):
+    from pathlib import Path
+    from agenticcre.oracles.mammalian_decima import resolve_hg38_fasta
+    monkeypatch.delenv("AGENTICCRE_HG38_FASTA", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert dpaths.resolve("hg38_fasta") is None
+    assert resolve_hg38_fasta() == "hg38"

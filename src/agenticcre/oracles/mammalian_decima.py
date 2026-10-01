@@ -211,6 +211,35 @@ def resolve_metadata_h5ad(local_files_only: bool = True) -> str:
         ) from exc
 
 
+def _validate_hg38_fasta(path: str) -> str:
+    """Reject missing overrides and detectable assembly mismatches.
+
+    A FASTA filename does not establish its assembly. When a samtools/pyfaidx
+    index is available, check the primary chromosome 1 length against GRCh38.
+    Without an index we trust the explicitly configured hg38 resource (or the
+    manifest's pinned GRCh38 source); do not scan/reindex a 3 GB genome here.
+    """
+    fasta = Path(path).expanduser()
+    if not fasta.is_file():
+        raise DecimaEnvUnavailable(f"Configured hg38 FASTA does not exist: {fasta}")
+    index = Path(str(fasta) + ".fai")
+    if index.is_file():
+        lengths = {}
+        try:
+            for line in index.read_text().splitlines():
+                fields = line.split("\t")
+                lengths[fields[0]] = int(fields[1])
+        except (IndexError, ValueError) as exc:
+            raise DecimaEnvUnavailable(f"Invalid FASTA index: {index}") from exc
+        # Decima's metadata uses UCSC chromosome names, including chr1.
+        if lengths.get("chr1") != 248_956_422:
+            raise DecimaEnvUnavailable(
+                f"Decima requires hg38/GRCh38 with UCSC chromosome names; "
+                f"{index} has chr1 length {lengths.get('chr1')!r}, expected 248956422."
+            )
+    return str(fasta)
+
+
 def resolve_hg38_fasta() -> str:
     """Locate an hg38 FASTA for sequence extraction.
 
@@ -225,11 +254,11 @@ def resolve_hg38_fasta() -> str:
         configured = paths.resolve("hg38_fasta")
     except Exception:  # pragma: no cover
         configured = os.environ.get("AGENTICCRE_HG38_FASTA")
-    if configured and Path(configured).is_file():
-        return str(configured)
+    if configured:
+        return _validate_hg38_fasta(configured)
     genomepy_hg38 = Path.home() / ".local" / "share" / "genomes" / "hg38" / "hg38.fa"
     if genomepy_hg38.is_file():
-        return str(genomepy_hg38)
+        return _validate_hg38_fasta(str(genomepy_hg38))
     return "hg38"
 
 

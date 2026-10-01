@@ -70,6 +70,7 @@ KEYS: Dict[str, str] = {
 # configs/paths.yaml.
 MANIFEST_BRIDGE: Dict[str, str] = {
     "decima_checkpoint": "daniodecima_checkpoint",
+    "hg38_fasta": "human_grch38_fasta",
 }
 
 
@@ -88,7 +89,7 @@ def _resolve_from_cache(key: str) -> Optional[str]:
         from agenticcre import paths as manifest_paths
 
         cached_file = manifest_paths.cache_path(name)
-        if not cached_file.exists():
+        if not cached_file.is_file():
             return None
         cached_dir = manifest_paths.cache_dir_path(name)
         return str(cached_dir if cached_dir else cached_file)

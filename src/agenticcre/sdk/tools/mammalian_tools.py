@@ -225,7 +225,7 @@ def mammalian_predict(
     insertion_site: Optional[str] = None,
     anchor_gene: Optional[str] = None,
     insert_offset_bp: int = -10_000,
-    device: str = "cpu",
+    device: Optional[Union[str, int]] = None,
     checkpoint_filename: Optional[str] = None,
     include_reference_delta: bool = False,
 ) -> Dict[str, Any]:
@@ -249,6 +249,7 @@ def mammalian_predict(
     _validate_model_organism(mdl, org)
 
     if mdl == "decima":
+        device = "cpu" if device is None else device
         if not anchor_gene:
             raise ValueError(
                 "mammalian_predict(model='decima') requires anchor_gene=. Decima "
@@ -300,6 +301,7 @@ def mammalian_predict(
         model=mdl,
         celltypes=celltypes,
         aggregate_length=aggregate_length,
+        device=device,
     )
     if metadata:
         result = dict(result)
@@ -325,6 +327,7 @@ def mammalian_optimize(
     insertion_site: Optional[str] = None,
     fp_name: Optional[str] = None,
     include_utr: bool = False,
+    device: Optional[Union[str, int]] = None,
 ) -> Dict[str, Any]:
     """Optimize a mammalian CRE with gReLU ISM.
 
@@ -375,6 +378,7 @@ def mammalian_optimize(
         batch_size=batch_size,
         num_workers=num_workers,
         verbose=verbose,
+        device=device,
     )
     if metadata:
         result = dict(result)
@@ -462,6 +466,7 @@ def mammalian_list_celltypes(
     max_rows: int = 200,
     use_tissue_general: bool = True,
     census_version: Optional[str] = None,
+    device: Optional[Union[str, int]] = None,
 ) -> Dict[str, Any]:
     """List mammalian celltypes from Census or gReLU task metadata."""
     org = normalise_mammalian_organism(organism)
@@ -502,7 +507,7 @@ def mammalian_list_celltypes(
         # target, and the unknown-celltype errors raised by the predict path
         # explicitly tell the caller to come here.
         _validate_model_organism(mdl, org)
-        loader = MammalianDecimaLoader(organism=org)
+        loader = MammalianDecimaLoader(organism=org, device="cpu" if device is None else device)
         result = loader.list_celltypes()
         if not result.get("ok", True) or "error" in result:
             return {"source": "decima", "model": "decima", "organism": org, **result}
@@ -543,6 +548,7 @@ def mammalian_list_celltypes(
         contains=contains,
         assay=assay,
         max_rows=max_rows,
+        device=device,
     )
 
 
@@ -557,6 +563,12 @@ MAMMALIAN_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": ["string", "integer"],
+                    "description": (
+                        'cpu, cuda, cuda:N, or GPU index. Default: automatic for gReLU, CPU for Decima.'
+                    ),
+                },
                 "sequence": {"type": "string"},
                 "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
                 "model": {
@@ -580,6 +592,12 @@ MAMMALIAN_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": ["string", "integer"],
+                    "description": (
+                        'cpu, cuda, cuda:N, or GPU index. Default: automatic for gReLU, CPU for Decima.'
+                    ),
+                },
                 "target_celltype": {"type": ["string", "integer", "array"]},
                 "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
                 "model": {"type": "string", "enum": ["borzoi", "catlas", "mpra-gosai"], "default": "mpra-gosai"},
@@ -624,6 +642,12 @@ MAMMALIAN_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": ["string", "integer"],
+                    "description": (
+                        'cpu, cuda, cuda:N, or GPU index. Default: automatic for gReLU, CPU for Decima.'
+                    ),
+                },
                 "organism": {"type": "string", "enum": ["human", "mouse"], "default": "human"},
                 "model": {"type": "string", "default": "census"},
                 "contains": {"type": "string"},
