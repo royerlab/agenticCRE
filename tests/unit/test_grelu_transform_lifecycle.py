@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch import nn
 
-from tests.grelu_stub import ensure_grelu
+from tests.grelu_stub import ensure_grelu, is_stub
 ensure_grelu()
 
 from agenticcre.tools.grelu_tools import GReLUTools
@@ -70,3 +70,20 @@ def test_success_restores_existing_transform_and_repredicts_full_track_axis(tmp_
     assert oracle.transform is prior_transform
     assert result["target_mean_final"] == 5
     assert tools.predict_activity("AAAA")["total_tracks"] == 2
+
+
+@pytest.mark.skipif(is_stub(), reason="exercises installed gReLU evolve rather than its constructor-only CI stand-in")
+def test_real_evolve_failure_restores_cached_oracle(monkeypatch):
+    tools, oracle = tools_and_oracle()
+    original = oracle.transform
+    before = tools.predict_activity("AAAA", celltypes=[0, 1])
+
+    def fail_inference(*args, **kwargs):
+        assert oracle.transform is not original  # Actual evolve installed Specificity.
+        raise RuntimeError("synthetic inference failure")
+
+    monkeypatch.setattr(oracle, "predict_on_dataset", fail_inference, raising=False)
+    with pytest.raises(RuntimeError, match="synthetic inference failure"):
+        tools.optimize_sequence([0], start_sequence="AAAA", max_iterations=1, verbose=False)
+    assert oracle.transform is original
+    assert tools.predict_activity("AAAA", celltypes=[0, 1]) == before
