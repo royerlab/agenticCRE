@@ -31,13 +31,19 @@ def tool_call_error(call: dict) -> Optional[str]:
     raw = call.get("tool_output")
     payload = parse_tool_output(raw)
     explicit_error = call.get("is_error") is True or call.get("success") is False
-    if isinstance(raw, dict):
-        explicit_error = explicit_error or raw.get("isError") is True
+    envelope = raw
+    if isinstance(envelope, str):
+        try:
+            envelope = json.loads(envelope)
+        except ValueError:
+            envelope = None
+    if isinstance(envelope, dict):
+        explicit_error = explicit_error or envelope.get("isError") is True
     if payload:
         error = payload.get("error")
         if error:
             return str(error)
-        if payload.get("status") in ("error", "failed", "cancelled"):
+        if str(payload.get("status", "")).lower() in ("error", "failed", "cancelled"):
             return str(payload.get("message") or payload["status"])
     if explicit_error:
         return str(raw) if raw else "Tool execution failed"

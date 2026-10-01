@@ -325,6 +325,7 @@ class AgenticCREAgent:
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
+        self._tool_failure_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
         self._final_text = ""
@@ -1210,11 +1211,22 @@ class AgenticCREAgent:
                 })
 
         elif isinstance(msg, ResultMessage):
+            previous = self._result.metadata.get("sdk_result", {})
+            is_error = getattr(msg, "is_error", False) is True
+            if previous.get("is_error") and not is_error:
+                previous_error = previous.get("result") or str(previous.get("subtype") or "SDK run failed")
+                if self._result.status == "failed" and self._result.error_message == previous_error:
+                    self._result.status = "pending"
+                    self._result.error_message = None
             self._result.metadata["sdk_result"] = {
-                "is_error": getattr(msg, "is_error", False) is True,
+                "is_error": is_error,
                 "subtype": getattr(msg, "subtype", None),
                 "result": getattr(msg, "result", None),
             }
+            if is_error:
+                self._result.metadata.setdefault("sdk_failures", []).append(
+                    dict(self._result.metadata["sdk_result"])
+                )
             self._result.metadata["total_cost_usd"] = getattr(msg, "total_cost_usd", None)
             self._result.metadata["num_turns"] = getattr(msg, "num_turns", None)
             self._result.metadata["duration_ms"] = getattr(msg, "duration_ms", None)
@@ -1264,6 +1276,12 @@ class AgenticCREAgent:
                 error = "Design tool has not returned a result"
         elif calls and all(tool_call_outcome(c) == "failure" for c in calls):
             error = tool_call_error(calls[-1])
+        previous_error = self._tool_failure_error
+        self._tool_failure_error = error
+        if not error and previous_error and self._result.status == "failed" and self._result.error_message == previous_error:
+            self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+            self._result.success = True
+            self._result.error_message = None
         if error:
             self._result.success = False
             # Preserve the established prose-provenance verdict. Its actual
@@ -1337,12 +1355,15 @@ class AgenticCREAgent:
                 dict(seed, sequence_provenance=SequenceProvenance.TOOL.value)
                 for seed in output.get("seeds", [])
                 if isinstance(seed, dict) and seed.get("best_sequence")
-                and not seed.get("error")
+                and not tool_call_error({"tool_output": seed})
+                and str(seed.get("status", "")).lower() not in {"pending", "running", "submitted", "queued", "in_progress"}
             ]
             self._result.metadata["design_candidates"] = candidates
             self._result.metadata["seed_optimization_result"] = output
             winner = output.get("best_seed")
-            if isinstance(winner, dict) and winner.get("best_sequence") and not winner.get("error"):
+            if (isinstance(winner, dict) and winner.get("best_sequence")
+                    and not tool_call_error({"tool_output": winner})
+                    and str(winner.get("status", "")).lower() not in {"pending", "running", "submitted", "queued", "in_progress"}):
                 self._extract_tool_result("optimize_sequence", {
                     "target_celltype": output.get("target_celltype"), **winner,
                 })

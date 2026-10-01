@@ -236,3 +236,40 @@ async def test_headless_wait_recovery_is_bounded_and_honest(monkeypatch, recover
     assert result.metadata["uncollected_ism_runs"] == ([] if recover else ["r"])
     if not recover:
         assert result.status == "failed" and "not collected" in result.error_message
+
+
+def test_json_error_envelope_with_plain_text_is_not_a_success():
+    from agenticcre.tool_results import tool_call_error
+    raw = json.dumps({"isError": True, "content": [{"type": "text", "text": "permission denied"}]})
+    assert "permission denied" in tool_call_error({"tool_output": raw})
+
+
+def test_successful_analysis_followup_clears_current_failure_but_keeps_trace():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"error": "unavailable"})
+    assert not agent.get_design_result().success
+    emit(agent, "atlas_search", {"matches": []}, uid="retry")
+    result = agent.get_design_result()
+    assert result.status == "completed" and result.success and result.error_message is None
+    assert [s.outcome for s in result.reasoning.steps] == ["failure", "success"]
+
+
+def test_successful_sdk_followup_preserves_prior_terminal_error_history():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "atlas_search", {"matches": []})
+    terminal(agent)
+    assert not agent.get_design_result().success
+    terminal(agent, is_error=False, subtype="success", message="Completed after retry")
+    result = agent.get_design_result()
+    assert result.success and result.status == "completed" and result.error_message is None
+    assert result.metadata["sdk_failures"][0]["subtype"] == "error_max_turns"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "failed", "error", "running", "pending"])
+def test_seed_winner_with_non_success_status_is_not_a_design(status):
+    agent = AgenticCREAgent(verbose=False)
+    invalid = {"status": status, "best_sequence": SEQ, "best_score": 3}
+    emit(agent, "decima_optimize_seeds_wait", {"seeds": [invalid], "best_seed": invalid})
+    result = agent.get_design_result()
+    assert not result.success and result.designed_sequence is None
+    assert result.metadata["design_candidates"] == []

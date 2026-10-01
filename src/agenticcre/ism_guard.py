@@ -45,6 +45,9 @@ def _is_terminal_collection(call: Dict[str, Any], run_id: str) -> bool:
     payload = parse_tool_output(call.get("tool_output"))
     if not payload or payload.get("run_id") != run_id:
         return False
+    nonterminal = {"pending", "running", "submitted", "queued", "in_progress"}
+    if str(payload.get("status", "")).lower() in nonterminal:
+        return False
     seeds = payload.get("seeds")
     count = payload.get("n_seeds")
     if not isinstance(seeds, list) or not seeds or type(count) is not int or count != len(seeds):
@@ -52,7 +55,7 @@ def _is_terminal_collection(call: Dict[str, Any], run_id: str) -> bool:
     # Failed seeds are terminal too. Requiring each arm to have an outcome
     # rejects empty/malformed responses without retrying an all-failed run.
     return all(
-        isinstance(seed, dict) and (
+        isinstance(seed, dict) and str(seed.get("status", "")).lower() not in nonterminal and (
             tool_call_error({"tool_output": seed}) is not None
             or isinstance(seed.get("best_sequence"), str) and bool(seed["best_sequence"])
         ) for seed in seeds

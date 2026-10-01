@@ -96,3 +96,15 @@ def test_all_failed_seeds_are_collected_and_need_no_retry():
         {"tool_name": WAIT, "tool_input": {"run_id": "r"},
          "tool_output": {"run_id": "r", "n_seeds": 1, "seeds": [{"error": "OOM"}]}},
     ]) == []
+
+
+@pytest.mark.parametrize("level", ["collection", "seed"])
+@pytest.mark.parametrize("status", ["running", "pending", "submitted", "queued", "in_progress"])
+def test_partial_best_sequence_with_nonterminal_status_does_not_clear_guard(level, status):
+    output = _collected("r")
+    if level == "collection": output["status"] = status
+    else: output["seeds"][0]["status"] = status
+    assert detect_uncollected_ism([
+        {"tool_name": SEEDS, "tool_output": _seeds_result_list("r")},
+        {"tool_name": WAIT, "tool_input": {"run_id": "r"}, "tool_output": output},
+    ]) == ["r"]
