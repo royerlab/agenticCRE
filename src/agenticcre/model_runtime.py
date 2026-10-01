@@ -43,12 +43,26 @@ def require_daniodecima_class(source_dir: str | None):
         "this zebrafish implementation. A public versioned source release is still "
         "required; see docs/reference/model-runtime-availability.md."
     )
+    collision = (
+        remediation + " A different lightning module is already imported; "
+        "restart in an isolated process with the configured source."
+    )
     if source_dir:
         source = Path(source_dir).expanduser().resolve()
-        if not (source / 'lightning.py').is_file():
+        expected_file = (source / 'lightning.py').resolve()
+        if not expected_file.is_file():
             raise ModelRuntimeUnavailable(remediation + f" Missing {source / 'lightning.py'}.")
-        if str(source) not in sys.path:
-            sys.path.insert(0, str(source))
+        # Do not evict an imported module that another runtime may be using,
+        # or execute any new module before detecting its cached-name collision.
+        if 'lightning' in sys.modules:
+            origin = getattr(sys.modules['lightning'], '__file__', None)
+            if origin is None or Path(origin).resolve() != expected_file:
+                raise ModelRuntimeUnavailable(collision)
+        # Configuration is authoritative even if this directory was already
+        # present later than an unrelated package on the import search path.
+        sys.path[:] = [entry for entry in sys.path if entry != str(source)]
+        sys.path.insert(0, str(source))
+        importlib.invalidate_caches()
     else:
         source = None
     try:
@@ -63,9 +77,6 @@ def require_daniodecima_class(source_dir: str | None):
         )
     if source is not None:
         origin = getattr(module, '__file__', None)
-        if origin is None or Path(origin).resolve() != source / 'lightning.py':
-            raise ModelRuntimeUnavailable(
-                remediation + " A different lightning module is already imported; "
-                "restart in an isolated process with the configured source."
-            )
+        if origin is None or Path(origin).resolve() != expected_file:
+            raise ModelRuntimeUnavailable(collision)
     return implementation

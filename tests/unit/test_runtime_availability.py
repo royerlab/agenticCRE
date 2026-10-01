@@ -44,24 +44,42 @@ def test_daniodecima_wrong_cached_source_is_not_silently_used(monkeypatch, tmp_p
     (tmp_path / 'lightning.py').write_text('')
     monkeypatch.syspath_prepend(str(tmp_path))
     module = SimpleNamespace(LightningModel=lambda: None, __file__='/elsewhere/lightning.py')
-    monkeypatch.setattr(model_runtime.importlib, 'import_module', lambda name: module)
+    monkeypatch.setitem(model_runtime.sys.modules, 'lightning', module)
+    importer = Mock(side_effect=AssertionError('unexpected import'))
+    monkeypatch.setattr(model_runtime.importlib, 'import_module', importer)
     with pytest.raises(model_runtime.ModelRuntimeUnavailable, match='different lightning module'):
         model_runtime.require_daniodecima_class(str(tmp_path))
+    importer.assert_not_called()
+    assert model_runtime.sys.modules['lightning'] is module
 
 
-def test_custom_source_imports_in_fresh_process(tmp_path):
+@pytest.mark.parametrize('symlinked', [False, True])
+def test_custom_source_imports_in_fresh_process(tmp_path, symlinked):
     # A tiny synthetic implementation tests source resolution only, not model loading.
     import os
     import subprocess
     import sys
-    (tmp_path / 'lightning.py').write_text('class LightningModel: pass\n')
+    implementation = tmp_path / 'implementation.py'
+    implementation.write_text('class LightningModel: pass\n')
+    if symlinked:
+        (tmp_path / 'lightning.py').symlink_to(implementation)
+    else:
+        (tmp_path / 'lightning.py').write_text(implementation.read_text())
+    unrelated = tmp_path / 'unrelated'
+    unrelated.mkdir()
+    (unrelated / 'lightning.py').write_text("raise AssertionError('unrelated module executed')\n")
     package_root = Path(model_runtime.__file__).resolve().parents[1]
     code = '''
 import sys
 sys.path.insert(0, sys.argv[1])
 from agenticcre.model_runtime import require_daniodecima_class
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[2]) / 'unrelated'))
+sys.path.append(sys.argv[2])
 cls = require_daniodecima_class(sys.argv[2])
 assert cls.__name__ == 'LightningModel'
+assert require_daniodecima_class(sys.argv[2]) is cls
+assert sys.path[0] == sys.argv[2]
 '''
     result = subprocess.run([sys.executable, '-I', '-c', code, str(package_root), str(tmp_path)],
                             capture_output=True, text=True, env={'PATH': os.environ['PATH']})
