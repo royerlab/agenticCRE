@@ -614,6 +614,8 @@ class CensusTools:
         organism: str = "human",
         tissue: Optional[str] = None,
         use_tissue_general: bool = True,
+        max_cells: int = 100_000,
+        seed: int = 0,
     ) -> Dict[str, Any]:
         """Population mean/variance for each gene in a target celltype.
 
@@ -638,14 +640,26 @@ class CensusTools:
             n_genes_requested, n_genes_found, genes [list of dicts],
             missing_gene_ids, guidance, census_version.
 
+        max_cells caps expression streaming (default 100,000); seed controls
+        uniform sampling without replacement. Observation IDs alone are read
+        for all matches. Rare genes and donor imbalance can remain uncertain.
+
         Performance: ~15s for ~100k cells × 3 genes. Keep gene_ids ≤ 20
         for interactive use.
         """
+        if isinstance(max_cells, bool) or not isinstance(max_cells, int) or max_cells < 2:
+            raise ValueError("max_cells must be an integer >= 2")
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            raise ValueError("seed must be a nonnegative integer")
+        if not gene_ids or any(not isinstance(g, str) or not g.strip() for g in gene_ids):
+            raise ValueError("gene_ids must contain nonempty Ensembl IDs")
+        import numpy as np
+        import hashlib
         import cellxgene_census
         import tiledbsoma
         from cellxgene_census.experimental.pp import mean_variance
 
-        org_tiledb, _ = _normalize_organism(organism)
+        org_tiledb, org_api = _normalize_organism(organism)
         tissue_col = "tissue_general" if use_tissue_general else "tissue"
 
         clauses = [
@@ -660,9 +674,23 @@ class CensusTools:
         var_value_filter = f"feature_id in [{ids_quoted}]"
 
         with cellxgene_census.open_soma(census_version=self.census_version) as census:
+            obs = cellxgene_census.get_obs(
+                census, org_api, column_names=["soma_joinid"],
+                value_filter=obs_value_filter,
+            )
+            ids = np.sort(obs["soma_joinid"].to_numpy(dtype=np.int64))
+            n_matching = len(ids)
+            if n_matching > max_cells:
+                ids = np.sort(np.random.default_rng(seed).choice(ids, max_cells, replace=False))
+            sampling = {
+                "n_cells_matching": n_matching, "max_cells": max_cells,
+                "seed": seed, "subsampled": n_matching > max_cells,
+                "sampling_method": "uniform_without_replacement",
+                "sample_joinids_sha256": hashlib.sha256(ids.astype("<i8").tobytes()).hexdigest(),
+            }
             with census["census_data"][org_tiledb].axis_query(
                 measurement_name="RNA",
-                obs_query=tiledbsoma.AxisQuery(value_filter=obs_value_filter),
+                obs_query=tiledbsoma.AxisQuery(coords=(ids,)),
                 var_query=tiledbsoma.AxisQuery(value_filter=var_value_filter),
             ) as query:
                 n_cells = int(query.n_obs)
@@ -670,6 +698,7 @@ class CensusTools:
 
                 if n_cells == 0:
                     return {
+                        **sampling,
                         "organism": organism,
                         "target_celltype": target_celltype,
                         "tissue": tissue,
@@ -688,6 +717,7 @@ class CensusTools:
 
                 if n_vars == 0:
                     return {
+                        **sampling,
                         "organism": organism,
                         "target_celltype": target_celltype,
                         "tissue": tissue,
@@ -730,6 +760,7 @@ class CensusTools:
         genes.sort(key=lambda g: g["mean"], reverse=True)
 
         return {
+            **sampling,
             "organism": organism,
             "target_celltype": target_celltype,
             "tissue": tissue,
@@ -741,6 +772,7 @@ class CensusTools:
             "guidance": (
                 f"Computed expression for {len(genes)}/{len(gene_ids)} "
                 f"requested genes across {n_cells:,} {target_celltype} cells."
+                + (" Uniform cell subsampling estimates pooled-cell expression; it does not guarantee a relative-error bound or donor balance." if sampling["subsampled"] else "")
                 + (f" {len(missing)} gene IDs not found in Census var table."
                    if missing else "")
             ),

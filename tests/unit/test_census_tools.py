@@ -392,7 +392,8 @@ class TestValidateExpressionEdgeCases:
         fake_census.__exit__ = MagicMock(return_value=False)
 
         return (
-            patch("cellxgene_census.open_soma", return_value=fake_census),
+            patch.multiple("cellxgene_census", open_soma=MagicMock(return_value=fake_census),
+                           get_obs=MagicMock(return_value=pd.DataFrame({"soma_joinid": range(n_obs)}))),
             patch("cellxgene_census.experimental.pp.mean_variance",
                   return_value=mv_df),
         )
@@ -812,3 +813,30 @@ class TestAllSchemas:
         from agenticcre.sdk.tools.census_tools import CENSUS_TOOL_SCHEMAS
         s = next(x for x in CENSUS_TOOL_SCHEMAS if x["name"] == "census_de_genes")
         assert "target_celltype" in s["input_schema"]["required"]
+
+@pytest.mark.parametrize('max_cells,seed', [(0, 0), (1, 0), (True, 0), (2.5, 0), (10, -1), (10, True)])
+def test_expression_rejects_invalid_sampling(max_cells, seed):
+    from agenticcre.tools.census_tools import CensusTools
+    with pytest.raises(ValueError):
+        CensusTools().validate_expression(['ENSG1'], 'T cell', max_cells=max_cells, seed=seed)
+
+
+def test_expression_sampling_sorted_reproducible_and_joinid_aligned():
+    from agenticcre.tools.census_tools import CensusTools
+    import numpy as np
+    helper = TestValidateExpressionEdgeCases()
+    var = pd.DataFrame({'soma_joinid': [19, 4], 'feature_id': ['ENSG1', 'ENSG2'], 'feature_name': ['A', 'B']})
+    mv = pd.DataFrame({'mean': [2., 9.], 'variance': [3., 10.]}, index=[4, 19])
+    selected = []
+    for order in [np.arange(100)[::-1], np.roll(np.arange(100), 17)]:
+        open_p, mv_p = helper._patch_query_yielding(7, 2, mv, var)
+        with open_p, mv_p, patch('cellxgene_census.get_obs', return_value=pd.DataFrame({'soma_joinid': order})), patch('tiledbsoma.AxisQuery') as axis:
+            result = CensusTools().validate_expression(['ENSG1', 'ENSG2'], 'T cell', max_cells=7, seed=42)
+            ids = axis.call_args_list[0].kwargs['coords'][0]
+            selected.append(ids.tolist())
+            assert len(ids) == 7 and (np.diff(ids) > 0).all()
+            assert 'value_filter' not in axis.call_args_list[0].kwargs
+            assert result['n_cells_matching'] == 100 and result['subsampled']
+            assert result['genes'][0]['feature_id'] == 'ENSG1'
+            assert result['genes'][0]['mean'] == 9.
+    assert selected[0] == selected[1]

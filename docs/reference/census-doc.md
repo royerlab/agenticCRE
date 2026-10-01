@@ -302,3 +302,14 @@ Returns:
 - Quick start: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_docsite_quick_start.html
 - Schema: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_schema.html
 - LTS release calendar: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_docsite_data_release_info.html
+
+Expression validation streams at most `max_cells=100000` cells (integer ≥2),
+selected uniformly without replacement using `seed=0`. Only observation IDs
+are fetched for all matching cells; the expression matrix is never loaded in
+full. IDs are sorted before and after sampling for reproducibility across
+metadata row ordering. `n_cells` counts analyzed cells; `n_cells_matching`
+counts all matches. Results include the seed, cap, subsampling flag and SHA-256
+of sorted little-endian int64 sampled IDs. Pin `census_version` for repeatability.
+This estimates pooled-cell expression, not donor-balanced expression; rare
+transcripts need not meet a 5% relative-error bound. The requested <30s live
+T-cell benchmark and full-population comparison remain separate acceptance checks.
