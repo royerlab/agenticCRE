@@ -123,3 +123,20 @@ def test_wheel_declares_opt_in_grelu_runtime(distributions):
         metadata = archive.read(metadata_name).decode()
     assert 'Provides-Extra: grelu' in metadata
     assert 'Requires-Dist: grelu==1.1.0; extra == "grelu"' in metadata
+
+
+def test_wheel_declares_genbank_verifier_dev_dependency(distributions):
+    from email import message_from_string
+    from packaging.requirements import Requirement
+
+    _, _, wheel, _ = distributions
+    with zipfile.ZipFile(wheel) as archive:
+        metadata_name = next(name for name in archive.namelist() if name.endswith('.dist-info/METADATA'))
+        metadata = message_from_string(archive.read(metadata_name).decode())
+    requirements = [Requirement(value) for value in metadata.get_all('Requires-Dist', [])]
+    biopython = [req for req in requirements if req.name.lower() == 'biopython']
+    assert len(biopython) == 1
+    requirement = biopython[0]
+    assert '1.80' in requirement.specifier
+    assert requirement.marker.evaluate({'extra': 'dev'})
+    assert not requirement.marker.evaluate({'extra': ''})

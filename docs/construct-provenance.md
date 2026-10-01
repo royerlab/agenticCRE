@@ -14,6 +14,8 @@ The Hs_T3 map has minP at 2682–2810 and FP at 2817; both MHB maps match
 NOTO coordinates. The promoter-proximal control has no minP. File SHA-256 hashes
 and extracted coordinates are in `data/construct_map_verification.json`.
 Regenerate it with `python scripts/constructs/verify_reporter_maps.py /path/to/constructs`.
+The verifier requires Biopython (`pip install "biopython>=1.80"`), which is also
+included in `pip install -e ".[dev]"` so CI runs the GenBank regression.
 The verifier requires unique forward-strand, non-origin-spanning registry parts,
 which these source maps provide; other layouts require explicit normalization.
 These are sequence-map observations, not measurements of transcription initiation.

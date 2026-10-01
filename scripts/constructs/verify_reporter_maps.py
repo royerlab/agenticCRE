@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Read-only verification of registry minP-to-FP spacer against GenBank maps.
 
+Requires Biopython >=1.80 (included in the project dev extra).
 Usage: python scripts/constructs/verify_reporter_maps.py /path/to/constructs
 Prints a JSON evidence manifest; exits nonzero on ambiguous or mismatched parts.
 Does not interpret feature labels as evidence of a transcription start site.
