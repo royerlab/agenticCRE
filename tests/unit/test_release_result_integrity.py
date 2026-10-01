@@ -75,3 +75,56 @@ def test_modern_optimizer_missing_sequence_is_failed(name):
     result = agent.get_design_result()
     assert not result.success and result.status == "failed"
     assert result.designed_sequence is None
+
+
+def terminal(agent, *, is_error=True, subtype="error_max_turns", message="Exceeded maximum turns"):
+    from claude_agent_sdk import ResultMessage
+    agent._process_message(ResultMessage(
+        subtype=subtype, duration_ms=10, duration_api_ms=10, is_error=is_error,
+        num_turns=2, session_id="stub", result=message,
+    ))
+
+
+@pytest.mark.parametrize("prior", ["none", "lookup", "design"])
+@pytest.mark.parametrize("subtype", ["error_max_turns", "error_during_execution", "error_max_budget_usd"])
+def test_sdk_terminal_failure_dominates_partial_outputs(prior, subtype):
+    agent = AgenticCREAgent(verbose=False)
+    if prior == "lookup":
+        emit(agent, "atlas_search", {"matches": []})
+    elif prior == "design":
+        emit(agent, "optimize_sequence", {"best_sequence": SEQ, "best_score": 2.0})
+    terminal(agent, subtype=subtype)
+    for _ in range(2):
+        result = agent.get_design_result()
+        assert result.status == "failed" and not result.success
+        assert result.error_message == "Exceeded maximum turns"
+        assert result.metadata["sdk_result"]["subtype"] == subtype
+        assert result.designed_sequence == (SEQ if prior == "design" else None)
+
+
+def test_sdk_error_without_message_retains_subtype():
+    agent = AgenticCREAgent(verbose=False)
+    terminal(agent, message=None)
+    assert agent.get_design_result().error_message == "error_max_turns"
+
+
+@pytest.mark.asyncio
+async def test_headless_sdk_failure_does_not_trigger_another_query(monkeypatch):
+    from claude_agent_sdk import ResultMessage
+    queries = []
+
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def query(self, text): queries.append(text)
+        async def receive_response(self):
+            yield AssistantMessage(model="stub", content=[ToolUseBlock(id="ask", name="AskUserQuestion", input={})])
+            yield ResultMessage(subtype="error_max_turns", duration_ms=1, duration_api_ms=1,
+                                is_error=True, num_turns=1, session_id="stub", result="Limit")
+
+    monkeypatch.setattr("agenticcre.agent.ClaudeSDKClient", Client)
+    agent = AgenticCREAgent(verbose=False)
+    await agent._run_once_bidirectional("goal", None)
+    assert queries == ["goal"]
+    assert not agent.get_design_result().success

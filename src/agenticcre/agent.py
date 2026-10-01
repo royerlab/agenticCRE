@@ -738,6 +738,8 @@ class AgenticCREAgent:
                     self._ingest_message(msg)
                     if self._msg_has_askuserquestion(msg):
                         asked = True
+                if self._result.metadata.get("sdk_result", {}).get("is_error"):
+                    break  # A terminal SDK failure cannot be answered away.
                 if asked:
                     if self.verbose:
                         print("[headless] AskUserQuestion raised — injecting "
@@ -1172,6 +1174,11 @@ class AgenticCREAgent:
                 })
 
         elif isinstance(msg, ResultMessage):
+            self._result.metadata["sdk_result"] = {
+                "is_error": getattr(msg, "is_error", False) is True,
+                "subtype": getattr(msg, "subtype", None),
+                "result": getattr(msg, "result", None),
+            }
             self._result.metadata["total_cost_usd"] = getattr(msg, "total_cost_usd", None)
             self._result.metadata["num_turns"] = getattr(msg, "num_turns", None)
             self._result.metadata["duration_ms"] = getattr(msg, "duration_ms", None)
@@ -2364,5 +2371,15 @@ class AgenticCREAgent:
                 self._result.success = True
             else:
                 self._result.status = "completed"
+
+        # Partial sequences remain inspectable, but they do not turn a
+        # failed SDK run (turn limit, budget, execution error) into success.
+        terminal = self._result.metadata.get("sdk_result", {})
+        if terminal.get("is_error"):
+            self._result.status = "failed"
+            self._result.success = False
+            self._result.error_message = terminal.get("result") or str(
+                terminal.get("subtype") or "SDK run failed"
+            )
 
         return self._result
