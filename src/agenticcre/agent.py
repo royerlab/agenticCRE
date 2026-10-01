@@ -2511,8 +2511,6 @@ class AgenticCREAgent:
                 if self._result.status in {"pending", "completed", "designed"}:
                     self._result.status = "failed"
                     self._result.error_message = error
-                elif not self._result.error_message:
-                    self._result.error_message = error
 
         # Partial sequences remain inspectable, but they do not turn a
         # failed SDK run (turn limit, budget, execution error) into success.

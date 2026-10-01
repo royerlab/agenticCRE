@@ -157,7 +157,12 @@ def test_noop_guard_preserves_existing_failure_diagnosis(status, diagnostic):
     assert result.status == status
     assert result.success is False
     assert result.metadata["headless_completion"]["orchestration_only"]
-    if diagnostic:
-        assert result.error_message == diagnostic
-    else:
-        assert "no completed work" in result.error_message
+    assert result.error_message == diagnostic
+
+    # A later completed delegation must not let this guard take ownership of
+    # an unrelated pre-existing failure, even when it had no diagnostic.
+    agent._result.tool_calls.append(call("Agent", "Analysis completed", tool_use_id="retry"))
+    result = agent.get_design_result()
+    assert result.status == status
+    assert result.success is False
+    assert result.error_message == diagnostic
