@@ -646,6 +646,8 @@ async def census_browse_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
+            "max_cells": {"type": "integer", "minimum": 2, "default": 100000},
+            "seed": {"type": "integer", "minimum": 0, "default": 0},
             "gene_ids": {
                 "type": "array",
                 "items": {"type": "string"},

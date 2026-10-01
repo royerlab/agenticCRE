@@ -9,7 +9,7 @@ Internal reference for the [`cellxgene_census`](https://chanzuckerberg.github.io
 This doc covers all three Census tools:
 
 - **`census_browse`** — celltype/tissue discovery (4 modes; ~1-7s)
-- **`census_validate_expression`** — population mean/var of a gene list in a target celltype (~15-300s, scales with n_cells)
+- **`census_validate_expression`** — population mean/var of a gene list in a target celltype (expression streaming capped at 100,000 cells by default; metadata discovery still scales with matching cells)
 - **`census_de_genes`** — Wilcoxon top-N markers via scanpy (~10s for max_cells=5,000; ~30-90s for max_cells=50,000)
 
 ---
@@ -302,3 +302,63 @@ Returns:
 - Quick start: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_docsite_quick_start.html
 - Schema: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_schema.html
 - LTS release calendar: https://chanzuckerberg.github.io/cellxgene-census/cellxgene_census_docsite_data_release_info.html
+
+Expression validation streams at most `max_cells=100000` cells (integer ≥2),
+selected uniformly without replacement using `seed=0`. Only observation IDs
+are fetched for all matching cells; the expression matrix is never loaded in
+full. IDs are sorted before and after sampling for reproducibility across
+metadata row ordering. `n_cells` counts analyzed cells; `n_cells_matching`
+counts all matches. Results include the seed, cap, subsampling flag and SHA-256
+of sorted little-endian int64 sampled IDs. Pin `census_version` for repeatability.
+This estimates pooled-cell expression, not donor-balanced expression; rare
+transcripts need not meet a 5% relative-error bound. The requested <30s live
+T-cell benchmark and full-population comparison remain separate acceptance checks.
+
+A bounded live check on 2026-10-01 used Census `2025-11-08`, primary human
+`T cell` observations, CD3D/CD3E/TRAC, and seed 0. Metadata found 1,267,019
+cells in 4.90s. The sampled call did not finish within 30s; at process elapsed
+82s its RSS reached 4,925,076 KiB, so the run was terminated before the
+full-population comparison. This shows the row cap alone does not establish
+latency or process-memory bounds: SOMA/backend overhead exceeded a simple
+three-gene array estimate. No mean/variance accuracy claim follows from this
+aborted run. See `docs/validation/census-expression-cap-2026-10-01.json`.
+
+Inspection of the installed Census source found 1GiB initial buffers for both
+`py.init_buffer_bytes` and `soma.init_buffer_bytes`; the native SOMA context
+reported 128 compute/I/O workers, a 10GiB total reader budget, and 5/10GiB fixed/
+variable read budgets. The mean/variance helper prefetches one Arrow batch,
+while its accumulator size scales with gene count. Expression validation now
+passes explicit 8MiB initial buffers, a 512MiB total reader budget, 64MiB fixed/
+variable budgets, and two compute/I/O workers. These are backend configuration
+budgets, **not** a hard process RSS guarantee: metadata, Python, native indexes,
+and concurrent buffers are additional. Results record the exact configuration.
+The aborted benchmark above used the previous unbounded backend defaults.
+
+A single reduced-budget retry used an external 512MiB process-RSS watchdog
+(polling every 100ms) and 480s wall limit. After imports, baseline peak RSS was
+521,880 KiB (509.6MiB). The watchdog stopped the process at 526,424 KiB after
+4.08s, before metadata preflight completed. Consequently this retry provides
+no sampled latency or expression accuracy result. In this environment, import
+baseline alone nearly consumes the authorized process budget; further live
+validation needs separately provisioned resources. See
+`docs/validation/census-expression-bounded-retry-2026-10-01.json`.
+
+A final probe allowed 1GiB process RSS to accommodate the measured import
+baseline. Metadata preflight succeeded in 7.97s; the expression query failed
+with a native SOMA error: fragment R-tree metadata alone required 206,546,888
+bytes, exceeding the then-configured 128MiB reader budget. Peak observed RSS
+was 997,220 KiB and total elapsed time 29.52s; no statistics were returned.
+The default reader budget was therefore increased to 512MiB, above that
+measured minimum with headroom for reading, while retaining the smaller buffers and two workers. Latency, accuracy and total process-memory
+acceptance remain open pending the correctness probe described below. Full evidence is in
+`docs/validation/census-expression-1gib-probe-2026-10-01.json`.
+
+The correctness-only probe with the final 512MiB reader budget used a 2GiB
+process watchdog and 120s wall cap. Metadata preflight completed in 6.76s.
+At 30.21s total elapsed, observed RSS reached 2,190,580 KiB and the watchdog
+terminated the process; sampled statistics had not returned. Therefore this
+probe does not establish sampled latency or accuracy, and no full-population
+comparison ran. The configured backend budgets do not bound total native
+query/index/buffer overhead. Further optimization/profiling is still required;
+issue #99 remains open. Evidence:
+`docs/validation/census-expression-correctness-probe-2026-10-01.json`.

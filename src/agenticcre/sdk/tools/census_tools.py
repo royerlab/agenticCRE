@@ -127,6 +127,8 @@ def census_validate_expression(
     tissue: Optional[str] = None,
     use_tissue_general: bool = True,
     census_version: Optional[str] = None,
+    max_cells: int = 100_000,
+    seed: int = 0,
 ) -> Dict[str, Any]:
     """Look up population mean/variance for a list of Ensembl gene IDs in a
     target celltype (and optionally a target tissue).
@@ -143,6 +145,8 @@ def census_validate_expression(
         tissue: optional tissue restriction (e.g., "liver").
         use_tissue_general: True → coarse `tissue_general`; False → fine.
         census_version: optional LTS version pin.
+        max_cells: uniform cell sample cap (>=2); no relative-error guarantee.
+        seed: nonnegative deterministic sampling seed.
 
     Returns: dict with organism, target_celltype, tissue, n_cells,
         n_genes_requested, n_genes_found, genes (list of dicts with
@@ -157,6 +161,8 @@ def census_validate_expression(
             organism=organism,
             tissue=tissue,
             use_tissue_general=use_tissue_general,
+            max_cells=max_cells,
+            seed=seed,
         )
     except ValueError as e:
         return {"error": "Invalid input to census_validate_expression", "details": str(e)}
@@ -315,6 +321,8 @@ CENSUS_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "input_schema": {
             "type": "object",
             "properties": {
+                "max_cells": {"type": "integer", "minimum": 2, "default": 100000},
+                "seed": {"type": "integer", "minimum": 0, "default": 0},
                 "gene_ids": {
                     "type": "array",
                     "items": {"type": "string"},

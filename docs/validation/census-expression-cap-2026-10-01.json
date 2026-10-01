@@ -1,0 +1,28 @@
+{
+  "census_version": "2025-11-08",
+  "organism": "human",
+  "filter": "is_primary_data == True and cell_type == 'T cell'",
+  "seed": 0,
+  "max_cells": 100000,
+  "preflight_matching_cells": 1267019,
+  "estimated_three_gene_dense_bytes_plus_ids": 40544608,
+  "preflight_seconds": 4.903711404651403,
+  "genes": [
+    {
+      "feature_id": "ENSG00000198851",
+      "feature_name": "CD3E"
+    },
+    {
+      "feature_id": "ENSG00000167286",
+      "feature_name": "CD3D"
+    },
+    {
+      "feature_id": "ENSG00000277734",
+      "feature_name": "TRAC"
+    }
+  ],
+  "status": "aborted_resource_limit",
+  "observed_process_rss_kib": 4925076,
+  "observed_process_elapsed_seconds": 82,
+  "error": "Sample query exceeded 30 seconds and observed RSS far exceeded preflight 512 MiB estimate; terminated before population query"
+}

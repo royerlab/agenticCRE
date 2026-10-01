@@ -1,0 +1,21 @@
+{
+  "census_version": "2025-11-08",
+  "organism": "human",
+  "filter": "is_primary_data == True and cell_type == 'T cell'",
+  "seed": 0,
+  "max_cells": 100000,
+  "tiledb_config": {
+    "py.init_buffer_bytes": 8388608,
+    "soma.init_buffer_bytes": 8388608,
+    "sm.mem.total_budget": 134217728,
+    "sm.memory_budget": 67108864,
+    "sm.memory_budget_var": 67108864,
+    "sm.compute_concurrency_level": 2,
+    "sm.io_concurrency_level": 2
+  },
+  "baseline_peak_rss_kib": 521880,
+  "watchdog_peak_rss_kib": 526424,
+  "watchdog_elapsed_seconds": 4.08147070556879,
+  "watchdog_exitcode": -15,
+  "watchdog_stop_reason": "rss_limit"
+}
