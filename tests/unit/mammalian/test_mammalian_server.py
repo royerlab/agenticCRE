@@ -186,3 +186,11 @@ def test_stdio_mcp_configs_include_mammalian() -> None:
     cfg = get_stdio_mcp_configs()
     assert "mammalian" in cfg
     assert cfg["mammalian"]["args"][-1] == "mammalian"
+
+
+@pytest.fixture(autouse=True)
+def _direct_prediction_test_router(monkeypatch, tmp_path):
+    from agenticcre.mcp import slurm_wrapper
+    from agenticcre.sdk.execution import ExecutionMode, ExecutionRouter
+
+    monkeypatch.setattr(slurm_wrapper, "_router", ExecutionRouter(mode=ExecutionMode.DIRECT, output_dir=tmp_path))

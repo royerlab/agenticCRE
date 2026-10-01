@@ -120,7 +120,9 @@ def log_diagnostic(message: str) -> None:
         pass
 
 
-async def execute_with_slurm(tool_name: str, tool_input: Dict[str, Any]) -> Dict[str, Any]:
+async def execute_with_slurm(
+    tool_name: str, tool_input: Dict[str, Any], direct_handler: Optional[Callable] = None,
+) -> Dict[str, Any]:
     """
     Execute a tool call through the ExecutionRouter (AUTO routing).
 
@@ -135,7 +137,9 @@ async def execute_with_slurm(tool_name: str, tool_input: Dict[str, Any]) -> Dict
         Tool execution result dict
     """
     router = get_router()
-    return await asyncio.to_thread(router.execute, tool_name, tool_input)
+    if direct_handler is None:
+        return await asyncio.to_thread(router.execute, tool_name, tool_input)
+    return await asyncio.to_thread(router.execute, tool_name, tool_input, direct_handler=direct_handler)
 
 
 async def execute_direct(func: Callable, **kwargs) -> Dict[str, Any]:

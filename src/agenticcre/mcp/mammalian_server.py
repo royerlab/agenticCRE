@@ -122,7 +122,16 @@ def _json_content(result: Any) -> Dict[str, Any]:
 )
 async def mammalian_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_mammalian()
-    result = await asyncio.to_thread(mod.mammalian_predict, **args)
+    model = mod._normalise_model(args.get("model", "mpra-gosai"))
+    # Human Decima deliberately defaults to its CPU subprocess bridge. The
+    # gReLU models always request accelerator routing (device is Decima-only).
+    if model == "decima" and str(args.get("device", "cpu")).lower() == "cpu":
+        result = await asyncio.to_thread(mod.mammalian_predict, **args)
+    else:
+        result = await execute_with_slurm(
+            "mammalian_predict", args,
+            direct_handler=lambda name, payload: mod.mammalian_predict(**payload),
+        )
     return _json_content(result)
 
 

@@ -807,3 +807,11 @@ class TestErrorPropagation:
             from agenticcre.mcp.optimization_server import decima_optimize_mcp
             with pytest.raises(RuntimeError, match="SLURM timeout"):
                 await decima_optimize_mcp.handler({"target_celltype": "myotome"})
+
+
+@pytest.fixture(autouse=True)
+def _direct_prediction_test_router(monkeypatch, tmp_path):
+    from agenticcre.mcp import slurm_wrapper
+    from agenticcre.sdk.execution import ExecutionMode, ExecutionRouter
+
+    monkeypatch.setattr(slurm_wrapper, "_router", ExecutionRouter(mode=ExecutionMode.DIRECT, output_dir=tmp_path))

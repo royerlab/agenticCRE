@@ -52,6 +52,8 @@ class ExecutionMode(Enum):
 SLURM_ELIGIBLE_TOOLS: Set[str] = {
     "decima_optimize",
     "decima_predict",
+    "grelu_predict",
+    "mammalian_predict",
     "multi_init_optimize",
     "similarity_optimize",
     "grelu_optimize",
@@ -89,6 +91,14 @@ SLURM_TOOL_CONFIGS: Dict[str, Dict[str, Any]] = {
         "memory": "16G",
         "time": "0:30:00",
         "cpus_per_task": 2,
+    },
+    "grelu_predict": {
+        "partition": "gpu", "gpus": 1, "memory": "80G",
+        "time": "0:30:00", "cpus_per_task": 8,
+    },
+    "mammalian_predict": {
+        "partition": "gpu", "gpus": 1, "memory": "80G",
+        "time": "0:30:00", "cpus_per_task": 8,
     },
     "multi_init_optimize": {
         "partition": "gpu",
