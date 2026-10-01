@@ -1013,13 +1013,21 @@ reasoning, name the source doc.
 
 ### Per-celltype evaluation principle
 - Aggregate gap/ratio metrics can be deeply misleading. Always inspect
-  the per-celltype prediction profile before declaring a design
+  the per-celltype prediction profile (`predict_activity(model="decima", return_full=True)`;
+  match prediction indices to the same checkpoint task metadata) before declaring a design
   successful. (See docs/lessons/objective-function-evaluation-protocol.md
   — marked MANDATORY in the codebase.)
 
+### Construct semantics (zebrafish)
+- Leave cargo unset for minP + GCAAAC + mNeonGreen + SV40 polyA. Non-default
+  cargo (including empty string) removes minP; inspect scaffold_warning and scaffold
+  provenance in results. fp_name requires cargo_seq="" and also removes minP.
+  Set legacy_scaffold=True to acknowledge this placement explicitly.
+- The minP 3-prime end is an unvalidated model anchor, not a measured TSS.
+
 ### Insertion sites (zebrafish)
 - Default insertion site: pIGLET14a (safe-harbor attP): chr14:32826253.
-- MHB locus (legacy, chr4:29480218) — use legacy_scaffold=True to reproduce.
+- MHB locus (legacy, chr4:29480218) — use insertion_site="MHB_default" and legacy_scaffold=True to reproduce.
 - pIGLET24b (safe-harbor attP): chr24:26386749.
 - Source: CLAUDE.md Construct Registry; configs/constructs.yaml.
 

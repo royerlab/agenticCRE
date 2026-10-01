@@ -1,3 +1,11 @@
+# Historical design (corrected 2026-10-01)
+
+Implementation uses `legacy_scaffold=True`, not `scaffold="legacy"`. The EBFP
+cargo default is a sentinel for the realistic scaffold; non-default cargo removes
+minP with a warning. The historical 30 bp leader below belongs to another vector
+lineage; current minP-to-ATG spacer is `GCAAAC`. See
+[verified provenance and TSS limits](../../construct-provenance.md).
+
 # AI/ML Research Scientist — realistic-scaffold, pIGLET14a-default ISM
 
 > **Corrections before you read this.** This document ships because

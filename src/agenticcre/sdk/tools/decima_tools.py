@@ -493,6 +493,34 @@ def _resolved_objective_epsilon(result: Dict[str, Any]) -> float:
 # TOOL FUNCTIONS
 # =============================================================================
 
+def _scaffold_provenance(mp_seq, cargo_seq, insertion_site, explicit_cargo, legacy_scaffold):
+    """Describe the actual modeled construct without changing historical placement."""
+    import hashlib
+    import warnings
+    from agenticcre.construct.registry import _get_registry
+
+    implicit = explicit_cargo and not legacy_scaffold
+    warning = (
+        "cargo_seq/fp_name disabled the realistic reporter scaffold: the minimal "
+        "promoter was dropped. Scores are not comparable with default-scaffold "
+        "runs. Pass legacy_scaffold=True to request this explicitly."
+    ) if implicit else None
+    if warning:
+        warnings.warn(warning, UserWarning, stacklevel=3)
+    return {
+        "scaffold": "realistic" if mp_seq else "legacy",
+        "legacy_scaffold": not bool(mp_seq),
+        "minimal_promoter_bp": len(mp_seq),
+        "cargo_bp": len(cargo_seq),
+        "minimal_promoter_sha256": hashlib.sha256(mp_seq.encode()).hexdigest(),
+        "cargo_sha256": hashlib.sha256(cargo_seq.encode()).hexdigest(),
+        "insertion_site": insertion_site or _get_registry().get_default_insertion_site_name(),
+        "scaffold_warning": warning,
+        "placement_anchor": "minimal_promoter_3prime_end" if mp_seq else "element_5prime_start",
+        "tss_validation_status": "unvalidated_modeling_assumption",
+    }
+
+
 def decima_predict(
     sequence: str,
     cargo_seq: str = EBFP_CARGO_SEQ,
@@ -513,12 +541,15 @@ def decima_predict(
     Args:
         sequence: DNA sequence (e.g., 200bp enhancer element)
         cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
-                  to match training constructs. Pass "" for no cargo.
+                  as a compatibility sentinel for the realistic scaffold. Any other value
+                  (including "") removes the minimal promoter and emits a warning.
+                  Set legacy_scaffold=True to explicitly request bare-element placement.
                   Cannot be used together with fp_name.
         fp_name: Optional fluorescent protein name from construct registry
-                (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
+                (e.g., 'EBFP', 'eGFP'). Requires cargo_seq=""; resolves bare
+                FP cargo and removes the minimal promoter (see scaffold_warning).
         insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
-                       Overrides the default MHB locus.
+                       Overrides the registry default (pIGLET14a).
         include_utr: Whether to append SV40 polyA UTR after the FP cargo.
                     Only used when fp_name is provided.
         return_full: If True, include full predictions array (large!)
@@ -553,7 +584,7 @@ def decima_predict(
         >>> result = decima_predict("ATCGATCG" * 25)
         >>> print(f"Mean activity: {result['mean']:.4f}")
         >>> # Using construct registry
-        >>> result = decima_predict("ATCGATCG" * 25, fp_name="EBFP")
+        >>> result = decima_predict("ATCGATCG" * 25, fp_name="EBFP", cargo_seq="", legacy_scaffold=True)
         >>> # Celltype-aware target-vs-background
         >>> result = decima_predict(
         ...     "ATCGATCG" * 25,
@@ -585,6 +616,8 @@ def decima_predict(
         scaffold = build_scaffold()
         cargo_seq = scaffold.transcript_body
         mp_seq = scaffold.minimal_promoter_seq
+    provenance = _scaffold_provenance(
+        mp_seq, cargo_seq, insertion_site, explicit_cargo, legacy_scaffold)
     predictions = tools.predict_activity(
         element_sequence=sequence,
         cargo_seq=cargo_seq,
@@ -592,6 +625,7 @@ def decima_predict(
     )
 
     result = {
+        **provenance,
         "shape": list(predictions.shape),
         "num_tasks": int(predictions.shape[0]) if len(predictions.shape) > 0 else 1,
         "mean": float(np.mean(predictions)),
@@ -743,12 +777,15 @@ def decima_optimize(
                        provided (default: 200)
         max_iterations: Maximum optimization rounds (default: 100)
         cargo_seq: Cargo sequence appended after element. Defaults to EBFP (717bp)
-                  to match training constructs. Pass "" for no cargo.
+                  as a compatibility sentinel for the realistic scaffold. Any other value
+                  (including "") removes the minimal promoter and emits a warning.
+                  Set legacy_scaffold=True to explicitly request bare-element placement.
                   Cannot be used together with fp_name.
         fp_name: Optional fluorescent protein name from construct registry
-                (e.g., 'EBFP', 'eGFP'). Resolves cargo sequence automatically.
+                (e.g., 'EBFP', 'eGFP'). Requires cargo_seq=""; resolves bare
+                FP cargo and removes the minimal promoter (see scaffold_warning).
         insertion_site: Optional preset insertion site name (e.g., 'pIGLET14a').
-                       Overrides the default MHB locus.
+                       Overrides the registry default (pIGLET14a).
         include_utr: Whether to append SV40 polyA UTR after the FP cargo.
                     Only used when fp_name is provided.
         early_stopping_patience: Rounds without improvement before stopping
@@ -864,6 +901,9 @@ def decima_optimize(
                 f"(minP {len(scaffold.minimal_promoter_seq)}bp, cargo {len(cargo_seq)}bp)"
             )
 
+    provenance = _scaffold_provenance(
+        tools.minimal_promoter_seq, cargo_seq, insertion_site, explicit_cargo, legacy_scaffold)
+
     # Generate random sequence if not provided
     if start_sequence is None:
         start_sequence = generate_random_sequence(element_length)
@@ -903,6 +943,7 @@ def decima_optimize(
 
         if resolution["n_resolved"] == 0:
             return {
+                **provenance,
                 "error": (
                     f"No tasks found for {resolution['requested']} at {timepoint}"
                 ),
@@ -1014,6 +1055,7 @@ def decima_optimize(
         history_records = history.to_dict('records')
 
     output = {
+        **provenance,
         "best_sequence": result["best_sequence"],
         "best_score": float(result["best_score"]),
         "best_round": result.get("best_round"),

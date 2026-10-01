@@ -815,3 +815,48 @@ def _direct_prediction_test_router(monkeypatch, tmp_path):
     from agenticcre.sdk.execution import ExecutionMode, ExecutionRouter
 
     monkeypatch.setattr(slurm_wrapper, "_router", ExecutionRouter(mode=ExecutionMode.DIRECT, output_dir=tmp_path))
+
+
+@pytest.mark.parametrize("tool_name", ["decima_predict_mcp", "predict_activity_mcp"])
+def test_prediction_schema_exposes_construct_and_per_task_controls(tool_name):
+    from agenticcre.mcp import prediction_server as ps
+    props = getattr(ps, tool_name).input_schema["properties"]
+    assert props["legacy_scaffold"]["type"] == "boolean"
+    assert props["return_full"]["type"] == "boolean"
+    assert "removes minP" in props["cargo_seq"]["description"]
+
+
+def test_prediction_dispatch_preserves_per_task_request_and_provenance(monkeypatch):
+    from agenticcre.mcp import prediction_server as ps
+    fake = MagicMock()
+    fake.decima_predict.return_value = {"predictions": [2., 1.], "scaffold": "legacy"}
+    monkeypatch.setattr(ps, "_get_decima", lambda: fake)
+    result = ps._dispatch_predict(dict(sequence="ACGT", model="decima", return_full=True, legacy_scaffold=True))
+    fake.decima_predict.assert_called_once_with(sequence="ACGT", return_full=True, legacy_scaffold=True)
+    assert result == {"predictions": [2., 1.], "scaffold": "legacy"}
+
+
+@pytest.mark.parametrize("tool_name", ["decima_optimize_mcp", "decima_optimize_seeds_mcp", "optimize_sequence_mcp"])
+def test_optimization_schema_exposes_explicit_legacy_scaffold(tool_name):
+    from agenticcre.mcp import optimization_server as os
+    props = getattr(os, tool_name).input_schema["properties"]
+    assert props["legacy_scaffold"]["type"] == "boolean"
+    assert "removes minP" in props["cargo_seq"]["description"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool_name", ["decima_predict_mcp", "predict_activity_mcp"])
+async def test_prediction_mcp_returns_actual_per_task_vector(monkeypatch, tool_name):
+    import numpy as np
+    from agenticcre.mcp import prediction_server as ps
+    from agenticcre.sdk.tools import decima_tools as dt
+    class Fake:
+        def predict_activity(self, **kwargs):
+            return np.array([3., 1., 7.])
+    monkeypatch.setattr(dt, "get_tools_instance", lambda **kw: Fake())
+    monkeypatch.setattr(ps, "_get_decima", lambda: dt)
+    async def direct(name, payload, direct_handler=None, **kwargs):
+        return direct_handler(name, payload)
+    monkeypatch.setattr(ps, "execute_with_slurm", direct)
+    payload = await getattr(ps, tool_name).handler({"sequence": "ACGT", "return_full": True})
+    assert json.loads(payload["content"][0]["text"])["predictions"] == [3., 1., 7.]

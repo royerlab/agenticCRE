@@ -75,9 +75,17 @@ def _get_grelu():
                 "type": "string",
                 "description": "DNA sequence to predict (e.g., 200bp enhancer). Must contain only A, T, C, G characters.",
             },
+            "legacy_scaffold": {
+                "type": "boolean", "default": False,
+                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+            },
+            "return_full": {
+                "type": "boolean", "default": False,
+                "description": "Decima only: return the complete per-task activity vector under predictions for off-target analysis; indices follow checkpoint tasks.",
+            },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo sequence appended after element. Defaults to EBFP (717bp) to match training constructs. Pass empty string for no cargo.",
+                "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
         },
         "required": ["sequence"],
@@ -408,12 +416,17 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
                     "catlas/mpra-gosai work on 200bp directly."
                 ),
             },
+            "legacy_scaffold": {
+                "type": "boolean", "default": False,
+                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+            },
+            "return_full": {
+                "type": "boolean", "default": False,
+                "description": "Decima only: return the complete per-task activity vector under predictions for off-target analysis; indices follow checkpoint tasks.",
+            },
             "cargo_seq": {
                 "type": "string",
-                "description": (
-                    "Decima only: cargo sequence appended after element. "
-                    "Defaults to EBFP (717bp). Pass empty string for no cargo."
-                ),
+                "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
             "organism": {
                 "type": "string",

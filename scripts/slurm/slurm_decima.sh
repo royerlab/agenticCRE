@@ -127,8 +127,7 @@ from agenticcre.sdk.tools.decima_tools import decima_predict
 import json
 
 result = decima_predict(
-    sequence='$SEQUENCE',
-    cargo_seq=''
+    sequence='$SEQUENCE'
 )
 
 print('=== Prediction Results ===')

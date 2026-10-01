@@ -325,7 +325,7 @@ class ConstructRegistry:
         return self._load_config().get("defaults", {}).get("minimal_promoter")
 
     def get_default_leader(self) -> str:
-        """Get the default transcript leader (5'UTR) from config."""
+        """Get the cloned minP-to-FP spacer; this does not establish the TSS."""
         return self._load_config().get("defaults", {}).get("transcript_leader", "")
 
     def _load_minimal_promoters(self) -> Dict[str, MinimalPromoter]:
