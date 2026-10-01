@@ -13,9 +13,10 @@ looking for either of them should go there rather than inferring an answer from 
 | What the software is for, where its predictions hold, and what its output does not show | [docs/responsible-use.md](docs/responsible-use.md) |
 | What a live agent run is permitted to do on the host machine | [README.md](README.md), section "Security: what a live run grants" |
 
-The second of those is the one most often assumed to live here. It does not. A live agent run
-receives an unsandboxed shell on the machine you start it from, and this document implements no
-control over that. Read the README section before the first live command.
+The SDK defaults to a tool-only profile that excludes general shell and filesystem tools
+from the model's inventory. An explicit trusted-shell profile restores unrestricted access.
+Neither profile is an OS sandbox for registered scientific tools. Read the README section
+for the exact permissions and limitations before the first live command.
 
 ## Credentials
 

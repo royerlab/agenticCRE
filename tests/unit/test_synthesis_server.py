@@ -363,7 +363,7 @@ def test_verification_subagent_rejects_output_path_escape(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_create_synthesis_server_registers_three_tools():
+def test_create_synthesis_server_registers_tools():
     server = create_synthesis_server()
     # SDK MCP server config uses "instance" for the actual server object.
     assert "instance" in server

@@ -34,6 +34,7 @@ from typing import Any, Dict, List, Optional
 from claude_agent_sdk import create_sdk_mcp_server, tool
 
 from .schema_utils import enrich_description
+from .session_reports import read_session_report_mcp, write_session_report_mcp
 
 
 _SAFE_ROLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -793,5 +794,7 @@ def create_synthesis_server():
             report_subagent_mcp,
             verification_subagent_mcp,
             record_step_mcp,
+            read_session_report_mcp,
+            write_session_report_mcp,
         ],
     )

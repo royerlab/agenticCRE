@@ -133,6 +133,7 @@ class StreamingUI:
         max_turns: int = 50,
         log_dir: Optional[str] = None,
         repl: bool = True,
+        execution_profile: str = "tool-only",
     ):
         """Run the agent with streaming UI, Claude-Code-style.
 
@@ -204,6 +205,7 @@ class StreamingUI:
             max_turns=max_turns,
             log_dir=log_dir,
             interactive=self.interactive,
+            execution_profile=execution_profile,
         )
 
         options = agent._build_options(prompt)

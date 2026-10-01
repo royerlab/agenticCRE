@@ -43,12 +43,12 @@ AgenticCREAgent (Claude Agent SDK)
     +-- ai-ml-scientist-agent  --> prediction + optimization             (MLPredictionReport)
     +-- comp-biologist-agent   --> analysis + (read-only) prediction     (InterpretationReport)
     |
-    +-- 6 MCP servers (62 tools)
+    +-- 6 MCP servers (64 tools)
     |   +-- prediction (8):    decima_predict, grelu_predict, predict_activity, list_celltypes
     |   +-- optimization (13): optimize_sequence, decima_optimize, grelu_optimize, ledidi_optimize
     |   +-- analysis (17):     fimo_scan, jaspar_scan, tfmodisco_discover, compute_qc_score
     |   +-- discovery (17):    census_browse, de_analysis, peaks_from_de_genes, extract_promoters
-    |   +-- synthesis (3):     report_subagent, verification_subagent, record_step
+    |   +-- synthesis (5):     report_subagent, verification_subagent, record_step, scoped report I/O
     |   +-- mammalian (4):     mammalian_predict, mammalian_optimize, mammalian_list_celltypes,
     |                          mammalian_known_cres
     |
@@ -81,34 +81,45 @@ async def main():
 asyncio.run(main())"
 ```
 
-Counting `^@tool(` per server file gives the same per-server numbers and the same total of 62.
+Counting `^@tool(` across the server files and `session_reports.py` gives the same total of 64.
 `CONTRIBUTING.md` and `src/agenticcre/mcp/__init__.py` still carry older figures. Trust the two
 counts above.
 
 ## Security: what a live run grants
 
-A live agent run hands the model an unsandboxed shell on the machine you start it from. As the
-code stands on this tree:
+SDK runs now default to the `tool-only` execution profile. The SDK receives an explicit
+built-in tool inventory (`Task`, `AskUserQuestion`, and `ToolSearch`); generic shell,
+file editing, file reading, and web browsing tools are excluded and denied. Role agents
+receive scientific MCP tools and scoped JSON report tools. The three role reports are
+read and written only under their canonical names in the run's private workspace.
+Changed ML and interpretation reports retain up to two revision snapshots automatically;
+identical retries are idempotent. The generic synthesis report writers, which accept
+caller-selected directories, are denied in this profile.
+The restriction still applies when SDK hooks are disabled for batch operation.
 
-- `src/agenticcre/agent.py:548` sets `permission_mode="bypassPermissions"`. No tool call asks you
-  to approve it.
-- All three role sub-agents receive the `Bash` tool: `src/agenticcre/sdk_agents.py:294`, `:537`
-  and `:862`. The orchestrator reaches them through the `Task` tool, which its own allowlist
-  grants whenever `use_harness` is true, and `use_harness` defaults to true.
-- No deny list exists. `git grep disallowed_tools -- src/` returns nothing.
+This controls the tools available to the language model. It is **not an OS sandbox**:
+registered scientific tools execute trusted Python code, read configured data, download
+models, write scientific artifacts, and may submit SLURM jobs according to the selected
+compute mode. Review the registered tools and run them under an appropriate account.
+`--execution` selects compute routing; it does not select model tool permissions.
 
-A run can therefore execute any command your user account can execute. It can read and write any
-file you can reach, use any credential on the machine, and open network connections. On a host
-with SLURM it also submits batch jobs to your account. Measured on this tree: `agenticcre design
---dry-run`, described below as a mock-tool demo, submitted a real GPU job
-(`--partition gpu --gpus 1 --mem 32G --time 2:00:00`) from a login node.
+For research workflows that require arbitrary shell/file operations, opt in explicitly:
 
-Start AgenticCRE only from an account whose shell access you are willing to give to a language
-model. Do not start it on a shared login node holding credentials you cannot rotate. Tool-call
-enforcement is not implemented. [SECURITY.md](SECURITY.md) covers credential handling and
-vulnerability reporting, and implements no control over the execution model described here; it
-points back to this section. For what the software is for and what its output does not show, read
-[docs/responsible-use.md](docs/responsible-use.md).
+```bash
+agenticcre design "Your goal" --execution-profile trusted-shell
+agenticcre stream "Your goal" --execution-profile trusted-shell
+```
+
+The Python API exposes the same option as `AgenticCREAgent(execution_profile="trusted-shell")`
+and `AgenticCREAgent.run(..., execution_profile="trusted-shell")`. This profile restores
+the unrestricted built-in tool inventory, role shell access, and `bypassPermissions`.
+Commands run with your account's filesystem, credential, and network access without
+per-call approval. The default is `tool-only`; unknown profile names fail before execution.
+The profile applies to the SDK engine; the explicit legacy engine retains its existing
+registered-tool workflow.
+
+See [SECURITY.md](SECURITY.md) for vulnerability reporting and credential handling, and
+[docs/responsible-use.md](docs/responsible-use.md) for scientific scope and limitations.
 
 ## Model weights and access
 
