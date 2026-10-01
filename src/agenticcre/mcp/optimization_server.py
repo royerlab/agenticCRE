@@ -143,9 +143,13 @@ def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
                 "description": "Maximum optimization rounds (default: 100)",
                 "default": 100,
             },
+            "legacy_scaffold": {
+                "type": "boolean", "default": False,
+                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+            },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (mouse beta-globin minimal promoter + mNeonGreen + SV40 polyA at pIGLET14a; the enhancer is optimized UPSTREAM of the promoter). Passing any cargo_seq (or fp_name) disables the scaffold and reverts to the legacy element-at-TSS model.",
+                "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
             "output_csv": {
                 "type": "string",
@@ -477,9 +481,13 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
                 "description": "Objective function shared across all seeds (default: log_gap)",
                 "default": "log_gap",
             },
+            "legacy_scaffold": {
+                "type": "boolean", "default": False,
+                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+            },
             "cargo_seq": {
                 "type": "string",
-                "description": "Cargo appended after the element. Leave UNSET to use the realistic reporter scaffold (beta-globin minP + mNeonGreen + SV40 polyA at pIGLET14a). Passing cargo_seq disables the scaffold (legacy element-at-TSS).",
+                "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
         },
         "required": ["target_celltype", "seeds"],
@@ -515,6 +523,8 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "objective_mode": args.get("objective_mode", "log_gap"),
         "element_length": args.get("element_length", 200),
     }
+    if "legacy_scaffold" in args:
+        base_args["legacy_scaffold"] = args["legacy_scaffold"]
     if "cargo_seq" in args:
         base_args["cargo_seq"] = args["cargo_seq"]
     if "softmin_beta" in args:
@@ -1208,9 +1218,13 @@ _GRELU_ONLY_KEYS = frozenset({
                 "items": {"type": ["string", "integer"]},
                 "description": "gReLU only: explicit off-target tracks.",
             },
+            "legacy_scaffold": {
+                "type": "boolean", "default": False,
+                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+            },
             "cargo_seq": {
                 "type": "string",
-                "description": "Decima only: cargo appended after element.",
+                "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
             "output_csv": {
                 "type": "string",

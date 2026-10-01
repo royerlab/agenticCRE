@@ -126,5 +126,7 @@ defaults:
   fluorescent_protein: "mNeonGreen"
   insertion_site: "pIGLET14a"
   minimal_promoter: "beta_globin_min"
-  transcript_leader: "GGAGCGCCAGCTGGAGGTGCAGGTGCAGCA"
+  # GenScript U1351696G0 minP-bearing maps: minP-to-ATG spacer (Kozak).
+  # This is not a measured TSS-to-ATG 5-prime UTR; see docs/construct-provenance.md.
+  transcript_leader: "GCAAAC"
   include_utr: true

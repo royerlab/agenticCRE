@@ -13,7 +13,7 @@ from agenticcre.construct.registry import (
     _get_registry,
 )
 
-LEADER = "GGAGCGCCAGCTGGAGGTGCAGGTGCAGCA"
+LEADER = "GCAAAC"
 
 
 # --- Task 1: minimal-promoter registry ---
@@ -158,3 +158,85 @@ def test_decima_predict_default_applies_scaffold_per_call(monkeypatch):
     fake.cap.clear()
     dt.decima_predict("A" * 200, legacy_scaffold=True)
     assert fake.cap["mp"] == ""
+
+
+@pytest.mark.parametrize("kwargs,mp_bp,cargo_bp,implicit", [
+    ({}, 129, 852, False),
+    ({"cargo_seq": ""}, 0, 0, True),
+    ({"cargo_seq": "ACGT"}, 0, 4, True),
+    ({"cargo_seq": "", "fp_name": "mNeonGreen"}, 0, 711, True),
+    ({"legacy_scaffold": True}, 0, 717, False),
+    ({"legacy_scaffold": True, "cargo_seq": ""}, 0, 0, False),
+])
+def test_resolved_scaffold_is_auditable_for_predict_and_optimize(monkeypatch, kwargs, mp_bp, cargo_bp, implicit):
+    import contextlib
+    import hashlib
+    import numpy as np
+    from agenticcre.sdk.tools import decima_tools as dt
+
+    class Fake:
+        minimal_promoter_seq = ""
+        def predict_activity(self, element_sequence, cargo_seq, minimal_promoter_seq=None):
+            self.cargo = cargo_seq
+            self.mp = self.minimal_promoter_seq if minimal_promoter_seq is None else minimal_promoter_seq
+            return np.array([2., 1.])
+        def resolve_targets(self, *args):
+            return dict(n_resolved=1, requested=["notochord"], resolved=["notochord"], unresolved=[],
+                        target_indices=[0], background_indices=[1], target_groups={"notochord": [0]})
+        def _compute_objective(self, *args, **kwargs):
+            return (1., 2., 1.)
+        def optimize_sequence(self, **kwargs):
+            return dict(best_sequence="A"*200, best_score=1., num_iterations=1,
+                        target_mean=2., background_mean=1.)
+    fake = Fake()
+    monkeypatch.setattr(dt, "get_tools_instance", lambda **kw: fake)
+    for call in [lambda: dt.decima_predict("A"*200, return_full=True, **kwargs),
+                 lambda: dt.decima_optimize("notochord", start_sequence="A"*200, verbose=False, **kwargs)]:
+        with pytest.warns(UserWarning, match="minimal promoter was dropped") if implicit else contextlib.nullcontext():
+            result = call()
+        assert result["minimal_promoter_bp"] == mp_bp == len(fake.mp)
+        assert result["cargo_bp"] == cargo_bp == len(fake.cargo)
+        assert result["cargo_sha256"] == hashlib.sha256(fake.cargo.encode()).hexdigest()
+        assert result["legacy_scaffold"] == (mp_bp == 0)
+        assert bool(result["scaffold_warning"]) == implicit
+        assert result["insertion_site"] == "pIGLET14a"
+        assert result["tss_validation_status"] == "unvalidated_modeling_assumption"
+
+
+def test_old_leader_remains_reproducible_and_default_sentinel_preserved(monkeypatch):
+    import numpy as np
+    from agenticcre.sdk.tools import decima_tools as dt
+    assert len(build_scaffold(leader="GGAGCGCCAGCTGGAGGTGCAGGTGCAGCA").transcript_body) == 876
+    class Fake:
+        def predict_activity(self, **kwargs):
+            return np.zeros(2)
+    monkeypatch.setattr(dt, "get_tools_instance", lambda **kw: Fake())
+    result = dt.decima_predict("A"*200, cargo_seq=dt.EBFP_CARGO_SEQ, insertion_site="MHB_default")
+    assert result["scaffold"] == "realistic"
+    assert result["insertion_site"] == "MHB_default"
+    with pytest.raises(ValueError, match="Cannot specify both"):
+        dt.decima_predict("A"*200, fp_name="mNeonGreen")
+
+
+def test_genbank_verifier_rejects_wrong_spacer(tmp_path):
+    import importlib.util
+    from pathlib import Path
+    from Bio import SeqIO
+    from Bio.Seq import Seq
+    from Bio.SeqRecord import SeqRecord
+    script = Path(__file__).resolve().parents[2] / "scripts/constructs/verify_reporter_maps.py"
+    spec = importlib.util.spec_from_file_location("verify_reporter_maps", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    scaffold = build_scaffold()
+    path = tmp_path / "reporter.gb"
+    def write(spacer):
+        record = SeqRecord(Seq("ACGT" + scaffold.minimal_promoter_seq + spacer + scaffold.fp.sequence), id="fixture")
+        record.annotations["molecule_type"] = "DNA"
+        SeqIO.write(record, path, "genbank")
+    write("GCAAAC")
+    row = module.verify_maps(tmp_path)[0]
+    assert (row["minp_start_1based"], row["minp_end_1based"], row["fp_start_1based"]) == (5, 133, 140)
+    write("GGAGCGCCAGCTGGAGGTGCAGGTGCAGCA")
+    with pytest.raises(ValueError, match="minP-to-FP spacer"):
+        module.verify_maps(tmp_path)

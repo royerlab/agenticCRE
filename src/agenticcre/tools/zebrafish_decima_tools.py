@@ -73,7 +73,7 @@ def assemble_scaffolded_window(full_seq, element, minimal_promoter_seq, cargo_se
     """Place a (scaffolded) construct into the genomic window; return (inserted, mask).
 
     Promoter-anchored (``minimal_promoter_seq`` non-empty): ``element + minimal_promoter_seq``
-    ends AT ``tss_offset`` (the minP 3' end ~= the +1), and ``cargo_seq`` (the transcript
+    ends AT ``tss_offset`` (an unvalidated anchor, not a measured +1), and ``cargo_seq`` (the transcript
     body: leader + FP + polyA) starts AT ``tss_offset``. Legacy (empty): ``element + cargo_seq``
     starts AT ``tss_offset`` -- the pre-2026-07 element-at-TSS behavior. Substitution
     semantics + total length match ``ZebrafishDecimaTools._place_sequence``.

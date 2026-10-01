@@ -89,6 +89,8 @@ dev = [
     "pylint~=2.14",
     "pytest~=7.1",
     "pytest-asyncio>=0.21",
+    # GenBank source-map verification and its mandatory regression test.
+    "biopython>=1.80",
     # Build/install distribution regression tests (no inference dependencies).
     "build>=1.0",
     "setuptools>=42",
