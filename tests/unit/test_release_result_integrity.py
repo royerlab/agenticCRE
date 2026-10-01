@@ -128,3 +128,77 @@ async def test_headless_sdk_failure_does_not_trigger_another_query(monkeypatch):
     await agent._run_once_bidirectional("goal", None)
     assert queries == ["goal"]
     assert not agent.get_design_result().success
+
+
+@pytest.mark.parametrize("wire", ["dict", "json", "blocks", "envelope", "plain"])
+@pytest.mark.parametrize("sdk_error", [False, True])
+def test_failed_design_retains_failure_in_result_and_trace(wire, sdk_error):
+    payload = {"error": "GPU unavailable"}
+    value = payload
+    if wire == "json": value = json.dumps(payload)
+    elif wire == "blocks": value = [{"type": "text", "text": json.dumps(payload)}]
+    elif wire == "envelope": value = {"isError": True, "content": [{"type": "text", "text": json.dumps(payload)}]}
+    elif wire == "plain":
+        value = "GPU unavailable"
+        sdk_error = True
+    agent = AgenticCREAgent(verbose=False, enable_sdk_hooks=False)
+    if wire in ("dict", "envelope"):
+        agent._result.tool_calls = [{"tool_name": "optimize_sequence", "tool_input": {},
+                                     "tool_output": value, "is_error": sdk_error}]
+    else:
+        emit(agent, "optimize_sequence", value, is_error=sdk_error)
+    result = agent.get_design_result()
+    assert result.status == "failed" and not result.success
+    assert "GPU unavailable" in result.error_message
+    assert result.reasoning.steps[0].outcome == "failure"
+    assert result.metadata["tool_errors"]
+
+
+def test_successful_retry_recovers_run_but_preserves_failed_step():
+    agent = AgenticCREAgent(verbose=False, enable_sdk_hooks=False)
+    emit(agent, "optimize_sequence", {"error": "OOM"}, is_error=True)
+    assert not agent.get_design_result().success
+    emit(agent, "optimize_sequence", {"best_sequence": SEQ, "best_score": 2}, uid="retry")
+    result = agent.get_design_result()
+    assert result.status == "designed" and result.success
+    assert result.error_message is None
+    assert [s.outcome for s in result.reasoning.steps] == ["failure", "success"]
+    assert len(agent.get_reasoning_trace().steps) == 2
+    assert len(result.metadata["tool_errors"]) == 1
+
+
+def test_late_result_updates_pending_trace_without_duplicate():
+    agent = AgenticCREAgent(verbose=False, enable_sdk_hooks=False)
+    agent._process_message(AssistantMessage(model="stub", content=[
+        ToolUseBlock(id="pending", name="optimize_sequence", input={})]))
+    assert agent.get_reasoning_trace().steps[0].outcome == "pending"
+    agent._process_message(UserMessage(content=[ToolResultBlock(
+        tool_use_id="pending", content="timeout", is_error=True)]))
+    trace = agent.get_reasoning_trace()
+    assert len(trace.steps) == 1 and trace.steps[0].outcome == "failure"
+
+
+def test_unrelated_lookup_does_not_recover_a_failed_design():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "optimize_sequence", {"best_sequence": SEQ, "best_score": 2}, uid="first")
+    emit(agent, "optimize_sequence", {"error": "OOM"}, uid="second", is_error=True)
+    emit(agent, "atlas_search", {"matches": []}, uid="lookup")
+    result = agent.get_design_result()
+    assert result.status == "failed" and not result.success
+    assert result.designed_sequence == SEQ  # valid partial output remains inspectable
+    assert result.error_message == "OOM"
+
+
+@pytest.mark.asyncio
+async def test_partial_live_hooks_and_streamed_failure_merge_by_id():
+    from agenticcre.hooks import ReasoningCaptureHooks
+    hooks = ReasoningCaptureHooks()
+    await hooks.pre_tool_use({"tool_name": "atlas_search"}, "live", None)
+    original_rationale = hooks.trace.steps[0].tool_rationale
+    hooks.rebuild_from_tool_calls([
+        {"tool_use_id": "live", "tool_name": "atlas_search", "tool_output": "timeout", "is_error": True},
+        {"tool_use_id": "unhooked", "tool_name": "jaspar_scan", "tool_output": {"motifs": []}},
+    ])
+    assert len(hooks.trace.steps) == 2
+    assert hooks.trace.steps[0].tool_rationale == original_rationale
+    assert [s.outcome for s in hooks.trace.steps] == ["failure", "success"]

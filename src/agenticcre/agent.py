@@ -44,6 +44,7 @@ from claude_agent_sdk import (
     query,
 )
 
+from agenticcre.sdk.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -899,7 +900,7 @@ class AgenticCREAgent:
         duration_s = None
         if start_time is not None:
             duration_s = round(time.monotonic() - start_time, 3)
-        obs["success"] = not is_error
+        obs["success"] = tool_call_error({"tool_output": content, "is_error": is_error}) is None
         obs["duration_s"] = duration_s
         obs["result_summary"] = _summarize_result(content)
         self._tally(obs.get("agent_role", ""), result=self._est_tokens(str(content)))
@@ -1108,6 +1109,7 @@ class AgenticCREAgent:
                     for call in self._result.tool_calls:
                         if call.get("tool_use_id") == tool_use_id:
                             call["tool_output"] = content
+                            call["is_error"] = is_error is True
                             break
                     self._direct_log({
                         "event": "tool_end",
@@ -1125,6 +1127,7 @@ class AgenticCREAgent:
             for call in self._result.tool_calls:
                 if call.get("tool_use_id") == tool_use_id:
                     call["tool_output"] = content
+                    call["is_error"] = is_error is True
                     break
             self._direct_log({
                 "event": "tool_end",
@@ -1145,6 +1148,7 @@ class AgenticCREAgent:
                     for call in self._result.tool_calls:
                         if call.get("tool_use_id") == tool_use_id:
                             call["tool_output"] = content
+                            call["is_error"] = is_error is True
                             break
                     self._direct_log({
                         "event": "tool_end",
@@ -1165,6 +1169,7 @@ class AgenticCREAgent:
                         # Don't overwrite if already captured via content blocks above
                         if "tool_output" not in call:
                             call["tool_output"] = content
+                            call["is_error"] = is_error is True
                         break
                 self._direct_log({
                     "event": "tool_end",
@@ -1193,44 +1198,18 @@ class AgenticCREAgent:
                 self._result.metadata["usage"] = dict(usage)
 
     def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
-        """Parse raw tool output into a dict.
-
-        The SDK delivers MCP tool results in three forms depending on version:
-        - dict  — already parsed (used in unit tests / older SDK versions)
-        - str   — JSON string (most common in real query() runs)
-        - list  — content blocks [{"type": "text", "text": "...JSON..."}]
-                  or [TextBlock(text="...JSON...")]
-        """
-        if isinstance(raw, dict):
-            return raw
-        if isinstance(raw, str):
-            try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, dict):
-                    return parsed
-            except (json.JSONDecodeError, ValueError):
-                pass
-            return None
-        if isinstance(raw, list):
-            for item in raw:
-                text = None
-                if isinstance(item, dict):
-                    text = item.get("text")
-                elif hasattr(item, "text"):
-                    text = item.text
-                if text and isinstance(text, str):
-                    try:
-                        parsed = json.loads(text)
-                        if isinstance(parsed, dict):
-                            return parsed
-                    except (json.JSONDecodeError, ValueError):
-                        pass
-        return None
+        """Compatibility wrapper for the shared SDK/MCP normalization."""
+        return parse_tool_output(raw)
 
     def _extract_results_from_tool_calls(self) -> None:
         """Extract key results from recorded tool calls into DesignResult."""
+        errors = []
         for call in self._result.tool_calls:
             tool_name = _strip_mcp_prefix(call.get("tool_name", ""))
+            error = tool_call_error(call)
+            if error is not None:
+                errors.append({"tool_name": tool_name, "tool_use_id": call.get("tool_use_id"), "error": error})
+                continue
             raw_output = call.get("tool_output")
             if raw_output is None:
                 continue
@@ -1240,6 +1219,27 @@ class AgenticCREAgent:
             if "error" in tool_output:
                 continue
             self._extract_tool_result(tool_name, tool_output)
+        self._result.metadata["tool_errors"] = errors
+
+    def _apply_tool_failure_status(self) -> None:
+        """A successful retry can recover a design; unrelated calls cannot."""
+        calls = self._result.tool_calls
+        design_calls = [c for c in calls if _strip_mcp_prefix(c.get("tool_name", "")) in SEQUENCE_PRODUCING_TOOLS]
+        error = None
+        if design_calls:
+            latest = design_calls[-1]
+            error = tool_call_error(latest)
+            if latest.get("tool_output") is None and not error:
+                error = "Design tool has not returned a result"
+        elif calls and all(tool_call_outcome(c) == "failure" for c in calls):
+            error = tool_call_error(calls[-1])
+        if error:
+            self._result.success = False
+            # Preserve the established prose-provenance verdict. Its actual
+            # tool failure remains available in metadata.tool_errors.
+            if not self._result.sequence_is_prose_scraped:
+                self._result.status = "failed"
+                self._result.error_message = error
 
     def _set_designed_sequence(
         self,
@@ -1286,6 +1286,8 @@ class AgenticCREAgent:
         if self._result.designed_sequence:
             self._result.status = "designed"
             self._result.success = True
+            self._result.error_message = None
+            self._result.metadata["design_selection_required"] = False
             return
 
         self._result.status = "failed"
@@ -2371,6 +2373,8 @@ class AgenticCREAgent:
                 self._result.success = True
             else:
                 self._result.status = "completed"
+
+        self._apply_tool_failure_status()
 
         # Partial sequences remain inspectable, but they do not turn a
         # failed SDK run (turn limit, budget, execution error) into success.

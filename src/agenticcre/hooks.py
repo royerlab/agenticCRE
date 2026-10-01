@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from agenticcre.sdk.tool_results import tool_call_error, tool_call_outcome
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.result import (
     Confidence,
@@ -228,6 +229,7 @@ class ReasoningCaptureHooks:
         self._step_counter = 0
         self._pending_steps: Dict[str, ReasoningStep] = {}  # tool_use_id → step
         self._start_times: Dict[str, float] = {}  # tool_use_id → time
+        self._steps_by_tool_id: Dict[str, ReasoningStep] = {}
 
     @property
     def trace(self) -> ReasoningTrace:
@@ -267,6 +269,7 @@ class ReasoningCaptureHooks:
 
         uid = tool_use_id or str(self._step_counter)
         self._pending_steps[uid] = step
+        self._steps_by_tool_id[uid] = step
         self._start_times[uid] = time.monotonic()
 
         self._trace.add_step(step)
@@ -403,102 +406,45 @@ class ReasoningCaptureHooks:
         )
 
     def build_trace_from_live_tool_calls(self, tool_calls: list) -> None:
-        """Populate the ReasoningTrace from LIVE per-call reasoning.
+        """Merge captured calls, preserving live hook rationale by tool ID."""
+        self._merge_tool_calls(tool_calls, faithful=True)
 
-        Faithful counterpart to ``rebuild_from_tool_calls``: each step's
-        ``tool_rationale`` is the actual text/thinking the model emitted
-        before the call (captured by ``_process_message`` into
-        ``tool_calls[*]["reasoning"]``), NOT the
-        "Reconstructed from message stream (IPC hooks inactive ...)"
-        boilerplate.
-
-        No-op when the trace already has steps (live IPC hooks fired) so it
-        never clobbers a genuinely-captured trace.
-        """
-        if self._trace.steps:
-            return
-
-        for i, call in enumerate(tool_calls, start=1):
+    def _merge_tool_calls(self, tool_calls: list, faithful: bool) -> None:
+        for index, call in enumerate(tool_calls):
+            uid = call.get("tool_use_id") or f"stream-call-{index}"
+            outcome = tool_call_outcome(call)
+            step = self._steps_by_tool_id.get(uid)
+            if step is not None:
+                # A late result must update a reconstructed pending step. A
+                # missing streamed result must not erase a completed hook.
+                if outcome != "pending":
+                    step.outcome = outcome
+                    if outcome == "failure":
+                        step.outcome_details = tool_call_error(call)
+                continue
             tool_name = call.get("tool_name", "unknown")
             bare_name = _strip_mcp_prefix(tool_name)
             risk_tier = TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM")
-
-            raw_output = call.get("tool_output")
-            if isinstance(raw_output, dict) and "error" in raw_output:
-                outcome = "failure"
-            elif raw_output is not None:
-                outcome = "success"
-            else:
-                outcome = "pending"
-
-            reasoning = (call.get("reasoning") or "").strip()
-            tool_rationale = reasoning if reasoning else (
-                f"(no reasoning captured for this call; risk: {risk_tier})"
-            )
-
+            rationale = (call.get("reasoning") or "").strip()
+            if not rationale:
+                rationale = (
+                    f"(no reasoning captured for this call; risk: {risk_tier})" if faithful else
+                    f"Reconstructed from message stream (IPC hooks inactive, risk: {risk_tier})"
+                )
             step = ReasoningStep(
-                step_number=i,
+                step_number=len(self._trace.steps) + 1,
                 task_category=_categorize_tool(tool_name),
-                specific_goal=f"Call {bare_name}",
-                chosen_tool=bare_name,
-                tool_rationale=tool_rationale,
-                risk_tier=risk_tier,
-                outcome=outcome,
+                specific_goal=f"Call {bare_name}", chosen_tool=bare_name,
+                tool_rationale=rationale, risk_tier=risk_tier, outcome=outcome,
+                outcome_details=tool_call_error(call) or "",
             )
             self._trace.add_step(step)
+            self._steps_by_tool_id[uid] = step
+        self._step_counter = max(self._step_counter, len(self._trace.steps))
 
     def rebuild_from_tool_calls(self, tool_calls: list) -> None:
-        """Rebuild ReasoningTrace from recorded tool calls (IPC-free fallback).
-
-        Called when hook IPC callbacks didn't fire (query() one-shot mode).
-        Reconstructs ReasoningStep entries from tool call records captured
-        directly from SDK AssistantMessage / UserMessage parsing.
-
-        DEFECT-1 (2026-06): prefer the FAITHFUL live-reasoning path when any
-        tool call carries genuine captured reasoning — see
-        ``build_trace_from_live_tool_calls``. The boilerplate
-        ("Reconstructed from message stream (IPC hooks inactive ...)") is
-        emitted ONLY as the last-resort fallback when no live reasoning was
-        captured at all.
-
-        If the trace already has steps (IPC hooks fired successfully), this
-        method is a no-op — it never overwrites live hook data.
-        """
-        if self._trace.steps:
-            return  # IPC hooks populated the trace — nothing to do
-
-        # Faithful path: live per-call reasoning was captured.
-        if self._has_live_reasoning(tool_calls):
-            self.build_trace_from_live_tool_calls(tool_calls)
-            return
-
-        # Last-resort fallback: no live reasoning anywhere → boilerplate.
-        for i, call in enumerate(tool_calls, start=1):
-            tool_name = call.get("tool_name", "unknown")
-            bare_name = _strip_mcp_prefix(tool_name)
-            risk_tier = TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM")
-
-            raw_output = call.get("tool_output")
-            if isinstance(raw_output, dict) and "error" in raw_output:
-                outcome = "failure"
-            elif raw_output is not None:
-                outcome = "success"
-            else:
-                outcome = "pending"
-
-            step = ReasoningStep(
-                step_number=i,
-                task_category=_categorize_tool(tool_name),
-                specific_goal=f"Call {bare_name}",
-                chosen_tool=bare_name,
-                tool_rationale=(
-                    f"Reconstructed from message stream "
-                    f"(IPC hooks inactive, risk: {risk_tier})"
-                ),
-                risk_tier=risk_tier,
-                outcome=outcome,
-            )
-            self._trace.add_step(step)
+        """Fill gaps and late outcomes without freezing a prior snapshot."""
+        self._merge_tool_calls(tool_calls, faithful=self._has_live_reasoning(tool_calls))
 
     def as_sdk_hooks(self) -> Dict[str, list]:
         """
@@ -1149,7 +1095,7 @@ class FileLoggingHooks:
                         "args_summary": _summarize_args(call.get("tool_input")),
                         "reasoning": call.get("reasoning", "") or "",
                         "risk_tier": TOOL_RISK_CLASSIFICATION.get(bare_name, "MEDIUM"),
-                        "success": call.get("tool_output") is not None,
+                        "success": {"success": True, "failure": False, "pending": None}[tool_call_outcome(call)],
                         "duration_s": None,
                         "result_summary": _summarize_result(call.get("tool_output")),
                         "artifacts": [],
