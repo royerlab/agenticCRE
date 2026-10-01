@@ -1,0 +1,39 @@
+{
+  "census_version": "2025-11-08",
+  "organism": "human",
+  "filter": "is_primary_data == True and cell_type == 'T cell'",
+  "seed": 0,
+  "max_cells": 100000,
+  "tiledb_config": {
+    "py.init_buffer_bytes": 8388608,
+    "soma.init_buffer_bytes": 8388608,
+    "sm.mem.total_budget": 134217728,
+    "sm.memory_budget": 67108864,
+    "sm.memory_budget_var": 67108864,
+    "sm.compute_concurrency_level": 2,
+    "sm.io_concurrency_level": 2
+  },
+  "baseline_peak_rss_kib": 521672,
+  "preflight_matching_cells": 1267019,
+  "estimated_three_gene_dense_bytes_plus_ids": 40544608,
+  "preflight_seconds": 7.972395921126008,
+  "genes": [
+    {
+      "feature_id": "ENSG00000198851",
+      "feature_name": "CD3E"
+    },
+    {
+      "feature_id": "ENSG00000167286",
+      "feature_name": "CD3D"
+    },
+    {
+      "feature_id": "ENSG00000277734",
+      "feature_name": "TRAC"
+    }
+  ],
+  "error": "SOMAError('[ManagedQuery] [unnamed] Query FAILED: FragmentMetadata: Cannot load R-tree; Insufficient memory budget; Needed 206546888 but only had 134216498 from budget 134217728')",
+  "watchdog_peak_rss_kib": 997220,
+  "watchdog_elapsed_seconds": 29.51922156661749,
+  "watchdog_exitcode": 1,
+  "watchdog_stop_reason": null
+}

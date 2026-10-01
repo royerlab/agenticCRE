@@ -37,7 +37,8 @@ DEFAULT_CENSUS_VERSION = "2025-11-08"
 EXPRESSION_TILEDB_CONFIG = {
     "py.init_buffer_bytes": 8 * 1024**2,
     "soma.init_buffer_bytes": 8 * 1024**2,
-    "sm.mem.total_budget": 128 * 1024**2,
+    # The pinned human Census needs ~197 MiB just for fragment R-tree metadata.
+    "sm.mem.total_budget": 512 * 1024**2,
     "sm.memory_budget": 64 * 1024**2,
     "sm.memory_budget_var": 64 * 1024**2,
     "sm.compute_concurrency_level": 2,

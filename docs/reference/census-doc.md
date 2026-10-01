@@ -328,7 +328,7 @@ Inspection of the installed Census source found 1GiB initial buffers for both
 reported 128 compute/I/O workers, a 10GiB total reader budget, and 5/10GiB fixed/
 variable read budgets. The mean/variance helper prefetches one Arrow batch,
 while its accumulator size scales with gene count. Expression validation now
-passes explicit 8MiB initial buffers, a 128MiB total reader budget, 64MiB fixed/
+passes explicit 8MiB initial buffers, a 512MiB total reader budget, 64MiB fixed/
 variable budgets, and two compute/I/O workers. These are backend configuration
 budgets, **not** a hard process RSS guarantee: metadata, Python, native indexes,
 and concurrent buffers are additional. Results record the exact configuration.
@@ -342,3 +342,23 @@ no sampled latency or expression accuracy result. In this environment, import
 baseline alone nearly consumes the authorized process budget; further live
 validation needs separately provisioned resources. See
 `docs/validation/census-expression-bounded-retry-2026-10-01.json`.
+
+A final probe allowed 1GiB process RSS to accommodate the measured import
+baseline. Metadata preflight succeeded in 7.97s; the expression query failed
+with a native SOMA error: fragment R-tree metadata alone required 206,546,888
+bytes, exceeding the then-configured 128MiB reader budget. Peak observed RSS
+was 997,220 KiB and total elapsed time 29.52s; no statistics were returned.
+The default reader budget was therefore increased to 512MiB, above that
+measured minimum with headroom for reading, while retaining the smaller buffers and two workers. Latency, accuracy and total process-memory
+acceptance remain open pending the correctness probe described below. Full evidence is in
+`docs/validation/census-expression-1gib-probe-2026-10-01.json`.
+
+The correctness-only probe with the final 512MiB reader budget used a 2GiB
+process watchdog and 120s wall cap. Metadata preflight completed in 6.76s.
+At 30.21s total elapsed, observed RSS reached 2,190,580 KiB and the watchdog
+terminated the process; sampled statistics had not returned. Therefore this
+probe does not establish sampled latency or accuracy, and no full-population
+comparison ran. The configured backend budgets do not bound total native
+query/index/buffer overhead. Further optimization/profiling is still required;
+issue #99 remains open. Evidence:
+`docs/validation/census-expression-correctness-probe-2026-10-01.json`.
