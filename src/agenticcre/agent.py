@@ -2143,7 +2143,7 @@ class AgenticCREAgent:
         }
 
     @staticmethod
-    def _build_candidate_union(ml, interp=None) -> List[Dict[str, Any]]:
+    def _build_candidate_union(ml, interp=None, sequence_sources=()) -> List[Dict[str, Any]]:
         """Flatten uniformly re-scored sequences into one population for
         pareto_rank. PREFERS the comp-biologist interpretation_report
         per_sequence (the uniform re-score is the authoritative, cross-
@@ -2156,6 +2156,10 @@ class AgenticCREAgent:
                     return v
             return None
 
+        from agenticcre.report_integrity import recover_sequences
+        sources = list(getattr(interp, "per_sequence", None) or []) + list(sequence_sources)
+        for stream in ("candidate_predictions", "endogenous_predictions", "ism_designs"):
+            sources.extend(getattr(ml, stream, None) or [])
         union: List[Dict[str, Any]] = []
         per_seq = getattr(interp, "per_sequence", None) if interp is not None else None
         if per_seq:
@@ -2169,11 +2173,12 @@ class AgenticCREAgent:
                     "sequence": _pick(r, "sequence", "final_sequence") or "",
                     "target_mean": float(t),
                     "background_mean": float(b),
+                    "metric_input_valid": all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (t, b)),
                     "source": _pick(r, "source") or "unknown",
                     "objective": _pick(r, "objective", "objective_mode"),
                 })
             if union:
-                return union
+                return recover_sequences(union, sources)
 
         if ml is None:
             return union
@@ -2189,10 +2194,11 @@ class AgenticCREAgent:
                     "sequence": _pick(r, "sequence", "final_sequence") or "",
                     "target_mean": float(t),
                     "background_mean": float(b),
+                    "metric_input_valid": all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (t, b)),
                     "source": _pick(r, "source") or src,
                     "objective": _pick(r, "objective", "objective_mode"),
                 })
-        return union
+        return recover_sequences(union, sources)
 
     @staticmethod
     def _write_final_sequences(session_dir, ranked_candidates, final_picks):
@@ -2201,7 +2207,7 @@ class AgenticCREAgent:
         independent of the JSON report (Output-persistence requirement)."""
         import csv as _csv
         pick_role = {p["seq_id"]: p.get("role", "") for p in (final_picks or [])}
-        cols = ["seq_id", "source", "objective", "target_mean", "background_mean",
+        cols = ["seq_id", "sequence", "sequence_error", "source", "objective", "target_mean", "background_mean",
                 "simple_gap", "log_gap", "on_pareto_simple", "on_pareto_log",
                 "below_floor", "mhb_score", "pick_role"]
         with (session_dir / "ranked_candidates.csv").open("w", newline="") as f:
@@ -2211,6 +2217,25 @@ class AgenticCREAgent:
                 row = dict(r)
                 row["pick_role"] = pick_role.get(r["seq_id"], "")
                 w.writerow(row)
+        import re
+        problems = []
+        seen = set()
+        for row in ranked_candidates:
+            sid = row.get("seq_id")
+            if not isinstance(sid, str) or not sid or any(c.isspace() for c in sid) or ">" in sid or sid in seen:
+                problems.append(f"{sid!r}: missing, unsafe, or duplicate sequence ID")
+            seen.add(str(sid))
+            seq = row.get("sequence")
+            if row.get("sequence_error") or not isinstance(seq, str) or not re.fullmatch("[ACGTacgt]+", seq):
+                problems.append(f"{sid!r}: {row.get('sequence_error') or 'missing or malformed DNA'}")
+        if not ranked_candidates:
+            problems.append("no ranked candidates")
+        if problems:
+            (session_dir / "final_sequences.fasta").unlink(missing_ok=True)
+            reason = "; ".join(problems)
+            (session_dir / "final_sequences.MISSING").write_text(reason + "\n")
+            raise ValueError(reason)
+        (session_dir / "final_sequences.MISSING").unlink(missing_ok=True)
         with (session_dir / "final_sequences.fasta").open("w") as f:
             for r in ranked_candidates:
                 seq = r.get("sequence") or ""
@@ -2290,7 +2315,18 @@ class AgenticCREAgent:
         pareto_front: List[Dict[str, Any]] = []
         ranked_candidates: List[Dict[str, Any]] = []
         final_picks: List[Dict[str, Any]] = []
-        union = self._build_candidate_union(ml, interp)
+        raw_ml = self._safe_load_json(session_dir / "ml_prediction_report.json") or {}
+        raw_biologist = self._safe_load_json(session_dir / "biologist_report.json") or {}
+        sequence_sources = []
+        for document, keys in ((raw_ml, ("candidate_predictions", "endogenous_predictions", "ism_designs")),
+                               (raw_biologist, ("candidates",))):
+            if not isinstance(document, dict):
+                continue
+            for key in keys:
+                rows = document.get(key, [])
+                if isinstance(rows, list):
+                    sequence_sources.extend(row for row in rows if isinstance(row, dict))
+        union = self._build_candidate_union(ml, interp, sequence_sources)
         if union:
             try:
                 from agenticcre.sdk.tools.pareto_tools import rank_pareto
@@ -2324,6 +2360,20 @@ class AgenticCREAgent:
             ],
         }
 
+        from agenticcre.report_integrity import validate_claims, claim_banner
+        claims = validate_claims(summary_md, ranked_candidates)
+        summary_md = claim_banner(claims) + summary_md
+        audit_json["report_claims"] = claims
+        try:
+            self._write_final_sequences(session_dir, ranked_candidates, final_picks)
+            audit_json["sequence_export"] = {"status": "passed", "records": len(ranked_candidates)}
+        except (ValueError, OSError) as exc:
+            import sys
+            message = f"Final sequence export failed: {exc}"
+            print(f"[master-report] ERROR: {message}", file=sys.stderr)
+            audit_json["sequence_export"] = {"status": "failed", "error": str(exc)}
+            summary_md = "> **SEQUENCE EXPORT FAILED:** " + str(exc) + "\n\n" + summary_md
+
         master = MasterReport(
             user_goal=user_goal,
             clarifications=clar,
@@ -2344,8 +2394,7 @@ class AgenticCREAgent:
                 master.to_json()
             )
             (session_dir / "master_report.md").write_text(summary_md)
-            if ranked_candidates:
-                self._write_final_sequences(session_dir, ranked_candidates, final_picks)
+            (session_dir / "master_report_claims.json").write_text(json.dumps(claims, indent=2))
         except OSError as e:
             import sys
             print(
