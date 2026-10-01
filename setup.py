@@ -1,8 +1,41 @@
-'''
-shim setup.py to enable editable pip install (`pip install -e .`)
-'''
+"""Setuptools entrypoint, including the small canonical reporter resources."""
+
+from pathlib import Path
 
 import setuptools
+from setuptools.command.build_py import build_py
+
+
+SOURCE_ROOT = Path(__file__).resolve().parent
+REPORTER_RESOURCES = (
+    "configs/constructs.yaml",
+    "data/fluorescent_proteins.fa",
+    "data/utr_sequences.fa",
+    "data/minimal_promoters.fa",
+)
+
+
+class BuildPyWithReporterResources(build_py):
+    """Copy one canonical source of each resource into the installed package.
+
+    These source files are also included in the sdist via MANIFEST.in, so a
+    wheel rebuilt from that archive has the same resources as a checkout build.
+    """
+
+    def run(self):
+        super().run()
+        resource_root = Path(self.build_lib) / "agenticcre" / "_resources"
+        for relative_path in REPORTER_RESOURCES:
+            destination = resource_root / relative_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            self.copy_file(str(SOURCE_ROOT / relative_path), str(destination))
+
+    def get_outputs(self, include_bytecode=1):
+        resource_root = Path(self.build_lib) / "agenticcre" / "_resources"
+        return super().get_outputs(include_bytecode) + [
+            str(resource_root / path) for path in REPORTER_RESOURCES
+        ]
+
 
 if __name__ == "__main__":
-    setuptools.setup()
+    setuptools.setup(cmdclass={"build_py": BuildPyWithReporterResources})

@@ -176,20 +176,30 @@ class ConstructRegistry:
         self._minimal_promoters: Optional[Dict[str, MinimalPromoter]] = None
 
     def _get_project_root(self) -> Path:
-        """Find the project root (directory containing configs/)."""
+        """Resource root for an explicit config, wheel, or source checkout.
+
+        Installed resources are package-relative; the working directory and
+        unrelated ancestor configurations never determine the reporter model.
+        """
         if self._config_path is not None:
             return self._config_path.parent.parent
 
-        # Walk up from this file to find configs/constructs.yaml
-        current = Path(__file__).resolve().parent
-        for _ in range(10):
-            if (current / "configs" / "constructs.yaml").exists():
-                return current
-            current = current.parent
+        package_root = Path(__file__).resolve().parents[1]
+        bundled_root = package_root / "_resources"
+        if (bundled_root / "configs" / "constructs.yaml").is_file():
+            return bundled_root
+
+        # Editable installs retain the canonical files in the source tree.
+        # Use its known layout, not an ancestor walk that can select another
+        # application's configs after a wheel is installed into a venv.
+        source_root = package_root.parent.parent
+        if (source_root / "src" / "agenticcre").resolve() == package_root:
+            if (source_root / "configs" / "constructs.yaml").is_file():
+                return source_root
 
         raise FileNotFoundError(
-            "Could not find configs/constructs.yaml. "
-            "Pass config_path explicitly to ConstructRegistry."
+            "Bundled reporter resources are missing from this installation. "
+            "Reinstall agenticcre or pass config_path explicitly to ConstructRegistry."
         )
 
     def _load_config(self) -> dict:
