@@ -755,6 +755,10 @@ async def rank_candidates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                     "the model's tasks metadata; pass a list for multi-track targets."
                 ),
             },
+            "device": {
+                "type": ["string", "integer"],
+                "description": "gReLU only: cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.",
+            },
             "organism": {
                 "type": "string",
                 "enum": ["human", "mouse"],
@@ -1012,7 +1016,7 @@ _DECIMA_ONLY_KEYS = frozenset({
     "peak_timepoint",
 })
 _GRELU_ONLY_KEYS = frozenset({
-    "organism", "off_target_celltypes", "element_window", "batch_size", "seed",
+    "organism", "off_target_celltypes", "element_window", "batch_size", "seed", "device",
 })
 
 
@@ -1096,6 +1100,10 @@ _GRELU_ONLY_KEYS = frozenset({
                 "type": "string",
                 "default": "16hpf",
                 "description": "Decima only: developmental timepoint.",
+            },
+            "device": {
+                "type": ["string", "integer"],
+                "description": "gReLU only: cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.",
             },
             "organism": {
                 "type": "string",
