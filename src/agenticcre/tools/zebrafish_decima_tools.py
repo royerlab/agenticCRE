@@ -52,17 +52,6 @@ ISM_OBJECTIVE_MODES = frozenset({
     "baseline_temporal_log_gap",
 })
 
-# Import temporal objective (lazy to avoid circular imports)
-_TemporalSpecificityObjective = None
-
-def _get_temporal_objective_class():
-    """Lazy import of TemporalSpecificityObjective."""
-    global _TemporalSpecificityObjective
-    if _TemporalSpecificityObjective is None:
-        from agenticcre.design.temporal_objective import TemporalSpecificityObjective
-        _TemporalSpecificityObjective = TemporalSpecificityObjective
-    return _TemporalSpecificityObjective
-
 # Import similarity-weighted loss (lazy to avoid circular imports)
 _SimilarityWeightedLoss = None
 _load_similarity_data_fn = None
@@ -898,37 +887,25 @@ class ZebrafishDecimaTools:
                 f"{sorted(ISM_OBJECTIVE_MODES)}"
             )
 
-        self._load_model()
-        from grelu.sequence.mutate import mutate
-
         if use_temporal:
-            # Validate temporal parameters
-            if timepoints is None or len(timepoints) < 2:
-                raise ValueError(
-                    "timepoints must be provided with at least 2 timepoints when using temporal_pattern. "
-                    f"Got: {timepoints}"
-                )
-            if temporal_pattern == "pulse" and peak_timepoint is None:
-                raise ValueError(
-                    "peak_timepoint must be specified for 'pulse' pattern"
-                )
+            from agenticcre.design.temporal_objective import build_temporal_objective
 
-            # Create temporal objective
-            TemporalSpecificityObjective = _get_temporal_objective_class()
-            temporal_objective = TemporalSpecificityObjective(
+            temporal_objective = build_temporal_objective(
                 target_celltype=target_celltype,
                 timepoints=timepoints,
-                pattern=temporal_pattern,
+                temporal_pattern=temporal_pattern,
+                peak_timepoint=peak_timepoint,
                 lambda_offtarget=lambda_offtarget,
                 lambda_pattern=lambda_pattern,
                 lambda_smooth=lambda_smooth,
                 lambda_magnitude=lambda_magnitude,
                 project_root=Path(__file__).resolve().parent.parent.parent.parent,
             )
-            # Set peak_timepoint if pulse pattern
-            if temporal_pattern == "pulse":
-                temporal_objective.pattern_config.peak_timepoint = peak_timepoint
 
+        self._load_model()
+        from grelu.sequence.mutate import mutate
+
+        if use_temporal:
             if verbose:
                 print(f"Using temporal objective: {temporal_pattern}")
                 print(f"  Timepoints: {' → '.join(timepoints)}")
