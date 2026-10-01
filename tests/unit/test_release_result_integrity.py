@@ -273,3 +273,25 @@ def test_seed_winner_with_non_success_status_is_not_a_design(status):
     result = agent.get_design_result()
     assert not result.success and result.designed_sequence is None
     assert result.metadata["design_candidates"] == []
+
+
+@pytest.mark.parametrize("output", ["not JSON", "[]", "null", "42", [], {"content": []}])
+@pytest.mark.parametrize("partial", [False, True])
+def test_malformed_design_result_fails_and_preserves_valid_partial_output(output, partial):
+    agent = AgenticCREAgent(verbose=False)
+    if partial:
+        emit(agent, "optimize_sequence", {"best_sequence": SEQ, "best_score": 2}, uid="first")
+    emit(agent, "optimize_sequence", output, uid="malformed")
+    result = agent.get_design_result()
+    assert result.status == "failed" and not result.success
+    assert result.error_message == "Design tool returned no usable structured result"
+    assert result.designed_sequence == (SEQ if partial else None)
+    assert result.scores == ({"best_score": 2} if partial else {})
+
+
+def test_nullable_error_field_does_not_discard_valid_design():
+    agent = AgenticCREAgent(verbose=False)
+    emit(agent, "optimize_sequence", {"error": None, "best_sequence": SEQ, "best_score": 0})
+    result = agent.get_design_result()
+    assert result.status == "designed" and result.success
+    assert result.designed_sequence == SEQ and result.scores == {"best_score": 0}

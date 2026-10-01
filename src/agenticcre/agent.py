@@ -1259,8 +1259,6 @@ class AgenticCREAgent:
             tool_output = self._parse_tool_output(raw_output)
             if tool_output is None:
                 continue
-            if "error" in tool_output:
-                continue
             self._extract_tool_result(tool_name, tool_output)
         self._result.metadata["tool_errors"] = errors
 
@@ -1274,6 +1272,8 @@ class AgenticCREAgent:
             error = tool_call_error(latest)
             if latest.get("tool_output") is None and not error:
                 error = "Design tool has not returned a result"
+            elif not error and parse_tool_output(latest.get("tool_output")) is None:
+                error = "Design tool returned no usable structured result"
         elif calls and all(tool_call_outcome(c) == "failure" for c in calls):
             error = tool_call_error(calls[-1])
         previous_error = self._tool_failure_error
