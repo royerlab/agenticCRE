@@ -51,6 +51,7 @@ class JobState:
     exit_code: Optional[int] = None
     error_message: Optional[str] = None
     job_dir: Optional[Path] = None  # Set by _submit_job; used to avoid mtime race
+    wait_timed_out: bool = False  # Observer deadline; the scheduler job may still run.
 
     @property
     def elapsed_seconds(self) -> float:
@@ -102,7 +103,7 @@ class SLURMToolExecutor:
         self,
         output_dir: Optional[Path] = None,
         poll_interval: float = 30.0,
-        max_wait_time: float = 14400.0,  # 4 hours
+        max_wait_time: Optional[float] = None,
         status_callback: Optional[SLURMStatusCallback] = None,
         runner_script: Optional[Path] = None,
         verbose: bool = False,
@@ -113,7 +114,9 @@ class SLURMToolExecutor:
         Args:
             output_dir: Directory for job files (input.json, output.json, logs)
             poll_interval: How often to check job status (seconds)
-            max_wait_time: Maximum time to wait for job completion (seconds)
+            max_wait_time: Optional observer deadline, including queue time (seconds).
+                None follows the scheduler through its configured walltime. Expiry
+                returns a resumable job reference; it does not cancel the job.
             status_callback: Optional callback for status updates
             runner_script: Path to SLURM runner script. Auto-detected if not specified.
             verbose: Print verbose output
@@ -122,6 +125,8 @@ class SLURMToolExecutor:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         self.poll_interval = poll_interval
+        if max_wait_time is not None and max_wait_time <= 0:
+            raise ValueError("max_wait_time must be positive or None")
         self.max_wait_time = max_wait_time
         self.status_callback = status_callback or SLURMStatusCallback()
         self.verbose = verbose
@@ -372,7 +377,9 @@ class SLURMToolExecutor:
                 return JobStatus.UNKNOWN
 
             # Get the main job status (first line)
-            status_str = lines[0].strip().upper()
+            status_str = lines[0].strip().upper().split("|", 1)[0]
+            # sacct may add an actor or a truncation marker to terminal states.
+            status_str = status_str.split()[0].rstrip("+") if status_str else ""
 
             # Map SLURM states to our enum
             status_map = {
@@ -427,16 +434,10 @@ class SLURMToolExecutor:
 
     def _wait_for_completion(self, job_state: JobState, job_dir: Path) -> JobState:
         """Wait for job completion, polling status periodically."""
-        output_file = job_dir / "output.json"
-        start_wait = time.time()
+        start_wait = time.monotonic()
+        job_state.wait_timed_out = False
 
         while True:
-            # Check timeout
-            if time.time() - start_wait > self.max_wait_time:
-                job_state.status = JobStatus.TIMEOUT
-                job_state.error_message = f"Exceeded max wait time of {self.max_wait_time}s"
-                break
-
             # Check status
             new_status = self._check_job_status(job_state.job_id)
 
@@ -468,6 +469,12 @@ class SLURMToolExecutor:
                                     JobStatus.CANCELLED, JobStatus.TIMEOUT):
                 break
 
+            # A client deadline is not a scheduler TIMEOUT. Keep the last known
+            # job status and leave the job running so callers can resume polling.
+            if self.max_wait_time is not None and time.monotonic() - start_wait >= self.max_wait_time:
+                job_state.wait_timed_out = True
+                return job_state
+
             # Wait before next poll
             time.sleep(self.poll_interval)
 
@@ -497,15 +504,18 @@ class SLURMToolExecutor:
                     pass
 
             return {
-                "error": f"Job completed but output file not found. Job status: {job_state.status.value}",
+                "error": f"Job output file not found. Job status: {job_state.status.value}",
                 "job_id": job_state.job_id,
                 "slurm_error": error_content,
             }
 
         try:
             with open(output_file) as f:
-                return json.load(f)
-        except json.JSONDecodeError as e:
+                result = json.load(f)
+            if not isinstance(result, dict):
+                return {"error": "Tool output JSON must be an object", "job_id": job_state.job_id}
+            return result
+        except (OSError, json.JSONDecodeError) as e:
             return {
                 "error": f"Failed to parse output JSON: {e}",
                 "job_id": job_state.job_id,
@@ -542,21 +552,31 @@ class SLURMToolExecutor:
         # Wait for completion
         job_state = self._wait_for_completion(job_state, job_dir)
 
-        # Read and return results
-        if job_state.status == JobStatus.COMPLETED:
-            result = self._read_results(job_dir, job_state)
-            # Add job metadata to result
-            result["_slurm_job_id"] = job_state.job_id
-            result["_slurm_elapsed_seconds"] = job_state.elapsed_seconds
-            return result
-        else:
-            # Job failed
+        if job_state.wait_timed_out:
             return {
-                "error": f"SLURM job {job_state.status.value}: {job_state.error_message or 'Unknown error'}",
+                "error": f"Stopped waiting after {self.max_wait_time}s; SLURM job may still be active",
+                "wait_timed_out": True,
                 "job_id": job_state.job_id,
                 "job_status": job_state.status.value,
-                "elapsed_seconds": job_state.elapsed_seconds,
+                "job_dir": str(job_dir),
+                "resumable": True,
             }
+
+        # The runner writes structured error/traceback details before exiting
+        # nonzero. Read them for every terminal scheduler state, not just success.
+        result = self._read_results(job_dir, job_state)
+        if job_state.status != JobStatus.COMPLETED:
+            if not result.get("error"):
+                result["error"] = f"SLURM job {job_state.status.value}: {job_state.error_message or 'see job logs'}"
+            result.update({
+                "job_id": job_state.job_id,
+                "job_status": job_state.status.value,
+                "job_dir": str(job_dir),
+                "elapsed_seconds": job_state.elapsed_seconds,
+            })
+        result["_slurm_job_id"] = job_state.job_id
+        result["_slurm_elapsed_seconds"] = job_state.elapsed_seconds
+        return result
 
     def cancel_job(self, job_id: str) -> bool:
         """Cancel a running SLURM job."""
