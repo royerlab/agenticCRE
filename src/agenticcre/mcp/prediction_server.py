@@ -77,7 +77,7 @@ def _get_grelu():
             },
             "legacy_scaffold": {
                 "type": "boolean", "default": False,
-                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+                "description": "Decima only: explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
             },
             "return_full": {
                 "type": "boolean", "default": False,
@@ -332,6 +332,10 @@ def _dispatch_predict(args: Dict[str, Any]) -> Dict[str, Any]:
         # already loads the appropriate weights based on environment.
         return _get_decima().decima_predict(**payload)
     if model in _GRELU_MODELS:
+        # Schema clients can materialize false defaults for Decima-only controls.
+        for key in ("legacy_scaffold", "return_full"):
+            if payload.pop(key, False):
+                raise ValueError(f"{key}=True is supported only for Decima predictions")
         payload["model"] = _GRELU_MODELS[model]
         return _get_grelu().grelu_predict(**payload)
     raise ValueError(
@@ -418,7 +422,7 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "legacy_scaffold": {
                 "type": "boolean", "default": False,
-                "description": "Explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
+                "description": "Decima only: explicitly use element-at-anchor placement without minimal promoter. Does not change insertion site.",
             },
             "return_full": {
                 "type": "boolean", "default": False,

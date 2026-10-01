@@ -860,3 +860,20 @@ async def test_prediction_mcp_returns_actual_per_task_vector(monkeypatch, tool_n
     monkeypatch.setattr(ps, "execute_with_slurm", direct)
     payload = await getattr(ps, tool_name).handler({"sequence": "ACGT", "return_full": True})
     assert json.loads(payload["content"][0]["text"])["predictions"] == [3., 1., 7.]
+
+
+def test_grelu_prediction_ignores_false_decima_schema_defaults(monkeypatch):
+    from agenticcre.mcp import prediction_server as ps
+    fake = MagicMock()
+    fake.grelu_predict.return_value = {"summary": {"mean": 1.}}
+    monkeypatch.setattr(ps, "_get_grelu", lambda: fake)
+    result = ps._dispatch_predict(dict(sequence="ACGT", model="grelu-catlas", return_full=False, legacy_scaffold=False))
+    fake.grelu_predict.assert_called_once_with(sequence="ACGT", model="catlas")
+    assert result == {"summary": {"mean": 1.}}
+
+
+@pytest.mark.parametrize("flag", ["return_full", "legacy_scaffold"])
+def test_grelu_prediction_rejects_explicit_decima_controls(flag):
+    from agenticcre.mcp import prediction_server as ps
+    with pytest.raises(ValueError, match="supported only for Decima"):
+        ps._dispatch_predict(dict(sequence="ACGT", model="grelu-catlas", **{flag: True}))
