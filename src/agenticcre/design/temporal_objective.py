@@ -91,11 +91,17 @@ def load_task_mappings(
         Tuple of (task_to_celltype, celltype_to_tasks_by_timepoint)
     """
     if project_root is None:
-        project_root = Path(__file__).resolve().parent.parent.parent.parent
+        package_root = Path(__file__).resolve().parents[1]
+        bundled_root = package_root / "_resources"
+        if (bundled_root / "data" / "task_to_celltype_mapping.json").is_file():
+            project_root = bundled_root
+        else:
+            # Editable/source installations retain the canonical root data.
+            project_root = package_root.parent.parent
     else:
         project_root = Path(project_root)
 
-    # Load task-to-celltype mapping
+    # Load task-to-celltype mapping (an explicit project_root always wins).
     task_mapping_path = project_root / "data" / "task_to_celltype_mapping.json"
     if not task_mapping_path.exists():
         raise FileNotFoundError(

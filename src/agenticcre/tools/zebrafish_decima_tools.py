@@ -276,7 +276,10 @@ class ZebrafishDecimaTools:
         if self.model is None:
             print("Loading zebrafish-specific Decima model...")
 
-            # Find checkpoint file
+            from agenticcre.model_runtime import require_daniodecima_class
+            LightningModel = require_daniodecima_class(paths.resolve("decima_src"))
+
+            # Find checkpoint file only after confirming the model implementation.
             checkpoint_path = self._find_checkpoint_file()
 
             # Load checkpoint
@@ -290,14 +293,6 @@ class ZebrafishDecimaTools:
             # This fixes the "Invalid pretrained source" error for V1 tissue-level checkpoints
             model_params = model_params.copy()  # Don't modify original
             model_params['init_mode'] = 'random'
-
-            # Add decima source to path (env / configs/paths.yaml; may be None)
-            decima_src = paths.resolve("decima_src")
-            if decima_src and decima_src not in sys.path:
-                sys.path.insert(0, decima_src)
-
-            # Import after adding to path
-            from lightning import LightningModel
 
             # Initialize and load model (init_mode=random skips pretrained weight download)
             self.model = LightningModel(model_params, train_params, self.data_params)
@@ -923,7 +918,6 @@ class ZebrafishDecimaTools:
                 lambda_pattern=lambda_pattern,
                 lambda_smooth=lambda_smooth,
                 lambda_magnitude=lambda_magnitude,
-                project_root=Path(__file__).resolve().parent.parent.parent.parent,
             )
             # Set peak_timepoint if pulse pattern
             if temporal_pattern == "pulse":

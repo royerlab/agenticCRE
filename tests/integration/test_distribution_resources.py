@@ -12,9 +12,10 @@ import pytest
 
 
 REPO = Path(__file__).resolve().parents[2]
-REPORTER_FILES = (
+RUNTIME_FILES = (
     "configs/constructs.yaml", "data/fluorescent_proteins.fa",
     "data/utr_sequences.fa", "data/minimal_promoters.fa",
+    "data/task_to_celltype_mapping.json",
 )
 
 
@@ -34,7 +35,7 @@ def distributions(tmp_path_factory):
     source.mkdir()
     # No .git metadata, root checkout configs, editable install, or build cache
     # can rescue omitted resources in this independent source distribution.
-    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md", "LICENSE", *REPORTER_FILES):
+    for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md", "LICENSE", *RUNTIME_FILES):
         destination = source / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, destination)
@@ -93,6 +94,9 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
         scaffold = build_scaffold()
         assert scaffold.minimal_promoter_seq
         assert scaffold.transcript_body
+        from agenticcre.design.temporal_objective import TemporalSpecificityObjective
+        objective = TemporalSpecificityObjective("blood cell", ["2dpf", "3dpf"])
+        assert objective.target_tasks_by_timepoint == {"2dpf": [146], "3dpf": [185]}
         servers = []
         for name in ("prediction", "optimization", "analysis", "discovery", "synthesis", "mammalian"):
             module = importlib.import_module(f"agenticcre.mcp.{name}_server")
@@ -105,8 +109,17 @@ def test_installed_distribution_retains_runtime_resources(distributions, artifac
     assert '"skills": 13' in output
 
 
-def test_wheel_copies_canonical_reporter_files_without_changes(distributions):
+def test_wheel_copies_canonical_runtime_files_without_changes(distributions):
     _, _, wheel, _ = distributions
     with zipfile.ZipFile(wheel) as archive:
-        for filename in REPORTER_FILES:
+        for filename in RUNTIME_FILES:
             assert archive.read("agenticcre/_resources/" + filename) == (REPO / filename).read_bytes()
+
+
+def test_wheel_declares_opt_in_grelu_runtime(distributions):
+    _, _, wheel, _ = distributions
+    with zipfile.ZipFile(wheel) as archive:
+        metadata_name = next(name for name in archive.namelist() if name.endswith('.dist-info/METADATA'))
+        metadata = archive.read(metadata_name).decode()
+    assert 'Provides-Extra: grelu' in metadata
+    assert 'Requires-Dist: grelu==1.1.0; extra == "grelu"' in metadata

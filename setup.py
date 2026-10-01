@@ -1,4 +1,4 @@
-"""Setuptools entrypoint, including the small canonical reporter resources."""
+"""Setuptools entrypoint, including the small canonical runtime resources."""
 
 from pathlib import Path
 
@@ -7,15 +7,16 @@ from setuptools.command.build_py import build_py
 
 
 SOURCE_ROOT = Path(__file__).resolve().parent
-REPORTER_RESOURCES = (
+RUNTIME_RESOURCES = (
     "configs/constructs.yaml",
     "data/fluorescent_proteins.fa",
     "data/utr_sequences.fa",
     "data/minimal_promoters.fa",
+    "data/task_to_celltype_mapping.json",
 )
 
 
-class BuildPyWithReporterResources(build_py):
+class BuildPyWithRuntimeResources(build_py):
     """Copy one canonical source of each resource into the installed package.
 
     These source files are also included in the sdist via MANIFEST.in, so a
@@ -25,7 +26,7 @@ class BuildPyWithReporterResources(build_py):
     def run(self):
         super().run()
         resource_root = Path(self.build_lib) / "agenticcre" / "_resources"
-        for relative_path in REPORTER_RESOURCES:
+        for relative_path in RUNTIME_RESOURCES:
             destination = resource_root / relative_path
             destination.parent.mkdir(parents=True, exist_ok=True)
             self.copy_file(str(SOURCE_ROOT / relative_path), str(destination))
@@ -33,9 +34,9 @@ class BuildPyWithReporterResources(build_py):
     def get_outputs(self, include_bytecode=1):
         resource_root = Path(self.build_lib) / "agenticcre" / "_resources"
         return super().get_outputs(include_bytecode) + [
-            str(resource_root / path) for path in REPORTER_RESOURCES
+            str(resource_root / path) for path in RUNTIME_RESOURCES
         ]
 
 
 if __name__ == "__main__":
-    setuptools.setup(cmdclass={"build_py": BuildPyWithReporterResources})
+    setuptools.setup(cmdclass={"build_py": BuildPyWithRuntimeResources})

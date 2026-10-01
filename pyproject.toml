@@ -77,6 +77,9 @@ dependencies = [
 
 
 [project.optional-dependencies]
+# Public model-zoo implementation; weight downloads remain opt-in at model load.
+# This pins the top-level runtime, not its entire transitive environment.
+grelu = ["grelu==1.1.0"]
 # note that dev dependencies are only pinned to major versions
 dev = [
     "black~=22.3",
