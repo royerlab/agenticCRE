@@ -2374,9 +2374,13 @@ class AgenticCREAgent:
         claims = validate_claims(summary_md, ranked_candidates)
         summary_md = claim_banner(claims) + summary_md
         audit_json["report_claims"] = claims
+        ranking_requested = bool(union or getattr(interp, "per_sequence", None)
+                                 or getattr(ml, "candidate_predictions", None)
+                                 or (isinstance(raw_ml, dict) and any(raw_ml.get(key) for key in
+                                     ("candidate_predictions", "endogenous_predictions"))))
         try:
-            if not ranked_candidates and not self._run_attempted_design():
-                audit_json["sequence_export"] = {"status": "not_applicable", "reason": "no ranked candidates or recorded design attempt"}
+            if not ranked_candidates and not ranking_requested and not self._run_attempted_design():
+                audit_json["sequence_export"] = {"status": "not_applicable", "reason": "no candidate ranking or recorded design attempt"}
             else:
                 self._write_final_sequences(session_dir, ranked_candidates, final_picks)
                 audit_json["sequence_export"] = {"status": "passed", "records": len(ranked_candidates)}
