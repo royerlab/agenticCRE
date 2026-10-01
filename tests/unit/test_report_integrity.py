@@ -113,3 +113,25 @@ def test_assembly_persists_failed_gate_and_export_audit(tmp_path):
     assert 'UNVERIFIED' in master.summary_markdown
     assert not (tmp_path / 'final_sequences.fasta').exists()
     assert (tmp_path / 'master_report_claims.json').exists()
+
+
+def test_partial_export_is_not_reported_success(tmp_path):
+    rows = [dict(seq_id='good', sequence='ACGT'), dict(seq_id='missing', sequence='')]
+    with pytest.raises(ValueError, match='missing'):
+        AgenticCREAgent._write_final_sequences(tmp_path, rows, [])
+    assert not (tmp_path / 'final_sequences.fasta').exists()
+
+
+def test_assembly_recovers_raw_endogenous_and_biologist_exact_ids(tmp_path):
+    (tmp_path / 'ml_prediction_report.json').write_text(json.dumps({
+        'model_used': 'test', 'objective_function': 'log_gap',
+        'endogenous_predictions': [dict(id='endo', sequence='ACGT')],
+        'ism_designs': [dict(id='design', sequence='TGCA')]}))
+    (tmp_path / 'interpretation_report.json').write_text(json.dumps({
+        'per_sequence': [dict(id=sid, target_mean=2, background_mean=1)
+                         for sid in ('endo', 'design')]}))
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+    master = agent._assemble_master_report('test')
+    assert master.audit_json['sequence_export'] == dict(status='passed', records=2)
+    assert 'ACGT' in (tmp_path / 'final_sequences.fasta').read_text()
