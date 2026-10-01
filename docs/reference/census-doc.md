@@ -333,3 +333,12 @@ variable budgets, and two compute/I/O workers. These are backend configuration
 budgets, **not** a hard process RSS guarantee: metadata, Python, native indexes,
 and concurrent buffers are additional. Results record the exact configuration.
 The aborted benchmark above used the previous unbounded backend defaults.
+
+A single reduced-budget retry used an external 512MiB process-RSS watchdog
+(polling every 100ms) and 480s wall limit. After imports, baseline peak RSS was
+521,880 KiB (509.6MiB). The watchdog stopped the process at 526,424 KiB after
+4.08s, before metadata preflight completed. Consequently this retry provides
+no sampled latency or expression accuracy result. In this environment, import
+baseline alone nearly consumes the authorized process budget; further live
+validation needs separately provisioned resources. See
+`docs/validation/census-expression-bounded-retry-2026-10-01.json`.
