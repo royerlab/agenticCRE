@@ -14,11 +14,10 @@ Two properties these tests pin, in increasing strength:
 1. ``get_all_agents`` returns the biologist alone. This is the WEAK check, and it
    passed while the optimizer stayed reachable — asserting it alone is what let
    the false guarantee survive.
-2. The optimizer is denied through ``disallowed_tools``. ``allowed_tools`` cannot
-   carry this property: ``agent.py`` sets ``permission_mode="bypassPermissions"``,
-   under which the allowlist does not deny. Measured evidence from the same 9
-   sessions: ``Bash`` (17 calls) and ``ToolSearch`` (14 calls) were both used
-   while absent from ``HARNESS_TOOLS``.
+2. The optimizer is denied through ``disallowed_tools`` while preserving the
+   execution profile's existing restrictions. ``allowed_tools`` grants automatic
+   approval; removing a name does not exclude the tool. Optimizer denies remain
+   necessary under both the default tool-only and explicit trusted-shell profiles.
 
 These tests assert the deny reaches the SDK boundary. They do NOT prove the CLI
 refuses an optimizer call at runtime; that needs a live session.
@@ -34,6 +33,7 @@ import pytest
 
 import agenticcre.agent as agent_mod
 from agenticcre.agent import AgenticCREAgent
+from agenticcre.sdk.execution_profile import BLOCKED_BUILTINS, BLOCKED_REPORT_TOOLS
 
 _SCRIPT = (
     Path(__file__).resolve().parents[2]
@@ -62,9 +62,9 @@ def restricted():
         AgenticCREAgent._build_options = saved_build_options
 
 
-def _build(organism="human"):
+def _build(organism="human", **kwargs):
     with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}):
-        return AgenticCREAgent(organism=organism)._build_options("goal")
+        return AgenticCREAgent(organism=organism, **kwargs)._build_options("goal")
 
 
 def test_weak_check_alone_does_not_establish_the_restriction(restricted):
@@ -115,25 +115,63 @@ def test_optimizer_wildcard_removed_from_the_grant(restricted):
     assert "mcp__optimization__*" not in options.allowed_tools
 
 
-def test_deny_is_required_because_the_allowlist_does_not_deny(restricted):
-    """Pin the reason the fix uses ``disallowed_tools``.
+@pytest.mark.parametrize("profile", ["tool-only", "trusted-shell"])
+@pytest.mark.parametrize("hooks", [False, True])
+@pytest.mark.parametrize("use_harness", [False, True])
+def test_eval_denies_compose_with_profile_at_sdk_boundary(restricted, profile, hooks, use_harness):
+    """Evaluation narrows either profile without replacing its existing policy."""
+    options = _build(execution_profile=profile, enable_sdk_hooks=hooks, use_harness=use_harness)
+    denied = set(options.disallowed_tools)
+    assert set(harness.DENIED_OPTIMIZER_TOOLS) <= denied
+    assert len(options.disallowed_tools) == len(denied)
+    if profile == "tool-only":
+        assert options.permission_mode == "default"
+        assert set(BLOCKED_BUILTINS) | set(BLOCKED_REPORT_TOOLS) <= denied
+        assert set(options.tools) == ({"Task", "AskUserQuestion", "ToolSearch"}
+                                      if use_harness else {"ToolSearch"})
+        if not use_harness:
+            assert "mcp__synthesis__*" in denied
+    else:
+        assert options.permission_mode == "bypassPermissions"
+        assert options.tools is None
+        assert not (set(BLOCKED_BUILTINS) & denied)
+    assert "mcp__mammalian__*" in options.allowed_tools
+    assert "mcp__optimization__*" not in options.allowed_tools
+    assert len(options.agents) == (1 if use_harness else 0)
+    # The installed SDK must serialize the composed denies, not just the
+    # underlying application dataclass. No CLI/API execution is needed.
+    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+    options.cli_path = "/unused/claude"
+    command = SubprocessCLITransport(prompt="goal", options=options)._build_command()
+    assert set(command[command.index("--disallowedTools") + 1].split(",")) == denied
 
-    If someone later switches away from ``bypassPermissions``, this test fails
-    and the deny strategy should be revisited. Until then, filtering
-    ``allowed_tools`` cannot carry the guarantee on its own.
-    """
-    options = _build()
-    assert options.permission_mode == "bypassPermissions"
-    assert options.disallowed_tools, (
-        "under bypassPermissions the allowlist does not deny, so an empty "
-        "disallowed_tools means the optimizer stays reachable"
-    )
+
+@pytest.mark.parametrize("profile", ["tool-only", "trusted-shell"])
+def test_eval_application_is_idempotent_and_options_do_not_share_lists(restricted, profile):
+    wrapper = AgenticCREAgent._build_options
+    harness._restrict_to_biologist()
+    assert AgenticCREAgent._build_options is wrapper
+    first = _build(execution_profile=profile)
+    baseline_denies = list(first.disallowed_tools)
+    first.disallowed_tools.append("custom-local-deny")
+    second = _build(execution_profile=profile)
+    assert second.disallowed_tools == baseline_denies
+    assert len(second.disallowed_tools) == len(set(second.disallowed_tools))
+    assert len(second.agents) == 1
 
 
-def test_restriction_does_not_leak_to_unrestricted_agents():
-    """Outside the harness, nothing is denied and all 3 role agents load."""
-    options = _build()
-    assert not (options.disallowed_tools or [])
+@pytest.mark.parametrize("profile", ["tool-only", "trusted-shell"])
+def test_eval_restriction_does_not_leak_to_regular_agents(profile):
+    """Outside evaluation, the requested profile survives and all roles load."""
+    options = _build(execution_profile=profile)
+    denied = set(options.disallowed_tools)
+    assert denied.isdisjoint(harness.DENIED_OPTIMIZER_TOOLS)
+    if profile == "tool-only":
+        assert denied == set(BLOCKED_BUILTINS) | set(BLOCKED_REPORT_TOOLS)
+        assert options.permission_mode == "default"
+    else:
+        assert not denied
+        assert options.permission_mode == "bypassPermissions"
     assert "mcp__optimization__*" in options.allowed_tools
     assert len(options.agents) == 3
 

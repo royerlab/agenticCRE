@@ -228,6 +228,10 @@ class AgenticCREAgent:
             its location is returned in result.metadata["session_dir"].
         max_turns: Maximum agent turns before stopping
         cli_path: Path to Claude CLI binary (auto-detected if None)
+        execution_profile: "tool-only" (default) exposes scientific MCP tools and
+            scoped report I/O without generic shell/file tools. "trusted-shell"
+            explicitly restores unrestricted SDK shell tools and bypassPermissions.
+            Neither profile is an OS sandbox for the scientific implementations.
         confirm_design_plan: When True (default), the orchestrator prompt
             includes the DESIGN_PLAN_CONFIRMATION block — the agent must
             present its plan via AskUserQuestion before launching
@@ -275,7 +279,12 @@ class AgenticCREAgent:
         interactive: bool = False,
         effort: Optional[str] = "xhigh",
         thinking: Optional[Dict[str, Any]] = None,
+        execution_profile: str = "tool-only",
     ):
+        from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+        if execution_profile not in EXECUTION_PROFILES:
+            raise ValueError(f"execution_profile must be one of {EXECUTION_PROFILES}")
+        self.execution_profile = execution_profile
         self.organism = organism
         self.model = model
         self.verbose = verbose
@@ -553,6 +562,39 @@ class AgenticCREAgent:
                     "${SESSION_DIR}", session_dir_str
                 )
 
+        from agenticcre.sdk.execution_profile import (
+            TOOL_ONLY_BUILTINS, BLOCKED_BUILTINS, BLOCKED_REPORT_TOOLS,
+            SESSION_REPORT_TOOLS, TOOL_ONLY_WORKFLOW, TOOL_ONLY_BASELINE_WORKFLOW,
+        )
+        restricted = self.execution_profile == "tool-only"
+        builtin_tools = None
+        disallowed_tools = []
+        if restricted:
+            builtin_tools = list(TOOL_ONLY_BUILTINS) if self.use_harness else ["ToolSearch"]
+            disallowed_tools = list(BLOCKED_BUILTINS) + list(BLOCKED_REPORT_TOOLS)
+            allowed_tools = [
+                name for name in allowed_tools
+                if (name.startswith("mcp__") and not name.startswith("mcp__synthesis__"))
+                or name in builtin_tools
+            ]
+            allowed_tools.append("ToolSearch")
+            if self.use_harness:
+                allowed_tools.extend(["mcp__synthesis__record_step", *SESSION_REPORT_TOOLS])
+                orchestrator_prompt += "\n\n" + TOOL_ONLY_WORKFLOW
+            else:
+                disallowed_tools.append("mcp__synthesis__*")
+                orchestrator_prompt += "\n\n" + TOOL_ONLY_BASELINE_WORKFLOW
+            for agent_def in role_agents.values():
+                agent_def.tools = [
+                    name for name in (agent_def.tools or [])
+                    if name.startswith("mcp__") and name not in BLOCKED_REPORT_TOOLS
+                ]
+                for report_tool in SESSION_REPORT_TOOLS:
+                    if report_tool not in agent_def.tools:
+                        agent_def.tools.append(report_tool)
+                agent_def.prompt += "\n\n" + TOOL_ONLY_WORKFLOW
+        self._result.metadata["execution_profile"] = self.execution_profile
+
         mcp_servers = get_stdio_mcp_configs()
         if session_dir is not None:
             # Per-client snapshots avoid cross-session process-global routing,
@@ -582,6 +624,8 @@ class AgenticCREAgent:
             # duplicated both kwargs (one per side) → SyntaxError.
             hooks=self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else None,
             allowed_tools=allowed_tools,
+            tools=builtin_tools,
+            disallowed_tools=disallowed_tools,
             max_turns=self.max_turns,
             # The SDK buffers one CLI stdout JSON message at a time and aborts
             # above _DEFAULT_MAX_BUFFER_SIZE (1 MB). Long agentic runs exceed
@@ -602,7 +646,7 @@ class AgenticCREAgent:
             # A type checker will flag it; that is a stale annotation, not a bug.
             effort=self.effort,
             thinking=self.thinking,
-            permission_mode="bypassPermissions",
+            permission_mode="default" if restricted else "bypassPermissions",
             env=env,
             cli_path=self.cli_path or _find_claude_cli(),
             stderr=self._handle_stderr,
@@ -810,6 +854,7 @@ class AgenticCREAgent:
         auth_token: Optional[str] = None,
         small_fast_model: Optional[str] = None,
         role_agent_model: Optional[str] = None,
+        execution_profile: str = "tool-only",
     ) -> DesignResult:
         """Run a one-shot design workflow and return results. (See run_once.)"""
         """
@@ -856,6 +901,7 @@ class AgenticCREAgent:
             small_fast_model=small_fast_model,
             role_agent_model=role_agent_model,
             enable_sdk_hooks=False,
+            execution_profile=execution_profile,
         )
         return await agent.run_once(goal)
 

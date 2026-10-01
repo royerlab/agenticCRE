@@ -23,13 +23,13 @@ class TestHarnessToggle:
     def test_harness_off_tool_list_is_baseline(self):
         agent = AgenticCREAgent(use_harness=False)
         options = _build(agent)
-        assert options.allowed_tools == BASELINE_TOOLS
+        assert options.allowed_tools == [t for t in BASELINE_TOOLS if t != "Read"] + ["ToolSearch"]
         # The three leak-prone capabilities are gone:
         assert "Task" not in options.allowed_tools
         assert "AskUserQuestion" not in options.allowed_tools
         assert "mcp__synthesis__*" not in options.allowed_tools
-        # Core scientific tools remain:
-        assert "Read" in options.allowed_tools
+        # Core scientific tools remain; generic file tools are excluded.
+        assert "Read" not in options.allowed_tools
         assert "mcp__prediction__*" in options.allowed_tools
         assert "mcp__mammalian__*" in options.allowed_tools
 
@@ -39,12 +39,15 @@ class TestHarnessToggle:
         assert "do not ask clarifying questions" in options.system_prompt.lower()
         assert "biologist-agent" not in options.system_prompt
 
-    def test_harness_on_is_unchanged(self):
+    def test_harness_on_preserves_roles_with_restricted_tools(self):
         agent = AgenticCREAgent(use_harness=True)  # default
         options = _build(agent)
-        assert options.allowed_tools == HARNESS_TOOLS
         assert "Task" in options.allowed_tools
-        assert "mcp__synthesis__*" in options.allowed_tools
+        assert "mcp__synthesis__record_step" in options.allowed_tools
+        assert "Read" not in options.allowed_tools
+        assert options.permission_mode == "default"
+        assert "Task" in options.allowed_tools
+        assert "mcp__synthesis__read_session_report" in options.allowed_tools
         assert len(options.agents) == 3  # biologist / ai-ml / comp-biologist
 
 

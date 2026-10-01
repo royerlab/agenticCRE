@@ -161,6 +161,10 @@ def design(
              "method, runs without one). An explicit value overrides both the "
              "probe and $AGENTICCRE_DEFAULT_OPTIMIZER.",
     ),
+    execution_profile: str = typer.Option(
+        "tool-only", "--execution-profile",
+        help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
+    ),
 ):
     """
     Design a cis-regulatory element from a natural language goal.
@@ -173,6 +177,9 @@ def design(
         agenticcre design --demo "Design a muscle promoter"  # Replay pre-run results
         agenticcre design --demo --demo-speed 10 "Design muscle promoter"  # Fast playback
     """
+    from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+    if execution_profile not in EXECUTION_PROFILES:
+        raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
     print_banner()
 
     # Handle demo mode first (takes precedence over dry-run)
@@ -223,9 +230,11 @@ def design(
     if dry_run:
         _run_dry_run(goal, organism, model, max_turns, output, verbose, use_ui=not no_ui)
     elif no_ui:
-        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer)
+        _run_plain(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
+                   execution_profile=execution_profile)
     else:
-        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer)
+        _run_with_ui(goal, organism, model, max_turns, output, verbose, execution, slurm_poll, engine, optimizer,
+                     execution_profile=execution_profile)
 
 
 def _run_demo_mode(
@@ -438,6 +447,7 @@ def _run_with_ui(
     slurm_poll_interval: float = 30.0,
     engine: str = "sdk",
     optimizer: str = "auto",
+    execution_profile: str = "tool-only",
 ):
     """Run design with rich UI.
 
@@ -482,6 +492,7 @@ def _run_with_ui(
                 max_turns=max_turns,
                 log_dir=log_dir,
                 repl=False,
+                execution_profile=execution_profile,
             ))
         except KeyboardInterrupt:
             console.print("\n[yellow]Design cancelled by user[/yellow]")
@@ -552,6 +563,7 @@ def _run_plain(
     slurm_poll_interval: float = 30.0,
     engine: str = "sdk",
     optimizer: str = "auto",
+    execution_profile: str = "tool-only",
 ):
     """Run design without rich UI.
 
@@ -594,6 +606,7 @@ def _run_plain(
             max_turns=max_turns,
             confirm_design_plan=False,
             clarify_at_start=False,
+            execution_profile=execution_profile,
         ))
 
         if output:
@@ -906,6 +919,10 @@ def stream_design(
         help="Save reasoning trace + tool calls to this directory "
              "(creates session_<ts>_<id>/ inside)"
     ),
+    execution_profile: str = typer.Option(
+        "tool-only", "--execution-profile",
+        help="SDK tools: 'tool-only' (default) or 'trusted-shell' (unrestricted shell access).",
+    ),
 ):
     """
     Run the AgenticCRE agent with a Claude-Code-like streaming terminal UI.
@@ -932,6 +949,10 @@ def stream_design(
 
     from .stream import StreamingUI
 
+    from agenticcre.sdk.execution_profile import EXECUTION_PROFILES
+    if execution_profile not in EXECUTION_PROFILES:
+        raise typer.BadParameter(f"Choose one of {EXECUTION_PROFILES}", param_hint="--execution-profile")
+
     print_banner()
 
     ui = StreamingUI(
@@ -949,6 +970,7 @@ def stream_design(
             max_turns=max_turns,
             log_dir=str(log_dir) if log_dir else None,
             repl=repl,
+            execution_profile=execution_profile,
         )
     )
 
