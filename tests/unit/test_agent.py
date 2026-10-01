@@ -100,12 +100,12 @@ class TestBuildOptions:
             assert options.hooks is not None
             assert "PreToolUse" in options.hooks
 
-    def test_options_can_disable_sdk_hooks_for_query_mode(self):
+    def test_options_can_disable_logging_hooks_but_keep_headless_guard(self):
         agent = AgenticCREAgent(enable_sdk_hooks=False)
         with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
              patch("agenticcre.agent.get_all_agents", return_value={}):
             options = agent._build_options("Test goal")
-            assert options.hooks is None
+            assert set(options.hooks) == {"PreToolUse"}
 
     def test_options_have_allowed_tools(self):
         agent = AgenticCREAgent()
@@ -521,11 +521,19 @@ class TestGetDesignResult:
         assert result.status == "unverified_sequence"
         assert result.success is False
 
-    def test_pending_with_tool_calls_becomes_completed(self):
+    def test_pending_tool_dispatch_without_result_is_not_completion(self):
         agent = AgenticCREAgent()
         agent._result.tool_calls.append({"tool_name": "test", "tool_input": {}})
         result = agent.get_design_result()
+        assert result.status == "failed"
+        assert result.success is False
+
+    def test_completed_tool_call_becomes_completed(self):
+        agent = AgenticCREAgent()
+        agent._result.tool_calls.append({"tool_name": "test", "tool_input": {}, "tool_output": {"result": []}})
+        result = agent.get_design_result()
         assert result.status == "completed"
+        assert result.success is True
 
     def test_pending_no_calls_becomes_completed(self):
         agent = AgenticCREAgent()
