@@ -181,9 +181,41 @@ def test_handles_missing_metrics():
     assert r.component_scores["complexity"] is not None
 
 
-def test_no_metrics_at_all_zero_composite():
-    r = compute_qc("")  # empty sequence, no metrics
-    assert r.composite_score == 0.0
+@pytest.mark.parametrize("sequence", ["", " ", "ACGTN", "ACGTZ", "AC GT", None])
+def test_invalid_sequence_cannot_receive_qc_pass(sequence):
+    with pytest.raises(ValueError, match="non-empty DNA string"):
+        compute_qc(sequence, target_mean=2.0, background_mean=0.1)
+
+
+@pytest.mark.parametrize("name", ["target_mean", "background_mean", "naturalness"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_measurement_cannot_receive_qc_pass(name, value):
+    kwargs = {"target_mean": 2.0, "background_mean": 0.1, "naturalness": 0.9}
+    kwargs[name] = value
+    with pytest.raises(ValueError, match=name + " must be a finite number"):
+        compute_qc(_good_seq(), **kwargs)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), None])
+@pytest.mark.parametrize("target_mean", [None, 2.0])
+def test_invalid_off_target_is_rejected_even_without_target_mean(value, target_mean):
+    with pytest.raises(ValueError, match="background_per_celltype.*finite number"):
+        compute_qc(_good_seq(), target_mean=target_mean,
+                   background_per_celltype={"valid": 0.1, "invalid": value})
+
+
+def test_absent_optional_measurements_keep_sequence_only_scoring():
+    implicit = compute_qc(_good_seq())
+    explicit = compute_qc(_good_seq(), target_mean=None, background_mean=None,
+                          naturalness=None, background_per_celltype=None)
+    assert explicit.to_dict() == implicit.to_dict()
+    assert implicit.component_scores["expression"] is None
+    assert implicit.component_scores["specificity"] is None
+    assert implicit.component_scores["naturalness"] is None
+
+
+def test_lowercase_dna_keeps_existing_scores():
+    assert compute_qc(_good_seq().lower()).to_dict() == compute_qc(_good_seq()).to_dict()
 
 
 def test_motif_preservation_full():

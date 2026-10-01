@@ -387,6 +387,16 @@ COMPONENT_WEIGHTS: Dict[str, float] = {
 }
 
 
+def _require_finite_metric(name: str, value: float) -> None:
+    """Reject invalid measurements instead of turning them into QC evidence."""
+    try:
+        finite = math.isfinite(value)
+    except (TypeError, ValueError, OverflowError):
+        finite = False
+    if not finite:
+        raise ValueError(f"{name} must be a finite number; got {value!r}")
+
+
 def compute_qc(
     sequence: str,
     target_mean: Optional[float] = None,
@@ -406,7 +416,26 @@ def compute_qc(
     Returns:
         ``CREQualityReport`` with overall status, composite score, blocking
         issues, warnings, and recommendations.
+
+    Raises:
+        ValueError: The sequence is empty or contains bases other than A/C/G/T,
+            or a supplied measurement is not finite. ``None`` for an optional
+            scalar means unmeasured; an invalid supplied value is never omitted
+            from scoring or treated as a successful measurement.
     """
+    if not isinstance(sequence, str) or not sequence or set(sequence.upper()) - set("ACGT"):
+        raise ValueError("sequence must be a non-empty DNA string containing only A/C/G/T")
+    for name, value in (
+        ("target_mean", target_mean),
+        ("background_mean", background_mean),
+        ("naturalness", naturalness),
+    ):
+        if value is not None:
+            _require_finite_metric(name, value)
+    if background_per_celltype is not None:
+        for celltype, value in background_per_celltype.items():
+            _require_finite_metric(f"background_per_celltype[{celltype!r}]", value)
+
     # Build metrics
     metrics = CREQualityMetrics(
         target_mean=target_mean,
