@@ -651,7 +651,7 @@ class CensusTools:
             raise ValueError("max_cells must be an integer >= 2")
         if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
             raise ValueError("seed must be a nonnegative integer")
-        if not gene_ids or any(not isinstance(g, str) or not g.strip() for g in gene_ids):
+        if not isinstance(gene_ids, (list, tuple)) or not gene_ids or any(not isinstance(g, str) or not g.strip() for g in gene_ids):
             raise ValueError("gene_ids must contain nonempty Ensembl IDs")
         import numpy as np
         import hashlib

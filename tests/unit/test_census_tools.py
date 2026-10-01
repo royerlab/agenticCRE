@@ -840,3 +840,10 @@ def test_expression_sampling_sorted_reproducible_and_joinid_aligned():
             assert result['genes'][0]['feature_id'] == 'ENSG1'
             assert result['genes'][0]['mean'] == 9.
     assert selected[0] == selected[1]
+
+
+@pytest.mark.parametrize('gene_ids', ['ENSG1', [], [None], ['']])
+def test_expression_rejects_malformed_gene_list(gene_ids):
+    from agenticcre.tools.census_tools import CensusTools
+    with pytest.raises(ValueError, match='gene_ids'):
+        CensusTools().validate_expression(gene_ids, 'T cell')
