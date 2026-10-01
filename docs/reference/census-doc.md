@@ -322,3 +322,14 @@ full-population comparison. This shows the row cap alone does not establish
 latency or process-memory bounds: SOMA/backend overhead exceeded a simple
 three-gene array estimate. No mean/variance accuracy claim follows from this
 aborted run. See `docs/validation/census-expression-cap-2026-10-01.json`.
+
+Inspection of the installed Census source found 1GiB initial buffers for both
+`py.init_buffer_bytes` and `soma.init_buffer_bytes`; the native SOMA context
+reported 128 compute/I/O workers, a 10GiB total reader budget, and 5/10GiB fixed/
+variable read budgets. The mean/variance helper prefetches one Arrow batch,
+while its accumulator size scales with gene count. Expression validation now
+passes explicit 8MiB initial buffers, a 128MiB total reader budget, 64MiB fixed/
+variable budgets, and two compute/I/O workers. These are backend configuration
+budgets, **not** a hard process RSS guarantee: metadata, Python, native indexes,
+and concurrent buffers are additional. Results record the exact configuration.
+The aborted benchmark above used the previous unbounded backend defaults.

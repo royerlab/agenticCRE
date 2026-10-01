@@ -847,3 +847,18 @@ def test_expression_rejects_malformed_gene_list(gene_ids):
     from agenticcre.tools.census_tools import CensusTools
     with pytest.raises(ValueError, match='gene_ids'):
         CensusTools().validate_expression(gene_ids, 'T cell')
+
+
+def test_expression_memory_config_is_supported_and_passed_to_open():
+    from agenticcre.tools.census_tools import CensusTools, EXPRESSION_TILEDB_CONFIG
+    import tiledbsoma
+    # Native validation catches misspelled/unsupported settings, without network.
+    context = tiledbsoma.SOMATileDBContext(tiledb_config=EXPRESSION_TILEDB_CONFIG)
+    actual = context.native_context.config()
+    for key, value in EXPRESSION_TILEDB_CONFIG.items():
+        assert int(actual[key]) == value
+    open_p, mv_p = TestValidateExpressionEdgeCases()._patch_query_yielding(0, 0)
+    with open_p, mv_p, patch('cellxgene_census.open_soma', wraps=__import__('cellxgene_census').open_soma) as opened:
+        result = CensusTools().validate_expression(['ENSG1'], 'T cell')
+        assert opened.call_args.kwargs['tiledb_config'] == EXPRESSION_TILEDB_CONFIG
+        assert result['tiledb_config'] == EXPRESSION_TILEDB_CONFIG

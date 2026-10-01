@@ -31,6 +31,19 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 # Update this string when a newer LTS is released and we've validated it.
 DEFAULT_CENSUS_VERSION = "2025-11-08"
 
+# Interactive expression queries must not inherit Census's 1 GiB initial
+# buffers and TileDB's multi-GiB/host-wide parallel reader defaults. These are
+# backend budgets, not a hard process RSS limit (metadata/Python remain extra).
+EXPRESSION_TILEDB_CONFIG = {
+    "py.init_buffer_bytes": 8 * 1024**2,
+    "soma.init_buffer_bytes": 8 * 1024**2,
+    "sm.mem.total_budget": 128 * 1024**2,
+    "sm.memory_budget": 64 * 1024**2,
+    "sm.memory_budget_var": 64 * 1024**2,
+    "sm.compute_concurrency_level": 2,
+    "sm.io_concurrency_level": 2,
+}
+
 # organism short-name → (TileDB column value, get_anndata kwarg)
 ORGANISM_MAP: Dict[str, Tuple[str, str]] = {
     "human": ("homo_sapiens", "Homo sapiens"),
@@ -673,7 +686,9 @@ class CensusTools:
         ids_quoted = ", ".join(f"'{gid}'" for gid in gene_ids)
         var_value_filter = f"feature_id in [{ids_quoted}]"
 
-        with cellxgene_census.open_soma(census_version=self.census_version) as census:
+        with cellxgene_census.open_soma(
+            census_version=self.census_version, tiledb_config=dict(EXPRESSION_TILEDB_CONFIG)
+        ) as census:
             obs = cellxgene_census.get_obs(
                 census, org_api, column_names=["soma_joinid"],
                 value_filter=obs_value_filter,
@@ -683,6 +698,7 @@ class CensusTools:
             if n_matching > max_cells:
                 ids = np.sort(np.random.default_rng(seed).choice(ids, max_cells, replace=False))
             sampling = {
+                "tiledb_config": dict(EXPRESSION_TILEDB_CONFIG),
                 "n_cells_matching": n_matching, "max_cells": max_cells,
                 "seed": seed, "subsampled": n_matching > max_cells,
                 "sampling_method": "uniform_without_replacement",
