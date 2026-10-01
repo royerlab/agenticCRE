@@ -67,6 +67,9 @@ def validate_claims(text, ranked):
         return result
     by_id = {}
     for row in ranked:
+        if not isinstance(row, dict) or not isinstance(row.get('seq_id'), str):
+            result['error'] = 'malformed ranked evidence or sequence ID'
+            return result
         by_id.setdefault(row['seq_id'], []).append(row)
     for claim in claims:
         check = {'claim': claim, 'status': 'failed'}

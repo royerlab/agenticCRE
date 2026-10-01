@@ -173,3 +173,8 @@ def test_empty_analysis_vs_attempted_design_export(tmp_path, attempted):
     agent._hooks.session_dir = tmp_path
     master = agent._assemble_master_report('analysis')
     assert master.audit_json['sequence_export']['status'] == ('failed' if attempted else 'not_applicable')
+
+
+def test_malformed_ranked_id_fails_claim_gate_without_crash():
+    assert check(dict(metric='target_mean', seq_ids=['x'], comparison='eq', threshold=1),
+                 [dict(seq_id=['x'], target_mean=1, background_mean=1)])['status'] == 'failed'
