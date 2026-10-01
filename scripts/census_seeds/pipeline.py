@@ -91,12 +91,23 @@ def main():
             import math
             if any(not math.isfinite(float(row['specificity'])) for row in history):
                 raise ValueError('Nonfinite trajectory specificity')
-            winner = [row for row in history if int(row['round']) == result['best_iteration']]
+            best_iteration = result.get('best_iteration')
+            if isinstance(best_iteration, bool) or not isinstance(best_iteration, int) or best_iteration < 0:
+                raise ValueError('best_iteration must be a nonnegative integer')
+            seed = artifact['seed']
+            initial = [row for row in history if int(row['round']) == 0]
+            if len(initial) != 1 or initial[0].get('sequence') != seed['sequence'] or len(seed['sequence']) != seed['length']:
+                raise ValueError('Trajectory round zero does not match seed lineage')
+            winner = [row for row in history if int(row['round']) == best_iteration]
             if len(winner) != 1:
                 raise ValueError('Expected exactly one trajectory row for best_iteration')
             score = float(winner[0]['specificity'])
             if not math.isfinite(float(result['best_score'])) or not math.isclose(score, float(result['best_score']), rel_tol=1e-6, abs_tol=1e-8):
                 raise ValueError('Winner trajectory score disagrees with best_score')
+            if score < max(float(row['specificity']) for row in history) - 1e-8:
+                raise ValueError('Declared winner is not the trajectory optimum')
+            if len(result['best_sequence']) != seed['length']:
+                raise ValueError('Winner sequence length disagrees with seed')
             if winner[0].get('sequence') != result['best_sequence']:
                 raise ValueError('Winner trajectory sequence disagrees with best_sequence')
             rows.append({'feature_id': artifact['seed']['feature_id'], 'best_specificity': score,

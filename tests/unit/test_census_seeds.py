@@ -75,9 +75,9 @@ def test_cli_extract_and_rank_local_artifacts(references, tmp_path, monkeypatch)
     artifacts = []
     for i, seed in enumerate(seeds):
         trajectory = tmp_path / f'{i}.csv'
-        trajectory.write_text(f'round,specificity,sequence\n0,0,AAAA\n1,{i},CCCC\n2,-1,GGGG\n')
+        trajectory.write_text(f"round,specificity,sequence\n0,0,{seed['sequence']}\n1,{i},{'C' * 200}\n2,-1,{'G' * 200}\n")
         artifact = tmp_path / f'{i}.json'
-        artifact.write_text(json.dumps({'seed': seed, 'optimizer_config': {'model': 'fixture'}, 'result': {'output_csv': str(trajectory), 'model': 'fixture', 'organism': 'human', 'objective': 'difference', 'objective_formula': 'T - B', 'prediction_scale': 'native_model_output', 'target_indices': [0], 'off_target_indices': [1], 'best_iteration': 1, 'best_score': i, 'best_sequence': 'CCCC'}}))
+        artifact.write_text(json.dumps({'seed': seed, 'optimizer_config': {'model': 'fixture'}, 'result': {'output_csv': str(trajectory), 'model': 'fixture', 'organism': 'human', 'objective': 'difference', 'objective_formula': 'T - B', 'prediction_scale': 'native_model_output', 'target_indices': [0], 'off_target_indices': [1], 'best_iteration': 1, 'best_score': i, 'best_sequence': 'C' * 200}}))
         artifacts.append(str(artifact))
     ranked = tmp_path / 'ranked.tsv'
     monkeypatch.setattr('sys.argv', ['pipeline', 'rank', *artifacts, '--output', str(ranked)])
@@ -91,7 +91,8 @@ def test_cli_extract_and_rank_local_artifacts(references, tmp_path, monkeypatch)
         ('model', 'other-model', 'resolved'),
         ('best_score', 99, 'disagrees'),
         ('best_iteration', 77, 'exactly one'),
-        ('best_sequence', 'TTTT', 'sequence'),
+        ('best_sequence', 'T' * 200, 'sequence'),
+        ('best_iteration', True, 'nonnegative integer'),
     ]:
         changed = json.loads(json.dumps(original))
         changed['result'][field] = value
@@ -105,3 +106,10 @@ def test_cli_extract_and_rank_local_artifacts(references, tmp_path, monkeypatch)
         trajectory.write_text(content)
         with pytest.raises(ValueError, match=message):
             module.main()
+
+    trajectory.write_text(f"round,specificity,sequence\n0,0,{original['seed']['sequence']}\n1,0,{'C' * 200}\n2,9,{'G' * 200}\n")
+    with pytest.raises(ValueError, match='not the trajectory optimum'):
+        module.main()
+    trajectory.write_text(f"round,specificity,sequence\n0,0,{'T' * 200}\n1,0,{'C' * 200}\n")
+    with pytest.raises(ValueError, match='seed lineage'):
+        module.main()
