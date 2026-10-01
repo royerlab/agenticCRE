@@ -1,6 +1,6 @@
 """Golden pins for the canonical ``log_gap`` definition.
 
-Sixteen sites under ``src/agenticcre/`` compute a target-vs-background log gap.
+Fifteen sites under ``src/agenticcre/`` compute a target-vs-background log gap.
 The name ``log_gap`` was attached to more than one of the quantities they
 produce. This module pins the canonical definition, and pins the inventory
 itself, so a change to any formula fails a test instead of moving a published
@@ -246,7 +246,9 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
     count twice.
     """
     _auditor, sites = _audit_sites()
-    assert len(sites) == 16
+    # The gReLU trajectory fallback now uses its native-output difference,
+    # matching the optimizer (#372); its former logarithmic site was removed.
+    assert len(sites) == 15
 
     forms = {}
     for site in sites:
@@ -279,7 +281,6 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
         "src/agenticcre/sdk/tools/pareto_tools.py": {
             ("ln", "ratio_epsilon", "ratio_epsilon")
         },
-        "src/agenticcre/tools/grelu_tools.py": {("ln", "1e-06", "1e-06")},
         "src/agenticcre/tools/zebrafish_decima_tools.py": {
             ("ln", "ratio_epsilon", "ratio_epsilon"),
             ("ln", "eps", "eps"),
@@ -844,10 +845,9 @@ def test_the_non_canonical_epsilons_are_still_where_we_say_they_are():
         rel = str(Path(site["file"]).relative_to(REPO_ROOT))
         by_path.setdefault(rel, []).append(site)
 
-    grelu = by_path["src/agenticcre/tools/grelu_tools.py"]
-    assert len(grelu) == 1
-    assert grelu[0]["target_epsilon"] == "1e-06"
-    assert grelu[0]["background_epsilon"] == "1e-06"
+    # gReLU's legacy log_gap alias is explicitly a native-output difference.
+    # Neither that optimizer nor its CSV fallback should introduce logarithms.
+    assert "src/agenticcre/tools/grelu_tools.py" not in by_path
 
     from agenticcre.sdk.qc import QC_LOG_GAP_EPSILON
 
@@ -867,14 +867,12 @@ def test_the_non_canonical_epsilons_are_still_where_we_say_they_are():
 
 
 def test_the_grelu_optimizer_score_is_not_a_log_gap_at_all():
-    """The quantity gReLU ships under objective="log_gap".
+    """gReLU difference and its deprecated log_gap alias use native outputs.
 
-    The 1e-6 log form above is only the trajectory-CSV fallback. The optimizer
-    builds a Specificity transform with compare_func="subtract" and
-    off_aggfunc="max" and returns its prediction_score, which is the target
-    mean minus the LARGEST background with no logarithm. Recorded here because
-    it is the open item this branch does not fix, and it must not be quietly
-    forgotten.
+    The optimizer builds a Specificity transform with compare_func="subtract"
+    and off_aggfunc="max" and returns its prediction_score: target mean minus
+    the LARGEST background, with no logarithm. The signed-output and CSV
+    regressions in test_grelu_objective_semantics.py exercise that behavior.
     """
     grelu_source = (
         REPO_ROOT / "src/agenticcre/tools/grelu_tools.py"
