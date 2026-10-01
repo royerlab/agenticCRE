@@ -34,13 +34,17 @@ rather than RNA expression specificity.
   resolution.
 - **Composite metrics:**
   - ``target_mean`` — mean accessibility in target cell types.
-  - ``background_mean`` — mean accessibility in non-target cell types.
-  - ``log_gap`` — within-CATlas accessibility specificity.
+  - ``background_mean`` — optimizer uses the maximum non-target accessibility.
+  - ``difference`` — target mean minus maximum off-target accessibility.
 - **Interpretation caveat:** accessibility ≠ expression. A sequence
   that scores high accessibility in target cell types may not drive
   cell-type-specific transcription. Pair with ``grelu-borzoi`` RNA
   prediction in the comp-biologist's off-target audit if expression
   is the downstream readout.
+
+Legacy `objective="log_gap"` is a deprecated alias for the same native-output
+`difference`; preserve the returned objective provenance rather than calling it
+a logarithmic ratio. Zebrafish Decima's `log_gap` is a different objective.
 
 ## Default parameters
 
@@ -48,7 +52,7 @@ rather than RNA expression specificity.
 |---|---|---|
 | ``flank_construct`` | ``AAVS1_human`` | Same hg38 chr19 site as gReLU-Borzoi default. |
 | ``max_iterations`` (ISM) | 100 | Same convergence heuristic. |
-| ``epsilon`` (log_gap) | 0.01 | — |
+| ``objective`` | ``difference`` | Native-output target mean minus maximum off-target; no extra logarithm. |
 | ``conda env`` | ``gReLu`` | — |
 | ``GPU memory`` | ~12 GB forward | Smaller than Borzoi (~24 GB) — A40 sufficient. |
 

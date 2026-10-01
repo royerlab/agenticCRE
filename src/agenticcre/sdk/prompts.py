@@ -566,7 +566,7 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 - **Timepoint not specified** → default to 16hpf
 - **Sequence length not specified** → default to 200bp
 - **Reporter/cargo not specified** → default to the realistic scaffold: mNeonGreen + mouse β-globin minimal promoter + SV40 polyA @ pIGLET14a (enhancer optimized upstream of the promoter). Legacy EBFP @ MHB via legacy_scaffold=True.
-- **Objective function not specified** → default to log_gap
+- **Objective function not specified** → default to log_gap for zebrafish Decima; difference for mammalian gReLU
 - **Specificity level not specified** → default to high specificity
 - **Element type not specified** → default to enhancer
 - **Number of iterations not specified** → default to 100
@@ -581,7 +581,22 @@ a default would likely produce a wrong design. Limit to 1 question per session.
 # start, D-6) and REGULATORY_DESIGN_KNOWLEDGE (M1-domain). Edit here and
 # both surfaces stay in sync.
 
-EXPERIMENT_OBJECTIVE_TABLE = """
+GRELU_OBJECTIVE_GUIDANCE = """
+For mammalian gReLU optimization, use objective="difference" by default:
+T - B on native model outputs, where T is the target mean and B the maximum
+non-target score after summing length bins. MPRA-Gosai outputs signed log2FC;
+never take an additional logarithm. gReLU's historical "log_gap" name is a
+deprecated alias for this same difference, with unchanged numeric scores.
+Do not describe gReLU difference scores as a logarithmic ratio in reports.
+Retain the returned objective, objective_requested, objective_formula and
+prediction_scale. "fold_change" is native-scale division, not a biological
+expression fold change for signed MPRA scores. Zebrafish Decima's log_gap
+remains log(T+epsilon) - log(B+epsilon), a different objective.
+"""
+
+EXPERIMENT_OBJECTIVE_TABLE = GRELU_OBJECTIVE_GUIDANCE + """
+The following experiment recommendations apply to zebrafish Decima. Use the
+model-specific gReLU convention above for mammalian models.
 | Downstream experiment       | Recommended objective                       | Rationale                                                        |
 |-----------------------------|---------------------------------------------|------------------------------------------------------------------|
 | in situ HCR                 | log_gap                                     | Specificity vs background dominates signal-to-noise              |

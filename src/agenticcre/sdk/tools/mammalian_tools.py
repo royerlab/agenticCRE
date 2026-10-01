@@ -316,7 +316,7 @@ def mammalian_optimize(
     element_length: int = 200,
     element_window: Optional[List[int]] = None,
     max_iterations: int = 100,
-    objective: str = "log_gap",
+    objective: str = "difference",
     seed: Optional[int] = None,
     output_csv: Optional[str] = None,
     batch_size: int = 64,
@@ -588,7 +588,15 @@ MAMMALIAN_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "element_length": {"type": "integer", "default": 200},
                 "element_window": {"type": "array", "items": {"type": "integer"}},
                 "max_iterations": {"type": "integer", "default": 100},
-                "objective": {"type": "string", "default": "log_gap"},
+                "objective": {
+                    "type": "string", "default": "difference",
+                    "enum": ["difference", "fold_change", "log_gap"],
+                    "description": (
+                        "difference: T - B on native model outputs; fold_change: T / B. "
+                        "T=mean target, B=max off-target after length pooling. "
+                        "log_gap is a deprecated difference alias, not a logarithm."
+                    ),
+                },
                 "seed": {"type": "integer"},
                 "output_csv": {"type": "string"},
                 "insertion_site": {"type": "string"},

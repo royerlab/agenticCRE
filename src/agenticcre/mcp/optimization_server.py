@@ -736,8 +736,8 @@ async def rank_candidates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "Optimize a DNA sequence for cell-type specificity using ISM directed "
         "evolution against a gReLU model. Supports Borzoi (human/mouse, 524kb), "
         "ATAC-CATlas (human, 204 cell types), and MPRA-Gosai (human, "
-        "K562/HepG2/SKNSH — replaces CODA/Malinois). Default objective is log_gap "
-        "(log(mean_on) - log(max_off)). Trajectory CSV is compatible with the "
+        "K562/HepG2/SKNSH — replaces CODA/Malinois). Default objective is difference "
+        "(mean_on - max_off on native outputs; no logarithm). Trajectory CSV is compatible with the "
         "agenticCRE ISM viewer. For Borzoi, pre-wrap the element in AAVS1/Rosa26 "
         "flanks via the construct registry",
         "grelu_optimize",
@@ -789,8 +789,9 @@ async def rank_candidates_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             },
             "objective": {
                 "type": "string",
-                "enum": ["log_gap", "fold_change"],
-                "default": "log_gap",
+                "enum": ["difference", "fold_change", "log_gap"],
+                "default": "difference",
+                "description": "T - B on native outputs; legacy log_gap is a deprecated difference alias, not a logarithm.",
             },
             "seed": {
                 "type": "integer",
@@ -1021,8 +1022,8 @@ _GRELU_ONLY_KEYS = frozenset({
         "Optimize a DNA sequence for cell-type specificity. Dispatches "
         "to Decima for zebrafish (``model='decima'``/``'daniodecima'``) "
         "or to gReLU for human/mouse (``model='grelu-borzoi' | "
-        "'grelu-catlas' | 'grelu-mpra-gosai'``). Default objective is "
-        "log_gap (best for lightsheet imaging / transgenic reporters)",
+        "'grelu-catlas' | 'grelu-mpra-gosai'``). Defaults: Decima log_gap "
+        "(logarithmic ratio); gReLU difference (native-output T - B)",
         "optimize_sequence",
         when_to_use=(
             "Use as the default optimizer; pick the right model via the "
@@ -1066,17 +1067,18 @@ _GRELU_ONLY_KEYS = frozenset({
                     "simple", "log_gap", "target_only", "similarity_weighted",
                     "min_gap", "hybrid_ratio", "hybrid_weighted_ratio",
                     "two_phase", "bent_min_gap", "bent_mean_gap",
-                    "bent_offtarget_gap", "fold_change",
+                    "bent_offtarget_gap", "fold_change", "difference",
                 ],
                 "description": (
                     "Optimization objective. Accepted values depend on the "
                     "underlying tool: Decima accepts every value above except "
-                    "fold_change; gReLU (model=grelu-*) accepts ONLY log_gap "
-                    "and fold_change. Default is log_gap (valid for both). "
+                    "fold_change and difference; gReLU accepts difference (default), "
+                    "fold_change (native-scale division), and deprecated log_gap "
+                    "(alias for difference; no logarithm). Omitted objective uses "
+                    "the backend default: log_gap for Decima, difference for gReLU. "
                     "Decima raises on an unrecognised value rather than "
                     "silently scoring as 'simple'."
                 ),
-                "default": "log_gap",
             },
             "max_iterations": {
                 "type": "integer",

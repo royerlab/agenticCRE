@@ -228,6 +228,7 @@ class TestOptimizeSequence:
             "round", "position", "base", "specificity",
             "target_mean", "background_mean", "sequence",
             "time_elapsed", "converged",
+            "objective", "objective_requested", "objective_formula", "prediction_scale",
         ]
         assert header == expected
 

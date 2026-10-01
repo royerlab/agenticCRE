@@ -29,6 +29,7 @@ from __future__ import annotations
 import csv
 import os
 import time
+import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -170,17 +171,11 @@ class GReLUTools:
         df = self._tasks_df
 
         if contains is not None:
-            mask = np.zeros(len(df), dtype=bool)
-            for col in df.columns:
-                if df[col].dtype == object:
-                    mask |= (
-                        df[col].astype(str).str.contains(contains, case=False, na=False)
-                    ).to_numpy()
-            df = df[mask]
+            df = df[self._match_task_text(df, contains)]
 
         if assay is not None and "assay" in df.columns:
             df = df[
-                df["assay"].astype(str).str.contains(assay, case=False, na=False)
+                df["assay"].astype(str).str.contains(assay, case=False, na=False, regex=False)
             ]
 
         return {
@@ -195,11 +190,26 @@ class GReLUTools:
             ).to_dict(orient="records"),
         }
 
+    @staticmethod
+    def _match_task_text(df, query: str, *, exact_first: bool = False) -> np.ndarray:
+        """Match label text literally; punctuation is part of the label."""
+        columns = df.select_dtypes(include=["object", "string", "category"]).columns
+        mask = np.zeros(len(df), dtype=bool)
+        if exact_first:
+            for col in columns:
+                mask |= df[col].astype(str).str.casefold().eq(query.casefold()).to_numpy()
+            if mask.any():
+                return mask
+        for col in columns:
+            mask |= df[col].astype(str).str.contains(
+                query, case=False, na=False, regex=False
+            ).to_numpy()
+        return mask
+
     def _resolve_celltypes(
         self, names_or_idx: List[Union[str, int]]
     ) -> List[int]:
-        """Resolve a mixed list of integer indices and string substring queries
-        to a sorted, deduplicated list of track indices."""
+        """Resolve indices or literal labels (exact first, substring fallback)."""
         if not names_or_idx:
             return []
         self._load_model()
@@ -216,12 +226,10 @@ class GReLUTools:
                 indices.append(idx)
                 continue
 
-            mask = np.zeros(len(df), dtype=bool)
-            for col in df.columns:
-                if df[col].dtype == object:
-                    mask |= (
-                        df[col].astype(str).str.contains(str(item), case=False, na=False)
-                    ).to_numpy()
+            query = str(item).strip()
+            if not query:
+                raise ValueError("Celltype query must not be empty or whitespace.")
+            mask = self._match_task_text(df, query, exact_first=True)
             found = df.index[mask].tolist()
             if not found:
                 raise ValueError(
@@ -310,7 +318,7 @@ class GReLUTools:
         element_length: int = 200,
         element_window: Optional[Tuple[int, int]] = None,
         max_iterations: int = 100,
-        objective: str = "log_gap",
+        objective: str = "difference",
         seed: Optional[int] = None,
         output_csv: Optional[str] = None,
         batch_size: int = 64,
@@ -323,6 +331,30 @@ class GReLUTools:
         `Specificity` prediction transform. Post-processes the returned
         DataFrame into a CSV matching `agenticcre/cli/ism_viewer.py` schema.
         """
+        # All SDK/MCP routes, including mammalian and generic dispatchers,
+        # converge here. Enforce cost ceilings before loading a model.
+        from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
+
+        objective_requested = objective
+        objective_warning = None
+        if objective == "log_gap":
+            objective = "difference"
+            objective_warning = (
+                "gReLU objective='log_gap' is a deprecated alias for 'difference': "
+                "T - B on native model outputs, without taking logarithms. "
+                "Scores are unchanged. Use objective='difference'. "
+                "Zebrafish Decima log_gap remains a distinct logarithmic objective."
+            )
+            warnings.warn(objective_warning, DeprecationWarning, stacklevel=2)
+        if objective not in {"difference", "fold_change"}:
+            raise ValueError(
+                f"objective must be 'difference' or 'fold_change' "
+                f"('log_gap' is a deprecated alias for difference); got {objective!r}"
+            )
+        objective_formula = "T - B" if objective == "difference" else "T / B"
+        max_iterations = clamp_opt_iterations(max_iterations)
+        if max_iterations < 0:
+            raise ValueError("max_iterations and AGENTICCRE_MAX_OPT_ITERS must be non-negative")
         self._load_model()
         import torch
         import grelu.design
@@ -366,14 +398,10 @@ class GReLUTools:
             )
         positions = list(range(element_window[0], element_window[1]))
 
-        if objective == "log_gap":
+        if objective == "difference":
             compare_func = "subtract"
-        elif objective == "fold_change":
-            compare_func = "divide"
         else:
-            raise ValueError(
-                f"objective must be 'log_gap' or 'fold_change'; got {objective!r}"
-            )
+            compare_func = "divide"
 
         spec_transform = Specificity(
             on_tasks=target_idx,
@@ -403,26 +431,35 @@ class GReLUTools:
             )
 
         start_time = time.time()
-        evolve_df = grelu.design.evolve(
-            seqs=[start_sequence],
-            model=self._model,
-            method="ism",
-            prediction_transform=spec_transform,
-            max_iter=max_iterations,
-            positions=positions,
-            devices=self.device,
-            num_workers=num_workers,
-            batch_size=evolve_batch_size,
-            for_each=True,
-            return_seqs="all",
-            # Do not ask gReLU to return predictions for every candidate mutant.
-            # For Borzoi, this can materialize thousands of 524 kb predictions
-            # during a post-evolve gather and OOM the job.  We only need the
-            # best sequence per iteration for the AgenticCRE trajectory CSV, so
-            # we re-predict that small list below.
-            return_preds=False,
-            verbose=verbose,
-        )
+        # evolve attaches the objective to this cached model, but some gReLU
+        # versions only reset it on success. Restore prior state on every exit,
+        # including OOM/cancellation, so later predictions retain their task axis.
+        previous_transform = getattr(self._model, "transform", None)
+        try:
+            evolve_df = grelu.design.evolve(
+                seqs=[start_sequence],
+                model=self._model,
+                method="ism",
+                prediction_transform=spec_transform,
+                max_iter=max_iterations,
+                positions=positions,
+                devices=self.device,
+                num_workers=num_workers,
+                batch_size=evolve_batch_size,
+                for_each=True,
+                return_seqs="all",
+                # Do not ask gReLU to return predictions for every candidate mutant.
+                # For Borzoi, this can materialize thousands of 524 kb predictions
+                # during a post-evolve gather and OOM the job.  We only need the
+                # best sequence per iteration for the AgenticCRE trajectory CSV, so
+                # we re-predict that small list below.
+                return_preds=False,
+                verbose=verbose,
+            )
+        finally:
+            self._model.reset_transform()
+            if previous_transform is not None:
+                self._model.add_transform(previous_transform)
         elapsed = time.time() - start_time
 
         best_seqs_per_iter = self._extract_best_per_iter(evolve_df, start_sequence)
@@ -458,6 +495,8 @@ class GReLUTools:
             bm_vals,
             compare_func,
             start_time,
+            objective=objective,
+            objective_requested=objective_requested,
         )
         if verbose:
             print(f"  Wrote trajectory: {output_csv}")
@@ -479,6 +518,10 @@ class GReLUTools:
             "background_mean_final": float(bm_vals[-1]),
             "num_iterations": int(max_iterations),
             "objective": objective,
+            "objective_requested": objective_requested,
+            "objective_formula": objective_formula,
+            "objective_warning": objective_warning,
+            "prediction_scale": "native_model_output",
             "output_csv": output_csv,
             "time_elapsed": float(elapsed),
             "model": self.model_name,
@@ -543,6 +586,8 @@ class GReLUTools:
         bm_vals: np.ndarray,
         compare_func: str,
         start_time: float,
+        objective: str = "difference",
+        objective_requested: Optional[str] = None,
     ) -> None:
         """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP."""
         import pandas as pd
@@ -578,6 +623,10 @@ class GReLUTools:
                     "sequence",
                     "time_elapsed",
                     "converged",
+                    "objective",
+                    "objective_requested",
+                    "objective_formula",
+                    "prediction_scale",
                 ]
             )
             n_iters = len(best_seqs_per_iter)
@@ -587,11 +636,12 @@ class GReLUTools:
                 if "specificity" in info:
                     spec_val = info["specificity"]
                 elif compare_func == "subtract":
-                    spec_val = float(
-                        np.log(tm_vals[i] + 1e-6) - np.log(bm_vals[i] + 1e-6)
-                    )
+                    spec_val = float(tm_vals[i] - bm_vals[i])
                 else:
-                    spec_val = float(tm_vals[i] / (bm_vals[i] + 1e-6))
+                    # Match Specificity's native-scale division exactly; adding
+                    # an epsilon here would silently change the scored objective.
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        spec_val = float(np.divide(tm_vals[i], bm_vals[i]))
                 writer.writerow(
                     [
                         i,
@@ -603,5 +653,9 @@ class GReLUTools:
                         seq,
                         f"{time.time() - start_time:.1f}",
                         "True" if i == final_iter else "False",
+                        objective,
+                        objective_requested or objective,
+                        "T - B" if compare_func == "subtract" else "T / B",
+                        "native_model_output",
                     ]
                 )

@@ -127,7 +127,7 @@ def grelu_optimize(
     element_length: int = 200,
     element_window: Optional[List[int]] = None,
     max_iterations: int = 100,
-    objective: str = "log_gap",
+    objective: str = "difference",
     seed: Optional[int] = None,
     output_csv: Optional[str] = None,
     batch_size: int = 64,
@@ -160,9 +160,13 @@ def grelu_optimize(
             is allowed to mutate. If None, a central window of `element_length`
             is used.
         max_iterations: ISM rounds (default 100).
-        objective: "log_gap" (subtract, off_aggfunc=max) or "fold_change"
-            (divide, off_aggfunc=max). Default "log_gap" matches our existing
-            Decima ISM objective.
+        objective: "difference" (default): T - B on native model outputs,
+            where T is the mean target and B the maximum off-target after
+            summing length bins. "fold_change" computes T / B on that same
+            scale; it is not an expression fold change for signed MPRA log2FC.
+            Legacy "log_gap" is a deprecated alias for "difference", with
+            unchanged scores and explicit requested/resolved provenance. No
+            extra logarithm is applied, including for signed/zero MPRA outputs.
         seed: torch seed for reproducibility.
         output_csv: trajectory CSV path. Auto-named if None.
         batch_size, num_workers: passed to `grelu.design.evolve`.
@@ -316,8 +320,10 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "name": "grelu_optimize",
         "description": (
             "Optimize a DNA sequence for cell-type specificity using ISM-based "
-            "directed evolution against a gReLU model. Objective is 'log_gap' "
-            "(default) — log(mean_on) - log(max_off) — or 'fold_change'. Writes "
+            "directed evolution against a gReLU model. Objective is 'difference' "
+            "(default): mean_on - max_off on native model outputs, or 'fold_change' "
+            "(native-scale division). 'log_gap' is a deprecated difference alias, "
+            "not a logarithm. Signed MPRA log2FC is never logged again. Writes "
             "a trajectory CSV compatible with the agenticCRE ISM viewer. For "
             "Borzoi, pre-wrap the element in AAVS1/Rosa26 flanks before calling."
         ),
@@ -372,8 +378,8 @@ GRELU_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "objective": {
                     "type": "string",
-                    "enum": ["log_gap", "fold_change"],
-                    "default": "log_gap",
+                    "enum": ["difference", "fold_change", "log_gap"],
+                    "default": "difference",
                 },
                 "seed": {
                     "type": "integer",

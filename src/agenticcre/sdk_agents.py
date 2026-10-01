@@ -44,6 +44,7 @@ from agenticcre.sdk.prompts import (
     AMBIGUITY_TRIGGERS,
     CLARIFICATION_AT_START,
     EXPERIMENT_OBJECTIVE_TABLE,
+    GRELU_OBJECTIVE_GUIDANCE,
     MULTITARGET_RESOLUTION_PROTOCOL,
     DESIGN_PLAN_CONFIRMATION,
     MASTER_REPORT_ASSEMBLY,  # PR-F (D-4 + D-5, 2026-05-07)
@@ -365,6 +366,7 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
+    prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
 
     # PR-D: append curated SKILL.md content if status:production.
     skill_body = load_skill("biologist")
@@ -597,6 +599,7 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = AI_ML_SCIENTIST_AGENT_PROMPT + "\n" + org_info["context"]
+    prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
     # Step 2 mandates ONE decima_optimize_seeds call; under a Ledidi run that
     # mandate is what put 399 ISM calls in the Phase D pilot. Replace it.
     prompt = apply_optimizer_to_ml_prompt(prompt)
@@ -913,6 +916,7 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     """
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = COMP_BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
+    prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
 
     # PR-D: append curated SKILL.md content if status:production.
     # Note: the comp-biologist SKILL.md is currently
@@ -1310,7 +1314,7 @@ def get_orchestrator_prompt_for_sdk(
         "- celltype + timepoint = parse from the user's prompt\n"
         "- experiment = transgenic reporter (Tol2 / pIGLET)\n"
         "- tolerance = balanced\n"
-        "- objective = log_gap (per the experiment-objective table in "
+        "- objective = log_gap for zebrafish Decima; difference for mammalian gReLU (per the table in "
         "REGULATORY_DESIGN_KNOWLEDGE)\n"
     )
 

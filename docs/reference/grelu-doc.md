@@ -170,23 +170,41 @@ ism_df = ISM_predict(
 Module: `grelu.transforms.prediction_transforms`
 API: https://genentech.github.io/gReLU/autoapi/grelu/transforms/prediction_transforms/index.html
 
-### log_gap (our canonical objective)
+### Native-output difference (default)
+
+`objective="difference"` computes `T - B`, where predictions are summed over
+length bins, `T` is the mean target-track signal, and `B` is the maximum
+individual off-target-track signal. This is the same mathematical objective
+previously called `log_gap`; the new name makes the native output scale explicit.
 
 ```python
 from grelu.transforms.prediction_transforms import Specificity
 
 objective = Specificity(
-    on_tasks=["hepatocyte_RNA_rep1", ...],    # names or indices
-    off_tasks=["K562_RNA", "SKNSH_RNA", ...], # names or indices — None = all other tasks
-    on_aggfunc="mean",                         # how to combine on_tasks per-sequence
-    off_aggfunc="max",                         # off_aggfunc="max" ↔ "only the worst off-target matters"
-    compare_func="subtract",                   # on − off ↔ log_gap (since Borzoi outputs log-CPM-like signal)
-    length_aggfunc="sum",                      # collapse the length axis
-    model=model,
+    on_tasks=[0], off_tasks=[1, 2],
+    on_aggfunc="mean", off_aggfunc="max",
+    compare_func="subtract", length_aggfunc="sum", model=model,
 )
 ```
 
-With `compare_func="divide"`, you get fold-change semantics instead. Our Decima ISM uses `log_gap = log(on) - log(max_off)` → `Specificity(compare_func="subtract", off_aggfunc="max")`.
+MPRA-Gosai predicts signed log2 fold changes. Their difference is meaningful on
+that native scale; taking another logarithm is invalid for negative or zero
+values. Borzoi and CATlas likewise retain their model's native output scale.
+Scores are not directly comparable between model families or assay track families.
+
+Existing `objective="log_gap"` calls still compute the same difference. They emit
+a deprecation warning and return `objective="difference"`,
+`objective_requested="log_gap"`, and `objective_warning`. New calls should use
+`difference`. Both result JSON and trajectory CSV record the requested/resolved
+objective, formula, and native prediction scale. No sequence-ranking policy was
+changed by this migration. In particular, `(T,B)=(10,8)` beats `(2,0.5)` under
+difference (2 versus 1.5), whereas a logarithmic ratio would reverse that ranking.
+
+`objective="fold_change"` retains native-scale `T / B` division. For signed MPRA
+log2FC outputs this is **not** a biological expression fold change; a zero
+denominator is undefined. Prefer `difference` for these outputs. Neither mode
+adds a pseudocount or takes another logarithm. Zebrafish Decima's separate
+`log_gap = log(T+epsilon) - log(B+epsilon)` is unchanged.
 
 ### Simple aggregation (no specificity)
 
