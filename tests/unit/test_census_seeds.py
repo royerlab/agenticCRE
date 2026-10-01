@@ -75,12 +75,33 @@ def test_cli_extract_and_rank_local_artifacts(references, tmp_path, monkeypatch)
     artifacts = []
     for i, seed in enumerate(seeds):
         trajectory = tmp_path / f'{i}.csv'
-        trajectory.write_text(f'iteration,specificity\n0,0\n1,{i}\n')
+        trajectory.write_text(f'round,specificity,sequence\n0,0,AAAA\n1,{i},CCCC\n2,-1,GGGG\n')
         artifact = tmp_path / f'{i}.json'
-        artifact.write_text(json.dumps({'seed': seed, 'optimizer_config': {'model': 'fixture'}, 'result': {'output_csv': str(trajectory)}}))
+        artifact.write_text(json.dumps({'seed': seed, 'optimizer_config': {'model': 'fixture'}, 'result': {'output_csv': str(trajectory), 'model': 'fixture', 'organism': 'human', 'objective': 'difference', 'objective_formula': 'T - B', 'prediction_scale': 'native_model_output', 'target_indices': [0], 'off_target_indices': [1], 'best_iteration': 1, 'best_score': i, 'best_sequence': 'CCCC'}}))
         artifacts.append(str(artifact))
     ranked = tmp_path / 'ranked.tsv'
     monkeypatch.setattr('sys.argv', ['pipeline', 'rank', *artifacts, '--output', str(ranked)])
     module.main()
     assert ranked.read_text().splitlines()[1].startswith('ENSG6\t6.0\t')
     assert len(ranked.read_text().splitlines()) == 8
+    # A lower final round must not replace the optimizer's actual winner.
+    assert '\t6.0\t1\t' in ranked.read_text().splitlines()[1]
+    original = json.loads(Path(artifacts[0]).read_text())
+    for field, value, message in [
+        ('model', 'other-model', 'resolved'),
+        ('best_score', 99, 'disagrees'),
+        ('best_iteration', 77, 'exactly one'),
+        ('best_sequence', 'TTTT', 'sequence'),
+    ]:
+        changed = json.loads(json.dumps(original))
+        changed['result'][field] = value
+        Path(artifacts[0]).write_text(json.dumps(changed))
+        with pytest.raises(ValueError, match=message):
+            module.main()
+    Path(artifacts[0]).write_text(json.dumps(original))
+    trajectory = Path(original['result']['output_csv'])
+    for content, message in [('round,specificity,sequence\n', 'empty'),
+                             ('round,specificity,sequence\n1,nan,CCCC\n', 'Nonfinite')]:
+        trajectory.write_text(content)
+        with pytest.raises(ValueError, match=message):
+            module.main()

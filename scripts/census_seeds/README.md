@@ -26,9 +26,11 @@ per seed (the index can come from a SLURM array). Borzoi is rejected until a
 validated genomic construct-context adapter is supplied. Census supports
 human/mouse only; this pipeline does not fabricate a zebrafish Decima mapping.
 
-`pipeline.py rank optimized-*.json --output ranked.tsv` reads final specificity
-from each optimizer trajectory and rejects failed/nonfinite or incompatible
-configurations. Scores from different models, objectives or track mappings
+`pipeline.py rank optimized-*.json --output ranked.tsv` reads the exact `best_iteration` winner from each optimizer trajectory,
+cross-checks its sequence and score against the returned optimum, and rejects
+empty/nonfinite trajectories or incompatible resolved model/objective/track
+identities as well as incompatible configurations. The ranked score column
+is `best_specificity`; it is not the last (potentially non-improving) round. Scores from different models, objectives or track mappings
 are not comparable. Preserve the JSON artifacts and trajectory CSVs.
 
 The local fixture test creates seven real extracted 200bp sequences and tests

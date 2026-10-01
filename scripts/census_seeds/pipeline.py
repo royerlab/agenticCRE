@@ -44,6 +44,8 @@ def main():
     elif args.stage == 'optimize':
         from agenticcre.sdk.tools.grelu_tools import grelu_optimize
         source = json.loads(Path(args.input).read_text())
+        if args.index < 0 or args.index >= len(source['sequences']):
+            raise ValueError('Seed index must be within the input sequence list')
         seed = source['sequences'][args.index]
         config = json.loads(Path(args.config).read_text())
         if not {'model', 'target_celltype', 'off_target_celltypes', 'organism', 'seed'} <= config.keys():
@@ -71,20 +73,38 @@ def main():
             result = artifact['result']
             if 'error' in result:
                 raise ValueError(f'Optimizer failed: {filename}: {result["error"]}')
+            identity_keys = ('model', 'organism', 'objective', 'objective_formula',
+                             'prediction_scale', 'target_indices', 'off_target_indices')
+            if any(key not in result for key in identity_keys):
+                raise ValueError('Resolved model/objective/track identity required in optimizer result')
+            identity = {key: result[key] for key in identity_keys}
+            if rows and identity != resolved_reference:
+                raise ValueError('Cannot rank incompatible resolved model/objective/track identities')
+            resolved_reference = identity
             trajectory = result.get('output_csv')
             if not trajectory:
                 raise ValueError('Optimizer output_csv trajectory required for auditable ranking')
             with open(trajectory) as handle:
                 history = list(csv.DictReader(handle))
-            score = float(history[-1]['specificity'])
+            if not history:
+                raise ValueError('Optimizer trajectory is empty')
             import math
-            if not math.isfinite(score):
-                raise ValueError('Nonfinite specificity')
-            rows.append({'feature_id': artifact['seed']['feature_id'], 'final_specificity': score,
+            if any(not math.isfinite(float(row['specificity'])) for row in history):
+                raise ValueError('Nonfinite trajectory specificity')
+            winner = [row for row in history if int(row['round']) == result['best_iteration']]
+            if len(winner) != 1:
+                raise ValueError('Expected exactly one trajectory row for best_iteration')
+            score = float(winner[0]['specificity'])
+            if not math.isfinite(float(result['best_score'])) or not math.isclose(score, float(result['best_score']), rel_tol=1e-6, abs_tol=1e-8):
+                raise ValueError('Winner trajectory score disagrees with best_score')
+            if winner[0].get('sequence') != result['best_sequence']:
+                raise ValueError('Winner trajectory sequence disagrees with best_sequence')
+            rows.append({'feature_id': artifact['seed']['feature_id'], 'best_specificity': score,
+                         'best_iteration': result['best_iteration'],
                          'result_path': filename, 'trajectory_path': trajectory})
-        rows.sort(key=lambda row: (-row['final_specificity'], row['feature_id']))
+        rows.sort(key=lambda row: (-row['best_specificity'], row['feature_id']))
         with open(args.output, 'w') as handle:
-            writer = csv.DictWriter(handle, fieldnames=['feature_id', 'final_specificity', 'result_path', 'trajectory_path'], delimiter='\t')
+            writer = csv.DictWriter(handle, fieldnames=['feature_id', 'best_specificity', 'best_iteration', 'result_path', 'trajectory_path'], delimiter='\t')
             writer.writeheader(); writer.writerows(rows)
         return
     if 'error' in result:
