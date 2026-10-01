@@ -9,7 +9,7 @@ Internal reference for the [`cellxgene_census`](https://chanzuckerberg.github.io
 This doc covers all three Census tools:
 
 - **`census_browse`** — celltype/tissue discovery (4 modes; ~1-7s)
-- **`census_validate_expression`** — population mean/var of a gene list in a target celltype (~15-300s, scales with n_cells)
+- **`census_validate_expression`** — population mean/var of a gene list in a target celltype (expression streaming capped at 100,000 cells by default; metadata discovery still scales with matching cells)
 - **`census_de_genes`** — Wilcoxon top-N markers via scanpy (~10s for max_cells=5,000; ~30-90s for max_cells=50,000)
 
 ---
@@ -313,3 +313,12 @@ of sorted little-endian int64 sampled IDs. Pin `census_version` for repeatabilit
 This estimates pooled-cell expression, not donor-balanced expression; rare
 transcripts need not meet a 5% relative-error bound. The requested <30s live
 T-cell benchmark and full-population comparison remain separate acceptance checks.
+
+A bounded live check on 2026-10-01 used Census `2025-11-08`, primary human
+`T cell` observations, CD3D/CD3E/TRAC, and seed 0. Metadata found 1,267,019
+cells in 4.90s. The sampled call did not finish within 30s; at process elapsed
+82s its RSS reached 4,925,076 KiB, so the run was terminated before the
+full-population comparison. This shows the row cap alone does not establish
+latency or process-memory bounds: SOMA/backend overhead exceeded a simple
+three-gene array estimate. No mean/variance accuracy claim follows from this
+aborted run. See `docs/validation/census-expression-cap-2026-10-01.json`.
