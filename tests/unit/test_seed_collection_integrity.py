@@ -246,3 +246,15 @@ async def test_mismatched_worker_objective_is_not_comparable(monkeypatch):
     out = unpack(await server.decima_optimize_seeds_wait_mcp.handler({'run_id': submitted['run_id']}))
     assert out['best_seed'] is None
     assert 'expected' in out['seeds'][0]['error']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('cap', ['0', '-1'])
+async def test_nonpositive_seed_cap_cannot_create_uncollectable_run(monkeypatch, cap):
+    execute = AsyncMock(return_value=good())
+    monkeypatch.setattr(server, 'execute_with_slurm', execute)
+    monkeypatch.setenv('AGENTICCRE_MAX_OPT_INITS', cap)
+    with pytest.raises(ValueError, match='at least one seed'):
+        await server.decima_optimize_seeds_mcp.handler({'target_celltype': 'myotome', 'seeds': [{}, {}]})
+    execute.assert_not_called()
+    assert server._pending_seed_tasks == {}

@@ -501,6 +501,8 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     # harness arm). AGENTICCRE_MAX_OPT_INITS empty/unset => no cap (production
     # default). Keep the first N (agent-ordered: warmstart picks come first).
     _kept = clamp_opt_inits(len(seeds))
+    if _kept <= 0:
+        raise ValueError("AGENTICCRE_MAX_OPT_INITS must allow at least one seed")
     if _kept < len(seeds):
         print(f"[AGENTICCRE_MAX_OPT_INITS] decima_optimize_seeds capping "
               f"{len(seeds)} -> {_kept} seeds")
