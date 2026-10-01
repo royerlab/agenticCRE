@@ -143,7 +143,10 @@ def _scan_cisbp(sequence: str) -> List[Dict[str, Any]]:
     return hits
 
 
-def _scan_jaspar(sequence: str, pval_threshold: float) -> List[Dict[str, Any]]:
+def _scan_jaspar(
+    sequence: str, pval_threshold: float,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Adapt hits while retaining whether the requested scan actually ran."""
     from agenticcre.sdk.tools.jaspar_tools import jaspar_scan
 
     res = jaspar_scan(
@@ -152,8 +155,20 @@ def _scan_jaspar(sequence: str, pval_threshold: float) -> List[Dict[str, Any]]:
         top_n=10_000,
         return_positions=True,
     )
+    # These describe the scan of the full input, before windows are ranked.
+    # A consensus fallback is useful only if it remains explicitly a fallback;
+    # a failed scan cannot establish that any window contains zero motifs.
+    provenance_fields = (
+        "database_is_real", "p_values_available", "error", "warning",
+        "pval_threshold", "pval_threshold_ignored", "multiple_testing_correction",
+        "n_tests", "n_tests_basis", "ambiguous_base_policy",
+        "n_hits_dropped_ambiguous_base", "n_hits_before_top_n",
+    )
+    metadata = {key: res[key] for key in provenance_fields if key in res}
+    metadata["motif_db"] = res.get("database")
+    metadata["n_motifs_in_db"] = res.get("n_motifs_in_db")
     if "error" in res:
-        return []
+        return [], metadata
     hits: List[Dict[str, Any]] = []
     for m in res.get("motifs", []):
         hits.append(
@@ -167,7 +182,7 @@ def _scan_jaspar(sequence: str, pval_threshold: float) -> List[Dict[str, Any]]:
                 "match": m.get("matched_seq", ""),
             }
         )
-    return hits
+    return hits, metadata
 
 
 def _aggregate_window(
@@ -236,27 +251,36 @@ def score_motif_windows(
         pval_threshold: p-value threshold for JASPAR scanning (ignored for
             zebrafish path).
         include_hit_positions: include per-hit positions inside each window.
+
+    Human/mouse results retain the upstream database, fallback warning and
+    p-value availability. Scan failures return ``error`` and no ranked windows;
+    an empty successful scan still returns scored windows with zero hits.
     """
     seq = sequence.upper()
+    if organism == "zebrafish":
+        hits = _scan_cisbp(seq)
+        metadata = {
+            "motif_db": "cisBP_v2_danio_rerio",
+            "n_motifs_in_db": len(_load_cisbp_zebrafish()),
+        }
+    elif organism in ("human", "mouse"):
+        hits, metadata = _scan_jaspar(seq, pval_threshold)
+    else:
+        raise ValueError(f"Unsupported organism: {organism!r}")
+
+    result = {
+        "full_length": len(seq),
+        "window": window,
+        "stride": stride,
+        **metadata,
+    }
+    if "error" in metadata:
+        return {**result, "windows": []}
     if len(seq) < window:
-        # Single window — just score the full sequence
-        if organism == "zebrafish":
-            hits = _scan_cisbp(seq)
-            motif_db = "cisBP_v2_danio_rerio"
-            n_motifs = len(_load_cisbp_zebrafish())
-        elif organism in ("human", "mouse"):
-            hits = _scan_jaspar(seq, pval_threshold)
-            motif_db = "JASPAR2024_CORE_vertebrates"
-            n_motifs = -1
-        else:
-            raise ValueError(f"Unsupported organism: {organism!r}")
+        # Single window — just score the full sequence.
         agg = _aggregate_window(hits, 0, len(seq), celltype_motifs, include_hit_positions)
         return {
-            "full_length": len(seq),
-            "motif_db": motif_db,
-            "n_motifs_in_db": n_motifs,
-            "window": window,
-            "stride": stride,
+            **result,
             "windows": [
                 {
                     "rank": 1,
@@ -267,17 +291,6 @@ def score_motif_windows(
                 }
             ],
         }
-
-    if organism == "zebrafish":
-        hits = _scan_cisbp(seq)
-        motif_db = "cisBP_v2_danio_rerio"
-        n_motifs = len(_load_cisbp_zebrafish())
-    elif organism in ("human", "mouse"):
-        hits = _scan_jaspar(seq, pval_threshold)
-        motif_db = "JASPAR2024_CORE_vertebrates"
-        n_motifs = -1
-    else:
-        raise ValueError(f"Unsupported organism: {organism!r}")
 
     all_windows: List[Dict[str, Any]] = []
     for start in range(0, len(seq) - window + 1, stride):
@@ -301,11 +314,4 @@ def score_motif_windows(
     for rank, w in enumerate(top, start=1):
         w["rank"] = rank
 
-    return {
-        "full_length": len(seq),
-        "motif_db": motif_db,
-        "n_motifs_in_db": n_motifs,
-        "window": window,
-        "stride": stride,
-        "windows": top,
-    }
+    return {**result, "windows": top}

@@ -132,3 +132,56 @@ def test_motif_db_field(stub_cisbp):
         "ACGT" * 200, organism="zebrafish", window=100, top_k=1,
     )
     assert res["motif_db"] == "cisBP_v2_danio_rerio"
+
+
+@pytest.mark.parametrize("organism", ["human", "mouse"])
+@pytest.mark.parametrize("window", [8, 50])
+def test_fallback_hits_retain_their_actual_database_and_warning(monkeypatch, organism, window):
+    from agenticcre.sdk.tools import jaspar_tools as jt
+
+    sequence = "TTTCAGCTGTTT"
+    fallback = jt._scan_with_fallback(sequence, 1e-4, 10000, True, reason="missing dependency")
+    monkeypatch.setattr(jt, "jaspar_scan", lambda **kwargs: fallback)
+    result = mw.score_motif_windows(sequence, organism, window=window, stride=2)
+    assert result["motif_db"] == jt.FALLBACK_DATABASE_LABEL
+    assert result["database_is_real"] is False
+    assert result["p_values_available"] is False
+    assert result["n_motifs_in_db"] == 3
+    assert result["warning"] == fallback["warning"]
+    assert result["pval_threshold_ignored"] == 1e-4
+    assert any(w["hit_count"] > 0 for w in result["windows"])
+
+
+@pytest.mark.parametrize("window", [8, 50])
+def test_scan_failure_is_not_a_successful_zero_hit_window(monkeypatch, window):
+    from agenticcre.sdk.tools import jaspar_tools as jt
+
+    failure = {"error": "JASPAR scan failed: test failure", "database": "JASPAR2024_CORE_vertebrates",
+               "database_is_real": True, "p_values_available": False}
+    monkeypatch.setattr(jt, "jaspar_scan", lambda **kwargs: failure)
+    result = mw.score_motif_windows("ACGT" * 5, "human", window=window)
+    assert result["error"] == failure["error"]
+    assert result["windows"] == []
+    assert result["p_values_available"] is False
+
+
+def test_real_zero_hit_scan_still_returns_ranked_windows(monkeypatch):
+    from agenticcre.sdk.tools import jaspar_tools as jt
+
+    empty = {"motifs": [], "database": "JASPAR2024_CORE_vertebrates", "database_is_real": True,
+             "p_values_available": True, "n_motifs_in_db": 879, "n_tests": 1000}
+    monkeypatch.setattr(jt, "jaspar_scan", lambda **kwargs: empty)
+    result = mw.score_motif_windows("ACGT" * 5, "human", window=10, stride=5)
+    assert "error" not in result
+    assert result["database_is_real"] is True
+    assert result["n_motifs_in_db"] == 879
+    assert result["n_tests"] == 1000
+    assert len(result["windows"]) == 3
+    assert all(w["hit_count"] == 0 for w in result["windows"])
+
+
+def test_invalid_dna_preserves_jaspar_validation_error():
+    result = mw.score_motif_windows("ACGTZ", "human")
+    assert "Invalid characters" in result["error"]
+    assert result["windows"] == []
+    assert result["database_is_real"] is False
