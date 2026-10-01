@@ -1,0 +1,3 @@
+# CI-only: match the audited numeric baseline without CUDA dependencies.
+# This does not constrain the runtime installed by users.
+torch==2.6.0+cpu
