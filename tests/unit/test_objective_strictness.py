@@ -269,9 +269,9 @@ def test_best_seed_is_the_argmax_on_best_score_within_one_objective():
     """Pre-fix this keyed on "final_score", which decima_optimize never
     returns, so every arm scored 0 and the FIRST arm always won."""
     out = _run_wait([
-        {"best_score": 0.4, "objective_mode": "log_gap"},
-        {"best_score": 1.9, "objective_mode": "log_gap"},
-        {"best_score": 1.1, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 0.4, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 1.9, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 1.1, "objective_mode": "log_gap"},
     ])
 
     assert out["best_seed"] is not None
@@ -282,9 +282,9 @@ def test_best_seed_is_the_argmax_on_best_score_within_one_objective():
 
 def test_best_seed_is_withheld_when_arms_used_different_objectives():
     out = _run_wait([
-        {"best_score": 1.2, "objective_mode": "log_gap"},
-        {"best_score": 6.8, "objective_mode": "simple"},
-        {"best_score": 7.4, "objective_mode": "target_only"},
+        {"best_sequence": "ACGT", "best_score": 1.2, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 6.8, "objective_mode": "simple"},
+        {"best_sequence": "ACGT", "best_score": 7.4, "objective_mode": "target_only"},
     ])
 
     assert out["best_seed"] is None
@@ -296,8 +296,8 @@ def test_best_seed_is_withheld_when_arms_used_different_objectives():
 
 def test_best_seed_falls_back_to_final_score_when_present():
     out = _run_wait([
-        {"final_score": 0.2, "objective_mode": "log_gap"},
-        {"final_score": 2.5, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "final_score": 0.2, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "final_score": 2.5, "objective_mode": "log_gap"},
     ])
     assert out["best_seed"]["final_score"] == pytest.approx(2.5)
 
@@ -305,6 +305,6 @@ def test_best_seed_falls_back_to_final_score_when_present():
 def test_arms_that_errored_are_excluded_from_ranking():
     out = _run_wait([
         {"error": "No tasks found for notochord at 18hpf"},
-        {"best_score": 0.9, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 0.9, "objective_mode": "log_gap"},
     ])
     assert out["best_seed"]["best_score"] == pytest.approx(0.9)

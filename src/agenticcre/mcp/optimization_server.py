@@ -21,10 +21,13 @@ grelu_optimize with model='mpra-gosai'.
 
 import asyncio
 import json
+import math
 import os
 import uuid
 import warnings
 from datetime import datetime
+from numbers import Real
+from pathlib import Path
 from typing import Any, Dict, List
 
 # Store for in-flight seed tasks: run_id -> List[asyncio.Task]
@@ -39,6 +42,7 @@ from claude_agent_sdk import tool, create_sdk_mcp_server
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
+from agenticcre.tool_results import tool_call_error
 
 
 # Lazy imports for CPU-only tools that run in-process
@@ -202,6 +206,63 @@ async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
+def _finite_score(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
+
+
+def _collect_seed_result(raw: Any, index: int, csv_path: str | None) -> Dict[str, Any]:
+    """Retain failures and admit only valid, finite designs to seed ranking."""
+    entry: Dict[str, Any] = {"seed": index, "output_csv": csv_path}
+    if isinstance(raw, asyncio.CancelledError):
+        return {**entry, "status": "cancelled", "error": "Seed task was cancelled"}
+    if isinstance(raw, Exception):
+        return {**entry, "status": "failed", "error": str(raw) or type(raw).__name__}
+    if not isinstance(raw, dict):
+        return {**entry, "status": "failed", "error": "Seed returned no result object"}
+
+    entry.update({k: v for k, v in raw.items() if k not in {"seed", "output_csv"}})
+    # Non-finite scores are diagnostic failures, not JSON numeric values.
+    invalid_scores = {}
+    for key in ("best_score", "final_score"):
+        value = entry.get(key)
+        if isinstance(value, Real) and not _finite_score(value):
+            invalid_scores[key] = str(value)
+            entry[key] = None
+    if invalid_scores:
+        entry["invalid_scores"] = invalid_scores
+    status = str(raw.get("status", "")).strip().lower()
+    error = tool_call_error({"tool_output": raw, "success": raw.get("success")})
+    if status in {"pending", "running", "submitted", "queued", "in_progress"}:
+        entry["status"] = status
+        entry["error"] = error or f"Seed result is not terminal ({status})"
+        return entry
+    if error or status in {"cancelled", "canceled", "failed", "error", "timeout", "timed_out", "aborted"}:
+        entry["status"] = "cancelled" if status in {"cancelled", "canceled"} else "failed"
+        entry["error"] = error or f"Seed {status}"
+        return entry
+
+    sequence = raw.get("best_sequence")
+    score = raw.get("best_score")
+    if score is None:
+        score = raw.get("final_score")
+    if not isinstance(sequence, str) or not sequence or set(sequence.upper()) - set("ACGT"):
+        entry.update(status="failed", error="Seed returned no valid best_sequence (nonempty A/C/G/T DNA required)")
+    elif not _finite_score(score):
+        entry.update(status="failed", error="Seed returned no finite numeric best_score or final_score")
+    elif raw.get("objective_mode") is not None and not isinstance(raw["objective_mode"], str):
+        entry.update(status="failed", error="Seed returned an invalid objective_mode")
+    else:
+        entry["status"] = "completed"
+        # An optional null error does not turn a valid result into a failure.
+        entry.pop("error", None)
+    return entry
+
+
 @tool(
     "decima_optimize_seeds_wait",
     enrich_description(
@@ -241,25 +302,32 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
     csv_paths: List[str] = meta.get("csv_paths", [])
     n_seeds: int = meta.get("n_seeds", len(tasks))
 
-    # Wait for all background tasks
-    raw_results = await asyncio.gather(*tasks, return_exceptions=True)
+    # Cancelling a caller's wait must propagate to that caller without cancelling
+    # the underlying observers (and losing results of already submitted jobs).
+    # Keep registry entries intact until a wait actually collects the results.
+    raw_results = await asyncio.shield(asyncio.gather(*tasks, return_exceptions=True))
 
-    # Clean up
-    del _pending_seed_tasks[run_id]
-    del _pending_seed_meta[run_id]
+    seed_results = [
+        _collect_seed_result(raw, i, csv_paths[i] if i < len(csv_paths) else None)
+        for i, raw in enumerate(raw_results)
+    ]
+    # Submitted objective identities are authoritative when a worker omits
+    # them; do not accidentally compare scores from different experiments.
+    for entry, objective in zip(seed_results, meta.get("objectives", [])):
+        reported = entry.get("objective_mode")
+        if reported is None:
+            entry["objective_mode"] = objective
+        elif reported != objective and entry.get("status") == "completed":
+            entry.update(status="failed", error=(
+                f"Seed reported objective {reported!r}, expected {objective!r}"
+            ))
+    nonterminal = {"pending", "running", "submitted", "queued", "in_progress"}
+    if not any(str(r.get("status", "")).lower() in nonterminal for r in seed_results):
+        # Concurrent waiters can collect the same completed tasks safely.
+        _pending_seed_tasks.pop(run_id, None)
+        _pending_seed_meta.pop(run_id, None)
 
-    # Collect per-seed results
-    seed_results = []
-    for i, (raw, csv_path) in enumerate(zip(raw_results, csv_paths)):
-        if isinstance(raw, Exception):
-            seed_results.append({"seed": i, "output_csv": csv_path, "error": str(raw)})
-        else:
-            entry: Dict[str, Any] = {"seed": i, "output_csv": csv_path}
-            if isinstance(raw, dict):
-                entry.update({k: v for k, v in raw.items() if k != "output_csv"})
-            seed_results.append(entry)
-
-    successful = [r for r in seed_results if "error" not in r]
+    successful = [r for r in seed_results if r.get("status") == "completed"]
 
     # decima_optimize returns "best_score"; it has never returned "final_score".
     # Keying on the absent name made every arm score 0, so max() silently
@@ -425,6 +493,8 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     """
     target_celltype = args["target_celltype"]
     seeds = args["seeds"]
+    if not isinstance(seeds, list) or not seeds:
+        raise ValueError("seeds must contain at least one seed configuration")
 
     # Benchmark guardrail: cap the number of seeds (total ISM cost scales with
     # #seeds via GPU contention; in full_exec3 6 uncapped seeds timed out the
@@ -452,10 +522,10 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     # spaces in every path.
     target_slug = _target_slug(target_celltype)
 
-    # Generate deterministic CSV paths for seeds that don't specify one
+    # Include the unique run identity in every generated trajectory path.
     output_dir = os.environ.get("AGENTICCRE_SLURM_OUTPUT_DIR", ".")
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_id = f"{target_slug}_{timestamp}_{uuid.uuid4().hex[:8]}"
+    run_id = f"{target_slug}_{timestamp}_{uuid.uuid4().hex}"
 
     seed_args_list: List[Dict[str, Any]] = []
     csv_paths: List[str] = []
@@ -471,12 +541,30 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "output_csv",
             os.path.join(
                 output_dir,
-                f"seed_{i}_{seed_obj}_{target_slug}_{timestamp}_optimization.csv",
+                f"seed_{i}_{seed_obj}_{run_id}_optimization.csv",
             ),
         )
         seed_args["output_csv"] = csv_path
         csv_paths.append(csv_path)
         seed_args_list.append(seed_args)
+
+    # Validate the entire batch before starting any work. Resolve aliases such
+    # as x/../trajectory.csv and symlinks, which refer to the same output file.
+    normalized_paths = []
+    for path in csv_paths:
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError("Each seed output_csv must be a nonempty path string")
+        normalized_paths.append(Path(path).resolve())
+    if len(set(normalized_paths)) != len(normalized_paths):
+        raise ValueError("Seed output_csv paths must be distinct within a batch")
+    active_paths = {
+        Path(path).resolve()
+        for metadata in _pending_seed_meta.values()
+        for path in metadata.get("csv_paths", [])
+        if isinstance(path, str) and path
+    }
+    if active_paths.intersection(normalized_paths):
+        raise ValueError("A seed output_csv path is already reserved by an uncollected run")
 
     # Fire off as background asyncio tasks — returns immediately
     tasks = [
@@ -489,6 +577,7 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "target_celltype": target_celltype,
         "csv_paths": csv_paths,
         "seeds": seeds,
+        "objectives": [seed_args["objective_mode"] for seed_args in seed_args_list],
     }
 
     return {"content": [{"type": "text", "text": json.dumps({
