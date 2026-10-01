@@ -330,6 +330,13 @@ class GReLUTools:
         `Specificity` prediction transform. Post-processes the returned
         DataFrame into a CSV matching `agenticcre/cli/ism_viewer.py` schema.
         """
+        # All SDK/MCP routes, including mammalian and generic dispatchers,
+        # converge here. Enforce cost ceilings before loading a model.
+        from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
+
+        max_iterations = clamp_opt_iterations(max_iterations)
+        if max_iterations < 0:
+            raise ValueError("max_iterations and AGENTICCRE_MAX_OPT_ITERS must be non-negative")
         self._load_model()
         import torch
         import grelu.design
