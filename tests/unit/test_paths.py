@@ -133,8 +133,12 @@ def test_fetch_status_transitions(monkeypatch, tmp_path, neutralize_legacy_defau
     from agenticcre.cli import fetch_data as fd
     monkeypatch.delenv("AGENTICCRE_PEAK_CACHE", raising=False)
     monkeypatch.setenv(paths.ENV_DATA_DIR, str(tmp_path))
-    # nothing present (legacy_default neutralized so this holds on HPC too) -> needs-download
-    assert fd.artifact_status("peak_metadata_cache_v3")["status"] == "needs-download"
+    # No local file and publication still pending: downloading is unavailable.
+    # Neutralize legacy_default so this also holds on the lab filesystem.
+    status = fd.artifact_status("peak_metadata_cache_v3")
+    assert status["status"] == "unavailable-source"
+    assert "placeholder" in status["source_error"]
+    assert "Zenodo record_id" in status["source_error"]
     # populate cache -> cached
     cp = paths.cache_path("peak_metadata_cache_v3")
     cp.parent.mkdir(parents=True, exist_ok=True)
