@@ -25,6 +25,7 @@ Usage (interactive mode):
 
 import json
 import re
+import tempfile
 import time
 import uuid
 from datetime import datetime
@@ -222,7 +223,9 @@ class AgenticCREAgent:
         organism: Target organism ("zebrafish", "human", "mouse")
         model: Claude model ID (default: "claude-opus-4-7")
         verbose: Print progress during execution
-        log_dir: Directory for reasoning logs (None to disable)
+        log_dir: Directory for reasoning logs (None to disable verbose logs).
+            Harness runs still retain a private temporary workflow workspace;
+            its location is returned in result.metadata["session_dir"].
         max_turns: Maximum agent turns before stopping
         cli_path: Path to Claude CLI binary (auto-detected if None)
         confirm_design_plan: When True (default), the orchestrator prompt
@@ -321,6 +324,7 @@ class AgenticCREAgent:
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
+        self._runtime_session_dir: Optional[Path] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
         self._final_text = ""
@@ -425,7 +429,16 @@ class AgenticCREAgent:
         from pathlib import Path
         session_dir: Optional[Path] = None
         if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
-            session_dir = Path(self._hooks.session_dir)
+            session_dir = Path(self._hooks.session_dir).resolve()
+        elif self.use_harness:
+            if self._runtime_session_dir is None:
+                self._runtime_session_dir = Path(tempfile.mkdtemp(prefix="agenticcre-session-"))
+                (self._runtime_session_dir / "metadata.json").write_text(json.dumps({
+                    "session_id": self._session_id, "goal": goal, "model": self.model,
+                }, indent=2))
+            session_dir = self._runtime_session_dir
+        if session_dir is not None:
+            self._result.metadata["session_dir"] = str(session_dir)
 
         # Build env dict: clear CLAUDECODE to allow SDK to spawn CLI
         # (inherited from parent Claude Code sessions via srun/ssh).
@@ -435,6 +448,7 @@ class AgenticCREAgent:
         env = {"CLAUDECODE": ""}
         if session_dir is not None:
             env["SESSION_DIR"] = str(session_dir)
+            env["AGENTICCRE_SESSION_DIR"] = str(session_dir)
 
         # Cross-provider routing: inject proxy env only when configured.
         # Non-Claude conditions route through the sam.clusternet proxy via
@@ -538,10 +552,20 @@ class AgenticCREAgent:
                     "${SESSION_DIR}", session_dir_str
                 )
 
+        mcp_servers = get_stdio_mcp_configs()
+        if session_dir is not None:
+            # Per-client snapshots avoid cross-session process-global routing,
+            # including when another FileLoggingHooks session owns os.environ.
+            for config in mcp_servers.values():
+                if isinstance(config, dict):
+                    config["env"] = {**config.get("env", {}),
+                                     "SESSION_DIR": str(session_dir),
+                                     "AGENTICCRE_SESSION_DIR": str(session_dir)}
+
         options = ClaudeAgentOptions(
             system_prompt=orchestrator_prompt,
             model=self.model,
-            mcp_servers=get_stdio_mcp_configs(),
+            mcp_servers=mcp_servers,
             # PR-C / D-3 / 2026-05-09: bind the role-based agents
             # (biologist / ai-ml-scientist / comp-biologist) into
             # ClaudeAgentOptions. Previously this called
@@ -1574,7 +1598,7 @@ class AgenticCREAgent:
         """
         if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
             return self._hooks.session_dir
-        return None
+        return self._runtime_session_dir
 
     def _safe_load_json(self, path: Path) -> Optional[Dict[str, Any]]:
         """Best-effort JSON loader returning None on any failure.
