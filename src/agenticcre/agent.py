@@ -177,6 +177,10 @@ SEQUENCE_PRODUCING_TOOLS = frozenset({
     "similarity_optimize",
     "multi_init_optimize",
     "ledidi_edit",
+    "optimize_sequence",
+    "grelu_optimize",
+    "mammalian_optimize",
+    "decima_optimize_seeds_wait",
 })
 
 # Keys in ml_prediction_report.json that hold the AI/ML role's design runs.
@@ -1286,7 +1290,50 @@ class AgenticCREAgent:
 
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
-        if tool_name in ("decima_optimize", "ledidi_optimize"):
+        if tool_name == "decima_optimize_seeds_wait":
+            # Keep every arm and its objective: different objectives do not
+            # share a score scale, so the server may deliberately omit a winner.
+            candidates = [
+                dict(seed, sequence_provenance=SequenceProvenance.TOOL.value)
+                for seed in output.get("seeds", [])
+                if isinstance(seed, dict) and seed.get("best_sequence")
+                and not seed.get("error")
+            ]
+            self._result.metadata["design_candidates"] = candidates
+            self._result.metadata["seed_optimization_result"] = output
+            winner = output.get("best_seed")
+            if isinstance(winner, dict) and winner.get("best_sequence") and not winner.get("error"):
+                self._extract_tool_result("optimize_sequence", {
+                    "target_celltype": output.get("target_celltype"), **winner,
+                })
+            elif candidates and output.get("best_seed_per_objective"):
+                self._set_designed_sequence(None, SequenceProvenance.TOOL)
+                self._result.scores.clear()
+                self._result.metadata["design_selection_required"] = True
+                self._result.status = "completed"
+                self._result.success = True
+                self._result.error_message = None
+            else:
+                self._set_designed_sequence(None, SequenceProvenance.TOOL)
+                self._result.scores.clear()
+                self._record_design_outcome(tool_name)
+
+        elif tool_name in ("optimize_sequence", "grelu_optimize", "mammalian_optimize"):
+            self._set_designed_sequence(output.get("best_sequence"), SequenceProvenance.TOOL)
+            self._result.metadata["design_selection_required"] = False
+            self._result.metadata["optimization_result"] = output
+            self._result.target_celltype = output.get("target_celltype") or output.get("target_celltypes")
+            self._result.timepoint = output.get("timepoint")
+            # Do not fabricate missing metrics or label gReLU's *_final
+            # measurements as scores of its (possibly earlier) best_sequence.
+            self._result.scores = {
+                key: output[key] for key in (
+                    "best_score", "start_score", "improvement", "target_mean", "background_mean"
+                ) if output.get(key) is not None
+            }
+            self._record_design_outcome(tool_name)
+
+        elif tool_name in ("decima_optimize", "ledidi_optimize"):
             self._set_designed_sequence(
                 output.get("best_sequence"), SequenceProvenance.TOOL
             )
@@ -1438,8 +1485,8 @@ class AgenticCREAgent:
         Args:
             attempted_design: Result of ``_run_attempted_design``.
         """
-        if self._result.designed_sequence:
-            return  # Already have one from tool calls
+        if self._result.designed_sequence or self._result.metadata.get("design_selection_required"):
+            return  # A multiobjective candidate set does not imply a scalar winner
 
         # Look for DNA sequences in the final text (100+ bp of ATCG)
         pattern = r"[ATCG]{100,}"
