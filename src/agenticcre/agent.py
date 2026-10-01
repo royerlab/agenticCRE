@@ -335,6 +335,7 @@ class AgenticCREAgent:
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
         self._tool_failure_error: Optional[str] = None
+        self._report_export_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
         self._final_text = ""
@@ -1307,6 +1308,28 @@ class AgenticCREAgent:
                 continue
             self._extract_tool_result(tool_name, tool_output)
         self._result.metadata["tool_errors"] = errors
+
+    def _apply_report_export_status(self, master) -> None:
+        """Persisted export failures remain failures for CLI and SDK callers."""
+        export = master.audit_json.get("sequence_export", {}) if master is not None else {}
+        if master is not None:
+            self._result.metadata["sequence_export"] = dict(export)
+            self._result.metadata["report_claims"] = master.audit_json.get("report_claims", {})
+        error = None
+        if export.get("status") == "failed":
+            error = "Final sequence export failed: " + str(export.get("error") or "no usable FASTA")
+        previous_error = self._report_export_error
+        self._report_export_error = error
+        if (not error and previous_error and self._result.status == "failed"
+                and self._result.error_message == previous_error):
+            self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+            self._result.success = True
+            self._result.error_message = None
+        if error:
+            self._result.success = False
+            self._result.status = "failed"
+            if not self._result.error_message or self._result.error_message == previous_error:
+                self._result.error_message = error
 
     def _apply_tool_failure_status(self) -> None:
         """A successful retry can recover a design; unrelated calls cannot."""
@@ -2539,6 +2562,7 @@ class AgenticCREAgent:
                 self._result.status = "completed"
 
         self._apply_tool_failure_status()
+        self._apply_report_export_status(master)
         uncollected = detect_uncollected_ism(self._result.tool_calls)
         self._result.metadata["uncollected_ism_runs"] = uncollected
         if uncollected:
