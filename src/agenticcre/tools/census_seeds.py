@@ -23,7 +23,9 @@ def promoter_seeds(de_result, *, fasta_path, gtf_path, assembly,
     Version suffixes on Ensembl IDs are normalized; conflicting loci are rejected.
     """
     aliases = {'hg38': 'GRCh38', 'mm10': 'GRCm38', 'mm39': 'GRCm39'}
-    canonical = lambda value: aliases.get(value, value)
+    def canonical(value):
+        return aliases.get(value, value)
+
     if not assembly or canonical(assembly) != canonical(annotation_assembly):
         raise ValueError('FASTA and annotation assembly must match explicitly')
     if not annotation_release or not de_result.get('census_version'):
@@ -33,7 +35,9 @@ def promoter_seeds(de_result, *, fasta_path, gtf_path, assembly,
         raise ValueError('Census organism and assembly mismatch')
     if any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in (upstream, downstream)) or upstream + downstream < 1:
         raise ValueError('window lengths must be nonnegative integers with positive total')
-    normalize = lambda value: re.sub(r'\.\d+$', '', value)
+    def normalize(value):
+        return re.sub(r'\.\d+$', '', value)
+
     records = de_result.get('top_genes', [])
     wanted = {normalize(row['feature_id']) for row in records}
     loci = {}
