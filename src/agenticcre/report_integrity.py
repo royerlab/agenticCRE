@@ -44,6 +44,21 @@ def recover_sequences(rows, sources):
     return rows
 
 
+def validated_metrics(row):
+    """Use the same numeric evidence policy for ranking and claim checks.
+
+    Numeric strings and booleans are rejected even if float() could coerce them.
+    """
+    if row.get('metric_input_valid') is False:
+        raise ValueError('source metrics were not real nonbool numbers')
+    raw = (row['target_mean'], row['background_mean'])
+    if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in raw):
+        raise ValueError('evidence must contain real nonbool numbers')
+    if not all(math.isfinite(x) and x >= 0 for x in raw):
+        raise ValueError('metrics must be finite and nonnegative')
+    return raw
+
+
 def validate_claims(text, ranked):
     """Validate explicit claims, not natural language or contract completeness.
 
@@ -89,14 +104,7 @@ def validate_claims(text, ranked):
                     if len(by_id.get(sid, [])) != 1:
                         raise ValueError('unknown or ambiguous sequence ID: ' + sid)
                     row = by_id[sid][0]
-                    if row.get('metric_input_valid') is False:
-                        raise ValueError('source metrics were not real nonbool numbers')
-                    raw = (row['target_mean'], row['background_mean'])
-                    if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in raw):
-                        raise ValueError('evidence must contain real nonbool numbers')
-                    t, b = raw
-                    if not all(math.isfinite(x) and x >= 0 for x in (t, b)):
-                        raise ValueError('invalid evidence values')
+                    t, b = validated_metrics(row)
                     vals.append({'target_mean': t, 'background_mean': b,
                                  'simple_gap': t-b, 'log_gap': math.log(t+0.1) - math.log(b+0.1)}[metric])
                 return vals

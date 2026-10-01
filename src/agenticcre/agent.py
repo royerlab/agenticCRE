@@ -2360,10 +2360,22 @@ class AgenticCREAgent:
                 if isinstance(rows, list):
                     sequence_sources.extend(row for row in rows if isinstance(row, dict))
         union = self._build_candidate_union(ml, interp, sequence_sources)
+        ranking_audit: Dict[str, Any] = {"status": "not_applicable"}
         if union:
             try:
                 from agenticcre.sdk.tools.pareto_tools import rank_pareto
+                from agenticcre.report_integrity import validated_metrics
+                invalid = []
+                for row in union:
+                    try:
+                        validated_metrics(row)
+                    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                        invalid.append({"seq_id": row.get("seq_id"), "error": str(exc)})
+                if invalid:
+                    ranking_audit = {"status": "failed", "invalid_candidates": invalid}
+                    raise ValueError(f"Invalid ranking metrics for {len(invalid)} candidate(s); entire population rejected")
                 res = rank_pareto(union)
+                ranking_audit = {"status": "passed", "candidates": len(union)}
                 ranked_candidates = res["ranked"]
                 pareto_front = [r for r in res["ranked"]
                                 if r.get("on_pareto_log") or r.get("on_pareto_simple")]
@@ -2371,9 +2383,11 @@ class AgenticCREAgent:
                                for role, sid in res["picks"].items() if sid]
             except Exception as e:  # never let ranking break report assembly
                 import sys
+                ranking_audit.update(status="failed", error=str(e))
                 print(f"[master-report] pareto_rank failed: {e}", file=sys.stderr)
 
         audit_json: Dict[str, Any] = {
+            "ranking": ranking_audit,
             "biologist": biologist.to_dict() if biologist else None,
             "ml": ml.to_dict() if ml else None,
             "interpretation": interp.to_dict() if interp else None,

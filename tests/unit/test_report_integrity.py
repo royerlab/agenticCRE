@@ -188,3 +188,28 @@ def test_rejected_prediction_candidates_are_export_failure(tmp_path):
     agent._hooks.session_dir = tmp_path
     master = agent._assemble_master_report('analysis')
     assert master.audit_json['sequence_export']['status'] == 'failed'
+
+
+@pytest.mark.parametrize('value', [float('nan'), float('inf'), True, -1, 'not measured', '2.0'])
+@pytest.mark.parametrize('metric', ['target_mean', 'background_mean'])
+def test_invalid_metric_rejects_entire_ranked_population_and_result(tmp_path, value, metric):
+    bad = dict(id='bad', sequence='ACGT', target_mean=2, background_mean=1)
+    bad[metric] = value
+    good = dict(id='good', sequence='TGCA', target_mean=3, background_mean=1)
+    (tmp_path / 'ml_prediction_report.json').write_text(json.dumps({
+        'model_used': 'test', 'objective_function': 'log_gap', 'ism_designs': [good, bad]}))
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+    agent._final_text = '```report_claims\n' + json.dumps([dict(
+        metric='target_mean', seq_ids=['good'], comparison='eq', threshold=3)]) + '\n```'
+    result = agent.get_design_result()
+    master = result.master_report
+    assert master.ranked_candidates == master.final_picks == master.pareto_front == []
+    assert master.audit_json['ranking']['status'] == 'failed'
+    assert master.audit_json['ranking']['invalid_candidates'][0]['seq_id'] == 'bad'
+    assert master.audit_json['report_claims']['status'] == 'failed'
+    assert master.audit_json['sequence_export']['status'] == 'failed'
+    assert result.status == 'failed' and not result.success
+    assert not (tmp_path / 'final_sequences.fasta').exists()
+    assert (tmp_path / 'final_sequences.MISSING').exists()
+    assert 'bad' not in (tmp_path / 'ranked_candidates.csv').read_text()
