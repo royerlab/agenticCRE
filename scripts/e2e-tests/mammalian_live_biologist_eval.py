@@ -27,7 +27,7 @@ Two separate mechanisms, with different strengths of evidence. Read the
 distinction before citing either one.
 
 1. No delegation to an optimizing role. Only ``biologist-agent`` is registered.
-   Its 26 tools contain no optimizer (verified: zero matching
+   Its scientific tools contain no optimizer (verified: zero matching
    optimi*/evolve/ism). ``ai-ml-scientist-agent``, which owns optimization, and
    ``comp-biologist-agent`` are not passed to the SDK, so the orchestrator cannot
    delegate optimization to a sub-agent.
@@ -39,12 +39,13 @@ distinction before citing either one.
    ``mcp__optimization__*`` through ``HARNESS_TOOLS``, independently of which
    sub-agents exist.
 
-Filtering ``allowed_tools`` cannot carry point 2 on its own. ``agent.py`` sets
-``permission_mode="bypassPermissions"``, under which the allowlist does not
-deny. The recorded runs show this directly: the orchestrator called ``Bash``
-(17 times) and ``ToolSearch`` (14 times), and neither appears in
-``HARNESS_TOOLS``. So ``allowed_tools`` states an intent, and
-``disallowed_tools`` is the lever that refuses.
+Filtering ``allowed_tools`` cannot carry point 2 on its own: it grants automatic
+approval and does not exclude registered tools. The earlier recorded runs used
+``bypassPermissions`` and called ``Bash`` (17 times) and ``ToolSearch`` (14 times)
+while neither appeared in ``HARNESS_TOOLS``. SDK runs now default to tool-only;
+this harness adds optimizer denies to the profile's existing restrictions.
+The explicit trusted-shell profile also retains these optimizer denies when
+used with this harness.
 
 What is established: the deny list reaches the SDK boundary. The option is set
 on ``ClaudeAgentOptions``, and the SDK forwards it to the CLI as
@@ -195,11 +196,11 @@ def _restrict_to_biologist() -> None:
        scope and calls it when building ClaudeAgentOptions, so patching it on the
        agent module is what takes effect. This removes the delegation path,
        because the optimizer tools live on ai-ml-scientist-agent.
-    2. ``_build_options`` -> set ``disallowed_tools``. The orchestrator's own
-       grant comes from ``HARNESS_TOOLS``, which carries
-       ``mcp__optimization__*`` whatever the sub-agent set is. Under
-       ``permission_mode="bypassPermissions"`` the allowlist does not deny, so
-       the deny list is the lever. The optimizer wildcard is also dropped from
+    2. ``_build_options`` -> extend ``disallowed_tools`` while preserving the
+       execution profile's existing denies. The orchestrator's grant carries
+       ``mcp__optimization__*`` whatever the sub-agent set is. Removing automatic
+       approval does not exclude a tool, so explicit denies are needed under
+       both profiles. The optimizer wildcard is also dropped from
        ``allowed_tools`` so the grant stops advertising what the deny refuses.
 
     See the module docstring for what this does and does not establish: the deny
@@ -223,7 +224,9 @@ def _restrict_to_biologist() -> None:
         options = original_build_options(self, goal)
         # ClaudeAgentOptions is a plain mutable dataclass (frozen=False), and
         # agent.py already mutates its fields after construction.
-        options.disallowed_tools = list(DENIED_OPTIMIZER_TOOLS)
+        options.disallowed_tools = list(dict.fromkeys([
+            *(options.disallowed_tools or []), *DENIED_OPTIMIZER_TOOLS,
+        ]))
         options.allowed_tools = [
             tool for tool in options.allowed_tools if tool != "mcp__optimization__*"
         ]
