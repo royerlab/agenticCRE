@@ -54,7 +54,7 @@ def artifact_status(name: str) -> dict:
     """Resolution status for one artifact (no network).
 
     status ∈ {satisfied-env, cached, legacy-hpc, in-package, managed-grelu,
-              needs-download, no-source}
+              needs-download, unavailable-source, no-source}
     """
     rec = paths.artifact(name) or {}
     src = rec.get("source", {}) or {}
@@ -67,6 +67,7 @@ def artifact_status(name: str) -> dict:
         "dest": rec.get("dest", ""),
         "status": "needs-download",
         "path": "",
+        "source_error": source_unavailability(rec),
     }
 
     if rec.get("managed_by"):
@@ -98,7 +99,32 @@ def artifact_status(name: str) -> dict:
 
     if not stype:
         out["status"] = "no-source"
+    elif out["source_error"]:
+        out["status"] = "unavailable-source"
+        out["path"] = out["source_error"]
     return out
+
+
+def source_unavailability(rec: dict) -> Optional[str]:
+    """Explain incomplete download metadata without probing a network source.
+
+    A configured URL is not proof that a remote artifact is reachable or valid.
+    Local staged data can remain usable even when publication is still pending.
+    """
+    src = rec.get("source", {}) or {}
+    kind = src.get("type")
+    if kind == "zenodo" and zenodo_record_id(src) is None:
+        return "No published Zenodo record_id; source DOI is missing or a placeholder."
+    if kind == "url":
+        url = src.get("url")
+        if _is_placeholder(url) or "..." in str(url):
+            return "Public download URL is missing, a placeholder, or truncated."
+    if kind in ("hf_model", "hf_dataset"):
+        if _is_placeholder(src.get("repo_id")) or _is_placeholder(src.get("filename")):
+            return "Hugging Face repository or filename is missing or a placeholder."
+    if kind == "external":
+        return "Externally supplied artifact; automatic download is unavailable."
+    return None
 
 
 def select(tier: Optional[int], names: Optional[List[str]]) -> List[str]:
@@ -336,6 +362,14 @@ def _download_hf(rec: dict, dest: Path) -> None:
 def _download(name: str) -> None:
     rec = paths.artifact(name) or {}
     stype = (rec.get("source") or {}).get("type")
+    source_error = source_unavailability(rec)
+    if source_error:
+        override = rec.get("env_var", "the documented environment override")
+        raise RuntimeError(
+            f"'{name}' is unavailable for automatic download: {source_error} "
+            f"Supply a compatible local artifact via {override}; "
+            "otherwise this capability requires maintainer publication."
+        )
     dest = paths.cache_path(name)
     published = None
     if stype == "url":
@@ -396,7 +430,7 @@ def fetch_data(
             table.add_column(col, overflow="fold")
         color = {"satisfied-env": "green", "cached": "green", "in-package": "green",
                  "managed-grelu": "cyan", "census-api": "cyan", "legacy-hpc": "yellow",
-                 "needs-download": "red", "no-source": "red"}
+                 "needs-download": "red", "no-source": "red", "unavailable-source": "red"}
         for s in statuses:
             st = s["status"]
             table.add_row(s["name"], str(s["tier"]), s["kind"], str(s["source"]),
@@ -404,7 +438,7 @@ def fetch_data(
         console.print(table)
         if dry_run:
             todo = [s["name"] for s in statuses if s["status"] == "needs-download"]
-            console.print(f"\n[bold]Would download:[/bold] {todo or 'nothing (all satisfied)'}")
+            console.print(f"\n[bold]Would download:[/bold] {todo or 'nothing downloadable'}")
         return
 
     if check:

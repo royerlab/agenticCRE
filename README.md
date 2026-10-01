@@ -201,6 +201,10 @@ Read [Security](#security-what-a-live-run-grants) before the first live command.
 
 `make doctor` reports what your machine has and never aborts.
 
+Model implementations and unpublished discovery data have separate availability
+requirements; see [runtime and data availability](docs/reference/model-runtime-availability.md)
+for the optional gReLU installation and remaining zebrafish release blockers.
+
 ```bash
 make doctor
 

@@ -155,7 +155,8 @@ class GReLUTools:
 
         import torch
         import pandas as pd
-        import grelu.resources
+        from agenticcre.model_runtime import require_grelu_resources
+        resources = require_grelu_resources()
 
         self._torch = torch
 
@@ -163,7 +164,7 @@ class GReLUTools:
             f"Loading gReLU model {self.config['repo_id']} "
             f"(filename={self.config['filename']}, device={self.device})..."
         )
-        self._model = grelu.resources.load_model(
+        self._model = resources.load_model(
             repo_id=self.config["repo_id"],
             filename=self.config["filename"],
             device=self.device,
