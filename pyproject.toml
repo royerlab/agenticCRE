@@ -86,6 +86,11 @@ dev = [
     "pylint~=2.14",
     "pytest~=7.1",
     "pytest-asyncio>=0.21",
+    # Build/install distribution regression tests (no inference dependencies).
+    "build>=1.0",
+    "setuptools>=42",
+    "wheel",
+    "setuptools_scm[toml]>=3.4",
 ]
 notebook = [
     "jupyterlab",
@@ -114,10 +119,11 @@ zip-safe = false
 
 [tool.setuptools.package-data]
 # ship the external-data manifest + small vendored data files inside the wheel
-agenticcre = ["data/*.yaml", "data/*.csv"]
+agenticcre = ["data/*.yaml", "data/*.csv", "skills/*/*.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["agenticcre", "agenticcre.*", "virtual_lab", "virtual_lab.*"]
 
 
 [tool.black]

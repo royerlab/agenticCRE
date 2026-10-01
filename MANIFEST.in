@@ -1,0 +1,7 @@
+# Small reporter resources are canonical here and copied into the package by
+# build_py. Keep them in the sdist so rebuilding a wheel preserves behavior.
+include configs/constructs.yaml
+include data/fluorescent_proteins.fa
+include data/utr_sequences.fa
+include data/minimal_promoters.fa
+recursive-include src/agenticcre/skills *.md
