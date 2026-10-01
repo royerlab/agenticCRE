@@ -14,8 +14,10 @@ def test_default_wait_allows_queue_and_six_hour_jobs(monkeypatch, tmp_path, init
     executor = SLURMToolExecutor(output_dir=tmp_path)
     state = JobState("42", "grelu_optimize", job_dir=tmp_path)
     monkeypatch.setattr(executor, "_check_job_status", Mock(side_effect=[initial, initial, JobStatus.COMPLETED]))
-    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.monotonic", Mock(side_effect=[0, 18000, 25200]))
-    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.sleep", lambda _: None)
+    clock = [0.0]
+    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.monotonic", lambda: clock[0])
+    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.time", lambda: clock[0])
+    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.sleep", lambda _: clock.__setitem__(0, clock[0] + 18000))
     assert executor._wait_for_completion(state, tmp_path).status is JobStatus.COMPLETED
     assert not state.wait_timed_out
 
@@ -56,6 +58,7 @@ def test_scheduler_timeout_remains_terminal(monkeypatch, tmp_path):
     ("CANCELLED by 12345", JobStatus.CANCELLED), ("CANCELLED+", JobStatus.CANCELLED),
     ("OUT_OF_MEMORY", JobStatus.FAILED), ("TIMEOUT|", JobStatus.TIMEOUT),
     ("COMPLETED\nFAILED", JobStatus.COMPLETED), ("", JobStatus.UNKNOWN),
+    ("BOOT_FAIL", JobStatus.FAILED), ("DEADLINE", JobStatus.TIMEOUT), ("REVOKED", JobStatus.CANCELLED),
 ])
 def test_sacct_decorated_states(monkeypatch, tmp_path, raw, status):
     monkeypatch.setattr("agenticcre.sdk.slurm_executor.subprocess.run",
@@ -89,3 +92,30 @@ def test_failed_job_never_becomes_success_with_missing_or_bad_output(monkeypatch
     assert result["error"] and result["job_status"] == "failed"
     if payload is None:
         assert result["slurm_error"] == "CUDA out of memory"
+
+
+@pytest.mark.parametrize("statuses,expired", [
+    ([JobStatus.UNKNOWN] * 3, True),
+    ([JobStatus.UNKNOWN, JobStatus.RUNNING, JobStatus.COMPLETED], False),
+])
+def test_lost_scheduler_visibility_is_bounded_and_transient_unknown_recovers(monkeypatch, tmp_path, statuses, expired):
+    executor = SLURMToolExecutor(output_dir=tmp_path)
+    state = JobState("42", "test", job_dir=tmp_path)
+    monkeypatch.setattr(executor, "_check_job_status", Mock(side_effect=statuses))
+    clock = [0.0]
+    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.monotonic", lambda: clock[0])
+    monkeypatch.setattr("agenticcre.sdk.slurm_executor.time.sleep", lambda _: clock.__setitem__(0, clock[0] + 300))
+    result = executor._wait_for_completion(state, tmp_path)
+    assert result.wait_timed_out is expired
+    if expired:
+        assert "Unable to observe" in result.error_message
+        assert result.end_time is None
+    else:
+        assert result.status is JobStatus.COMPLETED
+
+
+@pytest.mark.parametrize("returncode,stdout", [(0, ""), (1, "scheduler unavailable")])
+def test_queue_absence_is_not_proof_of_success(monkeypatch, tmp_path, returncode, stdout):
+    monkeypatch.setattr("agenticcre.sdk.slurm_executor.subprocess.run",
+                        Mock(return_value=Mock(returncode=returncode, stdout=stdout)))
+    assert SLURMToolExecutor(output_dir=tmp_path)._check_job_status_squeue("42") is JobStatus.UNKNOWN

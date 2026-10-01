@@ -15,6 +15,7 @@ Usage:
 """
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -125,7 +126,7 @@ class SLURMToolExecutor:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         self.poll_interval = poll_interval
-        if max_wait_time is not None and max_wait_time <= 0:
+        if max_wait_time is not None and (not math.isfinite(max_wait_time) or max_wait_time <= 0):
             raise ValueError("max_wait_time must be positive or None")
         self.max_wait_time = max_wait_time
         self.status_callback = status_callback or SLURMStatusCallback()
@@ -373,8 +374,8 @@ class SLURMToolExecutor:
 
             # Parse status (may have multiple lines for job steps)
             lines = result.stdout.strip().split("\n")
-            if not lines:
-                return JobStatus.UNKNOWN
+            if not result.stdout.strip():
+                return self._check_job_status_squeue(job_id)
 
             # Get the main job status (first line)
             status_str = lines[0].strip().upper().split("|", 1)[0]
@@ -392,6 +393,15 @@ class SLURMToolExecutor:
                 "NODE_FAIL": JobStatus.FAILED,
                 "PREEMPTED": JobStatus.FAILED,
                 "OUT_OF_MEMORY": JobStatus.FAILED,
+                "BOOT_FAIL": JobStatus.FAILED,
+                "DEADLINE": JobStatus.TIMEOUT,
+                "REVOKED": JobStatus.CANCELLED,
+                "COMPLETING": JobStatus.RUNNING,
+                "CONFIGURING": JobStatus.PENDING,
+                "SUSPENDED": JobStatus.PENDING,
+                "REQUEUED": JobStatus.PENDING,
+                "REQUEUE_FED": JobStatus.PENDING,
+                "RESIZING": JobStatus.RUNNING,
             }
 
             return status_map.get(status_str, JobStatus.UNKNOWN)
@@ -413,8 +423,8 @@ class SLURMToolExecutor:
             )
 
             if result.returncode != 0 or not result.stdout.strip():
-                # Job not in queue - likely completed
-                return JobStatus.COMPLETED
+                # Queue absence cannot distinguish success from failure.
+                return JobStatus.UNKNOWN
 
             status_str = result.stdout.strip().upper()
             status_map = {
@@ -436,6 +446,7 @@ class SLURMToolExecutor:
         """Wait for job completion, polling status periodically."""
         start_wait = time.monotonic()
         job_state.wait_timed_out = False
+        unknown_since = None
 
         while True:
             # Check status
@@ -468,6 +479,19 @@ class SLURMToolExecutor:
             if job_state.status in (JobStatus.COMPLETED, JobStatus.FAILED,
                                     JobStatus.CANCELLED, JobStatus.TIMEOUT):
                 break
+
+            # Lost scheduler visibility must not create an unbounded wait. This
+            # independent deadline never limits a known PENDING/RUNNING job.
+            if new_status == JobStatus.UNKNOWN:
+                now = time.monotonic()
+                if unknown_since is None:
+                    unknown_since = now
+                elif now - unknown_since >= 300:
+                    job_state.wait_timed_out = True
+                    job_state.error_message = "Unable to observe SLURM status for 300s; job may still be active"
+                    return job_state
+            else:
+                unknown_since = None
 
             # A client deadline is not a scheduler TIMEOUT. Keep the last known
             # job status and leave the job running so callers can resume polling.
@@ -554,7 +578,7 @@ class SLURMToolExecutor:
 
         if job_state.wait_timed_out:
             return {
-                "error": f"Stopped waiting after {self.max_wait_time}s; SLURM job may still be active",
+                "error": job_state.error_message or f"Stopped waiting after {self.max_wait_time}s; SLURM job may still be active",
                 "wait_timed_out": True,
                 "job_id": job_state.job_id,
                 "job_status": job_state.status.value,
