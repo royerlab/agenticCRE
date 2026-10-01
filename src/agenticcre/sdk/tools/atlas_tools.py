@@ -32,29 +32,61 @@ from agenticcre.data import paths
 DEFAULT_REGISTRY_PATH = str(paths.repo_path("data", "atlases", "atlas_registry.json"))
 
 
-# DanioCell (V3 schema) stage vocabulary — VERBATIM `stage.group` values.
-#
-# Read from the checkpoint, not authored: identical across three independent
-# DanioCell checkpoints (pretrained rep0/rep1 and a random init) at
-# 1047 heads / 14 stages / 153 labels. Asserted by
-# tests/unit/test_zebrahub_timepoints.py.
-#
-# These are hpf RANGES (3 hpf -> 120 hpf = 5 dpf), NOT "<N>hpf" strings, and the
-# LEADING WHITESPACE IS PART OF THE VALUE (right-aligned in the source atlas).
-# Since tasks are matched by exact string equality, "24hpf" and even "24-34"
-# both match zero heads where " 24-34" matches. Do not strip these.
-#
-# The previous literal here was ["10hpf", "14hpf", "18hpf", "24hpf"]: wrong
-# format, wrong count, and carrying the same phantom 18hpf that made the
-# Zebrahub vocabulary silently wrong. See ZEBRAHUB_DECIMA_TIMEPOINTS in
-# sdk/prompts.py for the sibling (V2) checkpoint — the two are NOT
-# interchangeable and their stage vocabularies share no strings.
-DANIOCELL_STAGE_GROUPS = [
-    "  3-4", "  5-6", "  7-9", " 10-12", " 14-21", " 24-34", " 36-46",
-    " 48-58", " 60-70", " 72-82", " 84-94", " 96-106", "108-118", "120",
-]
-DANIOCELL_TOTAL_HEADS = 1047
-DANIOCELL_N_LABELS = 153
+# Re-export historical names for callers; canonical values live with model metadata.
+from agenticcre.data.stage_vocabularies import (
+    DANIOCELL_STAGE_GROUPS, DANIOCELL_TOTAL_HEADS, DANIOCELL_N_LABELS,
+    model_stage_axis,
+)
+
+
+def _validate_registry(registry: Any) -> Dict[str, Any]:
+    """Remove the reserved metadata record and validate lookup-safe atlas records."""
+    if not isinstance(registry, dict):
+        raise ValueError("Atlas registry must be an object keyed by species")
+    species_registry = {}
+    for species, atlases in registry.items():
+        if species == "_metadata":
+            if not isinstance(atlases, dict):
+                raise ValueError("Atlas registry _metadata must be an object")
+            continue
+        if not isinstance(atlases, dict) or species.startswith("_"):
+            raise ValueError(f"Atlas registry species {species!r} must contain an object of atlas records")
+        validated = {}
+        for atlas_id, record in atlases.items():
+            label = f"Atlas registry {species}/{atlas_id}"
+            if not isinstance(record, dict) or not isinstance(record.get("name"), str):
+                raise ValueError(f"{label} must be an object with a string name")
+            record = dict(record)
+            for field in ("timepoints", "modalities"):
+                values = record.get(field, [])
+                if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+                    raise ValueError(f"{label}.{field} must be a list of strings")
+            local_paths = record.get("local_paths", {})
+            if not isinstance(local_paths, dict) or not all(isinstance(value, str) for value in local_paths.values()):
+                raise ValueError(f"{label}.local_paths must map modalities to string paths")
+            vocabulary = record.get("stage_vocabulary")
+            if vocabulary is not None:
+                axis = model_stage_axis(vocabulary)
+                if "timepoints" in record and record["timepoints"] != axis["values"]:
+                    raise ValueError(f"{label}.timepoints conflicts with stage_vocabulary {vocabulary!r}")
+                record["timepoints"] = list(axis["values"])
+                record["timepoint_axis"] = "model_heads"
+                record["model_stage_axis"] = axis
+                # The old registry labels were not validated source sampling
+                # stages. Do not relabel them as biological ground truth.
+                record.setdefault("source_stage_axis", {
+                    "kind": "source_data", "status": "not_validated", "values": None,
+                    "note": "Source sampling stages are not inferred from model-head labels; consult the atlas source.",
+                })
+            else:
+                record.setdefault("timepoint_axis", "source_data")
+                record.setdefault("source_stage_axis", {
+                    "kind": "source_data", "values": list(record.get("timepoints", [])),
+                    "provenance": {"source": "atlas registry", "validation": "not independently validated"},
+                })
+            validated[atlas_id] = record
+        species_registry[species] = validated
+    return species_registry
 
 
 def _load_registry(registry_path: Optional[str] = None) -> Dict[str, Any]:
@@ -68,31 +100,26 @@ def _load_registry(registry_path: Optional[str] = None) -> Dict[str, Any]:
         return _get_builtin_registry()
 
     with open(path, 'r') as f:
-        return json.load(f)
+        return _validate_registry(json.load(f))
 
 
 def _get_builtin_registry() -> Dict[str, Any]:
     """Return built-in atlas registry (fallback when file not found)."""
-    return {
+    zebrahub_rna = paths.resolve("zebrahub_rna")
+    return _validate_registry({
         "zebrafish": {
             "zebrahub": {
                 "name": "Zebrahub",
                 "description": "Comprehensive zebrafish developmental atlas from CZ Biohub",
                 "url": "https://zebrahub.ds.czbiohub.org/",
                 "data_url": "https://zebrahub.ds.czbiohub.org/download",
-                # Zebrahub Decima head space — keep in sync with
-                # prompts.ZEBRAHUB_DECIMA_TIMEPOINTS (single source of truth,
-                # asserted by tests/unit/test_zebrahub_timepoints.py). The old
-                # literal had a phantom 18hpf, used "48hpf" where the vocabulary
-                # says "2dpf", and omitted 12hpf/19hpf/3dpf/10dpf entirely.
-                "timepoints": ["10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
-                               "24hpf", "2dpf", "3dpf", "5dpf", "10dpf"],
+                "stage_vocabulary": "zebrahub-decima-v2",
                 "modalities": ["RNA", "ATAC"],
                 "species": "Danio rerio",
                 "n_cells": 500000,
                 "reference": "Farrell et al., Science 2018",
                 "local_paths": {
-                    "RNA": paths.resolve("zebrahub_rna"),
+                    **({"RNA": zebrahub_rna} if zebrahub_rna else {}),
                     "multiome": str(paths.repo_path("data", "atlases", "zebrahub_multiome_processed.h5ad"))
                 }
             },
@@ -101,8 +128,7 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "description": "Zebrafish single-cell atlas from Sanger Institute",
                 "url": "https://www.sanger.ac.uk/tool/daniocell/",
                 "data_url": "https://www.ebi.ac.uk/arrayexpress/",
-                # Verbatim stage.group values; see DANIOCELL_STAGE_GROUPS.
-                "timepoints": list(DANIOCELL_STAGE_GROUPS),
+                "stage_vocabulary": "daniocell-decima-v3",
                 "modalities": ["RNA"],
                 "species": "Danio rerio",
                 # UNVERIFIED placeholders: n_cells, reference, description and
@@ -144,7 +170,7 @@ def _get_builtin_registry() -> Dict[str, Any]:
                 "local_paths": {}
             }
         }
-    }
+    })
 
 
 def atlas_search(
@@ -209,6 +235,9 @@ def atlas_search(
             "description": atlas_info.get("description", ""),
             "url": atlas_info.get("url", ""),
             "timepoints": atlas_info.get("timepoints", []),
+            "timepoint_axis": atlas_info.get("timepoint_axis"),
+            "model_stage_axis": atlas_info.get("model_stage_axis"),
+            "source_stage_axis": atlas_info.get("source_stage_axis"),
             "modalities": atlas_info.get("modalities", []),
             "n_cells": atlas_info.get("n_cells", 0),
             "reference": atlas_info.get("reference", ""),
@@ -277,6 +306,9 @@ def atlas_info(
         "url": atlas.get("url", ""),
         "data_url": atlas.get("data_url", ""),
         "timepoints": atlas.get("timepoints", []),
+        "timepoint_axis": atlas.get("timepoint_axis"),
+        "model_stage_axis": atlas.get("model_stage_axis"),
+        "source_stage_axis": atlas.get("source_stage_axis"),
         "modalities": atlas.get("modalities", []),
         "n_cells": atlas.get("n_cells", 0),
         "reference": atlas.get("reference", ""),

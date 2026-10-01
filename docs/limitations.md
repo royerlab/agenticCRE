@@ -363,46 +363,28 @@ sed -n '1,40p' analysis/wetlab-validation-imaging/c03-negative-result.md
 
 ---
 
-## 9. The atlas registry offers three timepoints the oracle has no head for
+## 9. Atlas model stages and source sampling stages are separate axes
 
-**Where the claim is.** `data/atlases/atlas_registry.json`. The agent-callable `atlas_search`
-and `atlas_info` read this file.
+The stale Zebrahub and DanioCell registry stage lists were corrected in audit
+issue #359. Both the committed registry and the built-in fallback now reference
+versioned vocabularies in `src/agenticcre/data/stage_vocabularies.py`, so the
+normal checkout no longer overrides the corrected model-head values.
 
-**What is true.** The oracle has exactly ten timepoints, and `data/decima_all_tasks.csv` is the
-list: `10hpf`, `12hpf`, `14hpf`, `16hpf`, `19hpf`, `24hpf`, `2dpf`, `3dpf`, `5dpf`, `10dpf`.
-The registry's Zebrahub entry offers eight, and they do not agree with that list in either
-direction:
+Zebrahub Decima V2 has ten model timepoints: `10hpf`, `12hpf`, `14hpf`, `16hpf`,
+`19hpf`, `24hpf`, `2dpf`, `3dpf`, `5dpf`, `10dpf`. DanioCell V3 uses its own
+14 padded `stage.group` keys, including ` 24-34`. Exact labels matter.
 
-- It offers `18hpf`, `36hpf` and `48hpf`. None of the three is a task timepoint. `18hpf` is the
-  phantom that `tests/unit/test_stage_vocabularies.py` now guards against; `48hpf` is the real
-  stage under the wrong name, because the vocabulary calls it `2dpf`.
-- It omits `12hpf`, `19hpf`, `2dpf`, `3dpf` and `10dpf`, which are five of the ten real ones.
-
-Timepoints match by exact string equality, so a request for any of the three returns an empty
-set with no error. The built-in fallback vocabulary in
-`src/agenticcre/sdk/tools/atlas_tools.py` was corrected and lists the ten correctly, but
-`_load_registry` prefers the JSON file whenever the file exists, so the correction does not
-reach a caller who has the file.
-
-A separate list had a separate defect. The Zebrahub literal in `src/agenticcre/sdk/prompts.py`
-carried the same phantom `18hpf` and was missing six real timepoints, `12hpf`, `19hpf`,
-`2dpf`, `3dpf`, `5dpf` and `10dpf`. That is the six-timepoint figure recorded in the guarding
-test, and it belongs to the prompts literal, not to the registry. Do not attach it to the
-registry: the registry does list `5dpf`.
+Discovery returns `timepoint_axis`, `model_stage_axis` with version/provenance,
+and a separate `source_stage_axis`. For these two atlases, raw source sampling
+stages remain unvalidated; the model-head vocabulary does not establish RNA or
+ATAC data availability at a stage. Other registry biological metadata is not
+newly validated by this repair.
 
 **How to check.**
 
 ```bash
-python3 -c "
-import csv, json
-real = {r['timepoint'] for r in csv.DictReader(open('data/decima_all_tasks.csv'))}
-reg = set(json.load(open('data/atlases/atlas_registry.json'))
-          ['zebrafish']['zebrahub']['timepoints'])
-print('real   ', sorted(real))
-print('registry', sorted(reg))
-print('offered but no head:', sorted(reg - real))
-print('real but not offered:', sorted(real - reg))"
-grep -n 'test_no_phantom_18hpf' tests/unit/test_stage_vocabularies.py
+python -m pytest -q tests/unit/test_mcp_contract_repairs.py tests/unit/test_stage_vocabularies.py -m 'not slow'
+python -c "from agenticcre.sdk.tools.atlas_tools import atlas_search; print(atlas_search('zebrafish', timepoint='19hpf'))"
 ```
 
 ---

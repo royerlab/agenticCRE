@@ -25,7 +25,8 @@ import json
 import warnings
 from typing import Any, Dict
 
-from claude_agent_sdk import tool, create_sdk_mcp_server
+from claude_agent_sdk import tool
+from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm

@@ -5,7 +5,7 @@
       "description": "Comprehensive zebrafish developmental atlas from CZ Biohub with RNA-seq and ATAC-seq data",
       "url": "https://zebrahub.ds.czbiohub.org/",
       "data_url": "https://zebrahub.ds.czbiohub.org/download",
-      "timepoints": ["10hpf", "14hpf", "16hpf", "18hpf", "24hpf", "36hpf", "48hpf", "5dpf"],
+      "stage_vocabulary": "zebrahub-decima-v2",
       "modalities": ["RNA", "ATAC", "multiome"],
       "species": "Danio rerio",
       "assembly": "GRCz11",
@@ -23,7 +23,7 @@
       "description": "Zebrafish single-cell atlas from Sanger Institute covering early development",
       "url": "https://www.sanger.ac.uk/tool/daniocell/",
       "data_url": "https://www.ebi.ac.uk/arrayexpress/experiments/E-MTAB-10283/",
-      "timepoints": ["10hpf", "14hpf", "18hpf", "24hpf"],
+      "stage_vocabulary": "daniocell-decima-v3",
       "modalities": ["RNA"],
       "species": "Danio rerio",
       "assembly": "GRCz11",
@@ -129,8 +129,8 @@
     }
   },
   "_metadata": {
-    "version": "1.0.0",
-    "last_updated": "2025-01-26",
+    "version": "1.1.0",
+    "last_updated": "2026-10-01",
     "description": "Curated registry of single-cell atlases for AgenticCRE",
     "contact": "CZ Biohub Data Science"
   }
