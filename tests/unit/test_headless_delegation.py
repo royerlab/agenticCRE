@@ -141,3 +141,23 @@ async def test_run_once_keeps_hook_channel_open_even_if_interactive_was_set(auto
     {"content": [{"type": "text", "text": ""}]}, {"result": ""}, {"status": "completed"}])
 def test_empty_delegation_envelopes_are_not_completed_work(output):
     assert headless_completion([call("Agent", output)])["orchestration_only"]
+
+
+@pytest.mark.parametrize("status", ["unverified_sequence", "error", "failed"])
+@pytest.mark.parametrize("diagnostic", ["Original actionable failure", None])
+def test_noop_guard_preserves_existing_failure_diagnosis(status, diagnostic):
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.status = status
+    agent._result.success = True  # A stale success flag must still be cleared.
+    agent._result.error_message = diagnostic
+    agent._result.tool_calls = [call("ToolSearch", "Agent available")]
+
+    result = agent.get_design_result()
+
+    assert result.status == status
+    assert result.success is False
+    assert result.metadata["headless_completion"]["orchestration_only"]
+    if diagnostic:
+        assert result.error_message == diagnostic
+    else:
+        assert "no completed work" in result.error_message

@@ -2503,10 +2503,16 @@ class AgenticCREAgent:
                 self._result.success = True
                 self._result.error_message = None
             self._headless_guard_error = error
-            if error and not (self._result.status == "failed" and self._result.error_message):
-                self._result.status = "failed"
+            if error:
                 self._result.success = False
-                self._result.error_message = error
+                # Keep a more specific diagnosis (for example, unverified
+                # sequence provenance). The completion metadata still records
+                # the incomplete delegation or orchestration-only result.
+                if self._result.status in {"pending", "completed", "designed"}:
+                    self._result.status = "failed"
+                    self._result.error_message = error
+                elif not self._result.error_message:
+                    self._result.error_message = error
 
         # Partial sequences remain inspectable, but they do not turn a
         # failed SDK run (turn limit, budget, execution error) into success.
