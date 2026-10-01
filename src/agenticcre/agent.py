@@ -42,7 +42,6 @@ from claude_agent_sdk import (
     ToolResultBlock,
     UserMessage,
     ToolUseBlock,
-    query,
 )
 
 from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
@@ -55,6 +54,11 @@ from agenticcre.sdk_agents import (
 from agenticcre.hooks import FileLoggingHooks, ReasoningCaptureHooks, _strip_mcp_prefix
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
 from agenticcre.ism_guard import detect_uncollected_ism, ISM_WAIT_SENTINEL
+from agenticcre.sdk.headless_guard import (
+    HEADLESS_DELEGATION_INSTRUCTION,
+    deny_background_delegation,
+    headless_completion,
+)
 from agenticcre.sdk.prompts import (
     TOOL_RISK_CLASSIFICATION,
     apply_celltype_resolution_mode,
@@ -251,12 +255,10 @@ class AgenticCREAgent:
             falls back to documented defaults (zebrafish, transgenic
             reporter, balanced, log_gap) and announces them in its first
             reasoning turn.
-        enable_sdk_hooks: Register live Claude SDK hooks. Interactive
-            ``ClaudeSDKClient`` mode can use them, but one-shot ``query()``
-            mode often emits non-fatal "Stream closed" hook IPC errors. Batch
-            runs disable live hooks and rely on the message-stream fallback
-            reconstruction, which is already the authoritative path for
-            role-agent reasoning review.
+        enable_sdk_hooks: Register optional logging/reasoning SDK hooks.
+            Headless delegation correctness hooks remain enabled regardless.
+            Message-stream reconstruction remains available when optional
+            logging hooks are disabled.
     """
 
     def __init__(
@@ -330,6 +332,8 @@ class AgenticCREAgent:
         # gate with real candidate labels as options; headless=fetch-all-then-map).
         # The streaming CLI sets this True; batch/headless runs leave it False.
         self.interactive = interactive
+        self._ran_headless = False
+        self._headless_guard_error: Optional[str] = None
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
@@ -595,6 +599,19 @@ class AgenticCREAgent:
                 agent_def.prompt += "\n\n" + TOOL_ONLY_WORKFLOW
         self._result.metadata["execution_profile"] = self.execution_profile
 
+        # Correctness hooks remain enabled independently of logging, including
+        # trusted-shell/bypassPermissions. An empty return preserves other
+        # permission decisions; this guard never auto-approves a tool.
+        sdk_hooks = self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else {}
+        if not self.interactive or self._ran_headless:
+            from claude_agent_sdk import HookMatcher
+            sdk_hooks.setdefault("PreToolUse", []).insert(0, HookMatcher(
+                matcher="^(Task|Agent)$", hooks=[deny_background_delegation],
+            ))
+            orchestrator_prompt += "\n\n" + HEADLESS_DELEGATION_INSTRUCTION
+            for agent_def in role_agents.values():
+                agent_def.prompt += "\n\n" + HEADLESS_DELEGATION_INSTRUCTION
+
         mcp_servers = get_stdio_mcp_configs()
         if session_dir is not None:
             # Per-client snapshots avoid cross-session process-global routing,
@@ -622,7 +639,7 @@ class AgenticCREAgent:
             # Merge fix (eeacf36/#177): keep main's enable_sdk_hooks gate AND
             # our use_harness-driven allowed_tools variable. The merge had
             # duplicated both kwargs (one per side) → SyntaxError.
-            hooks=self._hooks.as_sdk_hooks() if self.enable_sdk_hooks else None,
+            hooks=sdk_hooks or None,
             allowed_tools=allowed_tools,
             tools=builtin_tools,
             disallowed_tools=disallowed_tools,
@@ -749,28 +766,18 @@ class AgenticCREAgent:
         """Instance one-shot run: populates this instance and returns the
         DesignResult.
 
-        Transport depends on ``self.headless_auto_answer``:
-
-        - **True (default)** — drives a bidirectional ``ClaudeSDKClient`` and,
-          whenever the agent calls ``AskUserQuestion`` (e.g. the Census
-          disambiguation gate fires), auto-injects ``HEADLESS_ASKUSER_SENTINEL``
-          as the next user turn. Without this, the one-shot ``query()`` path
-          returns an empty AskUserQuestion answer and the agent stalls mid-plan
-          (observed 2/5 in the neutral headless baseline). The sentinel hands
-          the agent an honest "no interactive user — decide and document"
-          signal so its own reasoning carries it to a complete plan.
-        - **False** — legacy one-shot ``query()`` (no AskUserQuestion recovery).
+        Always uses a bidirectional ``ClaudeSDKClient`` so delegation hooks
+        retain a writable control channel. ``headless_auto_answer=True`` also
+        injects ``HEADLESS_ASKUSER_SENTINEL`` after an AskUserQuestion; False
+        disables only that recovery, not delegation or ISM correctness guards.
 
         Unlike the run() staticmethod, this leaves the populated instance
         available to the caller — the benchmark runner reads
         ``self.final_text`` and ``self.get_design_result()`` afterwards.
         """
+        self._ran_headless = True
         options = self._build_options(goal)
-        if self.headless_auto_answer:
-            await self._run_once_bidirectional(goal, options)
-        else:
-            async for msg in query(prompt=goal, options=options):
-                self._ingest_message(msg)
+        await self._run_once_bidirectional(goal, options)
         self._result.metadata["cost_breakdown"] = self._compute_cost_breakdown()
         # Reproducibility block. Effort and thinking are resolved by the CLI
         # when unset, and its per-model defaults change between CLI releases
@@ -811,7 +818,7 @@ class AgenticCREAgent:
                         asked = True
                 if self._result.metadata.get("sdk_result", {}).get("is_error"):
                     break  # A terminal SDK failure cannot be answered away.
-                if asked:
+                if asked and self.headless_auto_answer:
                     if self.verbose:
                         print("[headless] AskUserQuestion raised — injecting "
                               "no-human sentinel and continuing.")
@@ -863,8 +870,8 @@ class AgenticCREAgent:
         This is the simplest way to use AgenticCREAgent. Creates a new
         session, runs to completion, and returns the DesignResult.
 
-        Uses ``query()`` streaming one-shot mode and disables live SDK hooks
-        to avoid non-fatal hook IPC "Stream closed" noise. Reasoning and
+        Uses a bidirectional client with mandatory delegation guards and
+        disables optional logging SDK hooks. Reasoning and
         observation logs are rebuilt from the message stream and direct
         ``record_step`` artifacts.
 
@@ -2479,6 +2486,27 @@ class AgenticCREAgent:
             self._result.status = "failed"
             self._result.success = False
             self._result.error_message = f"ISM results were not collected for run(s): {', '.join(uncollected)}"
+
+        if not self.interactive or self._ran_headless:
+            completion = headless_completion(self._result.tool_calls)
+            self._result.metadata["headless_completion"] = completion
+            pending = completion["unresolved_delegations"]
+            error = None
+            if pending:
+                error = "Headless delegation did not complete synchronously: " + ", ".join(pending)
+            elif completion["orchestration_only"]:
+                error = "Headless run performed no completed work beyond orchestration"
+            previous_error = self._headless_guard_error
+            if (not error and previous_error and self._result.status == "failed"
+                    and self._result.error_message == previous_error):
+                self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+                self._result.success = True
+                self._result.error_message = None
+            self._headless_guard_error = error
+            if error and not (self._result.status == "failed" and self._result.error_message):
+                self._result.status = "failed"
+                self._result.success = False
+                self._result.error_message = error
 
         # Partial sequences remain inspectable, but they do not turn a
         # failed SDK run (turn limit, budget, execution error) into success.

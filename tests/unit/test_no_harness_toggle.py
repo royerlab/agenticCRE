@@ -125,19 +125,13 @@ import pytest
 class TestRunOnce:
     @pytest.mark.asyncio
     async def test_run_once_populates_instance(self):
-        # headless_auto_answer=False so run_once takes the query() one-shot path
-        # this test mocks; the default (True) drives an unpatched ClaudeSDKClient
-        # which would attempt a real connection (fails "Not logged in" in CI).
         agent = AgenticCREAgent(use_harness=False, verbose=False, headless_auto_answer=False)
 
-        async def fake_query(prompt, options):
-            # Simulate the SDK yielding nothing; _process_message untouched.
+        async def fake_run(goal, options):
             agent._final_text = "DESIGNED SEQUENCE: ACGT"
-            return
-            yield  # make this an async generator
 
         with patch("agenticcre.agent.get_stdio_mcp_configs", return_value={}), \
-             patch("agenticcre.agent.query", side_effect=fake_query):
+             patch.object(agent, "_run_once_bidirectional", side_effect=fake_run):
             result = await agent.run_once("design something")
 
         assert result is not None
