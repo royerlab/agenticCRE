@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from agenticcre.sdk.tool_results import tool_call_error, tool_call_outcome
+from agenticcre.tool_results import tool_call_error, tool_call_outcome
 from agenticcre.sdk.prompts import TOOL_RISK_CLASSIFICATION
 from agenticcre.sdk.result import (
     Confidence,

@@ -202,3 +202,37 @@ async def test_partial_live_hooks_and_streamed_failure_merge_by_id():
     assert len(hooks.trace.steps) == 2
     assert hooks.trace.steps[0].tool_rationale == original_rationale
     assert [s.outcome for s in hooks.trace.steps] == ["failure", "success"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recover", [False, True])
+async def test_headless_wait_recovery_is_bounded_and_honest(monkeypatch, recover):
+    queries = []
+    good = {"best_sequence": SEQ, "best_score": 2.0}
+
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def query(self, text): queries.append(text)
+        async def receive_response(self):
+            number = len(queries)
+            if number == 1:
+                name, args, output = "decima_optimize_seeds", {}, {"run_id": "r", "status": "submitted"}
+            else:
+                name, args = "decima_optimize_seeds_wait", {"run_id": "r"}
+                output = {"error": "Unknown run_id"}
+                if recover:
+                    output = {"run_id": "r", "n_seeds": 1, "seeds": [good], "best_seed": good}
+            yield AssistantMessage(model="stub", content=[ToolUseBlock(id=str(number), name=name, input=args)])
+            yield UserMessage(content=[ToolResultBlock(tool_use_id=str(number), content=json.dumps(output))])
+
+    monkeypatch.setattr("agenticcre.agent.ClaudeSDKClient", Client)
+    agent = AgenticCREAgent(verbose=False, max_turns=10)
+    await agent._run_once_bidirectional("goal", None)
+    result = agent.get_design_result()
+    assert len(queries) == (2 if recover else 4)
+    assert result.success is recover
+    assert result.metadata["uncollected_ism_runs"] == ([] if recover else ["r"])
+    if not recover:
+        assert result.status == "failed" and "not collected" in result.error_message

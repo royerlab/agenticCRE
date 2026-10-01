@@ -45,7 +45,7 @@ from claude_agent_sdk import (
     query,
 )
 
-from agenticcre.sdk.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
+from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -757,6 +757,7 @@ class AgenticCREAgent:
         """
         async with ClaudeSDKClient(options=options) as client:
             await client.query(goal)
+            ism_recovery_attempts: Dict[str, int] = {}
             for _turn in range(self.max_turns + 5):
                 asked = False
                 async for msg in client.receive_response():
@@ -779,6 +780,12 @@ class AgenticCREAgent:
                 # blocking-wait directive and keep going until it is collected.
                 uncollected = detect_uncollected_ism(self._result.tool_calls)
                 if uncollected:
+                    if any(ism_recovery_attempts.get(rid, 0) >= 3 for rid in uncollected):
+                        break  # Server state may be lost; preserve an explicit incomplete result.
+                    for rid in uncollected:
+                        ism_recovery_attempts[rid] = ism_recovery_attempts.get(rid, 0) + 1
+                    if _turn == self.max_turns + 4:
+                        break
                     if self.verbose:
                         print(f"[headless] uncollected ISM run(s) {uncollected} — "
                               "injecting decima_optimize_seeds_wait directive.")
@@ -2399,6 +2406,12 @@ class AgenticCREAgent:
                 self._result.status = "completed"
 
         self._apply_tool_failure_status()
+        uncollected = detect_uncollected_ism(self._result.tool_calls)
+        self._result.metadata["uncollected_ism_runs"] = uncollected
+        if uncollected:
+            self._result.status = "failed"
+            self._result.success = False
+            self._result.error_message = f"ISM results were not collected for run(s): {', '.join(uncollected)}"
 
         # Partial sequences remain inspectable, but they do not turn a
         # failed SDK run (turn limit, budget, execution error) into success.
