@@ -135,3 +135,41 @@ def test_assembly_recovers_raw_endogenous_and_biologist_exact_ids(tmp_path):
     master = agent._assemble_master_report('test')
     assert master.audit_json['sequence_export'] == dict(status='passed', records=2)
     assert 'ACGT' in (tmp_path / 'final_sequences.fasta').read_text()
+
+
+@pytest.mark.parametrize('invalid', [False, 0, [], {}])
+def test_invalid_dna_is_not_ignored_when_valid_copy_exists(invalid):
+    from agenticcre.report_integrity import recover_sequences
+    rows = recover_sequences([dict(seq_id='x')], [dict(id='x', sequence=invalid), dict(id='x', sequence='ACGT')])
+    assert rows[0]['sequence_error']
+
+
+def test_malformed_ids_and_nonmapping_sources_do_not_crash():
+    from agenticcre.report_integrity import recover_sequences
+    rows = recover_sequences([dict(seq_id=['x'])], [None, 'bad', dict(id=['x'], sequence='ACGT')])
+    assert rows[0]['sequence_error'] == 'invalid sequence ID'
+
+
+def test_finite_extreme_claim_uses_overflow_safe_log_difference():
+    result = check(dict(metric='log_gap', seq_ids=['x'], comparison='all_gt', threshold=1000),
+                   [dict(seq_id='x', target_mean=1e308, background_mean=0)])
+    assert result['status'] == 'failed'
+    assert math.isfinite(result['claims'][0]['recomputed'][0])
+
+
+def test_candidate_id_alias_and_malformed_metric_do_not_crash():
+    rows = AgenticCREAgent._build_candidate_union(None, SimpleNamespace(per_sequence=[None,
+        dict(candidate_id='x', sequence='ACGT', target_mean='not measured', background_mean=1)]))
+    assert rows[0]['seq_id'] == 'x' and rows[0]['sequence'] == 'ACGT'
+    assert not rows[0]['metric_input_valid']
+
+
+@pytest.mark.parametrize('attempted', [False, True])
+def test_empty_analysis_vs_attempted_design_export(tmp_path, attempted):
+    (tmp_path / 'ml_prediction_report.json').write_text(json.dumps({
+        'model_used':'test', 'objective_function':'log_gap',
+        'ism_designs': [dict(id='failed')] if attempted else []}))
+    agent = AgenticCREAgent(log_dir=str(tmp_path), verbose=False)
+    agent._hooks.session_dir = tmp_path
+    master = agent._assemble_master_report('analysis')
+    assert master.audit_json['sequence_export']['status'] == ('failed' if attempted else 'not_applicable')

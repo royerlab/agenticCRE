@@ -2156,6 +2156,12 @@ class AgenticCREAgent:
                     return v
             return None
 
+        def _number(value):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return float("nan")
+
         from agenticcre.report_integrity import recover_sequences
         sources = list(getattr(interp, "per_sequence", None) or []) + list(sequence_sources)
         for stream in ("candidate_predictions", "endogenous_predictions", "ism_designs"):
@@ -2164,15 +2170,17 @@ class AgenticCREAgent:
         per_seq = getattr(interp, "per_sequence", None) if interp is not None else None
         if per_seq:
             for r in per_seq:
+                if not isinstance(r, dict):
+                    continue
                 t = _pick(r, "target_mean", "best_target_mean")
                 b = _pick(r, "background_mean", "best_background_mean")
                 if t is None or b is None:
                     continue
                 union.append({
-                    "seq_id": _pick(r, "sequence_id", "seq_id", "id") or f"seq_{len(union)}",
+                    "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"seq_{len(union)}",
                     "sequence": _pick(r, "sequence", "final_sequence") or "",
-                    "target_mean": float(t),
-                    "background_mean": float(b),
+                    "target_mean": _number(t),
+                    "background_mean": _number(b),
                     "metric_input_valid": all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (t, b)),
                     "source": _pick(r, "source") or "unknown",
                     "objective": _pick(r, "objective", "objective_mode"),
@@ -2185,6 +2193,8 @@ class AgenticCREAgent:
         for src, rows in (("endogenous", getattr(ml, "candidate_predictions", []) or []),
                           ("ism", getattr(ml, "ism_designs", []) or [])):
             for r in rows:
+                if not isinstance(r, dict):
+                    continue
                 t = _pick(r, "target_mean", "best_target_mean")
                 b = _pick(r, "background_mean", "best_background_mean")
                 if t is None or b is None:
@@ -2192,8 +2202,8 @@ class AgenticCREAgent:
                 union.append({
                     "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"{src}_{len(union)}",
                     "sequence": _pick(r, "sequence", "final_sequence") or "",
-                    "target_mean": float(t),
-                    "background_mean": float(b),
+                    "target_mean": _number(t),
+                    "background_mean": _number(b),
                     "metric_input_valid": all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (t, b)),
                     "source": _pick(r, "source") or src,
                     "objective": _pick(r, "objective", "objective_mode"),
@@ -2365,8 +2375,11 @@ class AgenticCREAgent:
         summary_md = claim_banner(claims) + summary_md
         audit_json["report_claims"] = claims
         try:
-            self._write_final_sequences(session_dir, ranked_candidates, final_picks)
-            audit_json["sequence_export"] = {"status": "passed", "records": len(ranked_candidates)}
+            if not ranked_candidates and not self._run_attempted_design():
+                audit_json["sequence_export"] = {"status": "not_applicable", "reason": "no ranked candidates or recorded design attempt"}
+            else:
+                self._write_final_sequences(session_dir, ranked_candidates, final_picks)
+                audit_json["sequence_export"] = {"status": "passed", "records": len(ranked_candidates)}
         except (ValueError, OSError) as exc:
             import sys
             message = f"Final sequence export failed: {exc}"

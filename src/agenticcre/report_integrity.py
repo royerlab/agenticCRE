@@ -5,8 +5,10 @@ import re
 
 
 def sequence_identity(row):
+    if not isinstance(row, dict):
+        return None
     return next((row[k] for k in ('sequence_id', 'seq_id', 'id', 'candidate_id')
-                 if row.get(k)), None)
+                 if isinstance(row.get(k), str) and row[k]), None)
 
 
 def recover_sequences(rows, sources):
@@ -17,10 +19,15 @@ def recover_sequences(rows, sources):
         if sid is not None:
             for key in ('sequence', 'final_sequence'):
                 value = row.get(key)
-                if value:
+                if value is not None and value != "":
                     evidence.setdefault(sid, []).append(value)
     for row in rows:
-        values = evidence.get(row['seq_id'], [])
+        sid = row.get('seq_id')
+        if not isinstance(sid, str) or not sid:
+            row['sequence'] = ''
+            row['sequence_error'] = 'invalid sequence ID'
+            continue
+        values = evidence.get(sid, [])
         normalized = []
         error = None
         for value in values:
@@ -88,12 +95,14 @@ def validate_claims(text, ranked):
                     if not all(math.isfinite(x) and x >= 0 for x in (t, b)):
                         raise ValueError('invalid evidence values')
                     vals.append({'target_mean': t, 'background_mean': b,
-                                 'simple_gap': t-b, 'log_gap': math.log((t+0.1)/(b+0.1))}[metric])
+                                 'simple_gap': t-b, 'log_gap': math.log(t+0.1) - math.log(b+0.1)}[metric])
                 return vals
             actual = values(claim['seq_ids'])
             if 'baseline_ids' in claim:
                 baseline = max(values(claim['baseline_ids']))
                 actual = [v-baseline for v in actual]
+            if not all(math.isfinite(v) for v in actual):
+                raise ValueError('nonfinite recomputed evidence')
             threshold = claim['threshold']
             if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold):
                 raise ValueError('finite numeric threshold required')
