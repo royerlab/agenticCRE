@@ -1185,10 +1185,7 @@ If tools are not available or fail:
 # so ~10 of 36 CRE-DesignBench items refused against a nonexistent "oracle
 # stops at 24hpf" ceiling. Never hardcode a capability surface again without a
 # test that fails when it drifts.
-ZEBRAHUB_DECIMA_TIMEPOINTS = [
-    "10hpf", "12hpf", "14hpf", "16hpf", "19hpf",
-    "24hpf", "2dpf", "3dpf", "5dpf", "10dpf",
-]
+from agenticcre.data.stage_vocabularies import ZEBRAHUB_DECIMA_TIMEPOINTS
 
 # The panel is SPARSE, not a cross product: 154 anatomical labels x 10
 # timepoints would be 1540, but only 304 (label, timepoint) heads exist —

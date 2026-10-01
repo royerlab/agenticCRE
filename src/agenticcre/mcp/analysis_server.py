@@ -27,7 +27,8 @@ import json
 import os
 from typing import Any, Dict
 
-from claude_agent_sdk import tool, create_sdk_mcp_server
+from claude_agent_sdk import tool
+from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 
@@ -368,20 +369,32 @@ async def get_known_markers_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "properties": {
             "tf_list": {
                 "type": "array",
-                "items": {"type": "string"},
-                "description": "List of TF names to validate",
+                "items": {"type": "string", "minLength": 1},
+                "description": "TF names to validate; an empty list returns no comparisons",
             },
+            "species": {"type": "string", "default": "zebrafish",
+                        "description": "Species forwarded to the literature marker lookup"},
             "target_celltype": {
                 "type": "string",
                 "description": "Target cell type to compare against",
             },
         },
         "required": ["tf_list", "target_celltype"],
+        "additionalProperties": False,
     },
 )
 async def compare_to_literature_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_motif_validate()
-    result = await asyncio.to_thread(mod.compare_to_literature, **args)
+    results = [await asyncio.to_thread(
+        mod.compare_to_literature, tf_name=tf_name,
+        target_celltype=args["target_celltype"], species=args.get("species", "zebrafish"),
+    ) for tf_name in args["tf_list"]]
+    result = {"target_celltype": args["target_celltype"],
+              "species": args.get("species", "zebrafish"), "comparisons": results,
+              "n_comparisons": len(results)}
+    errors = [entry["error"] for entry in results if entry.get("error")]
+    if errors:
+        result["error"] = "; ".join(dict.fromkeys(errors))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 

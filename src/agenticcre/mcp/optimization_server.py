@@ -34,7 +34,8 @@ from typing import Any, Dict, List
 _pending_seed_tasks: Dict[str, List[asyncio.Task]] = {}
 _pending_seed_meta: Dict[str, Dict[str, Any]] = {}  # run_id -> metadata
 
-from claude_agent_sdk import tool, create_sdk_mcp_server
+from claude_agent_sdk import tool
+from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct

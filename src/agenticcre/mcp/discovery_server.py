@@ -23,7 +23,8 @@ import asyncio
 import json
 from typing import Any, Dict
 
-from claude_agent_sdk import tool, create_sdk_mcp_server
+from claude_agent_sdk import tool
+from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 
@@ -184,23 +185,28 @@ async def atlas_check_local_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 @tool(
     "atlas_download",
     enrich_description(
-        "Download atlas data for local use. May take several minutes for large datasets",
+        "Check atlas availability or return manual download instructions; automated download is not implemented",
         "atlas_download",
         risk_tier="MEDIUM",
     ),
     {
         "type": "object",
         "properties": {
-            "atlas_name": {
+            "atlas_id": {
                 "type": "string",
-                "description": "Atlas name to download",
+                "description": "Atlas identifier to resolve",
             },
-            "target_dir": {
+            "species": {"type": "string", "default": "zebrafish"},
+            "modality": {"type": "string", "default": "RNA"},
+            "force": {"type": "boolean", "default": False,
+                      "description": "Return manual download instructions even if locally available"},
+            "output_dir": {
                 "type": "string",
                 "description": "Target directory for download",
             },
         },
-        "required": ["atlas_name"],
+        "required": ["atlas_id"],
+        "additionalProperties": False,
     },
 )
 async def atlas_download_mcp(args: Dict[str, Any]) -> Dict[str, Any]:

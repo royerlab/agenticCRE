@@ -31,7 +31,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from claude_agent_sdk import create_sdk_mcp_server, tool
+from claude_agent_sdk import tool
+from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from .schema_utils import enrich_description
 from .session_reports import read_session_report_mcp, write_session_report_mcp

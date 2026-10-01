@@ -53,6 +53,25 @@ Repo-internal data resolved automatically (no env var needed) under `data/`:
 `data/atlases/atlas_registry.json`, `data/references/*` (genomic/embedding
 references shipped with the repo).
 
+## Atlas stage axes
+
+Zebrahub and DanioCell registry entries reference versioned `stage_vocabulary`
+keys. The loader resolves their stage lists from
+`agenticcre.data.stage_vocabularies`, shared with the built-in fallback and agent
+prompts. Read resolved metadata with `atlas_info` or `_load_registry`; the JSON
+file does not duplicate these model-stage lists.
+
+For these two atlases, `timepoints` is a compatibility alias for the
+`model_stage_axis.values` and `timepoint_axis` is `model_heads`. The response
+includes the task schema version, task-table column and validation provenance.
+The separate `source_stage_axis` remains explicitly unvalidated: model stages
+are not evidence that a raw RNA or ATAC source has matching sampled stages.
+DanioCell V3 `stage.group` keys retain their significant leading spaces.
+
+`atlas_download` accepts `atlas_id`, `species`, `modality`, `output_dir` and
+`force`. It reports local availability or manual-download instructions;
+automated downloads are not implemented.
+
 ## Notes
 - On the CZ Biohub HPC, `source scripts/activate_grelu.sh` sets up the conda env;
   data paths can be exported there or in `configs/paths.yaml`.
