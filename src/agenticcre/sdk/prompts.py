@@ -837,7 +837,18 @@ Whether or not revise rounds occurred, assemble the master report:
   4. Print the ``summary_markdown`` text as your last assistant
      message. The parent reads it from your final text and stores it
      in the master report.
-  5. **Pareto ranking (MHB demo, D-4 extension).** The parent has already
+  5. Include exactly one fenced ``report_claims`` JSON list beside the
+     narrative. Each entry is ``{metric, seq_ids, comparison, threshold}``;
+     optionally include ``baseline_ids`` to subtract the maximum baseline.
+     Supported metrics: target_mean, background_mean, simple_gap, log_gap.
+     Comparisons: eq (rounded to 3 decimals), all_gt (strict).
+     Evidence is pinned to the parent's ranked_candidates, whose log_gap is
+     ln((target_mean+0.1)/(background_mean+0.1)), NOT unregularized ln(T/B).
+     Read quantitative claims from structured evidence, name its file, and
+     list per-sequence values behind aggregates. Unsupported claims, counts,
+     ratios, artifact sizes, and prose remain unverified; never imply that
+     passing this limited contract validates the entire narrative.
+  6. **Pareto ranking (MHB demo, D-4 extension).** The parent has already
      computed a Pareto front over the union of endogenous candidates +
      ISM designs (``MasterReport.pareto_front`` / ``ranked_candidates`` /
      ``final_picks``). In your ``summary_markdown`` you MUST present the

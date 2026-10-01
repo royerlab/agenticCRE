@@ -1,6 +1,6 @@
 """Golden pins for the canonical ``log_gap`` definition.
 
-Fifteen sites under ``src/agenticcre/`` compute a target-vs-background log gap.
+Sixteen sites under ``src/agenticcre/`` compute a target-vs-background log gap.
 The name ``log_gap`` was attached to more than one of the quantities they
 produce. This module pins the canonical definition, and pins the inventory
 itself, so a change to any formula fails a test instead of moving a published
@@ -248,7 +248,8 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
     _auditor, sites = _audit_sites()
     # The gReLU trajectory fallback now uses its native-output difference,
     # matching the optimizer (#372); its former logarithmic site was removed.
-    assert len(sites) == 15
+    # The report claim gate independently recomputes the pinned metric (#338).
+    assert len(sites) == 16
 
     forms = {}
     for site in sites:
@@ -270,6 +271,8 @@ def test_the_log_gap_site_inventory_is_what_the_comments_claim():
         "src/agenticcre/cli/stream.py": {
             ("ln", "ISM_LOG_GAP_EPSILON", "ISM_LOG_GAP_EPSILON")
         },
+        # The deterministic claim gate pins parent-ranking epsilon independently.
+        "src/agenticcre/report_integrity.py": {("ln", "0.1", "0.1")},
         # Its own epsilon, named and declared in its report.
         "src/agenticcre/sdk/qc.py": {("ln", "eps", "eps")},
         "src/agenticcre/sdk/result.py": {

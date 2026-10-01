@@ -335,6 +335,7 @@ class AgenticCREAgent:
         self._session_id = str(uuid.uuid4())[:8]
         self._runtime_session_dir: Optional[Path] = None
         self._tool_failure_error: Optional[str] = None
+        self._report_export_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
         self._final_text = ""
@@ -1308,6 +1309,34 @@ class AgenticCREAgent:
             self._extract_tool_result(tool_name, tool_output)
         self._result.metadata["tool_errors"] = errors
 
+    def _apply_report_export_status(self, master) -> None:
+        """Persisted export failures remain failures for CLI and SDK callers."""
+        export = master.audit_json.get("sequence_export", {}) if master is not None else {}
+        if master is not None:
+            self._result.metadata["sequence_export"] = dict(export)
+            self._result.metadata["report_claims"] = master.audit_json.get("report_claims", {})
+        error = None
+        if export.get("status") == "failed":
+            error = "Final sequence export failed: " + str(export.get("error") or "no usable FASTA")
+        previous_error = self._report_export_error
+        self._report_export_error = error
+        if (not error and previous_error and self._result.status == "failed"
+                and self._result.error_message == previous_error):
+            self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+            self._result.success = True
+            self._result.error_message = None
+        if error:
+            self._result.success = False
+            # Preserve a more specific pre-existing failure, even if it has no
+            # message. The export audit remains available in metadata. Only
+            # an error installed by this helper may be replaced or recovered.
+            if self._result.status not in ("failed", "error", "unverified_sequence"):
+                self._result.status = "failed"
+                if not self._result.error_message or self._result.error_message == previous_error:
+                    self._result.error_message = error
+            elif previous_error and self._result.error_message == previous_error:
+                self._result.error_message = error
+
     def _apply_tool_failure_status(self) -> None:
         """A successful retry can recover a design; unrelated calls cannot."""
         calls = self._result.tool_calls
@@ -2143,7 +2172,7 @@ class AgenticCREAgent:
         }
 
     @staticmethod
-    def _build_candidate_union(ml, interp=None) -> List[Dict[str, Any]]:
+    def _build_candidate_union(ml, interp=None, sequence_sources=()) -> List[Dict[str, Any]]:
         """Flatten uniformly re-scored sequences into one population for
         pareto_rank. PREFERS the comp-biologist interpretation_report
         per_sequence (the uniform re-score is the authoritative, cross-
@@ -2156,30 +2185,45 @@ class AgenticCREAgent:
                     return v
             return None
 
+        def _number(value):
+            try:
+                return float(value)
+            except (TypeError, ValueError, OverflowError):
+                return float("nan")
+
+        from agenticcre.report_integrity import recover_sequences
+        sources = list(getattr(interp, "per_sequence", None) or []) + list(sequence_sources)
+        for stream in ("candidate_predictions", "endogenous_predictions", "ism_designs"):
+            sources.extend(getattr(ml, stream, None) or [])
         union: List[Dict[str, Any]] = []
         per_seq = getattr(interp, "per_sequence", None) if interp is not None else None
         if per_seq:
             for r in per_seq:
+                if not isinstance(r, dict):
+                    continue
                 t = _pick(r, "target_mean", "best_target_mean")
                 b = _pick(r, "background_mean", "best_background_mean")
                 if t is None or b is None:
                     continue
                 union.append({
-                    "seq_id": _pick(r, "sequence_id", "seq_id", "id") or f"seq_{len(union)}",
+                    "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"seq_{len(union)}",
                     "sequence": _pick(r, "sequence", "final_sequence") or "",
-                    "target_mean": float(t),
-                    "background_mean": float(b),
+                    "target_mean": _number(t),
+                    "background_mean": _number(b),
+                    "metric_input_valid": all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (t, b)),
                     "source": _pick(r, "source") or "unknown",
                     "objective": _pick(r, "objective", "objective_mode"),
                 })
             if union:
-                return union
+                return recover_sequences(union, sources)
 
         if ml is None:
             return union
         for src, rows in (("endogenous", getattr(ml, "candidate_predictions", []) or []),
                           ("ism", getattr(ml, "ism_designs", []) or [])):
             for r in rows:
+                if not isinstance(r, dict):
+                    continue
                 t = _pick(r, "target_mean", "best_target_mean")
                 b = _pick(r, "background_mean", "best_background_mean")
                 if t is None or b is None:
@@ -2187,12 +2231,13 @@ class AgenticCREAgent:
                 union.append({
                     "seq_id": _pick(r, "sequence_id", "seq_id", "id", "candidate_id") or f"{src}_{len(union)}",
                     "sequence": _pick(r, "sequence", "final_sequence") or "",
-                    "target_mean": float(t),
-                    "background_mean": float(b),
+                    "target_mean": _number(t),
+                    "background_mean": _number(b),
+                    "metric_input_valid": all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (t, b)),
                     "source": _pick(r, "source") or src,
                     "objective": _pick(r, "objective", "objective_mode"),
                 })
-        return union
+        return recover_sequences(union, sources)
 
     @staticmethod
     def _write_final_sequences(session_dir, ranked_candidates, final_picks):
@@ -2201,7 +2246,7 @@ class AgenticCREAgent:
         independent of the JSON report (Output-persistence requirement)."""
         import csv as _csv
         pick_role = {p["seq_id"]: p.get("role", "") for p in (final_picks or [])}
-        cols = ["seq_id", "source", "objective", "target_mean", "background_mean",
+        cols = ["seq_id", "sequence", "sequence_error", "source", "objective", "target_mean", "background_mean",
                 "simple_gap", "log_gap", "on_pareto_simple", "on_pareto_log",
                 "below_floor", "mhb_score", "pick_role"]
         with (session_dir / "ranked_candidates.csv").open("w", newline="") as f:
@@ -2211,6 +2256,25 @@ class AgenticCREAgent:
                 row = dict(r)
                 row["pick_role"] = pick_role.get(r["seq_id"], "")
                 w.writerow(row)
+        import re
+        problems = []
+        seen = set()
+        for row in ranked_candidates:
+            sid = row.get("seq_id")
+            if not isinstance(sid, str) or not sid or any(c.isspace() for c in sid) or ">" in sid or sid in seen:
+                problems.append(f"{sid!r}: missing, unsafe, or duplicate sequence ID")
+            seen.add(str(sid))
+            seq = row.get("sequence")
+            if row.get("sequence_error") or not isinstance(seq, str) or not re.fullmatch("[ACGTacgt]+", seq):
+                problems.append(f"{sid!r}: {row.get('sequence_error') or 'missing or malformed DNA'}")
+        if not ranked_candidates:
+            problems.append("no ranked candidates")
+        if problems:
+            (session_dir / "final_sequences.fasta").unlink(missing_ok=True)
+            reason = "; ".join(problems)
+            (session_dir / "final_sequences.MISSING").write_text(reason + "\n")
+            raise ValueError(reason)
+        (session_dir / "final_sequences.MISSING").unlink(missing_ok=True)
         with (session_dir / "final_sequences.fasta").open("w") as f:
             for r in ranked_candidates:
                 seq = r.get("sequence") or ""
@@ -2290,11 +2354,34 @@ class AgenticCREAgent:
         pareto_front: List[Dict[str, Any]] = []
         ranked_candidates: List[Dict[str, Any]] = []
         final_picks: List[Dict[str, Any]] = []
-        union = self._build_candidate_union(ml, interp)
+        raw_ml = self._safe_load_json(session_dir / "ml_prediction_report.json") or {}
+        raw_biologist = self._safe_load_json(session_dir / "biologist_report.json") or {}
+        sequence_sources = []
+        for document, keys in ((raw_ml, ("candidate_predictions", "endogenous_predictions", "ism_designs")),
+                               (raw_biologist, ("candidates",))):
+            if not isinstance(document, dict):
+                continue
+            for key in keys:
+                rows = document.get(key, [])
+                if isinstance(rows, list):
+                    sequence_sources.extend(row for row in rows if isinstance(row, dict))
+        union = self._build_candidate_union(ml, interp, sequence_sources)
+        ranking_audit: Dict[str, Any] = {"status": "not_applicable"}
         if union:
             try:
                 from agenticcre.sdk.tools.pareto_tools import rank_pareto
+                from agenticcre.report_integrity import validated_metrics
+                invalid = []
+                for row in union:
+                    try:
+                        validated_metrics(row)
+                    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                        invalid.append({"seq_id": row.get("seq_id"), "error": str(exc)})
+                if invalid:
+                    ranking_audit = {"status": "failed", "invalid_candidates": invalid}
+                    raise ValueError(f"Invalid ranking metrics for {len(invalid)} candidate(s); entire population rejected")
                 res = rank_pareto(union)
+                ranking_audit = {"status": "passed", "candidates": len(union)}
                 ranked_candidates = res["ranked"]
                 pareto_front = [r for r in res["ranked"]
                                 if r.get("on_pareto_log") or r.get("on_pareto_simple")]
@@ -2302,9 +2389,11 @@ class AgenticCREAgent:
                                for role, sid in res["picks"].items() if sid]
             except Exception as e:  # never let ranking break report assembly
                 import sys
+                ranking_audit.update(status="failed", error=str(e))
                 print(f"[master-report] pareto_rank failed: {e}", file=sys.stderr)
 
         audit_json: Dict[str, Any] = {
+            "ranking": ranking_audit,
             "biologist": biologist.to_dict() if biologist else None,
             "ml": ml.to_dict() if ml else None,
             "interpretation": interp.to_dict() if interp else None,
@@ -2323,6 +2412,27 @@ class AgenticCREAgent:
                 ] if not present
             ],
         }
+
+        from agenticcre.report_integrity import validate_claims, claim_banner
+        claims = validate_claims(summary_md, ranked_candidates)
+        summary_md = claim_banner(claims) + summary_md
+        audit_json["report_claims"] = claims
+        ranking_requested = bool(union or getattr(interp, "per_sequence", None)
+                                 or getattr(ml, "candidate_predictions", None)
+                                 or (isinstance(raw_ml, dict) and any(raw_ml.get(key) for key in
+                                     ("candidate_predictions", "endogenous_predictions"))))
+        try:
+            if not ranked_candidates and not ranking_requested and not self._run_attempted_design():
+                audit_json["sequence_export"] = {"status": "not_applicable", "reason": "no candidate ranking or recorded design attempt"}
+            else:
+                self._write_final_sequences(session_dir, ranked_candidates, final_picks)
+                audit_json["sequence_export"] = {"status": "passed", "records": len(ranked_candidates)}
+        except (ValueError, OSError) as exc:
+            import sys
+            message = f"Final sequence export failed: {exc}"
+            print(f"[master-report] ERROR: {message}", file=sys.stderr)
+            audit_json["sequence_export"] = {"status": "failed", "error": str(exc)}
+            summary_md = "> **SEQUENCE EXPORT FAILED:** " + str(exc) + "\n\n" + summary_md
 
         master = MasterReport(
             user_goal=user_goal,
@@ -2344,8 +2454,7 @@ class AgenticCREAgent:
                 master.to_json()
             )
             (session_dir / "master_report.md").write_text(summary_md)
-            if ranked_candidates:
-                self._write_final_sequences(session_dir, ranked_candidates, final_picks)
+            (session_dir / "master_report_claims.json").write_text(json.dumps(claims, indent=2))
         except OSError as e:
             import sys
             print(
@@ -2473,6 +2582,7 @@ class AgenticCREAgent:
                 self._result.status = "completed"
 
         self._apply_tool_failure_status()
+        self._apply_report_export_status(master)
         uncollected = detect_uncollected_ism(self._result.tool_calls)
         self._result.metadata["uncollected_ism_runs"] = uncollected
         if uncollected:

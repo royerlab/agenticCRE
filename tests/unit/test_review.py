@@ -377,7 +377,9 @@ class TestScientificOutputSection:
         assert "status=WARN" in md
         assert "composite=0.72" in md
         # Master narrative both present
-        assert "json + md both present" in md
+        assert "json + md present; narrative unverified" in md
+        assert "claims=missing" in md and "sequence_export=missing" in md
+        assert "paper-ready" not in md
 
     def test_summary_flags_missing_reports(self, tmp_path):
         # Only biologist_report exists — others should show ✗ missing

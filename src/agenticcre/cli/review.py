@@ -452,7 +452,13 @@ def _scientific_outputs(session_dir: Path) -> List[Dict[str, Any]]:
     master_json_exists = (session_dir / "master_report.json").exists()
     master_md_exists = (session_dir / "master_report.md").exists()
     if master_json_exists and master_md_exists:
-        master_summary = "json + md both present (paper-ready narrative)"
+        master_summary = "json + md present; narrative unverified"
+        try:
+            audit = json.loads((session_dir / "master_report.json").read_text()).get("audit_json", {})
+            master_summary += "; claims=" + str(audit.get("report_claims", {}).get("status", "missing"))
+            master_summary += "; sequence_export=" + str(audit.get("sequence_export", {}).get("status", "missing"))
+        except (OSError, ValueError, AttributeError):
+            master_summary += "; audit unreadable"
     elif master_json_exists or master_md_exists:
         master_summary = (
             "json only" if master_json_exists else "md only"
