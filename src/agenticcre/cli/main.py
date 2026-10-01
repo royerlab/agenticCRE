@@ -359,6 +359,8 @@ def _run_dry_run(
             # Create client with mock tools already in place
             client = AgenticCREClient(
                 organism=organism,
+                # The direct handler is mocked; scheduler routing bypasses it.
+                execution_mode="direct",
                 model=model,
                 verbose=verbose,
                 hooks=ToolCallHooks(
