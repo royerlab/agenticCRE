@@ -415,6 +415,17 @@ class ToolRegistry:
 
         self._initialized_modules.add("census")
 
+    def register_mammalian_tools(self):
+        """Make mammalian MCP operations executable by the SLURM runner."""
+        if "mammalian" in self._initialized_modules:
+            return
+        from agenticcre.sdk.tools.mammalian_tools import TOOL_FUNCTIONS, MAMMALIAN_TOOL_SCHEMAS
+
+        schemas = {schema["name"]: schema for schema in MAMMALIAN_TOOL_SCHEMAS}
+        for name, function in TOOL_FUNCTIONS.items():
+            self.register_tool(name, function, schemas.get(name, {"name": name}), "mammalian")
+        self._initialized_modules.add("mammalian")
+
     def register_all_tools(self):
         """Register all available tools from all modules."""
         # Core tools
@@ -447,6 +458,7 @@ class ToolRegistry:
         # CODA/Malinois was archived 2026-08-10 to _archive/coda-2026-08/
         # (never registered here; no MCP server or role agent exposed it).
         self.register_grelu_tools()
+        self.register_mammalian_tools()
 
     def get_tool(self, name: str) -> Optional[ToolRegistration]:
         """Get a tool by name."""

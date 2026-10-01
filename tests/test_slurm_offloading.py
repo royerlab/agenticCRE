@@ -132,6 +132,8 @@ class TestExecutionRouter:
         expected_tools = {
             "decima_optimize",
             "decima_predict",
+            "grelu_predict",
+            "mammalian_predict",
             "multi_init_optimize",
             "similarity_optimize",
             "grelu_optimize",

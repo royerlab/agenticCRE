@@ -28,6 +28,7 @@ from typing import Any, Dict
 from claude_agent_sdk import tool, create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
+from agenticcre.mcp.slurm_wrapper import execute_with_slurm
 
 # Lazy imports to avoid loading heavy dependencies at module level
 _decima = None
@@ -94,7 +95,9 @@ async def decima_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         stacklevel=2,
     )
     mod = _get_decima()
-    result = await asyncio.to_thread(mod.decima_predict, **args)
+    result = await execute_with_slurm(
+        "decima_predict", args, direct_handler=lambda name, payload: mod.decima_predict(**payload),
+    )
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -225,7 +228,9 @@ async def decima_list_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 )
 async def grelu_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_grelu()
-    result = await asyncio.to_thread(mod.grelu_predict, **args)
+    result = await execute_with_slurm(
+        "grelu_predict", args, direct_handler=lambda name, payload: mod.grelu_predict(**payload),
+    )
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -416,7 +421,18 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await asyncio.to_thread(_dispatch_predict, args)
+    model = args.get("model", "decima")
+    payload = {key: value for key, value in args.items() if key != "model"}
+    if model in ("decima", "daniodecima"):
+        tool_name = "decima_predict"
+    elif model in _GRELU_MODELS:
+        tool_name = "grelu_predict"
+        payload["model"] = _GRELU_MODELS[model]
+    else:
+        raise ValueError(f"Unknown model={model!r}")
+    result = await execute_with_slurm(
+        tool_name, payload, direct_handler=lambda name, data: _dispatch_predict(args),
+    )
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
