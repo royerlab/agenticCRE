@@ -26,16 +26,19 @@ async def test_scoped_report_stdio_round_trip(tmp_path, monkeypatch):
                 written = await session.call_tool("write_session_report", {
                     "report_name": "ml_prediction_report.json", "report": payload,
                 })
-                assert not written.isError
+                # Inspect MCP wire aliases, independent of Python attribute
+                # naming in the installed MCP SDK version.
+                assert written.model_dump(by_alias=True).get("isError", False) is False
+                assert json.loads(written.content[0].text)["status"] == "written"
                 received = await session.call_tool("read_session_report", {
                     "report_name": "ml_prediction_report.json",
                 })
-                assert not received.isError
+                assert received.model_dump(by_alias=True).get("isError", False) is False
                 assert json.loads(received.content[0].text)["report"] == payload
                 rejected = await session.call_tool("write_session_report", {
                     "report_name": "../escape.json", "report": {},
                 })
-                assert rejected.isError
+                assert rejected.model_dump(by_alias=True)["isError"] is True
                 assert not (agent._session_dir().parent / "escape.json").exists()
 
     await asyncio.wait_for(smoke(), timeout=30)
