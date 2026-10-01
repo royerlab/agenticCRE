@@ -25,6 +25,7 @@ Usage (interactive mode):
 
 import json
 import re
+import tempfile
 import time
 import uuid
 from datetime import datetime
@@ -44,6 +45,7 @@ from claude_agent_sdk import (
     query,
 )
 
+from agenticcre.tool_results import parse_tool_output, tool_call_error, tool_call_outcome
 from agenticcre.data import paths
 from agenticcre.sdk_agents import (
     get_all_agents,
@@ -177,6 +179,10 @@ SEQUENCE_PRODUCING_TOOLS = frozenset({
     "similarity_optimize",
     "multi_init_optimize",
     "ledidi_edit",
+    "optimize_sequence",
+    "grelu_optimize",
+    "mammalian_optimize",
+    "decima_optimize_seeds_wait",
 })
 
 # Keys in ml_prediction_report.json that hold the AI/ML role's design runs.
@@ -217,7 +223,9 @@ class AgenticCREAgent:
         organism: Target organism ("zebrafish", "human", "mouse")
         model: Claude model ID (default: "claude-opus-4-7")
         verbose: Print progress during execution
-        log_dir: Directory for reasoning logs (None to disable)
+        log_dir: Directory for reasoning logs (None to disable verbose logs).
+            Harness runs still retain a private temporary workflow workspace;
+            its location is returned in result.metadata["session_dir"].
         max_turns: Maximum agent turns before stopping
         cli_path: Path to Claude CLI binary (auto-detected if None)
         confirm_design_plan: When True (default), the orchestrator prompt
@@ -316,6 +324,8 @@ class AgenticCREAgent:
 
         # Session state
         self._session_id = str(uuid.uuid4())[:8]
+        self._runtime_session_dir: Optional[Path] = None
+        self._tool_failure_error: Optional[str] = None
         self._client: Optional[ClaudeSDKClient] = None
         self._result = DesignResult()
         self._final_text = ""
@@ -420,7 +430,16 @@ class AgenticCREAgent:
         from pathlib import Path
         session_dir: Optional[Path] = None
         if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
-            session_dir = Path(self._hooks.session_dir)
+            session_dir = Path(self._hooks.session_dir).resolve()
+        elif self.use_harness:
+            if self._runtime_session_dir is None:
+                self._runtime_session_dir = Path(tempfile.mkdtemp(prefix="agenticcre-session-"))
+                (self._runtime_session_dir / "metadata.json").write_text(json.dumps({
+                    "session_id": self._session_id, "goal": goal, "model": self.model,
+                }, indent=2))
+            session_dir = self._runtime_session_dir
+        if session_dir is not None:
+            self._result.metadata["session_dir"] = str(session_dir)
 
         # Build env dict: clear CLAUDECODE to allow SDK to spawn CLI
         # (inherited from parent Claude Code sessions via srun/ssh).
@@ -430,6 +449,7 @@ class AgenticCREAgent:
         env = {"CLAUDECODE": ""}
         if session_dir is not None:
             env["SESSION_DIR"] = str(session_dir)
+            env["AGENTICCRE_SESSION_DIR"] = str(session_dir)
 
         # Cross-provider routing: inject proxy env only when configured.
         # Non-Claude conditions route through the sam.clusternet proxy via
@@ -533,10 +553,20 @@ class AgenticCREAgent:
                     "${SESSION_DIR}", session_dir_str
                 )
 
+        mcp_servers = get_stdio_mcp_configs()
+        if session_dir is not None:
+            # Per-client snapshots avoid cross-session process-global routing,
+            # including when another FileLoggingHooks session owns os.environ.
+            for config in mcp_servers.values():
+                if isinstance(config, dict):
+                    config["env"] = {**config.get("env", {}),
+                                     "SESSION_DIR": str(session_dir),
+                                     "AGENTICCRE_SESSION_DIR": str(session_dir)}
+
         options = ClaudeAgentOptions(
             system_prompt=orchestrator_prompt,
             model=self.model,
-            mcp_servers=get_stdio_mcp_configs(),
+            mcp_servers=mcp_servers,
             # PR-C / D-3 / 2026-05-09: bind the role-based agents
             # (biologist / ai-ml-scientist / comp-biologist) into
             # ClaudeAgentOptions. Previously this called
@@ -728,12 +758,15 @@ class AgenticCREAgent:
         """
         async with ClaudeSDKClient(options=options) as client:
             await client.query(goal)
+            ism_recovery_attempts: Dict[str, int] = {}
             for _turn in range(self.max_turns + 5):
                 asked = False
                 async for msg in client.receive_response():
                     self._ingest_message(msg)
                     if self._msg_has_askuserquestion(msg):
                         asked = True
+                if self._result.metadata.get("sdk_result", {}).get("is_error"):
+                    break  # A terminal SDK failure cannot be answered away.
                 if asked:
                     if self.verbose:
                         print("[headless] AskUserQuestion raised — injecting "
@@ -748,6 +781,12 @@ class AgenticCREAgent:
                 # blocking-wait directive and keep going until it is collected.
                 uncollected = detect_uncollected_ism(self._result.tool_calls)
                 if uncollected:
+                    if any(ism_recovery_attempts.get(rid, 0) >= 3 for rid in uncollected):
+                        break  # Server state may be lost; preserve an explicit incomplete result.
+                    for rid in uncollected:
+                        ism_recovery_attempts[rid] = ism_recovery_attempts.get(rid, 0) + 1
+                    if _turn == self.max_turns + 4:
+                        break
                     if self.verbose:
                         print(f"[headless] uncollected ISM run(s) {uncollected} — "
                               "injecting decima_optimize_seeds_wait directive.")
@@ -893,7 +932,7 @@ class AgenticCREAgent:
         duration_s = None
         if start_time is not None:
             duration_s = round(time.monotonic() - start_time, 3)
-        obs["success"] = not is_error
+        obs["success"] = tool_call_error({"tool_output": content, "is_error": is_error}) is None
         obs["duration_s"] = duration_s
         obs["result_summary"] = _summarize_result(content)
         self._tally(obs.get("agent_role", ""), result=self._est_tokens(str(content)))
@@ -1102,6 +1141,7 @@ class AgenticCREAgent:
                     for call in self._result.tool_calls:
                         if call.get("tool_use_id") == tool_use_id:
                             call["tool_output"] = content
+                            call["is_error"] = is_error is True
                             break
                     self._direct_log({
                         "event": "tool_end",
@@ -1119,6 +1159,7 @@ class AgenticCREAgent:
             for call in self._result.tool_calls:
                 if call.get("tool_use_id") == tool_use_id:
                     call["tool_output"] = content
+                    call["is_error"] = is_error is True
                     break
             self._direct_log({
                 "event": "tool_end",
@@ -1139,6 +1180,7 @@ class AgenticCREAgent:
                     for call in self._result.tool_calls:
                         if call.get("tool_use_id") == tool_use_id:
                             call["tool_output"] = content
+                            call["is_error"] = is_error is True
                             break
                     self._direct_log({
                         "event": "tool_end",
@@ -1159,6 +1201,7 @@ class AgenticCREAgent:
                         # Don't overwrite if already captured via content blocks above
                         if "tool_output" not in call:
                             call["tool_output"] = content
+                            call["is_error"] = is_error is True
                         break
                 self._direct_log({
                     "event": "tool_end",
@@ -1168,6 +1211,22 @@ class AgenticCREAgent:
                 })
 
         elif isinstance(msg, ResultMessage):
+            previous = self._result.metadata.get("sdk_result", {})
+            is_error = getattr(msg, "is_error", False) is True
+            if previous.get("is_error") and not is_error:
+                previous_error = previous.get("result") or str(previous.get("subtype") or "SDK run failed")
+                if self._result.status == "failed" and self._result.error_message == previous_error:
+                    self._result.status = "pending"
+                    self._result.error_message = None
+            self._result.metadata["sdk_result"] = {
+                "is_error": is_error,
+                "subtype": getattr(msg, "subtype", None),
+                "result": getattr(msg, "result", None),
+            }
+            if is_error:
+                self._result.metadata.setdefault("sdk_failures", []).append(
+                    dict(self._result.metadata["sdk_result"])
+                )
             self._result.metadata["total_cost_usd"] = getattr(msg, "total_cost_usd", None)
             self._result.metadata["num_turns"] = getattr(msg, "num_turns", None)
             self._result.metadata["duration_ms"] = getattr(msg, "duration_ms", None)
@@ -1182,53 +1241,54 @@ class AgenticCREAgent:
                 self._result.metadata["usage"] = dict(usage)
 
     def _parse_tool_output(self, raw: Any) -> Optional[Dict[str, Any]]:
-        """Parse raw tool output into a dict.
-
-        The SDK delivers MCP tool results in three forms depending on version:
-        - dict  — already parsed (used in unit tests / older SDK versions)
-        - str   — JSON string (most common in real query() runs)
-        - list  — content blocks [{"type": "text", "text": "...JSON..."}]
-                  or [TextBlock(text="...JSON...")]
-        """
-        if isinstance(raw, dict):
-            return raw
-        if isinstance(raw, str):
-            try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, dict):
-                    return parsed
-            except (json.JSONDecodeError, ValueError):
-                pass
-            return None
-        if isinstance(raw, list):
-            for item in raw:
-                text = None
-                if isinstance(item, dict):
-                    text = item.get("text")
-                elif hasattr(item, "text"):
-                    text = item.text
-                if text and isinstance(text, str):
-                    try:
-                        parsed = json.loads(text)
-                        if isinstance(parsed, dict):
-                            return parsed
-                    except (json.JSONDecodeError, ValueError):
-                        pass
-        return None
+        """Compatibility wrapper for the shared SDK/MCP normalization."""
+        return parse_tool_output(raw)
 
     def _extract_results_from_tool_calls(self) -> None:
         """Extract key results from recorded tool calls into DesignResult."""
+        errors = []
         for call in self._result.tool_calls:
             tool_name = _strip_mcp_prefix(call.get("tool_name", ""))
+            error = tool_call_error(call)
+            if error is not None:
+                errors.append({"tool_name": tool_name, "tool_use_id": call.get("tool_use_id"), "error": error})
+                continue
             raw_output = call.get("tool_output")
             if raw_output is None:
                 continue
             tool_output = self._parse_tool_output(raw_output)
             if tool_output is None:
                 continue
-            if "error" in tool_output:
-                continue
             self._extract_tool_result(tool_name, tool_output)
+        self._result.metadata["tool_errors"] = errors
+
+    def _apply_tool_failure_status(self) -> None:
+        """A successful retry can recover a design; unrelated calls cannot."""
+        calls = self._result.tool_calls
+        design_calls = [c for c in calls if _strip_mcp_prefix(c.get("tool_name", "")) in SEQUENCE_PRODUCING_TOOLS]
+        error = None
+        if design_calls:
+            latest = design_calls[-1]
+            error = tool_call_error(latest)
+            if latest.get("tool_output") is None and not error:
+                error = "Design tool has not returned a result"
+            elif not error and parse_tool_output(latest.get("tool_output")) is None:
+                error = "Design tool returned no usable structured result"
+        elif calls and all(tool_call_outcome(c) == "failure" for c in calls):
+            error = tool_call_error(calls[-1])
+        previous_error = self._tool_failure_error
+        self._tool_failure_error = error
+        if not error and previous_error and self._result.status == "failed" and self._result.error_message == previous_error:
+            self._result.status = "designed" if self._result.sequence_is_tool_derived else "completed"
+            self._result.success = True
+            self._result.error_message = None
+        if error:
+            self._result.success = False
+            # Preserve the established prose-provenance verdict. Its actual
+            # tool failure remains available in metadata.tool_errors.
+            if not self._result.sequence_is_prose_scraped:
+                self._result.status = "failed"
+                self._result.error_message = error
 
     def _set_designed_sequence(
         self,
@@ -1275,6 +1335,8 @@ class AgenticCREAgent:
         if self._result.designed_sequence:
             self._result.status = "designed"
             self._result.success = True
+            self._result.error_message = None
+            self._result.metadata["design_selection_required"] = False
             return
 
         self._result.status = "failed"
@@ -1286,7 +1348,53 @@ class AgenticCREAgent:
 
     def _extract_tool_result(self, tool_name: str, output: Dict[str, Any]) -> None:
         """Extract results from a single tool output into the DesignResult."""
-        if tool_name in ("decima_optimize", "ledidi_optimize"):
+        if tool_name == "decima_optimize_seeds_wait":
+            # Keep every arm and its objective: different objectives do not
+            # share a score scale, so the server may deliberately omit a winner.
+            candidates = [
+                dict(seed, sequence_provenance=SequenceProvenance.TOOL.value)
+                for seed in output.get("seeds", [])
+                if isinstance(seed, dict) and seed.get("best_sequence")
+                and not tool_call_error({"tool_output": seed})
+                and str(seed.get("status", "")).lower() not in {"pending", "running", "submitted", "queued", "in_progress"}
+            ]
+            self._result.metadata["design_candidates"] = candidates
+            self._result.metadata["seed_optimization_result"] = output
+            winner = output.get("best_seed")
+            if (isinstance(winner, dict) and winner.get("best_sequence")
+                    and not tool_call_error({"tool_output": winner})
+                    and str(winner.get("status", "")).lower() not in {"pending", "running", "submitted", "queued", "in_progress"}):
+                self._extract_tool_result("optimize_sequence", {
+                    "target_celltype": output.get("target_celltype"), **winner,
+                })
+            elif candidates and output.get("best_seed_per_objective"):
+                self._set_designed_sequence(None, SequenceProvenance.TOOL)
+                self._result.scores.clear()
+                self._result.metadata["design_selection_required"] = True
+                self._result.status = "completed"
+                self._result.success = True
+                self._result.error_message = None
+            else:
+                self._set_designed_sequence(None, SequenceProvenance.TOOL)
+                self._result.scores.clear()
+                self._record_design_outcome(tool_name)
+
+        elif tool_name in ("optimize_sequence", "grelu_optimize", "mammalian_optimize"):
+            self._set_designed_sequence(output.get("best_sequence"), SequenceProvenance.TOOL)
+            self._result.metadata["design_selection_required"] = False
+            self._result.metadata["optimization_result"] = output
+            self._result.target_celltype = output.get("target_celltype") or output.get("target_celltypes")
+            self._result.timepoint = output.get("timepoint")
+            # Do not fabricate missing metrics or label gReLU's *_final
+            # measurements as scores of its (possibly earlier) best_sequence.
+            self._result.scores = {
+                key: output[key] for key in (
+                    "best_score", "start_score", "improvement", "target_mean", "background_mean"
+                ) if output.get(key) is not None
+            }
+            self._record_design_outcome(tool_name)
+
+        elif tool_name in ("decima_optimize", "ledidi_optimize"):
             self._set_designed_sequence(
                 output.get("best_sequence"), SequenceProvenance.TOOL
             )
@@ -1438,8 +1546,8 @@ class AgenticCREAgent:
         Args:
             attempted_design: Result of ``_run_attempted_design``.
         """
-        if self._result.designed_sequence:
-            return  # Already have one from tool calls
+        if self._result.designed_sequence or self._result.metadata.get("design_selection_required"):
+            return  # A multiobjective candidate set does not imply a scalar winner
 
         # Look for DNA sequences in the final text (100+ bp of ATCG)
         pattern = r"[ATCG]{100,}"
@@ -1518,7 +1626,7 @@ class AgenticCREAgent:
         """
         if isinstance(self._hooks, FileLoggingHooks) and self._hooks.session_dir:
             return self._hooks.session_dir
-        return None
+        return self._runtime_session_dir
 
     def _safe_load_json(self, path: Path) -> Optional[Dict[str, Any]]:
         """Best-effort JSON loader returning None on any failure.
@@ -2317,5 +2425,23 @@ class AgenticCREAgent:
                 self._result.success = True
             else:
                 self._result.status = "completed"
+
+        self._apply_tool_failure_status()
+        uncollected = detect_uncollected_ism(self._result.tool_calls)
+        self._result.metadata["uncollected_ism_runs"] = uncollected
+        if uncollected:
+            self._result.status = "failed"
+            self._result.success = False
+            self._result.error_message = f"ISM results were not collected for run(s): {', '.join(uncollected)}"
+
+        # Partial sequences remain inspectable, but they do not turn a
+        # failed SDK run (turn limit, budget, execution error) into success.
+        terminal = self._result.metadata.get("sdk_result", {})
+        if terminal.get("is_error"):
+            self._result.status = "failed"
+            self._result.success = False
+            self._result.error_message = terminal.get("result") or str(
+                terminal.get("subtype") or "SDK run failed"
+            )
 
         return self._result

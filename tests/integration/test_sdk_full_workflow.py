@@ -264,7 +264,7 @@ class TestAgentResultAssembly:
         assert result.status == "completed"
 
     def test_result_with_error_tool_calls(self):
-        """Error tool calls should be skipped in result assembly."""
+        """An unrecovered optimizer error must not look like completion."""
         agent = AgenticCREAgent()
         agent._result.tool_calls = [
             {
@@ -276,8 +276,9 @@ class TestAgentResultAssembly:
 
         result = agent.get_design_result()
         assert result.designed_sequence is None
-        # Still counts as completed because there were tool calls
-        assert result.status == "completed"
+        assert result.status == "failed"
+        assert result.success is False
+        assert result.error_message == "GPU timeout after 600s"
 
 
 class TestFeatureParity:

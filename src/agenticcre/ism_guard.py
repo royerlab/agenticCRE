@@ -9,7 +9,7 @@ be "notified when the ISM completes", the run terminates before results exist an
 never assembles the report (observed on the MHB@16hpf campaign, job 34667013).
 
 ``detect_uncollected_ism`` scans the captured tool calls and returns the run_ids
-that were submitted via ``decima_optimize_seeds`` but never passed to
+that were submitted via ``decima_optimize_seeds`` without a validated terminal collection from
 ``decima_optimize_seeds_wait``. The agent's turn loop uses it to inject a
 ``ISM_WAIT_SENTINEL`` directive (blocking the run from completing) instead of
 silently ending. This module intentionally has NO SDK dependency so it is unit
@@ -17,11 +17,9 @@ testable in a plain-pip environment.
 """
 from __future__ import annotations
 
-import json
-import re
 from typing import Any, Dict, List
 
-_RUN_ID_RE = re.compile(r'"run_id"\s*:\s*"([^"]+)"')
+from agenticcre.tool_results import parse_tool_output, tool_call_error
 
 
 def _bare_tool_name(name: str) -> str:
@@ -35,24 +33,37 @@ def _extract_run_id(tool_output: Any) -> str | None:
     The SDK delivers tool results as a str (JSON), a dict, or a list of content
     blocks ``[{"type": "text", "text": "...JSON..."}]``. Handle all three.
     """
-    if tool_output is None:
-        return None
-    if isinstance(tool_output, dict):
-        if isinstance(tool_output.get("run_id"), str):
-            return tool_output["run_id"]
-        text = json.dumps(tool_output)
-    elif isinstance(tool_output, list):
-        text = " ".join(
-            b.get("text", "") for b in tool_output if isinstance(b, dict)
-        )
-    else:
-        text = str(tool_output)
-    m = _RUN_ID_RE.search(text)
-    return m.group(1) if m else None
+    payload = parse_tool_output(tool_output)
+    rid = payload.get("run_id") if payload else None
+    return rid if isinstance(rid, str) and rid else None
+
+
+def _is_terminal_collection(call: Dict[str, Any], run_id: str) -> bool:
+    """A call attempt or error is not evidence that the seeds were collected."""
+    if tool_call_error(call):
+        return False
+    payload = parse_tool_output(call.get("tool_output"))
+    if not payload or payload.get("run_id") != run_id:
+        return False
+    nonterminal = {"pending", "running", "submitted", "queued", "in_progress"}
+    if str(payload.get("status", "")).lower() in nonterminal:
+        return False
+    seeds = payload.get("seeds")
+    count = payload.get("n_seeds")
+    if not isinstance(seeds, list) or not seeds or type(count) is not int or count != len(seeds):
+        return False
+    # Failed seeds are terminal too. Requiring each arm to have an outcome
+    # rejects empty/malformed responses without retrying an all-failed run.
+    return all(
+        isinstance(seed, dict) and str(seed.get("status", "")).lower() not in nonterminal and (
+            tool_call_error({"tool_output": seed}) is not None
+            or isinstance(seed.get("best_sequence"), str) and bool(seed["best_sequence"])
+        ) for seed in seeds
+    )
 
 
 def detect_uncollected_ism(tool_calls: List[Dict[str, Any]]) -> List[str]:
-    """Return run_ids submitted via decima_optimize_seeds but never waited on.
+    """Return submitted run_ids without a validated terminal collection.
 
     Args:
         tool_calls: list of ``{tool_name, tool_input, tool_output, ...}`` dicts
@@ -68,11 +79,11 @@ def detect_uncollected_ism(tool_calls: List[Dict[str, Any]]) -> List[str]:
         name = _bare_tool_name(call.get("tool_name", ""))
         if name == "decima_optimize_seeds":
             rid = _extract_run_id(call.get("tool_output"))
-            if rid:  # only successful submissions return a run_id
+            if rid and not tool_call_error(call):
                 submitted.add(rid)
         elif name == "decima_optimize_seeds_wait":
             rid = (call.get("tool_input") or {}).get("run_id")
-            if isinstance(rid, str) and rid:
+            if isinstance(rid, str) and rid and _is_terminal_collection(call, rid):
                 waited.add(rid)
     return sorted(submitted - waited)
 
