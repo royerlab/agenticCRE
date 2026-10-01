@@ -14,5 +14,3 @@ async def test_explicit_grelu_device_forwarded_by_both_optimization_entrypoints(
         assert execute.call_args.args[1]['device'] == 'cpu'
     await server.optimize_sequence_mcp.handler({'target_celltype': 'myotome', 'model': 'decima', 'device': 'cpu'})
     assert 'device' not in execute.call_args.args[1]
-
-
