@@ -215,7 +215,15 @@ def _mammalian_to_grelu_optimize_payload(
             "element_length": {"type": "integer", "default": 200},
             "element_window": {"type": "array", "items": {"type": "integer"}},
             "max_iterations": {"type": "integer", "default": 100},
-            "objective": {"type": "string", "default": "log_gap"},
+            "objective": {
+                "type": "string", "default": "difference",
+                "enum": ["difference", "fold_change", "log_gap"],
+                "description": (
+                    "difference: T - B on native model outputs; fold_change: T / B. "
+                    "T=mean target, B=max off-target after length pooling. "
+                    "log_gap is a deprecated difference alias, not a logarithm."
+                ),
+            },
             "seed": {"type": "integer"},
             "output_csv": {"type": "string"},
             "batch_size": {"type": "integer", "default": 64},

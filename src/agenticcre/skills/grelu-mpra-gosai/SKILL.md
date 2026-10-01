@@ -43,20 +43,24 @@ see ``_archive/coda-2026-08/README.md``.
 - **3 activity scores** (K562, HepG2, SKNSH).
 - **Composite metrics:**
   - ``target_mean`` — score in the target cell line.
-  - ``background_mean`` — mean over the other two cell lines.
-  - ``log_gap`` — between-cell-line specificity.
+  - ``background_mean`` — optimizer uses the maximum over the other two cell lines.
+  - ``difference`` — target minus maximum off-target signed log2FC; no extra logarithm.
   - ``most_active_celltype`` — argmax over the 3-vector.
 - **Cross-species transfer signal:** the ``_archive/scripts-2026-05/cross-species/`` test
   pipeline maps Gosai cell types to Decima zebrafish equivalents
   (HepG2 → hepatocyte/liver; SKNSH → neural / neural_crest;
   K562 → erythrocyte / hematopoietic). Conserved-TF tables in CLAUDE.md.
 
+Legacy `objective="log_gap"` is a deprecated alias for the same native-output
+`difference`; preserve the returned objective provenance rather than calling it
+a logarithmic ratio. Zebrafish Decima's `log_gap` is a different objective.
+
 ## Default parameters
 
 | Parameter | Default | Notes |
 |---|---|---|
 | ``max_iterations`` (ISM) | 100 | Same heuristic. |
-| ``epsilon`` (log_gap) | 0.01 | — |
+| ``objective`` | ``difference`` | Native-output target mean minus maximum off-target; no extra logarithm. |
 | ``flanking`` | None | 200 bp native window. |
 | ``conda env`` | ``gReLu`` | gReLU 1.0.x ships the Gosai model. |
 | ``GPU memory`` | ~6 GB forward | Smallest of the three gReLU models — A40 / V100 sufficient. |

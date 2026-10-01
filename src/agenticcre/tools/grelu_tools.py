@@ -29,6 +29,7 @@ from __future__ import annotations
 import csv
 import os
 import time
+import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -317,7 +318,7 @@ class GReLUTools:
         element_length: int = 200,
         element_window: Optional[Tuple[int, int]] = None,
         max_iterations: int = 100,
-        objective: str = "log_gap",
+        objective: str = "difference",
         seed: Optional[int] = None,
         output_csv: Optional[str] = None,
         batch_size: int = 64,
@@ -334,6 +335,23 @@ class GReLUTools:
         # converge here. Enforce cost ceilings before loading a model.
         from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations
 
+        objective_requested = objective
+        objective_warning = None
+        if objective == "log_gap":
+            objective = "difference"
+            objective_warning = (
+                "gReLU objective='log_gap' is a deprecated alias for 'difference': "
+                "T - B on native model outputs, without taking logarithms. "
+                "Scores are unchanged. Use objective='difference'. "
+                "Zebrafish Decima log_gap remains a distinct logarithmic objective."
+            )
+            warnings.warn(objective_warning, DeprecationWarning, stacklevel=2)
+        if objective not in {"difference", "fold_change"}:
+            raise ValueError(
+                f"objective must be 'difference' or 'fold_change' "
+                f"('log_gap' is a deprecated alias for difference); got {objective!r}"
+            )
+        objective_formula = "T - B" if objective == "difference" else "T / B"
         max_iterations = clamp_opt_iterations(max_iterations)
         if max_iterations < 0:
             raise ValueError("max_iterations and AGENTICCRE_MAX_OPT_ITERS must be non-negative")
@@ -380,14 +398,10 @@ class GReLUTools:
             )
         positions = list(range(element_window[0], element_window[1]))
 
-        if objective == "log_gap":
+        if objective == "difference":
             compare_func = "subtract"
-        elif objective == "fold_change":
-            compare_func = "divide"
         else:
-            raise ValueError(
-                f"objective must be 'log_gap' or 'fold_change'; got {objective!r}"
-            )
+            compare_func = "divide"
 
         spec_transform = Specificity(
             on_tasks=target_idx,
@@ -481,6 +495,8 @@ class GReLUTools:
             bm_vals,
             compare_func,
             start_time,
+            objective=objective,
+            objective_requested=objective_requested,
         )
         if verbose:
             print(f"  Wrote trajectory: {output_csv}")
@@ -502,6 +518,10 @@ class GReLUTools:
             "background_mean_final": float(bm_vals[-1]),
             "num_iterations": int(max_iterations),
             "objective": objective,
+            "objective_requested": objective_requested,
+            "objective_formula": objective_formula,
+            "objective_warning": objective_warning,
+            "prediction_scale": "native_model_output",
             "output_csv": output_csv,
             "time_elapsed": float(elapsed),
             "model": self.model_name,
@@ -566,6 +586,8 @@ class GReLUTools:
         bm_vals: np.ndarray,
         compare_func: str,
         start_time: float,
+        objective: str = "difference",
+        objective_requested: Optional[str] = None,
     ) -> None:
         """Write a CSV compatible with agenticcre/cli/ism_viewer.py _COLUMN_MAP."""
         import pandas as pd
@@ -601,6 +623,10 @@ class GReLUTools:
                     "sequence",
                     "time_elapsed",
                     "converged",
+                    "objective",
+                    "objective_requested",
+                    "objective_formula",
+                    "prediction_scale",
                 ]
             )
             n_iters = len(best_seqs_per_iter)
@@ -610,11 +636,12 @@ class GReLUTools:
                 if "specificity" in info:
                     spec_val = info["specificity"]
                 elif compare_func == "subtract":
-                    spec_val = float(
-                        np.log(tm_vals[i] + 1e-6) - np.log(bm_vals[i] + 1e-6)
-                    )
+                    spec_val = float(tm_vals[i] - bm_vals[i])
                 else:
-                    spec_val = float(tm_vals[i] / (bm_vals[i] + 1e-6))
+                    # Match Specificity's native-scale division exactly; adding
+                    # an epsilon here would silently change the scored objective.
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        spec_val = float(np.divide(tm_vals[i], bm_vals[i]))
                 writer.writerow(
                     [
                         i,
@@ -626,5 +653,9 @@ class GReLUTools:
                         seq,
                         f"{time.time() - start_time:.1f}",
                         "True" if i == final_iter else "False",
+                        objective,
+                        objective_requested or objective,
+                        "T - B" if compare_func == "subtract" else "T / B",
+                        "native_model_output",
                     ]
                 )
