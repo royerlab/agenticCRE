@@ -1327,8 +1327,14 @@ class AgenticCREAgent:
             self._result.error_message = None
         if error:
             self._result.success = False
-            self._result.status = "failed"
-            if not self._result.error_message or self._result.error_message == previous_error:
+            # Preserve a more specific pre-existing failure, even if it has no
+            # message. The export audit remains available in metadata. Only
+            # an error installed by this helper may be replaced or recovered.
+            if self._result.status not in ("failed", "error", "unverified_sequence"):
+                self._result.status = "failed"
+                if not self._result.error_message or self._result.error_message == previous_error:
+                    self._result.error_message = error
+            elif previous_error and self._result.error_message == previous_error:
                 self._result.error_message = error
 
     def _apply_tool_failure_status(self) -> None:

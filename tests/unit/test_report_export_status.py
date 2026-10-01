@@ -47,3 +47,17 @@ def test_export_audit_does_not_hide_existing_tool_failure():
         'sequence_export': {'status': 'passed'},
     }))
     assert agent._result.status == 'failed' and not agent._result.success
+
+
+@pytest.mark.parametrize('status', ['unverified_sequence', 'error', 'failed'])
+@pytest.mark.parametrize('message', ['specific prior diagnostic', None])
+def test_export_failure_preserves_specific_failure_and_never_recovers_it(status, message):
+    agent = AgenticCREAgent(verbose=False)
+    agent._result.status = status
+    agent._result.error_message = message
+    agent._result.success = True  # A conflicting flag must still be corrected.
+    for export in [dict(status='failed', error='missing DNA'), dict(status='passed')]:
+        agent._apply_report_export_status(SimpleNamespace(audit_json={'sequence_export': export}))
+        assert agent._result.status == status
+        assert agent._result.error_message == message
+        assert not agent._result.success
