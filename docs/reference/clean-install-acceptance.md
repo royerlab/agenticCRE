@@ -1,0 +1,14 @@
+# Clean Linux wheel acceptance check
+
+Run this opt-in check on Linux with Python 3.10, sufficient disk space for the CPU PyTorch wheel and full base dependency set, and access to the public Python package indexes. It creates a fresh virtual environment without system site packages under the chosen scratch directory. No existing environment or developer cache supplies installed packages.
+
+```bash
+python -m pip install build
+python -m build --wheel --outdir /large/scratch/dist
+python scripts/check_clean_install.py /large/scratch/dist/agenticcre-*.whl \
+    --work-dir /large/scratch
+```
+
+The script pins `torch==2.6.0+cpu` from the official PyTorch CPU index, upgrades pip in the new environment, and installs the wheel with its declared base dependencies from PyPI. It then runs `pip check`, the installed `agenticcre --help` and `fetch-data --list` commands, starts the six installed `agenticcre.mcp.server_runner` entrypoints over stdio, initializes each protocol session, checks the 64-tool inventory, calls the resource-free analysis Pareto tool over the protocol and inspects its ranked result, and verifies actionable errors for the absent optional gReLU and custom DanioDecima runtimes. The smoke process runs from an empty `/tmp` directory with Python isolated mode; its package and bundled resource paths must resolve inside the new environment. A JSON summary with the wheel hash, interpreter provenance, installed package versions, and MCP results remains in the work directory. Logs and the environment are removed on success unless `--keep` is used. Failed artifacts are retained for diagnosis.
+
+This check uses no model weights, reference genomes, private HPC model/data paths, GPU, SLURM, or paid LLM credentials. The base Python interpreter can come from a site-managed installation; its path is recorded in the summary, so this is evidence for isolated package dependencies rather than an independent operating-system image. It does not validate model inference, the custom DanioDecima implementation, or publication claims. It covers a base wheel on one Linux/Python combination; the older distribution-resource tests independently check wheel and sdist assets.
