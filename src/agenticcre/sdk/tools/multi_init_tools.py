@@ -37,6 +37,7 @@ import numpy as np
 import pandas as pd
 
 from agenticcre.sdk.tools._opt_cap import clamp_opt_iterations, clamp_opt_inits
+from agenticcre.sdk.tools._ranking_validation import candidate_score, finite_real
 
 
 def _optimize_single_sequence(
@@ -365,16 +366,13 @@ def rank_candidates(
     Returns:
         Sorted list of candidates with updated ranks
     """
-    sorted_candidates = sorted(
-        candidates,
-        key=lambda x: x.get(metric, 0),
-        reverse=not ascending
-    )
-
-    for i, cand in enumerate(sorted_candidates):
-        cand["rank"] = i + 1
-
-    return sorted_candidates
+    if not isinstance(ascending, bool):
+        raise ValueError("ascending must be a boolean")
+    if metric not in {"final_score", "improvement", "target_mean"}:
+        raise ValueError("metric must be final_score, improvement, or target_mean")
+    scored = [(candidate_score(c, metric, i), c) for i, c in enumerate(candidates)]
+    ordered = sorted(scored, key=lambda item: item[0], reverse=not ascending)
+    return [{**candidate, "rank": i + 1} for i, (_, candidate) in enumerate(ordered)]
 
 
 def compare_candidates(
@@ -391,33 +389,49 @@ def compare_candidates(
     Returns:
         Dict with comparison summary
     """
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise ValueError("top_k must be a positive integer")
     if not candidates:
         return {"error": "No candidates to compare"}
 
-    # Filter to valid candidates
-    valid = [c for c in candidates if "error" not in c]
-    valid.sort(key=lambda x: x.get("final_score", 0), reverse=True)
+    valid = []
+    excluded = []
+    for i, candidate in enumerate(candidates):
+        try:
+            score = candidate_score(candidate, "final_score", i)
+            for field in ("improvement", "target_mean", "background_mean"):
+                if field in candidate:
+                    finite_real(candidate[field], f"candidate[{i}].{field}")
+        except (ValueError, TypeError) as exc:
+            excluded.append({"index": i, "reason": str(exc)})
+            continue
+        valid.append((score, candidate))
 
+    if not valid:
+        return {"error": "No valid completed candidates to compare", "excluded": excluded,
+                "n_excluded": len(excluded)}
+    valid.sort(key=lambda item: item[0], reverse=True)
     top_candidates = valid[:top_k]
-
     return {
         "top_candidates": [
             {
                 "rank": i + 1,
-                "gene": c.get("gene", "unknown"),
-                "final_score": c.get("final_score", 0),
-                "improvement": c.get("improvement", 0),
-                "target_mean": c.get("target_mean", 0),
-                "background_mean": c.get("background_mean", 0),
+                "gene": candidate.get("gene", "unknown"),
+                "final_score": score,
+                "improvement": candidate.get("improvement"),
+                "target_mean": candidate.get("target_mean"),
+                "background_mean": candidate.get("background_mean"),
             }
-            for i, c in enumerate(top_candidates)
+            for i, (score, candidate) in enumerate(top_candidates)
         ],
         "n_compared": len(top_candidates),
-        "best_gene": top_candidates[0].get("gene") if top_candidates else None,
-        "best_score": top_candidates[0].get("final_score", 0) if top_candidates else 0,
+        "n_excluded": len(excluded),
+        "excluded": excluded,
+        "best_gene": top_candidates[0][1].get("gene"),
+        "best_score": top_candidates[0][0],
         "score_range": {
-            "best": top_candidates[0].get("final_score", 0) if top_candidates else 0,
-            "worst": top_candidates[-1].get("final_score", 0) if top_candidates else 0,
+            "best": top_candidates[0][0],
+            "worst": top_candidates[-1][0],
         },
     }
 

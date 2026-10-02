@@ -9,6 +9,9 @@ from __future__ import annotations
 import math
 import re
 from typing import Any, Dict, List
+from collections.abc import Mapping
+
+from agenticcre.sdk.tools._ranking_validation import _FINISHED, finite_real
 
 #: Epsilon of the log_gap this module ranks on. Equal to
 #: ``agenticcre.sdk.tools.decima_tools.LOG_GAP_EPSILON``, which is asserted by
@@ -76,9 +79,42 @@ def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
     highlight picks. Applies a hard target_mean floor BEFORE ranking
     (feedback_grammar_t_gate). Each population item needs seq_id, target_mean,
     background_mean; optional sequence/source/objective/motif_hits."""
+    floor = float(finite_real(target_floor, "target_floor", nonnegative=True))
+    ratio_epsilon = float(finite_real(ratio_epsilon, "ratio_epsilon", positive=True))
+    # Validate the whole population before calculating any picks.
+    checked = []
+    for i, p in enumerate(population):
+        if not isinstance(p, Mapping):
+            raise ValueError(f"population[{i}] must be an object")
+        if "seq_id" not in p or not isinstance(p["seq_id"], str) or not p["seq_id"]:
+            raise ValueError(f"population[{i}].seq_id must be a nonempty string")
+        for flag in ("success", "is_error", "isError"):
+            if flag in p and not isinstance(p[flag], bool):
+                raise ValueError(f"population[{i}].{flag} must be a boolean")
+        if p.get("success") is False or p.get("is_error") is True or p.get("isError") is True:
+            raise ValueError(f"population[{i}] is marked unsuccessful")
+        if p.get("error") not in (None, ""):
+            raise ValueError(f"population[{i}] has error: {p['error']}")
+        if "status" in p and (not isinstance(p["status"], str) or
+                              p["status"].strip().lower() not in
+                              _FINISHED):
+            raise ValueError(f"population[{i}] is not completed")
+        if "target_mean" not in p or "background_mean" not in p:
+            raise ValueError(f"population[{i}] needs target_mean and background_mean")
+        t = float(finite_real(p["target_mean"], f"population[{i}].target_mean", nonnegative=True))
+        b = float(finite_real(p["background_mean"], f"population[{i}].background_mean", nonnegative=True))
+        if not math.isfinite(t + ratio_epsilon) or not math.isfinite(b + ratio_epsilon):
+            raise ValueError(f"population[{i}] activity plus ratio_epsilon exceeds finite range")
+        per_target = p.get("per_target_T")
+        if per_target is not None:
+            if not isinstance(per_target, Mapping):
+                raise ValueError(f"population[{i}].per_target_T must be an object")
+            for name, value in per_target.items():
+                finite_real(value, f"population[{i}].per_target_T[{name!r}]", nonnegative=True)
+        checked.append((p, t, b))
+
     ranked = []
-    for p in population:
-        t = float(p["target_mean"]); b = float(p["background_mean"])
+    for p, t, b in checked:
         row = dict(p)
         row["simple_gap"] = t - b
         row["log_gap"] = math.log(t + ratio_epsilon) - math.log(b + ratio_epsilon)
@@ -87,7 +123,7 @@ def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
         # (e.g. neural tube / spinal cord neural tube) which co-express, so
         # requiring every target to clear the floor would reject designs for no
         # biological reason. See docs/reference/objective-harness.md.
-        row["below_floor"] = t < target_floor
+        row["below_floor"] = t < floor
 
         # An aggregate hides zeros, so when per-target activity is supplied,
         # report it and flag any target far below the group. NON-BLOCKING: it
@@ -96,7 +132,7 @@ def rank_pareto(population: List[Dict[str, Any]], target_floor: float = 0.5,
         per_target_T = p.get("per_target_T")
         if per_target_T:
             vals = [float(v) for v in per_target_T.values()]
-            mean_t = sum(vals) / len(vals)
+            mean_t = sum(v / len(vals) for v in vals)
             cutoff = max(0.5 * mean_t, 0.2)
             row["min_target_mean"] = min(vals)
             row["max_target_mean"] = max(vals)
