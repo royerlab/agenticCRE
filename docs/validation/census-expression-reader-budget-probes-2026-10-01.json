@@ -1,0 +1,85 @@
+{
+  "census_version": "2025-11-08",
+  "organism": "human",
+  "filter": "is_primary_data == True and cell_type == 'T cell'",
+  "genes": [
+    "ENSG00000198851",
+    "ENSG00000167286",
+    "ENSG00000277734"
+  ],
+  "max_cells": 100000,
+  "seed": 0,
+  "base_reader_budget_bytes": 536870912,
+  "watchdog_rss_limit_kib": 3145728,
+  "watchdog_wall_limit_seconds": 100,
+  "trials": [
+    {
+      "events": [
+        [
+          "started",
+          5.811452865600586e-07
+        ],
+        [
+          "error",
+          23.062965290620923,
+          "SOMAError('[ManagedQuery] [unnamed] Query FAILED: SparseIndexReaderBase: Cannot set array memory budget (53687091.200000) because it is smaller than the current memory usage (206547478).')"
+        ]
+      ],
+      "peak_rss_kib": 2281792,
+      "elapsed_seconds": 23.25283470004797,
+      "stop_reason": null,
+      "exitcode": 0,
+      "configuration": "tile_64m_default_ratios"
+    },
+    {
+      "events": [
+        [
+          "started",
+          2.8386712074279785e-06
+        ],
+        [
+          "error",
+          21.54196628369391,
+          "SOMAError('[ManagedQuery] [unnamed] Query FAILED: SparseIndexReaderBase: Cannot set array memory budget (53687091.200000) because it is smaller than the current memory usage (206547478).')"
+        ]
+      ],
+      "peak_rss_kib": 2300060,
+      "elapsed_seconds": 21.74637815542519,
+      "stop_reason": null,
+      "exitcode": 0,
+      "configuration": "tile_256m_default_ratios"
+    },
+    {
+      "events": [
+        [
+          "started",
+          8.884817361831665e-07
+        ],
+        [
+          "error",
+          21.84411446750164,
+          "SOMAError('[ManagedQuery] [unnamed] Query FAILED: SparseUnorderedWithDupsReader: Cannot load tile offsets, computed size (139419664) is larger than available memory (61887338), increase memory budget. Total budget for array data (268435456).')"
+        ]
+      ],
+      "peak_rss_kib": 2299444,
+      "elapsed_seconds": 22.045219967141747,
+      "stop_reason": null,
+      "exitcode": 0,
+      "configuration": "tile_256m_array_50pct"
+    },
+    {
+      "events": [
+        [
+          "started",
+          4.284083843231201e-07
+        ]
+      ],
+      "peak_rss_kib": 2357772,
+      "elapsed_seconds": 100.18333749100566,
+      "stop_reason": "time_limit",
+      "exitcode": -15,
+      "configuration": "tile_256m_array_80pct"
+    }
+  ],
+  "conclusion": "No trial produced mean/variance; latency and 5% accuracy criteria remain unverified."
+}

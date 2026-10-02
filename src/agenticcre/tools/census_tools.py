@@ -41,6 +41,11 @@ EXPRESSION_TILEDB_CONFIG = {
     "sm.mem.total_budget": 512 * 1024**2,
     "sm.memory_budget": 64 * 1024**2,
     "sm.memory_budget_var": 64 * 1024**2,
+    # The sparse reader charges the ~197 MiB fragment index and ~133 MiB
+    # tile offsets to its array-data share. The default 10% of 512 MiB fails.
+    "sm.mem.reader.sparse_unordered_with_dups.ratio_array_data": 0.8,
+    "sm.mem.reader.sparse_unordered_with_dups.ratio_coords": 0.1,
+    "sm.mem.tile_upper_memory_limit": 256 * 1024**2,
     "sm.compute_concurrency_level": 2,
     "sm.io_concurrency_level": 2,
 }
@@ -658,8 +663,8 @@ class CensusTools:
         uniform sampling without replacement. Observation IDs alone are read
         for all matches. Rare genes and donor imbalance can remain uncertain.
 
-        Performance: ~15s for ~100k cells × 3 genes. Keep gene_ids ≤ 20
-        for interactive use.
+        The 100k-cell, three-gene latency target has not been validated;
+        native sparse-array reads can take over 100 seconds.
         """
         if isinstance(max_cells, bool) or not isinstance(max_cells, int) or max_cells < 2:
             raise ValueError("max_cells must be an integer >= 2")
