@@ -196,3 +196,34 @@ asyncio.run(main())
                 assert unknown['isError'] is True
                 assert "Tool 'absent' not found" in unknown['content'][0]['text']
     await asyncio.wait_for(check(),timeout=30)
+
+
+@pytest.mark.asyncio
+async def test_ranking_invalid_candidates_and_json_string_nan_stdio():
+    """Real public MCP tools must not promote failed rows or JSON-string NaN."""
+    async def check():
+        async with session_for('optimization') as session:
+            failed = {'gene':'failed','final_score':99,'error':'optimizer failed'}
+            good = {'gene':'good','final_score':0}
+            ranked = await session.call_tool('rank_candidates', {'candidates':[failed,good]})
+            assert ranked.model_dump(by_alias=True)['isError'] and 'candidate[0]' in ranked.content[0].text
+            compared = payload(await session.call_tool('compare_candidates', {
+                'candidates':[failed,good,{'gene':'missing'}],
+            }))
+            assert compared['best_gene'] == 'good' and compared['best_score'] == 0
+            assert compared['n_excluded'] == 2
+            missing = payload(await session.call_tool('compare_candidates', {
+                'candidates':[{'gene':'missing'}],
+            }), error=True)
+            assert 'No valid completed candidates' in missing['error']
+        async with session_for('analysis') as session:
+            invalid = await session.call_tool('pareto_rank', {'population':[
+                {'seq_id':'invalid','target_mean':'NaN','background_mean':0.1},
+            ]})
+            assert invalid.model_dump(by_alias=True)['isError'] and 'target_mean' in invalid.content[0].text
+            good = payload(await session.call_tool('pareto_rank', {'population':[
+                {'seq_id':'zero','target_mean':0,'background_mean':0},
+            ], 'target_floor':0}))
+            assert good['picks']['max_activity'] == 'zero'
+            assert good['ranked'][0]['log_gap'] == 0
+    await asyncio.wait_for(check(), timeout=90)
