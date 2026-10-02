@@ -235,7 +235,7 @@ Returns:
 }
 ```
 
-**Performance**: scales with `n_cells × n_genes`. ~15-40s for ~100k cells × few genes; ~270s for 1.27M T cells × 3 genes. Keep `gene_ids` ≤ 20 for interactive latency, and prefer applying `tissue` to narrow the cell population.
+**Performance**: sparse-array index and tile reads can dominate even for a small gene list. A 100,000-cell, three-gene T-cell query did not finish within 100 seconds in the bounded probe below. Apply `tissue` to narrow the cell population where biologically appropriate; the under-30-second target remains unverified.
 
 **Genes-not-found path**: any Ensembl IDs not in Census's `var` table are returned in `missing_gene_ids`. Common cause: passing gene symbols instead of IDs (Census uses `feature_id` = Ensembl).
 
@@ -362,3 +362,16 @@ comparison ran. The configured backend budgets do not bound total native
 query/index/buffer overhead. Further optimization/profiling is still required;
 issue #99 remains open. Evidence:
 `docs/validation/census-expression-correctness-probe-2026-10-01.json`.
+
+A follow-up bounded reader-budget investigation found an additional native failure
+mode. TileDB's default sparse-reader allocation gives array data 10% of the
+512 MiB total budget (about 51 MiB). The pinned Census fragment index required
+206,547,478 bytes, and tile offsets then required another 139,419,664 bytes.
+Using 50% for array data still failed after about 22 seconds with roughly
+2.2 GiB RSS. Allocating 80% to array data and 10% to coordinates, with a
+256 MiB tile upper limit, got past those allocation errors without raising the
+total reader budget. The 100,000-cell, three-gene query still had not returned
+statistics when a 100-second wall watchdog stopped it; peak RSS was
+2,357,772 KiB. These settings address the observed allocation error, not the
+latency target or accuracy criterion. No full-population comparison ran. See
+`docs/validation/census-expression-reader-budget-probes-2026-10-01.json`.

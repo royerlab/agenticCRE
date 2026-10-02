@@ -856,7 +856,12 @@ def test_expression_memory_config_is_supported_and_passed_to_open():
     context = tiledbsoma.SOMATileDBContext(tiledb_config=EXPRESSION_TILEDB_CONFIG)
     actual = context.native_context.config()
     for key, value in EXPRESSION_TILEDB_CONFIG.items():
-        assert int(actual[key]) == value
+        assert float(actual[key]) == pytest.approx(value)
+    # The pinned Census needs both fragment metadata and tile offsets in the
+    # sparse reader array-data allocation before it can return a batch.
+    assert (EXPRESSION_TILEDB_CONFIG["sm.mem.total_budget"] *
+            EXPRESSION_TILEDB_CONFIG["sm.mem.reader.sparse_unordered_with_dups.ratio_array_data"]
+            > 206_547_478 + 139_419_664)
     open_p, mv_p = TestValidateExpressionEdgeCases()._patch_query_yielding(0, 0)
     with open_p, mv_p, patch('cellxgene_census.open_soma', wraps=__import__('cellxgene_census').open_soma) as opened:
         result = CensusTools().validate_expression(['ENSG1'], 'T cell')
