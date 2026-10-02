@@ -5,10 +5,10 @@ A multi-level testing framework that enables fast iteration by allowing full age
 ## Quick Commands
 
 ```bash
-# Fast feedback loop (< 1 min on the reviewed HPC environment)
+# Fast feedback loop (duration depends on installed dependencies)
 TEST_MODE=fast pytest tests/unit -x -q
 
-# Before committing (< 2 min)
+# Before committing (CI scope)
 pytest tests/ -m "not e2e and not slow" -v
 
 # Full E2E validation (requires GPU + API key)
@@ -19,9 +19,9 @@ sbatch tests/run_e2e_slurm.sh
 
 | Level | Isolation | Observed/expected runtime | When to run |
 |-------|-----------|---------------------------|-------------|
-| **Unit** | Test-specific mocks; no global interception | <1min | Every save/commit |
-| **Integration** | Mostly mocked component composition | <2min | Every push |
-| **E2E** | Real SDK/GPU/API when credentials and assets exist | 10-30min | Weekly or pre-release |
+| **Unit** | Test-specific mocks; no global interception | Environment dependent | Every save/commit |
+| **Integration** | Component interaction, including real local stdio transport | Environment dependent | Every push |
+| **E2E** | Real SDK/GPU/API when credentials and assets exist | Environment dependent | Weekly or pre-release |
 
 ## Test Modes
 
@@ -46,7 +46,7 @@ tests/
 ├── unit/                # Fast, isolated tests
 ├── integration/         # Component interaction tests
 ├── e2e/                 # Full end-to-end tests
-└── regression/          # Placeholder for behavioral snapshots (currently empty)
+└── regression/          # Behavioral regression tests
 ```
 
 ## Using Mock Infrastructure
