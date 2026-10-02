@@ -230,6 +230,9 @@ npm install -g @anthropic-ai/claude-code
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
+For a fresh, dependency-complete Linux wheel check outside the checkout, use the
+[clean-install acceptance script](docs/reference/clean-install-acceptance.md).
+
 The CLI accepts either a logged-in Claude account or `ANTHROPIC_API_KEY`. `_find_claude_cli`
 (`src/agenticcre/agent.py:111`) looks for the binary in `AGENTICCRE_CLAUDE_BIN`, then on `PATH`,
 then in `~/claude-code/bin` and `~/.local/bin`. `agenticcre predict`, `list-celltypes`, `watch`,
