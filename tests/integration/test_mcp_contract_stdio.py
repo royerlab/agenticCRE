@@ -83,6 +83,19 @@ async def test_atlas_download_and_registry_stdio(tmp_path):
             assert schema['required'] == ['atlas_id']
             assert {'atlas_id','output_dir','species','modality','force'} == set(schema['properties'])
             args = {'atlas_id':'test_atlas','species':'test_species','modality':'RNA','output_dir':str(tmp_path/'target')}
+            info = payload(await session.call_tool('atlas_info', {
+                'atlas_id':'test_atlas','species':'test_species',
+            }))
+            assert info['id'] == 'test_atlas' and info['has_local_data'] is True
+            assert info['local_data']['RNA']['path'] == str(local)
+            checked = payload(await session.call_tool('atlas_check_local', {
+                'atlas_id':'test_atlas','species':'test_species','modality':'RNA',
+            }))
+            assert checked['ready_to_use'] is True and checked['path'] == str(local)
+            unconfigured = payload(await session.call_tool('atlas_check_local', {
+                'atlas_id':'test_atlas','species':'test_species','modality':'ATAC',
+            }),error=True)
+            assert "Modality 'ATAC' not configured" in unconfigured['error']
             available = payload(await session.call_tool('atlas_download', args))
             assert available['status'] == 'already_available' and available['path'] == str(local)
             manual = payload(await session.call_tool('atlas_download', {**args,'force':True}))

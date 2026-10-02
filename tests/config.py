@@ -3,9 +3,9 @@ Test configuration for AgenticCRE.
 
 This module provides test modes and configuration for running tests at
 different levels of fidelity:
-- FAST: Mock everything, <30 seconds (unit tests)
-- STANDARD: Mock GPU tools only, real CPU tools (integration tests)
-- FULL: Real everything including GPU + Claude API (E2E tests)
+- FAST: Skip E2E, GPU, and slow markers; mock only when tests request the registry
+- STANDARD: Skip E2E markers; allow CPU passthrough in the mock registry
+- FULL: No mode-based skips; test fixtures still control external execution
 
 Usage:
     # Set via environment variable
@@ -27,13 +27,13 @@ class TestMode(Enum):
     """Test execution modes with different levels of mocking."""
 
     FAST = "fast"
-    """Mock everything external (Claude API + all tools). <30 sec runtime."""
+    """Skip expensive markers and mock tools only through requested fixtures."""
 
     STANDARD = "standard"
-    """Mock GPU tools + Claude API, run real CPU-only tools. 1-5 min runtime."""
+    """Skip E2E markers; allow CPU tools through requested fixtures."""
 
     FULL = "full"
-    """Run everything real (requires GPU + API key). 10-30 min runtime."""
+    """Add no marker skips; each test still controls its own dependencies."""
 
 
 # Tools that require GPU and should be mocked in FAST/STANDARD modes
