@@ -106,6 +106,39 @@ to mark any item.
 `findings/INSTRUMENT-DEFECTS.md` and `findings/PORTAL-READINESS.md` sit above the split: they are
 about the portal, not the rubric.
 
+## Handoff to the real-expert round
+
+This study is finished. What follows is what the human-reviewer round should reuse, and what it
+should not.
+
+**Reuse the instrument review, not the marks.** `findings/PORTAL-READINESS.md` carries a 13-item
+fix list for the review page, ordered by what each fix unblocks. Items 1 to 3 were still open when
+this study closed. Check them against the current build before you send the page out; the file
+records the build md5 each finding was measured against, so a stale finding is detectable rather
+than silent.
+
+**The contamination list transfers.** Twelve (run, item) pairs have a rubric hint that names that
+run and states what the reviewer will find. They are listed in `findings/v2/stats.json` under
+`contaminated`, and they will contaminate human marks exactly as they contaminated simulated ones.
+One of the twelve is worse than contaminated: the `BIO-7` hint asserts that run P4 targeted the
+`blood island` track, and P4 put that track in its off-target list instead.
+
+**What the simulation predicts, and what to check against it.** Six of the fifteen items almost
+never failed a run. If the human panel also never fails them, the items are not discriminating and
+the agreement figure for them carries no information either way. Two items, `DEC-4` and `VER-1`,
+carried most of the adverse marks. The `n/a` code ambiguity is the defect most likely to show up
+again: 56 per cent of `na_agent` marks sat in a cell where another reviewer coded the same fact
+`na_item`, and one of those two codes counts as a failure while the other does not.
+
+**The analysis code needs one adapter.** `harness/v2/build_v2.py` reads one JSON sheet per
+(reviewer, run) and emits the statistics and the console data. Human marks arrive as a CSV export
+from the scoring sheet instead. Write a converter from that CSV to the per-sheet JSON shape and
+everything downstream runs unchanged, including `harness/v2/console_v2.py`.
+
+**Do not pool the two rounds.** The simulated reviewers are language models following a written
+profile. Their agreement figures describe the rubric item, not the human panel, and the seniority
+band is confounded with model capability by design. Report the two rounds separately.
+
 ## Layout
 
 ```
