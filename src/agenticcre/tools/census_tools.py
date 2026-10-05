@@ -408,9 +408,9 @@ class CensusTools:
         # Build the obs value_filter
         clauses = ["is_primary_data == True"]
         if tissue is not None:
-            clauses.append(f"{tissue_col} == '{tissue}'")
+            clauses.append(f"{tissue_col} == {tissue!r}")
         if cell_type is not None:
-            clauses.append(f"cell_type == '{cell_type}'")
+            clauses.append(f"cell_type == {cell_type!r}")
         value_filter = " and ".join(clauses)
 
         # Pull the disambiguation-relevant columns once. Adding
@@ -862,7 +862,7 @@ class CensusTools:
 
         if off_target_celltypes:
             cts = [target_celltype] + list(off_target_celltypes)
-            ct_quoted = ", ".join(f"'{c}'" for c in cts)
+            ct_quoted = ", ".join(repr(c) for c in cts)
             ct_clause = f"cell_type in [{ct_quoted}]"
             reference_strategy = "explicit"
         else:
@@ -873,7 +873,7 @@ class CensusTools:
         if ct_clause is not None:
             clauses.append(ct_clause)
         if tissue is not None:
-            clauses.append(f"{tissue_col} == '{tissue}'")
+            clauses.append(f"{tissue_col} == {tissue!r}")
         obs_value_filter = " and ".join(clauses)
 
         # Two-stage fetch. Stage 1 reads obs only (2 columns) to choose which

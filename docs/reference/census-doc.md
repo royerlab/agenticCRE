@@ -310,7 +310,7 @@ full. IDs are sorted before and after sampling for reproducibility across
 metadata row ordering. `n_cells` counts analyzed cells; `n_cells_matching`
 counts all matches. Results include the seed, cap, subsampling flag and SHA-256
 of sorted little-endian int64 sampled IDs. Pin `census_version` for repeatability.
-Filters treat celltype, tissue and gene inputs as literal strings, including
+All three Census tools treat celltype, tissue and gene inputs as literal strings, including
 quotes and backslashes. An empty metadata match returns without opening an
 expression axis query. Variance uses the upstream sample convention (`ddof=1`),
 recorded as `variance_ddof`; if only one cell matches, its mean is still returned
