@@ -228,22 +228,26 @@ def check(case_path, output):
         dna(row.get("sequence"), f"ranked candidate {identifier}")
         require(not row.get("sequence_error") and not row.get("error"), "ranked candidate has error")
         by_id[identifier] = row["sequence"]
-    picked_ids = []
+    picked_ids = set()
+    pick_roles = set()
     for pick in picks:
         require(isinstance(pick, dict) and isinstance(pick.get("seq_id"), str)
                 and pick["seq_id"] in by_id, "final pick not found in ranking")
-        picked_ids.append(pick["seq_id"])
-    require(len(set(picked_ids)) == len(picked_ids), "duplicate final pick IDs")
+        role = pick.get("role")
+        require(isinstance(role, str) and role and role not in pick_roles,
+                "missing or duplicate final pick role")
+        pick_roles.add(role)
+        picked_ids.add(pick["seq_id"])
     require(export.get("records") == len(by_id), "sequence export count differs from ranking")
     fasta = fasta_records(inside(root, session / "final_sequences.fasta"))
     require(fasta == by_id, "FASTA IDs or DNA differ from ranked candidates")
-    selected = [identifier for identifier in picked_ids if by_id[identifier] == sequence]
+    selected = {identifier for identifier in picked_ids if by_id[identifier] == sequence}
     require(len(selected) == 1 and sum(s == sequence for s in by_id.values()) == 1,
             "selected DNA does not uniquely link to a final pick")
     require(tool_log_has_design(inside(root, session / "tool_calls.jsonl")),
             "no completed design tool in session log")
     return {"artifact_contract_passed": True, "scientific_validation": "not_assessed",
-            "selected_seq_id": selected[0], "session_dir": str(session.resolve()),
+            "selected_seq_id": next(iter(selected)), "session_dir": str(session.resolve()),
             "checked_score_keys": case["required_score_keys"]}
 
 

@@ -399,3 +399,18 @@ def test_malformed_tool_use_id_is_structured_contract_failure(tmp_path, bad_id):
     }) + "\n")
     with pytest.raises(acceptance.ContractError, match="malformed tool use ID"):
         acceptance.check(case, output)
+
+
+def test_production_shaped_multiple_pick_roles_can_select_same_id(tmp_path):
+    case = case_file(tmp_path)
+    output, session = synthetic_output(tmp_path, case)
+    # rank_pareto can name the same sequence for all three objective roles.
+    update_json(session / "master_report.json", lambda v: v["final_picks"].extend([
+        {"seq_id": "selected", "role": "max_log_gap"},
+        {"seq_id": "selected", "role": "max_simple_gap"},
+    ]))
+    assert acceptance.check(case, output)["selected_seq_id"] == "selected"
+    update_json(session / "master_report.json", lambda v: v["final_picks"].append(
+        {"seq_id": "other", "role": "max_activity"}))
+    with pytest.raises(acceptance.ContractError, match="duplicate final pick role"):
+        acceptance.check(case, output)
