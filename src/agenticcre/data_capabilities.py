@@ -49,14 +49,9 @@ def data_preflight(organism: str = "zebrafish") -> dict:
     if not _is_file(master):
         master = os.environ.get("ZEBRAHUB_RNA_ATLAS_PATH") or resolved["zebrahub_rna_master"]
     resolved["zebrahub_rna_master"] = master
-    multiome = paths.resolve("zebrahub_multiome_dir")
-    utility = None
-    if multiome:
-        base = Path(multiome) / "zebrahub-multiome-analysis"
-        resolved["peak_metadata_cache_v3"] = resolved["peak_metadata_cache_v3"] or str(
-            base / "notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet"
-        )
-        utility = str(base / "scripts/utils/marker_gene_peaks.py")
+    peak_paths = paths.peak_parts_paths()
+    resolved["peak_metadata_cache_v3"] = peak_paths["cache"]
+    utility = peak_paths["utility"]
     utility_present = _is_file(utility)
     if not utility_present:
         try:

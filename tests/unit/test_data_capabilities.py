@@ -136,3 +136,54 @@ def test_atlas_discovery_reports_actual_files(isolated_data, monkeypatch, kind, 
 
 def test_mammalian_prompts_do_not_get_zebrafish_data_restrictions(isolated_data):
     assert format_data_preflight(data_preflight("human")) == ""
+
+
+@pytest.mark.parametrize("kind", ["missing", "directory", "empty"])
+def test_invalid_explicit_atlas_never_uses_valid_default(isolated_data, monkeypatch, kind):
+    import anndata as ad
+    import numpy as np
+    from agenticcre.sdk.tools.de_tools import _load_atlas
+    default = manifest_paths.cache_path("zebrahub_rna_master")
+    default.parent.mkdir(parents=True, exist_ok=True)
+    ad.AnnData(np.ones((1, 1))).write_h5ad(default)
+    assert _load_atlas().shape == (1, 1)
+    explicit = isolated_data / "requested.h5ad"
+    if kind == "directory":
+        explicit.mkdir()
+    reader = Mock(side_effect=AssertionError("default must not be read"))
+    monkeypatch.setattr(ad, "read_h5ad", reader)
+    with pytest.raises(FileNotFoundError, match="Explicit atlas_path.*not an existing file"):
+        _load_atlas("" if kind == "empty" else str(explicit))
+    reader.assert_not_called()
+
+
+def test_imported_peak_wrapper_uses_newly_configured_tree(isolated_data, monkeypatch):
+    import sys
+    from agenticcre.sdk.tools import peaks_parts_list_tools as peaks
+    # Import the wrapper before staging/configuring its default tree.
+    assert data_preflight()["capabilities"]["peaks_from_de_genes"]["status"] == "unavailable"
+    multiome = isolated_data / "new-multiome"
+    base = multiome / "zebrahub-multiome-analysis"
+    cache = base / "notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet"
+    cache.parent.mkdir(parents=True)
+    cache.write_text("staged fixture")
+    utility = base / "scripts/utils/marker_gene_peaks.py"
+    utility.parent.mkdir(parents=True)
+    utility.write_text(
+        "from pathlib import Path\nimport pandas as pd\n"
+        "def peaks_for_genes(*, cache_path, **kwargs):\n"
+        "    assert Path(cache_path).read_text() == 'staged fixture'\n"
+        "    return pd.DataFrame()\n"
+    )
+    monkeypatch.setenv("AGENTICCRE_ZEBRAHUB_MULTIOME_DIR", str(multiome))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "marker_gene_peaks", raising=False)
+    try:
+        snapshot = data_preflight()
+        assert snapshot["capabilities"]["peaks_from_de_genes"]["status"] == "data-present"
+        result = peaks.peaks_from_de_genes(["fixture"], side="both")
+        assert "error" not in result
+        assert result["cache_path"] == str(cache)
+        assert sys.modules["marker_gene_peaks"].__file__ == str(utility)
+    finally:
+        sys.modules.pop("marker_gene_peaks", None)

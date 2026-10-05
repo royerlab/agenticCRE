@@ -55,10 +55,14 @@ def _load_atlas(atlas_path: Optional[str] = None):
 
     if atlas_path is None:
         atlas_path = _get_atlas_path("zebrahub")
-
-    if not atlas_path or not Path(atlas_path).is_file():
-        # Try alternative path
-        atlas_path = _get_atlas_path("zebrahub_rna")
+        if not atlas_path or not Path(atlas_path).is_file():
+            # Alternative defaults are allowed only during default discovery.
+            atlas_path = _get_atlas_path("zebrahub_rna")
+    elif not atlas_path or not Path(atlas_path).is_file():
+        raise FileNotFoundError(
+            f"Explicit atlas_path is not an existing file: {atlas_path!r}. "
+            "No default atlas was substituted."
+        )
 
     if not atlas_path or not Path(atlas_path).is_file():
         raise FileNotFoundError(

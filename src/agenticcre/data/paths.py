@@ -188,6 +188,22 @@ def resolve(key: str, default: Optional[str] = None) -> Optional[str]:
     return default
 
 
+def peak_parts_paths() -> Dict[str, Optional[str]]:
+    """Current Zebrahub peak-cache and utility paths for tools and preflight.
+
+    Resolve at call time so staging data or configuring the multiome tree after
+    importing the SDK cannot leave its consumer using an obsolete default.
+    """
+    multiome = resolve("zebrahub_multiome_dir")
+    base = Path(multiome) / "zebrahub-multiome-analysis" if multiome else None
+    return {
+        "cache": resolve("peak_cache") or (str(
+            base / "notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet"
+        ) if base else None),
+        "utility": str(base / "scripts/utils/marker_gene_peaks.py") if base else None,
+    }
+
+
 def require(key: str, hint: Optional[str] = None) -> str:
     """Resolve a REQUIRED external-data path, raising a clear, actionable error
     if it is not configured (instead of returning ``None`` and letting a cryptic

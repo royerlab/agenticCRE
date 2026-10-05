@@ -25,25 +25,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from agenticcre.data import paths
 
 
-_MULTIOME_DIR = paths.resolve("zebrahub_multiome_dir")
-_MARKER_UTIL_DIR = (
-    os.path.join(_MULTIOME_DIR, "zebrahub-multiome-analysis", "scripts", "utils")
-    if _MULTIOME_DIR
-    else None
-)
-_DEFAULT_CACHE = paths.resolve("peak_cache") or (
-    os.path.join(
-        _MULTIOME_DIR,
-        "zebrahub-multiome-analysis",
-        "notebooks",
-        "EDA_peak_parts_list",
-        "outputs",
-        "V3",
-        "peak_metadata_cache.parquet",
-    )
-    if _MULTIOME_DIR
-    else None
-)
 _REFERENCE_ROOT = paths.resolve("reference_root")
 _DEFAULT_GTF = (
     os.path.join(
@@ -58,8 +39,10 @@ _TSS_CACHE: Dict[str, Tuple[str, int, str]] = {}
 
 
 def _load_marker_utility():
-    if _MARKER_UTIL_DIR and _MARKER_UTIL_DIR not in sys.path:
-        sys.path.insert(0, _MARKER_UTIL_DIR)
+    utility_path = paths.peak_parts_paths()["utility"]
+    utility_dir = str(Path(utility_path).parent) if utility_path else None
+    if utility_dir and utility_dir not in sys.path:
+        sys.path.insert(0, utility_dir)
     from marker_gene_peaks import peaks_for_genes  # type: ignore
 
     return peaks_for_genes
@@ -177,7 +160,7 @@ def peaks_from_de_genes(
     if side not in ("upstream", "downstream", "both"):
         raise ValueError(f"side must be upstream/downstream/both, got {side!r}")
 
-    cache_path = cache_path or paths.resolve("peak_cache") or _DEFAULT_CACHE
+    cache_path = cache_path or paths.peak_parts_paths()["cache"]
     gtf_path = gtf_path or _DEFAULT_GTF
     if not cache_path or not os.path.isfile(cache_path):
         return {
