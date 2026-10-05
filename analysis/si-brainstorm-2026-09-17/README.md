@@ -1,6 +1,6 @@
 # AgenticCRE figure review tracker
 
-Review index updated 2026-09-30. Figure contents remain the 2026-09-17 drafts; filenames and review organization were updated.
+Review index updated 2026-10-05. Figure revisions and update dates are recorded in review_tracker.csv. SI-01 v02 proposes a shared style; the other drafts retain their existing layouts pending review.
 
 [Contact sheet](contact_sheet.png) · [Complete SI packet](SI_discussion_packet.pdf) · [Editable review tracker (CSV)](review_tracker.csv) · [Review questions](review_questions.md) · [Evidence audit](AUDIT_SUMMARY.md)
 
@@ -16,7 +16,7 @@ Evidence describes the plotted material; review status describes your iteration 
 
 | Figure / preview | Title | Evidence | Review / version | Next decision | Feedback | Files |
 |---|---|---|---|---|---|---|
-| [SI-01](SI-01/SI-01.png) | Objective choice controls predicted specificity | Recorded data | Awaiting review · v01 | Adopt the surviving 80-run comparison; legacy scaffold. | — | [PDF](SI-01/SI-01.pdf) · [SVG](SI-01/SI-01.svg) · [Caption](SI-01/caption.md) · [Audit](SI-01/audit.md) |
+| [SI-01](SI-01/SI-01.png) | Objective choice controls predicted specificity | Recorded data | Revised; awaiting style review · v02 | Review v02 spacing and plugin typography before styling the remaining SI figures; retain the audited 80-run claim. | Increase vertical spacing in objective definitions; rectangular heatmap colorbar; apply figure-style plugin. | [PDF](SI-01/SI-01.pdf) · [SVG](SI-01/SI-01.svg) · [Caption](SI-01/caption.md) · [Audit](SI-01/audit.md) |
 | [SI-02](SI-02/SI-02.png) | Per-cell-type profiles | Recorded data | Awaiting review · v01 | Use leakage profiles; designs are unmatched and do not recover the inverted-ranking example. | — | [PDF](SI-02/SI-02.pdf) · [SVG](SI-02/SI-02.svg) · [Caption](SI-02/caption.md) · [Audit](SI-02/audit.md) |
 | [SI-03](SI-03/SI-03.png) | Optimizer choice on the real reporter | Recorded data | Awaiting review · v01 | Agree on quality-versus-work framing; not strictly matched compute. | — | [PDF](SI-03/SI-03.pdf) · [SVG](SI-03/SI-03.svg) · [Caption](SI-03/caption.md) · [Audit](SI-03/audit.md) |
 | [SI-04](SI-04/SI-04.png) | Marker-anchored discovery: an MHB worked example | Recorded data | Awaiting review · v01 | Keep the MHB example or expand to other tissues. | — | [PDF](SI-04/SI-04.pdf) · [SVG](SI-04/SI-04.svg) · [Caption](SI-04/caption.md) · [Audit](SI-04/audit.md) |
@@ -39,6 +39,8 @@ Evidence describes the plotted material; review status describes your iteration 
 | [Fig-02-alt](../figure-2-cre-designbench-2026-09-17/figure2_framework.png) | CRE-DesignBench evaluation framework | Observed simulated-reviewer pilot | Awaiting review · v01 | Choose this methods schematic or the full Figure 2 layout. | — | [PDF](../figure-2-cre-designbench-2026-09-17/figure2_framework.pdf) · [SVG](../figure-2-cre-designbench-2026-09-17/figure2_framework.svg) · [Caption](../figure-2-cre-designbench-2026-09-17/CAPTION.md) · [Audit](../figure-2-cre-designbench-2026-09-17/AUDIT.md) |
 
 ## Rebuild and provenance
+
+**Style proposal:** SI-01 v02 uses the requested figure-style plugin, with unmodified helpers and mplstyle frozen in `style/`. It adds explicit definition spacing, a rectangular colorbar, 8/6 pt typography, and 18 passing style checks. Review S1 before applying this profile to the other SI items.
 
 **Repository policy:** PNG, PDF, and SVG files in these two draft folders are ignored. Image links become available after a local rebuild. Scripts, compact evidence, captions, audits, and feedback are tracked. The full SI-09 response corpus and scheduler logs remain in the original HPC snapshot. SI-X4 reuses the already-tracked original Polygraph panels and verifies their hashes. Figure 2 uses `render.py` for a fresh-checkout rebuild; its full source-snapshot audit remains available separately.
 

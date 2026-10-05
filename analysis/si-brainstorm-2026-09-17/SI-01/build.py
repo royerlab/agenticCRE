@@ -2,12 +2,15 @@
 """SI-1 discussion draft; CPU-only. Run: python build.py
 
 Adapted from scripts/visualization/publication/plot_si1_figure.py at si-figures.
-Drawing functions retained with corrected explanatory language. No plugin,
-model weights or untracked trajectory files are required for regeneration.
+Drawing functions retained with corrected explanatory language. The shared
+style/ folder freezes the requested figure-style plugin helpers and mplstyle,
+so no plugin installation, model weights or raw trajectories are needed.
 Panel b contains analytic objective curves, not simulated experiment data.
 """
 from pathlib import Path
 import json
+import sys
+import hashlib
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -16,20 +19,19 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 ROOT=Path(__file__).resolve().parent
 TARGET_CELLTYPE="midbrain hindbrain boundary"
-plt.rcParams.update({"font.family":"DejaVu Sans", "font.size":8,
- "axes.titlesize":9,"axes.labelsize":8,"xtick.labelsize":7,"ytick.labelsize":7,
- "pdf.fonttype":42,"ps.fonttype":42,"svg.fonttype":"none",
- "axes.spines.top":False,"axes.spines.right":False,"axes.linewidth":0.55,
- "figure.facecolor":"white","savefig.facecolor":"white"})
+# Pinned, unmodified figure-style plugin snapshot: portable across worktrees.
+sys.path.insert(0, str(ROOT.parent / 'style'))
+from figure_helpers import apply_style_paper, save_figure, strip_embedding_axes
+apply_style_paper()
+plt.rcParams.update({'svg.fonttype':'none', 'figure.autolayout':False})
 OBJECTIVES={
  "target_only":{"short":"target-only","color":"#7C6DB1","marker":"o"},
  "simple":{"short":"simple","color":"#0072B2","marker":"o"},
  "log_gap_eps01":{"short":"log-gap ε0.1","color":"#D55E00","marker":"o"},
  "log_gap_eps001":{"short":"log-gap ε0.01","color":"#009E73","marker":"o"},
 }
-def strip_embedding_axes(ax): ax.set_axis_off()
 def thin_ticks(fig):
- for ax in fig.axes: ax.tick_params(width=0.5,length=2)
+ for ax in fig.axes: ax.tick_params(width=0.4,length=3)
 def compute_pareto(x,y):
  x=np.asarray(x); y=np.asarray(y)
  idx=[i for i in range(len(x)) if not np.any((x>=x[i]) & (y>=y[i]) & ((x>x[i]) | (y>y[i])))]
@@ -42,15 +44,15 @@ DEFAULT_OBJ = "log_gap_eps01"
 
 #: Panel a. Equation + one-line gloss per objective. Mathtext, so it typesets.
 EQUATIONS = {
-    "target_only": (r"$S = T$", "background absent; slope in $T$ is 1 everywhere"),
-    "simple": (r"$S = T - B$", r"1 unit of $T$ always worth 1 unit of $B$"),
+    "target_only": (r"$S = T$", "no penalty for off-target activity"),
+    "simple": (r"$S = T - B$", "equal weight on target and background"),
     "log_gap_eps01": (
         r"$S = \ln\!\left(\frac{T+\epsilon}{B+\epsilon}\right)$",
-        r"$\epsilon$ = 0.1; diminishing score gain as $T$ increases",
+        "diminishing gain as target activity rises",
     ),
     "log_gap_eps001": (
         r"same, $\epsilon = 0.01$",
-        r"smaller $\epsilon$: steeper response at low $B$",
+        "steeper response near zero background",
     ),
 }
 
@@ -108,26 +110,21 @@ def score_curve(obj, T, bg):
 
 
 def draw_a(ax):
-    """The four objectives as equations, colour-keyed to every other panel."""
+    """Four definitions with explicit point offsets between name, math and gloss."""
     strip_embedding_axes(ax)
-    # Hierarchy by weight and colour, not size: everything is 6pt so the
-    # figure-style font check holds, and the mathtext fraction in the log-gap
-    # row is tall, so rows need generous vertical spacing or the equation
-    # collides with its own gloss.
-    y = 0.97
-    for obj in ORDER:
+    ax._definition_texts = []
+    for i, obj in enumerate(ORDER):
         meta = OBJECTIVES[obj]
         eq, gloss = EQUATIONS[obj]
-        ax.text(0.06, y, meta["short"], color=meta["color"], fontsize=8,
-                fontweight="bold", va="top", transform=ax.transAxes)
-        ax.text(0.06, y - 0.058, eq, color="0.10", fontsize=8, va="top",
-                transform=ax.transAxes)
-        ax.text(0.06, y - 0.125, gloss, color="0.45", fontsize=8, va="top",
-                transform=ax.transAxes)
-        y -= 0.235
-    # x offset keeps the title clear of the figure-level panel letter, which
-    # has no room to its left on the figure's leftmost panel.
-    ax.set_title("objective functions", loc="left", x=0.06)
+        anchor = (0.03, 0.97 - i * 0.25)
+        texts = []
+        for text, offset, color in [(meta['short'], 0, meta['color']),
+                                    (eq, -12, '0.10'), (gloss, -30, '0.40')]:
+            texts.append(ax.annotate(text, xy=anchor, xycoords='axes fraction',
+                                     xytext=(0, offset), textcoords='offset points',
+                                     fontsize=6, color=color, va='top', ha='left'))
+        ax._definition_texts.append(texts)
+    ax.set_title('objective definitions', x=0.03, ha='left', pad=10)
 
 
 def draw_b(axes):
@@ -158,15 +155,15 @@ def draw_b(axes):
         ax.set_yticks(yticks)
         ax.set_ylabel("objective score")
 
-    axes[0].annotate("all three coincide:\nno B term", xy=(0.94, 0.04),
-                     xycoords="axes fraction", ha="right", va="bottom",
-                     color="0.35", fontsize=8)
+    axes[0].annotate("all three coincide:\nno background term", xy=(0.04, 0.97),
+                     xycoords="axes fraction", ha="left", va="top",
+                     color="0.35", fontsize=6)
     last = axes[-1]
     for bg, grey in zip(BG_LEVELS, BG_GREYS):
         last.annotate(f"B = {bg:g}",
                       xy=(7.5, score_curve(ORDER[-1], np.array([7.5]), bg)[0]),
                       xytext=(3, 0), textcoords="offset points", color=grey,
-                      fontsize=8, va="center", ha="left", annotation_clip=False)
+                      fontsize=6, va="center", ha="left", annotation_clip=False)
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +188,7 @@ def draw_c(ax, df):
 
     r = float(np.corrcoef(df["pred_log_gap_01"], df["pred_target"])[0, 1])
     ax.annotate(f"Pareto front\nr = {r:+.2f}", xy=(0.03, 0.06),
-                xycoords="axes fraction", color="0.35", fontsize=8)
+                xycoords="axes fraction", color="0.35", fontsize=6)
     ax.set_box_aspect(1)
     ax.set_xlabel("log-gap (ε = 0.1)")
     ax.set_ylabel("target expression (MHB)")
@@ -218,7 +215,7 @@ def draw_d(ax, df):
     cv = g.std() / g.mean() * 100
     for i, obj in enumerate(ORDER):
         ax.annotate(f"{cv[obj]:.0f}%", xy=(i, 1.28), ha="center",
-                    color=OBJECTIVES[obj]["color"], fontsize=8)
+                    color=OBJECTIVES[obj]["color"], fontsize=6)
 
     ax.set_xticks(range(len(ORDER)))
     ax.set_xticklabels(["target\nonly", "simple", "log-gap\nε0.1", "log-gap\nε0.01"])
@@ -252,7 +249,7 @@ def draw_e(ax, df):
 
     ax.axhline(50, color="0.80", linewidth=0.4, linestyle=(0, (3, 2)), zorder=1)
     ax.annotate(f"r = {r:+.3f}", xy=(0.97, 0.95), xycoords="axes fraction",
-                ha="right", va="top", color="0.20", fontsize=8, fontweight="bold")
+                ha="right", va="top", color="0.20", fontsize=6, fontweight="normal")
     ax.set_xlabel("log-gap (ε = 0.1)")
     ax.set_ylabel("off-targets > 50% of target (%)")
     ax.set_title("log-gap and leakage covary")
@@ -279,7 +276,7 @@ def select_exemplars(df):
     )
 
 
-def draw_f(ax, df, fig):
+def draw_f(ax, df, fig, cax):
     """Per-celltype expression as a FRACTION of the target cell type."""
     tgt = f"ct_{TARGET_CELLTYPE}"
     ct_cols = [c for c in df.columns if c.startswith("ct_")]
@@ -305,7 +302,7 @@ def draw_f(ax, df, fig):
         ax.annotate(OBJECTIVES[obj]["short"],
                     xy=(-0.115, 1 - (k + 0.5) / len(ORDER)),
                     xycoords="axes fraction", ha="right", va="center",
-                    color=OBJECTIVES[obj]["color"], fontsize=8)
+                    color=OBJECTIVES[obj]["color"], fontsize=6)
         if k:
             ax.axhline(k * N_PER_ARM - 0.5, color="white", linewidth=1.4)
 
@@ -316,10 +313,14 @@ def draw_f(ax, df, fig):
     ax.set_xlabel("cell type")
     ax.set_ylabel("design (seed), grouped by objective")
     ax.set_title(f"where the leakage goes (top {N_PER_ARM} per objective)")
-    cb = fig.colorbar(im, ax=ax, fraction=0.022, pad=0.015, extend="max",
+    cb = fig.colorbar(im, cax=cax, extend="neither",
+                      ticks=[0, .2, .4, .6, .8, 1.0],
                       label="expression / target   (line = 50% rule)")
+    cb.set_ticklabels(['0.0','0.2','0.4','0.6','0.8','≥1.0'])
+    cb.outline.set_linewidth(0.4)
     cb.ax.axhline(RULE, color="0.15", linewidth=0.8)
     thin_ticks(fig)
+    return cb
 
 
 
@@ -338,32 +339,50 @@ def main():
  summary=df.groupby("objective")[cols].agg(["mean","std"]).reindex(ORDER)
  summary.to_csv(ROOT/"data/summary_rederived.csv")
  select_exemplars(df).to_csv(ROOT/"data/panel_f_selected_designs.csv",index=False)
- fig=plt.figure(figsize=(10,13.5),layout="constrained")
- fig.get_layout_engine().set(h_pad=.05,w_pad=.055,hspace=.03,wspace=.03)
- gs=fig.add_gridspec(5,1,height_ratios=[.55,2.25,2.7,5.25,.85])
- head=fig.add_subplot(gs[0]);head.set_axis_off()
- head.text(0,1,"SI–1  |  Objective choice controls predicted specificity",fontsize=15,weight="bold",va="top")
- head.text(0,.53,"DISCUSSION DRAFT  ·  REAL PREDICTIONS  ·  20 seeds × 4 settings = 80 ISM runs",fontsize=9,weight="bold",color="#8C4C00",va="top")
- head.text(0,.17,"MHB at 16 hpf · Zebrahub DanioDecima · final round 100 · 200 bp elements",fontsize=8,va="top",color=".35")
- ab=gs[1].subgridspec(1,2,width_ratios=[1.2,2.9],wspace=.09)
- a=fig.add_subplot(ab[0]);bs=ab[1].subgridspec(1,4,wspace=.24)
- bax=[fig.add_subplot(bs[0,i]) for i in range(4)]
- middle=gs[2].subgridspec(1,3,wspace=.38)
- c,d,e=[fig.add_subplot(middle[0,i]) for i in range(3)]
- f=fig.add_subplot(gs[3])
- draw_a(a);draw_b(bax);draw_c(c,df);draw_d(d,df);draw_e(e,df);draw_f(f,df,fig)
- # Same-oracle summaries: avoid the predictive-validation implication of the old wording.
- a.set_title("objective definitions",loc="left",x=.06)
- note=fig.add_subplot(gs[4]);note.set_axis_off()
- note.text(0,.95,"LEGACY SCAFFOLD: chr4:29,480,218 + inline EBFP cargo",fontsize=9,weight="bold",color="#8C4C00",va="top")
- note.text(0,.66,"Absolute activities are not comparable to the current pIGLET reporter. One target, timepoint and oracle; no wet-lab validation.",fontsize=8,va="top")
- note.text(0,.42,"B = mean of 24 off-target cell types. Points = initialisation seeds; bars = medians; CV = seed spread / mean, not assay uncertainty.",fontsize=8,va="top")
- note.text(0,.18,"Panel b: analytic illustrations. Panel f: top 5 per setting by that setting’s own score. Four settings represent three objective modes.",fontsize=8,va="top")
+ fig=plt.figure(figsize=(9.6,13.1))
+ def axes(x,y,w,h):
+  return fig.add_axes([x/9.6,y/13.1,w/9.6,h/13.1])
+ fig.suptitle("Figure S1 | Objective choice controls predicted specificity", fontsize=8, ha='left', x=.045, y=.991)
+ fig.text(.045,12.68/13.1,"discussion draft · real predictions · 20 seeds × 4 settings = 80 ISM runs",fontsize=6,color=".30")
+ fig.text(.045,12.49/13.1,"MHB at 16 hpf · Zebrahub DanioDecima · final round 100 · 200 bp elements",fontsize=6,color=".35")
+ a=axes(.55,9.70,2.55,2.40)
+ bax=[axes(x,10.02,1.02,1.91) for x in [3.65,5.0,6.35,7.70]]
+ c,d,e=[axes(x,7.20,2.10,2.10) for x in [.65,3.75,6.85]]
+ f=axes(2.20,1.84,6.0,4.8)
+ cax=axes(8.52,2.35,.14,3.78)
+ draw_a(a);draw_b(bax);draw_c(c,df);draw_d(d,df);draw_e(e,df)
+ cb=draw_f(f,df,fig,cax)
+ notes=[
+  "legacy scaffold: chr4:29,480,218 + inline EBFP cargo; not comparable to the current pIGLET reporter",
+  "B = mean of 24 off-target predictions. Points = starting seeds; bars = medians; CV = seed spread / mean.",
+  "Panel b: analytic illustrations. Panel f: top 5 per setting by its own score; ratios ≥1 saturate at the darkest color.",
+  "One target, timepoint and oracle; no wet-lab validation. Four settings represent three objective modes."]
+ for y,text in zip([.46,.33,.20,.07],notes):
+  fig.text(.045,y/13.1,text,fontsize=6,va='bottom',color='.25')
  fig.canvas.draw()
  for ax,letter in [(a,"a"),(bax[0],"b"),(c,"c"),(d,"d"),(e,"e"),(f,"f")]:
-  bb=ax.get_position();fig.text(max(bb.x0-.035,.004),bb.y1+.012,letter,fontsize=11,weight="bold",va="top")
- for ext in ["pdf","svg","png"]:
-  fig.savefig(ROOT/f"SI-01.{ext}",dpi=200,bbox_inches="tight")
+  ax.annotate(letter, xy=(0,1), xycoords='axes fraction', xytext=(-14,14),
+              textcoords='offset points', fontsize=6, va='bottom', ha='left', annotation_clip=False)
+ fig.canvas.draw()
+ renderer=fig.canvas.get_renderer()
+ groups=[[t.get_window_extent(renderer) for t in group] for group in a._definition_texts]
+ gaps=[(upper.y0-lower.y1)*72/fig.dpi for group in groups for upper,lower in zip(group,group[1:])]
+ between=[(upper[-1].y0-lower[0].y1)*72/fig.dpi for upper,lower in zip(groups,groups[1:])]
+ assert min(gaps)>2, ('crowded objective text',gaps)
+ assert min(between)>4, ('crowded objective blocks',between)
+ assert cb.extend=='neither'
+ results=save_figure(fig,ROOT/'SI-01.png',dpi=300)
+ if any(not r.passed and r.severity=='fail' for r in results):
+  raise RuntimeError('Figure-style validation failed')
+ fig.savefig(ROOT/'SI-01.svg',dpi=300,bbox_inches='tight')
+ report={'style_revision':'v02-candidate','plugin_version':'1.0.0',
+         'source_sha256':hashlib.sha256((ROOT/'data/sweep_predictions_percelltype.csv').read_bytes()).hexdigest(),
+         'font_family':matplotlib.font_manager.FontProperties(family=plt.rcParams['font.family']).get_name(),
+         'title_pt':8,'body_pt':6,'png_dpi':300,'colorbar_extend':cb.extend,
+         'colorbar_top_label':'≥1.0','objective_min_line_gap_pt':min(gaps),
+         'objective_min_block_gap_pt':min(between),
+         'checks':[{'name':r.name,'passed':r.passed,'severity':r.severity,'details':r.details} for r in results]}
+ (ROOT/'style_verification.json').write_text(json.dumps(report,indent=2)+'\n')
  plt.close(fig)
  print(summary.to_string())
  print("Verified 80 runs; all stored metrics reproduce from the 25 cell-type predictions.")

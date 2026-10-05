@@ -59,5 +59,20 @@
   "regenerate": "LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib /home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py",
   "source_revision": "6ceb266edf707e4be27a51208d9f4f07f1a412be",
   "source_sha256": "b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d",
-  "synthetic_panels": []
+  "synthetic_panels": [],
+  "style": {
+    "revision": "v02-candidate",
+    "updated": "2026-10-05",
+    "review_status": "awaiting user approval",
+    "profile": "../style/publication.mplstyle",
+    "upstream": "https://github.com/yangjun9095/claude-plugins/tree/main/plugins/figure-style",
+    "verification": "style_verification.json",
+    "font_sizes_pt": {
+      "title": 8,
+      "body": 6
+    },
+    "font_used": "Arial",
+    "colorbar": "rectangular; upper endpoint \u22651.0",
+    "rollout": "SI-01 only until user approval"
+  }
 }

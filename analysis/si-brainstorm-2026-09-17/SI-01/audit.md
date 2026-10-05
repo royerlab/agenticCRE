@@ -58,3 +58,12 @@ LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib /home/yang-joon.kim/.c
 ```
 
 Or use any environment with Python, numpy, pandas and matplotlib. Outputs are `SI-01.pdf`, `SI-01.png`, `SI-01.svg`; the build uses only `data/sweep_predictions_percelltype.csv` and runs on CPU. No original source assets or scripts are modified.
+
+
+## Style iteration — 2026-10-05 (v02, awaiting review)
+
+Applied the user-requested [figure-style plugin](https://github.com/yangjun9095/claude-plugins/tree/main/plugins/figure-style), already installed in the Claude Code environment. Its helper and mplstyle files are frozen without modification in `../style/`; their Git blob hashes were verified against upstream main. This keeps regeneration independent of a user-specific plugin installation. Attribution and pinned-source hashes are stored alongside them.
+
+The proposed profile uses 8 pt titles, 6 pt body text, normal weight, Arial through the plugin's documented font fallback, thin axes, no gridlines, 300 DPI PNG, editable-text PDF, and editable-text SVG. Definition names, equations, and glosses have fixed point offsets, with measured gaps of at least 6.05 pt within a definition and 7.25 pt between definitions. The heatmap keeps the same data, ordering, color map, and 0–1 saturation; its colorbar is rectangular and labels the saturated endpoint ≥1.0. The explanatory glosses were shortened without changing the objective equations.
+
+All 18 plugin checks pass, including text overlap and PDF editability; `style_verification.json` records the results. The 80-row source input and the derived metrics/exemplar selection are unchanged. Previous renders are retained locally in `revisions/v01/` and remain gitignored. This is an S1 style proposal; applying it to the other SI figures awaits user agreement.

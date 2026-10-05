@@ -2,3 +2,7 @@
 SI-*/data/** -text -whitespace
 SI-*/sources/** -text -whitespace
 SI-*/provenance/** -text -whitespace
+
+# Unmodified upstream style helper snapshots retain their original bytes.
+style/figure_helpers.py -text -whitespace
+style/publication.mplstyle -text -whitespace

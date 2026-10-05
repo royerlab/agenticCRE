@@ -1,0 +1,13 @@
+{
+  "upstream": "https://github.com/yangjun9095/claude-plugins/tree/main/plugins/figure-style",
+  "installed_commit": "33374b68a83f040b3b489da6287cc305a5ecdb74",
+  "latest_plugin_commit_checked": "b3b3e1cf6b8e162fd9fdaee1f48469cd877fc3e4",
+  "verified_against_github_main": "2026-10-05",
+  "upstream_author": "Yang Joon Kim",
+  "license_declared_by_upstream": "MIT",
+  "note": "Unmodified helper and mplstyle snapshots; Git blob hashes match current upstream. Only SI-01 adopts this candidate style pending user review. The guide permits fallback Avenir Light > Avenir > Arial > Helvetica > DejaVu Sans.",
+  "sha256": {
+    "figure_helpers.py": "29022e203100b9deba39a7f85870575201e7ab5c800515b836660d07d2277a95",
+    "publication.mplstyle": "3751e79cc05db88f6f1d2f5fba63edab672b82326961fcf7dae29184a9f3c763"
+  }
+}

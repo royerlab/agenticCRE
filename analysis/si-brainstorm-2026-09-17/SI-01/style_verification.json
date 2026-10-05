@@ -1,0 +1,123 @@
+{
+  "style_revision": "v02-candidate",
+  "plugin_version": "1.0.0",
+  "source_sha256": "b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d",
+  "font_family": "Arial",
+  "title_pt": 8,
+  "body_pt": 6,
+  "png_dpi": 300,
+  "colorbar_extend": "neither",
+  "colorbar_top_label": "\u22651.0",
+  "objective_min_line_gap_pt": 6.0525,
+  "objective_min_block_gap_pt": 7.2525,
+  "checks": [
+    {
+      "name": "axis_labels",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "lowercase_labels",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "font_sizes",
+      "passed": true,
+      "severity": "warn",
+      "details": "title=8pt, body=6pt"
+    },
+    {
+      "name": "font_consistency",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "title_present",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "figure_size",
+      "passed": true,
+      "severity": "warn",
+      "details": "9.6x13.1in, aspect 0.73:1"
+    },
+    {
+      "name": "clean_spines",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "no_gridlines",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "non_data_ink",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "embedding_axes",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "legend_overlap",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "colorbar_overlap",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "dpi",
+      "passed": true,
+      "severity": "warn",
+      "details": "150 DPI"
+    },
+    {
+      "name": "text_overlap",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "text_data_overlap",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "background",
+      "passed": true,
+      "severity": "warn",
+      "details": ""
+    },
+    {
+      "name": "data_ink_ratio",
+      "passed": true,
+      "severity": "warn",
+      "details": "data-ink ~0.55 (41 data / 34 chrome)"
+    },
+    {
+      "name": "pdf_text_editable",
+      "passed": true,
+      "severity": "warn",
+      "details": "text editable, avg word length 4.6"
+    }
+  ]
+}
