@@ -1831,6 +1831,11 @@ class AgenticCREAgent:
     @classmethod
     def _coerce_ml_report_data(cls, data: Dict[str, Any]) -> Dict[str, Any]:
         """Return data compatible with MLPredictionReport.from_dict()."""
+        def first_present(*values):
+            # Zero is a valid score, seed, and executed-round count. Only
+            # missing/null values should fall through to another alias.
+            return next((value for value in values if value is not None), None)
+
         out = dict(data)
         out["model_used"] = out.get("model_used") or out.get("model") or "unknown"
         out["objective_function"] = (
@@ -1847,30 +1852,32 @@ class AgenticCREAgent:
             if isinstance(run, dict):
                 designs.append({
                     "seed_source": run.get("seed_source", "random_seed"),
-                    "seed_index_or_id": run.get("seed") or run.get("seed_index_or_id"),
                     "final_sequence": run.get("final_sequence") or run.get("best_sequence"),
-                    "final_score": run.get("final_score") or run.get("best_score"),
                     "trajectory_csv": run.get("trajectory_csv") or run.get("output_csv"),
-                    "n_rounds": run.get("n_rounds") or run.get("max_iterations"),
                     **run,
+                    "seed_index_or_id": first_present(run.get("seed_index_or_id"), run.get("seed")),
+                    "final_score": first_present(run.get("final_score"), run.get("best_score")),
+                    "n_rounds": first_present(run.get("n_rounds"), run.get("max_iterations")),
                 })
         de_novo = out.get("de_novo_ism")
         if isinstance(de_novo, dict):
             final_summary = de_novo.get("final_summary") or {}
             designs.append({
                 "seed_source": de_novo.get("seed_source", "random_seed"),
-                "seed_index_or_id": de_novo.get("seed"),
                 "final_sequence": de_novo.get("final_sequence") or de_novo.get("best_sequence"),
-                "final_score": (
-                    de_novo.get("final_score")
-                    or de_novo.get("best_score")
-                    or de_novo.get("optimizer_internal_best_score_log_gap_eps_0p1")
-                    or final_summary.get("log_gap_vs_bg_mean_eps_0p1")
-                    or final_summary.get("log_gap_vs_bg_mean_eps_1e6")
-                ),
                 "trajectory_csv": de_novo.get("trajectory_csv") or de_novo.get("output_csv"),
-                "n_rounds": de_novo.get("n_rounds_completed") or de_novo.get("max_iterations"),
                 **de_novo,
+                "seed_index_or_id": first_present(de_novo.get("seed_index_or_id"), de_novo.get("seed")),
+                "final_score": first_present(
+                    de_novo.get("final_score"),
+                    de_novo.get("best_score"),
+                    de_novo.get("optimizer_internal_best_score_log_gap_eps_0p1"),
+                    final_summary.get("log_gap_vs_bg_mean_eps_0p1"),
+                    final_summary.get("log_gap_vs_bg_mean_eps_1e6"),
+                ),
+                "n_rounds": first_present(
+                    de_novo.get("n_rounds"), de_novo.get("n_rounds_completed"), de_novo.get("max_iterations"),
+                ),
             })
         out["ism_designs"] = designs
 
