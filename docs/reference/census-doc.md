@@ -310,6 +310,14 @@ full. IDs are sorted before and after sampling for reproducibility across
 metadata row ordering. `n_cells` counts analyzed cells; `n_cells_matching`
 counts all matches. Results include the seed, cap, subsampling flag and SHA-256
 of sorted little-endian int64 sampled IDs. Pin `census_version` for repeatability.
+All three Census tools treat celltype, tissue and gene inputs as literal strings, including
+quotes and backslashes. An empty metadata match returns without opening an
+expression axis query. Variance uses the upstream sample convention (`ddof=1`),
+recorded as `variance_ddof`; if only one cell matches, its mean is still returned
+but variance is `null` with explanatory guidance. This avoids emitting nonfinite
+JSON numbers for an undefined statistic. See the [upstream aggregation API](https://chanzuckerberg.github.io/cellxgene-census/notebooks/experimental/mean_variance.html)
+for the variance divisor.
+
 This estimates pooled-cell expression, not donor-balanced expression; rare
 transcripts need not meet a 5% relative-error bound. The requested <30s live
 T-cell benchmark and full-population comparison remain separate acceptance checks.

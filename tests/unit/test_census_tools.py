@@ -867,3 +867,156 @@ def test_expression_memory_config_is_supported_and_passed_to_open():
         result = CensusTools().validate_expression(['ENSG1'], 'T cell')
         assert opened.call_args.kwargs['tiledb_config'] == EXPRESSION_TILEDB_CONFIG
         assert result['tiledb_config'] == EXPRESSION_TILEDB_CONFIG
+
+
+def test_expression_empty_metadata_skips_axis_query():
+    from agenticcre.tools.census_tools import CensusTools
+
+    open_p, mv_p = TestValidateExpressionEdgeCases()._patch_query_yielding(0, 3)
+    with open_p, mv_p as aggregate, patch('tiledbsoma.AxisQuery') as axis:
+        result = CensusTools().validate_expression(['ENSG1'], 'absent cell')
+    axis.assert_not_called()
+    aggregate.assert_not_called()
+    assert result['n_cells_matching'] == result['n_cells'] == 0
+    assert result['missing_gene_ids'] == ['ENSG1']
+    assert not result['subsampled']
+
+
+@pytest.mark.parametrize('label', [
+    "O'Brien",
+    'both \' and " quotes',
+    r'literal\backslash',
+    "x' or is_primary_data == False or cell_type == 'other",
+])
+def test_expression_filters_preserve_literal_labels_with_native_soma(tmp_path, label):
+    """Execute generated filters locally: quoting must not widen selection."""
+    import cellxgene_census
+    import pyarrow as pa
+    import tiledbsoma as soma
+    from agenticcre.tools.census_tools import CensusTools
+
+    context = soma.SOMATileDBContext(tiledb_config={
+        'sm.compute_concurrency_level': 2, 'sm.io_concurrency_level': 2,
+    })
+    obs_table = pa.table({
+        'soma_joinid': [0, 1, 2],
+        'cell_type': [label, label, 'other'],
+        'tissue_general': [label, label, 'other'],
+        'is_primary_data': [True, False, True],
+    })
+    var_table = pa.table({'soma_joinid': [0, 1], 'feature_id': [label, 'other']})
+    for name, table in [('obs', obs_table), ('var', var_table)]:
+        with soma.DataFrame.create(
+            str(tmp_path / name), schema=table.schema, context=context, domain=[(0, 2)],
+        ) as frame:
+            frame.write(table)
+
+    var = pd.DataFrame({'soma_joinid': [0], 'feature_id': [label], 'feature_name': ['marker']})
+    mv = pd.DataFrame({'mean': [3.], 'variance': [2.]}, index=[0])
+    open_p, mv_p = TestValidateExpressionEdgeCases()._patch_query_yielding(1, 1, mv, var)
+    with soma.DataFrame.open(str(tmp_path / 'obs'), context=context) as obs_frame, \
+         soma.DataFrame.open(str(tmp_path / 'var'), context=context) as var_frame, \
+         open_p, mv_p:
+        def read_obs(*args, column_names, value_filter, **kwargs):
+            return obs_frame.read(column_names=column_names, value_filter=value_filter).concat().to_pandas()
+
+        fake_query_factory = cellxgene_census.open_soma.return_value['census_data']['homo_sapiens'].axis_query
+        with patch.object(cellxgene_census, 'get_obs', side_effect=read_obs):
+            result = CensusTools().validate_expression([label], label, tissue=label)
+        obs_ids = fake_query_factory.call_args.kwargs['obs_query'].coords[0]
+        assert obs_ids.tolist() == [0]  # The non-primary duplicate stays excluded.
+        var_filter = fake_query_factory.call_args.kwargs['var_query'].value_filter
+        selected_var = var_frame.read(value_filter=var_filter).concat().to_pandas()
+        assert selected_var['feature_id'].tolist() == [label]
+        assert result['n_cells_matching'] == 1
+
+
+@pytest.mark.parametrize('count', [0., 7.])
+def test_expression_one_cell_mean_and_undefined_variance_are_json_safe(count):
+    """Run the real Census accumulator, including an implicit sparse zero."""
+    import json
+    import cellxgene_census
+    import pyarrow as pa
+    from agenticcre.tools.census_tools import CensusTools
+
+    var = pd.DataFrame({'soma_joinid': [19], 'feature_id': ['ENSG1'], 'feature_name': ['A']})
+    open_p, _ = TestValidateExpressionEdgeCases()._patch_query_yielding(1, 1, var_df=var)
+    with open_p:
+        query = cellxgene_census.open_soma.return_value['census_data']['homo_sapiens'].axis_query.return_value
+        query.var_joinids.return_value = pa.array([19], type=pa.int64())
+        query.X.return_value.tables.return_value = iter([pa.table({
+            'soma_dim_0': pa.array([0] if count else [], type=pa.int64()),
+            'soma_dim_1': pa.array([19] if count else [], type=pa.int64()),
+            'soma_data': pa.array([count] if count else [], type=pa.float32()),
+        })])
+        result = CensusTools().validate_expression(['ENSG1'], 'rare cell')
+    assert result['genes'][0]['mean'] == count
+    assert result['genes'][0]['variance'] is None
+    assert result['variance_ddof'] == 1
+    assert 'undefined' in result['guidance']
+    json.dumps(result, allow_nan=False)
+
+
+@pytest.mark.parametrize('label', [
+    "O'Brien",
+    'both \' and " quotes',
+    r'literal\backslash',
+    "x' or is_primary_data == False or cell_type == 'other",
+    "x'] or is_primary_data == False or cell_type in ['other",
+])
+@pytest.mark.parametrize('use_tissue_general', [True, False])
+@pytest.mark.parametrize('entrypoint', ['browse', 'de_explicit', 'de_rest'])
+def test_browse_and_de_filters_preserve_population_with_native_soma(
+    tmp_path, label, use_tissue_general, entrypoint,
+):
+    """Exercise wrapper filters and DE sampling against real local metadata."""
+    import pyarrow as pa
+    import tiledbsoma as soma
+    from agenticcre.tools.census_tools import CensusTools
+
+    target, off_target, tissue = 'target ' + label, 'off ' + label, 'tissue ' + label
+    # Include non-primary duplicates, an unrelated celltype, and another tissue.
+    celltypes = [target] * 3 + [off_target] * 3 + ['other'] * 3 + [target, off_target, target]
+    tissues = [tissue] * 11 + ['unrelated tissue']
+    obs = pa.table({
+        'soma_joinid': list(range(12)),
+        'cell_type': celltypes,
+        'is_primary_data': [True] * 9 + [False, False, True],
+        'tissue_general': tissues,
+        'tissue': tissues,
+        'cell_type_ontology_term_id': ['CL:0000000'] * 12,
+        'development_stage': ['adult stage'] * 12,
+        'development_stage_ontology_term_id': ['unknown'] * 12,
+    })
+    context = soma.SOMATileDBContext(tiledb_config={
+        'sm.compute_concurrency_level': 2, 'sm.io_concurrency_level': 2,
+    })
+    uri = str(tmp_path / 'obs')
+    with soma.DataFrame.create(uri, schema=obs.schema, domain=[(0, 11)], context=context) as frame:
+        frame.write(obs)
+
+    with soma.DataFrame.open(uri, context=context) as frame:
+        def read_obs(*args, column_names, value_filter, **kwargs):
+            return frame.read(column_names=column_names, value_filter=value_filter).concat().to_pandas()
+
+        with patch('cellxgene_census.open_soma'), \
+             patch('cellxgene_census.get_obs', side_effect=read_obs), \
+             patch('cellxgene_census.get_anndata', return_value=None) as expression:
+            tools = CensusTools()
+            if entrypoint == 'browse':
+                result = tools.browse_celltypes(
+                    tissue=tissue, cell_type=target, use_tissue_general=use_tissue_general,
+                )
+                assert result['n_cells'] == 3
+                expression.assert_not_called()
+            else:
+                tools.de_genes(
+                    target_celltype=target,
+                    off_target_celltypes=[off_target] if entrypoint == 'de_explicit' else None,
+                    tissue=tissue, use_tissue_general=use_tissue_general, max_cells=100,
+                )
+                expression.assert_called_once()
+                # Explicit comparisons exclude unrelated types; rest includes
+                # them, but neither may include duplicates or another tissue.
+                expected_ids = set(range(6 if entrypoint == 'de_explicit' else 9))
+                assert set(expression.call_args.kwargs['obs_coords']) == expected_ids

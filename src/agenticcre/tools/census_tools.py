@@ -408,9 +408,9 @@ class CensusTools:
         # Build the obs value_filter
         clauses = ["is_primary_data == True"]
         if tissue is not None:
-            clauses.append(f"{tissue_col} == '{tissue}'")
+            clauses.append(f"{tissue_col} == {tissue!r}")
         if cell_type is not None:
-            clauses.append(f"cell_type == '{cell_type}'")
+            clauses.append(f"cell_type == {cell_type!r}")
         value_filter = " and ".join(clauses)
 
         # Pull the disambiguation-relevant columns once. Adding
@@ -660,7 +660,8 @@ class CensusTools:
             missing_gene_ids, guidance, census_version.
 
         max_cells caps expression streaming (default 100,000); seed controls
-        uniform sampling without replacement. Observation IDs alone are read
+        uniform sampling without replacement. Variance uses ddof=1 and is null
+        when only one cell matches. Observation IDs alone are read
         for all matches. Rare genes and donor imbalance can remain uncertain.
 
         The 100k-cell, three-gene latency target has not been validated;
@@ -681,15 +682,17 @@ class CensusTools:
         org_tiledb, org_api = _normalize_organism(organism)
         tissue_col = "tissue_general" if use_tissue_general else "tissue"
 
+        # SOMA parses Python string literals. repr preserves quotes and
+        # backslashes as label text instead of changing the filter expression.
         clauses = [
             "is_primary_data == True",
-            f"cell_type == '{target_celltype}'",
+            f"cell_type == {target_celltype!r}",
         ]
         if tissue is not None:
-            clauses.append(f"{tissue_col} == '{tissue}'")
+            clauses.append(f"{tissue_col} == {tissue!r}")
         obs_value_filter = " and ".join(clauses)
 
-        ids_quoted = ", ".join(f"'{gid}'" for gid in gene_ids)
+        ids_quoted = ", ".join(repr(gid) for gid in gene_ids)
         var_value_filter = f"feature_id in [{ids_quoted}]"
 
         with cellxgene_census.open_soma(
@@ -708,8 +711,29 @@ class CensusTools:
                 "n_cells_matching": n_matching, "max_cells": max_cells,
                 "seed": seed, "subsampled": n_matching > max_cells,
                 "sampling_method": "uniform_without_replacement",
+                "variance_ddof": 1,
                 "sample_joinids_sha256": hashlib.sha256(ids.astype("<i8").tobytes()).hexdigest(),
             }
+            # Avoid constructing an expression query for an empty selection.
+            if n_matching == 0:
+                return {
+                    **sampling,
+                    "organism": organism,
+                    "target_celltype": target_celltype,
+                    "tissue": tissue,
+                    "n_cells": 0,
+                    "n_genes_requested": len(gene_ids),
+                    "n_genes_found": 0,
+                    "genes": [],
+                    "missing_gene_ids": list(gene_ids),
+                    "guidance": (
+                        "No cells found for this celltype × tissue "
+                        "combination. Run census_browse first to confirm "
+                        "the celltype label exists."
+                    ),
+                    "census_version": self.census_version,
+                }
+
             with census["census_data"][org_tiledb].axis_query(
                 measurement_name="RNA",
                 obs_query=tiledbsoma.AxisQuery(coords=(ids,)),
@@ -717,25 +741,6 @@ class CensusTools:
             ) as query:
                 n_cells = int(query.n_obs)
                 n_vars = int(query.n_vars)
-
-                if n_cells == 0:
-                    return {
-                        **sampling,
-                        "organism": organism,
-                        "target_celltype": target_celltype,
-                        "tissue": tissue,
-                        "n_cells": 0,
-                        "n_genes_requested": len(gene_ids),
-                        "n_genes_found": 0,
-                        "genes": [],
-                        "missing_gene_ids": list(gene_ids),
-                        "guidance": (
-                            "No cells found for this celltype × tissue "
-                            "combination. Run census_browse first to confirm "
-                            "the celltype label exists."
-                        ),
-                        "census_version": self.census_version,
-                    }
 
                 if n_vars == 0:
                     return {
@@ -757,7 +762,8 @@ class CensusTools:
                     }
 
                 mv = mean_variance(
-                    query, axis=0, calculate_mean=True, calculate_variance=True
+                    query, axis=0, calculate_mean=True,
+                    calculate_variance=n_cells > 1, ddof=1,
                 )
                 var = (
                     query.var(column_names=["feature_id", "feature_name", "soma_joinid"])
@@ -775,7 +781,7 @@ class CensusTools:
                 "feature_id": str(row["feature_id"]),
                 "feature_name": str(row.get("feature_name", "")),
                 "mean": float(row["mean"]),
-                "variance": float(row["variance"]),
+                "variance": float(row["variance"]) if n_cells > 1 else None,
             }
             for _, row in merged.iterrows()
         ]
@@ -794,6 +800,7 @@ class CensusTools:
             "guidance": (
                 f"Computed expression for {len(genes)}/{len(gene_ids)} "
                 f"requested genes across {n_cells:,} {target_celltype} cells."
+                + (" Variance is undefined for one cell (ddof=1); reported as null." if n_cells == 1 else "")
                 + (" Uniform cell subsampling estimates pooled-cell expression; it does not guarantee a relative-error bound or donor balance." if sampling["subsampled"] else "")
                 + (f" {len(missing)} gene IDs not found in Census var table."
                    if missing else "")
@@ -855,7 +862,7 @@ class CensusTools:
 
         if off_target_celltypes:
             cts = [target_celltype] + list(off_target_celltypes)
-            ct_quoted = ", ".join(f"'{c}'" for c in cts)
+            ct_quoted = ", ".join(repr(c) for c in cts)
             ct_clause = f"cell_type in [{ct_quoted}]"
             reference_strategy = "explicit"
         else:
@@ -866,7 +873,7 @@ class CensusTools:
         if ct_clause is not None:
             clauses.append(ct_clause)
         if tissue is not None:
-            clauses.append(f"{tissue_col} == '{tissue}'")
+            clauses.append(f"{tissue_col} == {tissue!r}")
         obs_value_filter = " and ".join(clauses)
 
         # Two-stage fetch. Stage 1 reads obs only (2 columns) to choose which
