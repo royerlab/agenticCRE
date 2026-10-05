@@ -14,7 +14,7 @@ def require_grelu_resources():
     """Import the model-zoo API; do not download or construct a model."""
     try:
         resources = importlib.import_module('grelu.resources')
-    except (ImportError, OSError) as exc:
+    except Exception as exc:
         raise ModelRuntimeUnavailable(
             "The gReLU model runtime is unavailable or has incompatible native dependencies. "
             "Install the optional runtime with `python -m pip install 'agenticcre[grelu]'` "
@@ -33,15 +33,15 @@ def require_grelu_resources():
 def require_daniodecima_class(source_dir: str | None):
     """Import the custom zebrafish implementation, never the unrelated Lightning API.
 
-    No public source release is currently configured. An existing compatible
-    lab checkout remains supported through DECIMA_SRC_DIR/configured decima_src.
+    Select a compatible checkout through DECIMA_SRC_DIR/configured decima_src.
+    The runtime documentation records a public pinned source and probe limits.
     """
     remediation = (
         "DanioDecima requires its custom lightning.py exporting LightningModel. "
         "Set DECIMA_SRC_DIR to the compatible implementation's source directory. "
         "Installing pytorch-lightning, lightning, or human decima does not provide "
-        "this zebrafish implementation. A public versioned source release is still "
-        "required; see docs/reference/model-runtime-availability.md."
+        "this zebrafish implementation. See the pinned public source and import-only "
+        "check in docs/reference/model-runtime-availability.md."
     )
     collision = (
         remediation + " A different lightning module is already imported; "
@@ -54,10 +54,19 @@ def require_daniodecima_class(source_dir: str | None):
             raise ModelRuntimeUnavailable(remediation + f" Missing {source / 'lightning.py'}.")
         # Do not evict an imported module that another runtime may be using,
         # or execute any new module before detecting its cached-name collision.
-        if 'lightning' in sys.modules:
-            origin = getattr(sys.modules['lightning'], '__file__', None)
-            if origin is None or Path(origin).resolve() != expected_file:
-                raise ModelRuntimeUnavailable(collision)
+        # The public implementation also uses bare imports for its siblings.
+        # A cached human/other implementation would bypass sys.path ordering.
+        for name in ('lightning', 'decima_model', 'loss'):
+            expected = (source / f'{name}.py').resolve()
+            if name != 'lightning' and not expected.is_file():
+                continue
+            if name in sys.modules:
+                origin = getattr(sys.modules[name], '__file__', None)
+                if origin is None or Path(origin).resolve() != expected:
+                    raise ModelRuntimeUnavailable(
+                        remediation + f" A different {name} module is already imported; "
+                        "restart in an isolated process with the configured source."
+                    )
         # Configuration is authoritative even if this directory was already
         # present later than an unrelated package on the import search path.
         sys.path[:] = [entry for entry in sys.path if entry != str(source)]
@@ -67,8 +76,8 @@ def require_daniodecima_class(source_dir: str | None):
         source = None
     try:
         module = importlib.import_module('lightning')
-    except (ImportError, OSError) as exc:
-        raise ModelRuntimeUnavailable(remediation + f" Import failed: {exc}") from exc
+    except Exception as exc:
+        raise ModelRuntimeUnavailable(remediation + f" Import failed: {type(exc).__name__}: {exc}") from exc
     implementation = getattr(module, 'LightningModel', None)
     if not callable(implementation):
         raise ModelRuntimeUnavailable(
@@ -80,3 +89,49 @@ def require_daniodecima_class(source_dir: str | None):
         if origin is None or Path(origin).resolve() != expected_file:
             raise ModelRuntimeUnavailable(collision)
     return implementation
+
+
+def main(argv=None):
+    """Report import provenance without constructing models or reading weights."""
+    import argparse
+    from contextlib import redirect_stdout
+    from importlib.metadata import PackageNotFoundError, version
+    import json
+    import os
+    import platform
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime', choices=('grelu', 'daniodecima'), required=True)
+    parser.add_argument('--source-dir', default=os.environ.get('DECIMA_SRC_DIR'),
+                        help='DanioDecima directory containing lightning.py; defaults to DECIMA_SRC_DIR')
+    args = parser.parse_args(argv)
+    report = {'runtime': args.runtime, 'scope': 'import-only',
+              'checkpoint_loaded': False, 'inference_tested': False,
+              'python': platform.python_version(), 'executable': sys.executable}
+    report['versions'] = {}
+    for name in ('grelu', 'torch', 'numpy', 'pytorch-lightning', 'torchmetrics'):
+        try:
+            report['versions'][name] = version(name)
+        except PackageNotFoundError:
+            report['versions'][name] = None
+    try:
+        # Keep JSON stdout parseable even when dependencies print during import.
+        with redirect_stdout(sys.stderr):
+            if args.runtime == 'grelu':
+                require_grelu_resources()
+                names = ('grelu.resources',)
+            else:
+                require_daniodecima_class(args.source_dir)
+                names = ('lightning', 'decima_model', 'loss')
+        report['status'] = 'importable'
+        report['modules'] = {name: getattr(sys.modules.get(name), '__file__', None)
+                             for name in names if name in sys.modules}
+    except Exception as exc:
+        report['status'] = 'unavailable'
+        report['error'] = f'{type(exc).__name__}: {exc}'
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report['status'] == 'importable' else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

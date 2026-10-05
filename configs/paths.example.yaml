@@ -13,7 +13,7 @@
 
 # --- model checkpoints / external code ---
 decima_checkpoint:     ""   # DECIMA_CHECKPOINT_DIR   (Decima model checkpoint dir, contains version_0/)
-decima_src:            ""   # DECIMA_SRC_DIR          (decima package src/, for the V3 task-schema checkpoint)
+decima_src:            ""   # DECIMA_SRC_DIR          (DanioDecima daniodecima-main/src/decima containing lightning.py)
 ledidi_repo:           ""   # LEDIDI_REPO_DIR         (local clone of the ledidi repo, if used)
 
 # --- motif PWM databases ---
