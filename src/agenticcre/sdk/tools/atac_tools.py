@@ -62,14 +62,15 @@ ZEBRAHUB_ATAC_STAGES = [
 ZEBRAHUB_ATAC_DEFAULT_STAGE = "15somites"
 
 
-# Default paths for ATAC data (resolved via env / configs/paths.yaml; may be None)
-DEFAULT_ATAC_PATHS = {
-    "zebrahub": {
-        "peaks_bed": paths.resolve("atac_peaks_bed"),
-        "bam_dir": paths.resolve("atac_bam_dir"),
-        "anndata": paths.resolve("zebrahub_atac"),
+def _default_atac_paths() -> Dict[str, Dict[str, Optional[str]]]:
+    """Resolve when called so newly staged files agree with planning preflight."""
+    return {
+        "zebrahub": {
+            "peaks_bed": paths.resolve("atac_peaks_bed"),
+            "bam_dir": paths.resolve("atac_bam_dir"),
+            "anndata": paths.resolve("zebrahub_atac"),
+        }
     }
-}
 
 
 def atac_check_availability(
@@ -86,16 +87,18 @@ def atac_check_availability(
     Returns:
         Dict with:
             - available: True if ATAC data exists
+            - peak_query_available: True only when the BED query input exists
             - paths: Dict of available data paths
             - timepoints: List of timepoints with ATAC data
             - note: Additional information
     """
-    if atlas_id not in DEFAULT_ATAC_PATHS:
+    configured_paths = _default_atac_paths()
+    if atlas_id not in configured_paths:
         return {
             "available": False,
             "atlas_id": atlas_id,
             "note": f"No ATAC data configured for atlas '{atlas_id}'",
-            "available_atlases": list(DEFAULT_ATAC_PATHS.keys()),
+            "available_atlases": list(configured_paths.keys()),
         }
 
     # The stage vocabulary is checked BEFORE data availability, deliberately.
@@ -123,7 +126,7 @@ def atac_check_availability(
             "available_timepoints": atac_timepoints,
         }
 
-    atac_paths = DEFAULT_ATAC_PATHS[atlas_id]
+    atac_paths = configured_paths[atlas_id]
 
     # If no ATAC paths are configured (env / configs/paths.yaml unset), the
     # resolved values are None — degrade gracefully instead of Path(None).
@@ -153,6 +156,7 @@ def atac_check_availability(
 
     return {
         "available": any_available,
+        "peak_query_available": bool(atac_paths.get("peaks_bed")) and Path(atac_paths["peaks_bed"]).is_file(),
         "atlas_id": atlas_id,
         "paths": available_paths,
         "timepoints": atac_timepoints,
@@ -209,6 +213,14 @@ def atac_peaks_near_tss(
             "error": "ATAC data not available",
             "details": check,
             "suggestion": "Workflow will proceed without ATAC-based refinement",
+            "peaks": [],
+            "genes_with_peaks": 0,
+        }
+
+    if not check.get("peak_query_available", False):
+        return {
+            "error": "ATAC peak queries require a BED file; H5AD/BAM inputs alone are not supported.",
+            "suggestion": "Set AGENTICCRE_ATAC_PEAKS_BED or stage zebrahub_atac_peaks_bed.",
             "peaks": [],
             "genes_with_peaks": 0,
         }
@@ -272,16 +284,16 @@ def _load_and_query_atac_peaks(
     """
     Load ATAC peak data and find peaks near TSS coordinates.
 
-    This is a placeholder implementation - actual implementation would
-    load from BED files or AnnData objects.
+    Read observed peaks from BED. H5AD/BAM-only queries are not implemented.
     """
-    atac_paths = DEFAULT_ATAC_PATHS.get(atlas_id, {})
+    atac_paths = _default_atac_paths().get(atlas_id, {})
     peaks_path = atac_paths.get("peaks_bed", "")
 
-    if not peaks_path or not Path(peaks_path).exists():
-        # Return simulated peaks for demonstration
-        # In production, this would raise FileNotFoundError
-        return _simulate_atac_peaks(tss_coords, window, min_accessibility)
+    if not peaks_path or not Path(peaks_path).is_file():
+        raise FileNotFoundError(
+            "ATAC peak queries require a BED file; H5AD/BAM inputs alone are not supported. "
+            "Set AGENTICCRE_ATAC_PEAKS_BED or stage zebrahub_atac_peaks_bed."
+        )
 
     # Load BED file
     peaks = []

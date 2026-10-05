@@ -47,6 +47,7 @@ KEYS: Dict[str, str] = {
     "zebrahub_multiome_dir": "AGENTICCRE_ZEBRAHUB_MULTIOME_DIR",
     "atac_peaks_bed": "AGENTICCRE_ATAC_PEAKS_BED",
     "atac_bam_dir": "AGENTICCRE_ATAC_BAM_DIR",
+    "peak_cache": "AGENTICCRE_PEAK_CACHE",
     # reference genomes (env vars also read directly by agent.py passthrough)
     "zebrafish_fasta": "AGENTICCRE_ZEBRAFISH_FASTA",
     "zebrafish_gtf": "AGENTICCRE_ZEBRAFISH_GTF",
@@ -71,6 +72,11 @@ KEYS: Dict[str, str] = {
 MANIFEST_BRIDGE: Dict[str, str] = {
     "decima_checkpoint": "daniodecima_checkpoint",
     "hg38_fasta": "human_grch38_fasta",
+    "zebrahub_master": "zebrahub_rna_master",
+    "zebrahub_rna": "zebrahub_rna_for_decima",
+    "zebrahub_atac": "zebrahub_atac_h5ad",
+    "atac_peaks_bed": "zebrahub_atac_peaks_bed",
+    "peak_cache": "peak_metadata_cache_v3",
 }
 
 

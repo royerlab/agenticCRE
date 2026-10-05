@@ -26,6 +26,7 @@ zebrahub_master:       ""   # AGENTICCRE_ZEBRAHUB_MASTER       (zebrahub master 
 zebrahub_multiome_dir: ""   # AGENTICCRE_ZEBRAHUB_MULTIOME_DIR (zebrahub multiome V3 peak-metadata dir)
 atac_peaks_bed:        ""   # AGENTICCRE_ATAC_PEAKS_BED
 atac_bam_dir:          ""   # AGENTICCRE_ATAC_BAM_DIR
+peak_cache:            ""   # AGENTICCRE_PEAK_CACHE (V3 peak_metadata_cache parquet)
 
 # --- reference genomes ---
 zebrafish_fasta:       ""   # AGENTICCRE_ZEBRAFISH_FASTA  (GRCz11 genome.fa)

@@ -31,7 +31,7 @@ _MARKER_UTIL_DIR = (
     if _MULTIOME_DIR
     else None
 )
-_DEFAULT_CACHE = (
+_DEFAULT_CACHE = paths.resolve("peak_cache") or (
     os.path.join(
         _MULTIOME_DIR,
         "zebrahub-multiome-analysis",
@@ -177,9 +177,9 @@ def peaks_from_de_genes(
     if side not in ("upstream", "downstream", "both"):
         raise ValueError(f"side must be upstream/downstream/both, got {side!r}")
 
-    cache_path = cache_path or _DEFAULT_CACHE
+    cache_path = cache_path or paths.resolve("peak_cache") or _DEFAULT_CACHE
     gtf_path = gtf_path or _DEFAULT_GTF
-    if not os.path.exists(cache_path):
+    if not cache_path or not os.path.isfile(cache_path):
         return {
             "peaks": [],
             "notes": f"Cache not found: {cache_path}",

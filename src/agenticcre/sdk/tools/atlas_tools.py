@@ -241,7 +241,10 @@ def atlas_search(
             "modalities": atlas_info.get("modalities", []),
             "n_cells": atlas_info.get("n_cells", 0),
             "reference": atlas_info.get("reference", ""),
-            "has_local_data": bool(atlas_info.get("local_paths")),
+            "has_local_data": any(
+                bool(path) and Path(path).is_file()
+                for path in atlas_info.get("local_paths", {}).values()
+            ),
         }
         matching_atlases.append(atlas_result)
 
@@ -291,7 +294,7 @@ def atlas_info(
     # Check local availability
     local_status = {}
     for modality, path in atlas.get("local_paths", {}).items():
-        exists = Path(path).exists()
+        exists = bool(path) and Path(path).is_file()
         local_status[modality] = {
             "path": path,
             "available": exists,

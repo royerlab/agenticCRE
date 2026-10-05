@@ -51,6 +51,28 @@ fasta = paths.resolve(
 The catalog of artifacts (source, dest, env var, legacy path, tier, license,
 sha256) lives in `src/agenticcre/data/data_manifest.yaml`.
 
+## Discovery availability before planning
+
+Zebrafish sessions now include an offline data preflight in the orchestrator
+and every delegated role's instructions, also saved as
+`result.metadata["data_preflight"]`. Missing optional analyses must be skipped
+or reported as blocked before planning. The snapshot checks runtime-resolved
+files; it does not load models, download data, or certify schemas and content.
+
+The RNA master/RNA/ATAC/BED and V3 peak-cache consumers can resolve locally
+staged files through the manifest cache. Explicit runtime environment/config
+paths still take precedence. A pending public source does not disable a
+compatible local file. A peak cache alone does not supply the external
+`marker_gene_peaks` utility, and H5AD/BAM presence alone does not enable the
+BED-based `atac_peaks_near_tss` query. That query returns an operational error
+when the BED is missing; it never substitutes simulated peaks.
+
+Multiome and precomputed embedding files are reported separately as staged
+assets without asserting automatic tool integration. Missing precomputed
+embeddings do not disable analyses that accept explicit reference sequences.
+Public publication, hashes, and a clean-cache end-to-end discovery run remain
+separate release requirements tracked in issue #349.
+
 ## Tiers of accessibility
 
 | Tier | Setup | Unlocks |
