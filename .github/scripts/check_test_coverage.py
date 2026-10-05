@@ -19,6 +19,9 @@ CORE_MINIMUMS = {
     'tests/unit/test_objective_strictness.py': 13,
     'tests/unit/test_optimizer_mock_probes.py': 36,
     'tests/unit/test_scaffold_placement.py': 6,
+    'tests/integration/test_mcp_inventory_stdio.py': 8,
+    'tests/integration/test_mcp_model_dispatch_stdio.py': 5,
+    'tests/integration/test_mcp_data_dispatch_stdio.py': 5,
 }
 TOTAL_MINIMUM = 2700  # 55 below the measured local 2755 selected baseline
 

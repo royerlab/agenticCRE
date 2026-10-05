@@ -1,8 +1,10 @@
 """Inventory-linked MCP transport coverage without external scientific assets."""
 
+import ast
 import asyncio
 from contextlib import asynccontextmanager
 import json
+from pathlib import Path
 
 import pytest
 from mcp import ClientSession, StdioServerParameters
@@ -11,85 +13,129 @@ from mcp.client.stdio import stdio_client
 from agenticcre.mcp.server_runner import get_stdio_mcp_configs
 
 
-# Every production tool is accounted for. Entries either name a behavioral
-# stdio test or the missing asset/service that limits deeper transport coverage.
-# Required-argument validation is exercised over real stdio for every schema.
-COVERAGE_REASONS = {
+# Every public tool links to a real stdio success/error test. Expensive SDK
+# backends use explicit fixtures; local helpers and report files run for real.
+# These are transport contracts, not evidence of scientific model accuracy.
+BEHAVIOR_TESTS = {
     'prediction': {
-        'decima_predict': 'Decima checkpoint/GPU',
-        'decima_filter_tasks': 'Decima task metadata',
-        'decima_list_celltypes': 'Decima task metadata',
-        'grelu_predict': 'gReLU model weights',
-        'grelu_list_celltypes': 'gReLU model task metadata',
-        'predict_activity': 'selected model weights',
-        'filter_celltypes': 'selected model task metadata',
-        'list_celltypes': 'selected model task metadata',
+        'decima_predict': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'decima_filter_tasks': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'decima_list_celltypes': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'grelu_predict': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'grelu_list_celltypes': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'predict_activity': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'filter_celltypes': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'list_celltypes': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
     },
     'optimization': {
-        'decima_optimize': 'Decima checkpoint/GPU',
-        'decima_optimize_seeds_wait': 'live scheduler run',
-        'decima_optimize_seeds': 'Decima checkpoint or scheduler',
-        'similarity_optimize': 'Decima checkpoint/GPU',
-        'get_similarity_weights': 'model and sequence configuration',
-        'multi_init_optimize': 'Decima checkpoint/GPU',
-        'compare_candidates': 'covered by real CPU stdio test',
-        'rank_candidates': 'covered by real CPU stdio test',
-        'grelu_optimize': 'gReLU model weights',
-        'ledidi_edit': 'Ledidi and model weights',
-        'ledidi_optimize': 'Ledidi and model weights',
-        'ledidi_compare_to_ism': 'model weights',
-        'optimize_sequence': 'selected model weights',
+        'decima_optimize': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'decima_optimize_seeds_wait': (
+            'test_mcp_model_dispatch_stdio.py::test_model_seed_submit_wait_and_cpu_ranking_stdio'
+        ),
+        'decima_optimize_seeds': 'test_mcp_model_dispatch_stdio.py::test_model_seed_submit_wait_and_cpu_ranking_stdio',
+        'similarity_optimize': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'get_similarity_weights': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'multi_init_optimize': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'compare_candidates': 'test_mcp_model_dispatch_stdio.py::test_model_seed_submit_wait_and_cpu_ranking_stdio',
+        'rank_candidates': 'test_mcp_model_dispatch_stdio.py::test_model_seed_submit_wait_and_cpu_ranking_stdio',
+        'grelu_optimize': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'ledidi_edit': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'ledidi_optimize': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'ledidi_compare_to_ism': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'optimize_sequence': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
     },
     'analysis': {
-        'jaspar_scan': 'JASPAR motif database',
-        'get_jaspar_motif_info': 'JASPAR motif database',
-        'summarize_motif_hits': 'covered by behavioral stdio test',
-        'tfmodisco_discover': 'TF-MoDISco inputs',
-        'interpret_tfmodisco_results': 'TF-MoDISco result fixture',
-        'validate_motifs': 'motif database',
-        'get_known_markers': 'covered by real CPU stdio test',
-        'compare_to_literature': 'covered by behavioral stdio test',
-        'polygraph_score': 'Polygraph model weights',
-        'compare_naturalness': 'Polygraph model weights',
-        'quick_ood_score': 'Polygraph model weights',
-        'batch_ood_analysis': 'Polygraph model weights',
-        'compute_qc_score': 'covered by behavioral stdio test',
-        'fimo_scan': 'FIMO binary and motif database',
-        'classify_tfs': 'motif classification reference',
-        'score_motif_windows': 'motif scan inputs',
-        'pareto_rank': 'covered by real CPU stdio test',
+        'jaspar_scan': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'get_jaspar_motif_info': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'summarize_motif_hits': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'tfmodisco_discover': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'interpret_tfmodisco_results': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'validate_motifs': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'get_known_markers': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'compare_to_literature': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'polygraph_score': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'compare_naturalness': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'quick_ood_score': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'batch_ood_analysis': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'compute_qc_score': 'test_mcp_data_dispatch_stdio.py::test_data_local_analysis_dispatch_and_errors_stdio',
+        'fimo_scan': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'classify_tfs': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'score_motif_windows': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'pareto_rank': 'test_mcp_data_dispatch_stdio.py::test_data_local_analysis_dispatch_and_errors_stdio',
     },
     'discovery': {
-        'atlas_search': 'covered by behavioral stdio test',
-        'atlas_info': 'covered by behavioral stdio test',
-        'atlas_check_local': 'covered by behavioral stdio test',
-        'atlas_download': 'covered by behavioral stdio test',
-        'list_available_species': 'covered by behavioral stdio test',
-        'atac_check_availability': 'ATAC atlas asset',
-        'atac_peaks_near_tss': 'ATAC atlas asset',
-        'refine_promoter_boundaries': 'ATAC atlas asset',
-        'de_analysis': 'expression atlas asset',
-        'list_available_celltypes': 'expression atlas asset',
-        'extract_promoters': 'reference genome asset',
-        'extract_genomic_sequences': 'reference genome asset',
-        'get_tss_coordinates': 'genome annotation asset',
-        'census_browse': 'Census network dataset',
-        'census_validate_expression': 'Census network dataset',
-        'census_de_genes': 'Census network dataset',
-        'peaks_from_de_genes': 'reference genome and DE/ATAC assets',
+        'atlas_search': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'atlas_info': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'atlas_check_local': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'atlas_download': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'list_available_species': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'atac_check_availability': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'atac_peaks_near_tss': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'refine_promoter_boundaries': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'de_analysis': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'list_available_celltypes': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'extract_promoters': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'extract_genomic_sequences': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'get_tss_coordinates': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'census_browse': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'census_validate_expression': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'census_de_genes': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
+        'peaks_from_de_genes': 'test_mcp_data_dispatch_stdio.py::test_data_backend_dispatch_and_failures_stdio',
     },
     'synthesis': {
-        'report_subagent': 'session artifact fixture',
-        'verification_subagent': 'covered by operational failure stdio test',
-        'record_step': 'session artifact fixture',
-        'read_session_report': 'covered by scoped report stdio test',
-        'write_session_report': 'covered by scoped report stdio test',
+        'report_subagent': 'test_mcp_data_dispatch_stdio.py::test_data_synthesis_artifacts_and_errors_stdio',
+        'verification_subagent': 'test_mcp_data_dispatch_stdio.py::test_data_synthesis_artifacts_and_errors_stdio',
+        'record_step': 'test_mcp_data_dispatch_stdio.py::test_data_synthesis_artifacts_and_errors_stdio',
+        'read_session_report': 'test_mcp_data_dispatch_stdio.py::test_data_synthesis_artifacts_and_errors_stdio',
+        'write_session_report': 'test_mcp_data_dispatch_stdio.py::test_data_synthesis_artifacts_and_errors_stdio',
     },
     'mammalian': {
-        'mammalian_predict': 'Borzoi/ATAC-CATlas/MPRA model weights',
-        'mammalian_optimize': 'Borzoi/ATAC-CATlas/MPRA model weights',
-        'mammalian_known_cres': 'ENCODE/NCBI network service',
-        'mammalian_list_celltypes': 'Census network dataset or model weights',
+        'mammalian_predict': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'mammalian_optimize': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'mammalian_known_cres': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
+        'mammalian_list_celltypes': (
+            'test_mcp_model_dispatch_stdio.py::test_model_backend_dispatch_success_and_operational_failure_stdio'
+        ),
     },
 }
 
@@ -103,15 +149,15 @@ async def session_for(server):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('server', sorted(COVERAGE_REASONS))
+@pytest.mark.parametrize('server', sorted(BEHAVIOR_TESTS))
 async def test_complete_inventory_and_required_argument_validation_stdio(server):
     async def check():
         async with session_for(server) as session:
             inventory = {tool.name: tool for tool in (await session.list_tools()).tools}
-            assert set(inventory) == set(COVERAGE_REASONS[server]), (
+            assert set(inventory) == set(BEHAVIOR_TESTS[server]), (
                 f'{server}: update transport coverage when production tools change; '
-                f'missing={set(COVERAGE_REASONS[server]) - set(inventory)}, '
-                f'new={set(inventory) - set(COVERAGE_REASONS[server])}'
+                f'missing={set(BEHAVIOR_TESTS[server]) - set(inventory)}, '
+                f'new={set(inventory) - set(BEHAVIOR_TESTS[server])}'
             )
             for name, item in inventory.items():
                 schema = item.model_dump(by_alias=True)['inputSchema']
@@ -138,3 +184,18 @@ async def test_qc_real_cpu_implementation_stdio():
             assert report['sequence_length'] == 200
             assert 0 <= report['composite_score'] <= 1
     await asyncio.wait_for(check(), timeout=45)
+
+
+def test_behavior_manifest_references_existing_tests():
+    """Coverage decisions must point to existing test functions; CI also guards their execution."""
+    functions = {}
+    for server in BEHAVIOR_TESTS.values():
+        for reference in server.values():
+            filename, function = reference.split("::")
+            if filename not in functions:
+                module = ast.parse(Path(__file__).with_name(filename).read_text())
+                functions[filename] = {
+                    node.name for node in module.body
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                }
+            assert function.startswith("test_") and function in functions[filename], reference
