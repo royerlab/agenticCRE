@@ -39,7 +39,7 @@ export AGENTICCRE_CISBP_PWM_DIR=/path/to/celloracle/motif_data
 | Key (`paths.yaml`) / env var | What it is | Where to get it |
 |---|---|---|
 | `decima_checkpoint` / `DECIMA_CHECKPOINT_DIR` | Decima model checkpoint directory (contains `version_0/`). Required for zebrafish Decima prediction/optimization. | Decima (Genentech) checkpoint; the zebrafish-finetuned checkpoint is lab-internal — see `docs/reference/decima-checkpoints.md`. |
-| `decima_src` / `DECIMA_SRC_DIR` | `src/` of the `decima` package, prepended to `PYTHONPATH` for the V3 task-schema checkpoint. | Clone of the `decima` package (see `docs/reference/`). |
+| `decima_src` / `DECIMA_SRC_DIR` | `daniodecima-main/src/decima` containing the custom `lightning.py`. | Pinned public DanioDecima checkout (see [runtime setup](model-runtime-availability.md)). |
 | `cisbp_pwm_dir` / `AGENTICCRE_CISBP_PWM_DIR` | CisBP v2 motif PWMs (`CisBP_ver2_<species>.pfm` + `.motif2factors.txt`) for comp-biologist motif scans. | CellOracle: <https://morris-lab.github.io/CellOracle.documentation/> |
 | `zebrahub_rna` / `AGENTICCRE_ZEBRAHUB_RNA` | Zebrahub RNA `.h5ad` (Decima-ready). | Zebrahub: <https://zebrahub.ds.czbiohub.org/> |
 | `zebrahub_atac` / `AGENTICCRE_ZEBRAHUB_ATAC`, `atac_peaks_bed`, `atac_bam_dir` | Zebrahub multiome ATAC (`.h5ad`, peaks BED, BAMs). | Zebrahub (as above). |

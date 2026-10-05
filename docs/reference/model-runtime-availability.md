@@ -14,7 +14,7 @@ python3.10 -m venv .venv-grelu
 source .venv-grelu/bin/activate
 python -m pip install --upgrade pip
 python -m pip install '.[grelu]'   # from an AgenticCRE checkout
-python -c 'import grelu.resources; assert callable(grelu.resources.load_model)'
+python -m agenticcre.model_runtime --runtime grelu
 ```
 
 For an already published AgenticCRE release carrying this extra, replace
@@ -34,7 +34,8 @@ the declared base dependencies, MCP registration, one resource-free analysis cal
 and actionable errors when optional runtimes are absent. Runtime availability unit
 tests exercise these guards with mocks. Neither check installs the optional gReLU
 extra or validates its full native environment, public checkpoint loading, or model
-inference. Those remain unverified.
+inference. Clean-install scientific runtime and inference remain unverified. An additional
+import-only probe in the existing laboratory environment is recorded below.
 On 2026-10-01, pip 26.2.1 resolved `grelu==1.1.0` to 151 packages and
 `.[grelu]` to 207 packages on Linux x86-64/Python 3.10. The proposed environment
 selected NumPy 2.2.6, PyTorch 2.14.1, and PyTorch Lightning 2.6.6. Those are
@@ -56,11 +57,65 @@ package, nor the public human `decima` package is a substitute. The loader now
 checks this implementation **before reading the checkpoint** and reports missing
 sources, dependency import failures, and cached module collisions explicitly.
 
-There is no verified public versioned source distribution configured for this
-implementation. Maintainers must release one with its dependency environment and
-an actual clean-install checkpoint smoke before the public zebrafish runtime can
-be called reproducible. No private source is bundled by this repair. Checkpoint
-identity/mismatch work is separate (issue #347).
+### Pinned public source and import-only check
+
+The public [DanioDecima repository](https://github.com/czbiohub-sf/DanioDecima)
+contains the custom implementation. On 2026-10-05, an anonymous sparse checkout of
+commit `4fdf4eee7a86eab14abe040b6e6263fe906af76e` was fetched and imported successfully
+with AgenticCRE in the existing Linux/Python 3.10 laboratory environment. The
+source directory is **`daniodecima-main/src/decima`**, not the repository root or
+`src/`. This establishes a public immutable source route and an import result;
+it does not establish a clean dependency installation or checkpoint compatibility.
+
+Fetch that exact source into a new directory:
+
+```bash
+git init DanioDecima
+git -C DanioDecima remote add origin https://github.com/czbiohub-sf/DanioDecima.git
+git -C DanioDecima sparse-checkout init --cone
+git -C DanioDecima sparse-checkout set daniodecima-main
+git -C DanioDecima fetch --depth=1 --filter=blob:none origin 4fdf4eee7a86eab14abe040b6e6263fe906af76e
+git -C DanioDecima checkout --detach FETCH_HEAD
+export DECIMA_SRC_DIR="$(pwd)/DanioDecima/daniodecima-main/src/decima"
+HF_HUB_OFFLINE=1 WANDB_MODE=offline python -m agenticcre.model_runtime --runtime daniodecima
+```
+
+Run the last command in the intended runtime environment with AgenticCRE installed.
+It also accepts `--source-dir /path/to/daniodecima-main/src/decima`; this diagnostic
+uses that argument or `DECIMA_SRC_DIR`, not the repository path configuration.
+It prints JSON with import status, actual module paths, installed dependency
+versions, and the explicit limits `checkpoint_loaded: false` and
+`inference_tested: false`. A failed import returns exit code 1 with its cause.
+No model is constructed and no checkpoint is opened by this diagnostic. Dependency
+imports still execute Python code, so use a source checkout you trust.
+
+The successful existing-environment probe used gReLU 1.1.0, PyTorch 2.6.0,
+NumPy 1.26.4, PyTorch Lightning 2.5.0.post0, and torchmetrics 1.6.2. Both gReLU's
+model-zoo API and the public DanioDecima class imported. These five versions are
+observed provenance, **not a complete tested environment lock**. The upstream
+[environment export](https://github.com/czbiohub-sf/DanioDecima/blob/4fdf4eee7a86eab14abe040b6e6263fe906af76e/environment.yml)
+includes a laboratory-specific `prefix` and platform-specific packages; it has
+not been qualified here as a portable clean installation. The upstream
+[package metadata](https://github.com/czbiohub-sf/DanioDecima/blob/4fdf4eee7a86eab14abe040b6e6263fe906af76e/daniodecima-main/setup.cfg)
+uses the distribution name `decima` and broad dependency floors. Installing the
+human `decima` distribution by name is still not a substitute for this source.
+Consult the upstream
+[license](https://github.com/czbiohub-sf/DanioDecima/blob/4fdf4eee7a86eab14abe040b6e6263fe906af76e/LICENSE.md)
+and [fork notes](https://github.com/czbiohub-sf/DanioDecima/blob/4fdf4eee7a86eab14abe040b6e6263fe906af76e/daniodecima-main/FORK_NOTES.md)
+for its stated Genentech Non-Commercial Software License v1.0 terms. AgenticCRE
+does not bundle this source or change its license.
+
+The implementation imports `lightning`, `decima_model`, and `loss` by bare module
+name. The loader rejects a cached module from a different source before importing
+the configured implementation, rather than silently reusing it or evicting another
+runtime's modules. Run different implementations in separate processes. Import
+initialization failures, including native ABI `ValueError` and dependency
+`RuntimeError` failures, retain their original cause in the actionable error
+before checkpoint access.
+
+A reproducible scientific runtime still requires a validated isolated dependency
+environment and an actual public-checkpoint smoke. No checkpoint was loaded by
+this probe, and checkpoint identity/mismatch work remains separate (issue #347).
 
 The small, already committed temporal task mapping is bundled in both wheels and
 source distributions, so stage validation no longer requires a source checkout.
