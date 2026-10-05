@@ -128,3 +128,44 @@ def test_cached_siblings_from_configured_source_remain_usable(monkeypatch, tmp_p
     monkeypatch.syspath_prepend(str(tmp_path))
     assert model_runtime.require_daniodecima_class(str(tmp_path)) is implementation
     implementation.assert_not_called()
+
+
+@pytest.mark.parametrize('name', ['decima_model', 'loss'])
+def test_real_import_rejects_cached_sibling_before_source_executes(tmp_path, name):
+    configured = tmp_path / 'configured'
+    unrelated = tmp_path / 'unrelated'
+    configured.mkdir()
+    unrelated.mkdir()
+    marker = tmp_path / 'implementation-executed'
+    (configured / 'lightning.py').write_text(
+        f'from pathlib import Path\nPath({str(marker)!r}).touch()\n'
+        f'import {name}\nclass LightningModel: pass\n'
+    )
+    (configured / f'{name}.py').write_text("SENTINEL = 'configured'\n")
+    (unrelated / f'{name}.py').write_text("SENTINEL = 'unrelated'\n")
+    package_root = Path(model_runtime.__file__).resolve().parents[1]
+    code = '''
+import importlib, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+from agenticcre.model_runtime import ModelRuntimeUnavailable, require_daniodecima_class
+name = sys.argv[4]
+cached = importlib.import_module(name)
+assert cached.SENTINEL == 'unrelated'
+try:
+    require_daniodecima_class(sys.argv[3])
+except ModelRuntimeUnavailable as exc:
+    assert f'different {name} module' in str(exc)
+else:
+    raise AssertionError('wrong cached implementation accepted')
+assert not Path(sys.argv[5]).exists(), 'configured implementation executed'
+assert sys.modules[name] is cached
+assert cached.SENTINEL == 'unrelated'
+'''
+    result = subprocess.run(
+        [sys.executable, '-I', '-c', code, str(package_root), str(unrelated),
+         str(configured), name, str(marker)],
+        capture_output=True, text=True, env={'PATH': os.environ['PATH']}, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
