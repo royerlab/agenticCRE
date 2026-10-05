@@ -54,7 +54,7 @@ runpy.run_module('agenticcre.model_runtime', run_name='__main__')
     if env_source:
         env['DECIMA_SRC_DIR'] = str(env_source)
     return subprocess.run([sys.executable, '-I', '-c', code, str(package_root),
-                           str(tmp_path), *args], capture_output=True, text=True, env=env)
+                           str(tmp_path), *args], capture_output=True, text=True, env=env, timeout=30)
 
 
 @pytest.mark.parametrize('from_env', [False, True])
