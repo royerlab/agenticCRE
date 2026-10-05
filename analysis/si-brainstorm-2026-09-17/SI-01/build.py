@@ -346,10 +346,11 @@ def main():
  fig.text(.045,12.68/13.1,"discussion draft · real predictions · 20 seeds × 4 settings = 80 ISM runs",fontsize=6,color=".30")
  fig.text(.045,12.49/13.1,"MHB at 16 hpf · Zebrahub DanioDecima · final round 100 · 200 bp elements",fontsize=6,color=".35")
  a=axes(.55,9.70,2.55,2.40)
- bax=[axes(x,10.02,1.02,1.91) for x in [3.65,5.0,6.35,7.70]]
+ # Independent top-row placement: bring b closer to a, with square plots.
+ bax=[axes(x,10.63,1.30,1.30) for x in [2.85,4.42,5.99,7.56]]
  c,d,e=[axes(x,7.20,2.10,2.10) for x in [.65,3.75,6.85]]
- f=axes(2.20,1.84,6.0,4.8)
- cax=axes(8.52,2.35,.14,3.78)
+ f=axes(1.60,1.84,6.0,4.8)
+ cax=axes(7.92,2.35,.14,3.78)
  draw_a(a);draw_b(bax);draw_c(c,df);draw_d(d,df);draw_e(e,df)
  cb=draw_f(f,df,fig,cax)
  notes=[
@@ -375,7 +376,7 @@ def main():
  if any(not r.passed and r.severity=='fail' for r in results):
   raise RuntimeError('Figure-style validation failed')
  fig.savefig(ROOT/'SI-01.svg',dpi=300,bbox_inches='tight')
- report={'style_revision':'v02-candidate','plugin_version':'1.0.0',
+ report={'style_revision':'v03-candidate','plugin_version':'1.0.0',
          'source_sha256':hashlib.sha256((ROOT/'data/sweep_predictions_percelltype.csv').read_bytes()).hexdigest(),
          'font_family':matplotlib.font_manager.FontProperties(family=plt.rcParams['font.family']).get_name(),
          'title_pt':8,'body_pt':6,'png_dpi':300,'colorbar_extend':cb.extend,

@@ -67,3 +67,10 @@ Applied the user-requested [figure-style plugin](https://github.com/yangjun9095/
 The proposed profile uses 8 pt titles, 6 pt body text, normal weight, Arial through the plugin's documented font fallback, thin axes, no gridlines, 300 DPI PNG, editable-text PDF, and editable-text SVG. Definition names, equations, and glosses have fixed point offsets, with measured gaps of at least 6.05 pt within a definition and 7.25 pt between definitions. The heatmap keeps the same data, ordering, color map, and 0–1 saturation; its colorbar is rectangular and labels the saturated endpoint ≥1.0. The explanatory glosses were shortened without changing the objective equations.
 
 All 18 plugin checks pass, including text overlap and PDF editability; `style_verification.json` records the results. The 80-row source input and the derived metrics/exemplar selection are unchanged. Previous renders are retained locally in `revisions/v01/` and remain gitignored. This is an S1 style proposal; applying it to the other SI figures awaits user agreement.
+
+
+## Layout iteration — 2026-10-05 (v03, awaiting review)
+
+Following review of v02, panel b starts 0.80 in farther left, reducing the gap from the objective definitions. Each of its four plot areas is now 1.30 × 1.30 in, a 1:1 physical aspect ratio, with the original axis limits preserved. Placement is independent of the c–e columns. Panel f and its colorbar move 0.60 in left together; the heatmap dimensions and square cells remain the same.
+
+Typography, definition spacing, colors, rectangular colorbar, data, and exemplar selection are unchanged. All 18 style checks pass, and the rendered page was visually reviewed for clipping and crowding. This layout is preserved locally as `revisions/v03/`; v01 and v02 remain available for comparison. Other SI figures await agreement on the shared style.
