@@ -1,6 +1,7 @@
 # Model runtime and discovery data availability
 
-The base installation does not include every model implementation. Installing a
+The base installation supports AgenticCRE's non-model tools and declares some model
+runtimes, but it does not include the optional gReLU model-zoo package. Installing a
 runtime is separate from acquiring model weights, genome context, and discovery
 data. An import check does not establish successful checkpoint loading or inference.
 
@@ -28,9 +29,12 @@ The human Decima loader uses a separate implementation; see
 `scripts/envs/create_grelu_decima_hf.sh`. These packages do not supply the custom
 zebrafish DanioDecima implementation.
 
-Validation for this change uses Linux x86-64 / Python 3.10 dependency-resolution
-reports, absence/import checks, and CPU unit tests. A clean installation of all
-native dependencies, loading public weights, and model inference remain unverified.
+The base Linux/Python 3.10 wheel acceptance check verifies isolated installation of
+the declared base dependencies, MCP registration, one resource-free analysis call,
+and actionable errors when optional runtimes are absent. Runtime availability unit
+tests exercise these guards with mocks. Neither check installs the optional gReLU
+extra or validates its full native environment, public checkpoint loading, or model
+inference. Those remain unverified.
 On 2026-10-01, pip 26.2.1 resolved `grelu==1.1.0` to 151 packages and
 `.[grelu]` to 207 packages on Linux x86-64/Python 3.10. The proposed environment
 selected NumPy 2.2.6, PyTorch 2.14.1, and PyTorch Lightning 2.6.6. Those are
