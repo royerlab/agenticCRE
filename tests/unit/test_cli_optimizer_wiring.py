@@ -47,6 +47,8 @@ def captured_env(monkeypatch):
         seen["optimizer"] = os.environ.get(DEFAULT_OPTIMIZER_ENV)
 
         class _Result:
+            status = "completed"
+            error_message = None
             sequences = []
             reasoning_trace = None
 

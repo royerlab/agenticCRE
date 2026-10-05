@@ -436,6 +436,24 @@ def _run_dry_run(
         raise typer.Exit(1)
 
 
+def _result_exit_code(result) -> int:
+    """Map authoritative terminal status to the CLI process result."""
+    status = getattr(result, "status", None)
+    if status == "cancelled":
+        return 130
+    if getattr(result, "error_message", None):
+        return 1
+    return 0 if status in ("completed", "designed") else 1
+
+
+def _exit_for_result(result):
+    code = _result_exit_code(result)
+    if code:
+        if result is None:
+            console.print("[red]Run ended without a result[/red]")
+        raise typer.Exit(code)
+
+
 def _run_with_ui(
     goal: str,
     organism: str,
@@ -510,6 +528,7 @@ def _run_with_ui(
         if output and result is not None:
             _save_results(result, output)
             console.print(f"\n[green]Results saved to {output}[/green]")
+        _exit_for_result(result)
         return
 
     # --- legacy CLIOrchestrator/AgenticCREClient path (--engine legacy) ---
@@ -528,7 +547,9 @@ def _run_with_ui(
         with display.live_context():
             result = orchestrator.run(goal, max_turns=max_turns)
 
-        # Save results if output directory specified
+        # Preserve diagnostics before translating the result into an exit code.
+        if result is None:
+            _exit_for_result(result)
         if output:
             _save_results(result, output)
             console.print(f"\n[green]Results saved to {output}[/green]")
@@ -537,8 +558,8 @@ def _run_with_ui(
         console.print("\n")
         console.print(Panel(
             result.summary(),
-            title="[bold green]Design Complete[/bold green]",
-            border_style="green",
+            title="Design Complete" if _result_exit_code(result) == 0 else "Design Incomplete",
+            border_style="green" if _result_exit_code(result) == 0 else "red",
         ))
 
     except KeyboardInterrupt:
@@ -550,6 +571,8 @@ def _run_with_ui(
             import traceback
             console.print(traceback.format_exc())
         raise typer.Exit(1)
+
+    _exit_for_result(result)
 
 
 def _run_plain(
@@ -609,6 +632,8 @@ def _run_plain(
             execution_profile=execution_profile,
         ))
 
+        if result is None:
+            _exit_for_result(result)
         if output:
             _save_results(result, output)
             console.print(f"\nResults saved to {output}")
@@ -617,6 +642,7 @@ def _run_plain(
         console.print("RESULT")
         console.print("=" * 60)
         console.print(result.summary())
+        _exit_for_result(result)
         return
 
     # --- legacy AgenticCREClient path (--engine legacy) ---
@@ -638,6 +664,8 @@ def _run_plain(
 
     result = client.design(goal, max_turns=max_turns)
 
+    if result is None:
+        _exit_for_result(result)
     if output:
         _save_results(result, output)
         console.print(f"\nResults saved to {output}")
@@ -646,6 +674,7 @@ def _run_plain(
     console.print("RESULT")
     console.print("=" * 60)
     console.print(result.summary())
+    _exit_for_result(result)
 
 
 def _save_results(result, output: Path):
@@ -664,6 +693,7 @@ def _save_results(result, output: Path):
             "scores": result.scores,
             "status": result.status,
             "success": result.success,
+            "error_message": getattr(result, "error_message", None),
             "metadata": result.metadata,
         }, f, indent=2, default=str)
 
@@ -962,7 +992,7 @@ def stream_design(
         layout=_UI_OPTS.get("layout", "auto"),
     )
 
-    asyncio.run(
+    result = asyncio.run(
         ui.run_agent(
             prompt=prompt,
             organism=organism,
@@ -973,6 +1003,8 @@ def stream_design(
             execution_profile=execution_profile,
         )
     )
+    if not repl:
+        _exit_for_result(result)
 
 
 @app.command("seeds-demo")

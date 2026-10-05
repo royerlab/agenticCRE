@@ -214,6 +214,7 @@ class StreamingUI:
                 f"[agcre.dim]Logging session to: {agent._hooks.session_dir}[/agcre.dim]\n"
             )
 
+        interrupted = False
         with Live(
             self._render(),
             console=self.console,
@@ -288,6 +289,7 @@ class StreamingUI:
                             live.start()
 
             except KeyboardInterrupt:
+                interrupted = True
                 self.console.print("\n[agcre.warn]Agent stopped by user.[/agcre.warn]")
             finally:
                 poll_task.cancel()
@@ -300,6 +302,13 @@ class StreamingUI:
         from agenticcre.hooks import FileLoggingHooks
 
         result = agent.get_design_result(user_goal=prompt)
+        if interrupted:
+            # Finalization can promote a pending result to completed. Preserve
+            # the actual interruption before logging or returning to the CLI.
+            result.status = "cancelled"
+            result.success = False
+            if not result.error_message:
+                result.error_message = "Agent stopped by user"
         if log_dir and isinstance(agent._hooks, FileLoggingHooks):
             agent._hooks.end_session(result)
         self._print_final_result(result)
@@ -308,7 +317,7 @@ class StreamingUI:
                 f"[agcre.dim]Session logs: {agent._hooks.session_dir}[/agcre.dim]"
             )
         # Return the result so callers (e.g. `agenticcre design --engine sdk`)
-        # can persist flat artifacts; the `stream` command ignores the return.
+        # can persist flat artifacts and propagate terminal status to the shell.
         return result
 
     async def _poll_viewers_background(self, live) -> None:

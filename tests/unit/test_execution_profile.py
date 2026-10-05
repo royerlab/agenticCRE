@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 from agenticcre.agent import AgenticCREAgent
 from agenticcre.cli.main import app
 from agenticcre.sdk.execution_profile import BLOCKED_BUILTINS, BLOCKED_REPORT_TOOLS, SESSION_REPORT_TOOLS
+from agenticcre.sdk.result import DesignResult
 
 
 @pytest.mark.parametrize("hooks", [False, True])
@@ -92,8 +93,7 @@ def test_design_cli_profile_reaches_sdk_entrypoints(no_ui, profile):
 
     async def fake_run(**passed):
         kwargs.update(passed)
-        from agenticcre.sdk.result import DesignResult
-        return DesignResult()
+        return DesignResult(status="completed")
 
     args = ["design", "goal"] + (["--no-ui"] if no_ui else [])
     if profile:
@@ -111,6 +111,7 @@ def test_stream_cli_profile_reaches_sdk(profile):
     if profile:
         args += ["--execution-profile", profile]
     with patch("agenticcre.cli.stream.StreamingUI.run_agent", new_callable=AsyncMock) as run:
+        run.return_value = DesignResult(status="completed")
         result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
     assert run.await_args.kwargs["execution_profile"] == (profile or "tool-only")
