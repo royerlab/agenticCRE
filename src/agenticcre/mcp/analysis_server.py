@@ -587,6 +587,11 @@ async def batch_ood_analysis_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "distribution_shift": result.get("distribution_shift", {}),
         "output_dir": result.get("output_dir"),
     }
+    # Preserve top-level backend failure signals through result formatting. The
+    # shared MCP factory decides whether their values mean operational failure.
+    for signal in ("error", "status"):
+        if signal in result:
+            serializable[signal] = result[signal]
     # Include per-sequence scores as list of dicts
     per_seq = result.get("per_sequence")
     if per_seq is not None and hasattr(per_seq, "to_dict"):
