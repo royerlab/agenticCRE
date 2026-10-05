@@ -555,6 +555,18 @@ class AgenticCREAgent:
             orchestrator_prompt = get_baseline_prompt_for_sdk(self.organism)
             role_agents = {}
             allowed_tools = list(BASELINE_TOOLS)
+        # Resolve optional discovery data before the first planning turn.
+        # The same snapshot reaches every role and survives in result metadata.
+        from agenticcre.data_capabilities import data_preflight, format_data_preflight
+
+        data_status = data_preflight(self.organism)
+        data_context = format_data_preflight(data_status)
+        self._result.metadata["data_preflight"] = data_status
+        if data_context:
+            orchestrator_prompt += "\n\n" + data_context
+            for agent_def in role_agents.values():
+                agent_def.prompt += "\n\n" + data_context
+
         if session_dir is not None:
             session_dir_str = str(session_dir)
             orchestrator_prompt = orchestrator_prompt.replace(

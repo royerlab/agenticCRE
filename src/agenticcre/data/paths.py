@@ -47,6 +47,7 @@ KEYS: Dict[str, str] = {
     "zebrahub_multiome_dir": "AGENTICCRE_ZEBRAHUB_MULTIOME_DIR",
     "atac_peaks_bed": "AGENTICCRE_ATAC_PEAKS_BED",
     "atac_bam_dir": "AGENTICCRE_ATAC_BAM_DIR",
+    "peak_cache": "AGENTICCRE_PEAK_CACHE",
     # reference genomes (env vars also read directly by agent.py passthrough)
     "zebrafish_fasta": "AGENTICCRE_ZEBRAFISH_FASTA",
     "zebrafish_gtf": "AGENTICCRE_ZEBRAFISH_GTF",
@@ -71,6 +72,11 @@ KEYS: Dict[str, str] = {
 MANIFEST_BRIDGE: Dict[str, str] = {
     "decima_checkpoint": "daniodecima_checkpoint",
     "hg38_fasta": "human_grch38_fasta",
+    "zebrahub_master": "zebrahub_rna_master",
+    "zebrahub_rna": "zebrahub_rna_for_decima",
+    "zebrahub_atac": "zebrahub_atac_h5ad",
+    "atac_peaks_bed": "zebrahub_atac_peaks_bed",
+    "peak_cache": "peak_metadata_cache_v3",
 }
 
 
@@ -180,6 +186,22 @@ def resolve(key: str, default: Optional[str] = None) -> Optional[str]:
     if val:
         return val
     return default
+
+
+def peak_parts_paths() -> Dict[str, Optional[str]]:
+    """Current Zebrahub peak-cache and utility paths for tools and preflight.
+
+    Resolve at call time so staging data or configuring the multiome tree after
+    importing the SDK cannot leave its consumer using an obsolete default.
+    """
+    multiome = resolve("zebrahub_multiome_dir")
+    base = Path(multiome) / "zebrahub-multiome-analysis" if multiome else None
+    return {
+        "cache": resolve("peak_cache") or (str(
+            base / "notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet"
+        ) if base else None),
+        "utility": str(base / "scripts/utils/marker_gene_peaks.py") if base else None,
+    }
 
 
 def require(key: str, hint: Optional[str] = None) -> str:

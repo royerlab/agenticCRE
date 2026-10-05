@@ -31,17 +31,11 @@ import pandas as pd
 from agenticcre.data import paths
 
 
-# Default atlas paths (can be overridden via environment variables)
-DEFAULT_ATLAS_PATHS = {
-    "zebrahub": paths.resolve("zebrahub_master"),
-    "zebrahub_rna": paths.resolve("zebrahub_master"),
-}
-
-
 def _get_atlas_path(atlas_name: str = "zebrahub") -> str:
     """Get atlas path from environment or default."""
     env_key = f"{atlas_name.upper()}_ATLAS_PATH"
-    return os.environ.get(env_key, DEFAULT_ATLAS_PATHS.get(atlas_name, ""))
+    default = paths.resolve("zebrahub_master") if atlas_name in {"zebrahub", "zebrahub_rna"} else None
+    return os.environ.get(env_key) or default or ""
 
 
 def _load_atlas(atlas_path: Optional[str] = None):
@@ -61,12 +55,16 @@ def _load_atlas(atlas_path: Optional[str] = None):
 
     if atlas_path is None:
         atlas_path = _get_atlas_path("zebrahub")
+        if not atlas_path or not Path(atlas_path).is_file():
+            # Alternative defaults are allowed only during default discovery.
+            atlas_path = _get_atlas_path("zebrahub_rna")
+    elif not atlas_path or not Path(atlas_path).is_file():
+        raise FileNotFoundError(
+            f"Explicit atlas_path is not an existing file: {atlas_path!r}. "
+            "No default atlas was substituted."
+        )
 
-    if not Path(atlas_path).exists():
-        # Try alternative path
-        atlas_path = _get_atlas_path("zebrahub_rna")
-
-    if not Path(atlas_path).exists():
+    if not atlas_path or not Path(atlas_path).is_file():
         raise FileNotFoundError(
             f"Atlas file not found at {atlas_path}. "
             "Please set ZEBRAHUB_ATLAS_PATH environment variable or provide atlas_path."

@@ -227,3 +227,32 @@ async def test_ranking_invalid_candidates_and_json_string_nan_stdio():
             assert good['picks']['max_activity'] == 'zero'
             assert good['ranked'][0]['log_gap'] == 0
     await asyncio.wait_for(check(), timeout=90)
+
+
+@pytest.mark.asyncio
+async def test_atac_h5ad_without_bed_is_real_backend_failure_stdio(tmp_path):
+    # Exercise the production SDK implementation, not a backend fixture.
+    # Presence of an H5AD used to reach random simulated peaks without a BED.
+    h5ad = tmp_path / 'atac.h5ad'
+    h5ad.touch()
+    env = {
+        'AGENTICCRE_DATA_DIR': str(tmp_path / 'empty-cache'),
+        'AGENTICCRE_REPO_ROOT': str(tmp_path / 'empty-repo'),
+        'AGENTICCRE_PATHS_FILE': str(tmp_path / 'missing-config.yaml'),
+        'AGENTICCRE_ZEBRAHUB_ATAC': str(h5ad),
+        'AGENTICCRE_ATAC_PEAKS_BED': str(tmp_path / 'missing.bed'),
+        'AGENTICCRE_ATAC_BAM_DIR': str(tmp_path / 'missing-bams'),
+    }
+    async def check():
+        async with session_for('discovery', env) as session:
+            availability = payload(await session.call_tool('atac_check_availability', {
+                'atlas_id': 'zebrahub', 'timepoint': '15somites',
+            }))
+            assert availability['available'] is True
+            assert availability['peak_query_available'] is False
+            result = payload(await session.call_tool('atac_peaks_near_tss', {
+                'genes': ['myod1'], 'atlas_id': 'zebrahub', 'timepoint': '15somites',
+            }), error=True)
+            assert 'require a BED file' in result['error']
+            assert result['peaks'] == []
+    await asyncio.wait_for(check(), timeout=30)

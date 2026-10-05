@@ -24,6 +24,15 @@ import pytest
 from agenticcre.sdk.tools import peaks_parts_list_tools as ppl
 
 
+@pytest.fixture(autouse=True)
+def local_cache_file(monkeypatch, tmp_path):
+    # The scientific utility is stubbed below, but availability uses a real
+    # local file so these tests never depend on a configured lab cache.
+    cache = tmp_path / "fixture.parquet"
+    cache.touch()
+    monkeypatch.setenv("AGENTICCRE_PEAK_CACHE", str(cache))
+
+
 def _make_df():
     return pd.DataFrame(
         [
@@ -78,8 +87,6 @@ def _make_df():
 def _patch_utility(monkeypatch, df):
     """Patch the lazy loader so the tool never touches the real cache."""
     monkeypatch.setattr(ppl, "_load_marker_utility", lambda: lambda **kw: df)
-    # Tell the cache-exists check to pass
-    monkeypatch.setattr(ppl.os.path, "exists", lambda p: True)
 
 
 def _patch_tss(monkeypatch, tss):
