@@ -4,3 +4,6 @@ outputs/
 packets/
 marks/
 retest/
+
+# per-clone mail threading state, not shared history
+.email-report-thread
