@@ -187,3 +187,63 @@ def test_imported_peak_wrapper_uses_newly_configured_tree(isolated_data, monkeyp
         assert sys.modules["marker_gene_peaks"].__file__ == str(utility)
     finally:
         sys.modules.pop("marker_gene_peaks", None)
+
+
+@pytest.mark.parametrize("scenario", ["cached_source_switch", "configured_source_precedence"])
+def test_peak_utility_origin_in_fresh_process(tmp_path, scenario):
+    import subprocess
+    import sys
+    from pathlib import Path
+    import agenticcre
+
+    # Tiny real source modules establish import identity without external data.
+    for name in ("A", "B"):
+        utility = tmp_path / name / "zebrahub-multiome-analysis/scripts/utils/marker_gene_peaks.py"
+        utility.parent.mkdir(parents=True)
+        utility.write_text(
+            "from pathlib import Path\n"
+            f"Path({str(tmp_path / (name + '-executed'))!r}).touch()\n"
+            f"def peaks_for_genes(): return {name!r}\n"
+        )
+    code = '''
+import os, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from agenticcre.sdk.tools.peaks_parts_list_tools import _load_marker_utility
+root = Path(sys.argv[2])
+a, b = root / 'A', root / 'B'
+relative = 'zebrahub-multiome-analysis/scripts/utils'
+if sys.argv[3] == 'cached_source_switch':
+    os.environ['AGENTICCRE_ZEBRAHUB_MULTIOME_DIR'] = str(a)
+    first = _load_marker_utility()
+    assert first() == 'A'
+    assert _load_marker_utility() is first
+    alias = root / 'alias'
+    alias.symlink_to(a, target_is_directory=True)
+    os.environ['AGENTICCRE_ZEBRAHUB_MULTIOME_DIR'] = str(alias)
+    assert _load_marker_utility() is first
+    old_module = sys.modules['marker_gene_peaks']
+    os.environ['AGENTICCRE_ZEBRAHUB_MULTIOME_DIR'] = str(b)
+    before = list(sys.path)
+    try:
+        _load_marker_utility()
+    except ImportError as exc:
+        assert 'Start a fresh process' in str(exc), exc
+        assert str(a) in str(exc) and str(b) in str(exc), exc
+    else:
+        raise AssertionError('cached implementation A was silently used for B')
+    assert sys.path == before
+    assert sys.modules['marker_gene_peaks'] is old_module
+    assert not (root / 'B-executed').exists()
+else:
+    sys.path.insert(0, str(a / relative))
+    sys.path.append(str(b / relative))
+    os.environ['AGENTICCRE_ZEBRAHUB_MULTIOME_DIR'] = str(b)
+    assert _load_marker_utility()() == 'B'
+    assert not (root / 'A-executed').exists()
+'''
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code, str(Path(agenticcre.__file__).parents[1]), str(tmp_path), scenario],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

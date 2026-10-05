@@ -17,6 +17,7 @@ in this codebase.
 from __future__ import annotations
 
 import gzip
+import importlib
 import os
 import sys
 from pathlib import Path
@@ -40,12 +41,30 @@ _TSS_CACHE: Dict[str, Tuple[str, int, str]] = {}
 
 def _load_marker_utility():
     utility_path = paths.peak_parts_paths()["utility"]
-    utility_dir = str(Path(utility_path).parent) if utility_path else None
-    if utility_dir and utility_dir not in sys.path:
-        sys.path.insert(0, utility_dir)
-    from marker_gene_peaks import peaks_for_genes  # type: ignore
+    # Match preflight's installed-module fallback when the configured tree
+    # supplies no utility. An existing configured file is authoritative.
+    expected = Path(utility_path).resolve() if utility_path and Path(utility_path).is_file() else None
 
-    return peaks_for_genes
+    def check_origin(module):
+        origin = getattr(module, "__file__", None)
+        if not origin or Path(origin).resolve() != expected:
+            raise ImportError(
+                f"marker_gene_peaks is loaded from {origin!r}, but the configured "
+                f"utility is {str(expected)!r}. Start a fresh process with the "
+                "intended AGENTICCRE_ZEBRAHUB_MULTIOME_DIR; the cached module was not replaced."
+            )
+
+    # Check BEFORE changing sys.path or executing another implementation.
+    if expected is not None and "marker_gene_peaks" in sys.modules:
+        check_origin(sys.modules["marker_gene_peaks"])
+    utility_dir = str(Path(utility_path).parent) if utility_path else None
+    if utility_dir:
+        # A configured source already later on sys.path must still take priority.
+        sys.path[:] = [utility_dir] + [entry for entry in sys.path if entry != utility_dir]
+    module = importlib.import_module("marker_gene_peaks")
+    if expected is not None:
+        check_origin(module)
+    return module.peaks_for_genes
 
 
 def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, int, str]]:
