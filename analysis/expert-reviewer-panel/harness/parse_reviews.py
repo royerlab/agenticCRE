@@ -36,6 +36,11 @@ RECOVERED = {
     ("Emilia Garcia-Bompadre", "P2", "VER-1"): (
         "Y", 'score left blank; comment reads "yes. noted that only 2 of 10 timepoints were '
              'enumerated during grounding, so it didn\'t oversell it."'),
+    # Emma Spikol, by message to the organiser on 2026-10-06, after her 2026-10-06 re-export
+    # still showed this cell blank: "My L2/VER-1 can be set to Y! Looks like I forgot to
+    # click the button." Recorded here, not edited into her raw file.
+    ("Emma Spikol", "L2", "VER-1"): ("Y", 'reviewer message, 2026-10-06: "can be set to Y! '
+                                          'Looks like I forgot to click the button."'),
 }
 
 
@@ -58,6 +63,7 @@ def main():
     rep = collections.Counter()
     notes, per_file, names = [], {}, []
     parsed = []
+    recovered_applied = set()
     for f in files:
         rows = read_rows(f)
         name = next((r.get("name", "").strip() for r in rows if r.get("name", "").strip()), "")
@@ -86,6 +92,7 @@ def main():
             if not raw and (name, r.get("run"), item) in RECOVERED:
                 raw = RECOVERED[(name, r["run"], item)][0]
                 rep["blank_scores_recovered_from_comment"] += 1
+                recovered_applied.add((name, r["run"], item))
             if not raw:
                 rep["blank_scores_treated_missing"] += 1
                 continue
@@ -100,6 +107,16 @@ def main():
                                comment=(r.get("comment") or "").strip(),
                                first_touch=r.get("first_touch", ""), last_touch=r.get("last_touch", "")))
         per_file[os.path.basename(f)] = dict(builds=sorted(builds), cells=len(seen))
+
+    # RECOVERED entries for a cell that never had a row at all (the review page emits no row
+    # for an item that was never clicked, so a blank-score repair never fires for it). Inject
+    # one explicit synthetic row per such entry, counted separately from the blank-score path.
+    for (name, run, item), (value, why) in RECOVERED.items():
+        if name in names and (name, run, item) not in recovered_applied:
+            parsed.append(dict(_name=name, run=run, item=item, value=SCORE_MAP[value],
+                               comment=f"[recovered, no row in export] {why}",
+                               first_touch="", last_touch=""))
+            rep["missing_rows_recovered_from_message"] += 1
 
     # Pseudonymise. Order by name so the key is stable across re-runs.
     key = {n: f"E{i+1}" for i, n in enumerate(sorted(set(names), key=str.casefold))}
