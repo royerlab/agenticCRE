@@ -1,0 +1,7 @@
+# Reviewer marks are people's data and must not reach a public repository
+# (analysis/designbench-review/OPERATING.md §6). Raw exports and the
+# name-to-code key stay local. Everything committed is pseudonymised E1-E5.
+raw/
+private/
+outputs/
+.email-report-thread
