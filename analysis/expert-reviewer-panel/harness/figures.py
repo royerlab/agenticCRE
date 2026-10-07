@@ -50,11 +50,12 @@ def footer(fig, extra=""):
              ha="center", va="top", fontsize=5.5, color="0.4")
 
 
-def save(fig, name):
-    p = os.path.join(OUT, name)
-    fig.savefig(p)
+def save(fig, stem):
+    for ext in ("png", "svg", "pdf"):
+        p = os.path.join(OUT, f"{stem}.{ext}")
+        fig.savefig(p)
+        print("  wrote", os.path.relpath(p, ROOT))
     plt.close(fig)
-    print("  wrote", os.path.relpath(p, ROOT))
 
 
 P = S["performance"]
@@ -90,7 +91,7 @@ def fig01():
         ax.plot([], [], "o", color=c, label={"BIO": "biology", "DEC": "decisions", "VER": "verification"}[fam])
     ax.legend(loc="upper left", fontsize=6.5, handletextpad=0.2)
     footer(fig, CI_NOTE)
-    save(fig, "01_agent_pass_rate_by_item.png")
+    save(fig, "01_agent_pass_rate_by_item")
 
 
 # ---- 02 per run ------------------------------------------------------------------------
@@ -118,7 +119,7 @@ def fig02():
     ax.plot([], [], ls="--", color="0.5", lw=0.8, label="all traces")
     ax.legend(loc="lower right", fontsize=6.3, ncol=3, columnspacing=0.8, handletextpad=0.2)
     footer(fig, "error bars: 95% bootstrap CI, resampling reviewers within the trace")
-    save(fig, "02_agent_pass_rate_by_trace.png")
+    save(fig, "02_agent_pass_rate_by_trace")
 
 
 # ---- 03 per task tier ------------------------------------------------------------------
@@ -140,7 +141,7 @@ def fig03():
     ax.set_xlim(0.55, 1.0); ax.set_xlabel("pass rate — Yes / (Yes + No)")
     ax.set_title("Pass rate by benchmark task tier")
     footer(fig, CI_NOTE + "; tiers with one trace carry no interval")
-    save(fig, "03_agent_pass_rate_by_tier.png")
+    save(fig, "03_agent_pass_rate_by_tier")
 
 
 # ---- 04 does the rubric work: alpha and AC1 --------------------------------------------
@@ -170,7 +171,7 @@ def fig04():
     ax.legend(loc="lower right", fontsize=6.3)
     footer(fig, "abstain treated as missing; α collapses when most marks are Yes, AC1 does not — "
                 "report both. 95% bootstrap CI over traces")
-    save(fig, "04_rubric_reliability.png")
+    save(fig, "04_rubric_reliability")
 
 
 # ---- 05 reviewers --------------------------------------------------------------------
@@ -193,7 +194,7 @@ def fig05():
     ax.set_title("How each expert answered")
     ax.legend(bbox_to_anchor=(0.5, -0.24), loc="upper center", ncol=5, fontsize=6, handlelength=1, columnspacing=0.6)
     footer(fig, "reviewers pseudonymised E1–E5")
-    save(fig, "05_reviewer_answer_mix.png")
+    save(fig, "05_reviewer_answer_mix")
 
 
 # ---- 06 human vs simulated -----------------------------------------------------------
@@ -222,7 +223,7 @@ def fig06():
     footer(fig, f"Pearson r across 15 items = {V['r_item_pass']:.2f}; without {big}, r = "
                 f"{V['r_item_pass_without_largest_gaps']:.2f} ({V['n_items_without_largest_gaps']} items). "
                 "Simulated: claude-haiku-4-5-20251001, claude-sonnet-5, claude-opus-5; same 34 traces × 15 items")
-    save(fig, "06_human_vs_simulated.png")
+    save(fig, "06_human_vs_simulated")
 
 
 # ---- 07 the scoring rule ---------------------------------------------------------------
@@ -240,7 +241,7 @@ def fig07():
     ax.set_ylabel("pass rate — the brief's rule\n(n/a agent counted as No)")
     ax.set_title(f"The brief's rule tracks n/a-agent marks\n(R² = {rule['r2']:.2f})")
     footer(fig, f"Spearman between the two scores = {rule['spearman_brief_vs_judged']:.2f}")
-    save(fig, "07_scoring_rule.png")
+    save(fig, "07_scoring_rule")
 
 
 if __name__ == "__main__":
