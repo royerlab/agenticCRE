@@ -211,6 +211,11 @@
           "items": {
             "type": "string"
           }
+        },
+        "source_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$",
+          "description": "Exact checkout revision when this run differs from the aggregate source revision."
         }
       },
       "additionalProperties": false,
