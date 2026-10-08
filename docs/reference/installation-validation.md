@@ -62,7 +62,7 @@ python scripts/check_clean_install.py /large/scratch/agenticcre-macos/dist/agent
 
 ## Evidence levels and limits
 
-The validation report schema defines independent evidence scopes and their requirements: [installation validation schema](installation-validation.schema.json). This workflow only reports `base_installation`; a passing install cannot upgrade `runtime_import`, `synthetic_inference`, or `pretrained_inference` status.
+The validation report schema defines independent evidence scopes and their requirements: [installation validation schema](installation-validation.schema.json). The clean-install segment reports `base_installation`; each optional model lane reports `pretrained_inference` only after its full check passes. Neither result on its own establishes a separate `runtime_import` or `synthetic_inference` scope.
 
 A successful fresh-venv install verifies the base distribution and the smoke
 behavior listed above on the two runner images. Importing the optional gReLU

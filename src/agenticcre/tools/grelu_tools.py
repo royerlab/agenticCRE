@@ -27,6 +27,7 @@ existing `zebrafish_decima_tools.py` path.
 from __future__ import annotations
 
 import csv
+from contextlib import contextmanager
 import os
 import time
 import warnings
@@ -34,6 +35,43 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
+
+
+@contextmanager
+def _grelu_checkpoint_safe_globals(torch_module):
+    """Allow the NumPy metadata serialized by public gReLU Lightning checkpoints.
+
+    PyTorch 2.6 defaults to weights-only checkpoint loading. Older gReLU
+    checkpoints store NumPy arrays in their metadata, so allow only NumPy's
+    reconstruction and dtype classes while the checkpoint is loaded. Any other
+    global remains subject to PyTorch's default rejection. Torch versions that
+    predate the safe-global API retain their existing loader behavior.
+    """
+    safe_globals = getattr(torch_module.serialization, "safe_globals", None)
+    if not callable(safe_globals):
+        yield
+        return
+
+    import numpy as np
+
+    # Checkpoints pickle the NumPy 1.x qualified name even when loading with
+    # NumPy 2.x, whose implementation moved from numpy.core to numpy._core.
+    numpy_core = getattr(np, "_core", None)
+    if numpy_core is None:
+        numpy_core = np.core
+    reconstruct = numpy_core.multiarray._reconstruct
+    reconstruct_names = {
+        "numpy.core.multiarray._reconstruct",
+        f"{reconstruct.__module__}.{reconstruct.__name__}",
+    }
+    allowed = [
+        *((reconstruct, name) for name in sorted(reconstruct_names)),
+        np.ndarray,
+        np.dtype,
+        type(np.dtype(np.float32)),
+    ]
+    with safe_globals(allowed):
+        yield
 
 
 def resolve_grelu_device(device: Optional[Union[str, int]] = None) -> Union[str, int]:
@@ -164,11 +202,12 @@ class GReLUTools:
             f"Loading gReLU model {self.config['repo_id']} "
             f"(filename={self.config['filename']}, device={self.device})..."
         )
-        self._model = resources.load_model(
-            repo_id=self.config["repo_id"],
-            filename=self.config["filename"],
-            device=self.device,
-        )
+        with _grelu_checkpoint_safe_globals(self._torch):
+            self._model = resources.load_model(
+                repo_id=self.config["repo_id"],
+                filename=self.config["filename"],
+                device=self.device,
+            )
         self._model.eval()
 
         self._tasks_df = pd.DataFrame(self._model.data_params["tasks"])
