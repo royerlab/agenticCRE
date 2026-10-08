@@ -200,15 +200,82 @@ jobs:
           echo "$CHECKPOINT_PATH" > "$RUNNER_TEMP/mpra-gosai-checkpoint-path.txt"
           echo "Pinned MPRA-Gosai weights downloaded to private runner cache."
 
+      - name: Download and verify pinned Enformer initialization weights
+        timeout-minutes: 5
+        shell: bash
+        env:
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          "$RUNTIME_PYTHON" - <<'PY' 2>&1 | tee "$RUNNER_TEMP/installation-artifacts/enformer-download.log"
+          import hashlib
+          import json
+          import os
+          import shutil
+          from pathlib import Path
+          from huggingface_hub import hf_hub_download
+
+          provenance = json.loads(Path("configs/validation/grelu-mpra-gosai.json").read_text())
+          records = provenance["auxiliary_checkpoints"]
+          if len(records) != 1:
+              raise SystemExit(f"Expected one pinned auxiliary checkpoint, got {len(records)}")
+          checkpoint = records[0]
+          expected_url = (
+              f"https://huggingface.co/{checkpoint['repo_id']}/resolve/"
+              f"{checkpoint['revision']}/{checkpoint['filename']}"
+          )
+          if checkpoint["source_url"] != expected_url:
+              raise SystemExit("Auxiliary source_url does not match its pinned Hugging Face coordinates")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          free_bytes = shutil.disk_usage(temp).free
+          required_bytes = checkpoint["size_bytes"] + 2 * 1024**3
+          if free_bytes < required_bytes:
+              raise SystemExit(
+                  f"Insufficient runner temp space before auxiliary download: "
+                  f"{free_bytes} free, {required_bytes} required"
+              )
+          path = Path(hf_hub_download(
+              repo_id=checkpoint["repo_id"],
+              filename=checkpoint["filename"],
+              revision=checkpoint["revision"],
+              cache_dir=str(temp / "enformer-download-cache"),
+          ))
+          hasher = hashlib.sha256()
+          with path.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  hasher.update(block)
+          digest = hasher.hexdigest()
+          if digest != checkpoint["sha256"]:
+              raise SystemExit(f"Auxiliary SHA256 mismatch: {digest}")
+          if path.stat().st_size != checkpoint["size_bytes"]:
+              raise SystemExit(f"Auxiliary size mismatch: {path.stat().st_size}")
+          (temp / "enformer-checkpoint-path.txt").write_text(str(path) + "\n")
+          print(json.dumps({
+              "path": str(path),
+              "repo_id": checkpoint["repo_id"],
+              "filename": checkpoint["filename"],
+              "revision": checkpoint["revision"],
+              "sha256": digest,
+              "size_bytes": path.stat().st_size,
+              "runner_temp_free_bytes_before_download": free_bytes,
+          }, indent=2))
+          PY
+          ENFORMER_PATH="$(cat "$RUNNER_TEMP/enformer-checkpoint-path.txt")"
+          test -f "$ENFORMER_PATH"
+          echo "Pinned Enformer initialization weights downloaded and verified outside upload artifacts."
+
       - name: Run isolated production-wrapper CPU inference
         timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail
           CHECKPOINT_PATH="$(cat "$RUNNER_TEMP/mpra-gosai-checkpoint-path.txt")"
+          ENFORMER_PATH="$(cat "$RUNNER_TEMP/enformer-checkpoint-path.txt")"
           "$RUNTIME_PYTHON" -I scripts/check_model_inference.py \
             --model mpra-gosai \
             --weights "$CHECKPOINT_PATH" \
+            --auxiliary-weight "Genentech/enformer-model/human_state_dict.h5=$ENFORMER_PATH" \
             --provenance "$GITHUB_WORKSPACE/configs/validation/grelu-mpra-gosai.json" \
             --cache-dir "$RUNNER_TEMP/mpra-gosai-private-hf-cache" \
             --report "$RUNNER_TEMP/installation-artifacts/runtime-inference.json" \
