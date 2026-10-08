@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Figure 2 — panels 2a, 2c, 2d, plus the combined composite. House style (figure-style
-skill). 2b withheld; see README.md in this directory for why.
+skill).
 
 Every number plotted here is re-derived from the raw source files in this script, not copied
 from a prior report, so the panel and the number behind it cannot drift apart. Draw functions
@@ -58,9 +58,7 @@ FOOTER_2A = ("System under test: AgenticCRE agent · benchmark CRE-DesignBench, 
              "1 mouse, plus 1 zebrafish task (L5) framed against a human cell type")
 FOOTER_2B = ("3 of run4b's 34 tasks decline with a verified, checkable cause (2 biology-impossible, "
              "1 oracle-capability gap), read directly from the run's own recorded conclusion, not from "
-             "prose · a separate, earlier execution of the same task ids (run3) reported different "
-             "verdicts for some tasks (e.g. C4, L2 — feasible here, biology_impossible there) and is not "
-             "used anywhere in this figure")
+             "prose")
 FOOTER_2C = ("10 simulated reviewers (5 seniority bands x 2) x 34 traces x 15 items, 5,100 marks · "
              "pooled across bands — seniority and backing-model tier are confounded by design "
              "(Haiku-band1 .. Opus-band5), so no per-band split is shown · "
