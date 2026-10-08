@@ -14,6 +14,7 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import subprocess
@@ -32,8 +33,8 @@ _MODELS = {
         "repo_id": "Genentech/human-atac-catlas-model",
         "filename": "model.ckpt",
     },
-    ("borzoi", "human"): {"repo_id": "Genentech/borzoi-model", "filename": "model.ckpt"},
-    ("borzoi", "mouse"): {"repo_id": "Genentech/borzoi-model", "filename": "model.ckpt"},
+    ("borzoi", "human"): {"repo_id": "Genentech/borzoi-model", "filename": "human_rep0.ckpt"},
+    ("borzoi", "mouse"): {"repo_id": "Genentech/borzoi-model", "filename": "mouse_rep0.ckpt"},
 }
 
 
@@ -82,8 +83,12 @@ def validate_inputs(
     expected_sha = str(provenance["sha256"]).lower()
     if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
         raise ValueError("Provenance sha256 must be a 64-character lowercase hex digest")
-    if not str(provenance["source_url"]).startswith("https://"):
-        raise ValueError("Provenance source_url must use https://")
+    expected_url = (
+        f"https://huggingface.co/{provenance['repo_id']}/resolve/"
+        f"{revision}/{provenance['filename']}"
+    )
+    if provenance["source_url"] != expected_url:
+        raise ValueError(f"Provenance source_url must exactly match pinned URL {expected_url!r}")
     actual_sha = sha256_file(weights)
     if actual_sha != expected_sha:
         raise ValueError(
@@ -111,7 +116,7 @@ def bind_private_hf_cache(
         cached_weights.symlink_to(weights)
     refs = repo_dir / "refs"
     refs.mkdir(parents=True, exist_ok=True)
-    (refs / "main").write_text(str(provenance["revision"]) + "\n")
+    (refs / "main").write_text(str(provenance["revision"]))
     return cached_weights
 
 
@@ -150,6 +155,11 @@ def _child_report(spec_path: Path) -> int:
                 raise ValueError(f"Expected predictions with batch axis 1, got {values.shape}")
             if not np.isfinite(values).all():
                 raise ValueError("Model output contains NaN or infinity")
+            if values.shape[1] != len(tool._tasks_df):
+                raise ValueError(
+                    f"Output task axis {values.shape[1]} does not match model metadata "
+                    f"({len(tool._tasks_df)} tasks)"
+                )
             return values
 
         pred_a1 = forward(seq_a)
@@ -168,10 +178,25 @@ def _child_report(spec_path: Path) -> int:
 
         # Also exercise AgenticCRE's public prediction/aggregation wrapper.
         wrapped = tool.predict_activity(seq_a)
-        if wrapped["total_tracks"] <= 0 or not all(
+        if not isinstance(wrapped.get("summary"), dict) or not wrapped["summary"]:
+            raise ValueError("AgenticCRE prediction summary is missing or empty")
+        if wrapped["total_tracks"] != len(tool._tasks_df) or not all(
             np.isfinite(float(value)) for value in wrapped["summary"].values()
         ):
             raise ValueError("AgenticCRE prediction summary is empty or non-finite")
+
+        import agenticcre
+
+        package_file = Path(agenticcre.__file__).resolve()
+        prefix = Path(sys.prefix).resolve()
+        if prefix == Path(sys.base_prefix).resolve():
+            raise RuntimeError("Inference must run from an isolated virtual environment")
+        try:
+            package_file.relative_to(prefix)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"AgenticCRE was not imported from this environment prefix: {package_file}"
+            ) from exc
 
         def version(package: str) -> str | None:
             try:
@@ -181,8 +206,23 @@ def _child_report(spec_path: Path) -> int:
 
         result = {
             "status": "passed",
-            "scope": "software-inference-smoke",
+            "scope": "pretrained_inference",
             "scientific_correctness": "not_assessed",
+            "runtime": {
+                "python": platform.python_version(),
+                "executable": sys.executable,
+                "prefix": sys.prefix,
+                "base_prefix": sys.base_prefix,
+                "isolated_mode": bool(sys.flags.isolated),
+            },
+            "package_origins": {
+                "agenticcre": str(package_file),
+                "distribution_root": str(importlib.metadata.distribution("agenticcre").locate_file("")),
+            },
+            "input_sha256": {
+                "sequence_a": hashlib.sha256(seq_a.encode("ascii")).hexdigest(),
+                "sequence_b": hashlib.sha256(seq_b.encode("ascii")).hexdigest(),
+            },
             "device": "cpu",
             "sequence_length": len(seq_a),
             "output_shape": list(pred_a1.shape),
@@ -203,7 +243,7 @@ def _child_report(spec_path: Path) -> int:
             json.dumps(
                 {
                     "status": "failed",
-                    "scope": "software-inference-smoke",
+                    "scope": "pretrained_inference",
                     "scientific_correctness": "not_assessed",
                     "error": f"{type(exc).__name__}: {exc}",
                     "traceback": traceback.format_exc(),
@@ -236,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
 
     report: dict[str, Any] = {
         "status": "failed",
-        "scope": "software-inference-smoke",
+        "scope": "pretrained_inference",
         "scientific_correctness": "not_assessed",
         "model": args.model,
         "organism": args.organism,
@@ -292,13 +332,13 @@ def main(argv: list[str] | None = None) -> int:
                     "OPENBLAS_NUM_THREADS": str(args.threads),
                     "MKL_NUM_THREADS": str(args.threads),
                     "PYTHONUNBUFFERED": "1",
-                    "PYTHONPYCACHEPREFIX": str(pycache_dir),
                     "TMPDIR": str(tmp_dir),
                     "XDG_CACHE_HOME": str(xdg_cache_dir),
                 }
             )
             child = subprocess.run(
-                [sys.executable, "-I", str(Path(__file__).resolve()), "--model", args.model,
+                [sys.executable, "-I", "-X", f"pycache_prefix={pycache_dir}",
+                 str(Path(__file__).resolve()), "--model", args.model,
                  "--organism", args.organism, "--weights", str(weights), "--provenance",
                  str(args.provenance), "--cache-dir", str(private_cache), "--threads",
                  str(args.threads), "--_child-spec", str(spec_path)],
