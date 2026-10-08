@@ -30,7 +30,7 @@ def test_schema_and_base_evidence_are_valid():
     jsonschema.validate(report(), SCHEMA)
 
 
-@pytest.mark.parametrize('mutation', ['skipped_check', 'site_packages', 'missing_wheel', 'missing_mcp'])
+@pytest.mark.parametrize('mutation', ['skipped_check', 'site_packages', 'missing_wheel', 'missing_mcp', 'existing_environment'])
 def test_incomplete_installation_cannot_be_reported_as_passed(mutation):
     data = report()
     run = data['runs'][0]
@@ -38,6 +38,8 @@ def test_incomplete_installation_cannot_be_reported_as_passed(mutation):
         run['checks']['mcp_transport']['status'] = 'not_run'
     elif mutation == 'site_packages':
         run['environment']['system_site_packages'] = True
+    elif mutation == 'existing_environment':
+        run['environment']['isolation'] = 'existing_environment'
     elif mutation == 'missing_wheel':
         run['wheel'] = None
     else:
@@ -77,3 +79,11 @@ def test_unavailable_platform_can_be_recorded_without_inventing_a_wheel():
     run.update(status='blocked', wheel=None,
                checks={'environment': {'status': 'blocked', 'details': 'Runner unavailable'}})
     jsonschema.validate(data, SCHEMA)
+
+
+@pytest.mark.parametrize('scope', ['runtime_import', 'synthetic_inference'])
+def test_other_scopes_require_their_own_evidence(scope):
+    data = report()
+    data['runs'][0]['scope'] = scope
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(data, SCHEMA)

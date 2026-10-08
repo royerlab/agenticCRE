@@ -257,6 +257,13 @@
                 "properties": {
                   "system_site_packages": {
                     "const": false
+                  },
+                  "isolation": {
+                    "enum": [
+                      "fresh_venv",
+                      "hosted_vm",
+                      "container"
+                    ]
                   }
                 }
               },
@@ -295,6 +302,55 @@
                   "output_shape",
                   "repeatability",
                   "input_sensitivity"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              },
+              "scope": {
+                "const": "runtime_import"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "checks": {
+                "required": [
+                  "pip_check",
+                  "installed_origin",
+                  "runtime_import"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              },
+              "scope": {
+                "const": "synthetic_inference"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "model"
+            ],
+            "properties": {
+              "checks": {
+                "required": [
+                  "finite_output",
+                  "output_shape",
+                  "repeatability"
                 ]
               }
             }

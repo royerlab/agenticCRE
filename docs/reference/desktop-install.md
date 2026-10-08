@@ -1,8 +1,11 @@
 # Running AgenticCRE on a laptop or desktop
 
-This note covers the zebrafish Decima checkpoint, which is the one artifact that
-used to exist only on a lab `/hpc` path. Everything else in the manifest is
-either public, shipped in the package, or downloaded on demand by gReLU.
+This note covers checkpoint retrieval and path configuration. A working model
+also needs a compatible runtime and its input data. Start with the
+[reproducible installation checks](installation-validation.md) and the
+[runtime and discovery-data requirements](model-runtime-availability.md). Some
+discovery artifacts still require local staging; downloading a checkpoint alone
+does not establish a complete discovery-to-design installation.
 
 ## Get the checkpoint
 
@@ -28,8 +31,11 @@ use is prohibited.
 
 ## Use it
 
-Nothing else to configure. `agenticcre.data.paths.resolve("decima_checkpoint")`
-consults the cache, so `ZebrafishDecimaTools` finds the checkpoint on its own:
+First install the compatible DanioDecima source and dependencies described in
+[the runtime guide](model-runtime-availability.md#custom-zebrafish-daniodecima-implementation),
+and configure `DECIMA_SRC_DIR`. Once that runtime is available,
+`agenticcre.data.paths.resolve("decima_checkpoint")` consults the cache, so
+`ZebrafishDecimaTools` can find a downloaded checkpoint:
 
 ```python
 from agenticcre.sdk.tools.decima_tools import get_tools_instance
