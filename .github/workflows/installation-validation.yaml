@@ -1,0 +1,104 @@
+name: Native installation validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "pyproject.toml"
+      - "setup.py"
+      - "setup.cfg"
+      - "MANIFEST.in"
+      - "README.md"
+      - "LICENSE"
+      - "src/**"
+      - "scripts/check_clean_install.py"
+      - ".github/requirements-ci.txt"
+      - ".github/workflows/installation-validation.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installation-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-install:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - name: macOS 15 arm64 / Python 3.11
+            runner: macos-15
+            os: Darwin
+            machine: arm64
+            python: "3.11"
+            torch-source: pypi
+          - name: Ubuntu 24.04 x86-64 / Python 3.12
+            runner: ubuntu-24.04
+            os: Linux
+            machine: x86_64
+            python: "3.12"
+            torch-source: pytorch-cpu
+    env:
+      PIP_NO_CACHE_DIR: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONNOUSERSITE: "1"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Assert and record runner and interpreter provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = "${{ matrix.os }}"
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          python - <<'PY'
+          import json
+          import platform
+          import sys
+
+          expected_python = tuple(map(int, "${{ matrix.python }}".split(".")))
+          assert platform.system() == "${{ matrix.os }}", platform.platform()
+          assert platform.machine() == "${{ matrix.machine }}", platform.machine()
+          assert sys.version_info[:2] == expected_python, sys.version
+          print(json.dumps({
+              "os": platform.platform(),
+              "machine": platform.machine(),
+              "python": sys.version,
+          }, indent=2))
+          PY
+
+      - name: Build wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir "$RUNNER_TEMP/dist"
+          python -c 'import hashlib,pathlib; [print(hashlib.sha256(p.read_bytes()).hexdigest(), p) for p in pathlib.Path("${{ runner.temp }}/dist").glob("*.whl")]'
+
+      - name: Install the built wheel in a clean environment and smoke it
+        run: |
+          mkdir -p "$RUNNER_TEMP/installation-artifacts"
+          python scripts/check_clean_install.py "$RUNNER_TEMP"/dist/*.whl \
+            --work-dir "$RUNNER_TEMP" \
+            --torch-source ${{ matrix.torch-source }} \
+            --artifact-dir "$RUNNER_TEMP/installation-artifacts"
+
+      - name: Preserve installation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installation-${{ matrix.runner }}-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/installation-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
