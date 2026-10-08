@@ -11,7 +11,7 @@ have a 30-minute timeout, read-only repository permissions, and no secrets.
 | Platform | Python | Base installation | Runtime import | Synthetic inference | Pretrained inference |
 | --- | --- | --- | --- | --- | --- |
 | Linux x86-64 (`ubuntu-24.04`) | 3.12 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
-| macOS arm64 (`macos-15`, Apple M1) | 3.11 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
+| macOS arm64 (`macos-15`, Apple Silicon) | 3.11 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
 
 GitHub documents standard macOS arm64 runners for private repositories. These
 jobs use `macos-15` and `ubuntu-24.04`, not larger runners. For a private repo,
@@ -31,7 +31,7 @@ only after its artifact is reviewed and recorded:
 
 | Platform and Python | Runtime and model | Device | Evidence status |
 | --- | --- | --- | --- |
-| macOS 15 arm64 (M1), Python 3.11 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0 | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
+| macOS 15 arm64 (Apple Silicon), Python 3.11 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0 | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
 | Ubuntu 24.04 x86-64, Python 3.12 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0+cpu | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
 | Linux x86-64, Python 3.11 | DanioDecima public source commit `4fdf4eee7a86eab14abe040b6e6263fe906af76e`, staged epoch-5 304-head checkpoint | CPU | Separate staged-checkpoint report pending |
 
@@ -111,7 +111,7 @@ hash, predictions, call count, and `scientific_validation: not_assessed`.
 That evidence supports only the `pretrained_inference` software smoke for the
 reported CPU environment. It does not establish runtime portability across
 platforms or genome retrieval, biological correctness, or an MPS inference
-route. Until an executed report is recorded, this scope remains unrun.
+route. The executed Linux report is linked in the recorded validation evidence.
 
 ## Native CPU MPRA-Gosai inference
 
@@ -130,8 +130,9 @@ The workflow downloads the MPRA-Gosai `model.ckpt` from the immutable
 into a private runner cache outside the uploaded evidence directory. Its
 [provenance record](../../configs/validation/grelu-mpra-gosai.json) pins that
 revision and SHA256. gReLU's public `EnformerPretrainedModel` constructor also
-requires `human_state_dict.h5`; this is a separate 985 MB initialization
-dependency, not included in MPRA-Gosai's fine-tuned checkpoint. The provenance
+loads `human_state_dict.h5` before restoring the MPRA-Gosai checkpoint. This
+separate 985 MB file must therefore be staged for offline loading with gReLU
+1.1.0, even though the final predictions use the fine-tuned MPRA checkpoint. The provenance
 record pins its repository revision and LFS SHA256 as well. The workflow checks
 that the runner has sufficient free space, downloads and verifies both files
 into private runner caches outside the uploaded evidence directory, and passes

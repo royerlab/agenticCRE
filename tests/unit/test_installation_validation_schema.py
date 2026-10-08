@@ -66,6 +66,15 @@ def test_pretrained_pass_requires_hashes_and_all_inference_checks():
              'repeatability', 'input_sensitivity')
     run['checks'] = {name: {'status': 'passed', 'details': 'Observed'} for name in names}
     jsonschema.validate(data, SCHEMA)
+    run['model']['auxiliary_weights'] = [{
+        'name': 'initialization-weights', 'source': 'https://example.org/pinned-weights',
+        'revision': 'e' * 40, 'weights_sha256': 'f' * 64,
+    }]
+    jsonschema.validate(data, SCHEMA)
+    invalid_auxiliary = copy.deepcopy(data)
+    invalid_auxiliary['runs'][0]['model']['auxiliary_weights'][0]['weights_sha256'] = 'unknown'
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(invalid_auxiliary, SCHEMA)
     for name in names:
         partial = copy.deepcopy(data)
         del partial['runs'][0]['checks'][name]
