@@ -47,30 +47,48 @@ def _grelu_checkpoint_safe_globals(torch_module):
     global remains subject to PyTorch's default rejection. Torch versions that
     predate the safe-global API retain their existing loader behavior.
     """
-    safe_globals = getattr(torch_module.serialization, "safe_globals", None)
-    if not callable(safe_globals):
+    serialization = torch_module.serialization
+    safe_globals = getattr(serialization, "safe_globals", None)
+    get_safe_globals = getattr(serialization, "get_safe_globals", None)
+    if not callable(safe_globals) or not callable(get_safe_globals):
         yield
         return
 
     import numpy as np
 
-    # Checkpoints pickle the NumPy 1.x qualified name even when loading with
-    # NumPy 2.x, whose implementation moved from numpy.core to numpy._core.
+    # NumPy 1.26 also exposes an internal `_core` compatibility shim, but it
+    # lacks `multiarray`; NumPy 2.x moved the implementation there.
     numpy_core = getattr(np, "_core", None)
-    if numpy_core is None:
+    if numpy_core is None or not hasattr(numpy_core, "multiarray"):
         numpy_core = np.core
     reconstruct = numpy_core.multiarray._reconstruct
     reconstruct_names = {
         "numpy.core.multiarray._reconstruct",
         f"{reconstruct.__module__}.{reconstruct.__name__}",
     }
-    allowed = [
-        *((reconstruct, name) for name in sorted(reconstruct_names)),
-        np.ndarray,
-        np.dtype,
-        type(np.dtype(np.float32)),
-    ]
-    with safe_globals(allowed):
+    # Named aliases were added to the public API in Torch 2.6. On 2.5 and
+    # earlier, safe_globals expects callable/class entries only; the callable's
+    # own module name is correct for NumPy 1.x checkpoints. Keep the canonical
+    # legacy alias for Torch 2.6+ so NumPy 2 can read older NumPy 1 metadata.
+    torch_version = getattr(torch_module, "__version__", "0")
+    try:
+        version_parts = tuple(
+            int(part) for part in torch_version.split("+", 1)[0].split(".")[:2]
+        )
+    except (AttributeError, TypeError, ValueError):
+        version_parts = (0, 0)
+    reconstruct_entries = (
+        [(reconstruct, name) for name in sorted(reconstruct_names)]
+        if version_parts >= (2, 6)
+        else [reconstruct]
+    )
+    allowed = [*reconstruct_entries, np.ndarray, np.dtype, type(np.dtype(np.float32))]
+    # `safe_globals.__exit__` removes entries it receives, including ones a
+    # caller had already registered. Add only the entries this context owns so
+    # nested or process-wide caller allowlists remain intact after loading.
+    caller_globals = get_safe_globals()
+    scoped_globals = [entry for entry in allowed if entry not in caller_globals]
+    with safe_globals(scoped_globals):
         yield
 
 
