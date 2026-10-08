@@ -29,6 +29,7 @@ SMOKE = textwrap.dedent('''
     import importlib.metadata as metadata
     import json
     import platform
+    import sys
     from importlib.resources import files
     from pathlib import Path
 
@@ -94,6 +95,13 @@ SMOKE = textwrap.dedent('''
         return inventories
     inventories = asyncio.run(protocol_smoke())
 
+    pyvenv_cfg = Path(sys.prefix, 'pyvenv.cfg').read_text().splitlines()
+    system_site_packages = next(
+        line.split('=', 1)[1].strip().lower() == 'true'
+        for line in pyvenv_cfg
+        if line.strip().lower().startswith('include-system-site-packages')
+    )
+
     for check, needle in ((require_grelu_resources, 'gReLU model runtime'),
                           (lambda: require_daniodecima_class(None), 'DanioDecima')):
         try:
@@ -109,6 +117,12 @@ SMOKE = textwrap.dedent('''
                       'platform': {'system': platform.system(),
                                    'release': platform.release(),
                                    'machine': platform.machine()},
+                      'runtime_python': sys.version.split()[0],
+                      'runtime_executable': sys.executable,
+                      'runtime_resolved_executable': str(Path(sys.executable).resolve()),
+                      'runtime_prefix': sys.prefix,
+                      'runtime_base_prefix': sys.base_prefix,
+                      'runtime_system_site_packages': system_site_packages,
                       'torch_mps_available': getattr(torch.backends, 'mps', None) is not None
                           and torch.backends.mps.is_available(),
                       'servers': {name: len(tools) for name, tools in inventories.items()},
@@ -236,7 +250,7 @@ def main():
                          'release': __import__('platform').release(),
                          'machine': __import__('platform').machine(),
                          'architecture': __import__('platform').architecture()[0]},
-            'base_prefix': sys.base_prefix,
+            'driver_base_prefix': sys.base_prefix,
             'smoke': smoke,
             'installed_packages': read_logged_json(artifact_root / 'pip-list.log'),
         }
