@@ -1,0 +1,20 @@
+/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/artifacts/linux311/compatibility/probe_checkpoint_compat.py:73: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  loaded = torch.load(checkpoint, map_location="cpu")
+{
+  "checks": {
+    "legacy_default_numpy_metadata_load": "PASS"
+  },
+  "executable": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/runtime312/../scratch/runtime312/compat/venv/bin/python",
+  "numpy": "1.26.4",
+  "platform": {
+    "machine": "x86_64",
+    "release": "4.18.0-553.33.1.el8_10.x86_64",
+    "system": "Linux"
+  },
+  "python": "3.12.12 (main, Mar  3 2026, 22:33:52) [GCC 8.5.0 20210514 (Red Hat 8.5.0-28)]",
+  "safe_globals_api": false,
+  "scope_note": "Torch 2.4 legacy default load only; weights_only=True is not asserted",
+  "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/runtime312/src/agenticcre/tools/grelu_tools.py",
+  "source_sha256": "7e0e221c23827a1b89fed854cdea25c437ed4078d5863e93b45fd353a39b907c",
+  "torch": "2.4.1+cpu"
+}

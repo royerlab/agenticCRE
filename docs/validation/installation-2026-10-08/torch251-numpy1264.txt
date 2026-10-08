@@ -1,0 +1,20 @@
+{
+  "checks": {
+    "caller_safe_global_preserved": "PASS",
+    "unknown_executable_rejected": "PASS",
+    "weights_only_numpy_metadata_load": "PASS"
+  },
+  "executable": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/runtime312/../scratch/runtime312/compat/python25/bin/python",
+  "numpy": "1.26.4",
+  "platform": {
+    "machine": "x86_64",
+    "release": "4.18.0-553.33.1.el8_10.x86_64",
+    "system": "Linux"
+  },
+  "python": "3.12.12 (main, Mar  3 2026, 22:33:52) [GCC 8.5.0 20210514 (Red Hat 8.5.0-28)]",
+  "safe_globals_api": true,
+  "scope_note": "Torch 2.5 weights_only security and scoped-global checks",
+  "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/runtime312/src/agenticcre/tools/grelu_tools.py",
+  "source_sha256": "7e0e221c23827a1b89fed854cdea25c437ed4078d5863e93b45fd353a39b907c",
+  "torch": "2.5.1+cpu"
+}

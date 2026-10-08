@@ -1,0 +1,24 @@
+{
+  "source_revision": "5b9039949648c1d9e5bf453b841b0321f189705f",
+  "wheel": "agenticcre-0.0.0-py3-none-any.whl",
+  "wheel_sha256": "4bce78ec9d41f1e6220cc6368e42dd1283a80591c336446eace82b9c6b9c7e11",
+  "command": [
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/root/danio-venv/bin/python",
+    "-I",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/root/scripts/check_daniodecima_inference.py",
+    "--checkpoint",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/root/weights/epoch5-bestval.ckpt",
+    "--checkpoint-sha256",
+    "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642",
+    "--source-dir",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/root/danio-source/daniodecima-main/src/decima",
+    "--source-commit",
+    "4fdf4eee7a86eab14abe040b6e6263fe906af76e",
+    "--threads",
+    "4",
+    "--output",
+    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/artifacts/root/danio-inference-final.json"
+  ],
+  "cwd": "/tmp/agenticcre-danio-final-cwd",
+  "system_site_packages": false
+}

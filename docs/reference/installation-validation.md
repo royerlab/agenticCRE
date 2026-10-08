@@ -8,10 +8,17 @@ The workflow asserts the OS, machine architecture, and Python version at
 runtime; runner labels alone are not accepted as platform evidence. Both jobs
 have a 30-minute timeout, read-only repository permissions, and no secrets.
 
-| Platform | Python | Base installation | Runtime import | Synthetic inference | Pretrained inference |
-| --- | --- | --- | --- | --- | --- |
-| Linux x86-64 (`ubuntu-24.04`) | 3.12 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
-| macOS arm64 (`macos-15`, Apple Silicon) | 3.11 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
+[The executed matrix and raw receipts](../validation/installation-2026-10-08/README.md)
+record the successful native [workflow run](https://github.com/royerlab/agenticCRE/actions/runs/37831005421)
+and two independent Linux runtime environments. All model runs used real
+pretrained weights and deterministic synthetic DNA inputs.
+
+| Platform | Python | Base wheel and MCP smoke | Pretrained CPU inference |
+| --- | --- | --- | --- |
+| Ubuntu 24.04 x86-64 | 3.12.15 | Passed | MPRA-Gosai passed |
+| macOS 15 arm64, Apple Silicon | 3.11.9 | Passed | MPRA-Gosai passed |
+| Independent Linux x86-64 environment | 3.12.12 | Runtime installed independently | MPRA-Gosai passed |
+| Independent Linux x86-64 environment | 3.11.13 | Runtime installed independently | DanioDecima passed, 304 heads |
 
 GitHub documents standard macOS arm64 runners for private repositories. These
 jobs use `macos-15` and `ubuntu-24.04`, not larger runners. For a private repo,
@@ -25,15 +32,14 @@ and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner
 
 ## Qualified runtime matrix
 
-The supported claims are scoped to the exact runtime and hardware that completed
-a report. These are the planned CPU qualification lanes; a row becomes validated
-only after its artifact is reviewed and recorded:
-
-| Platform and Python | Runtime and model | Device | Evidence status |
-| --- | --- | --- | --- |
-| macOS 15 arm64 (Apple Silicon), Python 3.11 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0 | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
-| Ubuntu 24.04 x86-64, Python 3.12 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0+cpu | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
-| Linux x86-64, Python 3.11 | DanioDecima public source commit `4fdf4eee7a86eab14abe040b6e6263fe906af76e`, staged epoch-5 304-head checkpoint | CPU | Separate staged-checkpoint report pending |
+Qualification applies to the combinations and dependency snapshots above.
+gReLU is pinned to 1.1.0 and PyTorch to 2.6.0 (the `+cpu` build on Linux).
+DanioDecima uses public source commit
+`4fdf4eee7a86eab14abe040b6e6263fe906af76e` and the separately staged epoch-5
+304-head checkpoint. Exact transitive versions are preserved in
+[dated constraints](../../requirements/validation/2026-10-08/). These are
+version snapshots, not cryptographic wheel locks. Use the matching platform
+and Python version; do not mix the Mac and Linux snapshots.
 
 These software smokes do not qualify Borzoi, CATlas, human Decima, other model
 versions, CUDA, or MPS inference. The Mac runner reports MPS availability, but
@@ -148,6 +154,40 @@ model caches, or the retained environment.
 This is a software smoke for one model on two native platforms. It does not
 assess scientific correctness or biological performance, and the Mac's
 available MPS backend is not used by this CPU inference. The model download
-and forward pass are bounded by step and job timeouts. Until the workflow
-produces successful reports, each platform's `pretrained_inference` scope
-remains unrun.
+and forward pass are bounded by step and job timeouts. Both native platforms completed this check successfully in the recorded run.
+
+## Replay the pinned public model locally
+
+In a new Python 3.11 (Mac) or 3.12 (Linux) virtual environment, install the
+appropriate PyTorch build first. On Linux use the official CPU index; on the
+Mac use PyPI. Then install the runtime from this checkout with the matching
+snapshot. These commands install a regular package, not an editable checkout:
+
+```bash
+# Linux CPU bootstrap; on Mac use: python -m pip install torch==2.6.0
+python -m pip install torch==2.6.0+cpu --index-url https://download.pytorch.org/whl/cpu
+# For Mac choose macos-py311-mpra.txt instead of ubuntu-py312-mpra.txt.
+python -m pip install --index-url https://pypi.org/simple \
+  -c requirements/validation/2026-10-08/ubuntu-py312-mpra.txt '.[grelu]'
+python -m pip check
+
+VALIDATION_WORK="$(mktemp -d "$PWD/agenticcre-mpra.XXXXXX")"  # choose a disk with room for dependencies and ~1.9 GB of weights
+hf download Genentech/human-mpra-gosai-2024-model model.ckpt \
+  --revision 8c44633863ab457833767dfca08d5db330bf22cc \
+  --local-dir "$VALIDATION_WORK/mpra"
+hf download Genentech/enformer-model human_state_dict.h5 \
+  --revision eaadc28563b1532e3ac3e8fa52bad73f32dac2bf \
+  --local-dir "$VALIDATION_WORK/enformer"
+python -I scripts/check_model_inference.py --model mpra-gosai \
+  --weights "$VALIDATION_WORK/mpra/model.ckpt" \
+  --provenance configs/validation/grelu-mpra-gosai.json \
+  --auxiliary-weight "Genentech/enformer-model/human_state_dict.h5=$VALIDATION_WORK/enformer/human_state_dict.h5" \
+  --cache-dir "$VALIDATION_WORK/offline-cache" \
+  --report "$VALIDATION_WORK/inference.json" --threads 2
+```
+
+The checker hashes both files before loading. It uses a separate interpreter,
+verifies the installed package origin, and permits no Hugging Face download
+during the forward pass. Reuse the downloaded files for later runs, but give
+each invocation a new empty `--cache-dir`. The report distinguishes software
+inference from biological validation.

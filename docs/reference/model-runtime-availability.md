@@ -38,7 +38,10 @@ origins, enumerates all six MCP servers, and makes a real analysis call through
 MCP stdio. Native Apple Silicon/macOS Python 3.11 and Ubuntu Python 3.12 base
 installations passed on 2026-10-08, alongside an independent Linux Python 3.11
 installation. These are native environments; a Linux host was not presented as
-an emulated Mac. The committed evidence matrix records each scope separately.
+an emulated Mac. The [executed evidence matrix](../validation/installation-2026-10-08/README.md)
+records each scope separately. Both native platforms and an independent Linux
+Python 3.12 environment also passed real MPRA-Gosai CPU inference with pinned
+primary and auxiliary weights in an offline model cache.
 
 For the optional runtime, use the validation constraints and per-environment
 resolved dependencies linked from that procedure. The exercised bootstrap pins
@@ -162,5 +165,6 @@ A public minimum discovery-to-design workflow cannot yet be promised. Its requir
 subset depends on the selected RNA, ATAC, and embedding analyses. Maintainers must
 choose that supported workflow and publish its required artifacts with immutable
 source identifiers, checksums, licenses, and schema versions; then run it with an
-empty cache and no laboratory storage. Issues #345 and #349 remain open until
-those release steps and the corresponding clean runtime/workflow checks pass.
+empty cache and no laboratory storage. The runtime installation criteria in #345 are covered by the executed matrix.
+Issue #349 still tracks data publication and the corresponding clean discovery
+workflow; runtime installation alone does not satisfy that release gate.
