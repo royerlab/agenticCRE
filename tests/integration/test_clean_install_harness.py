@@ -1,8 +1,13 @@
 """Cheap checks for isolation boundaries of the opt-in full wheel smoke."""
 
 from pathlib import Path
+import json
 import runpy
 import shutil
+import subprocess
+from types import SimpleNamespace
+
+import pytest
 
 
 HARNESS = runpy.run_path(str(Path(__file__).resolve().parents[2] /
@@ -53,3 +58,58 @@ def test_torch_source_commands_are_platform_selectable():
                    "https://download.pytorch.org/whl/cpu", "--extra-index-url",
                    "https://pypi.org/simple", "torch==2.6.0+cpu"]
     assert pypi == [python, "-m", "pip", "install", "torch==2.6.0"]
+
+
+@pytest.mark.parametrize("separate_artifact_dir", [False, True])
+def test_main_records_summary_with_relative_work_dir(
+        tmp_path, monkeypatch, capsys, separate_artifact_dir):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    wheel = tmp_path / "agenticcre.whl"
+    wheel.write_bytes(b"test wheel bytes")
+    monkeypatch.chdir(tmp_path)
+
+    class FakeEnvBuilder:
+        def __init__(self, **kwargs):
+            assert kwargs == {"with_pip": True, "system_site_packages": False}
+
+        def create(self, path):
+            (path / "bin").mkdir(parents=True)
+            (path / "bin" / "python").touch()
+            (path / "bin" / "agenticcre").touch()
+
+    def fake_run(command, **kwargs):
+        if command[0] == "file":
+            return SimpleNamespace(returncode=0, stdout=b"ELF 64-bit")
+        output = kwargs["stdout"]
+        if "list" in command:
+            output.write("[]\n")
+        elif "-c" in command:
+            output.write('{"smoke": "passed"}\n')
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(HARNESS["venv"], "EnvBuilder", FakeEnvBuilder)
+    monkeypatch.setattr(HARNESS["subprocess"], "run", fake_run)
+    argv = [str(wheel), "--work-dir", "scratch", "--keep"]
+    if separate_artifact_dir:
+        argv.extend(["--artifact-dir", "artifacts"])
+    monkeypatch.setattr("sys.argv", ["check_clean_install.py", *argv])
+
+    HARNESS["main"]()
+
+    run_roots = list(scratch.glob("agenticcre-clean-install-*"))
+    assert len(run_roots) == 1
+    root = run_roots[0]
+    artifact_root = (artifacts / root.name if separate_artifact_dir
+                     else root / "artifacts")
+    summary = json.loads((artifact_root / "summary.json").read_text())
+    assert summary["wheel"] == "agenticcre.whl"
+    assert summary["installed_packages"] == []
+    assert summary["smoke"] == {"smoke": "passed"}
+    for stage in ("upgrade-pip", "torch", "install-wheel", "pip-check",
+                  "pip-list", "cli-help", "cli-fetch-list", "installed-smoke"):
+        log = (artifact_root / f"{stage}.log").read_text()
+        assert "COMMAND: " in log and "CWD: " in log
+    assert "Scratch:" in capsys.readouterr().out

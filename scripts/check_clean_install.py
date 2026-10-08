@@ -137,6 +137,18 @@ def absolute_directory(path: Path) -> Path:
     return path.resolve(strict=True)
 
 
+def read_logged_json(path: Path):
+    """Read JSON payloads from a stage log that starts with command metadata."""
+    lines = path.read_text().splitlines()
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith(('[', '{')):
+            try:
+                return json.loads('\n'.join(lines[index:]))
+            except json.JSONDecodeError:
+                continue
+    raise ValueError(f'no JSON payload found in {path}')
+
+
 def torch_install_command(python: str, source: str) -> list[str]:
     if source == 'pytorch-cpu':
         return [python, '-m', 'pip', 'install', '--index-url',
@@ -175,7 +187,10 @@ def main():
     work_dir = absolute_directory(args.work_dir)
     artifact_dir = absolute_directory(artifact_dir)
     root = Path(tempfile.mkdtemp(prefix='agenticcre-clean-install-', dir=work_dir))
-    artifact_root = artifact_dir / root.name
+    if artifact_dir == work_dir:
+        artifact_root = root / 'artifacts'
+    else:
+        artifact_root = artifact_dir / root.name
     artifact_root.mkdir()
     home = root / 'home'
     home.mkdir()
@@ -210,7 +225,7 @@ def main():
         run('cli-help', [cli, '--help'])
         run('cli-fetch-list', [cli, 'fetch-data', '--list'])
         run('installed-smoke', [python, '-I', '-c', SMOKE], timeout=180)
-        smoke = json.loads((artifact_root / 'installed-smoke.log').read_text().strip().splitlines()[-1])
+        smoke = read_logged_json(artifact_root / 'installed-smoke.log')
         summary = {
             'wheel': wheel.name,
             'wheel_sha256': hashlib.sha256(wheel.read_bytes()).hexdigest(),
@@ -223,7 +238,7 @@ def main():
                          'architecture': __import__('platform').architecture()[0]},
             'base_prefix': sys.base_prefix,
             'smoke': smoke,
-            'installed_packages': json.loads((artifact_root / 'pip-list.log').read_text()),
+            'installed_packages': read_logged_json(artifact_root / 'pip-list.log'),
         }
         summary_path = artifact_root / 'summary.json'
         summary_path.write_text(json.dumps(summary, indent=2) + '\n')
