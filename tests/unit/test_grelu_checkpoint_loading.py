@@ -47,7 +47,30 @@ def test_unknown_executable_global_stays_rejected_and_context_is_restored(tmp_pa
             torch.load(checkpoint, map_location="cpu", weights_only=True)
 
     assert not marker.exists()
-    assert torch.serialization.get_safe_globals() == before
+    assert set(torch.serialization.get_safe_globals()) == set(before)
+
+
+def test_preexisting_safe_globals_survive_success_and_failure(tmp_path):
+    success_checkpoint = tmp_path / "numpy-metadata.ckpt"
+    failure_checkpoint = tmp_path / "unknown-global.ckpt"
+    marker = tmp_path / "must-not-exist"
+    torch.save({"array": np.array([1], dtype=np.float32)}, success_checkpoint)
+    torch.save({"payload": _ExecutablePayload(marker)}, failure_checkpoint)
+
+    # Torch's context manager removes its entire input list on exit. The helper
+    # must pass only globals it added, leaving caller-owned entries registered.
+    with torch.serialization.safe_globals([np.ndarray, np.dtype]):
+        caller_globals = list(torch.serialization.get_safe_globals())
+        with _grelu_checkpoint_safe_globals(torch):
+            torch.load(success_checkpoint, map_location="cpu", weights_only=True)
+        assert set(torch.serialization.get_safe_globals()) == set(caller_globals)
+
+        with pytest.raises(pickle.UnpicklingError, match="Unsupported global"):
+            with _grelu_checkpoint_safe_globals(torch):
+                torch.load(failure_checkpoint, map_location="cpu", weights_only=True)
+        assert set(torch.serialization.get_safe_globals()) == set(caller_globals)
+
+    assert not marker.exists()
 
 
 def test_torch_without_safe_globals_keeps_legacy_loader_behavior():

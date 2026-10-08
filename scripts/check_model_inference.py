@@ -15,7 +15,7 @@ import importlib.metadata
 import json
 import os
 import platform
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
@@ -97,6 +97,96 @@ def validate_inputs(
     provenance = dict(provenance)
     provenance.update({"model": model, "organism": organism})
     return provenance, weights
+
+
+def validate_auxiliary_inputs(
+    provenance: dict[str, Any], specifications: list[str]
+) -> list[tuple[dict[str, Any], Path]]:
+    """Validate each explicitly staged auxiliary weight against pinned provenance."""
+    records = provenance.get("auxiliary_checkpoints", [])
+    if not isinstance(records, list):
+        raise ValueError("auxiliary_checkpoints provenance must be a list")
+    expected: dict[str, dict[str, Any]] = {}
+    repo_revisions = {str(provenance["repo_id"]): str(provenance["revision"])}
+    primary_key = f"{provenance['repo_id']}/{provenance['filename']}"
+    for record in records:
+        if not isinstance(record, dict):
+            raise ValueError("Each auxiliary checkpoint provenance entry must be an object")
+        for field in ("repo_id", "filename", "revision", "source_url", "sha256"):
+            if not record.get(field):
+                raise ValueError(f"Auxiliary checkpoint provenance is missing {field}")
+        repo_id = str(record["repo_id"])
+        filename = str(record["filename"])
+        repo_parts = repo_id.split("/")
+        filename_path = PurePosixPath(filename)
+        if (
+            len(repo_parts) != 2
+            or any(part in {"", ".", ".."} for part in repo_parts)
+            or "\\" in repo_id
+        ):
+            raise ValueError(f"Auxiliary repo_id must be a normalized namespace/name: {repo_id!r}")
+        if (
+            not filename
+            or filename_path.is_absolute()
+            or filename_path.as_posix() != filename
+            or any(part in {"", ".", ".."} for part in filename_path.parts)
+            or "\\" in filename
+        ):
+            raise ValueError(f"Auxiliary filename must be a normalized relative POSIX path: {filename!r}")
+        key = f"{repo_id}/{filename}"
+        if key == primary_key:
+            raise ValueError(f"Auxiliary checkpoint {key} collides with the primary model checkpoint")
+        if key in expected:
+            raise ValueError(f"Duplicate auxiliary checkpoint provenance for {key}")
+        revision = str(record["revision"])
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+            raise ValueError(f"Auxiliary checkpoint {key} revision must be a full 40-character commit SHA")
+        digest = str(record["sha256"]).lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"Auxiliary checkpoint {key} sha256 must be a 64-character lowercase hex digest")
+        expected_url = (
+            f"https://huggingface.co/{record['repo_id']}/resolve/"
+            f"{revision}/{record['filename']}"
+        )
+        if record["source_url"] != expected_url:
+            raise ValueError(f"Auxiliary checkpoint {key} source_url must exactly match pinned URL {expected_url!r}")
+        previous_revision = repo_revisions.get(str(record["repo_id"]))
+        if previous_revision is not None and previous_revision != revision:
+            raise ValueError(
+                f"Conflicting pinned revisions for Hugging Face repo {record['repo_id']}: "
+                f"{previous_revision} and {revision}; private cache has one main ref per repo"
+            )
+        repo_revisions[str(record["repo_id"])] = revision
+        expected[key] = dict(record, revision=revision, sha256=digest)
+
+    supplied: dict[str, Path] = {}
+    for specification in specifications:
+        if "=" not in specification:
+            raise ValueError("--auxiliary-weight must be REPO_ID/FILENAME=PATH")
+        identity, raw_path = specification.split("=", 1)
+        if identity in supplied:
+            raise ValueError(f"Duplicate --auxiliary-weight for {identity}")
+        path = Path(raw_path).expanduser().resolve(strict=True)
+        if not path.is_file():
+            raise ValueError(f"Auxiliary checkpoint is not a regular file: {path}")
+        supplied[identity] = path
+    if set(supplied) != set(expected):
+        missing = sorted(set(expected) - set(supplied))
+        unexpected = sorted(set(supplied) - set(expected))
+        raise ValueError(
+            f"Auxiliary weight arguments do not match provenance; missing={missing}, unexpected={unexpected}"
+        )
+    validated = []
+    for identity, record in expected.items():
+        path = supplied[identity]
+        actual_sha = sha256_file(path)
+        if actual_sha != record["sha256"]:
+            raise ValueError(
+                f"Auxiliary checkpoint {identity} SHA-256 mismatch: "
+                f"expected {record['sha256']}, got {actual_sha}"
+            )
+        validated.append((record, path))
+    return validated
 
 
 def bind_private_hf_cache(
@@ -260,6 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--organism", choices=["human", "mouse"], default="human")
     parser.add_argument("--weights", type=Path, required=True, help="Local pretrained checkpoint")
     parser.add_argument("--provenance", type=Path, required=True, help="JSON with repo_id, filename, revision, source_url, sha256")
+    parser.add_argument("--auxiliary-weight", action="append", default=[], metavar="REPO_ID/FILENAME=PATH", help="Pinned auxiliary model weight; repeat for each provenance entry")
     parser.add_argument("--cache-dir", type=Path, required=True, help="New private HF cache under this validation run")
     parser.add_argument("--report", type=Path, help="Optional JSON report destination")
     parser.add_argument("--sequence-a", help="Optional first DNA sequence; defaults to deterministic generated DNA")
@@ -285,11 +376,20 @@ def main(argv: list[str] | None = None) -> int:
         provenance, weights = validate_inputs(
             args.model, args.organism, args.weights, args.provenance
         )
+        auxiliary_weights = validate_auxiliary_inputs(provenance, args.auxiliary_weight)
         private_cache = args.cache_dir.expanduser().resolve()
         if private_cache.exists() and any(private_cache.iterdir()):
             raise ValueError(f"Cache directory must be new and empty: {private_cache}")
         private_cache.mkdir(parents=True, exist_ok=True)
         cached_weights = bind_private_hf_cache(private_cache, provenance, weights)
+        auxiliary_bindings = [
+            {
+                "provenance": record,
+                "local_path": str(local_path),
+                "cache_path": str(bind_private_hf_cache(private_cache, record, local_path)),
+            }
+            for record, local_path in auxiliary_weights
+        ]
         tmp_dir = private_cache / "tmp"
         pycache_dir = private_cache / "pycache"
         xdg_cache_dir = private_cache / "xdg-cache"
@@ -298,6 +398,7 @@ def main(argv: list[str] | None = None) -> int:
         report.update(
             {
                 "checkpoint": {**provenance, "local_path": str(weights)},
+                "auxiliary_checkpoints": auxiliary_bindings,
                 "cache_binding": {
                     "path": str(cached_weights),
                     "revision": provenance["revision"],
@@ -364,6 +465,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         report.update(child_result)
         report["checkpoint"] = {**provenance, "local_path": str(weights)}
+        report["auxiliary_checkpoints"] = auxiliary_bindings
         report["cache_binding"] = {
             "path": str(cached_weights),
             "revision": provenance["revision"],

@@ -12,6 +12,7 @@ import pytest
 
 from scripts.check_model_inference import (
     bind_private_hf_cache,
+    validate_auxiliary_inputs,
     validate_inputs,
 )
 
@@ -145,3 +146,112 @@ def test_private_cache_refuses_to_rebind_existing_snapshot(tmp_path):
 
     with pytest.raises(ValueError, match="already bound to another file"):
         bind_private_hf_cache(tmp_path / "cache", provenance, resolved)
+
+
+def _auxiliary_record(path: Path) -> dict[str, str]:
+    repo_id = "Genentech/enformer-model"
+    filename = "human_state_dict.h5"
+    revision = "abcdef0123456789abcdef0123456789abcdef01"
+    return {
+        "repo_id": repo_id,
+        "filename": filename,
+        "revision": revision,
+        "source_url": f"https://huggingface.co/{repo_id}/resolve/{revision}/{filename}",
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+def test_validates_and_binds_auxiliary_weight_by_immutable_provenance(tmp_path):
+    auxiliary = tmp_path / "human_state_dict.h5"
+    auxiliary.write_bytes(b"auxiliary-model-weights")
+    record = _auxiliary_record(auxiliary)
+    weights = validate_auxiliary_inputs(
+        {"repo_id": "Genentech/human-mpra-gosai-2024-model", "revision": REVISION,
+         "filename": "model.ckpt", "auxiliary_checkpoints": [record]},
+        [f"{record['repo_id']}/{record['filename']}={auxiliary}"],
+    )
+    cache = tmp_path / "cache"
+    bound = bind_private_hf_cache(cache, record, weights[0][1])
+    repo_cache = cache / "hub" / "models--Genentech--enformer-model"
+
+    assert bound.resolve() == auxiliary.resolve()
+    assert bound.parent.name == record["revision"]
+    assert (repo_cache / "refs" / "main").read_text() == record["revision"]
+
+
+def test_huggingface_offline_lookup_returns_pinned_auxiliary_checkpoint(tmp_path):
+    pytest.importorskip("huggingface_hub")
+    auxiliary = tmp_path / "human_state_dict.h5"
+    auxiliary.write_bytes(b"auxiliary-model-weights")
+    record = _auxiliary_record(auxiliary)
+    validated = validate_auxiliary_inputs(
+        {"repo_id": "Genentech/human-mpra-gosai-2024-model", "revision": REVISION, "filename": "model.ckpt",
+         "auxiliary_checkpoints": [record]},
+        [f"{record['repo_id']}/{record['filename']}={auxiliary}"],
+    )
+    cache = tmp_path / "cache"
+    bind_private_hf_cache(cache, record, validated[0][1])
+    env = os.environ.copy()
+    env.update({"HF_HUB_CACHE": str(cache / "hub"), "HF_HOME": str(cache / "home"), "HF_HUB_OFFLINE": "1"})
+    code = (
+        "import sys; from huggingface_hub import hf_hub_download; "
+        "print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_files_only=True))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", code, record["repo_id"], record["filename"]],
+        env=env, capture_output=True, text=True, check=True,
+    )
+    assert Path(result.stdout.strip()).resolve() == auxiliary.resolve()
+
+
+@pytest.mark.parametrize("change", ["sha", "url", "missing", "unexpected", "duplicate", "primary-collision", "revision-conflict", "traversal"] )
+def test_rejects_auxiliary_weight_that_does_not_match_pinned_record(tmp_path, change):
+    auxiliary = tmp_path / "human_state_dict.h5"
+    auxiliary.write_bytes(b"auxiliary-model-weights")
+    record = _auxiliary_record(auxiliary)
+    specification = f"{record['repo_id']}/{record['filename']}={auxiliary}"
+    if change == "sha":
+        record["sha256"] = "0" * 64
+    elif change == "url":
+        record["source_url"] = "https://example.test/weights"
+    elif change == "missing":
+        specification = None
+    elif change == "unexpected":
+        specification = f"someone/else.ckpt={auxiliary}"
+    elif change == "duplicate":
+        specification = f"{record['repo_id']}/{record['filename']}={auxiliary}"
+    elif change == "primary-collision":
+        record["repo_id"] = "Genentech/human-mpra-gosai-2024-model"
+        record["filename"] = "model.ckpt"
+        record["source_url"] = (
+            f"https://huggingface.co/{record['repo_id']}/resolve/"
+            f"{record['revision']}/{record['filename']}"
+        )
+        specification = f"{record['repo_id']}/{record['filename']}={auxiliary}"
+    elif change == "revision-conflict":
+        record["repo_id"] = "Genentech/human-mpra-gosai-2024-model"
+        record["revision"] = "fedcba9876543210fedcba9876543210fedcba98"
+        record["source_url"] = (
+            f"https://huggingface.co/{record['repo_id']}/resolve/"
+            f"{record['revision']}/{record['filename']}"
+        )
+        specification = f"{record['repo_id']}/{record['filename']}={auxiliary}"
+    elif change == "traversal":
+        record["filename"] = "../outside.h5"
+        record["source_url"] = (
+            f"https://huggingface.co/{record['repo_id']}/resolve/"
+            f"{record['revision']}/{record['filename']}"
+        )
+        specification = f"{record['repo_id']}/{record['filename']}={auxiliary}"
+
+    specs = [] if specification is None else [specification]
+    if change == "duplicate":
+        specs.append(specification)
+    primary = {
+        "repo_id": "Genentech/human-mpra-gosai-2024-model",
+        "filename": "model.ckpt",
+        "revision": REVISION,
+        "auxiliary_checkpoints": [record],
+    }
+    with pytest.raises(ValueError):
+        validate_auxiliary_inputs(primary, specs)
