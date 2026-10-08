@@ -4,7 +4,6 @@ from pathlib import Path
 import json
 import runpy
 import shutil
-import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -61,8 +60,9 @@ def test_torch_source_commands_are_platform_selectable():
 
 
 @pytest.mark.parametrize("separate_artifact_dir", [False, True])
+@pytest.mark.parametrize("keep", [False, True])
 def test_main_records_summary_with_relative_work_dir(
-        tmp_path, monkeypatch, capsys, separate_artifact_dir):
+        tmp_path, monkeypatch, capsys, separate_artifact_dir, keep):
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     artifacts = tmp_path / "artifacts"
@@ -92,18 +92,30 @@ def test_main_records_summary_with_relative_work_dir(
 
     monkeypatch.setattr(HARNESS["venv"], "EnvBuilder", FakeEnvBuilder)
     monkeypatch.setattr(HARNESS["subprocess"], "run", fake_run)
-    argv = [str(wheel), "--work-dir", "scratch", "--keep"]
+    argv = [str(wheel), "--work-dir", "scratch"]
+    if keep:
+        argv.append("--keep")
     if separate_artifact_dir:
         argv.extend(["--artifact-dir", "artifacts"])
     monkeypatch.setattr("sys.argv", ["check_clean_install.py", *argv])
 
     HARNESS["main"]()
 
-    run_roots = list(scratch.glob("agenticcre-clean-install-*"))
-    assert len(run_roots) == 1
-    root = run_roots[0]
-    artifact_root = (artifacts / root.name if separate_artifact_dir
-                     else root / "artifacts")
+    output = capsys.readouterr().out
+    summary_line = next(line for line in output.splitlines()
+                        if line.startswith("Acceptance summary: "))
+    artifact_root = Path(summary_line.removeprefix("Acceptance summary: ")).parent
+    if separate_artifact_dir:
+        assert artifact_root.parent == artifacts
+        root = scratch / artifact_root.name
+    else:
+        assert artifact_root.parent == scratch
+        assert artifact_root.name.endswith("-artifacts")
+        root = scratch / artifact_root.name.removesuffix("-artifacts")
+    assert root.exists() is keep
+    assert (root / "venv").exists() is keep
+    assert artifact_root.exists()
+    assert not artifact_root.is_relative_to(root)
     summary = json.loads((artifact_root / "summary.json").read_text())
     assert summary["wheel"] == "agenticcre.whl"
     assert summary["installed_packages"] == []
@@ -112,4 +124,7 @@ def test_main_records_summary_with_relative_work_dir(
                   "pip-list", "cli-help", "cli-fetch-list", "installed-smoke"):
         log = (artifact_root / f"{stage}.log").read_text()
         assert "COMMAND: " in log and "CWD: " in log
-    assert "Scratch:" in capsys.readouterr().out
+    if keep:
+        assert "Scratch:" in output
+    else:
+        assert "Scratch:" not in output

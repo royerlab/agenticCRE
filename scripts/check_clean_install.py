@@ -188,7 +188,7 @@ def main():
     artifact_dir = absolute_directory(artifact_dir)
     root = Path(tempfile.mkdtemp(prefix='agenticcre-clean-install-', dir=work_dir))
     if artifact_dir == work_dir:
-        artifact_root = root / 'artifacts'
+        artifact_root = work_dir / (root.name + '-artifacts')
     else:
         artifact_root = artifact_dir / root.name
     artifact_root.mkdir()
