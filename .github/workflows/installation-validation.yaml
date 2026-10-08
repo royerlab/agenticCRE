@@ -3,6 +3,17 @@ name: Native installation validation
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "pyproject.toml"
+      - "setup.py"
+      - "setup.cfg"
+      - "MANIFEST.in"
+      - "README.md"
+      - "LICENSE"
+      - "src/**"
+      - "scripts/check_clean_install.py"
+      - ".github/requirements-ci.txt"
+      - ".github/workflows/installation-validation.yaml"
   workflow_dispatch:
 
 permissions:
