@@ -23,6 +23,23 @@ of both lanes costs at most $2.04 at current rates before included minutes
 [hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 and [runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing).
 
+## Qualified runtime matrix
+
+The supported claims are scoped to the exact runtime and hardware that completed
+a report. These are the planned CPU qualification lanes; a row becomes validated
+only after its artifact is reviewed and recorded:
+
+| Platform and Python | Runtime and model | Device | Evidence status |
+| --- | --- | --- | --- |
+| macOS 15 arm64 (M1), Python 3.11 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0 | CPU | Not run in the current workflow revision |
+| Ubuntu 24.04 x86-64, Python 3.12 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0+cpu | CPU | Not run in the current workflow revision |
+| Linux x86-64, Python 3.11 | DanioDecima public source commit `4fdf4eee7a86eab14abe040b6e6263fe906af76e`, staged epoch-5 304-head checkpoint | CPU | Separate staged-checkpoint report pending |
+
+These software smokes do not qualify Borzoi, CATlas, human Decima, other model
+versions, CUDA, or MPS inference. The Mac runner reports MPS availability, but
+MPRA-Gosai inference explicitly selects CPU. A successful Linux DanioDecima
+report applies only to its recorded staged weights and dependency versions.
+
 ## Reproduce on an Apple Silicon Mac
 
 Use native arm64 Python 3.11. The `uname` and Python checks below fail if the
@@ -55,3 +72,74 @@ claim. The
 PyTorch smoke records whether MPS is available on a host, but that field alone
 does not establish MPS inference support. Inference checks should explicitly
 select CPU unless a separate check selects and exercises MPS.
+
+## Optional pretrained DanioDecima CPU inference
+
+The opt-in `pretrained_inference` check is a separate evidence scope from the
+base install and runtime import checks. It requires an isolated environment
+with the AgenticCRE package installed, the custom DanioDecima dependencies,
+the pinned public source checkout at commit
+`4fdf4eee7a86eab14abe040b6e6263fe906af76e`, and the staged epoch-5 checkpoint
+plus its independently verified SHA256. No public checkpoint URL is recorded
+here, so the test consumes an already staged file whose digest is supplied by
+the caller. It uses CPU, 4 threads by default, and a 524,288-base deterministic
+synthetic A/C/G/T context. It does not fetch a genome or assert biological
+accuracy. The large model can use substantial RAM and CPU time; run it only in
+a provisioned environment.
+
+From the installed runtime environment, pass the source root that contains
+`lightning.py`, the local checkpoint path, and its independently verified
+lowercase SHA256:
+
+```bash
+python -I scripts/check_daniodecima_inference.py \
+  --checkpoint "$DECIMA_EPOCH5_CHECKPOINT" \
+  --checkpoint-sha256 "$DECIMA_EPOCH5_SHA256" \
+  --source-dir "$DECIMA_SOURCE_ROOT/daniodecima-main/src/decima" \
+  --source-commit 4fdf4eee7a86eab14abe040b6e6263fe906af76e \
+  --expected-heads 304 \
+  --threads 4 \
+  --output /large/scratch/agenticcre-inference/daniodecima-report.json
+```
+
+A pass means the script verified the supplied checkpoint digest and selected
+that exact file through the production checkpoint selector, loaded it through
+the production wrapper, and obtained finite 304-task vectors that repeat
+within tolerance and change when the synthetic input changes. The report
+records the source and weight hashes, package/environment provenance, input
+hash, predictions, call count, and `scientific_validation: not_assessed`.
+That evidence supports only the `pretrained_inference` software smoke for the
+reported CPU environment. It does not establish runtime portability across
+platforms or genome retrieval, biological correctness, or an MPS inference
+route. Until an executed report is recorded, this scope remains unrun.
+
+## Native CPU MPRA-Gosai inference
+
+Both native jobs run an opt-in pretrained software smoke after the base wheel
+acceptance step. Each retains that step's fresh virtual environment,
+installs the locally built `agenticcre[grelu]` wheel with dependencies resolved
+only from PyPI, and records both `pip check` and the full resolved package
+freeze. The small
+[bootstrap constraints](../../requirements/validation/grelu-bootstrap.txt)
+pin PyTorch 2.6.0, gReLU 1.1.0, and enformer-pytorch 0.8.12 for this run;
+the freeze records the rest of the resolver output and is the actual runtime
+provenance.
+
+The workflow downloads the MPRA-Gosai `model.ckpt` from the immutable
+[Hugging Face revision](https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt)
+into a private runner cache outside the uploaded evidence directory. Its
+[provenance record](../../configs/validation/grelu-mpra-gosai.json) pins that
+revision and SHA256. The inference checker verifies the digest, binds the
+checkpoint to a new private Hugging Face cache, then runs in an isolated child
+interpreter with offline model access and the installed production gReLU
+wrapper. It uses CPU and two threads, checks repeatability, finite values,
+input sensitivity, and the AgenticCRE prediction summary, and saves a JSON
+report. The workflow uploads logs, the report, and the full dependency freeze;
+it does not upload model weights, model caches, or the retained environment.
+
+This is a software smoke for one model on two native platforms. It does not
+assess scientific correctness or biological performance, and the Mac's
+available MPS backend is not used by this CPU inference. The model download
+and forward pass are bounded by step and job timeouts. Until the workflow
+produces successful reports, each platform's `pretrained_inference` scope
+remains unrun.

@@ -12,6 +12,9 @@ on:
       - "LICENSE"
       - "src/**"
       - "scripts/check_clean_install.py"
+      - "scripts/check_model_inference.py"
+      - "requirements/validation/**"
+      - "configs/validation/**"
       - ".github/requirements-ci.txt"
       - ".github/workflows/installation-validation.yaml"
   workflow_dispatch:
@@ -81,20 +84,138 @@ jobs:
           PY
 
       - name: Build wheel
+        shell: bash
         run: |
-          python -m pip install build
-          python -m build --wheel --outdir "$RUNNER_TEMP/dist"
-          python -c 'import hashlib,pathlib; [print(hashlib.sha256(p.read_bytes()).hexdigest(), p) for p in pathlib.Path("${{ runner.temp }}/dist").glob("*.whl")]'
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dist" "$RUNNER_TEMP/installation-artifacts"
+          python -m pip install build \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/build-bootstrap.log"
+          python -m build --wheel --outdir "$RUNNER_TEMP/dist" \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/build-wheel.log"
+          python -c 'import hashlib,pathlib; [print(hashlib.sha256(p.read_bytes()).hexdigest(), p) for p in pathlib.Path("${{ runner.temp }}/dist").glob("*.whl")]' \
+            | tee "$RUNNER_TEMP/installation-artifacts/wheel-sha256.log"
 
       - name: Install the built wheel in a clean environment and smoke it
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/installation-artifacts"
+          KEEP_ARGS=(--keep)
           python scripts/check_clean_install.py "$RUNNER_TEMP"/dist/*.whl \
             --work-dir "$RUNNER_TEMP" \
             --torch-source ${{ matrix.torch-source }} \
-            --artifact-dir "$RUNNER_TEMP/installation-artifacts"
+            --artifact-dir "$RUNNER_TEMP/installation-artifacts" \
+            "${KEEP_ARGS[@]}"
 
-      - name: Preserve installation evidence
+      - name: Resolve retained clean-install environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          SUMMARY="$(find "$RUNNER_TEMP/installation-artifacts" -name summary.json -type f -print -quit)"
+          test -n "$SUMMARY"
+          RUNTIME_PREFIX="$(python - "$SUMMARY" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1]) as stream:
+              summary = json.load(stream)
+          prefix = summary["smoke"]["runtime_prefix"]
+          if summary["smoke"]["runtime_system_site_packages"]:
+              raise SystemExit("Base acceptance environment unexpectedly uses system site packages")
+          print(prefix)
+          PY
+          )"
+          test -x "$RUNTIME_PREFIX/bin/python"
+          echo "RUNTIME_PREFIX=$RUNTIME_PREFIX" >> "$GITHUB_ENV"
+          echo "RUNTIME_PYTHON=$RUNTIME_PREFIX/bin/python" >> "$GITHUB_ENV"
+          echo "Retained isolated runtime: $RUNTIME_PREFIX"
+
+      - name: Install gReLU extra with bounded validation constraints
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          WHEEL_URI="$(python - "$RUNNER_TEMP/dist" <<'PY'
+          from pathlib import Path
+          import sys
+
+          wheels = list(Path(sys.argv[1]).glob("agenticcre-*.whl"))
+          if len(wheels) != 1:
+              raise SystemExit(f"Expected exactly one AgenticCRE wheel, found {len(wheels)}")
+          print(wheels[0].resolve().as_uri())
+          PY
+          )"
+          unset PIP_EXTRA_INDEX_URL PIP_INDEX_URL PIP_FIND_LINKS PIP_TRUSTED_HOST PIP_NO_INDEX
+          export PIP_CONFIG_FILE=/dev/null
+          "$RUNTIME_PYTHON" -m pip install \
+            --index-url https://pypi.org/simple \
+            --constraint requirements/validation/grelu-bootstrap.txt \
+            "agenticcre[grelu] @ ${WHEEL_URI}" \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/grelu-install.log"
+
+      - name: Check and record optional-runtime environment
+        if: always() && env.RUNTIME_PYTHON != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          CHECK_STATUS=0
+          FREEZE_STATUS=0
+          LIST_STATUS=0
+          "$RUNTIME_PYTHON" -m pip check \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/grelu-pip-check.log" || CHECK_STATUS=$?
+          "$RUNTIME_PYTHON" -m pip freeze --all \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/grelu-freeze.txt" || FREEZE_STATUS=$?
+          "$RUNTIME_PYTHON" -m pip list --format=json \
+            > "$RUNNER_TEMP/installation-artifacts/grelu-pip-list.json" \
+            2> "$RUNNER_TEMP/installation-artifacts/grelu-pip-list.log" || LIST_STATUS=$?
+          if (( CHECK_STATUS != 0 || FREEZE_STATUS != 0 || LIST_STATUS != 0 )); then
+            exit 1
+          fi
+
+      - name: Download pinned MPRA-Gosai checkpoint outside upload artifacts
+        timeout-minutes: 5
+        shell: bash
+        env:
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          "$RUNTIME_PYTHON" - <<'PY' 2>&1 | tee "$RUNNER_TEMP/installation-artifacts/mpra-download.log"
+          import json
+          import os
+          from pathlib import Path
+          from huggingface_hub import hf_hub_download
+
+          provenance = json.loads(Path("configs/validation/grelu-mpra-gosai.json").read_text())
+          path = hf_hub_download(
+              repo_id=provenance["repo_id"],
+              filename=provenance["filename"],
+              revision=provenance["revision"],
+              cache_dir=str(Path(os.environ["RUNNER_TEMP"]) / "mpra-gosai-download-cache"),
+          )
+          print(path)
+          PY
+          CHECKPOINT_PATH="$(tail -n 1 "$RUNNER_TEMP/installation-artifacts/mpra-download.log")"
+          test -f "$CHECKPOINT_PATH"
+          echo "$CHECKPOINT_PATH" > "$RUNNER_TEMP/mpra-gosai-checkpoint-path.txt"
+          echo "Pinned MPRA-Gosai weights downloaded to private runner cache."
+
+      - name: Run isolated production-wrapper CPU inference
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          CHECKPOINT_PATH="$(cat "$RUNNER_TEMP/mpra-gosai-checkpoint-path.txt")"
+          "$RUNTIME_PYTHON" -I scripts/check_model_inference.py \
+            --model mpra-gosai \
+            --weights "$CHECKPOINT_PATH" \
+            --provenance "$GITHUB_WORKSPACE/configs/validation/grelu-mpra-gosai.json" \
+            --cache-dir "$RUNNER_TEMP/mpra-gosai-private-hf-cache" \
+            --report "$RUNNER_TEMP/installation-artifacts/runtime-inference.json" \
+            --threads 2 \
+            2>&1 | tee "$RUNNER_TEMP/installation-artifacts/runtime-inference.log"
+
+      - name: Preserve installation evidence (never weights or environments)
         if: always()
         uses: actions/upload-artifact@v4
         with:
