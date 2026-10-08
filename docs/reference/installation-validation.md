@@ -10,8 +10,8 @@ have a 30-minute timeout, read-only repository permissions, and no secrets.
 
 | Platform | Python | Base installation | Runtime import | Synthetic inference | Pretrained inference |
 | --- | --- | --- | --- | --- | --- |
-| Linux x86-64 (`ubuntu-24.04`) | 3.12 | Not run by this workflow until its PR job completes | Not run | Not run | Not run |
-| macOS arm64 (`macos-15`, Apple M1) | 3.11 | Not run by this workflow until its PR job completes | Not run | Not run | Not run |
+| Linux x86-64 (`ubuntu-24.04`) | 3.12 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
+| macOS arm64 (`macos-15`, Apple M1) | 3.11 | Passed in run 37828208922 | Passed in run 37828208922 | Not run | Initial pretrained attempt failed because the auxiliary Enformer file was not staged; rerun pending |
 
 GitHub documents standard macOS arm64 runners for private repositories. These
 jobs use `macos-15` and `ubuntu-24.04`, not larger runners. For a private repo,
@@ -31,8 +31,8 @@ only after its artifact is reviewed and recorded:
 
 | Platform and Python | Runtime and model | Device | Evidence status |
 | --- | --- | --- | --- |
-| macOS 15 arm64 (M1), Python 3.11 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0 | CPU | Not run in the current workflow revision |
-| Ubuntu 24.04 x86-64, Python 3.12 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0+cpu | CPU | Not run in the current workflow revision |
+| macOS 15 arm64 (M1), Python 3.11 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0 | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
+| Ubuntu 24.04 x86-64, Python 3.12 | gReLU 1.1.0, MPRA-Gosai, PyTorch 2.6.0+cpu | CPU | Initial run failed at auxiliary Enformer lookup; pinned auxiliary staging added, rerun pending |
 | Linux x86-64, Python 3.11 | DanioDecima public source commit `4fdf4eee7a86eab14abe040b6e6263fe906af76e`, staged epoch-5 304-head checkpoint | CPU | Separate staged-checkpoint report pending |
 
 These software smokes do not qualify Borzoi, CATlas, human Decima, other model
@@ -129,13 +129,20 @@ The workflow downloads the MPRA-Gosai `model.ckpt` from the immutable
 [Hugging Face revision](https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt)
 into a private runner cache outside the uploaded evidence directory. Its
 [provenance record](../../configs/validation/grelu-mpra-gosai.json) pins that
-revision and SHA256. The inference checker verifies the digest, binds the
-checkpoint to a new private Hugging Face cache, then runs in an isolated child
-interpreter with offline model access and the installed production gReLU
-wrapper. It uses CPU and two threads, checks repeatability, finite values,
-input sensitivity, and the AgenticCRE prediction summary, and saves a JSON
-report. The workflow uploads logs, the report, and the full dependency freeze;
-it does not upload model weights, model caches, or the retained environment.
+revision and SHA256. gReLU's public `EnformerPretrainedModel` constructor also
+requires `human_state_dict.h5`; this is a separate 985 MB initialization
+dependency, not included in MPRA-Gosai's fine-tuned checkpoint. The provenance
+record pins its repository revision and LFS SHA256 as well. The workflow checks
+that the runner has sufficient free space, downloads and verifies both files
+into private runner caches outside the uploaded evidence directory, and passes
+the auxiliary file explicitly to the checker. The checker binds both exact
+files in a new private Hugging Face cache before enabling offline model access,
+then runs in an isolated child interpreter with the installed production
+gReLU wrapper. It uses CPU and two threads, checks both digests, repeatability,
+finite values, input sensitivity, and the AgenticCRE prediction summary, and
+saves a JSON report containing the weight hashes. The workflow uploads logs,
+the report, and the full dependency freeze; it does not upload model weights,
+model caches, or the retained environment.
 
 This is a software smoke for one model on two native platforms. It does not
 assess scientific correctness or biological performance, and the Mac's
