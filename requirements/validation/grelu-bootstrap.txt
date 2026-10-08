@@ -1,0 +1,4 @@
+# Bounded cross-platform inference acceptance pins. This is not a production lock.
+torch==2.6.0
+grelu==1.1.0
+enformer-pytorch==0.8.12

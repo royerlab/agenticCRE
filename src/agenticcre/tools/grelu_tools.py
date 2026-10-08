@@ -27,6 +27,7 @@ existing `zebrafish_decima_tools.py` path.
 from __future__ import annotations
 
 import csv
+from contextlib import contextmanager
 import os
 import time
 import warnings
@@ -34,6 +35,61 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
+
+
+@contextmanager
+def _grelu_checkpoint_safe_globals(torch_module):
+    """Allow the NumPy metadata serialized by public gReLU Lightning checkpoints.
+
+    PyTorch 2.6 defaults to weights-only checkpoint loading. Older gReLU
+    checkpoints store NumPy arrays in their metadata, so allow only NumPy's
+    reconstruction and dtype classes while the checkpoint is loaded. Any other
+    global remains subject to PyTorch's default rejection. Torch versions that
+    predate the safe-global API retain their existing loader behavior.
+    """
+    serialization = torch_module.serialization
+    safe_globals = getattr(serialization, "safe_globals", None)
+    get_safe_globals = getattr(serialization, "get_safe_globals", None)
+    if not callable(safe_globals) or not callable(get_safe_globals):
+        yield
+        return
+
+    import numpy as np
+
+    # NumPy 1.26 also exposes an internal `_core` compatibility shim, but it
+    # lacks `multiarray`; NumPy 2.x moved the implementation there.
+    numpy_core = getattr(np, "_core", None)
+    if numpy_core is None or not hasattr(numpy_core, "multiarray"):
+        numpy_core = np.core
+    reconstruct = numpy_core.multiarray._reconstruct
+    reconstruct_names = {
+        "numpy.core.multiarray._reconstruct",
+        f"{reconstruct.__module__}.{reconstruct.__name__}",
+    }
+    # Named aliases were added to the public API in Torch 2.6. On 2.5 and
+    # earlier, safe_globals expects callable/class entries only; the callable's
+    # own module name is correct for NumPy 1.x checkpoints. Keep the canonical
+    # legacy alias for Torch 2.6+ so NumPy 2 can read older NumPy 1 metadata.
+    torch_version = getattr(torch_module, "__version__", "0")
+    try:
+        version_parts = tuple(
+            int(part) for part in torch_version.split("+", 1)[0].split(".")[:2]
+        )
+    except (AttributeError, TypeError, ValueError):
+        version_parts = (0, 0)
+    reconstruct_entries = (
+        [(reconstruct, name) for name in sorted(reconstruct_names)]
+        if version_parts >= (2, 6)
+        else [reconstruct]
+    )
+    allowed = [*reconstruct_entries, np.ndarray, np.dtype, type(np.dtype(np.float32))]
+    # `safe_globals.__exit__` removes entries it receives, including ones a
+    # caller had already registered. Add only the entries this context owns so
+    # nested or process-wide caller allowlists remain intact after loading.
+    caller_globals = get_safe_globals()
+    scoped_globals = [entry for entry in allowed if entry not in caller_globals]
+    with safe_globals(scoped_globals):
+        yield
 
 
 def resolve_grelu_device(device: Optional[Union[str, int]] = None) -> Union[str, int]:
@@ -164,11 +220,12 @@ class GReLUTools:
             f"Loading gReLU model {self.config['repo_id']} "
             f"(filename={self.config['filename']}, device={self.device})..."
         )
-        self._model = resources.load_model(
-            repo_id=self.config["repo_id"],
-            filename=self.config["filename"],
-            device=self.device,
-        )
+        with _grelu_checkpoint_safe_globals(self._torch):
+            self._model = resources.load_model(
+                repo_id=self.config["repo_id"],
+                filename=self.config["filename"],
+                device=self.device,
+            )
         self._model.eval()
 
         self._tasks_df = pd.DataFrame(self._model.data_params["tasks"])

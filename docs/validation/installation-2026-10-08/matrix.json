@@ -1,0 +1,447 @@
+{
+  "schema_version": 1,
+  "source_revision": "8794c1b6bb7d211bc30fb5f63c9f4eee9aae03ad",
+  "runs": [
+    {
+      "id": "macos-py311-base",
+      "status": "passed",
+      "scope": "base_installation",
+      "source_revision": "8794c1b6bb7d211bc30fb5f63c9f4eee9aae03ad",
+      "environment": {
+        "os": "Darwin",
+        "os_version": "24.6.0",
+        "architecture": "arm64",
+        "python": "3.11.9",
+        "isolation": "hosted_vm",
+        "system_site_packages": false,
+        "runner": "GitHub macos-15 hosted runner",
+        "device": "cpu"
+      },
+      "wheel": {
+        "name": "agenticcre-0.0.0-py3-none-any.whl",
+        "sha256": "a22e04d169696ce9d0285f069e08cac3c844c93fc57f8ff9d18701a459ff44ae"
+      },
+      "checks": {
+        "pip_check": {
+          "status": "passed",
+          "details": "No broken requirements found."
+        },
+        "installed_origin": {
+          "status": "passed",
+          "details": "Package installed under fresh venv; no system-site packages."
+        },
+        "cli": {
+          "status": "passed",
+          "details": "Installed CLI help and data inventory passed outside source checkout."
+        },
+        "mcp_transport": {
+          "status": "passed",
+          "details": "Six servers expose 64 tools; analysis.pareto_rank executed through real stdio transport."
+        },
+        "package_resources": {
+          "status": "passed",
+          "details": "Installed package resource and optional-runtime diagnostics passed."
+        }
+      },
+      "artifacts": {
+        "base_report": "macos-py311-base.json",
+        "inference_report": "macos-py311-mpra.json",
+        "runtime_packages": "macos-py311-packages.json",
+        "dependency_constraints": "../../../requirements/validation/2026-10-08/macos-py311-mpra.txt",
+        "workflow": "https://github.com/royerlab/agenticCRE/actions/runs/37831005421"
+      },
+      "limitations": [
+        "MCP analysis executes a resource-free operation; this is not a model-backed full design workflow."
+      ]
+    },
+    {
+      "id": "macos-py311-mpra",
+      "status": "passed",
+      "scope": "pretrained_inference",
+      "source_revision": "8794c1b6bb7d211bc30fb5f63c9f4eee9aae03ad",
+      "environment": {
+        "os": "Darwin",
+        "os_version": "24.6.0",
+        "architecture": "arm64",
+        "python": "3.11.9",
+        "isolation": "hosted_vm",
+        "system_site_packages": false,
+        "runner": "GitHub macos-15 hosted runner",
+        "device": "cpu"
+      },
+      "wheel": {
+        "name": "agenticcre-0.0.0-py3-none-any.whl",
+        "sha256": "a22e04d169696ce9d0285f069e08cac3c844c93fc57f8ff9d18701a459ff44ae"
+      },
+      "checks": {
+        "pip_check": {
+          "status": "passed",
+          "details": "All installed packages compatible; resolved dependencies recorded."
+        },
+        "installed_origin": {
+          "status": "passed",
+          "details": "Installed package path is inside an isolated virtual environment."
+        },
+        "weights_verified": {
+          "status": "passed",
+          "details": "Primary and auxiliary checkpoint SHA256 digests verified before model construction; Hugging Face offline during loading."
+        },
+        "production_wrapper": {
+          "status": "passed",
+          "details": "Real GReLUTools checkpoint loader and predict_activity aggregation executed on CPU."
+        },
+        "finite_output": {
+          "status": "passed",
+          "details": "All raw values and wrapper summary values finite."
+        },
+        "output_shape": {
+          "status": "passed",
+          "details": "[1, 3, 1]; 3 task metadata entries and wrapper tracks agree."
+        },
+        "repeatability": {
+          "status": "passed",
+          "details": "Repeated input max absolute delta 0.0 (atol=1e-6)."
+        },
+        "input_sensitivity": {
+          "status": "passed",
+          "details": "Changed 200-base input max absolute delta 6.975120544433594. Both input hashes in raw report."
+        }
+      },
+      "model": {
+        "name": "mpra-gosai",
+        "weights_sha256": "0ac1618305b3f083facc1328d134d55fd4d90402ae258237458c6f3b27464b57",
+        "source": "https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt",
+        "revision": "8c44633863ab457833767dfca08d5db330bf22cc",
+        "input_sha256": "2da1b55ddf19dbbbb50a561b0476995c5c236fd1c3d4eabe463476f86f8542ce",
+        "output_shape": [
+          1,
+          3,
+          1
+        ],
+        "device": "cpu",
+        "auxiliary_weights": [
+          {
+            "name": "Genentech/enformer-model/human_state_dict.h5",
+            "source": "https://huggingface.co/Genentech/enformer-model/resolve/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5",
+            "revision": "eaadc28563b1532e3ac3e8fa52bad73f32dac2bf",
+            "weights_sha256": "b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f"
+          }
+        ]
+      },
+      "artifacts": {
+        "base_report": "macos-py311-base.json",
+        "inference_report": "macos-py311-mpra.json",
+        "runtime_packages": "macos-py311-packages.json",
+        "dependency_constraints": "../../../requirements/validation/2026-10-08/macos-py311-mpra.txt",
+        "workflow": "https://github.com/royerlab/agenticCRE/actions/runs/37831005421"
+      },
+      "limitations": [
+        "Software inference with synthetic DNA; biological accuracy and a full agent workflow were not assessed.",
+        "CPU only; model.input_sha256 is sequence A, with both sequence hashes preserved in the raw report."
+      ]
+    },
+    {
+      "id": "ubuntu-py312-base",
+      "status": "passed",
+      "scope": "base_installation",
+      "source_revision": "8794c1b6bb7d211bc30fb5f63c9f4eee9aae03ad",
+      "environment": {
+        "os": "Linux",
+        "os_version": "6.17.0-1022-azure",
+        "architecture": "x86_64",
+        "python": "3.12.15",
+        "isolation": "hosted_vm",
+        "system_site_packages": false,
+        "runner": "GitHub ubuntu-24.04 hosted runner",
+        "device": "cpu"
+      },
+      "wheel": {
+        "name": "agenticcre-0.0.0-py3-none-any.whl",
+        "sha256": "0d010133d93eb34b8ff88776b006ab95503834efaa3a940711299561680fd6b4"
+      },
+      "checks": {
+        "pip_check": {
+          "status": "passed",
+          "details": "No broken requirements found."
+        },
+        "installed_origin": {
+          "status": "passed",
+          "details": "Package installed under fresh venv; no system-site packages."
+        },
+        "cli": {
+          "status": "passed",
+          "details": "Installed CLI help and data inventory passed outside source checkout."
+        },
+        "mcp_transport": {
+          "status": "passed",
+          "details": "Six servers expose 64 tools; analysis.pareto_rank executed through real stdio transport."
+        },
+        "package_resources": {
+          "status": "passed",
+          "details": "Installed package resource and optional-runtime diagnostics passed."
+        }
+      },
+      "artifacts": {
+        "base_report": "ubuntu-py312-base.json",
+        "inference_report": "ubuntu-py312-mpra.json",
+        "runtime_packages": "ubuntu-py312-packages.json",
+        "dependency_constraints": "../../../requirements/validation/2026-10-08/ubuntu-py312-mpra.txt",
+        "workflow": "https://github.com/royerlab/agenticCRE/actions/runs/37831005421"
+      },
+      "limitations": [
+        "MCP analysis executes a resource-free operation; this is not a model-backed full design workflow."
+      ]
+    },
+    {
+      "id": "ubuntu-py312-mpra",
+      "status": "passed",
+      "scope": "pretrained_inference",
+      "source_revision": "8794c1b6bb7d211bc30fb5f63c9f4eee9aae03ad",
+      "environment": {
+        "os": "Linux",
+        "os_version": "6.17.0-1022-azure",
+        "architecture": "x86_64",
+        "python": "3.12.15",
+        "isolation": "hosted_vm",
+        "system_site_packages": false,
+        "runner": "GitHub ubuntu-24.04 hosted runner",
+        "device": "cpu"
+      },
+      "wheel": {
+        "name": "agenticcre-0.0.0-py3-none-any.whl",
+        "sha256": "0d010133d93eb34b8ff88776b006ab95503834efaa3a940711299561680fd6b4"
+      },
+      "checks": {
+        "pip_check": {
+          "status": "passed",
+          "details": "All installed packages compatible; resolved dependencies recorded."
+        },
+        "installed_origin": {
+          "status": "passed",
+          "details": "Installed package path is inside an isolated virtual environment."
+        },
+        "weights_verified": {
+          "status": "passed",
+          "details": "Primary and auxiliary checkpoint SHA256 digests verified before model construction; Hugging Face offline during loading."
+        },
+        "production_wrapper": {
+          "status": "passed",
+          "details": "Real GReLUTools checkpoint loader and predict_activity aggregation executed on CPU."
+        },
+        "finite_output": {
+          "status": "passed",
+          "details": "All raw values and wrapper summary values finite."
+        },
+        "output_shape": {
+          "status": "passed",
+          "details": "[1, 3, 1]; 3 task metadata entries and wrapper tracks agree."
+        },
+        "repeatability": {
+          "status": "passed",
+          "details": "Repeated input max absolute delta 0.0 (atol=1e-6)."
+        },
+        "input_sensitivity": {
+          "status": "passed",
+          "details": "Changed 200-base input max absolute delta 6.975107669830322. Both input hashes in raw report."
+        }
+      },
+      "model": {
+        "name": "mpra-gosai",
+        "weights_sha256": "0ac1618305b3f083facc1328d134d55fd4d90402ae258237458c6f3b27464b57",
+        "source": "https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt",
+        "revision": "8c44633863ab457833767dfca08d5db330bf22cc",
+        "input_sha256": "2da1b55ddf19dbbbb50a561b0476995c5c236fd1c3d4eabe463476f86f8542ce",
+        "output_shape": [
+          1,
+          3,
+          1
+        ],
+        "device": "cpu",
+        "auxiliary_weights": [
+          {
+            "name": "Genentech/enformer-model/human_state_dict.h5",
+            "source": "https://huggingface.co/Genentech/enformer-model/resolve/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5",
+            "revision": "eaadc28563b1532e3ac3e8fa52bad73f32dac2bf",
+            "weights_sha256": "b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f"
+          }
+        ]
+      },
+      "artifacts": {
+        "base_report": "ubuntu-py312-base.json",
+        "inference_report": "ubuntu-py312-mpra.json",
+        "runtime_packages": "ubuntu-py312-packages.json",
+        "dependency_constraints": "../../../requirements/validation/2026-10-08/ubuntu-py312-mpra.txt",
+        "workflow": "https://github.com/royerlab/agenticCRE/actions/runs/37831005421"
+      },
+      "limitations": [
+        "Software inference with synthetic DNA; biological accuracy and a full agent workflow were not assessed.",
+        "CPU only; model.input_sha256 is sequence A, with both sequence hashes preserved in the raw report."
+      ]
+    },
+    {
+      "id": "linux-py312-mpra",
+      "status": "passed",
+      "scope": "pretrained_inference",
+      "source_revision": "7d6e07c99ce36115fc28732dae48203192ce9cff",
+      "environment": {
+        "os": "Linux",
+        "os_version": "4.18.0-553.33.1.el8_10.x86_64",
+        "architecture": "x86_64",
+        "python": "3.12.12",
+        "isolation": "fresh_venv",
+        "system_site_packages": false,
+        "runner": "Independent local Linux environment",
+        "device": "cpu"
+      },
+      "wheel": {
+        "name": "agenticcre-0.0.0-py3-none-any.whl",
+        "sha256": "5cb99cc2c5aed8a0f60bbd3bf7e4e6519cd44f64f0e5e48584c4318fc65715cd"
+      },
+      "checks": {
+        "pip_check": {
+          "status": "passed",
+          "details": "All installed packages compatible; resolved dependencies recorded."
+        },
+        "installed_origin": {
+          "status": "passed",
+          "details": "Installed package path is inside an isolated virtual environment."
+        },
+        "weights_verified": {
+          "status": "passed",
+          "details": "Primary and auxiliary checkpoint SHA256 digests verified before model construction; Hugging Face offline during loading."
+        },
+        "production_wrapper": {
+          "status": "passed",
+          "details": "Real GReLUTools checkpoint loader and predict_activity aggregation executed on CPU."
+        },
+        "finite_output": {
+          "status": "passed",
+          "details": "All raw values and wrapper summary values finite."
+        },
+        "output_shape": {
+          "status": "passed",
+          "details": "[1, 3, 1]; 3 task metadata entries and wrapper tracks agree."
+        },
+        "repeatability": {
+          "status": "passed",
+          "details": "Repeated input max absolute delta 0.0 (atol=1e-6)."
+        },
+        "input_sensitivity": {
+          "status": "passed",
+          "details": "Changed 200-base input max absolute delta 6.9751176834106445. Both input hashes in raw report."
+        }
+      },
+      "model": {
+        "name": "mpra-gosai",
+        "weights_sha256": "0ac1618305b3f083facc1328d134d55fd4d90402ae258237458c6f3b27464b57",
+        "source": "https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt",
+        "revision": "8c44633863ab457833767dfca08d5db330bf22cc",
+        "input_sha256": "2da1b55ddf19dbbbb50a561b0476995c5c236fd1c3d4eabe463476f86f8542ce",
+        "output_shape": [
+          1,
+          3,
+          1
+        ],
+        "device": "cpu",
+        "auxiliary_weights": [
+          {
+            "name": "Genentech/enformer-model/human_state_dict.h5",
+            "source": "https://huggingface.co/Genentech/enformer-model/resolve/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5",
+            "revision": "eaadc28563b1532e3ac3e8fa52bad73f32dac2bf",
+            "weights_sha256": "b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f"
+          }
+        ]
+      },
+      "artifacts": {
+        "inference_report": "linux-py312-mpra.json",
+        "receipt": "linux-py312-receipt.json",
+        "dependency_constraints": "../../../requirements/validation/2026-10-08/linux-x86_64-py312-mpra.txt"
+      },
+      "limitations": [
+        "Software inference with synthetic DNA; biological accuracy and a full agent workflow were not assessed.",
+        "CPU only; model.input_sha256 is sequence A, with both sequence hashes preserved in the raw report."
+      ]
+    },
+    {
+      "id": "linux-py311-danio",
+      "status": "passed",
+      "scope": "pretrained_inference",
+      "source_revision": "5b9039949648c1d9e5bf453b841b0321f189705f",
+      "environment": {
+        "os": "Linux",
+        "os_version": "4.18.0-553.33.1.el8_10.x86_64",
+        "architecture": "x86_64",
+        "python": "3.11.13",
+        "isolation": "fresh_venv",
+        "system_site_packages": false,
+        "runner": "Independent local Linux environment",
+        "device": "cpu"
+      },
+      "wheel": {
+        "name": "agenticcre-0.0.0-py3-none-any.whl",
+        "sha256": "4bce78ec9d41f1e6220cc6368e42dd1283a80591c336446eace82b9c6b9c7e11"
+      },
+      "checks": {
+        "pip_check": {
+          "status": "passed",
+          "details": "No broken requirements found."
+        },
+        "installed_origin": {
+          "status": "passed",
+          "details": "Package installed inside independently provisioned venv; no system-site packages."
+        },
+        "weights_verified": {
+          "status": "passed",
+          "details": "SHA256 verified for staged epoch-5 checkpoint and production selector chose that exact file."
+        },
+        "production_wrapper": {
+          "status": "passed",
+          "details": "Pristine public source at pinned commit; three real ZebrafishDecimaTools predictions."
+        },
+        "finite_output": {
+          "status": "passed",
+          "details": "All 304-task values finite on all three calls."
+        },
+        "output_shape": {
+          "status": "passed",
+          "details": "One-dimensional 304-task vectors agree with model task metadata."
+        },
+        "repeatability": {
+          "status": "passed",
+          "details": "Same-input outputs stable within rtol=1e-5, atol=1e-8."
+        },
+        "input_sensitivity": {
+          "status": "passed",
+          "details": "Changed 200-base input in deterministic full context: max absolute delta 0.05614429712295532."
+        }
+      },
+      "model": {
+        "name": "DanioDecima epoch-5 Zebrahub 304-head",
+        "source": "Separately staged epoch5-bestval.ckpt; immutable identity is its SHA256. Runtime source: https://github.com/czbiohub-sf/DanioDecima/tree/4fdf4eee7a86eab14abe040b6e6263fe906af76e",
+        "weights_sha256": "e31a2f2c96da4f1e9493139847e40d2d91fd352e3825b9fbae5ab9d119d56642",
+        "input_sha256": "93e1c0ef458504c90e3553a1864e36e3f62411c1fe8307ce899f36b444f49993",
+        "output_shape": [
+          304
+        ],
+        "device": "cpu"
+      },
+      "artifacts": {
+        "inference_report": "linux-py311-danio-inference.json",
+        "receipt": "linux-py311-danio-receipt.json",
+        "dependency_constraints": "../../../requirements/validation/2026-10-08/linux-x86_64-py311-danio.txt"
+      },
+      "limitations": [
+        "Checkpoint was staged independently; the public corrected-checkpoint download route was not exercised.",
+        "Input fixture is deterministic synthetic DNA in a 524288-base context; reference-genome retrieval and biological accuracy were not assessed.",
+        "Danio acceptance source revision differs from the final gReLU compatibility changes; the Danio production path is unchanged."
+      ]
+    }
+  ],
+  "limitations": [
+    "This matrix establishes software installation and CPU inference for these explicit combinations, not all advertised models or devices.",
+    "Windows, CUDA, MPS inference, Mac DanioDecima, Borzoi, CATlas and human Decima are unqualified by these runs.",
+    "No paid design LLM, scheduler submission, reference-genome acquisition, or full discovery/design workflow was tested.",
+    "Fresh dependencies came from public package indexes. Danio runtime source was anonymously fetched from its public pinned commit; its checkpoint was separately staged.",
+    "Wheel hashes vary by build; each actual wheel identity is recorded separately. Raw receipts preserve original paths as evidence, not portable setup instructions."
+  ]
+}

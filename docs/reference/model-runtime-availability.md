@@ -10,10 +10,11 @@ data. An import check does not establish successful checkpoint loading or infere
 Use a separate Python environment, then install the optional runtime:
 
 ```bash
-python3.10 -m venv .venv-grelu
+python3.11 -m venv .venv-grelu
 source .venv-grelu/bin/activate
 python -m pip install --upgrade pip
-python -m pip install '.[grelu]'   # from an AgenticCRE checkout
+# Install the CPU/CUDA PyTorch build appropriate for your platform first.
+python -m pip install -c requirements/validation/grelu-bootstrap.txt '.[grelu]'
 python -m agenticcre.model_runtime --runtime grelu
 ```
 
@@ -29,24 +30,37 @@ The human Decima loader uses a separate implementation; see
 `scripts/envs/create_grelu_decima_hf.sh`. These packages do not supply the custom
 zebrafish DanioDecima implementation.
 
-The base Linux/Python 3.10 wheel acceptance check verifies isolated installation of
-the declared base dependencies, MCP registration, one resource-free analysis call,
-and actionable errors when optional runtimes are absent. Runtime availability unit
-tests exercise these guards with mocks. Neither check installs the optional gReLU
-extra or validates its full native environment, public checkpoint loading, or model
-inference. Clean-install scientific runtime and inference remain unverified. An additional
-import-only probe in the existing laboratory environment is recorded below.
-On 2026-10-01, pip 26.2.1 resolved `grelu==1.1.0` to 151 packages and
-`.[grelu]` to 207 packages on Linux x86-64/Python 3.10. The proposed environment
-selected NumPy 2.2.6, PyTorch 2.14.1, and PyTorch Lightning 2.6.6. Those are
-resolver results, not a tested compatibility lock. Installing the actual gReLU
-wheel alone with `--no-deps` in a clean venv predictably failed its import at
-missing `huggingface_hub`; no clean native-runtime import or inference success
-is claimed.
+## Executed installation and inference checks
 
-CPU is an inference device option; large Borzoi windows can be impractically slow
-or memory intensive. CUDA use depends on a compatible PyTorch build, driver, and
-GPU memory. macOS, Windows, and MPS have not been qualified by these probes.
+The [installation validation procedure](installation-validation.md) builds a wheel,
+installs it in a fresh environment, checks dependencies and installed package
+origins, enumerates all six MCP servers, and makes a real analysis call through
+MCP stdio. Native Apple Silicon/macOS Python 3.11 and Ubuntu Python 3.12 base
+installations passed on 2026-10-08, alongside an independent Linux Python 3.11
+installation. These are native environments; a Linux host was not presented as
+an emulated Mac. The [executed evidence matrix](../validation/installation-2026-10-08/README.md)
+records each scope separately. Both native platforms and an independent Linux
+Python 3.12 environment also passed real MPRA-Gosai CPU inference with pinned
+primary and auxiliary weights in an offline model cache.
+
+For the optional runtime, use the validation constraints and per-environment
+resolved dependencies linked from that procedure. The exercised bootstrap pins
+gReLU 1.1.0, PyTorch 2.6.0, and enformer-pytorch 0.8.12. Install the desired PyTorch
+build first, then resolve the extra against PyPI with those constraints. A
+PyTorch-only index can contain stale copies of other packages; mixing it into the
+optional-extra resolution changed dependency selection in our tests.
+
+A clean Linux CPU DanioDecima run loaded verified pretrained weights and produced
+304 finite predictions, stable repeated outputs, and different outputs after an
+input change. That test uses deterministic synthetic DNA to check software
+execution. It does not establish biological accuracy, reference-genome retrieval,
+or a complete discovery workflow. The checkpoint was staged separately; public
+checkpoint publication is tracked independently.
+
+CPU is an inference device option; large Borzoi windows can be slow or memory
+intensive. CUDA needs a compatible PyTorch build, driver, and GPU memory. Windows,
+CUDA, MPS inference, and untested model/platform combinations are not qualified by
+these checks. A successful native Mac CPU test does not establish MPS support.
 
 ## Custom zebrafish DanioDecima implementation
 
@@ -113,9 +127,11 @@ initialization failures, including native ABI `ValueError` and dependency
 `RuntimeError` failures, retain their original cause in the actionable error
 before checkpoint access.
 
-A reproducible scientific runtime still requires a validated isolated dependency
-environment and an actual public-checkpoint smoke. No checkpoint was loaded by
-this probe, and checkpoint identity/mismatch work remains separate (issue #347).
+The October 5 import-only probe did not load a checkpoint. The October 8 clean
+Linux acceptance test additionally loaded the separately staged, SHA256-verified
+best-validation checkpoint with this pinned source and exercised three production
+predictions. Public checkpoint acquisition remains outside that staged test;
+checkpoint publication is tracked separately in issue #347.
 
 The small, already committed temporal task mapping is bundled in both wheels and
 source distributions, so stage validation no longer requires a source checkout.
@@ -149,5 +165,6 @@ A public minimum discovery-to-design workflow cannot yet be promised. Its requir
 subset depends on the selected RNA, ATAC, and embedding analyses. Maintainers must
 choose that supported workflow and publish its required artifacts with immutable
 source identifiers, checksums, licenses, and schema versions; then run it with an
-empty cache and no laboratory storage. Issues #345 and #349 remain open until
-those release steps and the corresponding clean runtime/workflow checks pass.
+empty cache and no laboratory storage. The runtime installation criteria in #345 are covered by the executed matrix.
+Issue #349 still tracks data publication and the corresponding clean discovery
+workflow; runtime installation alone does not satisfy that release gate.

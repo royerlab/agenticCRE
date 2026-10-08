@@ -1,0 +1,20 @@
+{
+  "source_commit": "7d6e07c99ce36115fc28732dae48203192ce9cff",
+  "wheel_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/wheels/final/agenticcre-0.0.0-py3-none-any.whl",
+  "wheel_sha256": "5cb99cc2c5aed8a0f60bbd3bf7e4e6519cd44f64f0e5e48584c4318fc65715cd",
+  "runtime": {
+    "python": "3.12.12",
+    "executable": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/runtime312/../scratch/runtime312/venv/bin/python",
+    "prefix": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/venv",
+    "base_prefix": "/usr",
+    "include_system_site_packages": false
+  },
+  "resolver_constraints": {
+    "torch": "2.6.0+cpu",
+    "enformer_pytorch": "0.8.12",
+    "index": "https://pypi.org/simple"
+  },
+  "dependency_check": "uv pip check passed; 195 packages checked",
+  "freeze_path": "resolved-freeze.txt",
+  "inference_report": "grelu-mpra-smoke-pinned.json"
+}

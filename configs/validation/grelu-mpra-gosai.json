@@ -1,0 +1,17 @@
+{
+  "repo_id": "Genentech/human-mpra-gosai-2024-model",
+  "filename": "model.ckpt",
+  "revision": "8c44633863ab457833767dfca08d5db330bf22cc",
+  "source_url": "https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt",
+  "sha256": "0ac1618305b3f083facc1328d134d55fd4d90402ae258237458c6f3b27464b57",
+  "auxiliary_checkpoints": [
+    {
+      "repo_id": "Genentech/enformer-model",
+      "filename": "human_state_dict.h5",
+      "revision": "eaadc28563b1532e3ac3e8fa52bad73f32dac2bf",
+      "source_url": "https://huggingface.co/Genentech/enformer-model/resolve/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5",
+      "sha256": "b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f",
+      "size_bytes": 984921590
+    }
+  ]
+}

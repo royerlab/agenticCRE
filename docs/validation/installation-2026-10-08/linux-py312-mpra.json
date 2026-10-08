@@ -1,0 +1,87 @@
+{
+  "auxiliary_checkpoints": [
+    {
+      "cache_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/grelu-cache-final/hub/models--Genentech--enformer-model/snapshots/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5",
+      "local_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/hf-download/hub/models--Genentech--enformer-model/blobs/b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f",
+      "provenance": {
+        "filename": "human_state_dict.h5",
+        "repo_id": "Genentech/enformer-model",
+        "revision": "eaadc28563b1532e3ac3e8fa52bad73f32dac2bf",
+        "sha256": "b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f",
+        "size_bytes": 984921590,
+        "source_url": "https://huggingface.co/Genentech/enformer-model/resolve/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5"
+      }
+    }
+  ],
+  "cache_binding": {
+    "main_ref_is_private": true,
+    "offline": true,
+    "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/grelu-cache-final/hub/models--Genentech--human-mpra-gosai-2024-model/snapshots/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt",
+    "revision": "8c44633863ab457833767dfca08d5db330bf22cc"
+  },
+  "checkpoint": {
+    "auxiliary_checkpoints": [
+      {
+        "filename": "human_state_dict.h5",
+        "repo_id": "Genentech/enformer-model",
+        "revision": "eaadc28563b1532e3ac3e8fa52bad73f32dac2bf",
+        "sha256": "b9b9080c6ddfe1285175bb909b1440c427527784db9134757bbbd986c826de4f",
+        "size_bytes": 984921590,
+        "source_url": "https://huggingface.co/Genentech/enformer-model/resolve/eaadc28563b1532e3ac3e8fa52bad73f32dac2bf/human_state_dict.h5"
+      }
+    ],
+    "filename": "model.ckpt",
+    "local_path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/checkpoints/human-mpra-gosai-8c44633863ab457833767dfca08d5db330bf22cc-model.ckpt",
+    "model": "mpra-gosai",
+    "organism": "human",
+    "repo_id": "Genentech/human-mpra-gosai-2024-model",
+    "repository_page": "https://huggingface.co/Genentech/human-mpra-gosai-2024-model",
+    "revision": "8c44633863ab457833767dfca08d5db330bf22cc",
+    "sha256": "0ac1618305b3f083facc1328d134d55fd4d90402ae258237458c6f3b27464b57",
+    "source_url": "https://huggingface.co/Genentech/human-mpra-gosai-2024-model/resolve/8c44633863ab457833767dfca08d5db330bf22cc/model.ckpt"
+  },
+  "device": "cpu",
+  "input_sensitivity_max_abs_delta": 6.9751176834106445,
+  "input_sha256": {
+    "sequence_a": "2da1b55ddf19dbbbb50a561b0476995c5c236fd1c3d4eabe463476f86f8542ce",
+    "sequence_b": "0e6efafc6a8f55065730cfcbeff11c31dbd2b1044653de635a99bb94909436db"
+  },
+  "model": "mpra-gosai",
+  "organism": "human",
+  "output_shape": [
+    1,
+    3,
+    1
+  ],
+  "package_origins": {
+    "agenticcre": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/venv/lib/python3.12/site-packages/agenticcre/__init__.py",
+    "distribution_root": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/venv/lib64/python3.12/site-packages"
+  },
+  "repeat_max_abs_delta": 0.0,
+  "runtime": {
+    "base_prefix": "/usr",
+    "executable": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/venv/bin/python",
+    "isolated_mode": true,
+    "prefix": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/oct08-install-validation/scratch/runtime312/venv",
+    "python": "3.12.12"
+  },
+  "scientific_correctness": "not_assessed",
+  "scope": "pretrained_inference",
+  "sequence_length": 200,
+  "status": "passed",
+  "tracks": 3,
+  "versions": {
+    "agenticcre": "0.0.0",
+    "grelu": "1.1.0",
+    "numpy": "2.5.3",
+    "tokenizers": "0.22.2",
+    "torch": "2.6.0+cpu",
+    "transformers": "4.56.2"
+  },
+  "wrapper_summary": {
+    "max": 6.345371246337891,
+    "mean": 5.718669414520264,
+    "min": 4.714785575866699,
+    "std": 0.717124879360199
+  }
+}
