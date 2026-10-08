@@ -55,3 +55,43 @@ claim. The
 PyTorch smoke records whether MPS is available on a host, but that field alone
 does not establish MPS inference support. Inference checks should explicitly
 select CPU unless a separate check selects and exercises MPS.
+
+## Optional pretrained DanioDecima CPU inference
+
+The opt-in `pretrained_inference` check is a separate evidence scope from the
+base install and runtime import checks. It requires an isolated environment
+with the AgenticCRE package installed, the custom DanioDecima dependencies,
+the pinned public source checkout at commit
+`4fdf4eee7a86eab14abe040b6e6263fe906af76e`, and the staged epoch-5 checkpoint
+plus its independently verified SHA256. No public checkpoint URL is recorded
+here, so the test consumes an already staged file whose digest is supplied by
+the caller. It uses CPU, 4 threads by default, and a 524,288-base deterministic
+synthetic A/C/G/T context. It does not fetch a genome or assert biological
+accuracy. The large model can use substantial RAM and CPU time; run it only in
+a provisioned environment.
+
+From the installed runtime environment, pass the source root that contains
+`lightning.py`, the local checkpoint path, and its independently verified
+lowercase SHA256:
+
+```bash
+python -I scripts/check_daniodecima_inference.py \
+  --checkpoint "$DECIMA_EPOCH5_CHECKPOINT" \
+  --checkpoint-sha256 "$DECIMA_EPOCH5_SHA256" \
+  --source-dir "$DECIMA_SOURCE_ROOT/daniodecima-main/src/decima" \
+  --source-commit 4fdf4eee7a86eab14abe040b6e6263fe906af76e \
+  --expected-heads 304 \
+  --threads 4 \
+  --output /large/scratch/agenticcre-inference/daniodecima-report.json
+```
+
+A pass means the script verified the supplied checkpoint digest and selected
+that exact file through the production checkpoint selector, loaded it through
+the production wrapper, and obtained finite 304-task vectors that repeat
+within tolerance and change when the synthetic input changes. The report
+records the source and weight hashes, package/environment provenance, input
+hash, predictions, call count, and `scientific_validation: not_assessed`.
+That evidence supports only the `pretrained_inference` software smoke for the
+reported CPU environment. It does not establish runtime portability across
+platforms or genome retrieval, biological correctness, or an MPS inference
+route. Until an executed report is recorded, this scope remains unrun.
