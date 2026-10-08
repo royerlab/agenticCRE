@@ -34,3 +34,22 @@ def test_install_smoke_cwd_is_empty_and_outside_checkout():
         assert not list(outside.iterdir())
     finally:
         shutil.rmtree(outside)
+
+
+def test_relative_work_dir_is_resolved_before_child_cwd_changes(tmp_path, monkeypatch):
+    nested = tmp_path / "scratch"
+    nested.mkdir()
+    monkeypatch.chdir(tmp_path)
+    resolved = HARNESS["absolute_directory"](Path("scratch"))
+    assert resolved == nested.resolve()
+    assert resolved.is_absolute()
+
+
+def test_torch_source_commands_are_platform_selectable():
+    python = "/scratch/venv/bin/python"
+    cpu = HARNESS["torch_install_command"](python, "pytorch-cpu")
+    pypi = HARNESS["torch_install_command"](python, "pypi")
+    assert cpu == [python, "-m", "pip", "install", "--index-url",
+                   "https://download.pytorch.org/whl/cpu", "--extra-index-url",
+                   "https://pypi.org/simple", "torch==2.6.0+cpu"]
+    assert pypi == [python, "-m", "pip", "install", "torch==2.6.0"]

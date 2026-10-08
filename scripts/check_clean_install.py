@@ -28,6 +28,7 @@ SMOKE = textwrap.dedent('''
     import asyncio
     import importlib.metadata as metadata
     import json
+    import platform
     from importlib.resources import files
     from pathlib import Path
 
@@ -105,6 +106,11 @@ SMOKE = textwrap.dedent('''
     print(json.dumps({'package': str(package),
                       'agenticcre': metadata.version('agenticcre'),
                       'torch': torch.__version__,
+                      'platform': {'system': platform.system(),
+                                   'release': platform.release(),
+                                   'machine': platform.machine()},
+                      'torch_mps_available': getattr(torch.backends, 'mps', None) is not None
+                          and torch.backends.mps.is_available(),
                       'servers': {name: len(tools) for name, tools in inventories.items()},
                       'safe_mcp_call': 'analysis.pareto_rank over stdio',
                       'optional_runtimes': 'actionable unavailable errors'}))
@@ -126,6 +132,21 @@ def isolated_environment(root: Path) -> dict[str, str]:
     return environment
 
 
+def absolute_directory(path: Path) -> Path:
+    """Resolve an existing directory before subprocesses change their cwd."""
+    return path.resolve(strict=True)
+
+
+def torch_install_command(python: str, source: str) -> list[str]:
+    if source == 'pytorch-cpu':
+        return [python, '-m', 'pip', 'install', '--index-url',
+                'https://download.pytorch.org/whl/cpu', '--extra-index-url',
+                'https://pypi.org/simple', 'torch==2.6.0+cpu']
+    if source == 'pypi':
+        return [python, '-m', 'pip', 'install', 'torch==2.6.0']
+    raise ValueError(f'unsupported torch source: {source}')
+
+
 def make_outside_cwd() -> Path:
     """Use only a small empty directory on /tmp, outside any checkout."""
     return Path(tempfile.mkdtemp(prefix='agenticcre-clean-cwd-', dir='/tmp'))
@@ -136,6 +157,11 @@ def main():
     parser.add_argument('wheel', type=Path, help='Built agenticcre wheel')
     parser.add_argument('--work-dir', type=Path, required=True,
                         help='Existing large scratch directory (a unique child is created)')
+    parser.add_argument('--artifact-dir', type=Path,
+                        help='Existing directory for logs and acceptance summary (defaults to work-dir)')
+    parser.add_argument('--torch-source', choices=('pytorch-cpu', 'pypi'),
+                        default='pytorch-cpu',
+                        help='Install CPU-only torch from the PyTorch index (default) or PyPI')
     parser.add_argument('--keep', action='store_true', help='Keep the venv and logs')
     args = parser.parse_args()
     wheel = args.wheel.resolve(strict=True)
@@ -143,7 +169,14 @@ def main():
         parser.error('wheel must end in .whl')
     if not args.work_dir.is_dir():
         parser.error('--work-dir must be an existing directory')
-    root = Path(tempfile.mkdtemp(prefix='agenticcre-clean-install-', dir=args.work_dir))
+    artifact_dir = args.artifact_dir or args.work_dir
+    if not artifact_dir.is_dir():
+        parser.error('--artifact-dir must be an existing directory')
+    work_dir = absolute_directory(args.work_dir)
+    artifact_dir = absolute_directory(artifact_dir)
+    root = Path(tempfile.mkdtemp(prefix='agenticcre-clean-install-', dir=work_dir))
+    artifact_root = artifact_dir / root.name
+    artifact_root.mkdir()
     home = root / 'home'
     home.mkdir()
     outside = make_outside_cwd()
@@ -153,8 +186,11 @@ def main():
     success = False
 
     def run(label, command, timeout=900):
-        log = root / (label + '.log')
+        log = artifact_root / (label + '.log')
         with log.open('w') as output:
+            output.write('COMMAND: ' + json.dumps(command) + '\n')
+            output.write('CWD: ' + str(outside) + '\n')
+            output.flush()
             result = subprocess.run(command, cwd=outside, env=environment,
                                     stdout=output, stderr=subprocess.STDOUT,
                                     timeout=timeout, check=False)
@@ -167,26 +203,29 @@ def main():
         python = str(venv_dir / 'bin' / 'python')
         cli = str(venv_dir / 'bin' / 'agenticcre')
         run('upgrade-pip', [python, '-m', 'pip', 'install', '--upgrade', 'pip'])
-        run('cpu-torch', [python, '-m', 'pip', 'install', '--index-url',
-                          'https://download.pytorch.org/whl/cpu', '--extra-index-url',
-                          'https://pypi.org/simple', 'torch==2.6.0+cpu'],
-            timeout=1800)
+        run('torch', torch_install_command(python, args.torch_source), timeout=1800)
         run('install-wheel', [python, '-m', 'pip', 'install', str(wheel)], timeout=1800)
         run('pip-check', [python, '-m', 'pip', 'check'])
         run('pip-list', [python, '-m', 'pip', 'list', '--format=json'])
         run('cli-help', [cli, '--help'])
         run('cli-fetch-list', [cli, 'fetch-data', '--list'])
         run('installed-smoke', [python, '-I', '-c', SMOKE], timeout=180)
-        smoke = json.loads((root / 'installed-smoke.log').read_text().strip().splitlines()[-1])
+        smoke = json.loads((artifact_root / 'installed-smoke.log').read_text().strip().splitlines()[-1])
         summary = {
             'wheel': wheel.name,
             'wheel_sha256': hashlib.sha256(wheel.read_bytes()).hexdigest(),
+            'torch_source': args.torch_source,
             'driver_python': sys.version.split()[0],
+            'driver_executable': str(Path(sys.executable).resolve()),
+            'platform': {'system': __import__('platform').system(),
+                         'release': __import__('platform').release(),
+                         'machine': __import__('platform').machine(),
+                         'architecture': __import__('platform').architecture()[0]},
             'base_prefix': sys.base_prefix,
             'smoke': smoke,
-            'installed_packages': json.loads((root / 'pip-list.log').read_text()),
+            'installed_packages': json.loads((artifact_root / 'pip-list.log').read_text()),
         }
-        summary_path = args.work_dir / (root.name + '.summary.json')
+        summary_path = artifact_root / 'summary.json'
         summary_path.write_text(json.dumps(summary, indent=2) + '\n')
         print(f'Acceptance summary: {summary_path}', flush=True)
         print(json.dumps(smoke), flush=True)
@@ -194,7 +233,8 @@ def main():
     finally:
         shutil.rmtree(outside)
         if args.keep or not success:
-            print(f'Artifacts: {root}', flush=True)
+            print(f'Scratch: {root}', flush=True)
+            print(f'Artifacts: {artifact_root}', flush=True)
         else:
             shutil.rmtree(root)
 
