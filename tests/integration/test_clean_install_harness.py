@@ -4,6 +4,7 @@ from pathlib import Path
 import json
 import runpy
 import shutil
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -118,6 +119,8 @@ def test_main_records_summary_with_relative_work_dir(
     assert not artifact_root.is_relative_to(root)
     summary = json.loads((artifact_root / "summary.json").read_text())
     assert summary["wheel"] == "agenticcre.whl"
+    assert summary["driver_python"] == sys.version.split()[0]
+    assert summary["driver_base_prefix"] == sys.base_prefix
     assert summary["installed_packages"] == []
     assert summary["smoke"] == {"smoke": "passed"}
     for stage in ("upgrade-pip", "torch", "install-wheel", "pip-check",
