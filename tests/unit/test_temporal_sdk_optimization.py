@@ -85,7 +85,13 @@ def test_temporal_target_absent_at_unused_single_stage(oracle, tmp_path):
     ({'timepoints': None}, 'at least 2 timepoints'),
     ({'timepoints': ['19hpf']}, 'at least 2 timepoints'),
     ({'target_celltype': 'not a cell type'}, 'not found at timepoints'),
-    ({'timepoints': ['16hpf', '18hpf']}, 'not found at timepoints'),
+    # 18hpf is the PHANTOM timepoint: it is in no Zebrahub vocabulary, so the
+    # checkpoint-aware stage gate now refuses it by name before anything looks
+    # for a head. That is a better error than the old "celltype not found at
+    # timepoints", which reported a missing head for a stage that does not
+    # exist. The case is kept because the refusal still has to happen before
+    # prediction; only the message it carries has changed.
+    ({'timepoints': ['16hpf', '18hpf']}, 'not in the stage vocabulary'),
 ])
 def test_invalid_temporal_request_fails_before_prediction(oracle, tmp_path, extra, match):
     args = dict(target_celltype='myotome', temporal_pattern='pulse',

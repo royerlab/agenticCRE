@@ -114,11 +114,17 @@ def _read_ceiling(env_var: str) -> Optional[int]:
     try:
         return int(str(raw).strip())
     except (TypeError, ValueError):
-        logger.warning(
-            "%s=%r is not an integer; treating the ceiling as unset "
-            "(no cap applied).", env_var, raw,
+        # RAISE, do not warn-and-continue. These ceilings exist to stop an
+        # expensive run, so a typo'd value that is quietly ignored produces
+        # exactly the uncapped run the lever was set to prevent -- and the
+        # warning goes to a log nobody reads while the job burns GPU hours.
+        # `tests/unit/test_grelu_iteration_cap.py` pins this: an unparseable
+        # ceiling must fail BEFORE the model loads.
+        raise ValueError(
+            "%s=%r is not an integer. Set it to a non-negative integer or "
+            "unset it; it is refused rather than ignored because an ignored "
+            "ceiling runs the optimizer uncapped." % (env_var, raw)
         )
-        return None
 
 
 def _decide(name: str, env_var: str, requested: int) -> ClampRecord:

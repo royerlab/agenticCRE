@@ -182,8 +182,17 @@ def test_imported_peak_wrapper_uses_newly_configured_tree(isolated_data, monkeyp
         snapshot = data_preflight()
         assert snapshot["capabilities"]["peaks_from_de_genes"]["status"] == "data-present"
         result = peaks.peaks_from_de_genes(["fixture"], side="both")
-        assert "error" not in result
+        # The subject here is the CACHE PATH wiring: that a tree configured
+        # AFTER import is the one the wrapper reads. The utility staged above
+        # returns an empty DataFrame on purpose, so zero peaks is the correct
+        # outcome and `no_peaks_returned` is the zero-guard naming it. Before
+        # that guard existed this call returned zero peaks with NO error field,
+        # which is the defect it was added for -- so asserting the absence of
+        # an error would now assert the defect back. Assert the wiring, and
+        # assert the reason is the one the empty fixture explains.
         assert result["cache_path"] == str(cache)
+        assert result.get("error") == "no_peaks_returned", result.get("error")
+        assert result.get("gtf_status") != "ok" or result.get("n_returned") == 0
         assert sys.modules["marker_gene_peaks"].__file__ == str(utility)
     finally:
         sys.modules.pop("marker_gene_peaks", None)
