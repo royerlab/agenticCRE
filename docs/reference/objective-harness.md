@@ -104,13 +104,58 @@ approximating.
 
 ### 3.1 Aggregation: soft-min
 
-Each target gets its own gap against the shared background mean:
+Each target gets its own gap against its OWN background mean. For a target keyed
+(cell type, stage) that background is the other cell types AT THAT SAME STAGE:
 
 ```
-gap_k = log(T_k + ε) − log(B + ε)          # log_gap
-gap_k = T_k − B                             # simple
+gap_k = log(T_k + ε) − log(B_k + ε)        # log_gap
+gap_k = T_k − B_k                           # simple
 gap_k = T_k                                 # target_only
 ```
+
+`B_k` is the mean over `background_groups[k]`, which `resolve_targets` returns keyed exactly
+like the target groups. With one stage, or with cell-type-keyed groups and no
+`background_groups`, every `B_k` is the same pooled mean and the arithmetic is the
+single-target one head for head.
+
+**Corrected 2026-09-17.** Until that date every `gap_k` used one pooled `B` averaged across
+all requested stages. Expression level carries a global stage trend, so the per-stage gaps
+then differed by that trend rather than by specificity, and the soft-min reported the
+earliest bin as the worst target even where specificity was identical in every bin.
+
+The size of the change, on the four DanioCell bins of the 10-48 hpf request (` 10-12` /
+` 14-21` / ` 24-34` / ` 36-46`). Read the table with its provenance in hand: the head
+indices and the background head counts are real, 12 / 73 / 90 / 95 against a pooled 270,
+read off the rep0 DanioCell head table. The prediction VALUES are not. They are a synthetic
+background ladder spanning 20x (`B` = 0.1 / 0.5 / 1.0 / 2.0) with the target held at exactly
+5x its own bin's background, chosen to make the effect legible at one glance. The real stage
+trend is smaller, and section 5 item 9 measures the same thing on real predictions.
+
+| Background rule | ε | Four gaps | Spread | Soft-min names |
+|---|---|---|---|---|
+| Pooled, all stages | 0.1 | −0.7551 / +0.7113 / +1.3850 / +2.0683 | 2.8234 | ` 10-12` |
+| Same-stage (current) | 0.1 | +1.0986 / +1.4663 / +1.5339 / +1.5706 | 0.4720 | ` 10-12` |
+| Same-stage (current) | 0.0 | +1.6094 in all four bins | 0.0000 | tie |
+
+Uniform 5x specificity is the case where the four gaps ought to be equal, and at ε=0 they
+are, at log 5 = 1.6094. The same-stage rule cuts the spread by 5.98x. The epsilon accounts
+for the 0.4720 that survives at ε=0.1: `log(5B+ε) − log(B+ε)` still depends on `B`, and ε
+bites hardest where `B` is smallest. Section 5 item 9 measures that residual on real
+predictions and gives the epsilon that removes it.
+
+**How to tell whether a stored result predates the fix.** Every multi-target result carries
+`per_target`, one entry per group, each with `background_mean` and `n_background`. Read those:
+
+- Post-fix, a multi-stage result has `n_background` differing across the stage keys (12 / 73
+  / 90 / 95 for the four-bin request) and none of them equal to the pooled 270. The
+  `background_mean` values differ too.
+- Pre-fix, every group carries the identical `background_mean`, equal to the top-level
+  `background_mean`, and the identical `n_background`, equal to the pooled count.
+
+Any four-bin result recorded before 2026-09-17 was scored against the pooled mean. Its
+`best_score` and its ranking of which bin is worst both need re-deriving before they go into
+a figure or a selection. Single-stage and single-target results are unaffected, because
+there the pooled and same-stage background sets are the same heads.
 
 The gaps combine with a soft-min (log-sum-exp), sharpness `β = softmin_beta`, default 4.0 (swept — see section 5 item 7):
 
@@ -356,6 +401,79 @@ State these in the Methods section.
    If you change it, re-run the sweep: the value is evidence, not taste.
    `tests/unit/test_multitarget_objective.py` pins all five declarations.
 8. **The `dark_target` cutoff is a heuristic**, not a calibrated detection threshold.
+9. **`ratio_epsilon` biases the stage ranking, and the package default 0.1 is not the right
+   value for a four-bin request.** With same-stage backgrounds the gap is
+   `log(T+ε) − log(B+ε)`, which equals `log(T/B)` only at ε=0. For ε>0 the gap of a bin with
+   a small `B` is pulled down further than the gap of a bin with a large `B`, so the soft-min
+   can name the dimmest bin rather than the least specific one.
+
+   Measured on the rep0 DanioCell prediction table, all 28,201 gene columns, using real
+   notochord `T` and the real same-stage background `B` in each of the four bins. Ground
+   truth is the bin with the smallest `T/B`; a correct objective names that bin.
+
+   | ε | soft-min names the least-specific bin | full four-bin order preserved | bright/dim |
+   |---|---|---|---|
+   | 0.0 | 1.0000 | 1.0000 | 1.00 |
+   | 0.001 | 0.9984 | 0.9945 | 1.05 |
+   | 0.003 | 0.9946 | 0.9853 | 1.14 |
+   | **0.01** | **0.9856** | **0.9618** | **1.46** |
+   | 0.02 | 0.9766 | 0.9393 | 1.88 |
+   | 0.03 | 0.9702 | 0.9238 | 2.29 |
+   | 0.05 | 0.9614 | 0.9014 | 3.07 |
+   | 0.1 (default) | 0.9458 | 0.8637 | 4.95 |
+   | 0.3 | 0.9168 | 0.7957 | 11.58 |
+
+   The `bright/dim` column is the second half of the trade. It is the ratio of the `log_gap`
+   of a bright window (`T`=5.0, `B`=1.0) to that of a dim window (`T`=0.05, `B`=0.01). Both
+   are exactly 5x specific, so 1.00 means the objective cannot tell a design a microscope
+   will see from one it will not. A nonzero ε is what makes absolute brightness count, and
+   that is why ε=0 is not simply better.
+
+   At the default ε=0.1 the soft-min names the wrong bin for 5.42% of gene columns and gets
+   the full four-bin order wrong for 13.63%. At ε=0.01 those fall to 1.44% and 3.82%, a 3.8x
+   and 3.6x reduction, while a 1.46x preference for the bright design survives.
+
+   A worked single case, the real `noto` column at ε=0.1. True specificity rises across the
+   bins, 1.51x / 3.02x / 3.37x / 5.56x, so the gaps should rise too. They read
+   +0.4078 / +1.0343 / +1.0296 / +1.2635: bins two and three are inverted, because
+   ` 24-34` carries `B`=0.3138 against ` 14-21` at `B`=0.8872. At ε=0.01 the same column
+   reads +0.4132 / +1.0970 / +1.1940 / +1.6535, in the correct order.
+
+   **Measure the residual as a ratio, not as a spread.** `max(gap) / min(gap)`
+   is 1.0 at ε=0 under uniform specificity and rises with ε without ever falling
+   back, up to a ceiling of the largest background mean over the smallest. The
+   absolute spread does not behave that way: it peaks near the scale of the
+   background levels and then narrows again, because a large ε drives every gap
+   toward zero. A spread that narrows at large ε reports a vanishing gap, and the
+   ratio keeps rising through the same range.
+
+   **Which bins a batch task actually occupies matters less than it looks.** Nine of the 12
+   Vera tasks have no target head in ` 10-12` at all, the thinnest and dimmest bin, so they
+   score three groups rather than four (verified from `daniocell_target_heads` in
+   `scripts/vera-design-batch/tasks.jsonl`; the exceptions are G07-pacsin3, T02 and T03).
+   That only moves the ε=0.1 hit rate from 0.9458 to 0.9552 and the order rate from 0.8637 to
+   0.9239, so the recommendation is the same for both shapes.
+
+   **ε=0 is not numerically safe.** The runtime refuses a group whose background set is
+   empty, and `MIN_GROUP_BACKGROUND_HEADS` flags a group below 5 heads, but neither covers a
+   non-empty background whose mean is exactly zero. At ε=0 that group yields
+   `log(T) − log(0)` = `+inf`, which the soft-min reads as perfect specificity and therefore
+   never selects, so the bin becomes invisible to the objective. A numpy `RuntimeWarning` is
+   the only notice, and it is not an exception. If `T` is zero as well the gap is `inf − inf`
+   = `nan`, the soft-min returns `nan`, and the run reports that as its score with no error
+   at all. Both were reproduced through `_compute_multitarget_objective` on 2026-09-17. The
+   smallest four-bin background mean on the real table is 7.227e-04 and the smallest single
+   head prediction is 5.999e-06, so neither case occurs on the endogenous table; ε=0 rests
+   on the model head staying strictly positive for designed sequences, which is unguarded.
+
+   **Recommendation for the 12-task Vera batch: pass `ratio_epsilon=0.01`.** Do not change
+   the package default of 0.1, which single-stage and single-target runs and every stored
+   figure depend on. Scores at ε=0.01 are not comparable with scores at ε=0.1, so state the
+   epsilon beside every reported gap, the same way the checkpoint and the scaffold are
+   stated. `tests/unit/test_ratio_epsilon_stage_bias.py` pins the mechanism behind this
+   table: equal gaps at ε=0 under uniform specificity, a residual bounded by `log` of the
+   specificity and monotone in ε when measured as a ratio, and correct bin selection at
+   ε=0.01 where the default gets it wrong.
 
 ---
 
@@ -370,3 +488,5 @@ Checks for whether a recorded run hit a known defect, all of which are now fixed
 | `best_seed` equals the first submitted arm every time | Ranked on the absent `final_score` key |
 | `improvement` large and negative on a `log_gap` run | `start_score` computed with the `simple` formula |
 | Multi-target result with no `targets_dropped` field | Predates the coverage contract |
+| Multi-stage result whose `per_target` entries all carry the same `background_mean` and `n_background` | Scored against one pooled background across stages; predates the 2026-09-17 same-stage fix (section 3.1) |
+| Multi-target result with no `ratio_epsilon` recorded | Epsilon unknown, so the gap cannot be re-derived and is not comparable with a run at a different epsilon (section 5 item 9) |

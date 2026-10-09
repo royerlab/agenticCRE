@@ -12,6 +12,35 @@ TSS annotations.
 Zebrafish-only as of 2026-05-26. ``organism != "zebrafish"`` raises
 ``NotImplementedError`` — no equivalent peak parts list exists for human/mouse
 in this codebase.
+
+Zero-result contract (2026-09-17)
+---------------------------------
+An empty ``peaks`` list is never reported as a plain success. Every return
+carries three machine-readable fields:
+
+* ``status``    -- ``"ok"`` when at least one peak is returned, else ``"empty"``.
+* ``error``     -- ``None``, or a code naming a condition that makes the result
+  unusable: ``"cache_not_found"``, ``"gtf_unresolved"``, ``"tss_unresolved"``,
+  ``"no_peaks_returned"``.
+* ``zero_reason`` -- ``None`` when peaks are returned, else the reason the list
+  is empty (which filter dropped the rows, or that the TSS never resolved).
+* ``reference_ok`` -- ``False`` for every reference or configuration failure,
+  so one boolean gates them all.
+
+``gtf_status`` reports the GTF separately, so a caller can tell "this gene has
+no peaks" from "your reference GTF is broken".
+
+``no_peaks_returned`` means one thing only (2026-09-17)
+-------------------------------------------------------
+``error="no_peaks_returned"`` now means the query genuinely has no qualifying
+peak. A reference failure never carries it. Before this, a gene whose GTF
+record had no usable strand returned ``zero_reason="tss_unresolved"`` with
+``error="no_peaks_returned"``, ``gtf_status="ok"`` and an empty
+``genes_without_tss`` — byte-for-byte the same ``error`` a min_z drop returns,
+so a caller gating on ``error`` read a broken reference as "no qualifying
+peak". Such a gene now returns ``error="tss_unresolved"``,
+``gtf_status="tss_unusable"``, ``reference_ok=False``, and its symbol in both
+``genes_without_tss`` and ``genes_without_strand``.
 """
 
 from __future__ import annotations
@@ -35,8 +64,69 @@ _DEFAULT_GTF = (
     else None
 )
 
+# Widened defaults (2026-09-17). The cache has exactly four peak_type values
+# (intronic 257818, intergenic 221262, exonic 118236, promoter 43514), so this
+# list keeps all of them. The `side` field is still computed and reported per
+# peak; only the side FILTER is off by default.
+#
+# WHAT THE OLD DEFAULTS ACTUALLY COST. An earlier version of this comment said
+# the previous defaults ["intergenic", "promoter"] plus side="upstream"
+# "returned zero peaks for 9 of 9 genes" in the Vera multicolor batch. That
+# over-blamed the filters. Re-measured 2026-09-17 against the real 77 MB cache
+# and a WORKING GTF, the old defaults give 3 of 9 zeros, not 9 of 9:
+#   pax2a 4, rbm24a 2, map2 1, cldnb 3, postnb 0, six1b 3, pacsin3 0,
+#   sox10 9, etv2 0
+# The other six zeros in the original observation came from the unresolved
+# reference path (no TSS -> every side "unknown" -> the side filter dropped
+# every row), not from the filters. Fixing the GTF removes those six. A future
+# maintainer tightening these defaults should know the filters were responsible
+# for 3 of the 9, and that only postnb, pacsin3 and etv2 need the widening.
+DEFAULT_PEAK_TYPE_KEEP: List[str] = ["promoter", "intergenic", "intronic", "exonic"]
+DEFAULT_SIDE = "both"
 
-_TSS_CACHE: Dict[str, Tuple[str, int, str]] = {}
+# The pre-2026-09-17 defaults, kept so a caller can reproduce old answers.
+LEGACY_PEAK_TYPE_KEEP: List[str] = ["intergenic", "promoter"]
+LEGACY_SIDE = "upstream"
+
+_VALID_SIDES = ("upstream", "downstream", "both")
+
+# filter_summary key -> zero_reason code
+_DROP_REASON: Dict[str, str] = {
+    "n_dropped_side": "dropped_by_side",
+    "n_dropped_distance": "dropped_by_distance",
+    "n_dropped_peak_type": "dropped_by_peak_type",
+    "n_dropped_min_z": "dropped_by_min_z",
+}
+
+# gtf_status values that mean "the GTF file itself is unusable"
+_GTF_BROKEN_STATUSES = ("not_configured", "not_found", "no_genes_resolved")
+
+# gtf_status for a readable GTF that holds a record with no usable strand, so
+# the orientation-dependent fields (side, strand, tss_position) carry nothing.
+_TSS_UNUSABLE_STATUS = "tss_unusable"
+
+# A GTF record orients a TSS only on these two strands. '.' and '?' are legal
+# in GTF column 7 and give no 5'/3' direction, so `side` cannot be computed.
+_ORIENTED_STRANDS = ("+", "-")
+
+# zero_reason -> error. Anything absent maps to "no_peaks_returned", which
+# therefore means exactly one thing: the query genuinely has no qualifying
+# peak. A reference failure never reaches that code.
+_ZERO_REASON_ERROR: Dict[str, str] = {
+    "cache_not_found": "cache_not_found",
+    "gtf_unresolved": "gtf_unresolved",
+    "tss_unresolved": "tss_unresolved",
+}
+
+# error codes that mean "the reference or the configuration is broken", not
+# "no such peaks". `reference_ok` in the return is `error not in` this tuple.
+_REFERENCE_ERRORS = ("cache_not_found", "gtf_unresolved", "tss_unresolved")
+
+
+# Memo key is (gene, gtf_path): keying on the gene alone returned a stale TSS
+# after a caller switched gtf_path inside one process, which made a broken-GTF
+# run look resolvable.
+_TSS_CACHE: Dict[Tuple[str, str], Tuple[str, int, str]] = {}
 
 
 def _load_marker_utility():
@@ -67,16 +157,47 @@ def _load_marker_utility():
     return module.peaks_for_genes
 
 
+def _norm_gene(value: Any) -> str:
+    """The one spelling of a query gene symbol used as a lookup key.
+
+    The TSS table is built from the stripped symbol, so every per-row lookup
+    must strip too. Before 2026-09-17 the table was keyed on the stripped value
+    while the row loop looked up the raw one, so a padded symbol (" pax2a ")
+    missed on every row: each peak reported ``side="unknown"`` with
+    ``strand=None`` while ``genes_without_tss`` stayed empty and ``gtf_status``
+    stayed ``"ok"`` — a run that looked clean and carried no side information.
+    """
+    return "" if value is None else str(value).strip()
+
+
+def _resolve_gtf_path() -> Optional[str]:
+    """The GRCz11 GTF path, resolved at CALL time rather than import time.
+
+    Order: the ``zebrafish_gtf`` key, then ``reference_root`` plus the canonical
+    GRCz11 layout, then the import-time module default. Resolving here means a
+    path written to the config after this module was imported is still picked
+    up, and that a worktree configuring only ``zebrafish_gtf`` works.
+    """
+    direct = paths.resolve("zebrafish_gtf")
+    if direct:
+        return direct
+    root = paths.resolve("reference_root")
+    if root:
+        return os.path.join(root, "zebrafish_genome_GRCz11", "genes", "genes.gtf.gz")
+    return _DEFAULT_GTF
+
+
 def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, int, str]]:
     """Return ``(chrom, tss_position, strand)`` for ``gene`` or ``None``.
 
     On ``+`` strand, ``tss_position`` is the gene start; on ``-`` strand it is
     the gene end. The result is memoized per process.
     """
-    if gene in _TSS_CACHE:
-        return _TSS_CACHE[gene]
     if not gtf_path:
         return None
+    key = (gene, gtf_path)
+    if key in _TSS_CACHE:
+        return _TSS_CACHE[key]
 
     needle = f'gene_name "{gene}"'
     try:
@@ -95,9 +216,11 @@ def _lookup_tss(gene: str, gtf_path: str = _DEFAULT_GTF) -> Optional[Tuple[str, 
                 end = int(fields[4])
                 strand = fields[6]
                 tss = start if strand == "+" else end
-                _TSS_CACHE[gene] = (chrom, tss, strand)
-                return _TSS_CACHE[gene]
-    except FileNotFoundError:
+                _TSS_CACHE[key] = (chrom, tss, strand)
+                return _TSS_CACHE[key]
+    except (OSError, EOFError):
+        # Missing, unreadable or truncated GTF. The caller distinguishes this
+        # from "gene absent" through gtf_status.
         return None
     return None
 
@@ -127,6 +250,63 @@ def _compute_side(
     return "unknown"
 
 
+def _gtf_status(
+    gtf_path: Optional[str],
+    n_genes: int,
+    n_resolved: int,
+    n_strandless: int = 0,
+) -> str:
+    """Classify the GTF: ``ok`` / ``not_configured`` / ``not_found`` /
+    ``no_genes_resolved`` / ``tss_unusable``.
+
+    ``no_genes_resolved`` is the stub-file signature: the path exists but not
+    one query gene has any record in it. One real example is the 80-byte
+    one-gene stub at
+    ``.../zebrahub_multiome/data/processed_data/realignment_v4.3.2/zebrafish_genome_GRCz11_multiome/genes/genes.gtf``
+    (verified 2026-09-17: a single chr12 ``a1cf`` record). That stub sits under
+    ``realignment_v4.3.2``, NOT under ``reference_root`` — there is no
+    directory ending ``_multiome`` under ``reference_root`` at all, and its
+    ``zebrafish_genome_GRCz11_v4.3.2`` sibling holds a real 8.9 MB annotation.
+
+    ``tss_unusable`` means the file is readable and the record was found, but
+    its strand is neither ``+`` nor ``-``, so no ``side`` can be computed.
+    ``n_resolved`` counts only genes with an oriented TSS.
+    """
+    if not gtf_path:
+        return "not_configured"
+    if not os.path.exists(gtf_path):
+        return "not_found"
+    if n_genes > 0 and n_resolved == 0 and n_strandless == 0:
+        return "no_genes_resolved"
+    if n_strandless > 0:
+        return _TSS_UNUSABLE_STATUS
+    return "ok"
+
+
+def _zero_reason(
+    n_total: int,
+    drops: Dict[str, int],
+    n_dropped_side_unknown: int,
+    gtf_status: str,
+) -> str:
+    """Name the single reason ``peaks`` came back empty.
+
+    Precedence: no matching rows at all, then an unresolved TSS (which makes
+    every ``side`` ``"unknown"``), then the filter that did the dropping.
+    """
+    if n_total == 0:
+        return "no_rows_for_genes"
+    if n_dropped_side_unknown >= n_total:
+        # Every row died because its side could not be computed.
+        return "gtf_unresolved" if gtf_status in _GTF_BROKEN_STATUSES else "tss_unresolved"
+    active = [k for k, v in drops.items() if v > 0]
+    if len(active) == 1:
+        return _DROP_REASON[active[0]]
+    if active:
+        return "dropped_by_multiple_filters"
+    return "no_peaks_after_filters"
+
+
 def peaks_from_de_genes(
     genes: List[str],
     organism: str = "zebrafish",
@@ -134,7 +314,7 @@ def peaks_from_de_genes(
     min_z: float = 2.0,
     max_distance_bp: int = 50_000,
     peak_type_keep: Optional[List[str]] = None,
-    side: str = "upstream",
+    side: str = DEFAULT_SIDE,
     include_linked: bool = True,
     include_nearest: bool = False,
     return_wide: bool = False,
@@ -155,19 +335,48 @@ def peaks_from_de_genes(
         max_distance_bp: peaks beyond this absolute distance from any
             matching gene's TSS are dropped.
         peak_type_keep: peak categories to keep. Default
-            ``["intergenic", "promoter"]`` excludes ``exonic`` and ``intronic``
-            (the "ignore peaks within gene body" rule).
+            ``["promoter", "intergenic", "intronic", "exonic"]`` — every
+            category in the cache. Pass ``LEGACY_PEAK_TYPE_KEEP`` for the old
+            "ignore peaks within the gene body" behaviour.
         side: ``"upstream"`` keeps only peaks 5' of the gene's TSS
             (strand-aware); ``"downstream"`` keeps only 3' peaks; ``"both"``
-            disables the side filter.
+            (the default) disables the side filter. Each peak always reports
+            its own ``side``, whatever this filter is set to.
         include_linked: match on Cicero co-accessibility ``linked_gene``.
         include_nearest: match on ``nearest_gene`` (off by default — nearest
             can mis-anchor for genes with overlapping neighbours).
         return_wide: include the full 31-celltype z-score matrix per row.
 
     Returns:
-        ``{"peaks": [...], "notes": str, "n_total": int, "n_returned": int,
-        "filter_summary": {...}, "cache_path": str, "motif_db": None}``.
+        ``{"peaks": [...], "status": "ok"|"empty", "error": None|code,
+        "reference_ok": bool, "zero_reason": None|code, "gtf_status": code,
+        "notes": str, "n_total": int, "n_returned": int,
+        "filter_summary": {...}, "side_summary": {...},
+        "peak_type_summary": {...}, "genes_without_tss": [...],
+        "genes_without_strand": [...], "cache_path": str, "gtf_path": str}``.
+
+        Gate on ``error`` or ``reference_ok`` rather than on the prose in
+        ``notes``. ``error`` separates a broken reference from an empty query,
+        and each reference failure has its own code:
+
+        ===================== ===================================================
+        ``error``             meaning
+        ===================== ===================================================
+        ``None``              peaks returned, reference fine
+        ``"cache_not_found"`` the parquet cache is missing
+        ``"gtf_unresolved"``  the GTF file is missing, unset, or resolves nothing
+        ``"tss_unresolved"``  the GTF is readable but a queried gene's record
+                              has no usable strand, so no ``side`` exists
+        ``"no_peaks_returned"`` the query genuinely has no qualifying peak
+        ===================== ===================================================
+
+        ``reference_ok`` is ``False`` for the first four and ``True`` only when
+        ``error`` is ``None`` or ``"no_peaks_returned"``. So
+        ``no_peaks_returned`` with ``zero_reason="dropped_by_min_z"`` is a real
+        biological answer, while ``tss_unresolved`` is a reference to repair.
+        When ``error`` is ``"tss_unresolved"``, ``gtf_status`` reads
+        ``"tss_unusable"`` and the gene appears in both ``genes_without_tss``
+        and ``genes_without_strand``.
     """
     if organism != "zebrafish":
         raise NotImplementedError(
@@ -175,21 +384,49 @@ def peaks_from_de_genes(
             "Only zebrafish has a Zebrahub-Multiome peaks parts list cache."
         )
     if peak_type_keep is None:
-        peak_type_keep = ["intergenic", "promoter"]
-    if side not in ("upstream", "downstream", "both"):
+        peak_type_keep = list(DEFAULT_PEAK_TYPE_KEEP)
+    if side not in _VALID_SIDES:
         raise ValueError(f"side must be upstream/downstream/both, got {side!r}")
 
+    empty_drops = {
+        "n_dropped_side": 0,
+        "n_dropped_distance": 0,
+        "n_dropped_peak_type": 0,
+        "n_dropped_min_z": 0,
+    }
+    # Keys every return carries, so a caller can read the same fields on the
+    # early-exit paths as on the full one.
+    empty_summary = dict(
+        empty_drops, n_dropped_side_unknown=0, n_rows_no_gene_symbol=0
+    )
+
     cache_path = cache_path or paths.peak_parts_paths()["cache"]
-    gtf_path = gtf_path or _DEFAULT_GTF
+    # Resolve through the FUNCTION, not the constant. `_resolve_gtf_path` falls
+    # back to `_DEFAULT_GTF` itself, so this loses nothing, and it is the seam
+    # `_gtf_status` needs: with the constant inlined here an unconfigured GTF
+    # still pointed at a real file, so the status came back `no_genes_resolved`
+    # ("the file is there, your genes are not in it") instead of
+    # `not_configured` ("there is no GTF"). Those send a reader to different
+    # places.
+    gtf_path = gtf_path or _resolve_gtf_path()
     if not cache_path or not os.path.isfile(cache_path):
         return {
             "peaks": [],
+            "status": "empty",
+            "error": "cache_not_found",
+            "reference_ok": False,
+            "zero_reason": "cache_not_found",
+            "gtf_status": _gtf_status(gtf_path, 0, 0),
             "notes": f"Cache not found: {cache_path}",
             "n_total": 0,
             "n_returned": 0,
-            "filter_summary": {},
+            "filter_summary": dict(empty_summary),
+            "side_summary": {},
+            "peak_type_summary": {},
+            "genes_without_tss": [],
+            "genes_without_strand": [],
             "cache_path": cache_path,
-            "error": "cache_not_found",
+            "gtf_path": gtf_path,
         }
 
     peaks_for_genes = _load_marker_utility()
@@ -206,46 +443,90 @@ def peaks_from_de_genes(
     if n_total == 0:
         return {
             "peaks": [],
-            "notes": "No peaks matched the input gene list (check gene symbol case)",
+            "status": "empty",
+            "error": "no_peaks_returned",
+            "reference_ok": True,
+            "zero_reason": "no_rows_for_genes",
+            "gtf_status": _gtf_status(gtf_path, 0, 0),
+            "notes": (
+                "No peaks matched the input gene list (check gene symbol case; "
+                "zebrafish symbols are lowercase in the cache)"
+            ),
             "n_total": 0,
             "n_returned": 0,
-            "filter_summary": {},
+            "filter_summary": dict(empty_summary),
+            "side_summary": {},
+            "peak_type_summary": {},
+            "genes_without_tss": [],
+            "genes_without_strand": [],
             "cache_path": cache_path,
+            "gtf_path": gtf_path,
         }
 
-    # Look up TSS for every distinct query gene once
+    # Look up TSS for every distinct query gene once.
+    # Blank query_gene values are skipped: looking one up costs a full GTF scan
+    # and would report an empty symbol as an unresolved gene. They are counted
+    # instead, in filter_summary["n_rows_no_gene_symbol"].
+    # Keys are normalised through _norm_gene, and every per-row lookup below
+    # uses the same function, so a padded symbol cannot miss the table.
+    query_genes = sorted(
+        g for g in {_norm_gene(x) for x in df["query_gene"].dropna()} if g
+    )
     tss_table: Dict[str, Optional[Tuple[str, int, str]]] = {
-        g: _lookup_tss(g, gtf_path=gtf_path) for g in set(df["query_gene"].dropna())
+        g: _lookup_tss(g, gtf_path=gtf_path) for g in query_genes
     }
-    missing_tss = [g for g, v in tss_table.items() if v is None]
+    # Three outcomes per gene, not two: no record at all, a record whose strand
+    # gives no orientation, or a usable TSS. The middle one used to be counted
+    # as resolved, which is how a broken reference reported gtf_status="ok".
+    absent_tss = sorted(g for g, v in tss_table.items() if v is None)
+    strandless_tss = sorted(
+        g for g, v in tss_table.items()
+        if v is not None and v[2] not in _ORIENTED_STRANDS
+    )
+    missing_tss = sorted(set(absent_tss) | set(strandless_tss))
+    n_resolved = len(query_genes) - len(missing_tss)
+    gtf_status = _gtf_status(
+        gtf_path, len(query_genes), n_resolved, len(strandless_tss)
+    )
 
     # Compute side per row, then sort by celltype match + max_z
     rows: List[Dict[str, Any]] = []
-    n_dropped_side = 0
-    n_dropped_distance = 0
-    n_dropped_type = 0
-    n_dropped_zfloor = 0
+    drops = dict(empty_drops)
+    n_dropped_side_unknown = 0
+    n_rows_no_gene_symbol = 0
+    side_counts: Dict[str, int] = {}
+    type_counts: Dict[str, int] = {}
     for _, row in df.iterrows():
-        gene = row.get("query_gene", "")
+        gene = _norm_gene(row.get("query_gene", ""))
+        if not gene:
+            # A blank symbol is never in tss_table, so its side would be
+            # "unknown" with nothing in genes_without_tss to explain it.
+            n_rows_no_gene_symbol += 1
         tss = tss_table.get(gene)
+        if tss is not None and tss[2] not in _ORIENTED_STRANDS:
+            # Found the record but it gives no 5'/3' direction. Treat it as
+            # unresolved so `side`, `strand` and `tss_position` stay honest.
+            tss = None
         peak_center = (float(row["start"]) + float(row["end"])) / 2.0
         row_side = _compute_side(row["chrom"], peak_center, tss)
 
-        # Side filter
+        # Side filter. The side itself is reported whether or not it filters.
         if side != "both" and row_side != side:
-            n_dropped_side += 1
+            drops["n_dropped_side"] += 1
+            if row_side == "unknown":
+                n_dropped_side_unknown += 1
             continue
         # Distance filter
         if float(row["distance_to_tss"]) > max_distance_bp:
-            n_dropped_distance += 1
+            drops["n_dropped_distance"] += 1
             continue
         # Peak type filter
         if row["peak_type"] not in peak_type_keep:
-            n_dropped_type += 1
+            drops["n_dropped_peak_type"] += 1
             continue
         # Z-score floor
         if float(row["max_z"]) < min_z:
-            n_dropped_zfloor += 1
+            drops["n_dropped_min_z"] += 1
             continue
 
         rec: Dict[str, Any] = {
@@ -276,6 +557,8 @@ def peaks_from_de_genes(
             for col in df.columns:
                 if col.startswith("z_"):
                     rec[col] = float(row[col])
+        side_counts[row_side] = side_counts.get(row_side, 0) + 1
+        type_counts[rec["peak_type"]] = type_counts.get(rec["peak_type"], 0) + 1
         rows.append(rec)
 
     # Sort: target_celltype match first, then max_z desc
@@ -294,28 +577,74 @@ def peaks_from_de_genes(
         rows.sort(key=lambda r: -r["max_z"])
 
     notes_parts = [
-        f"V3 peaks-parts-list cache (Zebrahub-Multiome); 31-celltype z-scores.",
-        f"distance_to_tss is absolute (peak_center to TSS); side computed strand-aware.",
-        f"peak_type_keep={peak_type_keep}; side={side}; min_z={min_z}; max_distance_bp={max_distance_bp}.",
+        "V3 peaks-parts-list cache (Zebrahub-Multiome); 31-celltype z-scores.",
+        "distance_to_tss is absolute (peak_center to TSS); side computed strand-aware.",
+        f"peak_type_keep={peak_type_keep}; side={side}; min_z={min_z}; "
+        f"max_distance_bp={max_distance_bp}.",
     ]
     if missing_tss:
         notes_parts.append(
             f"GTF lookup failed for {len(missing_tss)} gene(s): "
-            f"{sorted(missing_tss)[:5]}{'...' if len(missing_tss) > 5 else ''}; "
-            "side='unknown' rows were dropped by the side filter."
+            f"{missing_tss[:5]}{'...' if len(missing_tss) > 5 else ''}; "
+            f"their peaks report side='unknown' (gtf_status={gtf_status})."
         )
+    if strandless_tss:
+        notes_parts.append(
+            f"{len(strandless_tss)} gene(s) have a GTF record with no usable "
+            f"strand: {strandless_tss[:5]}{'...' if len(strandless_tss) > 5 else ''}; "
+            "no side can be computed for them. This is a reference defect, not "
+            "an absent peak."
+        )
+    if n_rows_no_gene_symbol:
+        notes_parts.append(
+            f"{n_rows_no_gene_symbol} cache row(s) carry a blank query_gene, so "
+            "they have no TSS to compare against and report side='unknown'."
+        )
+
+    zero_reason: Optional[str] = None
+    error: Optional[str] = None
+    if not rows:
+        zero_reason = _zero_reason(n_total, drops, n_dropped_side_unknown, gtf_status)
+        # "no_peaks_returned" is reserved for a genuinely empty query. Every
+        # reference failure gets its own code, so gating on `error` separates
+        # them without also having to read `zero_reason`.
+        error = _ZERO_REASON_ERROR.get(zero_reason, "no_peaks_returned")
+        notes_parts.append(f"Returned 0 peaks; zero_reason={zero_reason}.")
+    if gtf_status in _GTF_BROKEN_STATUSES:
+        # Loud even when rows came back: every `side` is "unknown", so the
+        # strand-aware field the caller is reading carries no information.
+        error = "gtf_unresolved"
+        notes_parts.append(
+            f"GTF unusable (gtf_status={gtf_status}, gtf_path={gtf_path}); "
+            "pass gtf_path= or configure zebrafish_gtf / reference_root."
+        )
+    elif gtf_status == _TSS_UNUSABLE_STATUS and error is None:
+        # Same reasoning, one gene at a time: rows came back but their side is
+        # uninformative, so the run must not report as clean.
+        error = "tss_unresolved"
 
     return {
         "peaks": rows,
+        "status": "ok" if rows else "empty",
+        "error": error,
+        "reference_ok": error not in _REFERENCE_ERRORS,
+        "zero_reason": zero_reason,
+        "gtf_status": gtf_status,
         "notes": " ".join(notes_parts),
         "n_total": n_total,
         "n_returned": len(rows),
         "filter_summary": {
-            "n_dropped_side": n_dropped_side,
-            "n_dropped_distance": n_dropped_distance,
-            "n_dropped_peak_type": n_dropped_type,
-            "n_dropped_min_z": n_dropped_zfloor,
+            "n_dropped_side": drops["n_dropped_side"],
+            "n_dropped_distance": drops["n_dropped_distance"],
+            "n_dropped_peak_type": drops["n_dropped_peak_type"],
+            "n_dropped_min_z": drops["n_dropped_min_z"],
+            "n_dropped_side_unknown": n_dropped_side_unknown,
+            "n_rows_no_gene_symbol": n_rows_no_gene_symbol,
         },
+        "side_summary": side_counts,
+        "peak_type_summary": type_counts,
+        "genes_without_tss": missing_tss,
+        "genes_without_strand": strandless_tss,
         "cache_path": cache_path,
         "gtf_path": gtf_path,
     }

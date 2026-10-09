@@ -30,6 +30,16 @@ from agenticcre.mcp.server_factory import create_sdk_mcp_server
 
 from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm
+# Stage defaults and stage validation live in ONE place,
+# `sdk.tools.decima_tools`, because a stage default that is not the configured
+# checkpoint's comes back as a green zero-target/zero-background result rather
+# than as an error. Importing it here is safe: the stage helpers pull in nothing
+# heavier than `agenticcre.data.paths`, and the schemas need them at import
+# time. `_get_decima()` below stays lazy for the tool bodies.
+from agenticcre.sdk.tools.decima_tools import (
+    checkpoint_head_phrase,
+    stage_schema_fields,
+)
 
 # Lazy imports to avoid loading heavy dependencies at module level
 _decima = None
@@ -50,21 +60,18 @@ def _get_grelu():
     return _grelu
 
 
-# ---------------------------------------------------------------------------
-# Decima tools (zebrafish)
-# ---------------------------------------------------------------------------
-
 @tool(
     "decima_predict",
     enrich_description(
-        "Predict regulatory activity of a DNA sequence across 304 zebrafish "
-        "cell types at various developmental timepoints. Returns summary "
-        "statistics (mean, max, min, std) of the predicted activity. When a "
-        "target_celltype is supplied the result also carries log_gap plus a "
-        "log_gap_definition_id / log_gap_formula / log_gap_epsilon block "
-        "naming which specificity formula the value holds. Read that block "
-        "before comparing a log_gap against any other number: the name alone "
-        "has meant four different formulas in this repository",
+        "Predict regulatory activity of a DNA sequence across "
+        + checkpoint_head_phrase()
+        + ". Returns summary statistics (mean, max, min, std) of the "
+        "predicted activity. When a target_celltype is supplied the result "
+        "also carries log_gap plus a log_gap_definition_id / log_gap_formula "
+        "/ log_gap_epsilon block naming which specificity formula the value "
+        "holds. Read that block before comparing a log_gap against any other "
+        "number: the name alone has meant four different formulas in this "
+        "repository",
         "decima_predict",
         when_to_use="Use FIRST to assess baseline before optimization",
     ),
@@ -87,6 +94,24 @@ def _get_grelu():
                 "type": "string",
                 "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
+            "target_celltype": {
+                "type": ["string", "array"],
+                "items": {"type": "string"},
+                "description": (
+                    "Optional target cell type, or a LIST of them. When "
+                    "given, the prediction is split into target vs background "
+                    "heads and target_mean / background_mean / log_gap are "
+                    "added to the result."
+                ),
+            },
+            # The wrapper has always taken a stage; this schema declared none,
+            # so the agent could not set one and silently got the default.
+            "timepoint": stage_schema_fields(
+                "Developmental stage for the target-vs-background split. ONE "
+                "stage string, or a LIST of stage strings to pool the heads "
+                "at every listed stage into the target set. Only read when "
+                "target_celltype is given."
+            ),
         },
         "required": ["sequence"],
     },
@@ -125,11 +150,10 @@ async def decima_predict_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Target cell type name (e.g., 'myotome', 'neural_crest', 'notochord')",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint (e.g., '16hpf', '24hpf')",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                "Developmental stage. ONE stage string, or a LIST of stage "
+                "strings to report the heads at every listed stage."
+            ),
         },
         "required": ["target_celltype"],
     },
@@ -157,11 +181,11 @@ async def decima_filter_tasks_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     {
         "type": "object",
         "properties": {
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint (e.g., '16hpf')",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                "Developmental stage. ONE stage string, or a LIST of stage "
+                "strings to get the union of the vocabularies at those "
+                "stages."
+            ),
         },
         "required": [],
     },
@@ -415,9 +439,11 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
                 "default": "decima",
                 "description": (
                     "Which oracle to call. ``decima``/``daniodecima`` -> "
-                    "Decima (zebrafish, 304 tracks). ``grelu-*`` -> "
-                    "gReLU human/mouse zoo. Borzoi requires 524kb input; "
-                    "catlas/mpra-gosai work on 200bp directly."
+                    "Decima (zebrafish), scoring across "
+                    + checkpoint_head_phrase()
+                    + ". ``grelu-*`` -> gReLU human/mouse zoo. Borzoi "
+                    "requires 524kb input; catlas/mpra-gosai work on 200bp "
+                    "directly."
                 ),
             },
             "legacy_scaffold": {
@@ -432,6 +458,25 @@ def _dispatch_list_celltypes(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": 'Leave unset for the realistic minP + mNeonGreen + polyA scaffold. Non-default cargo (including empty string) or fp_name removes minP; scores differ from default runs. Use legacy_scaffold=true to acknowledge this. The EBFP default value remains a compatibility sentinel.',
             },
+            # This dispatcher declared NEITHER target_celltype nor timepoint,
+            # although it forwards **args to decima_predict, which takes both.
+            # So the target-vs-background split (T / B / log_gap) was
+            # unreachable from the dispatcher and the stage silently fell back
+            # to the default.
+            "target_celltype": {
+                "type": ["string", "array"],
+                "items": {"type": "string"},
+                "description": (
+                    "Decima only: optional target cell type, or a LIST of "
+                    "them. When given, target_mean / background_mean / "
+                    "log_gap are added to the result."
+                ),
+            },
+            "timepoint": stage_schema_fields(
+                "Decima only: developmental stage for the target-vs-"
+                "background split. ONE stage string, or a LIST of stage "
+                "strings. Only read when target_celltype is given."
+            ),
             "organism": {
                 "type": "string",
                 "enum": ["human", "mouse"],
@@ -503,11 +548,10 @@ async def predict_activity_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Decima only: target celltype name.",
             },
-            "timepoint": {
-                "type": "string",
-                "default": "16hpf",
-                "description": "Decima only: developmental timepoint.",
-            },
+            "timepoint": stage_schema_fields(
+                "Decima only: developmental stage. ONE stage string, or a "
+                "LIST of stage strings."
+            ),
             "organism": {
                 "type": "string",
                 "enum": ["human", "mouse"],
@@ -562,11 +606,10 @@ async def filter_celltypes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 ],
                 "default": "decima",
             },
-            "timepoint": {
-                "type": "string",
-                "default": "16hpf",
-                "description": "Decima only: developmental timepoint.",
-            },
+            "timepoint": stage_schema_fields(
+                "Decima only: developmental stage. ONE stage string, or a "
+                "LIST of stage strings."
+            ),
             "organism": {
                 "type": "string",
                 "enum": ["human", "mouse"],

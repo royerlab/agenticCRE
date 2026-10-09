@@ -129,3 +129,18 @@ def test_mcp_pulse_routes_peak_to_sdk(oracle, tmp_path, monkeypatch, peak):
             payload = asyncio.run(optimization_server.decima_optimize_mcp.handler(args))
             result = json.loads(payload['content'][0]['text'])
             assert result['temporal_diagnostics']['peak_timepoint'] == peak
+
+
+@pytest.fixture(autouse=True)
+def _declare_zebrahub_checkpoint(monkeypatch):
+    """Every stage in this module is a Zebrahub label ("19hpf", "5dpf", "2dpf").
+
+    The stage gate validates against the CONFIGURED checkpoint, which this
+    machine resolves from `configs/paths.yaml` and which may be either
+    checkpoint. Declared here so the file states which vocabulary it means
+    instead of inheriting one: the DanioCell files in this suite declare the
+    other, and before this the suite could only pass under one configuration.
+    `$AGENTICCRE_ZEBRAFISH_CHECKPOINT` is the documented first precedence
+    source (see `sdk.prompts.detect_zebrafish_checkpoint`).
+    """
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")

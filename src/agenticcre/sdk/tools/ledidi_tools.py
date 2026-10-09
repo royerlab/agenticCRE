@@ -43,6 +43,7 @@ References:
 import json
 import os
 import sys
+import warnings
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple, TYPE_CHECKING, Union
 import numpy as np
@@ -111,7 +112,124 @@ def _check_ledidi_available() -> bool:
     return _ledidi_available
 
 
-def _neg_specificity(target_mean, bg_mean, objective_mode="simple", ratio_epsilon=0.1):
+# ---------------------------------------------------------------------------
+# Guarded log arithmetic
+# ---------------------------------------------------------------------------
+# WHY THIS EXISTS. Both log_gap sites in this module took a raw log of
+# ``mean + ratio_epsilon``: the differentiable one in ``_neg_specificity`` and
+# the reporting one in ``_score``. Decima heads are unconstrained reals, so that
+# argument can be zero or negative, and the Vera batch runs at ratio_epsilon 0,
+# where there is no additive cushion left at all. Measured on this tree before
+# the guard landed (torch 2.6.0, numpy 1.26.4):
+#
+#   _score, np.log:            T=+0.500 B= 0.000 -> +inf, RuntimeWarning
+#                              T=+0.000 B=+0.500 -> -inf, RuntimeWarning
+#                              T=-0.010 B=+0.500 ->  nan, RuntimeWarning
+#   _neg_specificity, torch.log:
+#                              T=+0.500 B= 0.000 -> -inf, NO warning
+#                              T=-0.010 B=+0.500 ->  nan, NO warning
+#
+# The torch branch is the sharper hazard, and it was measured rather than
+# assumed: with T=-0.01, B=0.5 the forward loss was nan, the squared error
+# against y_bar was nan, and after ``backward()`` BOTH ``d/dT`` and ``d/dB``
+# were nan, with zero warnings emitted across the whole forward and backward.
+# That nan reaches Ledidi's weight matrix and destroys the run silently.
+#
+# WHAT IS REUSED. The floor value, the reason vocabulary and the "a floored
+# term is not a measurement" contract are NOT reinvented here. They come from
+# ``tools.zebrafish_decima_tools``, the guard the objective path already uses.
+# That module imports cleanly from this one (measured: no circular import).
+#
+# WHY THE TORCH BRANCH STILL NEEDS ITS OWN WRAPPER, rather than calling
+# ``_log_guarded`` directly. Two measured reasons, not a preference:
+#   1. ``_log_guarded`` ends in ``np.log(argument)``. On a grad-carrying tensor
+#      that raises ``RuntimeError: Can't call numpy() on Tensor that requires
+#      grad``, so it cannot run on this branch at all.
+#   2. ``_log_guarded`` is a SCALAR guard (``if np.isfinite(argument) and
+#      float(argument) > 0``). ``_neg_specificity`` receives ``(batch, 1)``
+#      tensors -- batch_size defaults to 2 in ``ledidi_edit`` and 16 in
+#      ``ledidi_optimize`` -- so the guard has to be elementwise.
+# ``_torch_log_guarded`` therefore imports the SAME floor constant and derives
+# every reason string by calling ``_log_guarded`` itself on the offending
+# value, so the two branches cannot drift apart on vocabulary.
+
+
+def _torch_log_guarded(argument, role: str):
+    """``torch.log(argument)``, elementwise-guarded and differentiable.
+
+    Args:
+        argument: Tensor the log is taken OF, epsilon already added. Passed
+            pre-summed so the guard cannot change the dtype or the rounding of
+            the caller's own ``mean + epsilon``.
+        role: "target" or "background" -- names which side of a gap this is.
+
+    Returns:
+        (log tensor, reason). ``reason`` is None when every element was finite
+        and strictly positive, and the tensor is then bit-for-bit
+        ``torch.log(argument)``. Otherwise each bad element carries
+        ``log(LOG_ARGUMENT_FLOOR)`` -- finite, never nan, never infinite -- and
+        ``reason`` names the distinct defects, joined by "+" exactly as
+        ``_log_gap_guarded`` joins them.
+
+    The argument is sanitised BEFORE the log rather than after. The obvious
+    ``torch.where(ok, torch.log(x), floor)`` still evaluates ``log(x)`` on the
+    bad elements, and backward multiplies that branch's gradient by zero --
+    which is nan for ``0 * nan``. Measured at ``x = 0.0``: the single-where
+    form returned the right value with a nan gradient, the sanitise-first form
+    returned the same value with a gradient of exactly 0.0.
+    """
+    import torch
+
+    from agenticcre.tools.zebrafish_decima_tools import (
+        LOG_ARGUMENT_FLOOR,
+        _log_guarded,
+    )
+
+    ok = torch.isfinite(argument) & (argument > 0)
+    if bool(ok.all()):
+        return torch.log(argument), None
+
+    safe = torch.where(ok, argument, torch.ones_like(argument))
+    floor = torch.full_like(argument, float(np.log(LOG_ARGUMENT_FLOOR)))
+    value = torch.where(ok, torch.log(safe), floor)
+
+    # Name the defect with the numpy guard's OWN code, so a reason string can
+    # never mean one thing on the torch branch and another on the numpy branch.
+    bad = argument.detach().reshape(-1)[(~ok).reshape(-1)]
+    reasons = sorted({_log_guarded(float(v), role)[1] for v in bad})
+    return value, "+".join(reasons)
+
+
+def _join_guard_reasons(target_reason, background_reason):
+    """Join a target-side and a background-side reason, or None if both clean.
+
+    Mirrors ``_log_gap_guarded``: when both sides are degenerate the reason
+    names both, because "the background was zero" and "both means were zero"
+    are different failures.
+    """
+    if target_reason and background_reason:
+        return f"{target_reason}+{background_reason}"
+    return target_reason or background_reason
+
+
+def _warn_dropped_guard(reason: str, where: str) -> None:
+    """Make a discarded guard reason audible on the legacy return signature.
+
+    A caller that does not ask for the reason still gets a floored number. The
+    whole defect being fixed here is a wrong number nobody is told about, so the
+    legacy path warns instead of going quiet.
+    """
+    warnings.warn(
+        f"{where}: log_gap argument was floored ({reason}); the returned score "
+        f"is a substitute, not a measurement. Pass return_guard=True to read "
+        f"the reason and carry it into the structured result.",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+def _neg_specificity(target_mean, bg_mean, objective_mode="simple",
+                     ratio_epsilon=0.1, return_guard=False):
     """Negative specificity to MINIMIZE (lower loss = more target-specific).
 
     ``target_mean`` / ``bg_mean`` are (differentiable) tensors: the mean predicted
@@ -120,16 +238,33 @@ def _neg_specificity(target_mean, bg_mean, objective_mode="simple", ratio_epsilo
     - ``"simple"``  -> ``-(T - B)``                        (legacy default)
     - ``"log_gap"`` -> ``-(log(T + eps) - log(B + eps))``  (matches the ISM/FastSeqProp
       benchmark objective so Ledidi can be compared head-to-head)
-    """
-    import torch
 
+    Both logs are guarded (see ``_torch_log_guarded``). A well-conditioned call
+    is bit-for-bit what it was before the guard.
+
+    Args:
+        return_guard: When True, return ``(loss, reason)`` instead of ``loss``.
+            ``reason`` is None when nothing was floored. When False and the
+            floor DID fire, a ``RuntimeWarning`` is raised rather than losing
+            the reason.
+    """
     if objective_mode == "log_gap":
-        return -(torch.log(target_mean + ratio_epsilon) - torch.log(bg_mean + ratio_epsilon))
-    if objective_mode == "simple":
-        return -(target_mean - bg_mean)
-    raise ValueError(
-        f"unknown objective_mode: {objective_mode!r} (use 'simple' or 'log_gap')"
-    )
+        t_log, t_reason = _torch_log_guarded(target_mean + ratio_epsilon, "target")
+        b_log, b_reason = _torch_log_guarded(bg_mean + ratio_epsilon, "background")
+        value = -(t_log - b_log)
+        reason = _join_guard_reasons(t_reason, b_reason)
+    elif objective_mode == "simple":
+        value, reason = -(target_mean - bg_mean), None
+    else:
+        raise ValueError(
+            f"unknown objective_mode: {objective_mode!r} (use 'simple' or 'log_gap')"
+        )
+
+    if return_guard:
+        return value, reason
+    if reason is not None:
+        _warn_dropped_guard(reason, "_neg_specificity")
+    return value
 
 
 def _get_decima_model():
@@ -274,7 +409,8 @@ def _score(
     background_mean: float,
     objective_mode: str = "simple",
     ratio_epsilon: float = 0.1,
-) -> float:
+    return_guard: bool = False,
+):
     """Specificity score under the ACTIVE objective, for reporting.
 
     Previously ``start_score`` and ``final_score`` were hardcoded to ``T - B``
@@ -285,17 +421,41 @@ def _score(
     log, epsilon added inside each log — because that is what every other
     optimizer arm is scored with. Three functions named ``log_gap`` disagreed by
     up to 4.07x; this is not a fourth.
+
+    The log_gap branch now runs through ``_log_gap_guarded``, the SAME helper
+    the objective path uses, so a non-positive mean yields a finite floored
+    score and a reason instead of ``nan`` / ``±inf``. For a finite, strictly
+    positive pair the helper performs exactly the two-``np.log`` subtraction it
+    replaced, so a well-conditioned score is unchanged bit for bit.
+
+    Args:
+        return_guard: When True, return ``(score, reason)`` instead of
+            ``score``. ``reason`` is None when nothing was floored. When False
+            and the floor DID fire, a ``RuntimeWarning`` is raised rather than
+            losing the reason.
     """
     if objective_mode == "log_gap":
-        return float(
-            np.log(target_mean + ratio_epsilon)
-            - np.log(background_mean + ratio_epsilon)
+        # Imported in-branch: "simple" takes no log, and this module keeps its
+        # heavy imports lazy so it stays importable without torch installed.
+        from agenticcre.tools.zebrafish_decima_tools import _log_gap_guarded
+
+        gap, reason = _log_gap_guarded(
+            target_mean + ratio_epsilon,
+            background_mean + ratio_epsilon,
         )
-    if objective_mode == "simple":
-        return float(target_mean - background_mean)
-    raise ValueError(
-        f"unknown objective_mode: {objective_mode!r} (use 'simple' or 'log_gap')"
-    )
+        value = float(gap)
+    elif objective_mode == "simple":
+        value, reason = float(target_mean - background_mean), None
+    else:
+        raise ValueError(
+            f"unknown objective_mode: {objective_mode!r} (use 'simple' or 'log_gap')"
+        )
+
+    if return_guard:
+        return value, reason
+    if reason is not None:
+        _warn_dropped_guard(reason, "_score")
+    return value
 
 
 def _count_edits(original: str, edited: str) -> int:
@@ -458,12 +618,16 @@ def ledidi_edit(
         initial_pred = tools.predict_activity(sequence, cargo_seq=cargo_seq)
         start_target = float(initial_pred[target_indices].mean())
         start_background = float(initial_pred[background_indices].mean())
-        start_score = _score(
-            start_target, start_background, objective_mode, ratio_epsilon
+        start_score, start_guard = _score(
+            start_target, start_background, objective_mode, ratio_epsilon,
+            return_guard=True,
         )
 
     if verbose:
         print(f"Initial score: {start_score:.4f} (target: {start_target:.4f}, bg: {start_background:.4f})")
+        if start_guard is not None:
+            print(f"[GUARD] start_score was FLOORED: {start_guard}. "
+                  f"It is a substitute, not a measurement.")
 
     # Create a wrapper model that works with full-length sequences
     # Ledidi will optimize the full sequence but with input_mask restricting edits to element region
@@ -527,6 +691,14 @@ def ledidi_edit(
             self._model = tools_instance.model
             self._model.eval()
 
+            # Every distinct reason the log floor fired on the differentiable
+            # path, and how many forward passes it fired on. Read out by
+            # ledidi_edit after the optimization and carried into the result:
+            # the torch branch prints nothing on its own, so without this the
+            # floor is as silent as the nan it replaced.
+            self.guard_reasons = set()
+            self.guarded_forward_passes = 0
+
         def forward(self, x):
             """
             Args:
@@ -546,9 +718,13 @@ def ledidi_edit(
             # Calculate specificity (negative because we minimize)
             target_mean = pred[:, self.target_idx].mean(dim=1, keepdim=True)
             bg_mean = pred[:, self.bg_idx].mean(dim=1, keepdim=True)
-            neg_specificity = _neg_specificity(
-                target_mean, bg_mean, self.objective_mode, self.ratio_epsilon
+            neg_specificity, guard_reason = _neg_specificity(
+                target_mean, bg_mean, self.objective_mode, self.ratio_epsilon,
+                return_guard=True,
             )
+            if guard_reason is not None:
+                self.guard_reasons.add(guard_reason)
+                self.guarded_forward_passes += 1
 
             # Compute element-region-only edit penalty
             # Extract element region from current sequence
@@ -734,13 +910,31 @@ def ledidi_edit(
         final_pred = tools.predict_activity(edited_sequence, cargo_seq=cargo_seq)
         final_target = float(final_pred[target_indices].mean())
         final_background = float(final_pred[background_indices].mean())
-        final_score = _score(
-            final_target, final_background, objective_mode, ratio_epsilon
+        final_score, final_guard = _score(
+            final_target, final_background, objective_mode, ratio_epsilon,
+            return_guard=True,
         )
+
+    # Everything the log floor caught, from both branches: the two reported
+    # scores (numpy) and the optimization's own forward passes (torch).
+    score_guard = _join_guard_reasons(start_guard, final_guard)
+    forward_guard_reasons = sorted(wrapped_model.guard_reasons)
+    floor_fired_reasons = sorted(
+        set(forward_guard_reasons)
+        | {r for r in (start_guard, final_guard) if r}
+    )
 
     if verbose:
         print(f"Final score: {final_score:.4f} (target: {final_target:.4f}, bg: {final_background:.4f})")
         print(f"Made {num_edits} edits, improvement: {final_score - start_score:.4f}")
+        if final_guard is not None:
+            print(f"[GUARD] final_score was FLOORED: {final_guard}. "
+                  f"It is a substitute, not a measurement.")
+        if forward_guard_reasons:
+            print(f"[GUARD] the log floor fired on "
+                  f"{wrapped_model.guarded_forward_passes} forward pass(es) "
+                  f"during optimization: {', '.join(forward_guard_reasons)}. "
+                  f"Those gradients were zero for the floored term.")
 
     # Save history if requested
     history_records = None
@@ -785,6 +979,22 @@ def ledidi_edit(
         "start_score": start_score,
         "final_score": final_score,
         "improvement": final_score - start_score,
+        # --- log-floor reporting -------------------------------------------
+        # A floored score that nobody is told about is the same silent wrong
+        # number as the nan it replaced, in a new place. `score_guard` is None
+        # on a clean run; otherwise it names which side of which score was
+        # degenerate, in tools.zebrafish_decima_tools' vocabulary.
+        "score_guard": score_guard,
+        "start_score_guard": start_guard,
+        "final_score_guard": final_guard,
+        # The torch branch fires inside the optimization loop, where nothing is
+        # printed and no warning is emitted, so the count is the only trace.
+        "floor_fired_forward_passes": int(wrapped_model.guarded_forward_passes),
+        "floor_fired_reasons": floor_fired_reasons,
+        # False means start_score, final_score and improvement are substitutes
+        # and must not be compared against an unfloored run.
+        "scores_are_measurements": score_guard is None,
+        # ---------------------------------------------------------------------
         "target_activity": final_target,
         "background_activity": final_background,
         "target_celltype": target_celltype,
@@ -866,6 +1076,11 @@ def ledidi_optimize(
     all_results = []
     best_result = None
     best_score = float('-inf')
+    # Restarts whose score came back floored. Held apart from the comparison
+    # below rather than dropped: a floored gap is inflated when the background
+    # was degenerate and crushed when the target was, so ranking it against an
+    # unfloored score would let the defect pick the winner.
+    guarded_results = []
 
     for restart in range(n_restarts):
         if verbose and n_restarts > 1:
@@ -898,15 +1113,38 @@ def ledidi_optimize(
 
         all_results.append(result)
 
-        if "error" not in result and result["final_score"] > best_score:
+        if "error" in result:
+            continue
+        if result.get("score_guard") is not None:
+            guarded_results.append(result)
+            continue
+        if result["final_score"] > best_score:
             best_score = result["final_score"]
             best_result = result
+
+    # Selection fell back to a floored restart because nothing came back clean.
+    selection_guard = None
+    if best_result is None and guarded_results:
+        best_result = guarded_results[0]
+        selection_guard = "no_unfloored_restart"
 
     if best_result is None:
         return {
             "error": "All restarts failed",
             "all_results": all_results
         }
+
+    # Every reason any restart recorded, not only the winner's: a run where one
+    # restart in eight went degenerate is worth knowing about even when the
+    # winner is clean.
+    floor_fired_reasons = sorted({
+        reason
+        for r in all_results
+        for reason in (r.get("floor_fired_reasons") or [])
+    })
+    floor_fired_restarts = sum(
+        1 for r in all_results if r.get("floor_fired_reasons")
+    )
 
     # Auto-generate output_csv if not provided
     if output_csv is None:
@@ -918,6 +1156,18 @@ def ledidi_optimize(
         "best_score": best_result["final_score"],
         "start_score": best_result["start_score"],
         "improvement": best_result["improvement"],
+        # --- log-floor reporting -------------------------------------------
+        # None on a clean winner. Otherwise best_score / start_score /
+        # improvement are substitutes, and selection_guard says whether the
+        # winner was picked by comparison or by fallback.
+        "score_guard": best_result.get("score_guard"),
+        "selection_guard": selection_guard,
+        "scores_are_measurements": (
+            best_result.get("score_guard") is None and selection_guard is None
+        ),
+        "floor_fired_reasons": floor_fired_reasons,
+        "floor_fired_restarts": floor_fired_restarts,
+        # ---------------------------------------------------------------------
         "num_edits": best_result["num_edits"],
         "edit_positions": best_result["edit_positions"],
         "target_mean": best_result["target_activity"],

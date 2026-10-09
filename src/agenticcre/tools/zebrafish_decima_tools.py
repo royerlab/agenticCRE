@@ -17,6 +17,7 @@ Based on the Decima applications sequence-design notebooks.
 """
 
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+import warnings
 import numpy as np
 import pandas as pd
 import torch
@@ -51,6 +52,248 @@ ISM_OBJECTIVE_MODES = frozenset({
     "temporal_log_gap",
     "baseline_temporal_log_gap",
 })
+
+# ---------------------------------------------------------------------------
+# Stage / timepoint argument normalisation
+# ---------------------------------------------------------------------------
+# DanioCell (V3) `stage.group` values are RIGHT-ALIGNED hpf ranges and the
+# padding is part of the stored string: "  3-4", " 24-34", "108-118", "120".
+# `sdk/tools/atlas_tools.DANIOCELL_STAGE_GROUPS` hands the agent those verbatim
+# padded strings, but `_load_model` strips whitespace from every object column
+# of `task_df` (see the strip loop in `_load_model`, the only strip() in this
+# module). So a padded argument compared raw matched ZERO heads and the call
+# raised "No tasks found" — measured on the real rep0 checkpoint head table:
+# " 24-34" -> 0 rows, "24-34" -> 91 rows.
+#
+# Stripping the incoming argument is strictly more permissive. A padded stage
+# now resolves, an unpadded stage keeps working, and a Zebrahub (V2) string
+# such as "16hpf" has no padding to lose. The table side is stripped again at
+# comparison time as well, so the match holds whether or not the load-time
+# strip ran (probes and tests inject `task_df` directly).
+
+def _normalize_stage(
+    timepoint: Optional[Union[str, List[str]]],
+) -> Optional[Union[str, List[str]]]:
+    """Strip padding off a stage/timepoint argument, preserving its shape.
+
+    Accepts None (no stage filter), one stage string, or a list of stage
+    strings (this batch targets four DanioCell bins at once). Returns the same
+    shape with every string stripped and duplicates removed in caller order.
+
+    De-duplication is right for MATCHING and wrong for a temporal trajectory,
+    where a revisited stage is part of the pattern. Use
+    `_strip_stage_sequence` for a trajectory.
+    """
+    if timepoint is None:
+        return None
+    if isinstance(timepoint, str):
+        return timepoint.strip()
+    stages: List[str] = []
+    for stage in timepoint:
+        if stage is None:
+            continue
+        clean = str(stage).strip()
+        if clean and clean not in stages:
+            stages.append(clean)
+    if not stages:
+        raise ValueError(
+            "timepoint list is empty after normalisation; pass at least one "
+            "stage string or None"
+        )
+    return stages
+
+
+# Separator between a cell type name and a stage in a per-stage target group
+# key ("notochord @ 24-34"). Written once: `resolve_targets` builds the keys
+# with it and `_compute_multitarget_objective` recognises a per-stage key by
+# it, so the producer and the consumer of the key cannot drift apart.
+STAGE_KEY_SEP = " @ "
+
+
+def _strip_stage_sequence(timepoints: List[str]) -> List[str]:
+    """Strip padding off a stage TRAJECTORY, keeping its order and its repeats.
+
+    `_normalize_stage` de-duplicates because stage MATCHING asks a set
+    question: which heads sit at any of these stages. A temporal trajectory
+    asks an ordered question instead, and a repeated stage is a real part of a
+    pattern such as a plateau, so de-duplicating one silently shortens the
+    pattern the caller asked for. Use this for `timepoints` and
+    `_normalize_stage` for `timepoint`.
+    """
+    out = [str(s).strip() for s in timepoints if s is not None]
+    out = [s for s in out if s]
+    if not out:
+        raise ValueError(
+            "timepoints is empty after normalisation; a temporal trajectory "
+            "needs at least two stage strings"
+        )
+    return out
+
+
+def _stage_mask(
+    stage_series: pd.Series,
+    timepoint: Optional[Union[str, List[str]]],
+) -> pd.Series:
+    """Boolean mask selecting the rows of `stage_series` at `timepoint`.
+
+    `timepoint` may be None (every row), one stage, or a list of stages. Both
+    sides are stripped, so padded and unpadded spellings of the same stage
+    select the same heads.
+    """
+    stripped = stage_series.astype(str).str.strip()
+    stage = _normalize_stage(timepoint)
+    if stage is None:
+        return pd.Series(True, index=stage_series.index)
+    if isinstance(stage, str):
+        return stripped == stage
+    return stripped.isin(stage)
+
+
+# ---------------------------------------------------------------------------
+# Objective epsilon defaults
+# ---------------------------------------------------------------------------
+# The epsilon every ratio/log objective in this module adds before dividing or
+# taking a log. It is named here, once, because the value is a batch decision
+# and not a property of the code: the Vera batch is choosing between 0.1 and
+# 0.01, and the measurement behind that choice (soft-min bin-ordering accuracy
+# against brightness preference) is in docs/reference/objective-harness.md
+# section 5 item 9. Applying the answer is an edit to this one line.
+#
+# NOT CHANGED HERE. 0.1 is what every optimizer except FastSeqProp already
+# shipped, and the number is the PI's to set.
+DEFAULT_RATIO_EPSILON = 0.1
+
+# FastSeqProp (`optimize_sequence_gradient`) shipped 0.01 while every other
+# optimizer shipped 0.1. That split is recorded rather than unified, because
+# unifying it would silently move every FastSeqProp score. Two names, so a
+# reader can see which number a given optimizer used.
+DEFAULT_RATIO_EPSILON_GRADIENT = 0.01
+
+# ---------------------------------------------------------------------------
+# Guarded log / ratio arithmetic
+# ---------------------------------------------------------------------------
+# WHY THIS EXISTS. A log_gap term is log(mean + ratio_epsilon). np.log answers
+# a non-positive argument with -inf or nan and a RuntimeWarning, which Python
+# prints once per process and pytest swallows, so the objective goes on
+# computing with a nan while the suite stays green. Measured on this tree
+# before the guard landed:
+#
+#   * FastSeqProp hard eval, ratio_epsilon 0.01, a negative target or
+#     background mean (Decima heads are unconstrained reals): np.log
+#     manufactures nan at the hard-eval log_gap, the trajectory CSV stores NaN
+#     in `loss` and `hard_score`, and because `nan > best` is False the run
+#     returns best_score=-inf with the UNOPTIMIZED start sequence and
+#     target_mean/background_mean 0.0 -- placeholder zeros reported as
+#     measurements. 29 of 40 seeds of the mock in tests/unit/test_fastseqprop.py
+#     reach it.
+#   * Multi-target soft-min, ratio_epsilon 0, a background mean of exactly 0:
+#     the group's gap is +inf, exp(-beta * inf) is exactly 0.0 in `soft_min`,
+#     and the group leaves the score without a trace -- it stops being
+#     penalisable at all.
+#   * Same, with the target mean 0 as well: the gap is nan and the whole
+#     soft-min is nan.
+#   * torch.log on the differentiable path emits NO warning whatsoever; a
+#     negative mean makes the loss nan, and with a real (grad-carrying) model
+#     that nan reaches the logits through backward().
+#
+# WHAT THE GUARD DOES. It refuses to call a log on an argument that is not
+# finite and strictly positive, substitutes a FINITE floor, and returns a
+# reason string the caller must carry into its structured output. Finite is the
+# point: a floored gap still participates in the soft-min arithmetic, where an
+# infinity contributed an exact zero weight and disappeared.
+#
+# WHAT IT DOES NOT DO. It does not change a well-conditioned term. For a
+# finite, strictly-positive argument the guard performs exactly
+# np.log(argument) on the caller's own object, so the dtype, the operation and
+# the bits are those of the unguarded expression it replaced.
+LOG_ARGUMENT_FLOOR = 1e-12
+
+
+def _log_guarded(argument: Any, role: str) -> Tuple[Any, Optional[str]]:
+    """``np.log(argument)``, with the argument required finite and positive.
+
+    Args:
+        argument: The value the log is taken OF, epsilon already added. Passed
+            pre-summed so the guard cannot change the dtype or the rounding of
+            the caller's own `mean + epsilon`.
+        role: "target" or "background" -- names which side of a gap this is, so
+            the returned reason says which one was degenerate.
+
+    Returns:
+        (log value, reason). `reason` is None when the argument was usable, and
+        the log value is then bit-for-bit `np.log(argument)`. Otherwise the log
+        value is `np.log(LOG_ARGUMENT_FLOOR)` -- finite, never nan, never
+        infinite -- and `reason` names the defect. A floored value is NOT a
+        measurement and must not be compared against an unfloored one: for a
+        floored background the gap is inflated, for a floored target it is
+        crushed, and when both are floored the gap is 0.0. Callers therefore
+        report the reason and exclude the term from any best/accept comparison.
+    """
+    if np.isfinite(argument) and float(argument) > 0.0:
+        return np.log(argument), None
+    if not np.isfinite(argument):
+        reason = f"{role}_log_argument_not_finite"
+    elif float(argument) == 0.0:
+        reason = f"{role}_log_argument_zero"
+    else:
+        reason = f"{role}_log_argument_negative"
+    return float(np.log(LOG_ARGUMENT_FLOOR)), reason
+
+
+def _log_gap_guarded(
+    target_argument: Any,
+    background_argument: Any,
+) -> Tuple[Any, Optional[str]]:
+    """``log(target_argument) - log(background_argument)``, both sides guarded.
+
+    Both arguments arrive with epsilon already added. Returns (gap, reason);
+    `reason` is None when both sides were usable, in which case the arithmetic
+    is exactly the two-np.log subtraction it replaced. When both sides are
+    degenerate the reason names both, joined by "+", because "the background
+    was zero" and "both means were zero" are different failures.
+    """
+    t_log, t_reason = _log_guarded(target_argument, "target")
+    b_log, b_reason = _log_guarded(background_argument, "background")
+    if t_reason and b_reason:
+        reason: Optional[str] = f"{t_reason}+{b_reason}"
+    else:
+        reason = t_reason or b_reason
+    return t_log - b_log, reason
+
+
+def _ratio_guarded(
+    numerator: Any,
+    denominator: Any,
+    role: str = "background",
+) -> Tuple[Any, Optional[str]]:
+    """``numerator / denominator``, with the denominator required non-zero.
+
+    The denominator arrives with epsilon already added, which is exactly the
+    term that stops protecting anything at ratio_epsilon 0. Returns
+    (value, reason); `reason` is None when the division was well posed and the
+    value is then bit-for-bit `numerator / denominator`. A degenerate
+    denominator substitutes 0.0 -- the worst ratio, so a run cannot be
+    flattered by a division it could not perform -- and names the defect.
+    """
+    if np.isfinite(denominator) and float(denominator) != 0.0:
+        return numerator / denominator, None
+    reason = (
+        f"{role}_denominator_not_finite" if not np.isfinite(denominator)
+        else f"{role}_denominator_zero"
+    )
+    return 0.0, reason
+
+
+# Import temporal objective (lazy to avoid circular imports)
+_TemporalSpecificityObjective = None
+
+def _get_temporal_objective_class():
+    """Lazy import of TemporalSpecificityObjective."""
+    global _TemporalSpecificityObjective
+    if _TemporalSpecificityObjective is None:
+        from agenticcre.design.temporal_objective import TemporalSpecificityObjective
+        _TemporalSpecificityObjective = TemporalSpecificityObjective
+    return _TemporalSpecificityObjective
 
 # Import similarity-weighted loss (lazy to avoid circular imports)
 _SimilarityWeightedLoss = None
@@ -556,7 +799,7 @@ class ZebrafishDecimaTools:
     def resolve_targets(
         self,
         target_celltypes: Union[str, List[str]],
-        timepoint: str = '16hpf',
+        timepoint: Optional[Union[str, List[str]]] = '16hpf',
         auto_substitute: bool = True,
     ) -> Dict[str, Any]:
         """Resolve K target cell types to head indices, reporting coverage.
@@ -577,20 +820,59 @@ class ZebrafishDecimaTools:
 
         Args:
             target_celltypes: One cell type name, or a list of them.
-            timepoint: Developmental timepoint (exact match).
+            timepoint: One developmental stage, a LIST of stages, or None for
+                every stage. Both sides of the comparison are stripped, so the
+                padded DanioCell spelling (" 24-34", as published in
+                atlas_tools.DANIOCELL_STAGE_GROUPS) and the unpadded one
+                ("24-34") select the same heads. See `_normalize_stage`.
+
+                With a list of two or more stages, each (cell type, stage) pair
+                becomes its OWN target group, keyed "<cell type> @ <stage>".
+                That is what makes the soft-min push every requested stage up
+                instead of letting one strong stage carry the score. With one
+                stage the groups stay keyed by cell type alone, so single-stage
+                runs are unchanged.
 
         Returns:
             Dict with:
                 - target_groups: {name: [head indices]} for resolved targets,
                   in the caller's requested order.
                 - target_indices: flat sorted list of all target head indices.
-                - background_indices: heads at this timepoint that are in no
+                - background_indices: heads at these stages that are in no
                   target group.
+                - background_groups: {group key: background head indices}
+                  keyed exactly like target_groups. For a per-stage group this
+                  is the other cell types AT THAT SAME STAGE, which is the
+                  background its gap must be measured against; pass it to
+                  `_compute_multitarget_objective`.
+                - background_sizes: {group key: number of background heads}.
+                  Always present, so an uneven split across stages (measured
+                  on the real rep0 DanioCell table for the four-bin request:
+                  12 / 73 / 90 / 95) is visible without a second call.
+                - background_thin / background_empty: groups whose own
+                  background is below MIN_GROUP_BACKGROUND_HEADS, or zero.
+                  Present only when non-empty.
                 - requested / resolved / unresolved: name lists.
-                - n_requested / n_resolved
-                - available_celltypes: the timepoint's full vocabulary, present
-                  only when something failed to resolve (so the error is
-                  actionable without a second tool call).
+                - n_requested: requested CELL TYPES, after de-duplication.
+                - n_resolved: resolved target GROUPS. With a multi-stage
+                  request one cell type owns one group per stage, so this can
+                  EXCEED n_requested (1 cell type over 4 bins gives 4). The
+                  comparable denominator is n_groups_requested; the cell-type
+                  axis is n_celltypes_resolved.
+                - n_target_groups: same number as n_resolved, under a name
+                  that cannot be misread as a cell-type count.
+                - n_groups_requested: cell types x requested stages, the
+                  denominator n_resolved belongs over.
+                - n_celltypes_resolved: distinct cell types that resolved,
+                  which is never more than n_requested.
+                - timepoint: the NORMALISED stage or stage list that was
+                  matched, not the raw argument.
+                - stages_missing: present with a multi-stage request when a
+                  resolved cell type has no head at some requested stage, so a
+                  partial panel cannot be reported as a full one.
+                - available_celltypes: the vocabulary across the requested
+                  stages, present only when something failed to resolve (so the
+                  error is actionable without a second tool call).
         """
         self._load_model()
         celltype_col, timepoint_col = self._task_columns()
@@ -603,23 +885,73 @@ class ZebrafishDecimaTools:
         if not requested:
             raise ValueError("target_celltypes must name at least one cell type")
 
-        # Preserve caller order but drop duplicates.
+        # Preserve caller order but drop duplicates. Cell type names are
+        # stripped for the same reason stages are: the DanioCell label axis
+        # carries a whitespace duplicate ('retinal progenitors ' with a
+        # trailing space, which is why the raw label count is 153 against 152
+        # distinct labels), and `_load_model` strips the table side.
         seen = set()
         ordered: List[str] = []
-        for name in requested:
+        for raw_name in requested:
+            name = str(raw_name).strip()
             if name not in seen:
                 seen.add(name)
                 ordered.append(name)
 
-        at_tp = self.task_df[self.task_df[timepoint_col] == timepoint]
+        stage = _normalize_stage(timepoint)
+        stage_col = self.task_df[timepoint_col].astype(str).str.strip()
+        at_tp = self.task_df[_stage_mask(self.task_df[timepoint_col], stage)]
         vocabulary = sorted(str(c) for c in at_tp[celltype_col].unique())
+        celltype_at_tp = at_tp[celltype_col].astype(str).str.strip()
+
+        # One group per (cell type, stage) once more than one stage is asked
+        # for; one group per cell type otherwise.
+        per_stage = isinstance(stage, list) and len(stage) > 1
+        group_stages: List[Optional[str]] = list(stage) if per_stage else [None]
+
+        def _heads(name: str, at_stage: Optional[str]) -> List[int]:
+            mask = celltype_at_tp == name
+            if at_stage is not None:
+                mask = mask & (stage_col.loc[at_tp.index] == at_stage)
+            return [int(i) for i in at_tp.index[mask].tolist()]
+
+        def _add_groups(
+            name: str,
+        ) -> Tuple[Dict[str, List[int]], List[str], Dict[str, Optional[str]]]:
+            """Groups for one cell type, the stages it has no head at, and the
+            stage behind each group key.
+
+            The stage is returned rather than parsed back out of the key later,
+            so a cell type whose name contains the separator cannot corrupt the
+            per-stage background lookup.
+            """
+            found: Dict[str, List[int]] = {}
+            missing: List[str] = []
+            stage_of_key: Dict[str, Optional[str]] = {}
+            for at_stage in group_stages:
+                idx = _heads(name, at_stage)
+                key = (
+                    name if at_stage is None
+                    else f"{name}{STAGE_KEY_SEP}{at_stage}"
+                )
+                if idx:
+                    found[key] = idx
+                    stage_of_key[key] = at_stage
+                elif at_stage is not None:
+                    missing.append(at_stage)
+            return found, missing, stage_of_key
 
         target_groups: Dict[str, List[int]] = {}
+        group_stage: Dict[str, Optional[str]] = {}
+        stages_missing: List[Dict[str, Any]] = []
         unresolved: List[str] = []
         for name in ordered:
-            idx = at_tp.index[at_tp[celltype_col] == name].tolist()
-            if idx:
-                target_groups[name] = [int(i) for i in idx]
+            found, missing, stage_of_key = _add_groups(name)
+            if found:
+                target_groups.update(found)
+                group_stage.update(stage_of_key)
+                if missing:
+                    stages_missing.append({"celltype": name, "stages": missing})
             else:
                 unresolved.append(name)
 
@@ -633,6 +965,10 @@ class ZebrafishDecimaTools:
         still_unresolved: List[str] = []
 
         duplicates: List[Dict[str, Any]] = []
+        # Cell types already in the target set, by name rather than by group
+        # key: with per-stage keys one cell type owns several keys, so a
+        # duplicate spelling has to be looked up on the name.
+        resolved_names = {name for name in ordered if name not in unresolved}
 
         for name in unresolved:
             candidates = self.near_misses(name, vocabulary)
@@ -640,15 +976,21 @@ class ZebrafishDecimaTools:
                 near[name] = candidates
             sub = self._auto_substitution(candidates) if auto_substitute else None
 
-            if sub and sub["substituted"] in target_groups:
+            if sub and sub["substituted"] in resolved_names:
                 # A second spelling of a label already in the target set. This
                 # needs no biological judgement — it is a duplicate.
                 duplicates.append({"requested": name, "duplicate_of": sub["substituted"]})
                 continue
 
             if sub:
-                idx = at_tp.index[at_tp[celltype_col] == sub["substituted"]].tolist()
-                target_groups[sub["substituted"]] = [int(i) for i in idx]
+                found, missing, stage_of_key = _add_groups(sub["substituted"])
+                target_groups.update(found)
+                group_stage.update(stage_of_key)
+                resolved_names.add(sub["substituted"])
+                if missing:
+                    stages_missing.append(
+                        {"celltype": sub["substituted"], "stages": missing}
+                    )
                 substituted.append({"requested": name, **sub})
                 continue
 
@@ -669,17 +1011,88 @@ class ZebrafishDecimaTools:
             int(i) for i in at_tp.index if int(i) not in set(target_indices)
         )
 
+        # The background EACH per-target gap is measured against. A group keyed
+        # (cell type, stage) asks a specificity question about that stage, so
+        # its background is the other cell types AT THAT SAME STAGE. One pooled
+        # background across stages does not make the per-stage gaps comparable,
+        # it makes them differ by the global stage trend in expression level: a
+        # sequence sitting at exactly 5x its same-stage background in all four
+        # 10-48 hpf bins scores -0.7551 / +0.7113 / +1.3850 / +2.0683 (log_gap,
+        # eps 0.1) against the pooled mean, and the soft-min calls the earliest
+        # bin the worst target while specificity is identical in all four.
+        #
+        # THOSE FOUR NUMBERS ARE NOT MEASURED PREDICTIONS. Real in them are the
+        # head indices and the background head counts of the four bins
+        # (12 / 73 / 90 / 95 against a pooled 270, read off the rep0 DanioCell
+        # head table). The prediction VALUES are a synthetic 20x baseline ladder
+        # (B = 0.1 / 0.5 / 1.0 / 2.0 with T = 5B), chosen to make the effect
+        # legible; the real per-gene stage trend is smaller, a median 1.54x
+        # between the largest and smallest of the four background means over
+        # 28,201 gene columns. For the measurement made on real predictions, and
+        # for the ratio_epsilon residual that survives this fix, see
+        # docs/reference/objective-harness.md section 5 item 9.
+        background_groups: Dict[str, List[int]] = {}
+        bg_stage = stage_col.loc[background_indices]
+        for key in target_groups:
+            at_stage = group_stage.get(key)
+            if at_stage is None:
+                background_groups[key] = list(background_indices)
+            else:
+                background_groups[key] = [
+                    int(i) for i in bg_stage.index[(bg_stage == at_stage).values]
+                ]
+        background_sizes = {k: len(v) for k, v in background_groups.items()}
+        background_thin = [
+            {"group": k, "stage": group_stage.get(k), "n_background": n}
+            for k, n in background_sizes.items()
+            if n < self.MIN_GROUP_BACKGROUND_HEADS
+        ]
+        background_empty = [d for d in background_thin if d["n_background"] == 0]
+
+        resolved_celltypes = set()
+        for key in target_groups:
+            at_stage = group_stage.get(key)
+            if at_stage is None:
+                resolved_celltypes.add(key)
+            else:
+                resolved_celltypes.add(key[: -len(STAGE_KEY_SEP + at_stage)])
+        n_celltypes_resolved = len(resolved_celltypes)
+        n_groups_requested = (
+            len(ordered) * len(group_stages) if per_stage else len(ordered)
+        )
+
         out: Dict[str, Any] = {
             "target_groups": target_groups,
             "target_indices": target_indices,
             "background_indices": background_indices,
+            "background_groups": background_groups,
+            "background_sizes": background_sizes,
             "requested": ordered,
             "resolved": list(target_groups.keys()),
             "unresolved": still_unresolved,
             "n_requested": len(ordered),
+            # Target GROUPS, which a multi-stage request multiplies past
+            # n_requested. See the docstring: n_groups_requested is the
+            # denominator, n_celltypes_resolved is the cell-type axis.
             "n_resolved": len(target_groups),
-            "timepoint": timepoint,
+            "n_target_groups": len(target_groups),
+            "n_groups_requested": n_groups_requested,
+            "n_celltypes_resolved": n_celltypes_resolved,
+            "timepoint": stage,
         }
+        if background_thin:
+            # A mean over this few heads is one head's noise. Reported rather
+            # than left to surface as a quiet infinity or NaN in the gap.
+            out["background_thin"] = background_thin
+        if background_empty:
+            out["background_empty"] = background_empty
+        if per_stage:
+            out["stages"] = list(stage)
+        if stages_missing:
+            # A cell type present at 3 of 4 requested stages resolved, but the
+            # missing stage must not disappear: a partial panel reported as a
+            # full one is the failure this field exists to prevent.
+            out["stages_missing"] = stages_missing
         if substituted:
             out["targets_substituted"] = substituted
             out["n_targets_substituted"] = len(substituted)
@@ -698,7 +1111,7 @@ class ZebrafishDecimaTools:
     def filter_celltypes(
         self,
         target_celltype: Union[str, List[str]],
-        timepoint: str = '16hpf'
+        timepoint: Optional[Union[str, List[str]]] = '16hpf'
     ) -> Tuple[pd.DataFrame, pd.DataFrame]:
         """
         Filter tasks by cell type and timepoint.
@@ -707,21 +1120,30 @@ class ZebrafishDecimaTools:
             target_celltype: Target cell type name (e.g., 'myotome'), or a list
                              of names for a multi-target design. With a list,
                              background excludes ALL of them.
-            timepoint: Developmental timepoint (e.g., '16hpf')
+            timepoint: One stage, a list of stages, or None for every stage.
+                       Padded and unpadded spellings of a DanioCell
+                       `stage.group` select the same heads; see
+                       `_normalize_stage`.
 
         Returns:
             Tuple of (target_tasks, background_tasks) DataFrames
         """
         self._load_model()
         celltype_col, timepoint_col = self._task_columns()
+        stage = _normalize_stage(timepoint)
 
         if not isinstance(target_celltype, str):
-            res = self.resolve_targets(target_celltype, timepoint)
+            res = self.resolve_targets(target_celltype, stage)
             target_tasks = self.task_df.loc[res["target_indices"]]
             background_tasks = self.task_df.loc[res["background_indices"]]
+            # n_resolved counts target GROUPS, which a multi-stage request
+            # multiplies past n_requested, so the cell-type fraction is printed
+            # over the cell-type denominator and the groups are printed beside
+            # it rather than over it.
             print(
-                f"✓ Filtered tasks for {res['n_resolved']}/{res['n_requested']} "
-                f"targets at {timepoint}"
+                f"✓ Filtered tasks for "
+                f"{res['n_celltypes_resolved']}/{res['n_requested']} cell types "
+                f"({res['n_target_groups']} target groups) at {stage}"
             )
             if res["unresolved"]:
                 print(f"  ⚠ unresolved: {res['unresolved']}")
@@ -729,22 +1151,22 @@ class ZebrafishDecimaTools:
             print(f"  Background tasks: {len(background_tasks)}")
             return target_tasks, background_tasks
 
-        # Filter for target
-        target_mask = (
-            (self.task_df[celltype_col] == target_celltype) &
-            (self.task_df[timepoint_col] == timepoint)
-        )
+        # Both sides stripped: a padded " 24-34" and an unpadded "24-34"
+        # select the same heads.
+        name = target_celltype.strip()
+        at_stage = _stage_mask(self.task_df[timepoint_col], stage)
+        is_target = self.task_df[celltype_col].astype(str).str.strip() == name
 
-        # Filter for background (all other celltypes at same timepoint)
-        background_mask = (
-            (self.task_df[celltype_col] != target_celltype) &
-            (self.task_df[timepoint_col] == timepoint)
-        )
+        # Filter for target
+        target_mask = is_target & at_stage
+
+        # Filter for background (all other celltypes at the same stage(s))
+        background_mask = (~is_target) & at_stage
 
         target_tasks = self.task_df[target_mask]
         background_tasks = self.task_df[background_mask]
 
-        print(f"✓ Filtered tasks for {target_celltype} at {timepoint}")
+        print(f"✓ Filtered tasks for {name} at {stage}")
         print(f"  Target tasks: {len(target_tasks)}")
         print(f"  Background tasks: {len(background_tasks)}")
 
@@ -754,7 +1176,7 @@ class ZebrafishDecimaTools:
         self,
         start_sequence: str,
         target_celltype: Union[str, List[str]],
-        timepoint: str = '16hpf',
+        timepoint: Optional[Union[str, List[str]]] = '16hpf',
         cargo_seq: str = '',
         max_iterations: int = 100,
         early_stopping_patience: int = 50,
@@ -779,7 +1201,7 @@ class ZebrafishDecimaTools:
         min_gap_top_k: int = 1,
         # Hybrid weighted ratio parameters (Schema 5)
         similarity_floor: float = 0.15,
-        ratio_epsilon: float = 0.1,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON,
         # Two-phase parameters
         phase_switch_round: int = 50,
         # Bent min-gap parameters (CODA-style, Gosai et al. Nature 2024)
@@ -882,6 +1304,20 @@ class ZebrafishDecimaTools:
                 f"{sorted(ISM_OBJECTIVE_MODES)}"
             )
 
+        # Normalise the stage argument ONCE, before anything compares it, and
+        # BEFORE the model loads: the temporal branch below validates the
+        # request and must refuse an impossible one without paying for a load.
+        # The padded DanioCell spelling (" 24-34") is what atlas_tools
+        # publishes; the task table is stripped at load time. `_normalize_stage`
+        # needs no model, so this costs nothing here.
+        timepoint = _normalize_stage(timepoint)
+        if timepoints is not None:
+            # A TRAJECTORY, not a match set: `_strip_stage_sequence` keeps
+            # order and repeats. `_normalize_stage` would de-duplicate, which
+            # silently shortens a pattern that revisits a stage (a plateau) and
+            # so changes the pattern the caller asked to optimize for.
+            timepoints = _strip_stage_sequence(list(timepoints))
+
         if use_temporal:
             from agenticcre.design.temporal_objective import build_temporal_objective
 
@@ -910,6 +1346,7 @@ class ZebrafishDecimaTools:
             background_indices = None
             resolution = None
             target_groups = None
+            background_groups = None
             use_multitarget = False
         else:
             # Standard single-timepoint mode
@@ -929,6 +1366,10 @@ class ZebrafishDecimaTools:
             target_groups = resolution["target_groups"]
             target_indices = np.array(resolution["target_indices"])
             background_indices = np.array(resolution["background_indices"])
+            # The per-group backgrounds. For a multi-stage request each
+            # (cell type, stage) group is scored against the other cell types
+            # at ITS OWN stage; see `_compute_multitarget_objective`.
+            background_groups = resolution["background_groups"]
 
             if len(background_indices) == 0:
                 raise ValueError(
@@ -948,6 +1389,25 @@ class ZebrafishDecimaTools:
                     f"{sorted(self.MULTITARGET_OBJECTIVES)}."
                 )
 
+            # A stage with no off-target head cannot answer a specificity
+            # question. Fail here, before any scoring, rather than in the
+            # middle of the ISM loop.
+            if resolution.get("background_empty"):
+                raise ValueError(
+                    "these target groups have ZERO background heads at their "
+                    f"own stage: {resolution['background_empty']}. Drop those "
+                    "stages from the request or widen the panel; a per-stage "
+                    "gap against an empty background is an infinity, not a "
+                    "measurement."
+                )
+            if verbose and resolution.get("background_thin"):
+                print(
+                    "⚠ thin per-stage background (fewer than "
+                    f"{self.MIN_GROUP_BACKGROUND_HEADS} off-target heads): "
+                    f"{resolution['background_thin']} — those gaps carry one "
+                    "or two heads of noise"
+                )
+
             if verbose and resolution["unresolved"]:
                 print(
                     f"⚠ {len(resolution['unresolved'])} of "
@@ -959,6 +1419,13 @@ class ZebrafishDecimaTools:
                 print(
                     f"Multi-target soft-min over {len(target_groups)} targets "
                     f"(beta={softmin_beta}): {list(target_groups)}"
+                )
+                # Print the background each gap is measured against, so an
+                # uneven per-stage split is in the run log rather than only in
+                # the returned dict.
+                print(
+                    f"  background heads per target group: "
+                    f"{resolution['background_sizes']}"
                 )
 
         # Determine if using similarity-weighted objective
@@ -1107,10 +1574,12 @@ class ZebrafishDecimaTools:
                           if c in self.task_df.columns)
             tp_col = 'timepoint' if 'timepoint' in self.task_df.columns else 'stage.group'
 
-            # Find target cell type tracks at ALL OTHER timepoints
+            # Find target cell type tracks at ALL OTHER timepoints. `timepoint`
+            # may be a LIST of stages, so "other" is the complement of the
+            # requested set rather than inequality against one string.
             temporal_offtarget_mask = (
-                (self.task_df[ct_col] == target_celltype) &
-                (self.task_df[tp_col] != timepoint)
+                (self.task_df[ct_col].astype(str).str.strip() == str(target_celltype).strip()) &
+                (~_stage_mask(self.task_df[tp_col], timepoint))
             )
             temporal_offtarget_indices = self.task_df[temporal_offtarget_mask].index.values
 
@@ -1145,15 +1614,34 @@ class ZebrafishDecimaTools:
 
             baseline_by_tp = baseline_data['baseline_by_timepoint']
 
+            if not isinstance(timepoint, str):
+                raise ValueError(
+                    "objective_mode 'baseline_temporal_log_gap' reads a "
+                    "per-stage baseline keyed by ONE stage; it cannot take a "
+                    f"list of stages. Got: {timepoint!r}"
+                )
+
+            # The baseline JSON keys are raw file keys: match them stripped so a
+            # padded request finds its key.
+            baseline_by_tp = {str(k).strip(): v for k, v in baseline_by_tp.items()}
+
             # Build index mapping: for each timepoint, store MHB index and baseline value
             temporal_offtarget_tp_indices = {}
+            if timepoint not in baseline_by_tp:
+                raise ValueError(
+                    f"no baseline entry for stage {timepoint!r} in "
+                    f"{baseline_path}; available: {sorted(baseline_by_tp)}"
+                )
             baseline_mhb_target = baseline_by_tp[timepoint]['mhb_mean']
             baseline_bg_target = baseline_by_tp[timepoint]['bg_mean']
 
             for tp_key, tp_data in baseline_by_tp.items():
                 if tp_key == timepoint:
                     continue
-                mhb_mask = (self.task_df[ct_col] == target_celltype) & (self.task_df[tp_col] == tp_key)
+                mhb_mask = (
+                    (self.task_df[ct_col].astype(str).str.strip() == str(target_celltype).strip())
+                    & _stage_mask(self.task_df[tp_col], tp_key)
+                )
                 mhb_idx = self.task_df[mhb_mask].index.values
                 if len(mhb_idx) > 0:
                     temporal_offtarget_tp_indices[tp_key] = {
@@ -1198,6 +1686,18 @@ class ZebrafishDecimaTools:
             'round': None,
         }
 
+        # Groups whose per-stage gap was not measurable at some point DURING
+        # the run, keyed by group. The final per-target block is re-scored on
+        # the peak sequence only, so a bin whose background mean passed through
+        # zero mid-run (which ratio_epsilon 0 turns into an unselectable +inf)
+        # would leave no trace in the result without this.
+        degenerate_background_seen: Dict[str, Dict[str, Any]] = {}
+
+        def _note_degenerate(group: str, payload: Dict[str, Any]) -> None:
+            """First sighting per group; later rounds add nothing new."""
+            if group not in degenerate_background_seen:
+                degenerate_background_seen[group] = payload
+
         if verbose:
             print(f"Starting optimization:")
             print(f"  Element length: {element_length} bp")
@@ -1207,6 +1707,13 @@ class ZebrafishDecimaTools:
         # Optimization loop
         for round_num in tqdm(range(max_iterations), desc="Optimization", disable=not verbose):
             round_start = time.time()
+
+            # Every guard reason seen while scoring THIS round's candidates,
+            # single- or multi-target. The epsilon-0 decision turns on how
+            # often the floor fires on the real panels: a floored gap is an
+            # artifact, not a measurement, so the per-round column and the
+            # run-level totals built from this set are the measurement.
+            round_guard_reasons = set()
 
             best_mutation = {
                 'position': -1,
@@ -1242,6 +1749,19 @@ class ZebrafishDecimaTools:
                             a_max=pred_clip_max if pred_clip_max is not None else np.inf,
                         )
 
+                    # None unless the objective's own log or ratio was
+                    # degenerate for THIS mutation, in which case `score` is a
+                    # finite substitute and must not be compared with a
+                    # measured one. Pre-guard those scores were nan, and
+                    # `nan > best` is False, so a degenerate mutation was never
+                    # accepted; gating on this reproduces that exactly instead
+                    # of letting a floored value win. The multi-target branch
+                    # leaves it None on purpose: its soft-min is still taken
+                    # over the groups that DID measure, which is the number the
+                    # pre-guard code scored with once the +inf group dropped
+                    # out, and the degenerate group is reported separately.
+                    score_guard: Optional[str] = None
+
                     # Calculate score based on objective type
                     if use_multitarget:
                         # Soft-min over per-target gaps: the worst target
@@ -1255,7 +1775,15 @@ class ZebrafishDecimaTools:
                             objective_mode=objective_mode,
                             ratio_epsilon=ratio_epsilon,
                             softmin_beta=softmin_beta,
+                            background_groups=background_groups,
                         )
+                        for _group, _entry in _per_target.items():
+                            _deg = _entry.get("background_degenerate")
+                            if _deg is not None:
+                                round_guard_reasons.add(_deg["reason"])
+                                _note_degenerate(
+                                    _group, {"round": round_num + 1, **_deg}
+                                )
                     elif use_temporal:
                         # Use temporal objective
                         score = temporal_objective(predictions)
@@ -1331,26 +1859,43 @@ class ZebrafishDecimaTools:
                         # Baseline-normalized temporal log-gap
                         target_mean = predictions[target_indices].mean()
                         background_mean = predictions[background_indices].mean()
-                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        celltype_score, score_guard = _log_gap_guarded(
+                            target_mean + ratio_epsilon,
+                            background_mean + ratio_epsilon,
+                        )
                         # Compute fold-change over baseline at each off-target timepoint
                         max_fold_change = 0.0
                         for tp_key, tp_info in temporal_offtarget_tp_indices.items():
                             pred_mhb = predictions[tp_info['index']]
                             baseline_val = tp_info['baseline_mhb']
-                            fold_change = (pred_mhb + ratio_epsilon) / (baseline_val + ratio_epsilon)
+                            fold_change, _fc_guard = _ratio_guarded(
+                                pred_mhb + ratio_epsilon,
+                                baseline_val + ratio_epsilon,
+                                role="temporal_baseline",
+                            )
+                            score_guard = score_guard or _fc_guard
                             if fold_change > max_fold_change:
                                 max_fold_change = fold_change
-                        temporal_penalty = np.log(max_fold_change + ratio_epsilon)
+                        temporal_penalty, _penalty_guard = _log_guarded(
+                            max_fold_change + ratio_epsilon, "temporal_fold_change"
+                        )
+                        score_guard = score_guard or _penalty_guard
                         score = celltype_score - lambda_offtarget * temporal_penalty
                     elif use_temporal_log_gap:
                         # Temporal log-gap: cell-type specificity + temporal penalty
                         target_mean = predictions[target_indices].mean()
                         background_mean = predictions[background_indices].mean()
-                        celltype_score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        celltype_score, score_guard = _log_gap_guarded(
+                            target_mean + ratio_epsilon,
+                            background_mean + ratio_epsilon,
+                        )
                         # Penalize worst temporal off-target (max MHB expression at other timepoints)
                         if len(temporal_offtarget_indices) > 0:
                             temporal_max = predictions[temporal_offtarget_indices].max()
-                            temporal_penalty = np.log(temporal_max + ratio_epsilon)
+                            temporal_penalty, _penalty_guard = _log_guarded(
+                                temporal_max + ratio_epsilon, "temporal_offtarget"
+                            )
+                            score_guard = score_guard or _penalty_guard
                         else:
                             temporal_penalty = 0.0
                         score = celltype_score - lambda_offtarget * temporal_penalty
@@ -1358,7 +1903,28 @@ class ZebrafishDecimaTools:
                         # Log-space gap objective
                         target_mean = predictions[target_indices].mean()
                         background_mean = predictions[background_indices].mean()
-                        score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+                        score, score_guard = _log_gap_guarded(
+                            target_mean + ratio_epsilon,
+                            background_mean + ratio_epsilon,
+                        )
+                        if score_guard is not None:
+                            _note_degenerate(str(target_celltype), {
+                                "round": round_num + 1,
+                                "reason": score_guard,
+                                "target_mean": float(target_mean),
+                                "background_mean": float(background_mean),
+                                "n_background": int(len(background_indices)),
+                                "ratio_epsilon": float(ratio_epsilon),
+                                "objective_mode": objective_mode,
+                                "score_substituted": float(score),
+                                "detail": (
+                                    "log_gap has a non-positive or non-finite "
+                                    "log argument, so this mutation's score is "
+                                    "NOT a measurement; it is excluded from the "
+                                    "best-mutation comparison, which is what "
+                                    "the pre-guard nan did silently"
+                                ),
+                            })
                     elif use_target_only:
                         # Target-only objective: maximize MHB activity, ignore background
                         target_mean = predictions[target_indices].mean()
@@ -1370,8 +1936,13 @@ class ZebrafishDecimaTools:
                         background_mean = predictions[background_indices].mean()
                         score = target_mean - background_mean
 
-                    # Track best
-                    if score > best_mutation['specificity']:
+                    if score_guard is not None:
+                        round_guard_reasons.add(score_guard)
+
+                    # Track best. A guarded score is a substitute, not a
+                    # measurement, so it is not eligible -- the same outcome
+                    # the pre-guard nan produced, now for a stated reason.
+                    if score_guard is None and score > best_mutation['specificity']:
                         best_mutation.update({
                             'position': position,
                             'base': base,
@@ -1423,7 +1994,14 @@ class ZebrafishDecimaTools:
                 'background_mean': best_mutation['background_mean'],
                 'sequence': current_element,
                 'time_elapsed': time.time() - start_time,
-                'converged': converged
+                'converged': converged,
+                # '' on a round where every candidate's objective was
+                # measured; otherwise the reasons the floor fired, comma
+                # joined. The FastSeqProp trajectory has carried this column
+                # since the guard landed; the ISM trajectory did not, so a
+                # floored round left no mark in the CSV the viewers and the
+                # batch dashboard read.
+                'score_guard': ','.join(sorted(round_guard_reasons)),
             }
             if use_two_phase:
                 record['phase'] = 'simple' if round_num < phase_switch_round else 'hybrid_ratio'
@@ -1500,14 +2078,39 @@ class ZebrafishDecimaTools:
             'final_round_target_mean': best_mutation['target_mean'],
             'final_round_background_mean': best_mutation['background_mean'],
             'peak_is_final_round_fallback': peak_is_final_round_fallback,
+            # HOW OFTEN THE FLOOR FIRED. Rounds in which at least one scored
+            # candidate had a non-positive or non-finite log argument, out of
+            # the rounds that ran. At ratio_epsilon 0 this is the number that
+            # says whether the scores mean anything: the guard keeps them
+            # finite, it does not make a floored gap a measurement.
+            'floor_fired_rounds': sum(
+                1 for r in results if r.get('score_guard')
+            ),
+            'floor_fired_reasons': sorted({
+                reason
+                for r in results if r.get('score_guard')
+                for reason in r['score_guard'].split(',')
+            }),
         }
 
         # Multi-target coverage + per-target activity at the PEAK sequence.
         # These fields exist so a downstream summariser cannot report "optimized
         # for all K cell types" without contradicting a field it can see.
         if resolution is not None:
-            result['n_targets_requested'] = resolution['n_requested']
+            # Both counts are (cell type, stage) GROUPS, so the pair is a
+            # comparable coverage fraction: a four-bin request for one cell
+            # type asks for 4 groups and a cell type absent from one bin
+            # returns 3. `targets_optimized` below lists exactly these groups.
+            # The cell-type axis is reported separately, because the group
+            # count exceeds the cell-type count whenever stages are crossed.
+            result['n_targets_requested'] = resolution['n_groups_requested']
             result['n_targets_optimized'] = resolution['n_resolved']
+            result['n_target_groups'] = resolution['n_target_groups']
+            result['n_celltypes_requested'] = resolution['n_requested']
+            result['n_celltypes_optimized'] = resolution['n_celltypes_resolved']
+            result['background_sizes'] = resolution['background_sizes']
+            if resolution.get('background_thin'):
+                result['background_thin'] = resolution['background_thin']
             result['targets_requested'] = resolution['requested']
             result['targets_optimized'] = resolution['resolved']
             result['targets_dropped'] = resolution['unresolved']
@@ -1549,6 +2152,7 @@ class ZebrafishDecimaTools:
                         objective_mode=objective_mode,
                         ratio_epsilon=ratio_epsilon,
                         softmin_beta=softmin_beta,
+                        background_groups=background_groups,
                     )
                 except Exception as exc:  # noqa: BLE001 - never lose the run
                     result['per_target_error'] = (
@@ -1576,6 +2180,40 @@ class ZebrafishDecimaTools:
                     k for k, v in per_target.items()
                     if v['target_mean'] < max(0.5 * mean_t, 0.2)
                 ]
+                # Every per-target number, with the denominator it was measured
+                # over on the same level. `per_target_T` alone let a gap over
+                # 12 background heads be read beside a gap over 95 with nothing
+                # marking the difference.
+                result['per_target_gap'] = {
+                    k: v['gap'] for k, v in per_target.items()
+                }
+                result['per_target_background_heads'] = {
+                    k: v['n_background'] for k, v in per_target.items()
+                }
+                result['background_report'] = self.background_report(per_target)
+                degenerate_at_peak = result['background_report'][
+                    'degenerate_groups'
+                ]
+                if degenerate_at_peak:
+                    # Top level, not nested: a group whose gap could not be
+                    # measured must not need a walk into per_target to notice.
+                    result['background_degenerate'] = degenerate_at_peak
+            elif use_multitarget:
+                # The peak re-score failed, so there are no gaps. The head
+                # counts are still known from resolution, and a thin
+                # denominator must not be reportable without its size.
+                result['background_report'] = self.background_report({
+                    group: {'n_background': n_heads}
+                    for group, n_heads in resolution['background_sizes'].items()
+                })
+            if degenerate_background_seen:
+                result['background_degenerate_during_run'] = (
+                    degenerate_background_seen
+                )
+            result['score_uses_degenerate_background'] = bool(
+                degenerate_background_seen
+                or result.get('background_degenerate')
+            )
 
         # Add temporal diagnostics if using temporal objective
         if use_temporal:
@@ -1655,7 +2293,8 @@ class ZebrafishDecimaTools:
         target_indices: 'np.ndarray',
         background_indices: 'np.ndarray',
         objective_mode: str = "log_gap",
-        ratio_epsilon: float = 0.1,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON,
+        return_guard: bool = False,
     ) -> tuple:
         """Compute objective score from DanioDecima predictions.
 
@@ -1664,26 +2303,65 @@ class ZebrafishDecimaTools:
         - "simple": T - B — ratio in normalized counts (Pareto axis 1)
         - "hybrid_ratio": T / (B+ε) — for expression recovery
 
+        The log and the division are guarded: a non-positive or non-finite
+        argument returns a FINITE substitute and a reason instead of an
+        infinity, a nan and a RuntimeWarning. Every caller compares the score
+        against a running best, and a nan loses every such comparison
+        silently — the substitute plus `return_guard` makes that a stated
+        outcome. A well-conditioned score is the same arithmetic as before.
+
+        Args:
+            return_guard: True returns a 4-tuple whose last element is the
+                guard reason (None when the score was measured). The default
+                keeps the 3-tuple every existing caller unpacks.
+
         Returns:
-            (score, target_mean, background_mean)
+            (score, target_mean, background_mean), plus the guard reason when
+            `return_guard` is set.
         """
         target_mean = predictions[target_indices].mean()
         background_mean = predictions[background_indices].mean()
+        guard: Optional[str] = None
 
         if objective_mode == "log_gap":
-            score = np.log(target_mean + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+            score, guard = _log_gap_guarded(
+                target_mean + ratio_epsilon, background_mean + ratio_epsilon
+            )
         elif objective_mode == "simple":
             score = target_mean - background_mean
         elif objective_mode == "target_only":
             score = target_mean
         elif objective_mode == "hybrid_ratio" or objective_mode == "hybrid_weighted_ratio":
-            score = target_mean / (background_mean + ratio_epsilon)
+            score, guard = _ratio_guarded(
+                target_mean, background_mean + ratio_epsilon
+            )
         else:
             raise ValueError(
                 f"unknown objective_mode {objective_mode!r} in _compute_objective; "
                 "supported: log_gap, simple, target_only, hybrid_ratio"
             )
 
+        if guard is not None and not return_guard:
+            # The caller unpacks a 3-tuple, so `guard` has nowhere to go and a
+            # finite SUBSTITUTE leaves this function looking exactly like a
+            # measured score. Six call sites in this file do that
+            # (optimize_sequence_sa, optimize_sequence_stochastic and
+            # optimize_sequence_adalead, each for the initial score and for
+            # every proposal), and so does the start-sequence score in
+            # sdk/tools/decima_tools.py, which keeps element [0] only. The
+            # message carries no numbers, so the default warning filter prints
+            # it once per call site rather than once per proposal.
+            warnings.warn(
+                "_compute_objective returned a FINITE SUBSTITUTE for the "
+                f"{objective_mode} score, not a measurement ({guard}). The "
+                "caller did not pass return_guard=True, so this warning is the "
+                "only place the reason appears; the substitute must not be "
+                "compared with a measured score or reported as a result.",
+                UserWarning,
+                stacklevel=2,
+            )
+        if return_guard:
+            return score, target_mean, background_mean, guard
         return score, target_mean, background_mean
 
     # ========================================================================
@@ -1696,6 +2374,15 @@ class ZebrafishDecimaTools:
     # them rather than approximated.
     MULTITARGET_OBJECTIVES = frozenset({"log_gap", "simple", "target_only"})
 
+    # A per-stage background this small cannot support a mean: the gap it
+    # produces is one or two heads of noise. Zero is refused outright in
+    # `_compute_multitarget_objective`; between one and this floor the gap is
+    # computed and flagged, because a thin bin is still information while a
+    # quiet NaN is not. Measured on the real rep0 DanioCell head table: the
+    # four-bin 10-48 hpf request carries 12 / 73 / 90 / 95 background heads, so
+    # the batch's own request sits above this floor.
+    MIN_GROUP_BACKGROUND_HEADS = 5
+
     @staticmethod
     def soft_min(values: 'np.ndarray', beta: float) -> float:
         """Differentiable minimum: -(1/beta) * log(sum(exp(-beta * v))).
@@ -1706,14 +2393,54 @@ class ZebrafishDecimaTools:
         Computed in a shifted form so exp() cannot overflow.
         """
         v = np.asarray(values, dtype=float)
+        # A non-finite gap does not survive this aggregation, it EATS it: a
+        # +inf gap gives exp(-beta * inf) == 0.0 exactly, so that group leaves
+        # the score with no trace, and a nan gap makes every weight nan. Both
+        # were reachable before `_compute_multitarget_objective` guarded its
+        # log arguments (ratio_epsilon 0 with a zero-mean background gave the
+        # first, a zero target mean as well gave the second). The guard means
+        # this cannot fire from that path any more, so it stands as an
+        # invariant: a caller that computed a gap without guarding it is told
+        # so instead of receiving an aggregate it cannot interpret.
+        if not np.all(np.isfinite(v)):
+            bad = [i for i, x in enumerate(v) if not np.isfinite(x)]
+            raise ValueError(
+                f"soft_min received non-finite values at positions {bad}: "
+                f"{[float(v[i]) for i in bad]}. An infinite gap contributes an "
+                "exactly-zero weight and disappears from the aggregate; a nan "
+                "gap makes the whole aggregate nan. Guard the log or ratio that "
+                "produced it (see _log_gap_guarded) and report the degenerate "
+                "group instead of aggregating it."
+            )
         if v.size == 1:
             return float(v[0])
         if beta <= 0:
             raise ValueError(f"soft_min beta must be > 0; got {beta}")
-        # logsumexp(-beta*v) computed around its max for numerical stability
+        # logsumexp(-beta*v) computed around its max for numerical stability.
+        #
+        # The argument of THIS log is sum(exp(z - zmax)). Every term of z-zmax
+        # is <= 0 and the maximising term is exactly 0, so the sum lies in
+        # [1, v.size]: strictly positive and finite whatever ratio_epsilon is,
+        # and unaffected by a floored gap, which is finite and therefore just
+        # another ordinary value here. It is still taken through `_log_guarded`
+        # rather than np.log, so that the guard helper holds the ONLY raw log
+        # on this batch's scoring path and a later edit cannot quietly add a
+        # second one. `_log_guarded` performs np.log on the caller's own object
+        # for a finite positive argument, so this is bit-for-bit the np.log it
+        # replaced. A fired guard would mean the invariant above is broken, and
+        # a floored logsumexp is not an aggregate of anything, so it raises.
         z = -beta * v
         zmax = float(np.max(z))
-        lse = zmax + float(np.log(np.sum(np.exp(z - zmax))))
+        sum_exp = np.sum(np.exp(z - zmax))
+        log_sum_exp, lse_reason = _log_guarded(sum_exp, "softmin_logsumexp")
+        if lse_reason is not None:
+            raise ValueError(
+                f"soft_min logsumexp argument is degenerate ({lse_reason}): "
+                f"sum(exp(z - max z)) == {float(sum_exp)!r} for beta={beta!r} "
+                f"over {v.size} values, and that sum is >= 1 by construction. "
+                "beta * value has overflowed; rescale beta or the gaps."
+            )
+        lse = zmax + float(log_sum_exp)
         return float(-lse / beta)
 
     def _compute_multitarget_objective(
@@ -1722,22 +2449,76 @@ class ZebrafishDecimaTools:
         target_groups: Dict[str, List[int]],
         background_indices: 'np.ndarray',
         objective_mode: str = "log_gap",
-        ratio_epsilon: float = 0.1,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON,
         softmin_beta: float = 4.0,
+        background_groups: Optional[Dict[str, List[int]]] = None,
     ) -> tuple:
         """Aggregate K per-target gaps with a soft-min.
 
-        Each target's gap is computed against the SAME background mean, so the
-        per-target terms are directly comparable. The soft-min then makes the
-        WORST target dominate the score, which is what stops the optimizer from
-        abandoning a hard target and going tall in an easy one — the failure a
-        mean over targets permits.
+        Each target's gap is measured against ITS OWN background, which
+        `background_groups` names. For a group keyed (cell type, stage) that
+        background is the other cell types AT THAT SAME STAGE, because the
+        group asks a specificity question about that stage. Measuring every
+        stage against one pooled background does NOT make the per-target terms
+        comparable; it makes them differ by the global stage trend in
+        expression level. A sequence sitting at exactly 5x its same-stage
+        background in all four 10-48 hpf bins scores
+        -0.7551 / +0.7113 / +1.3850 / +2.0683 (log_gap, eps 0.1) against the
+        pooled mean, so the soft-min calls the earliest bin the worst target
+        although specificity is identical in all four. Real in those four
+        numbers are the head indices and the 12 / 73 / 90 / 95 background head
+        counts of the rep0 DanioCell bins; the prediction values are a synthetic
+        20x baseline ladder, not measured output. See the comment in
+        `resolve_targets` beside `background_groups`, and
+        docs/reference/objective-harness.md section 5 item 9 for the equivalent
+        measurement on real predictions.
+
+        `ratio_epsilon` leaves a residual in the same direction. The gap is
+        log(T/B) only at eps=0; for eps>0 a bin with a small B loses more of its
+        gap than a bin with a large B, so the soft-min can still name the dimmest
+        bin instead of the least specific one. Measured on real rep0 notochord T
+        and real same-stage B over 28,201 gene columns, the soft-min names the
+        genuinely least-specific bin for 94.58% of columns at the default
+        eps=0.1 and 98.56% at eps=0.01. Item 9 of that doc carries the full
+        sweep and the recommendation for a four-bin request.
+
+        With a single stage, or with `background_groups` omitted for
+        cell-type-keyed groups, every group shares the whole background set and
+        the arithmetic is the pooled one head for head. That is what keeps
+        single-target runs unchanged.
+
+        The soft-min then makes the WORST target dominate the score, which is
+        what stops the optimizer from abandoning a hard target and going tall
+        in an easy one — the failure a mean over targets permits.
+
+        Args:
+            background_groups: {group key: background head indices}, as
+                `resolve_targets` returns it, keyed exactly like
+                `target_groups`. REQUIRED once any group key is per-stage:
+                without it there is no same-stage background to use, so the
+                call raises instead of quietly answering the pooled question.
 
         Returns:
             (score, target_mean, background_mean, per_target)
-            where per_target maps each name to {"target_mean", "gap"} and
-            target_mean is the mean over all target heads (reported for
-            continuity with the single-target path and for the Pareto floor).
+            per_target maps each name to {"target_mean", "gap",
+            "background_mean", "n_background", "gap_defined"}, plus
+            "background_thin" where that group's background is below
+            MIN_GROUP_BACKGROUND_HEADS, and "background_degenerate" where the
+            gap could not be measured at all. "n_background" is on EVERY
+            group, unconditionally: a gap over 12 heads and a gap over 95 are
+            not the same measurement, and the thinnest of the four 10-48 hpf
+            bins clears MIN_GROUP_BACKGROUND_HEADS, so no flag marks it.
+            "gap_defined" is False exactly when "gap" is a finite SUBSTITUTE
+            rather than a measurement -- a background mean of zero or a
+            non-finite one, which at ratio_epsilon 0 used to return +inf (an
+            exactly-zero soft-min weight, so the group left the score) or nan.
+            `background_report` folds all of this into one block, including
+            which group set the score and over how many heads.
+            target_mean is the mean over all target heads and background_mean
+            is the POOLED mean over `background_indices`; both are reported for
+            continuity with the single-target path and for the Pareto floor,
+            and the pooled mean is NOT what a per-stage gap is measured
+            against.
         """
         if objective_mode not in self.MULTITARGET_OBJECTIVES:
             raise ValueError(
@@ -1748,28 +2529,232 @@ class ZebrafishDecimaTools:
         if not target_groups:
             raise ValueError("target_groups is empty; nothing to optimize")
 
-        background_mean = float(predictions[background_indices].mean())
+        per_stage_keys = [k for k in target_groups if STAGE_KEY_SEP in k]
+        if per_stage_keys and background_groups is None:
+            raise ValueError(
+                "background_groups is required for per-stage target groups "
+                f"({per_stage_keys[:4]}): each (cell type, stage) gap has to be "
+                "measured against the other cell types AT THAT STAGE, and a "
+                "pooled background would rank the bins by the stage trend in "
+                "expression level instead of by specificity. Pass "
+                "resolve_targets(...)['background_groups']."
+            )
+        if background_groups is not None:
+            missing_bg = [k for k in target_groups if k not in background_groups]
+            if missing_bg:
+                raise ValueError(
+                    f"background_groups does not key {missing_bg}; it must key "
+                    "every target group. Pass the dict resolve_targets returned "
+                    "beside target_groups."
+                )
 
-        per_target: Dict[str, Dict[str, float]] = {}
+        pooled = np.asarray(background_indices)
+        # WHAT THIS IS: the mean over EVERY non-target head at the requested
+        # stages, pooled. WHAT IT IS NOT: the background any per-target gap is
+        # measured against. Those are the per-stage means in
+        # per_target[key]["background_mean"], and for the batch's four-bin
+        # request the pooled set is 270 heads while the four scoring backgrounds
+        # are 12 / 73 / 90 / 95 heads. For 9 of the 12 Vera batch tasks no
+        # target label has a head in ' 10-12' at all (verified 2026-09-17 from
+        # daniocell_target_heads in scripts/vera-design-batch/tasks.jsonl; the
+        # exceptions are G07-pacsin3, T02 and T03), so for those 9 the pooled
+        # value folds in 12 heads at a stage that no target group scores
+        # against. It is a summary of the panel, not a term in the score. It is
+        # returned for continuity with the single-target path, where the two are
+        # the same heads, and for the Pareto activity floor.
+        #
+        # WHO READS IT: the per-round trajectory CSV column Background_Mean,
+        # written from the `results` records and from `peak`; cli/ism_viewer.py
+        # (the background bar, and `_compute_metric`, which recomputes a
+        # log_gap from target_mean and this value); cli/stream.py (`snap.background`
+        # and the same metric recompute); agent.py's Pareto table. Every one of
+        # those recomputes is the POOLED gap, so on a multi-stage run it will not
+        # equal `score`, which is the soft-min over the per-stage gaps. Read
+        # per_target when the per-stage number is what is wanted.
+        #
+        # Both viewers also hardcode eps=0.01 in that recompute
+        # (cli/ism_viewer.py:199, cli/stream.py:748) while ratio_epsilon
+        # defaults to 0.1, so the displayed log_gap differs from the score on a
+        # single-target run too. stream.py ranks its lead lock on that value.
+        # Treat the viewer number as a progress indicator, not as the score.
+        background_mean = float(predictions[pooled].mean())
+        # target_only ignores the background entirely, so an empty or thin
+        # background is not a defect for it and must not raise.
+        uses_background = objective_mode in ("log_gap", "simple")
+
+        per_target: Dict[str, Dict[str, Any]] = {}
         gaps: List[float] = []
         for name, idx in target_groups.items():
             t = float(predictions[idx].mean())
-            if objective_mode == "log_gap":
-                gap = float(
-                    np.log(t + ratio_epsilon) - np.log(background_mean + ratio_epsilon)
+            bg_idx = (
+                pooled if background_groups is None
+                else np.asarray(background_groups[name], dtype=int)
+            )
+            n_bg = int(np.size(bg_idx))
+            if uses_background and n_bg == 0:
+                raise ValueError(
+                    f"target group {name!r} has ZERO background heads, so its "
+                    f"{objective_mode} gap is undefined and would come back as "
+                    "an infinity or a NaN. Drop that stage from the request, or "
+                    "widen the panel so the stage has off-target heads."
                 )
+            bg_mean = float(predictions[bg_idx].mean()) if n_bg else float("nan")
+            # `guard` is None for a gap that was measured. Anything else names
+            # a degenerate denominator (or target) and marks the gap a
+            # substitute, not a measurement.
+            guard: Optional[str] = None
+            if objective_mode == "log_gap":
+                gap_value, guard = _log_gap_guarded(
+                    t + ratio_epsilon, bg_mean + ratio_epsilon
+                )
+                gap = float(gap_value)
             elif objective_mode == "simple":
-                gap = t - background_mean
+                gap = t - bg_mean
             else:  # target_only
                 gap = t
-            per_target[name] = {"target_mean": t, "gap": gap}
+            if guard is None and not np.isfinite(gap):
+                # Reachable for `simple` with a non-finite background mean,
+                # where there is no log to floor. Substitute the no-measured-
+                # specificity value and say so, rather than handing a nan to
+                # the soft-min.
+                guard = "gap_not_finite"
+                gap = 0.0
+            entry: Dict[str, Any] = {
+                "target_mean": t,
+                "gap": gap,
+                "background_mean": bg_mean,
+                # The SIZE of the denominator, on every group, always. The
+                # four bins of the 10-48 hpf request carry 12 / 73 / 90 / 95
+                # background heads and MIN_GROUP_BACKGROUND_HEADS is 5, so the
+                # thinnest bin clears the floor, raises no flag, and is still
+                # free to set the whole score through the soft-min. A gap can
+                # therefore only be read together with the count it was
+                # measured over. `background_report` puts the count on the
+                # group that actually set the score.
+                "n_background": n_bg,
+                # False whenever `gap` is a substitute. A False here means the
+                # number beside it cannot be compared with any other group's.
+                "gap_defined": guard is None,
+            }
+            if uses_background and n_bg < self.MIN_GROUP_BACKGROUND_HEADS:
+                entry["background_thin"] = True
+            if guard is not None:
+                entry["background_degenerate"] = {
+                    "reason": guard,
+                    "background_mean": bg_mean,
+                    "target_mean": t,
+                    "n_background": n_bg,
+                    "ratio_epsilon": float(ratio_epsilon),
+                    "objective_mode": objective_mode,
+                    "gap_substituted": gap,
+                    "detail": (
+                        "the log or ratio this group's gap needs has a "
+                        "non-positive or non-finite argument, so the gap is "
+                        "NOT a measurement; a finite substitute keeps the "
+                        "group inside the soft-min (an infinity would have "
+                        "contributed an exactly-zero weight and vanished) but "
+                        "the substitute must not be compared with a measured "
+                        "gap or reported as this group's specificity"
+                    ),
+                }
+            per_target[name] = entry
             gaps.append(gap)
 
+        # A CALLER THAT KEEPS ONLY ELEMENT [0] NEVER LEARNS THAT A GROUP'S GAP
+        # IS A SUBSTITUTE. `score` alone carries no flag; the reason lives in
+        # per_target[group]["background_degenerate"]["reason"] and the marker
+        # in per_target[group]["gap_defined"]. One caller does exactly that:
+        # the start-sequence score in sdk/tools/decima_tools.py:1318-1337 takes
+        # [0] of this tuple, so `start_score` in the agent-facing dict can be a
+        # floored value with `start_score_error` None beside it. That cannot be
+        # closed from here. It was tried as a warnings.warn on this line and
+        # reverted: five tests in tests/unit/test_background_positivity_guard.py
+        # and tests/unit/test_ratio_epsilon_stage_bias.py wrap this call in
+        # warnings.simplefilter("error") to assert the path is silent, and
+        # those files belong to another owner. The fix is one hop downstream:
+        # decima_tools must keep per_target from this call and put the reason
+        # beside start_score.
         score = self.soft_min(np.array(gaps), beta=softmin_beta)
         all_target_idx = sorted({i for g in target_groups.values() for i in g})
         target_mean = float(predictions[all_target_idx].mean())
 
         return score, target_mean, background_mean, per_target
+
+    @classmethod
+    def background_report(
+        cls,
+        per_target: Dict[str, Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """The per-group background denominator, in one block beside the score.
+
+        Every number `_compute_multitarget_objective` returns is a ratio over a
+        denominator of a different size. On the batch's four-bin 10-48 hpf
+        request those sizes are 12 / 73 / 90 / 95 heads. MIN_GROUP_BACKGROUND_HEADS
+        is 5, so 12 clears the floor, sets no flag, and is still free to be the
+        group the soft-min follows -- the whole design's score set by the
+        thinnest denominator in the panel, with nothing in the output saying so.
+        This block says so: `score_set_by` names the group whose gap the
+        soft-min tracked and the number of heads that gap was measured over,
+        and `score_set_by_thinnest_background` is the one boolean a summary
+        cannot report a score without contradicting.
+
+        Reads only `per_target`; computes nothing from the model. Entries
+        carrying only "n_background" are accepted, so the head counts can still
+        be reported when the peak re-scoring that produces the gaps failed; the
+        `score_set_by` keys are then absent rather than guessed.
+
+        Returns:
+            heads_per_group: {group: n_background} for every group.
+            min_heads / max_heads / thinnest_group / widest_group.
+            head_imbalance_ratio: max/min, or None when min is 0.
+            thin_groups: groups below MIN_GROUP_BACKGROUND_HEADS.
+            degenerate_groups: groups whose gap is a substitute, with the
+                reason -- the field that must be shown rather than letting an
+                infinity or a nan pass as a score.
+            n_degenerate_groups: its length, so a zero is explicit.
+            score_set_by: {group, gap, n_background, gap_defined} for the
+                smallest gap, which is the one the soft-min follows.
+            score_set_by_thinnest_background: True when that group is also the
+                thinnest-backed one.
+        """
+        heads = {k: int(v.get("n_background", 0)) for k, v in per_target.items()}
+        degenerate = [
+            {"group": k, **v["background_degenerate"]}
+            for k, v in per_target.items()
+            if v.get("background_degenerate") is not None
+        ]
+        report: Dict[str, Any] = {
+            "heads_per_group": heads,
+            "thin_head_floor": cls.MIN_GROUP_BACKGROUND_HEADS,
+            "thin_groups": [
+                {"group": k, "n_background": n}
+                for k, n in heads.items()
+                if n < cls.MIN_GROUP_BACKGROUND_HEADS
+            ],
+            "degenerate_groups": degenerate,
+            "n_degenerate_groups": len(degenerate),
+        }
+        if heads:
+            min_heads = min(heads.values())
+            max_heads = max(heads.values())
+            thinnest = min(heads, key=lambda k: heads[k])
+            report["min_heads"] = min_heads
+            report["max_heads"] = max_heads
+            report["thinnest_group"] = thinnest
+            report["widest_group"] = max(heads, key=lambda k: heads[k])
+            report["head_imbalance_ratio"] = (
+                round(max_heads / min_heads, 3) if min_heads else None
+            )
+            if all("gap" in v for v in per_target.values()):
+                worst = min(per_target, key=lambda k: per_target[k]["gap"])
+                report["score_set_by"] = {
+                    "group": worst,
+                    "gap": per_target[worst]["gap"],
+                    "n_background": heads[worst],
+                    "gap_defined": bool(per_target[worst].get("gap_defined", True)),
+                }
+                report["score_set_by_thinnest_background"] = worst == thinnest
+        return report
 
     # ========================================================================
     # Simulated Annealing optimizer
@@ -1779,13 +2764,13 @@ class ZebrafishDecimaTools:
         self,
         start_sequence: str,
         target_celltype: str,
-        timepoint: str = '16hpf',
+        timepoint: Optional[Union[str, List[str]]] = '16hpf',
         cargo_seq: str = '',
         max_iterations: int = 1000,
         mutations_per_step: int = 3,
         proposals_per_step: int = 32,
         objective_mode: str = "log_gap",
-        ratio_epsilon: float = 0.1,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON,
         temp_init: float = 1.0,
         temp_exponent: float = 0.5,
         output_csv: Optional[str] = None,
@@ -2015,13 +3000,13 @@ class ZebrafishDecimaTools:
         self,
         start_sequence: str,
         target_celltype: str,
-        timepoint: str = '16hpf',
+        timepoint: Optional[Union[str, List[str]]] = '16hpf',
         cargo_seq: str = '',
         max_iterations: int = 1000,
         mutation_rate: float = 0.01,
         proposals_per_step: int = 32,
         objective_mode: str = "log_gap",
-        ratio_epsilon: float = 0.1,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON,
         output_csv: Optional[str] = None,
         verbose: bool = True,
         seed: Optional[int] = None,
@@ -2203,7 +3188,7 @@ class ZebrafishDecimaTools:
         self,
         start_sequence,
         target_celltype: str,
-        timepoint: str = '16hpf',
+        timepoint: Optional[Union[str, List[str]]] = '16hpf',
         cargo_seq: str = '',
         n_population: int = 20,
         n_generations: int = 30,
@@ -2215,7 +3200,7 @@ class ZebrafishDecimaTools:
         max_rollout_depth: int = 20,
         max_oracle_calls: Optional[int] = None,
         objective_mode: str = "log_gap",
-        ratio_epsilon: float = 0.1,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON,
         output_csv: Optional[str] = None,
         verbose: bool = True,
         seed: Optional[int] = None,
@@ -2715,9 +3700,38 @@ class ZebrafishDecimaTools:
             return -(target_mean - bg_mean)
 
         elif mode == "log_gap":
-            eps = kwargs.get('ratio_epsilon', 0.01)
-            # log(target + eps) - log(bg + eps), maximize → minimize negative
-            return -(torch.log(target_mean + eps) - torch.log(bg_mean + eps))
+            eps = kwargs.get('ratio_epsilon', DEFAULT_RATIO_EPSILON_GRADIENT)
+            # log(target + eps) - log(bg + eps), maximize → minimize negative.
+            #
+            # torch.log answers a non-positive argument with -inf or nan and
+            # emits NO warning of any kind, so this was the quietest of the
+            # four sites. Decima heads are unconstrained reals: a mean of -0.30
+            # at eps=0.01 gives log(-0.29) = nan, and with a grad-carrying
+            # model backward() writes that nan into the logits, after which
+            # argmax decodes an all-A sequence for the rest of the run.
+            #
+            # clamp_min puts the argument back in the log's domain and is the
+            # identity on an argument that was already above the floor, so a
+            # healthy step is bit-for-bit the step it was. It does NOT rescue a
+            # nan (clamp propagates nan), which is why the finiteness check
+            # comes first and raises: a non-finite prediction is a model
+            # failure, and no floor can repair it.
+            t_arg = target_mean + eps
+            b_arg = bg_mean + eps
+            if not (bool(torch.isfinite(t_arg)) and bool(torch.isfinite(b_arg))):
+                raise ValueError(
+                    "log_gap received a non-finite prediction mean "
+                    f"(target {float(target_mean)!r}, background "
+                    f"{float(bg_mean)!r}): the model output is not usable, so "
+                    "the loss would be nan and backward() would write that nan "
+                    "into the sequence logits. Fix the checkpoint or the input "
+                    "window rather than letting the run continue."
+                )
+            floor = LOG_ARGUMENT_FLOOR
+            return -(
+                torch.log(t_arg.clamp_min(floor))
+                - torch.log(b_arg.clamp_min(floor))
+            )
 
         elif mode == "min_gap":
             top_k = kwargs.get('min_gap_top_k', 3)
@@ -2737,7 +3751,7 @@ class ZebrafishDecimaTools:
         self,
         start_sequence: str,
         target_celltype: str,
-        timepoint: str = '16hpf',
+        timepoint: Optional[Union[str, List[str]]] = '16hpf',
         cargo_seq: str = '',
         max_iterations: int = 500,
         learning_rate: float = 0.01,
@@ -2755,7 +3769,7 @@ class ZebrafishDecimaTools:
         output_csv: Optional[str] = None,
         verbose: bool = True,
         # Objective kwargs
-        ratio_epsilon: float = 0.01,
+        ratio_epsilon: float = DEFAULT_RATIO_EPSILON_GRADIENT,
         min_gap_top_k: int = 3,
         lambda_offtarget: float = 1.0,
     ) -> Dict[str, Any]:
@@ -2874,12 +3888,18 @@ class ZebrafishDecimaTools:
 
         # Tracking
         results = []
+        # score -inf and the start sequence mean "nothing has beaten the input
+        # yet". The two means are NOT zeros: 0.0 there was reported as
+        # target_mean / background_mean of a completed run whenever every hard
+        # eval was degenerate, which is a fabricated measurement. They are
+        # filled from the first hard eval below and only replaced by an
+        # accepted one.
         best_result = {
             'score': float('-inf'),
             'sequence': start_sequence,
             'step': 0,
-            'target_mean': 0.0,
-            'background_mean': 0.0,
+            'target_mean': None,
+            'background_mean': None,
         }
         no_improvement_count = 0
         current_temp = temperature
@@ -2962,13 +3982,15 @@ class ZebrafishDecimaTools:
                         target_mean = float(hard_preds[target_indices].mean())
                         bg_mean = float(hard_preds[background_indices].mean())
 
-                        # Compute hard-eval score using the same objective logic
+                        # Compute hard-eval score using the same objective
+                        # logic. `score_guard` is None for a measured score.
+                        score_guard: Optional[str] = None
                         if objective_mode == "simple":
                             hard_score = target_mean - bg_mean
                         elif objective_mode == "log_gap":
-                            hard_score = (
-                                np.log(target_mean + ratio_epsilon) -
-                                np.log(bg_mean + ratio_epsilon)
+                            hard_score, score_guard = _log_gap_guarded(
+                                target_mean + ratio_epsilon,
+                                bg_mean + ratio_epsilon,
                             )
                         elif objective_mode == "min_gap":
                             bg_acts = hard_preds[background_indices]
@@ -2995,6 +4017,11 @@ class ZebrafishDecimaTools:
                             'n_edits': n_edits,
                             'sequence': hard_seq,
                             'time_elapsed': time.time() - start_time,
+                            # Empty string on a measured step; the reason on a
+                            # step whose objective could not be evaluated. This
+                            # column is why the trajectory CSV can no longer
+                            # store a bare NaN whose cause is unrecoverable.
+                            'score_guard': score_guard or '',
                         }
                         results.append(record)
 
@@ -3002,8 +4029,18 @@ class ZebrafishDecimaTools:
                         if output_csv:
                             pd.DataFrame(results).to_csv(output_csv, index=False)
 
-                        # Update best
-                        if hard_score > best_result['score']:
+                        # The means of the first eval, so a run in which
+                        # nothing is ever accepted still reports what it
+                        # measured instead of a placeholder.
+                        if best_result['target_mean'] is None:
+                            best_result['target_mean'] = target_mean
+                            best_result['background_mean'] = bg_mean
+
+                        # Update best. A guarded score is a finite substitute,
+                        # not a measurement, so it is not eligible -- exactly
+                        # what the pre-guard nan achieved through `nan > x`
+                        # being False, now for a stated reason.
+                        if score_guard is None and hard_score > best_result['score']:
                             best_result = {
                                 'score': hard_score,
                                 'sequence': hard_seq,
@@ -3053,11 +4090,37 @@ class ZebrafishDecimaTools:
             if verbose:
                 print(f"Results saved to {output_csv}")
 
+        # Steps whose objective could not be evaluated. `history` and the
+        # trajectory CSV carry the reason per step in `score_guard`; this is
+        # the run-level count, printed rather than added to the returned dict
+        # because tests/unit/test_fastseqprop.py pins the exact key set of
+        # that dict and this file does not own that test.
+        guarded_steps = [r for r in results if r.get('score_guard')]
         if verbose:
             print(f"Optimization complete in {wall_time:.1f}s")
             print(f"  Best score: {best_result['score']:.4f} at step {best_result['step']}")
-            print(f"  Target mean: {best_result['target_mean']:.4f}")
-            print(f"  Background mean: {best_result['background_mean']:.4f}")
+            t_best = best_result['target_mean']
+            b_best = best_result['background_mean']
+            print(f"  Target mean: {'unmeasured' if t_best is None else f'{t_best:.4f}'}")
+            print(f"  Background mean: {'unmeasured' if b_best is None else f'{b_best:.4f}'}")
+        if guarded_steps:
+            reasons = sorted({r['score_guard'] for r in guarded_steps})
+            warnings.warn(
+                f"{len(guarded_steps)} of {len(results)} FastSeqProp hard "
+                f"evaluations had a degenerate {objective_mode} objective "
+                f"({', '.join(reasons)}) and were excluded from the "
+                "best-sequence comparison. The per-step reason is in the "
+                "`score_guard` column of `history`. best_score is -inf and "
+                "best_sequence is the unmodified start sequence if EVERY "
+                "evaluation was excluded.",
+                UserWarning,
+                stacklevel=2,
+            )
+            if verbose:
+                print(
+                    f"  ⚠ {len(guarded_steps)}/{len(results)} evals guarded: "
+                    f"{', '.join(reasons)}"
+                )
 
         return {
             'best_sequence': best_result['sequence'],

@@ -92,3 +92,32 @@ def test_real_streaming_ui_interruption_is_cancelled_before_finalization(tmp_pat
     assert saved['status'] == 'cancelled'
     assert saved['success'] is False
     assert saved['error_message'] == 'Agent stopped by user'
+
+
+@pytest.fixture(autouse=True)
+def _restore_default_optimizer():
+    """Put ``$AGENTICCRE_DEFAULT_OPTIMIZER`` back after every test here.
+
+    Two tests below drive the CLI with ``--optimizer ledidi``, and the CLI
+    writes that variable into ``os.environ`` DIRECTLY -- it has to, because the
+    MCP subprocesses inherit the environment. `monkeypatch` never sees the
+    write, so the value survived the file and stayed set for the rest of the
+    session. `prompts.apply_optimizer_to_ml_prompt` reads it on every call and
+    swaps the mandatory ISM sweep out of the ai-ml-scientist prompt when it
+    says "ledidi", so four later tests read a prompt with no ISM mandate and
+    no start-ceiling section, and failed only in full-suite order.
+
+    `test_cli_optimizer_wiring.py` already guards the same write for the same
+    reason; this is that guard, applied to the file that also performs it.
+    """
+    import os
+
+    from agenticcre.sdk.prompts import DEFAULT_OPTIMIZER_ENV
+
+    before = os.environ.get(DEFAULT_OPTIMIZER_ENV)
+    try:
+        yield
+    finally:
+        os.environ.pop(DEFAULT_OPTIMIZER_ENV, None)
+        if before is not None:
+            os.environ[DEFAULT_OPTIMIZER_ENV] = before
