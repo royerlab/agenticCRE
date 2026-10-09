@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="240.944882pt" height="146.112pt" viewBox="0 0 240.944882 146.112" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-10-09T00:15:54.990900</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.9.4, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 146.112 
+L 240.944882 146.112 
+L 240.944882 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="subfigure_1">
+   <g id="patch_2">
+    <path d="M 0 126 
+L 240.944882 126 
+L 240.944882 0 
+L 0 0 
+L 0 126 
+z
+" style="fill: none"/>
+   </g>
+   <g id="subfigure_2">
+    <g id="patch_3">
+     <path d="M 0 14.4 
+L 240.944882 14.4 
+L 240.944882 0 
+L 0 0 
+L 0 14.4 
+z
+" style="fill: none"/>
+    </g>
+    <g id="text_1">
+     <text style="fill: #262626; font: 8px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="2.88" y="9.26375" transform="rotate(-0 2.88 9.26375)">how each trace was graded</text>
+    </g>
+   </g>
+   <g id="subfigure_3">
+    <g id="patch_4">
+     <path d="M 0 126 
+L 240.944882 126 
+L 240.944882 14.4 
+L 0 14.4 
+L 0 126 
+z
+" style="fill: none"/>
+    </g>
+    <g id="axes_1">
+     <g id="patch_5">
+      <path d="M 3.00024 122.99976 
+L 237.944642 122.99976 
+L 237.944642 17.40024 
+L 3.00024 17.40024 
+z
+" style="fill: #ffffff"/>
+     </g>
+     <g id="matplotlib.axis_1"/>
+     <g id="matplotlib.axis_2"/>
+     <g id="text_2">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="14.00024" y="24.863677" transform="rotate(-0 14.00024 24.863677)">34 agent traces</text>
+     </g>
+     <g id="text_3">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="14.00024" y="44.622865" transform="rotate(-0 14.00024 44.622865)">15 rubric items</text>
+     </g>
+     <g id="AnnotationBbox_1">
+      <g id="patch_6">
+       <path d="M 15.75024 51.33724 
+C 16.214345 51.33724 16.659505 51.152849 16.987677 50.824677 
+C 17.315849 50.496505 17.50024 50.051345 17.50024 49.58724 
+C 17.50024 49.123135 17.315849 48.677975 16.987677 48.349803 
+C 16.659505 48.021631 16.214345 47.83724 15.75024 47.83724 
+C 15.286135 47.83724 14.840975 48.021631 14.512803 48.349803 
+C 14.184631 48.677975 14.00024 49.123135 14.00024 49.58724 
+C 14.00024 50.051345 14.184631 50.496505 14.512803 50.824677 
+C 14.840975 51.152849 15.286135 51.33724 15.75024 51.33724 
+z
+" style="fill: #0072b2"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="20.50024" y="51.135053" transform="rotate(-0 20.50024 51.135053)">biology (7)</text>
+     </g>
+     <g id="AnnotationBbox_2">
+      <g id="patch_7">
+       <path d="M 58.09024 51.33724 
+C 58.554345 51.33724 58.999505 51.152849 59.327677 50.824677 
+C 59.655849 50.496505 59.84024 50.051345 59.84024 49.58724 
+C 59.84024 49.123135 59.655849 48.677975 59.327677 48.349803 
+C 58.999505 48.021631 58.554345 47.83724 58.09024 47.83724 
+C 57.626135 47.83724 57.180975 48.021631 56.852803 48.349803 
+C 56.524631 48.677975 56.34024 49.123135 56.34024 49.58724 
+C 56.34024 50.051345 56.524631 50.496505 56.852803 50.824677 
+C 57.180975 51.152849 57.626135 51.33724 58.09024 51.33724 
+z
+" style="fill: #cc79a7"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="62.84024" y="51.171146" transform="rotate(-0 62.84024 51.171146)">decisions (7)</text>
+     </g>
+     <g id="AnnotationBbox_3">
+      <g id="patch_8">
+       <path d="M 105.17024 51.33724 
+C 105.634345 51.33724 106.079505 51.152849 106.407677 50.824677 
+C 106.735849 50.496505 106.92024 50.051345 106.92024 49.58724 
+C 106.92024 49.123135 106.735849 48.677975 106.407677 48.349803 
+C 106.079505 48.021631 105.634345 47.83724 105.17024 47.83724 
+C 104.706135 47.83724 104.260975 48.021631 103.932803 48.349803 
+C 103.604631 48.677975 103.42024 49.123135 103.42024 49.58724 
+C 103.42024 50.051345 103.604631 50.496505 103.932803 50.824677 
+C 104.260975 51.152849 104.706135 51.33724 105.17024 51.33724 
+z
+" style="fill: #d55e00"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="109.92024" y="51.171146" transform="rotate(-0 109.92024 51.171146)">verification (1)</text>
+     </g>
+     <g id="text_7">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'" transform="translate(14.00024 70.809865)">each item answered:</text>
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'" transform="translate(14.00024 77.620428)">yes · no · n/a (item) · n/a (agent) · abstain</text>
+     </g>
+     <g id="text_8">
+      <text style="fill: #262626; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="14.00024" y="97.408865" transform="rotate(-0 14.00024 97.408865)">graded by 5 human experts and 10 simulated reviewers</text>
+     </g>
+     <g id="text_9">
+      <text style="fill: #595959; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'; text-anchor: start" x="14.00024" y="117.024615" transform="rotate(-0 14.00024 117.024615)">pass rate = yes / (yes + no)</text>
+     </g>
+     <g id="AnnotationBbox_4">
+      <g id="line2d_1">
+       <path d="M 6.00024 95.87324 
+L 6.00024 23.40024 
+" style="fill: none; stroke: #999999; stroke-width: 0.5; stroke-linecap: round"/>
+      </g>
+     </g>
+     <g id="AnnotationBbox_5">
+      <g id="patch_9">
+       <path d="M 6.00024 25.00024 
+C 6.424565 25.00024 6.831568 24.831654 7.131611 24.531611 
+C 7.431654 24.231568 7.60024 23.824565 7.60024 23.40024 
+C 7.60024 22.975915 7.431654 22.568912 7.131611 22.268869 
+C 6.831568 21.968826 6.424565 21.80024 6.00024 21.80024 
+C 5.575915 21.80024 5.168912 21.968826 4.868869 22.268869 
+C 4.568826 22.568912 4.40024 22.975915 4.40024 23.40024 
+C 4.40024 23.824565 4.568826 24.231568 4.868869 24.531611 
+C 5.168912 24.831654 5.575915 25.00024 6.00024 25.00024 
+z
+" style="fill: #737373"/>
+      </g>
+     </g>
+     <g id="AnnotationBbox_6">
+      <g id="patch_10">
+       <path d="M 6.00024 44.68724 
+C 6.424565 44.68724 6.831568 44.518654 7.131611 44.218611 
+C 7.431654 43.918568 7.60024 43.511565 7.60024 43.08724 
+C 7.60024 42.662915 7.431654 42.255912 7.131611 41.955869 
+C 6.831568 41.655826 6.424565 41.48724 6.00024 41.48724 
+C 5.575915 41.48724 5.168912 41.655826 4.868869 41.955869 
+C 4.568826 42.255912 4.40024 42.662915 4.40024 43.08724 
+C 4.40024 43.511565 4.568826 43.918568 4.868869 44.218611 
+C 5.168912 44.518654 5.575915 44.68724 6.00024 44.68724 
+z
+" style="fill: #737373"/>
+      </g>
+     </g>
+     <g id="AnnotationBbox_7">
+      <g id="patch_11">
+       <path d="M 6.00024 70.87424 
+C 6.424565 70.87424 6.831568 70.705654 7.131611 70.405611 
+C 7.431654 70.105568 7.60024 69.698565 7.60024 69.27424 
+C 7.60024 68.849915 7.431654 68.442912 7.131611 68.142869 
+C 6.831568 67.842826 6.424565 67.67424 6.00024 67.67424 
+C 5.575915 67.67424 5.168912 67.842826 4.868869 68.142869 
+C 4.568826 68.442912 4.40024 68.849915 4.40024 69.27424 
+C 4.40024 69.698565 4.568826 70.105568 4.868869 70.405611 
+C 5.168912 70.705654 5.575915 70.87424 6.00024 70.87424 
+z
+" style="fill: #737373"/>
+      </g>
+     </g>
+     <g id="AnnotationBbox_8">
+      <g id="patch_12">
+       <path d="M 6.00024 97.47324 
+C 6.424565 97.47324 6.831568 97.304654 7.131611 97.004611 
+C 7.431654 96.704568 7.60024 96.297565 7.60024 95.87324 
+C 7.60024 95.448915 7.431654 95.041912 7.131611 94.741869 
+C 6.831568 94.441826 6.424565 94.27324 6.00024 94.27324 
+C 5.575915 94.27324 5.168912 94.441826 4.868869 94.741869 
+C 4.568826 95.041912 4.40024 95.448915 4.40024 95.87324 
+C 4.40024 96.297565 4.568826 96.704568 4.868869 97.004611 
+C 5.168912 97.304654 5.575915 97.47324 6.00024 97.47324 
+z
+" style="fill: #737373"/>
+      </g>
+     </g>
+    </g>
+   </g>
+  </g>
+  <g id="subfigure_4">
+   <g id="patch_13">
+    <path d="M 0 146.112 
+L 240.944882 146.112 
+L 240.944882 126 
+L 0 126 
+L 0 146.112 
+z
+" style="fill: none"/>
+   </g>
+   <g id="text_10">
+    <text style="fill: #666666; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'" transform="translate(2.88 134.261437)">AgenticCRE agent · CRE-DesignBench run4b · 2,550 human marks</text>
+    <text style="fill: #666666; font: 6px 'Avenir Light', 'Avenir', 'Nunito Sans Light', 'Arial', 'DejaVu Sans'" transform="translate(2.88 141.144187)">5,100 simulated marks</text>
+   </g>
+  </g>
+ </g>
+</svg>
