@@ -35,6 +35,7 @@ DEFAULT_REGISTRY_PATH = str(paths.repo_path("data", "atlases", "atlas_registry.j
 # Re-export historical names for callers; canonical values live with model metadata.
 from agenticcre.data.stage_vocabularies import (
     DANIOCELL_STAGE_GROUPS, DANIOCELL_TOTAL_HEADS, DANIOCELL_N_LABELS,
+    DANIOCELL_N_LABELS_DISTINCT, DANIOCELL_STAGES_10_48_HPF,
     model_stage_axis,
 )
 
@@ -97,7 +98,7 @@ def _load_registry(registry_path: Optional[str] = None) -> Dict[str, Any]:
     path = Path(registry_path)
     if not path.exists():
         # Return built-in registry as fallback
-        return _get_builtin_registry()
+        return _validate_registry(_get_builtin_registry())
 
     with open(path, 'r') as f:
         return _validate_registry(json.load(f))
@@ -218,9 +219,13 @@ def atlas_search(
     matching_atlases = []
 
     for atlas_id, atlas_info in species_atlases.items():
-        # Check timepoint filter
+        # Check timepoint filter. Compared STRIPPED on both sides, because the
+        # DanioCell vocabulary is right-aligned (" 24-34") and the runtime
+        # accepts either spelling — a gate that took only the padded form would
+        # drop DanioCell for a caller who typed the stage it sees in a report.
         if timepoint and atlas_info.get("timepoints"):
-            if timepoint not in atlas_info["timepoints"]:
+            known = {str(t).strip() for t in atlas_info["timepoints"]}
+            if str(timepoint).strip() not in known:
                 continue
 
         # Check modality filter

@@ -85,7 +85,13 @@ def test_temporal_target_absent_at_unused_single_stage(oracle, tmp_path):
     ({'timepoints': None}, 'at least 2 timepoints'),
     ({'timepoints': ['19hpf']}, 'at least 2 timepoints'),
     ({'target_celltype': 'not a cell type'}, 'not found at timepoints'),
-    ({'timepoints': ['16hpf', '18hpf']}, 'not found at timepoints'),
+    # 18hpf is the PHANTOM timepoint: it is in no Zebrahub vocabulary, so the
+    # checkpoint-aware stage gate now refuses it by name before anything looks
+    # for a head. That is a better error than the old "celltype not found at
+    # timepoints", which reported a missing head for a stage that does not
+    # exist. The case is kept because the refusal still has to happen before
+    # prediction; only the message it carries has changed.
+    ({'timepoints': ['16hpf', '18hpf']}, 'not in the stage vocabulary'),
 ])
 def test_invalid_temporal_request_fails_before_prediction(oracle, tmp_path, extra, match):
     args = dict(target_celltype='myotome', temporal_pattern='pulse',
@@ -129,3 +135,18 @@ def test_mcp_pulse_routes_peak_to_sdk(oracle, tmp_path, monkeypatch, peak):
             payload = asyncio.run(optimization_server.decima_optimize_mcp.handler(args))
             result = json.loads(payload['content'][0]['text'])
             assert result['temporal_diagnostics']['peak_timepoint'] == peak
+
+
+@pytest.fixture(autouse=True)
+def _declare_zebrahub_checkpoint(monkeypatch):
+    """Every stage in this module is a Zebrahub label ("19hpf", "5dpf", "2dpf").
+
+    The stage gate validates against the CONFIGURED checkpoint, which this
+    machine resolves from `configs/paths.yaml` and which may be either
+    checkpoint. Declared here so the file states which vocabulary it means
+    instead of inheriting one: the DanioCell files in this suite declare the
+    other, and before this the suite could only pass under one configuration.
+    `$AGENTICCRE_ZEBRAFISH_CHECKPOINT` is the documented first precedence
+    source (see `sdk.prompts.detect_zebrafish_checkpoint`).
+    """
+    monkeypatch.setenv("AGENTICCRE_ZEBRAFISH_CHECKPOINT", "zebrahub")

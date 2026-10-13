@@ -23,23 +23,106 @@ comparison skips when the checkpoint is unreachable (CI, laptops) rather than
 being silently dropped — a skip is visible in pytest output, a missing
 assertion is not.
 """
+import os
 from pathlib import Path
 
 import pytest
 
 from agenticcre.sdk.prompts import (
     ORGANISM_CONTEXT,
+    ZEBRAFISH_CHECKPOINT_ENV,
     ZEBRAHUB_DECIMA_HEADS_PER_TIMEPOINT,
     ZEBRAHUB_DECIMA_N_LABELS,
     ZEBRAHUB_DECIMA_TIMEPOINTS,
     ZEBRAHUB_DECIMA_TOTAL_HEADS,
+    refresh_zebrafish_checkpoint_context,
 )
+
+
+@pytest.fixture
+def forced_checkpoint():
+    """Publish a chosen checkpoint's vocabulary, then restore the real one.
+
+    ORGANISM_CONTEXT is module-level mutable state. A test that leaves a
+    forced vocabulary behind changes what every later test in the session
+    reads, so the teardown re-runs detection unconditionally.
+    """
+    prev_ckpt = os.environ.get(ZEBRAFISH_CHECKPOINT_ENV)
+    prev_dir = os.environ.get("DECIMA_CHECKPOINT_DIR")
+
+    def force(name, checkpoint_dir=None):
+        if name is None:
+            os.environ.pop(ZEBRAFISH_CHECKPOINT_ENV, None)
+        else:
+            os.environ[ZEBRAFISH_CHECKPOINT_ENV] = name
+        if checkpoint_dir is not None:
+            os.environ["DECIMA_CHECKPOINT_DIR"] = str(checkpoint_dir)
+        return refresh_zebrafish_checkpoint_context()
+
+    yield force
+
+    for key, val in ((ZEBRAFISH_CHECKPOINT_ENV, prev_ckpt),
+                     ("DECIMA_CHECKPOINT_DIR", prev_dir)):
+        if val is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = val
+    refresh_zebrafish_checkpoint_context()
 
 
 # --- internal consistency: runs anywhere, no checkpoint needed --------------
 
-def test_organism_context_uses_the_single_source_of_truth():
-    assert ORGANISM_CONTEXT["zebrafish"]["timepoints"] == ZEBRAHUB_DECIMA_TIMEPOINTS
+def test_organism_context_uses_the_single_source_of_truth(forced_checkpoint):
+    """`timepoints` publishes the CONFIGURED checkpoint's stages, object for object.
+
+    This assertion used to be `== ZEBRAHUB_DECIMA_TIMEPOINTS`, unconditionally,
+    and that pin is what kept the key wrong. Under the DanioCell checkpoint
+    configured in this worktree, `ORGANISM_CONTEXT["zebrafish"]["timepoints"]`
+    published ten Zebrahub strings that match ZERO DanioCell heads, and
+    `default_timepoint` published "16hpf", which DanioCell cannot express at
+    all: its stage axis is padded hpf RANGES and the bin containing 16 hpf is
+    " 14-21". Pointing the one agent-facing reader at `stage_vocabulary`
+    removed the symptom and left a structured field that lies to the next
+    reader, with no error.
+
+    The rule now is the same one `stage_vocabulary` follows: whatever
+    checkpoint is configured, this key IS that checkpoint's constant, and
+    carries nothing from the other one.
+    """
+    from agenticcre.sdk.tools.atlas_tools import DANIOCELL_STAGE_GROUPS
+
+    forced_checkpoint("zebrahub")
+    zf = ORGANISM_CONTEXT["zebrafish"]
+    assert zf["timepoints"] == list(ZEBRAHUB_DECIMA_TIMEPOINTS)
+    assert zf["timepoints"] == zf["stage_vocabulary"], (
+        "the two keys publish different vocabularies, so which one a consumer "
+        "reads decides whether it gets a real stage string"
+    )
+
+    forced_checkpoint("daniocell")
+    assert zf["timepoints"] == list(DANIOCELL_STAGE_GROUPS)
+    assert zf["timepoints"] == zf["stage_vocabulary"]
+    assert not set(zf["timepoints"]) & set(ZEBRAHUB_DECIMA_TIMEPOINTS), (
+        "Zebrahub strings survived a switch to DanioCell; the two vocabularies "
+        "share none, so any overlap is residue"
+    )
+
+
+def test_timepoints_is_empty_when_the_checkpoint_is_undetermined(
+    forced_checkpoint, tmp_path
+):
+    """Fail closed: no checkpoint identified means no vocabulary published.
+
+    Publishing one checkpoint's strings on a failed detection is wrong half the
+    time and looks exactly like being right.
+    """
+    empty = tmp_path / "no_hparams_here"
+    empty.mkdir()
+    facts = forced_checkpoint(None, checkpoint_dir=empty)
+    assert facts["checkpoint"] == "undetermined"
+    zf = ORGANISM_CONTEXT["zebrafish"]
+    assert zf["timepoints"] == []
+    assert zf["default_timepoint"] is None
 
 
 def test_no_phantom_18hpf_anywhere_in_the_zebrafish_context():
@@ -57,8 +140,29 @@ def test_the_six_previously_invisible_timepoints_are_present():
         )
 
 
-def test_default_timepoint_is_a_real_timepoint():
-    assert ORGANISM_CONTEXT["zebrafish"]["default_timepoint"] in ZEBRAHUB_DECIMA_TIMEPOINTS
+def test_default_timepoint_is_a_real_timepoint(forced_checkpoint):
+    """The default stage must exist on the checkpoint that will load, and be passable.
+
+    Was `in ZEBRAHUB_DECIMA_TIMEPOINTS`, unconditionally. Two properties now:
+    the default is a member of the vocabulary published beside it, and it is
+    the RAW stage string a tool accepts, not the quoted prose form that
+    `default_stage` carries for the prompt. `" 14-21"` with display quotes
+    matches zero heads.
+    """
+    for name in ("zebrahub", "daniocell"):
+        facts = forced_checkpoint(name)
+        zf = ORGANISM_CONTEXT["zebrafish"]
+        default = zf["default_timepoint"]
+        assert default in zf["timepoints"], (
+            f"{name}: default_timepoint {default!r} is not in the vocabulary "
+            f"published for the same checkpoint"
+        )
+        assert default == facts["default_stage_value"]
+        assert '"' not in default, (
+            f"{name}: default_timepoint {default!r} carries display quotes; a "
+            f"tool matches stage strings by exact equality"
+        )
+        assert default.strip(), "an all-whitespace stage is not a stage"
 
 
 def test_per_timepoint_counts_cover_the_vocabulary_and_sum_to_total():

@@ -723,10 +723,16 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "Query Zebrahub-Multiome peaks-parts-list (V3) for a DE gene list. "
         "Returns per-peak rows with V3 leave-one-out z-scores (31 celltypes), "
         "Cicero linked_gene, peak_type, strand-aware side (upstream/downstream), "
-        "and distance_to_tss. Zebrafish only. The default filters keep peaks "
-        "5' of TSS, within 50 kb, intergenic + promoter (excludes exonic + "
-        "intronic, i.e. 'ignore peaks within gene body'). Use this for "
-        "celltype-restricted distal-enhancer candidate selection; do NOT "
+        "and distance_to_tss. Zebrafish only. The defaults are WIDE: every "
+        "peak_type (promoter + intergenic + intronic + exonic), both sides of "
+        "the TSS, within 50 kb, max_z >= 2.0. Narrow them with peak_type_keep "
+        "and side when you want only distal 5' elements. Each peak always "
+        "reports its own strand-aware side, whatever the side filter is. "
+        "Check the `error` / `zero_reason` / `gtf_status` fields before using "
+        "the result: an empty `peaks` list always carries a `zero_reason`, and "
+        "error='gtf_unresolved' means the reference GTF is broken rather than "
+        "that the gene has no peaks. Use this for celltype-restricted "
+        "distal-enhancer candidate selection; do NOT "
         "interpret motif/TF mechanism here (that's the comp-biologist).",
         "peaks_from_de_genes",
     ),
@@ -761,14 +767,22 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
             "peak_type_keep": {
                 "type": "array",
                 "items": {"type": "string"},
-                "default": ["intergenic", "promoter"],
-                "description": "Peak categories to keep; default excludes exonic and intronic",
+                "default": ["promoter", "intergenic", "intronic", "exonic"],
+                "description": (
+                    "Peak categories to keep. The cache has exactly these four. "
+                    "Default keeps all of them; pass ['intergenic', 'promoter'] "
+                    "to ignore peaks inside the gene body"
+                ),
             },
             "side": {
                 "type": "string",
                 "enum": ["upstream", "downstream", "both"],
-                "default": "upstream",
-                "description": "Keep peaks 5' (upstream) or 3' (downstream) of TSS, strand-aware",
+                "default": "both",
+                "description": (
+                    "Side filter relative to the TSS, strand-aware. 'both' (default) "
+                    "keeps every peak; 'upstream' keeps only 5' peaks. Each peak "
+                    "reports its own side either way"
+                ),
             },
             "include_linked": {
                 "type": "boolean",
@@ -784,6 +798,23 @@ async def census_de_genes_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "boolean",
                 "default": False,
                 "description": "Include all 31 z_<celltype> columns per row",
+            },
+            "cache_path": {
+                "type": "string",
+                "description": (
+                    "Override the V3 peak-metadata parquet cache path. Leave unset "
+                    "to use the configured zebrahub_multiome_dir location; set it to "
+                    "repair a run that returned error='cache_not_found'"
+                ),
+            },
+            "gtf_path": {
+                "type": "string",
+                "description": (
+                    "Override the GRCz11 GTF used for the strand-aware TSS lookup. "
+                    "Leave unset to use the configured zebrafish_gtf / reference_root "
+                    "path; set it to repair a run that returned "
+                    "error='gtf_unresolved'"
+                ),
             },
         },
         "required": ["genes"],

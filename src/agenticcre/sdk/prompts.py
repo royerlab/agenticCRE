@@ -27,6 +27,7 @@ Usage:
 
 import os
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
@@ -100,7 +101,7 @@ these dimensions rather than following a rigid decision tree.
 - **Cross-species** → use Decima (zebrafish) plus mammalian/gReLU tools for human/mouse validation
 
 ### Organism → Tool Mapping
-- **Zebrafish** → `decima_*` tools (Danio rerio, 304 prediction heads = (celltype, timepoint) pairs over 10 timepoints 10hpf–10dpf; sparse, ~20% occupancy)
+- **Zebrafish** → `decima_*` tools (Danio rerio, configured checkpoint <<ZF_CHECKPOINT>>: <<ZF_HEAD_SUMMARY>>)
 - **Human** → prefer `mammalian_*` tools, which wrap Census, known-CRE annotations,
   gReLU, and human Decima prediction:
     - `mammalian_list_celltypes(model="census")` for tissue/celltype discovery.
@@ -240,20 +241,38 @@ _STEP3_ANCHOR = "### Step 3 \u2014 Write the report"
 
 _LEDIDI_STEP2 = """### Step 2 \u2014 Ledidi design runs (independent of Step 1)
 
-This run pins **Ledidi**, a gradient optimizer, as the sequence designer. Run
-TWO `ledidi_optimize` calls. The tool is synchronous: it returns its result
-directly, so there is no `run_id`, no `_wait` call and no SLURM polling.
+This run pins **Ledidi**, a gradient optimizer, as the sequence designer. The
+tool is synchronous: it returns its result directly, so there is no `run_id`,
+no `_wait` call and no SLURM polling.
 
-- Run R: random start \u2014 `ledidi_optimize(target_celltype=..., timepoint=...,
-  n_restarts=3)`, omitting `start_sequence`.
-- Run E: warm start \u2014 the same call with `start_sequence` =
-  `BiologistReport.candidates[0].sequence`.
-- Leave `max_iter` at its default unless a call errors.
+**The plan is the caller's, not yours. Read it off the task brief.** Make ONE
+`ledidi_optimize` call per start the brief names. Take the number of starts and
+each start's origin from the brief: an endogenous accessible region such as an
+ATAC peak, or a named candidate, passed as `start_sequence`; or a random start
+with `start_sequence` omitted. If the brief names no seed set, run ONE random
+start and say in one line that the brief specified none. Do not invent extra
+starts, and do not promote the biologist's top candidate to a start on your own
+initiative.
 
-Record one `ism_designs` entry per run with `seed_source` (`"random_seed"` or
-`"endogenous_warmstart"`) and `objective` set to `"ledidi_specificity"`.
-`ledidi_optimize` takes no `objective_mode`, so do NOT sweep objectives and do
-NOT report an objective name you did not use.
+Pass the cell type AND the stage explicitly on every call
+(`ledidi_optimize(target_celltype=..., timepoint=...)`), taking the stage from
+the AUTHORITATIVE vocabulary in your organism context and from the brief's
+stage list. A tool default is not a substitute: it is set by whichever
+checkpoint is loaded, and it is not a record of what you optimized.
+
+Leave `max_iter` and `n_restarts` at their defaults unless the brief says
+otherwise or a call errors.
+
+Record one `ism_designs` entry per run with `objective` set to
+`"ledidi_specificity"`, the `checkpoint` and `timepoint` you scored at, and the
+provenance of its start: `seed_source` (`"atac_peak"` for a start from an
+accessible endogenous region, `"endogenous_warmstart"` for any other
+endogenous sequence, `"random_seed"` for a random start) plus a
+`seed_provenance` line naming where that start came from. Which starts were
+endogenous and which were random is the point of the seeding plan, and a start
+count on its own does not carry it.
+`ledidi_optimize` takes no `objective_mode`, so do NOT sweep objectives and
+do NOT report an objective name you did not use.
 
 Do NOT call `decima_optimize`, `decima_optimize_seeds`, `decima_optimize_seeds_wait`,
 `grelu_optimize` or `mammalian_optimize` for design in this run. Ledidi costs
@@ -267,8 +286,8 @@ scores and never compare them to an ISM number from another run.
 DEVIATE ONLY IF a Ledidi call errors. Then say so in one line, name the tool you
 used instead, and continue.
 
-Reasoning before the call: state the two starts and why a gradient method is in
-force for this run.
+Reasoning before the call: state the starts the brief named with each one's
+provenance, the stage list, and why a gradient method is in force for this run.
 
 """
 
@@ -563,7 +582,7 @@ a default would likely produce a wrong design. Limit to 1 question per session.
    ambiguous whether they want to optimize it de novo or refine with minimal edits.
 
 ### Do NOT Ask When (use defaults):
-- **Timepoint not specified** → default to 16hpf
+- **Timepoint / stage not specified** → default to <<ZF_DEFAULT_STAGE>> on the configured checkpoint (<<ZF_CHECKPOINT>>)
 - **Sequence length not specified** → default to 200bp
 - **Reporter/cargo not specified** → default to the realistic scaffold: mNeonGreen + mouse β-globin minimal promoter + SV40 polyA @ pIGLET14a (enhancer optimized upstream of the promoter). Legacy EBFP @ MHB via legacy_scaffold=True.
 - **Objective function not specified** → default to log_gap for zebrafish Decima; difference for mammalian gReLU
@@ -677,7 +696,7 @@ in hand.
 Echo the four answers explicitly in your first reasoning turn (so the
 choice is captured in the audit log) before delegating to the biologist
 sub-agent. Example: "User chose: organism=zebrafish, celltype=MHB at
-16hpf, experiment=transgenic reporter, tolerance=strict. Per the
+<<ZF_DEFAULT_STAGE>>, experiment=transgenic reporter, tolerance=strict. Per the
 decision table I'll use objective=log_gap with stopping criterion <25%."
 
 ### Defaults when the gate is disabled
@@ -723,7 +742,7 @@ Present a table like this in the AskUserQuestion description:
 Design Plan
 ============
 Target cell type:  {celltype}
-Timepoint:         {timepoint} (default: 16hpf)
+Stage/timepoint:   {timepoint} (default: <<ZF_DEFAULT_STAGE>>)
 Sequence length:   {length}bp (default: 200)
 Objective:         {objective_mode} (default: log_gap)
 Optimizer:         {optimizer} (default: decima_optimize ISM, 100 rounds)
@@ -738,7 +757,7 @@ Background tasks:  {N_background} cell types
 
 | Parameter       | Default Value              | Override When                          |
 |-----------------|---------------------------|----------------------------------------|
-| Timepoint       | 16hpf                     | User specifies different timepoint     |
+| Stage/timepoint | <<ZF_DEFAULT_STAGE>>      | User specifies a different stage       |
 | Length           | 200bp                     | User specifies different length        |
 | Objective        | log_gap                   | User requests pure max activity (→target_only) or specificity gap (→simple) |
 | Optimizer       | decima_optimize (ISM)     | User has existing sequence (→similarity_optimize) |
@@ -752,7 +771,7 @@ Background tasks:  {N_background} cell types
   proceed with whatever parameters they've settled on.
 - If the user says "Proceed", execute the plan without further questions.
 - If the user's original request is highly specific (e.g., "optimize for
-  myotome at 16hpf using log_gap with 200 rounds"), you may skip confirmation
+  myotome at <<ZF_DEFAULT_STAGE>> using log_gap with 200 rounds"), you may skip confirmation
   and proceed directly.
 """
 
@@ -882,6 +901,114 @@ Whether or not revise rounds occurred, assemble the master report:
 # DEVIATION GUARDRAILS
 # =============================================================================
 
+# ---------------------------------------------------------------------------
+# Turn-completion invariant (2026-09-18)
+# ---------------------------------------------------------------------------
+#
+# SLURM job 36363954 element 0 ended after 59 s with ONE tool call. The
+# orchestrator called the ``Agent`` tool once; CLI 2.1.275 treats an omitted
+# ``run_in_background`` as background (the resolver tests ``h !== false``), so
+# the call returned "Async agent launched successfully" plus an instruction to
+# "continue other work or respond to the user in the meantime". The
+# orchestrator ended its turn on "Biologist agent launched. Waiting for it to
+# complete...", the transport closed, the sub-agent died, and the run was still
+# stamped status='completed', success=True.
+#
+# An earlier fix FORBADE backgrounding a sub-agent. The behaviour rerouted: the
+# agent backgrounded a sleep-poll loop and stalled the same way. A ban names one
+# route, so this block states the invariant and treats every route as one
+# failure. It is appended to the orchestrator prompt and to all three role
+# prompts, because ``allowed_tools`` is not a deny gate: any role can reach the
+# delegation tool, a background Bash call, or a poll loop of its own.
+#
+# Placement rule: keep this block OUT of any section another lever rewrites.
+# The ISM fire-and-forget mandate lives inside the ai-ml-scientist's Step 2 and
+# disappears under ``apply_optimizer_to_ml_prompt``; this block is appended
+# after that substitution runs.
+
+TURN_COMPLETION_INVARIANT = """
+## Turn-completion invariant (read before you start any work)
+
+You will NOT be re-invoked. This process runs headless: no human prompts you,
+no scheduler calls you back, and no completion notification of any kind
+reaches you. A turn that ends while work you started is still outstanding
+ends the RUN. The transport closes with your turn, every sub-agent, job and
+background process you started dies with it, and the run is recorded from
+whatever sits on disk at that moment.
+
+The invariant is one sentence:
+
+    Finish every unit of work, and consume every result, inside the SAME turn that started it.
+
+Judge each action against that sentence. The routes below are the ones seen so
+far, and a waiting mechanism you invent yourself is covered the same way.
+
+### One failure, many routes
+
+Handing work to a sub-agent in the background, arming a background waiter,
+sleeping inside a poll loop, submitting a job and planning to read its output
+later, and closing a turn on a promise to continue are the SAME failure. Each
+one puts the result outside the turn that has to consume it. Blocking one
+route and taking another changes nothing.
+
+### A tool that hands you a handle has not done the work
+
+A result carrying a ``run_id``, a job id, an agent id, or a line saying the
+work is running only acknowledges the request. Call the blocking form your
+workflow section names for that tool, in this turn, and use what it returns.
+When a tool has no blocking form, finish the step by another in-turn route, or
+report it as failed and say why. Never carry a handle across a turn boundary.
+
+### Delegating to a sub-agent
+
+When you omit ``run_in_background``, the ``Task`` / ``Agent`` tool launches the
+sub-agent in the background and returns at once. Pass
+``run_in_background=false`` on every delegation. The call then blocks and hands
+you the sub-agent's result inside your turn.
+
+The background path also answers you in its own words, and those words are
+wrong for this run. It reports that the agent is working in the background,
+that you will be notified automatically when it completes, and that you should
+continue other work or respond to the user in the meantime. No notification
+reaches you here, and no user is waiting to be answered. This instruction
+overrides that text.
+
+A delegation that still comes back as an asynchronous launch (a result
+carrying ``"status":"async_launched"``, or the words "launched successfully")
+has given you no result. Stay in the turn and re-issue it with
+``run_in_background=false``. If that argument is refused, or absent from the
+tool's schema, say so in one line, then finish the step with the tools you
+already hold or report the step as failed. Do not end the turn on it.
+
+A delegation is consumed when you hold its result AND the report file it was
+asked to write exists on disk. Read that file before you move on. A sub-agent
+that has died reports nothing, so more waiting cannot tell you what happened.
+
+### Endings that end the run
+
+These are the shapes a stalled turn emits. When your closing text says one of
+these about work you started, you are ending the RUN:
+
+- "waiting" as in "Waiting for it to complete."
+- "pausing" as in "Pausing here until the job returns."
+- "I'll continue when" as in "I'll continue when the sub-agent reports back."
+- "once it completes" as in "Once it completes I will run step 3."
+- "launched" as the last event, as in "Biologist agent launched."
+
+The pilot cell of this batch (job 36363954, element 0) ended its last turn with
+exactly this: "Biologist agent launched. Waiting for it to complete before
+delegating to the ML scientist." It produced no design, cost 0.48 USD, and was
+still recorded as completed.
+
+Write the finished state instead. Name the file you read, the file you wrote,
+and the numbers you consumed: "Read biologist_report.json: 14 candidates;
+wrote master_report.md" is a turn ending.
+
+Before you end a turn, list the work you started in it and confirm you hold
+each result. When one is missing, keep working in this turn.
+"""
+
+
 DEVIATION_GUARDRAILS = """
 ## Deviation Guardrails
 
@@ -981,8 +1108,8 @@ objective choice, and seed strategy. When invoking a fact in your
 reasoning, name the source doc.
 
 ### Decima fundamentals
-- Decima/DanioDecima predicts gene expression across 304 cell type ×
-  developmental timepoint pairs.
+- Decima predicts gene expression per (cell type, stage) head. Configured
+  checkpoint: <<ZF_CHECKPOINT>> — <<ZF_HEAD_SUMMARY>>.
 - Standard regulatory element length: 200bp.
 - Input window: 524kb (the 200bp element sits in genomic context).
 - Source: docs/architecture/sdk-architecture.md, CLAUDE.md.
@@ -1108,7 +1235,8 @@ When a user requests a regulatory element design:
 ### 1. Parse the Goal
 Extract from the user's request:
 - Target cell type (e.g., "myotome", "neural crest", "notochord")
-- Timepoint (e.g., "16hpf", "24hpf") - default to "16hpf" if not specified
+- Stage / timepoint on the configured checkpoint (<<ZF_CHECKPOINT>>) -
+  default to <<ZF_DEFAULT_STAGE>> if not specified. <<ZF_STAGE_NOTE>>
 - Off-target cell types to avoid (if mentioned)
 - Specificity requirements (high/medium/low)
 - Element type (enhancer/promoter) - default to "enhancer"
@@ -1218,38 +1346,530 @@ ZEBRAHUB_DECIMA_HEADS_PER_TIMEPOINT = {
 ZEBRAHUB_DECIMA_TOTAL_HEADS = 304
 ZEBRAHUB_DECIMA_N_LABELS = 154
 
-ORGANISM_CONTEXT = {
-    "zebrafish": {
-        "name": "Zebrafish (Danio rerio)",
-        "genome": "GRCz11",
-        "model": "Decima",
-        "timepoints": list(ZEBRAHUB_DECIMA_TIMEPOINTS),
-        "default_timepoint": "16hpf",
-        "cell_types_example": [
-            "myotome", "neural crest", "neural tube", "notochord",
-            "brain", "heart", "blood", "epidermis"
-        ],
-        "context": """
+
+# --- WHICH zebrafish Decima checkpoint is CONFIGURED ------------------------
+#
+# THE DEFECT THIS SECTION EXISTS FOR. Until 2026-09-17 the zebrafish block of
+# ORGANISM_CONTEXT published the TEN ZEBRAHUB timepoint strings as "EXACTLY
+# these ten strings" plus "304 prediction heads", in the orchestrator prompt and
+# in all three role-agent prompts, and never named DanioCell. The checkpoint
+# that actually loads is chosen by the `decima_checkpoint` path key, NOT by any
+# CLI flag, and on this worktree it is the DanioCell (V3) arm. So every agent
+# was instructed, in its system prompt, to use stage strings that match zero
+# heads in the model it was about to call. An agent that obeyed the prompt
+# produced nothing usable; one that ignored it was off-protocol.
+#
+# HOW DETECTION WORKS. `_zebrafish_checkpoint_n_tasks` resolves the SAME key the
+# runtime resolves (`paths.resolve("decima_checkpoint")`, i.e. env var ->
+# per-worktree configs/paths.yaml -> shared config -> fetch-data cache) and
+# reads `n_tasks` out of that checkpoint's hparams.yaml: 1047 -> DanioCell,
+# 304 -> Zebrahub.
+#
+# n_tasks answers DanioCell-vs-Zebrahub and NOTHING ELSE. All eight DanioCell
+# siblings report 1047, the four pretrained arms and the four random-init arms
+# alike, so n_tasks cannot tell a trained checkpoint from a randomly
+# initialised one; `init_mode` / `pretrained_source` do that. Which arm is
+# loaded does not change the stage vocabulary, which is all this prompt
+# publishes, so n_tasks is the right discriminator HERE and the wrong one for
+# "is this model trained".
+#
+# WHEN DETECTION FAILS we publish NO vocabulary (see `_zf_block_undetermined`).
+# Failing closed with an explicit "checkpoint not determined, read the live
+# vocabulary" instruction is better than silently publishing one checkpoint's
+# strings: the two vocabularies share no strings, so a silent default is wrong
+# half the time and looks exactly like being right.
+ZF_CKPT_DANIOCELL = "daniocell"
+ZF_CKPT_ZEBRAHUB = "zebrahub"
+ZF_CKPT_UNDETERMINED = "undetermined"
+
+# hparams.yaml `n_tasks` -> checkpoint identity. Verified 2026-09-17 by reading
+# both hparams.yaml files on this filesystem.
+ZF_CKPT_BY_N_TASKS: Dict[int, str] = {
+    1047: ZF_CKPT_DANIOCELL,
+    304: ZF_CKPT_ZEBRAHUB,
+}
+
+# Escape hatch for a checkpoint dir whose hparams.yaml is unreadable (and for
+# tests). Values: "daniocell" / "zebrahub". Anything else is ignored and
+# detection continues, because a typo here must not silently pick a vocabulary.
+ZEBRAFISH_CHECKPOINT_ENV = "AGENTICCRE_ZEBRAFISH_CHECKPOINT"
+
+# Section markers. The prompt is machine-checked on these: the AUTHORITATIVE
+# region must hold the configured checkpoint's vocabulary and the EXCLUDED
+# region the other one's. Reword the prose inside a region freely; renaming a
+# marker breaks tests/unit/test_zebrafish_prompt_checkpoint_awareness.py on
+# purpose.
+ZF_AUTHORITATIVE_BEGIN = "=== STAGE VOCABULARY: AUTHORITATIVE (configured checkpoint) ==="
+ZF_AUTHORITATIVE_END = "=== END STAGE VOCABULARY: AUTHORITATIVE ==="
+ZF_EXCLUDED_BEGIN = "=== STAGE VOCABULARY: NOT CONFIGURED - DO NOT QUOTE FROM THIS SECTION ==="
+ZF_EXCLUDED_END = "=== END STAGE VOCABULARY: NOT CONFIGURED ==="
+
+# Cell-type label spelling differs between the two checkpoints for the same
+# region. Corroborated in-tree by a real DanioCell run artifact name
+# (sdk/tools/decima_tools.py:73) and the tool description at
+# mcp/optimization_server.py:400.
+ZF_MHB_DANIOCELL = "midbrain-hindbrain boundary"
+ZF_MHB_ZEBRAHUB = "midbrain hindbrain boundary"
+
+
+def _daniocell_constants() -> Optional[Dict[str, Any]]:
+    """The DanioCell vocabulary, from its single source of truth.
+
+    `sdk/tools/atlas_tools.DANIOCELL_STAGE_GROUPS` and friends are the only
+    place those strings are authored; this function does not restate them. The
+    import is lazy and guarded so a prompt build can never be taken down by an
+    import cycle or a missing optional dependency: it degrades to "checkpoint
+    not determined", which fails closed.
+    """
+    try:
+        from agenticcre.sdk.tools.atlas_tools import (
+            DANIOCELL_N_LABELS,
+            DANIOCELL_N_LABELS_DISTINCT,
+            DANIOCELL_STAGE_GROUPS,
+            DANIOCELL_STAGES_10_48_HPF,
+            DANIOCELL_TOTAL_HEADS,
+        )
+    except Exception:  # pragma: no cover - guarded on purpose
+        return None
+    return {
+        "stages": list(DANIOCELL_STAGE_GROUPS),
+        "stages_10_48_hpf": list(DANIOCELL_STAGES_10_48_HPF),
+        "total_heads": DANIOCELL_TOTAL_HEADS,
+        "n_labels_distinct": DANIOCELL_N_LABELS_DISTINCT,
+        "n_labels_raw": DANIOCELL_N_LABELS,
+    }
+
+
+def _zebrafish_checkpoint_n_tasks(ckpt: str) -> Dict[str, Any]:
+    """Read `n_tasks` from a checkpoint directory's hparams.yaml.
+
+    Looks at ``<ckpt>/hparams.yaml`` and then ``<ckpt>/version_*/hparams.yaml``,
+    because the configured value is sometimes the run dir and sometimes the
+    ``version_0`` dir inside it.
+
+    The file is parsed with a regex, not ``yaml.safe_load``: hparams.yaml
+    carries ``!!python/object:`` tags that make a safe load raise. Returns
+    ``{"n_tasks": int|None, "hparams": str|None, "reason": str}``.
+    """
+    base = Path(ckpt)
+    candidates = [base / "hparams.yaml"]
+    try:
+        candidates.extend(sorted(base.glob("version_*/hparams.yaml")))
+    except OSError as exc:
+        return {"n_tasks": None, "hparams": None,
+                "reason": f"cannot list {ckpt}: {exc}"}
+    for cand in candidates:
+        try:
+            if not cand.is_file():
+                continue
+            text = cand.read_text(errors="replace")
+        except OSError as exc:
+            return {"n_tasks": None, "hparams": str(cand),
+                    "reason": f"cannot read {cand}: {exc}"}
+        match = re.search(r"^\s*n_tasks:\s*(\d+)\s*$", text, flags=re.MULTILINE)
+        if match:
+            return {"n_tasks": int(match.group(1)), "hparams": str(cand),
+                    "reason": ""}
+        return {"n_tasks": None, "hparams": str(cand),
+                "reason": f"no n_tasks key in {cand}"}
+    return {"n_tasks": None, "hparams": None,
+            "reason": f"no hparams.yaml under {ckpt} or its version_* dirs"}
+
+
+def detect_zebrafish_checkpoint() -> Dict[str, Any]:
+    """Which zebrafish Decima checkpoint this run will load.
+
+    Resolution order, mirroring the runtime:
+
+      1. ``$AGENTICCRE_ZEBRAFISH_CHECKPOINT`` ("daniocell" / "zebrahub"), the
+         explicit operator override.
+      2. ``paths.resolve("decima_checkpoint")`` -> that dir's hparams.yaml
+         ``n_tasks`` -> 1047 DanioCell / 304 Zebrahub.
+      3. Otherwise UNDETERMINED, with a reason.
+
+    Returns a dict with ``checkpoint`` (one of ``ZF_CKPT_*``), ``n_tasks``,
+    ``path``, ``hparams`` and ``reason``. Never raises.
+    """
+    out: Dict[str, Any] = {
+        "checkpoint": ZF_CKPT_UNDETERMINED, "n_tasks": None,
+        "path": None, "hparams": None, "reason": "",
+    }
+    override = (os.environ.get(ZEBRAFISH_CHECKPOINT_ENV) or "").strip().lower()
+    if override in (ZF_CKPT_DANIOCELL, ZF_CKPT_ZEBRAHUB):
+        out["checkpoint"] = override
+        out["reason"] = f"${ZEBRAFISH_CHECKPOINT_ENV}={override}"
+        return out
+    try:
+        from agenticcre.data import paths as _paths
+
+        ckpt = _paths.resolve("decima_checkpoint")
+    except Exception as exc:  # pragma: no cover - guarded on purpose
+        out["reason"] = f"could not resolve the decima_checkpoint key: {exc}"
+        return out
+    if not ckpt:
+        out["reason"] = (
+            "the decima_checkpoint path key is not configured (set "
+            "$DECIMA_CHECKPOINT_DIR, or add decima_checkpoint to this "
+            "worktree's configs/paths.yaml)"
+        )
+        return out
+    out["path"] = ckpt
+    probe = _zebrafish_checkpoint_n_tasks(ckpt)
+    out["n_tasks"] = probe["n_tasks"]
+    out["hparams"] = probe["hparams"]
+    identity = ZF_CKPT_BY_N_TASKS.get(probe["n_tasks"]) if probe["n_tasks"] else None
+    if identity:
+        out["checkpoint"] = identity
+        out["reason"] = f"hparams.yaml n_tasks={probe['n_tasks']}"
+        return out
+    if probe["n_tasks"] is not None:
+        out["reason"] = (
+            f"hparams.yaml n_tasks={probe['n_tasks']} matches neither the "
+            f"DanioCell head count (1047) nor the Zebrahub one (304)"
+        )
+    else:
+        out["reason"] = probe["reason"]
+    return out
+
+
+def _zf_block_daniocell(c: Dict[str, Any]) -> str:
+    stages = ", ".join(f'"{s}"' for s in c["stages"])
+    window = ", ".join(f'"{s}"' for s in c["stages_10_48_hpf"])
+    product = c["n_labels_distinct"] * len(c["stages"])
+    zebrahub_tps = ", ".join(ZEBRAHUB_DECIMA_TIMEPOINTS)
+    return f"""{ZF_AUTHORITATIVE_BEGIN}
+Configured checkpoint: DanioCell Decima, V3 task schema.
+Task axis columns: `identity.super` (cell type) and `stage.group` (stage).
+
+- {c['total_heads']} prediction heads TOTAL. One head is a (cell type, stage
+  bin) pair, not a cell type. {c['n_labels_distinct']} distinct cell-type
+  labels x {len(c['stages'])} stage bins would be {product}, so the panel is
+  sparse: about half of the combinations have no head. Never assume a label
+  exists in a given bin. Query for it with `list_celltypes` /
+  `filter_celltypes`.
+- The {len(c['stages'])} stage bins, verbatim, leading spaces included:
+  {stages}
+- These bins are hpf RANGES. A single hour is NOT expressible on this
+  checkpoint: there is no single-hour stage label. The bin that contains
+  16 hpf is " 14-21", and a design scored there is a claim about 14-21 hpf,
+  not about one hour inside it.
+- The four bins that fall entirely inside 10-48 hpf are {window}.
+- Both the padded and the trimmed spelling resolve. The tools strip
+  whitespace on both sides at every comparison, so " 24-34" and "24-34"
+  select the same heads. Do not spend turns retrying a stage over its
+  padding.
+- `timepoint` accepts one stage, a LIST of stages, or None for every stage.
+- Cell-type label spelling on this checkpoint: the midbrain-hindbrain boundary
+  is `{ZF_MHB_DANIOCELL}`, with a HYPHEN.
+- Do not print {c['n_labels_raw']} as a cell-type count. That is the raw
+  `identity.super` string count and it double-counts one label that differs
+  only by a trailing space.
+{ZF_AUTHORITATIVE_END}
+
+{ZF_EXCLUDED_BEGIN}
+The other zebrafish Decima checkpoint is Zebrahub, V2 task schema, on
+`zebrafish_anatomy_ontology_class_fine` + `timepoint`:
+{ZEBRAHUB_DECIMA_TOTAL_HEADS} heads, {ZEBRAHUB_DECIMA_N_LABELS} labels, and the
+ten timepoint strings {zebrahub_tps} (there is no 18-hour label; the
+vocabulary jumps from 16 to 19). It spells the same
+region `{ZF_MHB_ZEBRAHUB}`, with SPACES.
+
+That checkpoint is NOT loaded in this run. Its stage strings match ZERO heads
+here, in either spelling, and its head and label counts do not describe this
+checkpoint. This section exists so you can RECOGNISE a string that came from the
+wrong checkpoint. Never pass one to a tool and never report a number from it.
+{ZF_EXCLUDED_END}"""
+
+
+def _zf_block_zebrahub() -> str:
+    per_tp = ", ".join(
+        f"{tp} {n}" for tp, n in ZEBRAHUB_DECIMA_HEADS_PER_TIMEPOINT.items()
+    )
+    product = ZEBRAHUB_DECIMA_N_LABELS * len(ZEBRAHUB_DECIMA_TIMEPOINTS)
+    tps = ", ".join(ZEBRAHUB_DECIMA_TIMEPOINTS)
+    dc = _daniocell_constants()
+    if dc:
+        head = ", ".join(repr(s) for s in dc["stages"][:4])
+        other = (
+            f"The other zebrafish Decima checkpoint is DanioCell, V3 task "
+            f"schema, on `identity.super` + `stage.group`: {dc['total_heads']} "
+            f"heads, {dc['n_labels_distinct']} distinct labels, and "
+            f"{len(dc['stages'])} stage bins that are padded hpf RANGES "
+            f"({head}, ...). It spells the same region "
+            f"`{ZF_MHB_DANIOCELL}`, with a HYPHEN."
+        )
+    else:
+        other = (
+            "The other zebrafish Decima checkpoint is DanioCell, V3 task schema, "
+            "on `identity.super` + `stage.group`, whose stages are padded hpf "
+            "RANGES."
+        )
+    return f"""{ZF_AUTHORITATIVE_BEGIN}
+Configured checkpoint: Zebrahub Decima, V2 task schema.
+Task axis columns: `zebrafish_anatomy_ontology_class_fine` (cell type) and
+`timepoint` (stage).
+
+- The timepoint vocabulary is EXACTLY these {len(ZEBRAHUB_DECIMA_TIMEPOINTS)}
+  strings, matched by exact string equality after whitespace stripping:
+  {tps}
+- There is no 18-hour label: the vocabulary jumps from 16 to 19. "48hpf"
+  and "120hpf" match zero heads; the vocabulary
+  spells those "2dpf" and "5dpf".
+- {ZEBRAHUB_DECIMA_TOTAL_HEADS} prediction heads TOTAL, where one head is a
+  (cell type, timepoint) pair, not {ZEBRAHUB_DECIMA_TOTAL_HEADS} per timepoint.
+  The panel is sparse: {ZEBRAHUB_DECIMA_N_LABELS} labels x
+  {len(ZEBRAHUB_DECIMA_TIMEPOINTS)} timepoints would be {product}, so only
+  about 20% of the combinations have a head.
+  Heads per timepoint: {per_tp}.
+- NEVER assume a cell type exists at a given timepoint. Query for it. A label
+  present at one timepoint is frequently absent at the next.
+- `timepoint` accepts one timepoint, a LIST of timepoints, or None for all.
+- Cell-type label spelling on this checkpoint: the midbrain hindbrain boundary
+  is `{ZF_MHB_ZEBRAHUB}`, with SPACES.
+{ZF_AUTHORITATIVE_END}
+
+{ZF_EXCLUDED_BEGIN}
+{other}
+
+That checkpoint is NOT loaded in this run. Its stage strings match ZERO heads
+here, and its head and label counts do not describe this checkpoint. This
+section exists so you can RECOGNISE a string that came from the wrong
+checkpoint. Never pass one to a tool and never report a number from it.
+{ZF_EXCLUDED_END}"""
+
+
+def _zf_block_undetermined(reason: str) -> str:
+    dc = _daniocell_constants()
+    tps = ", ".join(ZEBRAHUB_DECIMA_TIMEPOINTS)
+    dc_line = (
+        f"  - DanioCell (V3, `identity.super` + `stage.group`): "
+        f"{dc['total_heads']} heads, {dc['n_labels_distinct']} distinct labels, "
+        f"{len(dc['stages'])} padded hpf-RANGE bins; MHB is "
+        f"`{ZF_MHB_DANIOCELL}`."
+        if dc else
+        "  - DanioCell (V3, `identity.super` + `stage.group`): padded hpf-RANGE "
+        "bins."
+    )
+    return f"""{ZF_AUTHORITATIVE_BEGIN}
+CHECKPOINT NOT DETERMINED: {reason or 'no reason recorded'}.
+
+No stage vocabulary is authoritative in this run, so none is published here.
+
+- Do NOT guess a stage string, and do NOT copy one out of a document, an
+  example, or your own memory. The two zebrafish Decima checkpoints share no
+  stage strings, so any guess matches zero heads on one of them.
+- Both panels are sparse: a label present in one stage bin is frequently absent
+  in the next.
+- Before you pass any stage or cell-type label to a tool, read the live
+  vocabulary off the loaded checkpoint with `list_celltypes` (no stage
+  argument), and use only strings it returns.
+- If that call fails, STOP and report that the configured checkpoint could not
+  be identified. Do not run an optimisation against an unidentified head space,
+  and do not report a head count.
+{ZF_AUTHORITATIVE_END}
+
+{ZF_EXCLUDED_BEGIN}
+Neither of these two vocabularies is authoritative in this run. They are listed
+so you can recognise a string that came from a checkpoint, not so you can pass
+one to a tool:
+{dc_line}
+  - Zebrahub (V2, `zebrafish_anatomy_ontology_class_fine` + `timepoint`):
+    {ZEBRAHUB_DECIMA_TOTAL_HEADS} heads, {ZEBRAHUB_DECIMA_N_LABELS} labels,
+    timepoints {tps} (no 18-hour label); MHB is `{ZF_MHB_ZEBRAHUB}`.
+{ZF_EXCLUDED_END}"""
+
+
+def zebrafish_checkpoint_facts(
+    detection: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Everything the prompts need about the CONFIGURED zebrafish checkpoint.
+
+    Keys: ``checkpoint``, ``label`` (display name), ``stage_block``,
+    ``head_summary``, ``default_stage``, ``default_stage_value``,
+    ``mhb_label``, ``stage_note``, ``near_miss_examples``, ``stages``,
+    ``detection``.
+
+    ``default_stage`` is the PROSE spelling, quoted where the padding matters,
+    and it is what ``<<ZF_DEFAULT_STAGE>>`` renders. ``default_stage_value``
+    is the same stage as a raw tool argument, with no display quotes, and is
+    what a structured field must carry. Passing the prose form to a tool
+    matches zero heads.
+
+    A DanioCell config whose vocabulary constants cannot be imported degrades to
+    the undetermined block rather than publishing a partial vocabulary.
+    """
+    det = detection or detect_zebrafish_checkpoint()
+    key = det["checkpoint"]
+    dc = _daniocell_constants() if key == ZF_CKPT_DANIOCELL else None
+    if key == ZF_CKPT_DANIOCELL and dc is None:
+        key = ZF_CKPT_UNDETERMINED
+        det = dict(det, checkpoint=key, reason=(
+            "the decima_checkpoint key resolves to the DanioCell checkpoint, but "
+            "its stage vocabulary constants could not be imported from "
+            "agenticcre.sdk.tools.atlas_tools"
+        ))
+
+    if key == ZF_CKPT_DANIOCELL:
+        return {
+            "checkpoint": key,
+            "label": "DanioCell Decima (V3 schema)",
+            "stage_block": _zf_block_daniocell(dc),
+            "head_summary": (
+                f"{dc['total_heads']} prediction heads = (cell type, stage-bin) "
+                f"pairs over {len(dc['stages'])} `stage.group` bins, which are "
+                f"padded hpf RANGES; sparse, about half the combinations have "
+                f"no head"
+            ),
+            "default_stage": '" 14-21"',
+            "default_stage_value": " 14-21",
+            "mhb_label": ZF_MHB_DANIOCELL,
+            "stage_note": (
+                "Stage strings on this checkpoint are padded hpf RANGES such as "
+                '" 14-21" or " 24-34". Both the padded and the trimmed spelling '
+                "resolve, so do not retry a stage over its whitespace. A single "
+                "hour such as 16 hpf is not expressible here; use the bin that "
+                "contains it."
+            ),
+            "near_miss_examples": (
+                "Worked label substitutions are NOT published for this "
+                "checkpoint: its `identity.super` label list has not been "
+                "verified into this prompt, and inventing a substitution is the "
+                "same class of error as quoting the other checkpoint's "
+                "vocabulary. Read the live labels with `list_celltypes` and "
+                "choose on biology. The one label spelling that IS verified "
+                f"here: the MHB is `{ZF_MHB_DANIOCELL}`, with a hyphen."
+            ),
+            "stages": list(dc["stages"]),
+            "detection": det,
+        }
+    if key == ZF_CKPT_ZEBRAHUB:
+        return {
+            "checkpoint": key,
+            "label": "Zebrahub Decima (V2 schema)",
+            "stage_block": _zf_block_zebrahub(),
+            "head_summary": (
+                f"{ZEBRAHUB_DECIMA_TOTAL_HEADS} prediction heads = (cell type, "
+                f"timepoint) pairs over {len(ZEBRAHUB_DECIMA_TIMEPOINTS)} "
+                f"timepoints 10hpf-10dpf; sparse, about 20% occupancy"
+            ),
+            "default_stage": "16hpf",
+            "default_stage_value": "16hpf",
+            "mhb_label": ZF_MHB_ZEBRAHUB,
+            "stage_note": (
+                "Stage strings on this checkpoint are the ten exact timepoint "
+                'labels 10hpf..10dpf. There is no 18hpf, and "48hpf" is spelled '
+                '"2dpf".'
+            ),
+            "near_miss_examples": (
+                "Worked examples, measured on this checkpoint's 16hpf "
+                "vocabulary:\n\n"
+                "- `cardiomyocyte` -> SUBSTITUTE `heart`. There is no "
+                "cardiomyocyte label; `heart` is the organ-level equivalent. "
+                "NOT `myotome`, its closest string match and the wrong tissue.\n"
+                "- `eye` -> SUBSTITUTE `optic vesicle`, the 16hpf eye "
+                "primordium.\n"
+                "- `blood` -> SUBSTITUTE `hematopoietic system`.\n"
+                "- `kidney` -> SUBSTITUTE `pronephros`, the embryonic kidney.\n"
+                f"- `MHB` -> SUBSTITUTE `{ZF_MHB_ZEBRAHUB}` (an abbreviation, "
+                "which string similarity scores at only 0.25).\n"
+                "- `pancreas` -> DROP. No pancreatic label exists at 16hpf and "
+                "no other label is equivalent. The design cannot claim "
+                "pancreatic activity."
+            ),
+            "stages": list(ZEBRAHUB_DECIMA_TIMEPOINTS),
+            "detection": det,
+        }
+    return {
+        "checkpoint": ZF_CKPT_UNDETERMINED,
+        "label": "UNDETERMINED (no vocabulary published)",
+        "stage_block": _zf_block_undetermined(det.get("reason", "")),
+        "head_summary": (
+            "head count unknown: the configured checkpoint could not be "
+            "determined, so read the live vocabulary with `list_celltypes` "
+            "before quoting any count"
+        ),
+        "default_stage": "(none - read the live vocabulary with `list_celltypes`)",
+        # No vocabulary is published when detection fails, so there is no
+        # stage to default to. None, not a guess: a structured consumer must
+        # see the absence rather than inherit one checkpoint's stage.
+        "default_stage_value": None,
+        "mhb_label": (
+            "the MHB label, whose spelling differs per checkpoint - read it from "
+            "`list_celltypes`"
+        ),
+        "stage_note": (
+            "The configured checkpoint could not be determined, so no stage "
+            "spelling is safe to assume. Read the live vocabulary with "
+            "`list_celltypes` first."
+        ),
+        "near_miss_examples": (
+            "Worked label substitutions are NOT published: the configured "
+            "checkpoint could not be determined, so neither checkpoint's label "
+            "list applies. Read the live labels with `list_celltypes`."
+        ),
+        "stages": [],
+        "detection": det,
+    }
+
+
+# Token -> facts key. The prompt constants below carry these tokens instead of
+# one checkpoint's literals, and every prompt builder renders them through
+# `render_zebrafish_tokens`. A token that reaches an agent unrendered is a bug;
+# tests/unit/test_zebrafish_prompt_checkpoint_awareness.py asserts none does.
+ZF_TOKENS: Dict[str, str] = {
+    "<<ZF_STAGE_BLOCK>>": "stage_block",
+    "<<ZF_CHECKPOINT>>": "label",
+    "<<ZF_HEAD_SUMMARY>>": "head_summary",
+    "<<ZF_DEFAULT_STAGE>>": "default_stage",
+    "<<ZF_MHB_LABEL>>": "mhb_label",
+    "<<ZF_STAGE_NOTE>>": "stage_note",
+    "<<ZF_NEAR_MISS_EXAMPLES>>": "near_miss_examples",
+}
+
+
+def render_zebrafish_tokens(
+    text: str, facts: Optional[Dict[str, Any]] = None
+) -> str:
+    """Replace every ``<<ZF_*>>`` token with the configured checkpoint's fact.
+
+    Call this on the FINAL assembled prompt string, in every builder. It is
+    idempotent (a rendered prompt holds no tokens) and organism-independent: the
+    Decima facts describe zebrafish whichever organism the run targets.
+    """
+    f = facts or zebrafish_checkpoint_facts()
+    for token, key in ZF_TOKENS.items():
+        text = text.replace(token, str(f[key]))
+    return text
+
+
+# The zebrafish context PROSE, as a template. It carries `<<ZF_*>>` tokens
+# instead of one checkpoint's literals; `refresh_zebrafish_checkpoint_context`
+# renders it into ORGANISM_CONTEXT for whichever checkpoint is configured, and
+# every prompt builder re-renders before it builds. Edit this template, never
+# the rendered value in ORGANISM_CONTEXT.
+_ZEBRAFISH_CONTEXT_TEMPLATE = """
 ## Zebrafish-Specific Context
 
 You are designing regulatory elements for zebrafish (Danio rerio).
 
 Key information:
 - Genome assembly: GRCz11
-- Prediction model: Decima (trained on zebrafish scRNA-seq data)
-- Available timepoints (EXACTLY these ten strings — the tools match timepoints
-  by exact string equality, so "48hpf" or "120hpf" will return zero heads even
-  though 2dpf and 5dpf exist):
-  10hpf, 12hpf, 14hpf, 16hpf, 19hpf, 24hpf, 2dpf, 3dpf, 5dpf, 10dpf
-- 304 prediction heads TOTAL, where one head is a (cell type, timepoint) pair —
-  not 304 per timepoint. The panel is sparse: 154 anatomical labels x 10
-  timepoints would be 1540, so only ~20% of combinations have a head.
-  Heads per timepoint: 10hpf 12, 12hpf 23, 14hpf 25, 16hpf 25, 19hpf 27,
-  24hpf 32, 2dpf 41, 3dpf 36, 5dpf 38, 10dpf 45.
-- NEVER assume a cell type exists at a given timepoint. Query for it. A label
-  present at one timepoint is frequently absent at the next.
+- Prediction model: Decima, trained on zebrafish scRNA-seq data.
+- Configured checkpoint: <<ZF_CHECKPOINT>>. There are TWO zebrafish Decima
+  checkpoints and they are NOT interchangeable: they share no stage strings and
+  they spell some cell-type labels differently. Which one loads is set by the
+  `decima_checkpoint` path key, not by a tool argument, so you cannot switch it
+  from inside a run.
+- Head space: <<ZF_HEAD_SUMMARY>>.
+- Default stage when the user names none: <<ZF_DEFAULT_STAGE>>.
 
-Common cell types at 16hpf:
+The two sections below are the whole stage-and-label contract for this run. Use
+strings from the AUTHORITATIVE section only.
+
+<<ZF_STAGE_BLOCK>>
+
+Common early cell-type labels to expect (confirm each one against
+`list_celltypes` before you use it):
 - myotome (muscle precursors)
 - neural crest (migratory progenitors)
 - neural tube (CNS precursors)
@@ -1258,10 +1878,46 @@ Common cell types at 16hpf:
 - blood progenitors
 
 Zebrafish development notes:
-- 16hpf is a key timepoint when many cell types are specified
-- Segmentation is ongoing (somites forming)
-- Neural crest migration has begun
+- Around 16 hours post fertilisation many cell types are specified.
+- Segmentation is ongoing (somites forming).
+- Neural crest migration has begun.
+- These are biological hours. Turning an hour into a stage string the model
+  accepts is what the AUTHORITATIVE section above is for.
 """
+
+
+ORGANISM_CONTEXT = {
+    "zebrafish": {
+        "name": "Zebrafish (Danio rerio)",
+        "genome": "GRCz11",
+        "model": "Decima",
+        # CHECKPOINT-AWARE since 2026-09-17. These two keys are rewritten by
+        # refresh_zebrafish_checkpoint_context() to the vocabulary of the
+        # checkpoint that will actually load, exactly like `stage_vocabulary`
+        # and `default_stage`. The values below are the import-time seed only,
+        # and they are Zebrahub's because that is the historical spelling; one
+        # refresh replaces them.
+        #
+        # They were PINNED to the Zebrahub literals until now, which made this
+        # dict a structured field that LIED: under the DanioCell config on this
+        # worktree, `timepoints` published ten strings that match zero heads
+        # and `default_timepoint` published "16hpf", which DanioCell cannot
+        # express at all (its stage axis is padded hpf RANGES, and the bin
+        # containing 16 hpf is " 14-21"). Switching the one agent-facing
+        # consumer over to `stage_vocabulary` removed the symptom and left the
+        # trap: the next consumer to read the obvious key name gets the wrong
+        # checkpoint's vocabulary with no error.
+        "timepoints": list(ZEBRAHUB_DECIMA_TIMEPOINTS),
+        "default_timepoint": "16hpf",
+        "cell_types_example": [
+            "myotome", "neural crest", "neural tube", "notochord",
+            "brain", "heart", "blood", "epidermis"
+        ],
+        # Rendered from _ZEBRAFISH_CONTEXT_TEMPLATE by
+        # refresh_zebrafish_checkpoint_context(), which runs at import and
+        # again before every prompt build. The value here is the UNRENDERED
+        # template only until that first call.
+        "context": _ZEBRAFISH_CONTEXT_TEMPLATE,
     },
     "human": {
         "name": "Human (Homo sapiens)",
@@ -1602,24 +2258,49 @@ the alternative — every plan must end with one grounded, committed target.
 
 
 MULTITARGET_RESOLUTION_PROTOCOL = """
-## Multi-target designs: resolving the cell type list
+## Multi-target designs: resolving the (cell type, stage) list
 
-A multi-target request names K cell types for ONE sequence at ONE timepoint.
-`optimize_sequence(model='decima')` accepts a list in `target_celltype` and
-aggregates the per-target gaps with a soft-min, so the WORST target drives the
-score. All targets are excluded from the background automatically.
+A multi-target request may name K cell types AND a list of stages.
+`optimize_sequence(model='decima')` takes a list in `target_celltype` and a list
+in `timepoint`, and every (cell type, stage) pair becomes its own target group.
+A request for one cell type across four stages produces four target groups.
+
+Each group's gap is measured against its OWN SAME-STAGE background: the
+off-target heads in that same stage. The groups are then combined with a
+soft-min, so the WORST group drives the objective.
+
+An earlier version of this text said all targets shared ONE pooled background.
+That is no longer true, and the change is not cosmetic. Expression level carries
+a strong global stage trend, so a pooled background made the earliest stage look
+like the worst group even when specificity was equal in every stage. Do not
+carry a pooled-background reading of a per-stage gap into your report.
+
+All target heads are excluded from every background automatically.
 
 Supported objectives for K>1: `log_gap`, `simple`, `target_only`. The other
 modes refuse K>1 rather than approximate.
 
+### Stage strings
+
+The configured checkpoint is <<ZF_CHECKPOINT>>, and its vocabulary is in the
+AUTHORITATIVE section of your organism context. Take every stage string from
+there. <<ZF_STAGE_NOTE>>
+
+Pass the stage EXPLICITLY on every optimizer and predictor call, as
+`timepoint=`. A stage default is never a substitute for naming it. A default is
+set by whichever checkpoint is loaded, it moves when the configuration moves,
+and it is not a record of what you scored; because the two checkpoints share no
+stage strings, a score whose stage was left to a default cannot be reproduced.
+Every T, B and gap you report names the checkpoint and the stage beside it.
+
 ### Before optimizing: ground every name
 
-Most (cell type, timepoint) pairs have no head. On the zebrafish Zebrahub
-checkpoint only 25 of 154 labels exist at 16hpf, and 80 of 154 labels exist at
-exactly one timepoint. Assume a requested name may not exist.
+Most (cell type, stage) pairs have no head, on either checkpoint. Assume a
+requested name may not exist in a requested stage.
 
-Call `filter_celltypes` / `list_celltypes` for the timepoint first, or read the
-`resolve_targets` report the optimizer returns.
+Call `filter_celltypes` / `list_celltypes` for each stage first, or read the
+`resolve_targets` report the optimizer returns. The report is per group, so
+check it per group.
 
 ### When a name does not resolve
 
@@ -1632,39 +2313,31 @@ Everything else arrives as `needs_biological_judgement`, and it is YOURS to
 decide.
 
 **`near_misses` scores are string similarity, NOT biological relatedness.**
-Measured on the real 16hpf vocabulary: `cardiomyocyte` ranks highest against
-`myotome` (heart vs skeletal muscle), `pancreas` against `neural crest`, and
-`kidney` against `periderm` while the correct `pronephros` does not rank at all.
-Never accept a near-miss because its score is high. Choose from
-`available_celltypes` on biology.
+Measured on the Zebrahub 16hpf vocabulary: `cardiomyocyte` ranked highest
+against `myotome` (heart vs skeletal muscle), `pancreas` against `neural crest`,
+and `kidney` against `periderm` while the correct `pronephros` did not rank at
+all. That is a property of the scoring method, not of one label list, so it
+holds on whichever checkpoint is configured. Never accept a near-miss because
+its score is high. Choose from `available_celltypes` on biology.
 
 ### Deciding (headless — the default)
 
 COMMIT, and record your reasoning. Do NOT ask, and do NOT stall: an
 `AskUserQuestion` call returns empty in headless mode, and a question asked as
-prose is not answered at all. For each unresolved name, before you re-call the
-optimizer, state in one line:
+prose is not answered at all. Under sub-type ambiguity, commit to the
+most-defensible target and document the alternative in your report. For each
+unresolved name, before you re-call the optimizer, state in one line:
 
 1. the requested name;
 2. whether the checkpoint has a biologically equivalent label, and which;
 3. your decision — SUBSTITUTE (give the label), or DROP (give the reason);
 4. what the design can no longer claim if you dropped it.
 
-Worked examples against the 16hpf vocabulary:
-
-- `cardiomyocyte` -> SUBSTITUTE `heart`. The checkpoint has no cardiomyocyte
-  label; `heart` is the organ-level equivalent. NOT `myotome`, which is its
-  closest string match and the wrong tissue.
-- `eye` -> SUBSTITUTE `optic vesicle`, the 16hpf eye primordium.
-- `blood` -> SUBSTITUTE `hematopoietic system`.
-- `kidney` -> SUBSTITUTE `pronephros`, the embryonic kidney.
-- `MHB` -> SUBSTITUTE `midbrain hindbrain boundary` (an abbreviation, which
-  string similarity scores at only 0.25).
-- `pancreas` -> DROP. No pancreatic label exists at 16hpf, and no other label is
-  equivalent. The design cannot claim pancreatic activity.
+<<ZF_NEAR_MISS_EXAMPLES>>
 
 Then re-call the optimizer with the corrected list. Never re-call with a name
-the tool has already reported as unresolved.
+the tool has already reported as unresolved, and never re-call with a stage
+string from the checkpoint that is NOT configured.
 
 ### Deciding (interactive)
 
@@ -1685,7 +2358,43 @@ Check these before reporting a multi-target design:
   target mean, so a target far below its group can pass the floor. If
   `dark_targets` is non-empty, say which targets are dark; do not describe the
   design as active in all of them.
+- Name the checkpoint (<<ZF_CHECKPOINT>>) and the stage beside every T, B and
+  gap you report. A score carries no scoring context on its own, and the two
+  checkpoints are measurably different head spaces.
 """
+
+
+def refresh_zebrafish_checkpoint_context(
+    facts: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Re-render ``ORGANISM_CONTEXT['zebrafish']`` for the configured checkpoint.
+
+    Idempotent: it renders from the immutable template, never from the previous
+    rendering, so it is safe to call before every prompt build. Returns the
+    facts dict.
+
+    ``timepoints`` / ``default_timepoint`` are rewritten too, to the SAME
+    vocabulary as ``stage_vocabulary`` / ``default_stage``. They used to stay
+    pinned to the Zebrahub literals, which left a structured field that
+    reported the wrong checkpoint's stages under a DanioCell config, with no
+    error and no consumer able to tell. A field that lies is a trap even when
+    the one current reader has been pointed elsewhere.
+
+    ``default_timepoint`` carries the RAW stage string (a tool argument), not
+    the quoted prose form that ``default_stage`` carries for the prompt. When
+    detection fails, the vocabulary is empty and ``default_timepoint`` is
+    ``None``: no stage is safe to assume, so none is published.
+    """
+    f = facts or zebrafish_checkpoint_facts()
+    zf = ORGANISM_CONTEXT["zebrafish"]
+    zf["context"] = render_zebrafish_tokens(_ZEBRAFISH_CONTEXT_TEMPLATE, f)
+    zf["configured_checkpoint"] = f["checkpoint"]
+    zf["configured_checkpoint_label"] = f["label"]
+    zf["stage_vocabulary"] = list(f["stages"])
+    zf["default_stage"] = f["default_stage"]
+    zf["timepoints"] = list(f["stages"])
+    zf["default_timepoint"] = f.get("default_stage_value")
+    return f
 
 
 def apply_celltype_resolution_mode(interactive: bool) -> str:
@@ -1756,6 +2465,11 @@ def get_orchestrator_prompt(
     Returns:
         Complete system prompt string
     """
+    # The zebrafish stage vocabulary is checkpoint-aware: re-detect and
+    # re-render before assembling, so a prompt built after the checkpoint
+    # changed does not carry the previous checkpoint's vocabulary.
+    _zf_facts = refresh_zebrafish_checkpoint_context()
+
     # Handle aliases (new names take precedence)
     if include_reasoning_patterns is not None:
         include_decision_tree = include_reasoning_patterns
@@ -1764,8 +2478,10 @@ def get_orchestrator_prompt(
     if include_error_philosophy is not None:
         include_error_recovery = include_error_philosophy
 
-    # Start with base prompt
-    prompt_parts = [ORCHESTRATOR_SYSTEM_PROMPT]
+    # Start with base prompt. The turn-completion invariant sits directly
+    # behind it: an agent that ends a turn with outstanding work ends the run,
+    # so this rule has to be read before any tool-selection guidance.
+    prompt_parts = [ORCHESTRATOR_SYSTEM_PROMPT, TURN_COMPLETION_INVARIANT]
 
     # Add tiered reasoning and transparency requirements
     if include_reasoning_requirements:
@@ -1813,7 +2529,9 @@ Refer to the Reasoning Patterns section for guidance on which tool to use.
         examples = get_example_interactions(organism)
         prompt_parts.append(examples)
 
-    return "\n".join(prompt_parts)
+    # Render the <<ZF_*>> tokens LAST, on the assembled prompt, so no token can
+    # reach an agent unrendered.
+    return render_zebrafish_tokens("\n".join(prompt_parts), _zf_facts)
 
 
 def get_example_interactions(organism: str = "zebrafish") -> str:
@@ -1835,15 +2553,16 @@ def get_example_interactions(organism: str = "zebrafish") -> str:
 
 ### Example 1: Design with HIGH-risk tool (full reasoning)
 
-User: "Design a muscle-specific enhancer at 16hpf"
+User: "Design a muscle-specific enhancer at <<ZF_DEFAULT_STAGE>>"
 
 Your approach:
 
 First, get the task indices (LOW-risk — just call it):
 
-> Calling decima_filter_tasks with celltype="myotome", timepoint="16hpf"
+> Calling decima_filter_tasks with celltype="myotome", timepoint=<<ZF_DEFAULT_STAGE>>
 
-Got 5 target tasks and 299 background tasks. Now for the optimization (HIGH-risk — explain reasoning):
+Got the target task indices and the background set (read the counts off the
+tool result; do not assume a total). Now for the optimization (HIGH-risk — explain reasoning):
 
 I'll use decima_optimize to run directed evolution targeting myotome specificity.
 This is the right tool because we have no starting sequence to preserve, so
@@ -1865,16 +2584,16 @@ the specificity score is consistent.
 
 User: "What's the predicted activity of this sequence: ATCGATCG... in myotome?"
 
-I'll use decima_predict to get activity across all 304 cell types, then
-highlight the myotome-relevant tasks.
+I'll use decima_predict to get activity across every head on the configured
+checkpoint (<<ZF_CHECKPOINT>>), then highlight the myotome-relevant tasks.
 
 > Calling decima_predict with the provided sequence
 
 ### Example 3: Quick lookup (LOW-risk)
 
-User: "What cell types are available at 16hpf?"
+User: "What cell types are available at <<ZF_DEFAULT_STAGE>>?"
 
-> Calling decima_list_celltypes with timepoint="16hpf"
+> Calling decima_list_celltypes with timepoint=<<ZF_DEFAULT_STAGE>>
 
 Here are the available cell types: [results]
 
@@ -1966,3 +2685,14 @@ try a different approach?
 TOOL_SELECTION_DECISION_TREE = REASONING_PATTERNS
 REASONING_REQUIREMENTS = TIERED_REASONING_REQUIREMENTS
 ERROR_RECOVERY_PATTERNS = ERROR_RECOVERY_PHILOSOPHY
+
+
+# Render the zebrafish context once at import, so a reader of
+# ORGANISM_CONTEXT["zebrafish"]["context"] never sees the raw template. Guarded:
+# a prompt module that cannot be imported takes down every entry point, and the
+# facts builder already degrades to the fail-closed "checkpoint not determined"
+# block on its own.
+try:  # pragma: no cover - exercised by every import of this module
+    refresh_zebrafish_checkpoint_context()
+except Exception:  # pragma: no cover
+    pass

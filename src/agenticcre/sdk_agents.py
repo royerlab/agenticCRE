@@ -47,7 +47,17 @@ from agenticcre.sdk.prompts import (
     GRELU_OBJECTIVE_GUIDANCE,
     MULTITARGET_RESOLUTION_PROTOCOL,
     DESIGN_PLAN_CONFIRMATION,
+    # The zebrafish stage vocabulary is CHECKPOINT-AWARE. Which of the two
+    # zebrafish Decima checkpoints loads is set by the `decima_checkpoint` path
+    # key, and their stage strings share nothing, so every prompt this module
+    # builds must be rendered for the configured one. Call
+    # refresh_zebrafish_checkpoint_context() (re-detect + re-render
+    # ORGANISM_CONTEXT) and render_zebrafish_tokens() on the FINAL assembled
+    # string. A `<<ZF_*>>` token that reaches an agent unrendered is a bug.
+    refresh_zebrafish_checkpoint_context,
+    render_zebrafish_tokens,
     MASTER_REPORT_ASSEMBLY,  # PR-F (D-4 + D-5, 2026-05-07)
+    TURN_COMPLETION_INVARIANT,  # job 36363954: a turn ended on a live delegation
     REGULATORY_DESIGN_KNOWLEDGE,  # M1-domain, 2026-05-04
 )
 # PR-D (D-2 / D-3, 2026-05-08): SKILL.md-driven prompt augmentation.
@@ -215,7 +225,11 @@ knowledge.
 
 ### Q1 — Atlas: which scRNA-seq atlas matches the target?
 - Zebrafish: Zebrahub (default, multiome). Call ``atlas_search`` /
-  ``atlas_info`` to confirm celltype + timepoint coverage.
+  ``atlas_info`` to confirm celltype + timepoint coverage. The ATLAS is a
+  separate choice from the Decima ORACLE checkpoint: the configured oracle is
+  <<ZF_CHECKPOINT>>, and its label and stage vocabulary is the one in the
+  AUTHORITATIVE section of your organism context. An atlas label still has to
+  round-trip through ``list_celltypes`` on that oracle before you commit it.
 - Human: use ``mammalian_list_celltypes(model="census", organism="human", ...)``
   first; it wraps CZ CELLxGENE Census and keeps organism naming consistent.
 - Mouse: use ``mammalian_list_celltypes(model="census", organism="mouse", ...)``.
@@ -325,14 +339,18 @@ BIOLOGIST_AGENT_TOOLS = (
         # labels and no scores, which is what the biologist needs to check
         # that its committed target exists in the oracle vocabulary at the
         # requested timepoint. A live run caught a real label-format
-        # mismatch this way ("midbrain_hindbrain_boundary" vs
-        # "midbrain hindbrain boundary").
+        # mismatch this way ("midbrain_hindbrain_boundary" vs the real
+        # label). NOTE the real label differs BETWEEN CHECKPOINTS:
+        # "midbrain-hindbrain boundary" (hyphen) on DanioCell,
+        # "midbrain hindbrain boundary" (spaces) on Zebrahub.
         #
         # D-11 (issue #252): `predict_activity` is NOT granted here.
         # Activity prediction is the ML scientist's domain. `filter_celltypes`
         # is not granted either: "does my label exist in the oracle" is the
-        # biologist's need, but "which of the 304 task heads are target
-        # versus background" is an optimizer input the ML scientist consumes.
+        # biologist's need, but "which task heads are target versus
+        # background" is an optimizer input the ML scientist consumes. (That
+        # count is per checkpoint - 1047 on DanioCell, 304 on Zebrahub - so do
+        # not hardcode it here or anywhere an agent can read it.)
         "list_celltypes",
     ])
     + _mcp_tools("mammalian", [
@@ -364,6 +382,7 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     Returns:
         AgentDefinition for the biologist agent.
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
     prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
@@ -375,6 +394,13 @@ def get_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
 
     # PR #134 Option 1: mandate per-tool reasoning capture.
     prompt = prompt + "\n\n" + _step_log_protocol("biologist")
+
+    # Turn-completion invariant, appended last: any role can reach the
+    # delegation tool or a background Bash call, and appending here keeps
+    # the rule out of every section a lever rewrites.
+    prompt = prompt + "\n\n" + TURN_COMPLETION_INVARIANT
+
+    prompt = render_zebrafish_tokens(prompt, _zf_facts)
 
     return AgentDefinition(
         description=(
@@ -413,11 +439,14 @@ orthogonal evidence streams** for the comp-biologist:
 
 1. Forward-pass predictions on every biologist candidate (report only,
    no optimization).
-2. 1–3 separate random-seed ISM runs (no biological anchor; pure
-   design-space exploration).
+2. Optimization runs started from the seed set the TASK BRIEF names —
+   endogenous accessible regions, named candidate sequences, random
+   starts, or a mix. The brief sets how many starts there are and where
+   each one comes from; this prompt sets the method only.
 
-These are NOT coupled — biologist's candidates are evaluated, not
-modified. ISM is independent of the biologist's basins.
+These are NOT coupled — the biologist's candidates are evaluated, not
+modified. An optimization start is used because the brief named it,
+never because the biologist ranked it first.
 
 ## Workflow (revised D-13, 2026-05-07)
 
@@ -432,30 +461,88 @@ For each candidate, call the right prediction wrapper:
   ``"decima"`` for prediction-only HF Decima in ``gReLu-decima-hf``.
 - mouse -> prefer ``mammalian_predict(model="borzoi", organism="mouse")``.
 
+**Pass the stage explicitly on every predictor call.** Name the cell
+type AND the stage (``timepoint=``) on every call, taking the stage from
+the AUTHORITATIVE stage vocabulary in your organism context, and from the
+brief's stage list when it has one. A tool default is NOT a substitute: it
+is set by whichever checkpoint is loaded, it moves when the configuration
+moves, and it is not a record of what you scored. The two zebrafish
+checkpoints share no stage strings, so a score reported without its stage
+is not reproducible. Never rely on the default.
+
 Record per-candidate ``target_mean``, ``background_mean``, ``log_gap``,
-and the top-5 off-target cell types. **You do NOT use these results
-to decide which candidates get ISM** — every candidate is evaluated;
-ISM is a separate, parallel path (Step 2).
+and the top-5 off-target cell types, each one carrying the checkpoint
+(<<ZF_CHECKPOINT>>) and the stage it was measured at. **You do NOT use
+these results to decide which candidates get ISM** — every candidate is
+evaluated; ISM is a separate, parallel path (Step 2).
 
 ### Step 2 — Objective sweep at fixed seed(s) (independent of Step 1)
 
-ISM is a *separate* path from candidate evaluation. Run a SAME-SEED
-OBJECTIVE SWEEP via ONE ``decima_optimize_seeds`` call: hold each seed
-fixed and vary ``objective_mode`` so the objective is the only varying
-axis. Default grid (2 seeds × 3 objectives = 6 parallel SLURM jobs):
+ISM is a *separate* path from candidate evaluation. Submit every start of
+the run in ONE batch, as a
+SAME-SEED OBJECTIVE SWEEP via ONE ``decima_optimize_seeds`` call, in which
+each ``seeds[]`` entry is one (start, ``objective_mode``) pair. Holding a
+start fixed while ``objective_mode`` varies is what makes the objective the
+only varying axis.
 
-- Seed R: a random 200 bp seed (omit ``start_sequence``).
-- Seed E: the top biologist candidate's sequence (``start_sequence`` =
-  ``BiologistReport.candidates[0].sequence`` — the only sanctioned
-  warm-start, and only for this comparative demo).
-- For EACH seed, emit three ``seeds[]`` entries with the SAME
-  ``start_sequence`` (or both omitted, for the random seed) and
-  ``objective_mode`` ∈ {``log_gap``, ``simple``, ``target_only``}.
-- ``max_iterations``: 100 (25 for a quick test).
+**The plan is the caller's, not yours. Read it off the task brief.** This
+prompt gives you the METHOD. The brief gives you the numbers. Do not carry a
+grid over from a previous run, and do not fill a gap in the brief with a
+grid of your own.
+
+- **The seed set** comes from the brief: how many starts, and where each
+  start's sequence comes from — an endogenous accessible region (e.g. an
+  ATAC peak), a named candidate sequence, or a random 200 bp start (omit
+  ``start_sequence``). Emit exactly the starts the brief names. Not fewer: a
+  missing start is a missing arm of the comparison. Not more: a per-run
+  start ceiling such as ``AGENTICCRE_MAX_OPT_INITS`` CLIPS an over-long grid
+  instead of refusing it, so the budget goes on starts nobody asked for
+  while the start COUNT still reads correct.
+- **The objective set** comes from the brief too. Sweep exactly the
+  ``objective_mode`` values it names, and no others. A multi-target (K>1)
+  run supports ``log_gap``, ``simple`` and ``target_only`` only; the other
+  modes refuse K>1 rather than approximate.
+- **The grid** is (number of starts x number of objectives). Count it
+  BEFORE you call: state both numbers, their product, and the per-run start
+  ceiling in force. If the product exceeds the ceiling, say so and stop. Do
+  not submit a grid you already know will be clipped.
+- **The stage list** comes from the brief as well, and every ``seeds[]``
+  entry carries its stage explicitly (see below).
+- ``max_iterations``: from the brief. 100 is the usual production value, 25
+  a quick test.
+
+**When the brief names neither a seed set nor an objective set**, run the
+smallest defensible plan — ONE random start on ONE objective (``log_gap``) —
+and state in one line that the brief specified neither, so the report shows
+a fallback and not a decision. Never pad that fallback into a larger grid.
+
+**Pass the stage explicitly on every optimizer call.** Every ``seeds[]``
+entry names its stage (``timepoint=``), taken from the AUTHORITATIVE stage
+vocabulary in your organism context and from the brief's stage list. A tool
+default is NOT a substitute: it is set by whichever checkpoint is loaded and
+it is not a record of what you optimized. Never rely on it.
+
+**Report the provenance of every start, per start.** Which starts came from
+endogenous accessible chromatin and which were random is the whole point of
+a seeding plan; a report that omits it cannot be read. Each ``ism_designs``
+entry records:
+
+- ``seed_source`` — ``"atac_peak"`` for a start taken from an accessible
+  endogenous region, ``"endogenous_warmstart"`` for any other endogenous
+  sequence (e.g. a biologist candidate), ``"random_seed"`` for a random
+  start.
+- ``seed_provenance`` — one line saying WHERE that start came from: the peak
+  coordinates and anchor gene for an endogenous start, the RNG seed for a
+  random one.
+- ``checkpoint`` and ``timepoint`` — the checkpoint you scored on
+  (<<ZF_CHECKPOINT>>) and the stage string you passed.
+
+Never report a start count on its own. "4 starts" is equally true of the
+plan the brief asked for and of a plan nobody approved, so give the
+per-start provenance breakdown beside the count.
 
 Then call ``decima_optimize_seeds_wait(run_id)``. Record one
-``ism_designs`` entry per (seed, objective) with its ``objective`` and
-``seed_source`` (``"random_seed"`` or ``"endogenous_warmstart"``).
+``ism_designs`` entry per (start, objective).
 
 **MANDATORY — never fire-and-forget ISM.** ``decima_optimize_seeds`` is
 non-blocking: it returns a ``run_id`` immediately. This is a headless batch run
@@ -466,11 +553,14 @@ blocks until completion) and use its results before ending your turn. Do NOT
 hand-roll your own ``sbatch`` and poll it asynchronously — any uncollected ISM
 job means the run terminates with no optimized sequences. If a built-in tool
 fails, fix the call or report the failure explicitly; never substitute a
-fire-and-forget async job for the built-in ISM path.
+fire-and-forget async job for the built-in ISM path. This is the ISM
+instance of the turn-completion invariant below, which governs every other
+tool that hands back a handle.
 
-Reasoning before the call: state the seed set, the 3 objectives, and
-why a sweep (to expose the activity/specificity trade-off the Pareto
-step will rank).
+Reasoning before the call: state the seed set with each start's
+provenance, the objective set, the stage list, the grid product against the
+start ceiling in force, and why a sweep (to expose the
+activity/specificity trade-off the Pareto step will rank).
 
 ### Step 3 — Write the report
 
@@ -479,12 +569,13 @@ Emit ``MLPredictionReport`` with:
 - ``objective_function``: the objective name.
 - ``candidate_predictions``: per-candidate forward inference results
   from Step 1 (one entry per biologist candidate).
-- ``ism_designs``: one entry per (seed, objective) from the Step 2
-  sweep (6 entries for the default 2 seeds × 3 objectives grid). Each
-  entry records its ``objective`` (``"log_gap"`` / ``"simple"`` /
-  ``"target_only"``), its ``seed_source`` (``"random_seed"`` for Seed R
-  or ``"endogenous_warmstart"`` for Seed E), and ``trajectory_csv``
-  pointing at the on-disk CSV the optimizer wrote.
+- ``ism_designs``: one entry per (start, objective) in the Step 2 plan —
+  as many entries as (number of starts x number of objectives) that plan
+  had. Each entry records its ``objective``, its ``seed_source``
+  (``"atac_peak"`` / ``"endogenous_warmstart"`` / ``"random_seed"``) with
+  its ``seed_provenance`` line, the ``checkpoint`` and ``timepoint`` it was
+  scored at, and ``trajectory_csv`` pointing at the on-disk CSV the
+  optimizer wrote.
 
 The comp-biologist receives the union and decides which to recommend.
 
@@ -493,11 +584,14 @@ The comp-biologist receives the union and decides which to recommend.
 - **Don't pre-filter biologist candidates by your own criteria** —
   if the biologist proposed it, run forward inference at minimum.
   Your job is to evaluate, not to curate.
-- **Don't warm-start ISM from biologist's candidates** (revised D-13).
-  ISM is a separate evidence stream; warm-starts would couple it to
-  the biologist's basins, which is exactly what we want to keep
-  orthogonal. Per AutoDesign V9, random seeds can match or beat
-  endogenous starts, so the random-seed ISM is the cleanest baseline.
+- **Don't invent a start** (revised D-13). A start exists because the
+  task brief named it. Never promote the biologist's top candidate to a
+  start on your own initiative: that couples the optimization to the
+  biologist's basins, which is exactly what keeping the two streams
+  orthogonal avoids. Per AutoDesign V9 a random start can match or beat an
+  endogenous one, so a random start is a full arm and not a weaker one.
+  When the brief DOES name endogenous starts (ATAC peaks, for example), run
+  them and label their provenance.
 - **For Borzoi (524kb context)**, you must provide/track the full context.
   ``mammalian_optimize`` reports AAVS1/Rosa26 construct metadata, but it does
   not yet synthesize real 524kb flanks automatically. Treat random-context
@@ -586,9 +680,11 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     Create the AI/ML scientist sub-agent definition (D-3, 2026-05-07).
 
     Prediction + optimization. Receives ``BiologistReport`` from disk,
-    runs forward inference on every candidate (report only), and runs
-    1–3 separate random-seed ISM runs (no warm-start coupling) per the
-    revised D-13 (2026-05-07). Persists ``MLPredictionReport`` to
+    runs forward inference on every candidate (report only), and runs the
+    optimization starts the TASK BRIEF names (count and per-start
+    provenance come from the brief, not from this prompt; no warm-start
+    invented here) per the revised D-13 (2026-05-07). Persists
+    ``MLPredictionReport`` to
     ``${SESSION_DIR}/ml_prediction_report.json`` per D-5.
 
     Args:
@@ -597,6 +693,7 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     Returns:
         AgentDefinition for the AI/ML scientist agent.
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = AI_ML_SCIENTIST_AGENT_PROMPT + "\n" + org_info["context"]
     prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
@@ -620,13 +717,21 @@ def get_ai_ml_scientist_agent(organism: str = "zebrafish") -> AgentDefinition:
     # PR #134 Option 1: mandate per-tool reasoning capture.
     prompt = prompt + "\n\n" + _step_log_protocol("ai-ml-scientist")
 
+    # Turn-completion invariant, appended last: any role can reach the
+    # delegation tool or a background Bash call, and appending here keeps
+    # the rule out of every section a lever rewrites.
+    prompt = prompt + "\n\n" + TURN_COMPLETION_INVARIANT
+
+    prompt = render_zebrafish_tokens(prompt, _zf_facts)
+
     return AgentDefinition(
         description=(
             "AI/ML scientist sub-agent (code-internal name; do NOT use "
             "in publication-facing artifacts). Given a BiologistReport, "
             "runs forward inference on every candidate (report only) "
-            "and 1-3 separate random-seed ISM runs (no warm-start "
-            "coupling). Hands an MLPredictionReport with both evidence "
+            "and runs the optimization starts the task brief names, with "
+            "each start's provenance reported (no warm-start invented "
+            "here). Hands an MLPredictionReport with both evidence "
             "streams to the comp-biologist via disk. (Revised D-13, "
             "2026-05-07.)"
         ),
@@ -914,6 +1019,7 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
     Returns:
         AgentDefinition for the comp-biologist agent.
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
     prompt = COMP_BIOLOGIST_AGENT_PROMPT + "\n" + org_info["context"]
     prompt += "\n" + GRELU_OBJECTIVE_GUIDANCE
@@ -931,6 +1037,13 @@ def get_comp_biologist_agent(organism: str = "zebrafish") -> AgentDefinition:
 
     # PR #134 Option 1: mandate per-tool reasoning capture.
     prompt = prompt + "\n\n" + _step_log_protocol("comp-biologist")
+
+    # Turn-completion invariant, appended last: any role can reach the
+    # delegation tool or a background Bash call, and appending here keeps
+    # the rule out of every section a lever rewrites.
+    prompt = prompt + "\n\n" + TURN_COMPLETION_INVARIANT
+
+    prompt = render_zebrafish_tokens(prompt, _zf_facts)
 
     return AgentDefinition(
         description=(
@@ -959,7 +1072,8 @@ You handle the core optimization workflow: selecting the right optimizer, config
 parameters, and iterating to achieve target specificity.
 
 ## Available Tools
-- decima_predict: Predict activity across 304 zebrafish cell types
+- decima_predict: Predict activity across every head of the configured
+  zebrafish checkpoint (<<ZF_CHECKPOINT>>: <<ZF_HEAD_SUMMARY>>)
 - decima_filter_tasks: Identify target vs background cell types
 - decima_optimize: Directed evolution optimization (200bp default)
 - similarity_optimize: Optimization preserving sequence similarity
@@ -1020,8 +1134,11 @@ def get_design_specialist(organism: str = "zebrafish") -> AgentDefinition:
     Returns:
         AgentDefinition for the design specialist
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
-    prompt = DESIGN_SPECIALIST_PROMPT + "\n" + org_info["context"]
+    prompt = render_zebrafish_tokens(
+        DESIGN_SPECIALIST_PROMPT + "\n" + org_info["context"], _zf_facts
+    )
 
     return AgentDefinition(
         description=(
@@ -1104,8 +1221,11 @@ def get_analysis_specialist(organism: str = "zebrafish") -> AgentDefinition:
     Returns:
         AgentDefinition for the analysis specialist
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
-    prompt = ANALYSIS_SPECIALIST_PROMPT + "\n" + org_info["context"]
+    prompt = render_zebrafish_tokens(
+        ANALYSIS_SPECIALIST_PROMPT + "\n" + org_info["context"], _zf_facts
+    )
 
     return AgentDefinition(
         description=(
@@ -1184,8 +1304,11 @@ def get_validation_specialist(organism: str = "zebrafish") -> AgentDefinition:
     Returns:
         AgentDefinition for the validation specialist
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
-    prompt = VALIDATION_SPECIALIST_PROMPT + "\n" + org_info["context"]
+    prompt = render_zebrafish_tokens(
+        VALIDATION_SPECIALIST_PROMPT + "\n" + org_info["context"], _zf_facts
+    )
 
     return AgentDefinition(
         description=(
@@ -1224,13 +1347,28 @@ def get_baseline_prompt_for_sdk(organism: str = "zebrafish") -> str:
     The design record for the no-harness baseline, including the gap-attribution
     decision this paragraph implements, is not part of the public release.
     """
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
+    # Stage vocabulary comes from the CHECKPOINT-AWARE key, never from
+    # `timepoints`. `timepoints` is pinned to the Zebrahub literals (see the
+    # comment on it in sdk/prompts.py), so printing it here handed a DanioCell
+    # run the ten Zebrahub strings — the same defect this arm exists to
+    # measure against, planted in the baseline itself.
+    _stages = org_info.get("stage_vocabulary") or org_info.get("timepoints") or []
+    if organism == "zebrafish":
+        _stage_line = (
+            f"- Configured prediction checkpoint: {_zf_facts['label']}\n"
+            f"- Stage vocabulary (exact strings, the only ones that match a "
+            f"head): {', '.join(_stages) if _stages else 'unknown - read it with list_celltypes'}"
+        )
+    else:
+        _stage_line = f"- Timepoints: {', '.join(_stages or ['n/a'])}"
     facts = (
         "## Organism context\n"
         f"- Organism: {org_info.get('name', organism)}\n"
         f"- Genome assembly: {org_info.get('genome', 'n/a')}\n"
         f"- Activity-prediction model: {org_info.get('model', 'n/a')}\n"
-        f"- Timepoints: {', '.join(org_info.get('timepoints') or ['n/a'])}\n"
+        f"{_stage_line}\n"
         f"- Example cell types: {', '.join(org_info.get('cell_types_example') or ['n/a'])}"
     )
     return f"""You are designing a cis-regulatory DNA sequence (an enhancer or \
@@ -1282,6 +1420,9 @@ def get_orchestrator_prompt_for_sdk(
     Returns:
         Complete system prompt string.
     """
+    # agent.py calls THIS builder, so the checkpoint-aware refresh has to
+    # happen here too, not only in prompts.get_orchestrator_prompt.
+    _zf_facts = refresh_zebrafish_checkpoint_context()
     org_info = ORGANISM_CONTEXT.get(organism, ORGANISM_CONTEXT["zebrafish"])
 
     # agent.py calls THIS builder, not prompts.get_orchestrator_prompt. The
@@ -1332,6 +1473,8 @@ use that string in user-facing summaries, manuscript figures, or paper
 methods sections — the role's public name is "ML coordinator" or
 "computational designer."
 
+{TURN_COMPLETION_INVARIANT}
+
 {clarify_section}
 
 {AMBIGUITY_TRIGGERS}
@@ -1356,8 +1499,10 @@ methods sections — the role's public name is "ML coordinator" or
 2. **ai-ml-scientist-agent**: Prediction + optimization.
    - Use after biologist returns. Reads
      ``biologist_report.json``, runs forward inference on every
-     candidate, then ISM on 3-5 warm-starts plus 2 random-seed
-     controls (D-13, D-14). Writes
+     candidate, then optimizes from the starts the TASK BRIEF names
+     (D-13, D-14). The number of starts and the provenance of each one
+     come from the brief; pass them through to this agent verbatim and
+     do not substitute a count of your own. Writes
      ``${{SESSION_DIR}}/ml_prediction_report.json``.
    - Tools: prediction + optimization servers (decima_*, grelu_*,
      ledidi_*, similarity_*, multi_init_*) plus mammalian server wrappers
@@ -1388,22 +1533,26 @@ When ``clarify_at_start=False``, apply documented defaults and
 announce them.
 
 ### Step 2 — Delegate to biologist-agent
-Use the ``Task`` tool with ``subagent_type="biologist-agent"``. Pass
-the four clarification answers. Expect ``biologist_report.json`` on
-disk when the sub-agent returns.
+Use the ``Task`` tool with ``subagent_type="biologist-agent"`` and
+``run_in_background=false``, so the call blocks and returns the
+sub-agent's result in this turn. Pass the four clarification answers.
+Expect ``biologist_report.json`` on disk when the call returns, and
+read it before you delegate step 3.
 
 Read the file to confirm 10-20 candidates with full provenance.
 
 ### Step 3 — Delegate to ai-ml-scientist-agent
-Use the ``Task`` tool with ``subagent_type="ai-ml-scientist-agent"``.
-Pass the path to ``biologist_report.json`` plus the chosen objective
-function (from the experiment-objective table). Expect
-``ml_prediction_report.json`` when the sub-agent returns.
+Use the ``Task`` tool with ``subagent_type="ai-ml-scientist-agent"``
+and ``run_in_background=false``. Pass the path to
+``biologist_report.json`` plus the chosen objective function (from the
+experiment-objective table). Expect ``ml_prediction_report.json`` when
+the call returns, and read it in the same turn.
 
 ### Step 4 — Delegate to comp-biologist-agent
-Use the ``Task`` tool with ``subagent_type="comp-biologist-agent"``.
-Pass the path to ``ml_prediction_report.json``. Expect
-``interpretation_report.json`` with ``has_blocking_issues`` set.
+Use the ``Task`` tool with ``subagent_type="comp-biologist-agent"`` and
+``run_in_background=false``. Pass the path to
+``ml_prediction_report.json``. Expect ``interpretation_report.json``
+with ``has_blocking_issues`` set, and read it in the same turn.
 
 ### Step 5 — Revise (D-4, capped at 2 rounds) or assemble master report
 The detailed revise-loop + master-report assembly protocol lives in
@@ -1426,6 +1575,9 @@ single-tool queries (e.g. ``list_celltypes`` or ``mammalian_list_celltypes``).
 ## Delegation Guidelines
 - **Always delegate** the four-step workflow; the orchestrator does not
   call domain tools itself for design tasks.
+- **Every delegation is synchronous**: pass ``run_in_background=false``
+  and consume the sub-agent's result plus its report file in the same
+  turn, per the turn-completion invariant above.
 - Each role has a scoped toolset — let the sub-agent reason inside
   its scope. Don't reach into another role's tools from the
   orchestrator.
@@ -1477,7 +1629,7 @@ Next Steps:
 - [recommendations]
 ```
 """
-    return prompt
+    return render_zebrafish_tokens(prompt, _zf_facts)
 
 
 # ---------------------------------------------------------------------------

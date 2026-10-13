@@ -44,6 +44,18 @@ from agenticcre.mcp.schema_utils import enrich_description
 from agenticcre.mcp.slurm_wrapper import execute_with_slurm, execute_direct
 from agenticcre.sdk.tools._opt_cap import clamp_opt_inits
 from agenticcre.tool_results import tool_call_error
+# Stage defaults and stage validation live in ONE place, `sdk.tools.decima_tools`,
+# because a stage default that is not the configured checkpoint's comes back as a
+# green zero-target/zero-background result rather than as an error. See the
+# "Stage defaults and stage validation are CHECKPOINT-AWARE" block there.
+from agenticcre.sdk.tools.decima_tools import (
+    STAGE_UNSET,
+    default_ratio_epsilon,
+    ratio_epsilon_schema_field,
+    resolve_stage,
+    stage_schema_fields,
+    stage_vocabulary_sentence,
+)
 
 
 # Lazy imports for CPU-only tools that run in-process
@@ -63,6 +75,81 @@ def _get_multi_init():
     if _multi_init is None:
         from agenticcre.sdk.tools import multi_init_tools as _multi_init
     return _multi_init
+
+
+# ---------------------------------------------------------------------------
+# Stage argument: the agent-facing text
+# ---------------------------------------------------------------------------
+# The runtime has taken a stage LIST since the four-bin batch landed
+# (`_normalize_stage` / `_stage_mask` / `resolve_targets` in
+# agenticcre.tools.zebrafish_decima_tools), but every schema here declared
+# {"type": "string"}, so the list branch was reachable only from a direct
+# Python call. These two strings are the instruction the agent actually reads,
+# so they say what a list DOES, not merely that one is allowed.
+
+_STAGE_SOFTMIN_DESC = (
+    "Developmental stage. Accepts ONE stage string, or a LIST of stage "
+    "strings. A list runs the multi-target soft-min: every (cell type, stage) "
+    "pair becomes its own target group, the objective takes a soft-min over "
+    "the per-group gaps so the weakest group drives the score instead of one "
+    "strong stage carrying it, and every target group is excluded from the "
+    "background. A padded stage string and its trimmed form resolve to the "
+    "same heads, so do not spend turns retrying a stage over its padding. A "
+    "list supports objective log_gap/simple/target_only only."
+)
+
+# The similarity / multi-init / ledidi optimizers resolve their heads through
+# `filter_celltypes`, which takes a stage list, but they have no per-target
+# objective: the heads at every listed stage land in ONE pooled target set.
+# Saying "soft-min" here would be false.
+_STAGE_POOLED_DESC = (
+    "Developmental stage. Accepts ONE stage string, or a LIST of stage "
+    "strings. A list selects the heads at EVERY listed stage and POOLS them "
+    "into one target set; this tool has no per-stage soft-min, so a strong "
+    "stage can carry the score. For one target group per (cell type, stage), "
+    "use optimize_sequence(model='decima'). A padded stage string and its "
+    "trimmed form resolve to the same heads."
+)
+
+# Appended where the tool auto-names its trajectory CSV in a module outside
+# this server: those f-strings still interpolate the raw argument, so a list
+# reaches the path as its repr.
+_STAGE_POOLED_CSV_NOTE = (
+    " With a stage list, pass output_csv explicitly: this tool's auto-named "
+    "CSV still interpolates the raw stage argument."
+)
+
+
+def _with_resolved_stage(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Return `args` with `timepoint` resolved against the configured checkpoint.
+
+    WHY EVERY HANDLER NEEDS THIS. A JSON-schema ``default`` is documentation:
+    the MCP layer does not inject it into the ``args`` dict, so an omitted
+    ``timepoint`` arrives as an ABSENT KEY. Every handler below forwards ``args``
+    verbatim, and the tool function on the other side then applies its OWN
+    signature default. Six of those still read ``timepoint: str = '16hpf'``
+    (`sdk/tools/ledidi_tools.py:313,805,937`,
+    `sdk/tools/similarity_optimize_tools.py:71,163`,
+    `sdk/tools/multi_init_tools.py:120`) and they are not in this agent's files.
+    Fixing only the schema default would therefore have changed what the agent
+    READS and nothing about what runs.
+
+    Applied to the SIX handlers whose tool function carries its own stage
+    default. `decima_optimize_mcp` and `optimize_sequence_mcp` are deliberately
+    NOT wrapped: they forward to `sdk.tools.decima_tools.decima_optimize`,
+    whose default is already the STAGE_UNSET sentinel, so the stage that runs
+    is already the configured one and a wrong stage already raises there.
+    """
+    if "timepoint" not in args:
+        args = dict(args)
+        args["timepoint"] = resolve_stage()
+        return args
+    resolved = resolve_stage(args["timepoint"])
+    if resolved == args["timepoint"]:
+        return args
+    args = dict(args)
+    args["timepoint"] = resolved
+    return args
 
 
 def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
@@ -128,11 +215,13 @@ def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
                 "type": "string",
                 "description": "Starting DNA sequence. If not provided, generates random sequence.",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint (used when temporal_pattern is not set)",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                _STAGE_SOFTMIN_DESC
+                + " Used when temporal_pattern is not set; for a shaped "
+                "trajectory over stages use temporal_pattern + timepoints.",
+                multi_target_note=True,
+            ),
+            "ratio_epsilon": ratio_epsilon_schema_field(),
             "element_length": {
                 "type": "integer",
                 "description": "Length of random sequence if no start_sequence (default: 200)",
@@ -163,7 +252,11 @@ def _target_slug(target_celltype: Any, max_len: int = 60) -> str:
             "timepoints": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Timepoints for temporal optimization (e.g., ['16hpf', '24hpf']).",
+                "description": (
+                    "Ordered stage trajectory for temporal optimization. "
+                    "Order and repeats are kept."
+                    + stage_vocabulary_sentence()
+                ),
             },
             "lambda_pattern": {
                 "type": "number",
@@ -207,6 +300,9 @@ async def decima_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         DeprecationWarning,
         stacklevel=2,
     )
+    # No stage injection: this forwards to decima_optimize, whose own default is
+    # the STAGE_UNSET sentinel, so an absent timepoint already resolves from the
+    # configured checkpoint and a wrong one already raises there.
     result = await execute_with_slurm("decima_optimize", args)
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
@@ -462,11 +558,12 @@ async def decima_optimize_seeds_wait_mcp(args: Dict[str, Any]) -> Dict[str, Any]
                 },
                 "minItems": 1,
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                _STAGE_SOFTMIN_DESC
+                + " Every seed shares this stage or stage list.",
+                multi_target_note=True,
+            ),
+            "ratio_epsilon": ratio_epsilon_schema_field(),
             "element_length": {
                 "type": "integer",
                 "description": "Sequence length for random seeds (default: 200)",
@@ -517,11 +614,56 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
               f"{len(seeds)} -> {_kept} seeds")
         seeds = seeds[:_kept]
 
+    # Stage resolution happens HERE, not in the wrapper, because this handler
+    # also interpolates the stage into run_id and every seed's CSV name. A bad
+    # stage must fail before N SLURM jobs are submitted against it, and the
+    # resolved value must be the one the filenames record.
+    #
+    # The pre-fix line read `args.get("timepoint", "16hpf")`. On the configured
+    # DanioCell checkpoint "16hpf" matches no `stage.group` row, so every seed
+    # ran with zero target heads and zero background heads and reported no
+    # error. `resolve_stage` returns the configured checkpoint's default when
+    # the argument is absent, and refuses a stage outside its vocabulary.
+    # THE GATE HAS TO BE REPEATED HERE. `decima_optimize` refuses an omitted
+    # stage on a multi-target request, but this handler resolves the stage
+    # ITSELF (three lines down it goes into run_id and every seed's CSV name)
+    # and then passes the resolved value to every seed. Without the same
+    # condition here the handler would substitute the one default bin and hand
+    # each seed an EXPLICIT stage, which the wrapper accepts -- the refusal
+    # would be bypassed by the layer above it, on the very path the batch runs
+    # four starts per task through.
+    #
+    # A single cell type keeps the default, unchanged: one target at the
+    # configured bin is a complete experiment and the resolved stage is echoed
+    # back in the response.
+    _seeds_multi_target = (
+        isinstance(target_celltype, (list, tuple, set))
+        and len({str(t) for t in target_celltype}) > 1
+    )
+    resolved_stage = resolve_stage(
+        args.get("timepoint", STAGE_UNSET),
+        require_explicit=_seeds_multi_target,
+        requirement=(
+            "target_celltype is a list of "
+            f"{len({str(t) for t in target_celltype}) if _seeds_multi_target else 0}"
+            " cell types and every seed in this run shares one stage set, so "
+            "a default would narrow all of them at once."
+        ),
+    )
+
+    # Resolved here rather than left to each seed's wrapper call, so every seed
+    # in the run shares one epsilon and the run RECORDS which one. The MCP layer
+    # does not inject a schema default into `args`, so an absent key has to be
+    # filled in explicitly or the echoed value would be null while the wrapper
+    # quietly used the package default.
+    resolved_epsilon = float(args.get("ratio_epsilon", default_ratio_epsilon()))
+
     base_args: Dict[str, Any] = {
         "target_celltype": target_celltype,
-        "timepoint": args.get("timepoint", "16hpf"),
+        "timepoint": resolved_stage,
         "objective_mode": args.get("objective_mode", "log_gap"),
         "element_length": args.get("element_length", 200),
+        "ratio_epsilon": resolved_epsilon,
     }
     if "legacy_scaffold" in args:
         base_args["legacy_scaffold"] = args["legacy_scaffold"]
@@ -588,6 +730,10 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     _pending_seed_meta[run_id] = {
         "n_seeds": len(seeds),
         "target_celltype": target_celltype,
+        # The RESOLVED stage, so the wait call and the report say which stage
+        # was actually scored rather than which one was typed.
+        "timepoint": resolved_stage,
+        "ratio_epsilon": resolved_epsilon,
         "csv_paths": csv_paths,
         "seeds": seeds,
         "objectives": [seed_args["objective_mode"] for seed_args in seed_args_list],
@@ -598,6 +744,9 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         "status": "submitted",
         "n_seeds": len(seeds),
         "target_celltype": target_celltype,
+        # Echoed so a report cannot claim a stage the run did not use.
+        "timepoint": resolved_stage,
+        "ratio_epsilon": resolved_epsilon,
         "csv_paths": csv_paths,
         "message": (
             f"Submitted {len(seeds)} parallel seeds. "
@@ -631,11 +780,9 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Starting DNA sequence to optimize.",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                _STAGE_POOLED_DESC + _STAGE_POOLED_CSV_NOTE
+            ),
             "similarity_power": {
                 "type": "number",
                 "description": "Power for similarity weighting (default: 2.0)",
@@ -665,7 +812,7 @@ async def decima_optimize_seeds_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def similarity_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await execute_with_slurm("similarity_optimize", args)
+    result = await execute_with_slurm("similarity_optimize", _with_resolved_stage(args))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -684,11 +831,7 @@ async def similarity_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Target cell type",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(_STAGE_POOLED_DESC),
             "similarity_power": {
                 "type": "number",
                 "description": "Power for similarity weighting (default: 2.0)",
@@ -700,7 +843,7 @@ async def similarity_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
 )
 async def get_similarity_weights_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     mod = _get_similarity()
-    result = await execute_direct(mod.get_similarity_weights, **args)
+    result = await execute_direct(mod.get_similarity_weights, **_with_resolved_stage(args))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -736,11 +879,9 @@ async def get_similarity_weights_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 },
                 "description": "List of {gene, sequence} starting points",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                _STAGE_POOLED_DESC + _STAGE_POOLED_CSV_NOTE
+            ),
             "max_iterations": {
                 "type": "integer",
                 "description": "Maximum optimization rounds (default: 100)",
@@ -770,7 +911,7 @@ async def get_similarity_weights_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def multi_init_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await execute_with_slurm("multi_init_optimize", args)
+    result = await execute_with_slurm("multi_init_optimize", _with_resolved_stage(args))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -941,11 +1082,7 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Target cell type for specificity",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(_STAGE_POOLED_DESC),
             "max_edits": {
                 "type": "integer",
                 "description": "Maximum number of edits allowed",
@@ -984,7 +1121,7 @@ async def grelu_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await execute_with_slurm("ledidi_edit", args)
+    result = await execute_with_slurm("ledidi_edit", _with_resolved_stage(args))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -1008,11 +1145,9 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Starting DNA sequence. If not provided, generates random.",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(
+                _STAGE_POOLED_DESC + _STAGE_POOLED_CSV_NOTE
+            ),
             "element_length": {
                 "type": "integer",
                 "description": "Sequence length if generating random start (default: 200)",
@@ -1042,7 +1177,7 @@ async def ledidi_edit_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await execute_with_slurm("ledidi_optimize", args)
+    result = await execute_with_slurm("ledidi_optimize", _with_resolved_stage(args))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -1066,11 +1201,7 @@ async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Target cell type",
             },
-            "timepoint": {
-                "type": "string",
-                "description": "Developmental timepoint",
-                "default": "16hpf",
-            },
+            "timepoint": stage_schema_fields(_STAGE_POOLED_DESC),
             "max_iter_ledidi": {
                 "type": "integer",
                 "description": "Max iterations for Ledidi (default: 200)",
@@ -1086,7 +1217,7 @@ async def ledidi_optimize_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 async def ledidi_compare_to_ism_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
-    result = await execute_with_slurm("ledidi_compare_to_ism", args)
+    result = await execute_with_slurm("ledidi_compare_to_ism", _with_resolved_stage(args))
     return {"content": [{"type": "text", "text": json.dumps(result, indent=2, default=str)}]}
 
 
@@ -1115,7 +1246,10 @@ _DECIMA_ONLY_KEYS = frozenset({
     "timepoint", "cargo_seq", "fp_name", "insertion_site", "include_utr",
     "legacy_scaffold", "softmin_beta", "temporal_pattern", "timepoints",
     "lambda_offtarget", "lambda_pattern", "lambda_smooth", "lambda_magnitude",
-    "peak_timepoint",
+    # grelu_optimize has no ratio_epsilon parameter (checked against its
+    # signature), so passing it through would be a TypeError. It is dropped and
+    # reported in ignored_args like every other Decima-only key.
+    "peak_timepoint", "ratio_epsilon",
 })
 _GRELU_ONLY_KEYS = frozenset({
     "organism", "off_target_celltypes", "element_window", "batch_size", "seed", "device",
@@ -1198,11 +1332,11 @@ _GRELU_ONLY_KEYS = frozenset({
                 "type": "integer",
                 "default": 200,
             },
-            "timepoint": {
-                "type": "string",
-                "default": "16hpf",
-                "description": "Decima only: developmental timepoint.",
-            },
+            "timepoint": stage_schema_fields(
+                "Decima only: " + _STAGE_SOFTMIN_DESC,
+                multi_target_note=True,
+            ),
+            "ratio_epsilon": ratio_epsilon_schema_field(),
             "device": {
                 "type": ["string", "integer"],
                 "description": "gReLU only: cpu, cuda, cuda:N, or GPU index; omitted selects CUDA 0 when available, otherwise CPU.",
@@ -1257,6 +1391,7 @@ async def optimize_sequence_mcp(args: Dict[str, Any]) -> Dict[str, Any]:
         # ``objective_mode`` if the caller used the dispatcher kwarg.
         if "objective" in payload and "objective_mode" not in payload:
             payload["objective_mode"] = payload.pop("objective")
+        # No stage injection here either: see decima_optimize_mcp above.
         result = await execute_with_slurm("decima_optimize", payload)
     elif model in _GRELU_OPTIMIZE_MODELS:
         payload["model"] = _GRELU_OPTIMIZE_MODELS[model]
