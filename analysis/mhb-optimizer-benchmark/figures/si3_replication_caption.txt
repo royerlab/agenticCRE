@@ -5,7 +5,7 @@ start sequences (25 runs). Target: midbrain-hindbrain boundary at 16 hpf on the
 Zebrahub DanioDecima checkpoint (304 task heads; 25 of them at 16 hpf). Objective:
 log gap = ln((T + 0.1) / (B + 0.1)), where T is the target head and B is the mean
 of the other 24 heads at 16 hpf. All 25 runs used one scaffold -- the 200 bp
-element at pIGLET14a (chr14:32,826,253), downstream of a 129 bp mouse beta-globin
+element at pIGLET14a (chr14:32,826,253), upstream of a 129 bp mouse beta-globin
 minimal promoter, with an mNeonGreen cargo. Scores on this scaffold are NOT
 comparable to the legacy chr4/EBFP scaffold, which runs about 10x higher.
 
