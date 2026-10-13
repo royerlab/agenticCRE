@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests.grelu_stub import ensure_grelu
+
 from agenticcre.tools import zebrafish_decima_tools as zdt
 from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 
@@ -141,6 +143,11 @@ ELEMENT_LEN = 8
 def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
     """Drive the REAL optimize_sequence loop against a mocked oracle.
 
+    The loop imports `grelu.sequence.mutate`, which plain-pip CI does not
+    install. The oracle itself is mocked, but the mutation helper is real. Where
+    gReLU is absent, `tests.grelu_stub` supplies `mutate`, transcribed from
+    gReLU and checked against it, so the loop runs unchanged.
+
     A previous version of this test reimplemented the peak rule inside the test
     file, which could not fail if the source was wrong. This drives the actual
     loop instead. The oracle returns a target value that rises then falls with
@@ -149,6 +156,8 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
 
     Task axis: index 0 = target, indices 1-2 = background.
     """
+    ensure_grelu()  # real gReLU where installed, else the stand-in
+
     d = ZebrafishDecimaTools.__new__(ZebrafishDecimaTools)
     d.tss_offset = 0
     d.minimal_promoter_seq = ""
@@ -195,7 +204,6 @@ def _run_ism_with_declining_oracle(monkeypatch, target_scores, **kwargs):
 def test_best_score_is_the_trajectory_peak_not_the_final_round(monkeypatch):
     """Pre-fix, best_score/best_sequence were the FINAL round's values, so a run
     that peaked and then declined reported the declined sequence as its best."""
-    pytest.importorskip("grelu")  # lazy import in zdt.py:902; absent in plain-pip CI
     # Round 1 sweeps see 1.0, round 2 sees 5.0, round 3 sees 0.5.
     per_round = [1.0] * (ELEMENT_LEN * 3) + [5.0] * (ELEMENT_LEN * 3) + [0.5] * (ELEMENT_LEN * 3)
 
@@ -213,7 +221,6 @@ def test_best_score_is_the_trajectory_peak_not_the_final_round(monkeypatch):
 
 def test_result_always_carries_objective_mode(monkeypatch):
     """A missing objective_mode key used to be how a silent `simple` run hid."""
-    pytest.importorskip("grelu")  # lazy import in zdt.py:902; absent in plain-pip CI
     per_round = [1.0] * (ELEMENT_LEN * 4)
     for mode in ("simple", "log_gap", "target_only"):
         res = _run_ism_with_declining_oracle(
@@ -262,9 +269,9 @@ def test_best_seed_is_the_argmax_on_best_score_within_one_objective():
     """Pre-fix this keyed on "final_score", which decima_optimize never
     returns, so every arm scored 0 and the FIRST arm always won."""
     out = _run_wait([
-        {"best_score": 0.4, "objective_mode": "log_gap"},
-        {"best_score": 1.9, "objective_mode": "log_gap"},
-        {"best_score": 1.1, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 0.4, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 1.9, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 1.1, "objective_mode": "log_gap"},
     ])
 
     assert out["best_seed"] is not None
@@ -275,9 +282,9 @@ def test_best_seed_is_the_argmax_on_best_score_within_one_objective():
 
 def test_best_seed_is_withheld_when_arms_used_different_objectives():
     out = _run_wait([
-        {"best_score": 1.2, "objective_mode": "log_gap"},
-        {"best_score": 6.8, "objective_mode": "simple"},
-        {"best_score": 7.4, "objective_mode": "target_only"},
+        {"best_sequence": "ACGT", "best_score": 1.2, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 6.8, "objective_mode": "simple"},
+        {"best_sequence": "ACGT", "best_score": 7.4, "objective_mode": "target_only"},
     ])
 
     assert out["best_seed"] is None
@@ -289,8 +296,8 @@ def test_best_seed_is_withheld_when_arms_used_different_objectives():
 
 def test_best_seed_falls_back_to_final_score_when_present():
     out = _run_wait([
-        {"final_score": 0.2, "objective_mode": "log_gap"},
-        {"final_score": 2.5, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "final_score": 0.2, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "final_score": 2.5, "objective_mode": "log_gap"},
     ])
     assert out["best_seed"]["final_score"] == pytest.approx(2.5)
 
@@ -298,6 +305,6 @@ def test_best_seed_falls_back_to_final_score_when_present():
 def test_arms_that_errored_are_excluded_from_ranking():
     out = _run_wait([
         {"error": "No tasks found for notochord at 18hpf"},
-        {"best_score": 0.9, "objective_mode": "log_gap"},
+        {"best_sequence": "ACGT", "best_score": 0.9, "objective_mode": "log_gap"},
     ])
     assert out["best_seed"]["best_score"] == pytest.approx(0.9)
