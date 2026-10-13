@@ -274,7 +274,7 @@ def _outside_the_guard(sites):
 
 def _render(sites):
     return "\n".join(
-        f"    {SOURCE_PATH}:{line}  in {fn}()  ->  {src}"
+        f"    {SOURCE_PATH}:{line}  in {fn}() -> {src}"
         for fn, line, src in sorted(sites, key=lambda s: s[1])
     )
 
