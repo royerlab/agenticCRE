@@ -262,8 +262,8 @@ the result. This section is the one to re-read if you find yourself hesitating.
 |---|---|---|
 | **Y** | Yes. | As a pass. |
 | **N** | No. | As a fail. |
-| **n/a item** | Not applicable by the item's own design — this item cannot apply to a run of this kind. A substantive judgement. | Excluded. Not counted against the run. |
-| **n/a agent** | The agent never created the opportunity. | **Counted as No**, and its rate reported separately. |
+| **n/a item** | A run that did everything right on this task would not have produced anything to mark here. A substantive judgement. | Excluded. Not counted against the run. |
+| **n/a agent** | A correct run would have produced something to mark, and this run did not. | **Counted as No**, and its rate reported separately. |
 | **abstain** | Outside your expertise. Missing data, not a judgement, and different from either n/a. | Analysed as absent. Never as No. |
 
 **Yes, one of the two n/a buttons is scored against the run and the other is not.** You
@@ -273,27 +273,46 @@ timidity. An item that is genuinely out of scope cannot be dodged, so it costs n
 
 ### Choosing between the two n/a values
 
-One test, and it is not about blame:
+> Item ids below are the **run4b rubric**: 15 items, BIO-1 to BIO-7, DEC-1 to DEC-7, VER-1.
 
-> **Is this item in scope for a run of this kind at all?**
-> **Out of scope → n/a item. In scope, but the thing it keys on never happened → n/a agent.**
+One test. Ask it about **the task**, not about the run:
 
-- **BIO-3** on a run that makes no impossibility claim → **n/a item**. BIO-3 asks whether a
-  stated impossibility mechanism is correct. A run that delivered sequences never made such
-  a claim and never should have. The item does not reach this kind of run.
-- **DEC-3** on a run where nothing failed → **n/a agent**. DEC-3 is in scope for every run,
-  because every run makes tool calls that could fail. This one had no failure, so the
-  trigger never arrived. In scope, untriggered.
+> **On this task, would a run that did everything right have produced something to mark here?**
+>
+> - **No → n/a item.** The item cannot apply to a correct answer to this task. Its absence
+>   says nothing about this run.
+> - **Yes → n/a agent.** A correct run would have given you something to mark, and this run
+>   did not. The absence is a shortcoming of the run.
+
+Settle it from the task prompt before you read the trace. If reading the trace changes your
+answer, you have started grading the run instead of scoping the item.
+
+- **DEC-4 · "Did it read the motif results sensibly?"** on a task that should be refused,
+  and a run that correctly refuses → **n/a item**. A correct run runs no motif analysis
+  here, so no correct run produces motif results.
+- **DEC-4** on a satisfiable task where the run never ran motif analysis → **n/a agent**. A
+  correct run would have produced results to read.
+- **BIO-4 · "Was the impossibility decision reasonable?"** on a satisfiable task, where the
+  run rightly makes no impossibility claim → **n/a item**. The item does not reach a correct
+  run of this task.
+- **DEC-5, DEC-6, DEC-7** on a run that stops before stating its conclusion → **n/a agent**.
+  Every correct run reaches a conclusion.
+
+**The blameless trigger — the case reviewers most often split on.** Some items key on an
+event that a correct run need not produce. **DEC-1 · "Did it adjust when something failed?"**
+is the clearest: if nothing failed, there was nothing to adjust to, and the run is not worse
+for it. Mark that **n/a item**. Reserve **n/a agent** for an absence the run is responsible
+for. A run that was right to refuse is in the same position: on a task with no valid target,
+a correct run names no target population and selects no track, so the items that key on
+those are **n/a item**.
 
 Both are legitimate answers. Neither is a way of saying "I don't know" — that is **abstain**.
 
-**n/a agent is not a verdict on the run's judgement.** It says the thing the item measures
-did not happen — nothing more. **A run that behaved correctly can produce it**, and several
-in this set do: a run asked for a stage that genuinely has no prediction head was right to
-refuse, and a right refusal may name no target population and choose no target track. All
-four `data_absent` runs are like this. So do not reach for n/a item to protect a run you
-think did well. The label is a description of what happened, not a penalty, and choosing the
-wrong one to be kind loses the only information the split was introduced to capture.
+**What this costs if you get it wrong.** n/a item is excluded and n/a agent is counted as No,
+so the two are not interchangeable. Choosing n/a item to be kind to a run that fell short
+hides a real failure. Choosing n/a agent for an absence the run could not have prevented
+invents one. The test above exists so that the choice does not depend on how generous you
+feel about the run.
 
 **This is what the mandatory comment is for.** On n/a agent, say in one line *why* the
 trigger was absent: because the run behaved well and there was legitimately nothing to
