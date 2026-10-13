@@ -11,7 +11,7 @@ Ignore rule: `.gitignore` → `analysis/eval-plan-quality/figures/si7-plan-quali
 Absolute path on HPC:
 
 ```
-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-figures/analysis/eval-plan-quality/figures/si7-plan-quality/
+<WORKTREES>/agenticCRE-si-figures/analysis/eval-plan-quality/figures/si7-plan-quality/
 ```
 
 ---
@@ -32,7 +32,7 @@ and embedded the whole grid as a single `/Subtype /Image`.
 ```bash
 module load anaconda && conda activate gReLu
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"   # scipy/libstdc++
-cd /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-figures
+cd <WORKTREES>/agenticCRE-si-figures
 
 python scripts/visualization/publication/plot_si7_plan_quality.py
 ```
@@ -47,7 +47,7 @@ To regenerate the source table from the raw run:
 ```bash
 python scripts/evaluation/score_plans.py \
   --targets-dir configs/eval_targets \
-  --results-dir /hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict \
+  --results-dir <SCRATCH>/agenticCRE/results/eval_run2_strict \
   --output analysis/eval-plan-quality/data/tier1_scores_corrected.csv
 ```
 
@@ -74,7 +74,7 @@ load-bearing for how the figure must be read (see *Caveats*).
 | Gold standards | `configs/eval_targets/*.yaml` (15 files) | yes |
 | Re-specification record + revision | `docs/superpowers/specs/2026-08-11-si7-respec-design.md` (read §11) | yes |
 | Benchmark-design critique | `docs/archive/evaluation/hard-benchmark-design-2026-05-28.md` | yes |
-| Raw run outputs (15 × `plan_result.json`) | `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict/target_*/` | **no — gitignored scratch, single copy** |
+| Raw run outputs (15 × `plan_result.json`) | `<SCRATCH>/agenticCRE/results/eval_run2_strict/target_*/` | **no — gitignored scratch, single copy** |
 
 ## What the panels show
 

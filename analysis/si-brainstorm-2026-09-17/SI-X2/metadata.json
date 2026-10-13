@@ -4,13 +4,13 @@
   "status": "REAL_DATA",
   "claim": "A single preserved myotome pilot has different endpoint predictions and asymmetric completion; the harness arm is not faithfulness-scorable.",
   "sources": [
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/design_result.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/faithfulness.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/design_result.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md"
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/design_result.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/faithfulness.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/design_result.json",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
+    "<WORKTREES>/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md"
   ],
   "limitations": [
     "PRELIMINARY: one task pair, one attempt per arm, no variance estimate or general harness-effect claim.",

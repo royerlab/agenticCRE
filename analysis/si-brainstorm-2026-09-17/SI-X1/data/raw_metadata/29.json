@@ -18,7 +18,7 @@
   "log_gap": 3.164240671097663,
   "log_gap_epsilon": 0.1,
   "elapsed_seconds": 5532.773706674576,
-  "output_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_apobec2a/endogenous_apobec2a_pIGLET24b_16hpf_optimization.csv",
+  "output_csv": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_apobec2a/endogenous_apobec2a_pIGLET24b_16hpf_optimization.csv",
   "timestamp": "2026-03-24T13:43:45.649105",
   "hostname": "gpu-f-3",
   "slurm_job_id": "28927974"

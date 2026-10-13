@@ -45,8 +45,8 @@ CELLTYPE_DIRS = {
     "adaxial": "adaxial_cell",
 }
 CHR4_LOG_GAP_DIRS = {
-    "MHB": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary",
-    "adaxial": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell",
+    "MHB": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary",
+    "adaxial": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell",
 }
 
 # Seed colors — use a qualitative palette
@@ -365,7 +365,7 @@ def plot_panel_d(ct, results_dir, ax):
 def main():
     parser = argparse.ArgumentParser(description="Cross-Locus Panel Figures")
     parser.add_argument("--results_dir",
-                        default="/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus",
+                        default="<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus",
                         help="Root results directory (log-gap)")
     parser.add_argument("--celltype", default="both", choices=["MHB", "adaxial", "both"],
                         help="Which cell type to plot")

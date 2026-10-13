@@ -4,7 +4,7 @@
   "timepoint": "16hpf",
   "n_target_tasks": 1,
   "n_background_tasks": 24,
-  "decima_checkpoint": "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
+  "decima_checkpoint": "<SCRATCH_COLLAB>/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0",
   "insertion_site": null,
   "decima_target_mean": {
     "mean": 0.07698608369433455,

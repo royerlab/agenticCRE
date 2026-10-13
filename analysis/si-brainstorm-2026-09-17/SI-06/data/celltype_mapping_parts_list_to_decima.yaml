@@ -2,7 +2,7 @@
 # Used by scripts/peaks_parts_list/ to pick motif-centered candidate seeds per tissue.
 #
 # v3_celltype: value in the `celltype` column of
-#   /hpc/scratch/group.data.science/yang-joon.kim/peak-parts-list-motifs/V3_all_celltypes_top200_peaks_with_motifs.csv
+#   <SCRATCH>/peak-parts-list-motifs/V3_all_celltypes_top200_peaks_with_motifs.csv
 # decima_celltype: name used by decima_list_celltypes() / decima_optimize()
 # decima_timepoint: DanioDecima timepoint string
 # tissue_label: short label for paper figures / run directory naming
@@ -121,12 +121,12 @@ tissue_types:
 
 # Decima checkpoint paths per "version" of the model.
 decima_checkpoints:
-  zebrahub: "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
-  daniocell: "/hpc/scratch/group.data.science/yang-joon.kim/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+  zebrahub: "<SCRATCH_COLLAB>/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+  daniocell: "<SCRATCH>/daniodecima-daniocell/experiments/daniocell_experiments_20260406_114453/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 
 # V3 parts-list data files (all CSVs; see /hpc/scratch/.../peak-parts-list-motifs/)
 parts_list:
-  base_path: "/hpc/scratch/group.data.science/yang-joon.kim/peak-parts-list-motifs"
+  base_path: "<SCRATCH>/peak-parts-list-motifs"
   peaks_with_motifs: "V3_all_celltypes_top200_peaks_with_motifs.csv"
   motif_positions: "V3_top200_motif_positions.csv"
   peak_motif_summary: "V3_top200_peak_motif_summary.csv"

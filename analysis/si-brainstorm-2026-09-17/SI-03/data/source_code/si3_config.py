@@ -16,11 +16,11 @@ HERE = Path(__file__).resolve().parent
 
 # --- matched configuration ---------------------------------------------------
 CHECKPOINT_DIR = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
+    "<SCRATCH_COLLAB>/zebrahub-decima/experiments/"
     "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 )
 SEED42_CONFIG = Path(
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-auto-design/"
+    "<WORKTREES>/agenticCRE-auto-design/"
     "auto_design/benchmark/seed42_mhb/config_ism.json"
 )
 TARGET_CELLTYPE = "midbrain hindbrain boundary"

@@ -1,18 +1,18 @@
 [
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
+    "source": "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
     "frozen_copy": "data/all_peaks_cross_tissue.csv",
     "bytes": 68907,
     "sha256": "eba9bfe86db094fe7d5a5d8b88b63ae0d4bd96f1a69c5b261627c3c03e558bc9"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
+    "source": "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
     "frozen_copy": "data/summary_cross_tissue.csv",
     "bytes": 3471,
     "sha256": "e8550544d182e388ee6b3c1ec3e9e09d394170e19f468320d589243ba9c4f3c5"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
+    "source": "<WORKTREES>/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
     "frozen_copy": "data/celltype_mapping_parts_list_to_decima.yaml",
     "bytes": 6540,
     "sha256": "4b324410861084d3675f4fa1caf8e08b942e66299fd2ae86fa3c854bf8c989be"

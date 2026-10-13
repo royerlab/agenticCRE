@@ -23,7 +23,7 @@ The requested evaluation worktree was located at `agenticCRE-simulated-eval`, br
 ## Rebuild from the repository
 
 ```bash
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python render.py
+<HOME>/.conda/envs/gReLu/bin/python render.py
 ```
 
 `render.py` uses committed grading and plotting tables, verifies their hashes, recomputes initial-round category distributions, agreement and run scores, and checks the C3 excerpt before rendering both layouts. Generated PNG/PDF/SVG files are ignored. Full execution traces, raw reviewer sheets and rendered trace packets remain local on HPC; they are not required for this rendering route. The repeat-reading summary remains a frozen audit output with the documented discrepancy, not a newly rescored result.
@@ -31,7 +31,7 @@ The requested evaluation worktree was located at `agenticCRE-simulated-eval`, br
 ## Full source-snapshot audit (original HPC worktree)
 
 ```bash
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py
+<HOME>/.conda/envs/gReLu/bin/python build.py
 ```
 
 The following full audit requires the original local snapshot, including the ignored `data/raw/` and `data/runs-run4.json`. Run from any directory. Uses only the frozen local inputs and requires NumPy, pandas, and Matplotlib. It verifies source hashes, reconstructs marks from the raw sheets, checks them against the committed CSV, reproduces the initial-round statistics, writes `derived/`, and renders both figures as PDF, PNG, and SVG. PDF text is embedded as TrueType; SVG text remains editable.

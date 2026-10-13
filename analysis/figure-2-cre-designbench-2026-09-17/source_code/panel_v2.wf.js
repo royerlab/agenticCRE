@@ -9,7 +9,7 @@ export const meta = {
   ],
 }
 
-const EV = '/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval'
+const EV = '<SESSION_SCRATCH>/scratchpad/eval'
 
 const RUNS = ['C1','C2','C3','C4','F1','F2','F3','L1','L2','L3','L4','L5','L6','N1','N2',
               'P1','P2','P3','P4','P5','S1','S3','S5','T1','T2','T3','T4',

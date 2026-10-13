@@ -8,9 +8,9 @@ The pasted August 3/4 plan is accurate that these data cannot recover the bent_m
 
 ## Exact source locations and tracking
 
-`W` = `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17`
+`W` = `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17`
 
-`E` = `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration`
+`E` = `<WORKTREES>/agenticCRE-seed-exploration`
 
 The source worktree is on branch `seed-exploration-pareto`, HEAD `4d4a8ab30752d56fe355c3a0851b75377cc6ad4b` at audit time.
 
@@ -60,8 +60,8 @@ python build.py
 Dependencies: numpy, pandas, matplotlib. Tested with:
 
 ```bash
-LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib \
-  /home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py
+LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib \
+  <HOME>/.conda/envs/gReLu/bin/python build.py
 ```
 
 Original source scripts are archival provenance copies; they are not the recommended route for rebuilding the composed draft. Their repository-relative path assumptions are unchanged.

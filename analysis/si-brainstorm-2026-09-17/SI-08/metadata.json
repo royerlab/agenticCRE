@@ -4,10 +4,10 @@
   "status": "REAL_DATA",
   "claim": "Five selected categorical plan decisions repeat with 146/150 modal matches for Sonnet 4.5 and 150/150 for Opus 4.7 across three prompts; this measures plan consistency only.",
   "sources": [
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.sonnet.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.opus.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/human-review/all_decisions_summary.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run/scripts/evaluation/run_plan_quality_eval.py"
+    "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.sonnet.json",
+    "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.opus.json",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/human-review/all_decisions_summary.csv",
+    "<WORKTREES>/agenticCRE-eval-run/scripts/evaluation/run_plan_quality_eval.py"
   ],
   "limitations": [
     "Three prompts only; denominator 15 counts target-axis combinations.",
@@ -34,5 +34,5 @@
       "evidence": "REAL_DATA: decision, target-axis and run denominators;26/30 and30/30 complete five-axis matches."
     }
   ],
-  "regenerate": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py"
+  "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py"
 }

@@ -18,7 +18,7 @@
   "log_gap": 1.2022610594282277,
   "log_gap_epsilon": 0.1,
   "elapsed_seconds": 4603.988334178925,
-  "output_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_mbd3b/endogenous_mbd3b_pIGLET14a_16hpf_optimization.csv",
+  "output_csv": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_mbd3b/endogenous_mbd3b_pIGLET14a_16hpf_optimization.csv",
   "timestamp": "2026-03-24T13:17:42.979015",
   "hostname": "gpu-h-8",
   "slurm_job_id": "28927905"

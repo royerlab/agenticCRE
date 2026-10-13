@@ -6,7 +6,7 @@ The Aug 4 SI plan is superseded for this item by the Aug 11 scoring repair and f
 
 ## Exact evidence and tracked state
 
-Worktree root (`W`): `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17`.
+Worktree root (`W`): `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17`.
 Source HEAD: `6ceb266edf707e4be27a51208d9f4f07f1a412be`.
 
 | Material | Original location | State verified now | Frozen here |
@@ -18,8 +18,8 @@ Source HEAD: `6ceb266edf707e4be27a51208d9f4f07f1a412be`.
 | Golds | `W/configs/eval_targets/*.yaml` | All 15 Git tracked | Same relative paths under `sources/` |
 | Revision record | `W/docs/superpowers/specs/2026-08-11-si7-respec-design.md` | Git tracked; §11 supersedes parts of §§1–10 | Same relative path under `sources/` |
 | Benchmark critique | `W/docs/archive/evaluation/hard-benchmark-design-2026-05-28.md` | Git tracked | Same relative path under `sources/` |
-| Raw run + original prompts | `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict/target_01` through `target_15/plan_result.json`, plus `eval_summary.json` | Present, outside Git; previously vulnerable single-copy inputs | All 16 files copied to `sources/raw_run/` |
-| Existing Aug 11 figure | `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-figures/analysis/eval-plan-quality/figures/si7-plan-quality/figS7_plan_quality.{pdf,png,svg}` | All three present; deliberately Git ignored | Not duplicated; current draft independently regenerated |
+| Raw run + original prompts | `<SCRATCH>/agenticCRE/results/eval_run2_strict/target_01` through `target_15/plan_result.json`, plus `eval_summary.json` | Present, outside Git; previously vulnerable single-copy inputs | All 16 files copied to `sources/raw_run/` |
+| Existing Aug 11 figure | `<WORKTREES>/agenticCRE-si-figures/analysis/eval-plan-quality/figures/si7-plan-quality/figS7_plan_quality.{pdf,png,svg}` | All three present; deliberately Git ignored | Not duplicated; current draft independently regenerated |
 
 `sources_manifest.json` records all 37 preserved inputs with exact absolute origin, relative copy path, source tracked state, byte count, and SHA-256. New copies and draft products are uncommitted; no commits were made.
 
@@ -53,6 +53,6 @@ To establish harness value requires a new, preregistered comparison with challen
 
 From this folder: `python build.py`.
 
-Verified environment: `/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py`.
+Verified environment: `<HOME>/.conda/envs/gReLu/bin/python build.py`.
 
 Outputs: `SI-07.pdf`, `SI-07.png`, `SI-07.svg`, `verification.json`.

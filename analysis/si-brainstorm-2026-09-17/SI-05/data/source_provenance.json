@@ -1,27 +1,27 @@
 [
   {
-    "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv",
+    "path": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv",
     "frozen_copy": "data/metrics.csv",
     "sha256": "9d18d43d870aa513061383ce9494aa326376e8ef80e8307e283e63423dc9db42",
     "tracked": true,
     "ignored": false
   },
   {
-    "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv",
+    "path": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv",
     "frozen_copy": "data/manifest.csv",
     "sha256": "1249af084db9ad437c28500a722dbf1ad80f0406a888108220163ae7c6aae6e8",
     "tracked": true,
     "ignored": false
   },
   {
-    "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv",
+    "path": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv",
     "frozen_copy": "data/picked3_summary.csv",
     "sha256": "dbb2aea501886161e5c6103568b4cd9fef727c2d8ef60656867d30c862f1fd0b",
     "tracked": true,
     "ignored": false
   },
   {
-    "path": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv",
+    "path": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv",
     "frozen_copy": "data/all_seqs_mhb_score.csv",
     "sha256": "d82c4a1cc4392d24e576bd4cab4691a702754f38bb7c756be08a575f4c3f0ac9",
     "tracked": true,

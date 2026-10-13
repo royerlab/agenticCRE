@@ -61,7 +61,7 @@ C_INDIVIDUAL = "#43A047"
 def load_task_df():
     """Load task metadata from Decima checkpoint."""
     ckpt_dir = (
-        "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
+        "<SCRATCH_COLLAB>/zebrahub-decima/experiments/"
         "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
     )
     ckpt_files = sorted(glob.glob(f"{ckpt_dir}/**/*epoch*.ckpt", recursive=True))

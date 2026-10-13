@@ -1,8 +1,8 @@
 from pathlib import Path
 import json, shutil, csv, hashlib, subprocess
 P=Path(__file__).resolve().parent
-S=Path('/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus')
-W=Path('/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration')
+S=Path('<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus')
+W=Path('<WORKTREES>/agenticCRE-seed-exploration')
 manifest=[]
 def copy(src,dst):
     dst.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,dst)

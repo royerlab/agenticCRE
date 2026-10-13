@@ -14,7 +14,7 @@
     "sv40_polya": true
   },
   "start": {
-    "provenance": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/sequences/si3_start_sequences.fasta#4 (s4 si3_replication start_index=4 length=200 rng=numpy.default_rng master_seed=20260812)",
+    "provenance": "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/sequences/si3_start_sequences.fasta#4 (s4 si3_replication start_index=4 length=200 rng=numpy.default_rng master_seed=20260812)",
     "index": 4,
     "sequence": "TGCTTTACATAGTTCGACCAGGCGGTTGCAATTCCTAAGAACACCGGATGGGGCGCGGAAGACCCGGGGGTATCCGTTGGTAGGTCAGACATCTATGTTAGATGGTGGTGTGAAAATTGGGCAGCCTGAAGGTACGATTCACCCGAATTGGCCTGCGGTTAGTCACAGCACGTTGCAAGAAAGTATAGTCGGTCAGCTAG",
     "length": 200
@@ -831,5 +831,5 @@
   "elapsed_s": 17034.370022773743,
   "wall_s_per_oracle_call": 0.2839014353556398,
   "extrapolated_s_at_60k": 17034.086121338387,
-  "trajectory_csv": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s4/trajectory_by_oracle_calls.csv"
+  "trajectory_csv": "<WORKTREES>/agenticCRE-si3-replication/analysis/mhb-optimizer-benchmark/outputs/sa_real_s4/trajectory_by_oracle_calls.csv"
 }

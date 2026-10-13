@@ -6,9 +6,9 @@ The corpus needed for a defensible figure survives. Publication-grade outcome ex
 
 ## Exact sources and availability
 
-`W = /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17`
+`W = <WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17`
 
-`S = /hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-headless-grounding`
+`S = <WORKTREES>/agenticCRE-headless-grounding`
 
 | Material | Source path | Observed state / use |
 |---|---|---|
@@ -62,7 +62,7 @@ Review extraction evidence, ground-truth equivalences, score totals and uncertai
 `SI-09.{pdf,png,svg}` are gallery-friendly aliases of `draft_synthetic_results.{pdf,png,svg}`. All result panels carry **SYNTHETIC PLACEHOLDER — NOT EVIDENCE** inside the panel; the full layout says **DISCUSSION DRAFT** and **SYNTHETIC RESULTS**. `data/synthetic_placeholder_counts.csv` contains deterministic invented counts, distinct from the old powered table. The source manifest and observation CSV are separately named and never blended with those counts.
 
 ```bash
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py
+<HOME>/.conda/envs/gReLu/bin/python build.py
 ```
 
 Dependencies: Python, NumPy, Matplotlib. Regeneration is local, CPU-only and independent of the original worktree, network and model APIs.

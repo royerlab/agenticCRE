@@ -48,7 +48,7 @@ PR branch: `figures/si-review-drafts`, based on current `main`; the original dra
 
 Run an individual figure builder after a figure edit, then run `python build_packet.py` here to refresh the packet, contact sheet, review table, manifest, and checksums. `rebuild_all.py` redraws all SI figures before assembly. Figure 2 has its own builder in its linked folder.
 
-Verified HPC interpreter: `/home/yang-joon.kim/.conda/envs/gReLu/bin/python`. Some SciPy imports need `LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib`.
+Verified HPC interpreter: `<HOME>/.conda/envs/gReLu/bin/python`. Some SciPy imports need `LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib`.
 
 `manifest.json` records panel-level evidence. `file_inventory.csv` records file sizes and SHA-256 checksums. The local-only `filename_changes_2026-09-30.json` maps the 42 old output names to their new names and preserves their unchanged-content hashes. Original source paths and tracking status remain in each audit.
 

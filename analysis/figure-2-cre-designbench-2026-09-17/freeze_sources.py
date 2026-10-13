@@ -2,10 +2,10 @@
 from pathlib import Path
 import json,shutil,hashlib,subprocess
 P=Path(__file__).resolve().parent
-W=Path('/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-simulated-eval')
+W=Path('<WORKTREES>/agenticCRE-simulated-eval')
 E=W/'analysis/simulated-reviewer-panel'
-S=Path('/tmp/claude-5223/-hpc-projects-data-science-yangjoon-kim-github-repos-agenticCRE/dda4f23a-cce4-46ac-b51b-c4211a0c28be/scratchpad/eval')
-C=Path('/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-cre-designbench')
+S=Path('<SESSION_SCRATCH>/scratchpad/eval')
+C=Path('<WORKTREES>/agenticCRE-cre-designbench')
 manifest=[]
 def freeze(src,rel,tracking):
  dst=P/rel;dst.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,dst)

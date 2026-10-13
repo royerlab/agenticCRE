@@ -189,7 +189,7 @@ def main():
             M.setdefault(r, {}).setdefault(i, [None] * 10)
             M[r][i][ORDER.index(p)] = [VC[d["marks"][i]["value"]], d["marks"][i]["reason"].strip()]
 
-    src = json.load(open("/hpc/projects/data.science/yangjoon.kim/github_repos/"
+    src = json.load(open("<WORKTREES>/"
                          "agenticCRE-cre-designbench/analysis/designbench-review/runs-run4.json"))
     dm = lambda s: re.sub(r"\[\[(\w+):([^\]]*)\]\]", lambda m: m.group(2), str(s))
     runs_meta = {x["id"]: dict(task=dm(x["task"]), tier=x["tier"], species=x["species"],

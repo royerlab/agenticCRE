@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-MAIN_REPO = Path("/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE")
+MAIN_REPO = Path("<WORKTREES>/agenticCRE")
 
 TARGET = "midbrain hindbrain boundary"
 TIMEPOINT = "16hpf"
@@ -50,7 +50,7 @@ def parse_args():
 def load_task_df():
     """Load task metadata from Decima checkpoint."""
     ckpt_dir = (
-        "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
+        "<SCRATCH_COLLAB>/zebrahub-decima/experiments/"
         "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
     )
     ckpt_files = sorted(glob.glob(f"{ckpt_dir}/**/*epoch*.ckpt", recursive=True))

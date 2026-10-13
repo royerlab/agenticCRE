@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib,json,shutil,subprocess
 HERE=Path(__file__).resolve().parent
-BASE=Path('/hpc/projects/data.science/yangjoon.kim/github_repos')
+BASE=Path('<WORKTREES>')
 BIO=BASE/'agenticCRE-biologist-peaks-distal'
 PARTS=BASE/'agenticCRE-peaks-parts-list'
 W=HERE.parents[2]

@@ -5,7 +5,7 @@
   "scientific_status": "NEEDS_REDERIVATION",
   "claim": "Compare correct target commitment, equivalent-class consistency and abstention across resolution modes; no outcome claim is established by this mockup.",
   "sources": [
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-headless-grounding/logs/mammalian_eval_powered",
+    "<WORKTREES>/agenticCRE-headless-grounding/logs/mammalian_eval_powered",
     "scripts/eval/score_mammalian_resolution.py",
     "scripts/e2e-tests/mammalian_resolution_ground_truth.json",
     "scripts/e2e-tests/mammalian_resolution_eval.py",
@@ -44,7 +44,7 @@
       "evidence": "SYNTHETIC PLACEHOLDER \u2014 NOT EVIDENCE"
     }
   ],
-  "regenerate": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py",
+  "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
   "artifacts": [
     "SI-09.pdf",
     "SI-09.png",

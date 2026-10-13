@@ -1,6 +1,6 @@
 # SI-1 audit and discussion draft
 
-Audited 2026-09-17 in `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17` at revision `6ceb266edf707e4be27a51208d9f4f07f1a412be`.
+Audited 2026-09-17 in `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17` at revision `6ceb266edf707e4be27a51208d9f4f07f1a412be`.
 
 ## Verdict
 
@@ -23,8 +23,8 @@ Paths below are relative to the audited worktree unless absolute. All tracked-st
 | `_archive/scripts-2026-05/seed_exploration/09_analyze_pareto_sweep.py` | tracked; present |
 | `_archive/scripts-2026-05/seed_exploration/14_pareto_diagnosis.py` | tracked; present |
 | `auto_design/benchmark/ism_adalead_mhb/pareto80_sequences.json` | tracked; present |
-| `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si-figures/analysis/seed-exploration/figures/si1-pareto-sweep/figS1_objective_choice.{pdf,png,svg}` | all present; generated renders are deliberately gitignored |
-| `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/pareto-sweep-midbrain_hindbrain_boundary` | present; 80 CSV files under objective/seed directories; untracked results |
+| `<WORKTREES>/agenticCRE-si-figures/analysis/seed-exploration/figures/si1-pareto-sweep/figS1_objective_choice.{pdf,png,svg}` | all present; generated renders are deliberately gitignored |
+| `<WORKTREES>/agenticCRE-seed-exploration/results/pareto-sweep-midbrain_hindbrain_boundary` | present; 80 CSV files under objective/seed directories; untracked results |
 
 The frozen input is `data/sweep_predictions_percelltype.csv` (71,135 bytes), copied byte-for-byte. SHA-256: `b4b92aaa85195033f0a29aad1f6f8dd4c6a22c2f4051d4479046fb2df0ded73d`. The source file’s latest commit is `6e16981` (vector objective × seed panels and corrected leaker claim). All 80 rows use final round 100, 20 common seed IDs in each setting and 25 cell-type columns including the target. The alternate committed JSON is available but is not used to build this draft. We did not independently rerun model inference or compare every trajectory against the table.
 
@@ -54,7 +54,7 @@ The main discussion decision is whether this matched-seed, narrower comparison s
 From this directory:
 
 ```bash
-LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib /home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py
+LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib <HOME>/.conda/envs/gReLu/bin/python build.py
 ```
 
 Or use any environment with Python, numpy, pandas and matplotlib. Outputs are `SI-01.pdf`, `SI-01.png`, `SI-01.svg`; the build uses only `data/sweep_predictions_percelltype.csv` and runs on CPU. No original source assets or scripts are modified.

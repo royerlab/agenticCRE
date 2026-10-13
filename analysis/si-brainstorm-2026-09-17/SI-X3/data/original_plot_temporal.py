@@ -18,7 +18,7 @@ apply_style()
 for k in ("xtick.major.width", "ytick.major.width", "xtick.minor.width", "ytick.minor.width"):
     plt.rcParams[k] = 0.4
 
-T ="/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/campaigns_scaffold/temporal"
+T ="<SCRATCH>/agenticCRE/campaigns_scaffold/temporal"
 df = pd.read_csv(f"{T}/noto_temporal_daniocell.csv")
 
 def start(s): return float(str(s).split("-")[0])

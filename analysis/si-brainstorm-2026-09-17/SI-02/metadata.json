@@ -4,16 +4,16 @@
   "status": "REAL_DATA",
   "claim": "Per-cell-type predictions reveal off-target distributions obscured by mean-background summaries in selected simple-gap and log-gap designs.",
   "sources": [
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/per_celltype_activities.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/specificity_metrics.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/condition_metadata.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/length_experiment_summary.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/raw_predictions.npz",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/per_celltype_activities.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/specificity_metrics.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/condition_metadata.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/length_experiment_summary.json",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/raw_predictions.npz"
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/per_celltype_activities.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/specificity_metrics.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/condition_metadata.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/length_experiment_summary.json",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-simple-gap/predictions/raw_predictions.npz",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/per_celltype_activities.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/specificity_metrics.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/condition_metadata.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/length_experiment_summary.json",
+    "<WORKTREES>/agenticCRE-seed-exploration/results/sequence-length-mhb-log-gap/predictions/raw_predictions.npz"
   ],
   "limitations": [
     "Legacy chr4:29,480,218 scaffold with EBFP cargo; absolute predictions do not transfer to the current reporter scaffold.",

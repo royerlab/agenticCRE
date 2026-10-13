@@ -49,12 +49,12 @@ CELLTYPE_DIRS = {
 
 # Existing chr4 (MHB_default) data from seed-exploration
 CHR4_LOG_GAP_DIRS = {
-    "MHB": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary",
-    "adaxial": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell",
+    "MHB": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary",
+    "adaxial": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell",
 }
 CHR4_SIMPLE_DIRS = {
-    "MHB": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/seed-exploration-mhb",
-    "adaxial": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/results/seed-exploration-adaxial_cell",
+    "MHB": "<WORKTREES>/agenticCRE/results/seed-exploration-mhb",
+    "adaxial": "<WORKTREES>/agenticCRE/results/seed-exploration-adaxial_cell",
 }
 
 
@@ -464,7 +464,7 @@ def write_summary_table(df: pd.DataFrame, results_dir: str):
 def main():
     parser = argparse.ArgumentParser(description="Cross-Locus ISM Analysis")
     parser.add_argument("--results_dir",
-                        default="/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus",
+                        default="<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus",
                         help="Root results directory")
     parser.add_argument("--objective", default="log_gap", choices=["log_gap", "simple"],
                         help="Objective function used (determines which chr4 data to load)")

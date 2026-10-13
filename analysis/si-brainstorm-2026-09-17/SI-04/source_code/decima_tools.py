@@ -140,7 +140,7 @@ def get_tools_instance(
         if checkpoint_dir is None:
             checkpoint_dir = os.environ.get(
                 "DECIMA_CHECKPOINT_DIR",
-                "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
+                "<SCRATCH_COLLAB>/zebrahub-decima/experiments/decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
             )
 
         _tools_instance = ZebrafishDecimaTools(

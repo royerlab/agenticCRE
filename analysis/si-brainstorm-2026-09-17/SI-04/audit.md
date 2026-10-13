@@ -4,9 +4,9 @@ Audit date: 2026-09-17. All inspection and rendering were CPU-only. Source workt
 
 ## Original locations and preservation state
 
-- Selected worktree: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17`.
-- Discovery worktree: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-biologist-peaks-distal`.
-- Tissue parts-list worktree: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list`.
+- Selected worktree: `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17`.
+- Discovery worktree: `<WORKTREES>/agenticCRE-biologist-peaks-distal`.
+- Tissue parts-list worktree: `<WORKTREES>/agenticCRE-peaks-parts-list`.
 
 Exact original absolute paths, byte lengths, SHA-256 hashes, tracked status and ignore rules for **29 preserved files** are recorded in `sources_manifest.json`. These copies total about 227 KB. The source data and snapshots are available locally under `data/` and `source_code/`; rendering needs neither sibling worktree nor GPU.
 
@@ -51,7 +51,7 @@ The old statement “no heavy outputs” in promoted artifact READMEs does not d
 From this directory:
 
 ```bash
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py
+<HOME>/.conda/envs/gReLu/bin/python build.py
 ```
 
 Outputs: `SI-04.pdf`, `SI-04.png`, `SI-04.svg`, `verification.json`. PDF uses embedded editable text and SVG retains text. `freeze_sources.py` is optional provenance-refresh code tied to the original absolute source locations; it is not needed to render. Upstream source-code snapshots are not the self-contained figure build entrypoint.

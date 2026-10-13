@@ -49,7 +49,7 @@ measure"**. This matches the project's own conclusion in
 ## 2. Verification method
 
 Every claim below was re-derived from the repo and from the raw run directory
-`/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict/target_*/plan_result.json`
+`<SCRATCH>/agenticCRE/results/eval_run2_strict/target_*/plan_result.json`
 before any code was changed. Nothing is taken from the review brief on trust.
 
 ---
@@ -691,7 +691,7 @@ export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 # 1. the committed CSV is byte-identical to a fresh re-score of the raw run
 python scripts/evaluation/score_plans.py \
   --targets-dir configs/eval_targets \
-  --results-dir /hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict \
+  --results-dir <SCRATCH>/agenticCRE/results/eval_run2_strict \
   --output /tmp/regen.csv
 diff /tmp/regen.csv analysis/eval-plan-quality/data/tier1_scores_corrected.csv   # identical
 

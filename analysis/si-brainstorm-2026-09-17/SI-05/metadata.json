@@ -4,11 +4,11 @@
   "status": "REAL_DATA",
   "claim": "Candidate activity\u2013specificity trade-offs can be inspected within locus, while three recorded choices have distinct predicted profiles and descriptive motif compositions.",
   "sources": [
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_scan_all/motif_hits_per_sequence.csv"
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_scan_all/motif_hits_per_sequence.csv"
   ],
   "limitations": [
     "Legacy EBFP scaffold classification is retained from the prior audit; this draft does not reconstruct reporter contexts from every upstream run.",
@@ -37,7 +37,7 @@
       "evidence": "all_seqs_mhb_score.csv selected by exact seq_id; weighted scores and total/positive/negative counts independently reproduced from 248 selected motif-hit rows."
     }
   ],
-  "regenerate": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py",
+  "regenerate": "<HOME>/.conda/envs/gReLu/bin/python build.py",
   "artifacts": [
     "SI-05.pdf",
     "SI-05.png",

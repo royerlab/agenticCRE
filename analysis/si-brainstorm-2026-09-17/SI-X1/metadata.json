@@ -4,9 +4,9 @@
   "status": "REAL_DATA",
   "claim": "Similar native objective scores can accompany divergent final sequences and locus-sensitive predicted score transfer.",
   "sources": [
-    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
-    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/cross_locus/plot_cross_locus_panels.py",
+    "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
+    "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
+    "<WORKTREES>/agenticCRE-seed-exploration/scripts/cross_locus/plot_cross_locus_panels.py",
     "sources_manifest.json (58 exact source paths)"
   ],
   "limitations": [

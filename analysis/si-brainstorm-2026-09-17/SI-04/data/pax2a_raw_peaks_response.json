@@ -106,6 +106,6 @@
     "n_dropped_peak_type": 1,
     "n_dropped_min_z": 0
   },
-  "cache_path": "/hpc/projects/data.science/yangjoon.kim/zebrahub_multiome/zebrahub-multiome-analysis/notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet",
+  "cache_path": "<PROJECTS>/zebrahub_multiome/zebrahub-multiome-analysis/notebooks/EDA_peak_parts_list/outputs/V3/peak_metadata_cache.parquet",
   "gtf_path": "/hpc/reference/sequencing_alignment/alignment_references/zebrafish_genome_GRCz11/genes/genes.gtf.gz"
 }

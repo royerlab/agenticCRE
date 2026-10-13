@@ -4,12 +4,12 @@
   "status": "REAL_DATA",
   "claim": "The selected candidate panel shows a positive pooled DanioCell association, a near-zero pooled Zebrahub association, and limited within-tissue evidence; pooling and checkpoint context matter.",
   "sources": [
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/10_cross_tissue_summary.py",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/03_validate_seeds_decima.py",
-    "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/research/peaks-parts-list-preliminary.md"
+    "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/all_peaks_cross_tissue.csv",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/results/peaks-parts-list/summary_cross_tissue.csv",
+    "<WORKTREES>/agenticCRE-peaks-parts-list/configs/celltype_mapping_parts_list_to_decima.yaml",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/10_cross_tissue_summary.py",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/peaks_parts_list/03_validate_seeds_decima.py",
+    "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/research/peaks-parts-list-preliminary.md"
   ],
   "limitations": [
     "Model predictions on legacy pIGLET14a + EBFP per run metadata; historical SDK cargo default not independently reconstructed.",

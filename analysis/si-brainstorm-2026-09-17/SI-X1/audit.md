@@ -1,6 +1,6 @@
 # Cross-locus audit — 2026-09-17
 
-Recovered sources under `/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/`:
+Recovered sources under `<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/`:
 - `cross_locus_summary.csv`: 48 optimization endpoints.
 - `cross_locus_transfer_matrix.csv`: 144 evaluated sequences/context combinations.
 - 32 pIGLET endpoint `metadata.json` files, with best and starting 200-bp sequence.

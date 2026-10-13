@@ -1,48 +1,48 @@
 [
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/faithfulness_consolidated.csv",
     "frozen": "data/faithfulness_consolidated.csv",
     "bytes": 3345,
     "sha256": "cdb42df10a09e1eb18cc0a34b9e2488e30108fa237d4530b6564443483fe512f",
     "tracked_at_source": false
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/faithfulness.json",
     "frozen": "data/baseline_faithfulness.json",
     "bytes": 1231,
     "sha256": "0b1217e80583d4b08d0e24a0961298554014c1555e7633f4dab96adfd1c2f406",
     "tracked_at_source": false
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/design_result.json",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__baseline/design_result.json",
     "frozen": "data/baseline_design_result.json",
     "bytes": 113936,
     "sha256": "b70fcdb61d9315c9f7bf437398a051338b011bf33ba825216882c03ef15f640b",
     "tracked_at_source": false
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/faithfulness.json",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/faithfulness.json",
     "frozen": "data/harness_faithfulness.json",
     "bytes": 1601,
     "sha256": "4d642378c0d9aa5e951c7536b712058a6b2a3ac65b24fca39891835a97344c74",
     "tracked_at_source": false
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/design_result.json",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/design_result.json",
     "frozen": "data/harness_design_result.json",
     "bytes": 902,
     "sha256": "efc9e542001cc9e917e8c780b4554fdfbec67fddacc865c00d4d929b9bb7c597",
     "tracked_at_source": false
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/results/no-harness/full_exec3/claude-opus-4-8__harness/session_20260610_004514_215d4d04/ism_ws_myog_distal_22611.csv",
     "frozen": "data/harness_selected_trajectory.csv",
     "bytes": 5568,
     "sha256": "6c7b8fc22702fb58244e2ab427ec83c227b07a0a26d80e70ca53e55822594bf0",
     "tracked_at_source": false
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md",
+    "source": "<WORKTREES>/agenticCRE-full-exec-benchmark/docs/research/no-harness-2a2b-2026-06.md",
     "frozen": "data/historical_pilot_report.md",
     "bytes": 7755,
     "sha256": "03d532c5cbb7451b67dceed04393c0f9b7cb59e79ce0853ace6f38c9df496a14",

@@ -1,348 +1,348 @@
 [
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_summary.csv",
     "frozen": "data/cross_locus_summary.csv",
     "bytes": 9794,
     "sha256": "63a21c86e265499eda0ff8dd415f7f06062f6acdf56eeea7d981fe3ca2eb4257"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/cross_locus_transfer_matrix.csv",
     "frozen": "data/cross_locus_transfer_matrix.csv",
     "bytes": 15392,
     "sha256": "febcca24c3bbc67b44038d3fd07d0037953380f7dc4b81bdbf5a7043e570d474"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/endogenous_mbd3b/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/endogenous_mbd3b/summary.json",
     "frozen": "data/raw_metadata/00.json",
     "bytes": 914,
     "sha256": "916f20ff0c94f05867e07e2d8c38292366567a1cdb82ba2ea2e10b92b5680467"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_mbd3b/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_mbd3b/metadata.json",
     "frozen": "data/raw_metadata/01.json",
     "bytes": 1331,
-    "sha256": "0ea4cfcfa5e842a72e35b76929273623c294435c0a08ff51b52a2bcb5776a781"
+    "sha256": "97fb3a6a8347ae7891f79148d03a24cdfa77f0e328eff5722ae8b021fe2084fb"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/endogenous_mbd3b/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/endogenous_mbd3b/metadata.json",
     "frozen": "data/raw_metadata/02.json",
     "bytes": 1330,
-    "sha256": "657a47c32219a2990d134c928936dcc5e65ff06605f1f9c4d34b53e47cb4f6ca"
+    "sha256": "84082f51e1554ae9bf6565718e97985121c74e16c87f7d0f1db1496e39c12887"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/endogenous_si:ch211-212k18.5/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/endogenous_si:ch211-212k18.5/summary.json",
     "frozen": "data/raw_metadata/03.json",
     "bytes": 929,
     "sha256": "8ece4628e95b386f71e94f0dd5300ee9ce79ccc684191dba06a9d97e1d258967"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_si:ch211-212k18.5/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_si:ch211-212k18.5/metadata.json",
     "frozen": "data/raw_metadata/04.json",
     "bytes": 1367,
-    "sha256": "16dec8e7952a01e537dcf7cb573a8397977d7cd90559635701162c856c807242"
+    "sha256": "a8fc5e77dd73fb8432a2c4de0ef980abb3a62314e6188f1f144ce67ce54386af"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/endogenous_si:ch211-212k18.5/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/endogenous_si:ch211-212k18.5/metadata.json",
     "frozen": "data/raw_metadata/05.json",
     "bytes": 1366,
-    "sha256": "01be553ec85e2a33895d9087fa0d07c1be39f37f8f830d4e9d487447b6c50216"
+    "sha256": "3b8c0846d866ee261d645fff5f4945b44bffafdc9bed64798814fff1fad8b464"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/endogenous_sox19a/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/endogenous_sox19a/summary.json",
     "frozen": "data/raw_metadata/06.json",
     "bytes": 915,
     "sha256": "0c3e35ad4e5de75ef2005bb820159961ffa8cb002e3aac1d9639bad7ddac8e22"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_sox19a/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/endogenous_sox19a/metadata.json",
     "frozen": "data/raw_metadata/07.json",
     "bytes": 1334,
-    "sha256": "b54162589832d33157de98f251b1b5e19a179e788fe794b3cceffe6a898dafff"
+    "sha256": "974f3061f1f9ab0478a19212b00d6d76ecc5db87bf431d9d930d6d08788facc5"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/endogenous_sox19a/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/endogenous_sox19a/metadata.json",
     "frozen": "data/raw_metadata/08.json",
     "bytes": 1333,
-    "sha256": "52303fe017b74b5c3a5b8233518034e1293719be16aca6517600114e0c6aa0c7"
+    "sha256": "f0a0b7035652801bb41cc92407c781a9baf164852ed68b27c56c6fc0b1500438"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed0/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed0/summary.json",
     "frozen": "data/raw_metadata/09.json",
     "bytes": 907,
     "sha256": "77d3599ccf4645525ef59515905a7cb1fb977deb952ca6e1122f87433f189085"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed0/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed0/metadata.json",
     "frozen": "data/raw_metadata/10.json",
     "bytes": 1319,
-    "sha256": "091c50d15f8e83812c21057d0c4200d3a9fbafc9e33486eb42e5c4270ff692b0"
+    "sha256": "81a18f553f3b30a651b8eb07816a2b782b0e5a13b1968b547c5ac432caff1ca1"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed0/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed0/metadata.json",
     "frozen": "data/raw_metadata/11.json",
     "bytes": 1317,
-    "sha256": "3824aad84d1c4ec59c2296d407b63f47bd0c79e411088d121c66075e8f212854"
+    "sha256": "93e38373f8a598133bb82cb0e7a329552e3ad8b665a0e07143952937e5b54134"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed1/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed1/summary.json",
     "frozen": "data/raw_metadata/12.json",
     "bytes": 906,
     "sha256": "2ce2c9fabedbabece5c3e988f293c8ebbed16436421a18cf9983739654c7c00a"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed1/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed1/metadata.json",
     "frozen": "data/raw_metadata/13.json",
     "bytes": 1315,
-    "sha256": "f1888eda24412ec304822fb20904bb4c6f998ecf2106b92e96d8230b3179563b"
+    "sha256": "0352096aa15861e41afd8f402f2e393c8f9b7a0aab44a48cdffe868c9380ce02"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed1/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed1/metadata.json",
     "frozen": "data/raw_metadata/14.json",
     "bytes": 1317,
-    "sha256": "60b4e073d923ece248bbffda5dd482541b26873cb5759cb88c08f02c9d88023c"
+    "sha256": "157b03d40c6b2634793543728e7db4ee63e3b99a34fcfa56bcf2314cd5d710a2"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed123/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed123/summary.json",
     "frozen": "data/raw_metadata/15.json",
     "bytes": 912,
     "sha256": "95facc6049f9a1c99fbdbd71faa62d5c2f932f1515749baefd8048c75e7efde6"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed123/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed123/metadata.json",
     "frozen": "data/raw_metadata/16.json",
     "bytes": 1328,
-    "sha256": "6a0a305d601458f6f76db040d81c412d5de6de664f2ed78b9896c76a61620f36"
+    "sha256": "1dc4fc1ea8027261baa7c7faf3a781dcc3c4a4e311bf91e353b67b8546d0b277"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed123/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed123/metadata.json",
     "frozen": "data/raw_metadata/17.json",
     "bytes": 1321,
-    "sha256": "4da028e85ceb09503147a916675d2063b84c80989bdc25d9b7dea1ebff625617"
+    "sha256": "25f23ee54ddddcfa582469ef8309bfdf19b82e9d6e31386aa4e0e673397c901b"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed42/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed42/summary.json",
     "frozen": "data/raw_metadata/18.json",
     "bytes": 910,
     "sha256": "7ee3358a3d90875a160b08bae139356e9aefd9f1e1135368e9911124cd8cb0d4"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed42/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed42/metadata.json",
     "frozen": "data/raw_metadata/19.json",
     "bytes": 1320,
-    "sha256": "569bd6ae1ea9d843a323431a6887696442ec422e06f0c72a77cb4ba210885c01"
+    "sha256": "9f21e5021c6502fee7436715e22d27b958d2f7fdbbac56b7e63f7ea14647822f"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed42/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed42/metadata.json",
     "frozen": "data/raw_metadata/20.json",
     "bytes": 1321,
-    "sha256": "ad1321841ce6a7ed4bb7dc868b7b4c184ad3be40d4f56a260b972d9c24d1bb78"
+    "sha256": "5e25eb333ffb18b3638a93aefcf457b33aaaff73a595946ef75ea04a7b51ec6f"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed999/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary/random_seed999/summary.json",
     "frozen": "data/raw_metadata/21.json",
     "bytes": 911,
     "sha256": "684c17a113b3f16f68fcb17bb2194d2e9894bdaf3a22940723a53dc96378618c"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed999/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET14a/random_seed999/metadata.json",
     "frozen": "data/raw_metadata/22.json",
     "bytes": 1326,
-    "sha256": "491df7b61952466bdfd297427345f1ad84fd0f11480d5a214ee4f4837f31a8f3"
+    "sha256": "a00d7541f4e071d89928353fe254dbf181c031ad00103392f110d2826b0df234"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed999/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/midbrain_hindbrain_boundary/pIGLET24b/random_seed999/metadata.json",
     "frozen": "data/raw_metadata/23.json",
     "bytes": 1326,
-    "sha256": "5adeca9a8a200c86410ab3558ffdd30d31903bf6e430ef7dd892985cf52ef822"
+    "sha256": "c16114bd54f0cf313f1885330ac306ad5036742114c618c8d79392280652644b"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/endogenous_acta1a/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/endogenous_acta1a/summary.json",
     "frozen": "data/raw_metadata/24.json",
     "bytes": 898,
     "sha256": "aa698bb6d61e58a4e09554b69168dcdc07c3f1679b707dd8f7fa4f89783e522a"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/endogenous_acta1a/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/endogenous_acta1a/metadata.json",
     "frozen": "data/raw_metadata/25.json",
     "bytes": 1303,
-    "sha256": "715c94ed03628b6360ee5cc1f7797347bdda880d8f0acb24925d1628ff81f066"
+    "sha256": "e48eefaf1eb70440bad93a13aa61bfd0186ce23853c89258f2390b6a106f25a2"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_acta1a/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_acta1a/metadata.json",
     "frozen": "data/raw_metadata/26.json",
     "bytes": 1302,
-    "sha256": "bb1c9e5d20002167ba3e1661197164afb62b6d0deb3d56ce2c9dc6644d7e0b94"
+    "sha256": "9a5958cc45b1c02783a70c41012aa53a9f06b53ae10b551c0501020122534b38"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/endogenous_apobec2a/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/endogenous_apobec2a/summary.json",
     "frozen": "data/raw_metadata/27.json",
     "bytes": 901,
     "sha256": "07042989757ae32a33b8e2a813ddc529671018381d4e85dcf4e8a1e26eaeea97"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/endogenous_apobec2a/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/endogenous_apobec2a/metadata.json",
     "frozen": "data/raw_metadata/28.json",
     "bytes": 1310,
-    "sha256": "ba3c9659b380082cc0894230690a13c3e21cbc657e9554e73659c2c92f0474e4"
+    "sha256": "783d12392024e5289d0d37373c45134d13fbd30afd239ab5375776f1b2d44239"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_apobec2a/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_apobec2a/metadata.json",
     "frozen": "data/raw_metadata/29.json",
     "bytes": 1308,
-    "sha256": "812c3d2dcaba3ab990ec011636b177d7b0eff380268f8f52ea2cc37a016bb2dc"
+    "sha256": "b67dbd2e90f3ec7a94af53455aa39979ff33e06f0645c534b48db33e089944ef"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/endogenous_txlnba/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/endogenous_txlnba/summary.json",
     "frozen": "data/raw_metadata/30.json",
     "bytes": 899,
     "sha256": "a0678bd82ee0f13265caed61749c0333caee9dfe48eb9d982b271b08e18ec013"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/endogenous_txlnba/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/endogenous_txlnba/metadata.json",
     "frozen": "data/raw_metadata/31.json",
     "bytes": 1304,
-    "sha256": "b09dbc1f9382972dff8a8faff07aac6657154c89b2b777bf823c35cd06207acd"
+    "sha256": "8b5640315f2fa220baaef5e33ee95d22492ec2f5a73f2d15a8f4eb3ecae8dde7"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_txlnba/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/endogenous_txlnba/metadata.json",
     "frozen": "data/raw_metadata/32.json",
     "bytes": 1301,
-    "sha256": "1ef2baed2af695297e3fd9a87f926598aef78ea12cb9aa8415f1a10e9d977943"
+    "sha256": "2b6ad1e7ca83762bfd06d6e79f3a6b726b8d88038a2c00b141636b3f7d2ba996"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed0/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed0/summary.json",
     "frozen": "data/raw_metadata/33.json",
     "bytes": 891,
     "sha256": "28146f333e7bc9c24a8cb98f16e1df34ef54423fe56c0b1026c06ba7a5792366"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed0/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed0/metadata.json",
     "frozen": "data/raw_metadata/34.json",
     "bytes": 1285,
-    "sha256": "6156f44255b6c8c89497fa64c642189291f8a47d6f60f299e6e423bae0b05fdb"
+    "sha256": "bb791613d44ea49046eaa69110927dadd55ac95be70e9575791fecd2bde1b155"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed0/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed0/metadata.json",
     "frozen": "data/raw_metadata/35.json",
     "bytes": 1286,
-    "sha256": "5543b7b16291e7e3db82899f34c8d47f3eb77abaf9287aac6d751a013f241d0c"
+    "sha256": "2c4c3e15b3036c33102bdbd0ba3debe41077382487dbde73257ff55b0c136d94"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed1/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed1/summary.json",
     "frozen": "data/raw_metadata/36.json",
     "bytes": 890,
     "sha256": "ae75406d8cfa8799bf0348599c9d4b1f1f8170385f1022f810f9678b046c85d9"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed1/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed1/metadata.json",
     "frozen": "data/raw_metadata/37.json",
     "bytes": 1282,
-    "sha256": "f5f7e1dca3925813523ae13a0f9a7e6bd7b4f5d0ea5ba573f19a828e10000638"
+    "sha256": "30dfd6754a7dffce683a194ab93918992c327a45d334dcebb6571913963b0636"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed1/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed1/metadata.json",
     "frozen": "data/raw_metadata/38.json",
     "bytes": 1286,
-    "sha256": "eb69f660ec30fa46054eac330b971a6c3a5682fc3b29bf4dbf05c1fe76d5ed0c"
+    "sha256": "3a1ef8a45de4cb169b99471b9f8314f18c2492e0880b28d2e8bec8d677001ab2"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed123/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed123/summary.json",
     "frozen": "data/raw_metadata/39.json",
     "bytes": 895,
     "sha256": "dcbce89095d72585cd5e8050f2a34ee268184e7ef36e6d3215c9c3ce0cbed92d"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed123/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed123/metadata.json",
     "frozen": "data/raw_metadata/40.json",
     "bytes": 1290,
-    "sha256": "175391a73fba1c63507cc72b0d59abf68c03b4edcf78f21bec947962b0a1a77b"
+    "sha256": "9723c80f21e731ec7d33a635d322ee6a886bf7baf7fd0dcc981ff21759842b01"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed123/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed123/metadata.json",
     "frozen": "data/raw_metadata/41.json",
     "bytes": 1294,
-    "sha256": "f3ec7f91fc7885949cfd2545f3684d86540f931ba7af31c212fafe9df13b1446"
+    "sha256": "da4de1d6caa4826789238b9bedac97aaf6a842f4ea680760e599133fe85a790b"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed42/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed42/summary.json",
     "frozen": "data/raw_metadata/42.json",
     "bytes": 892,
     "sha256": "733c33e5407c1a44e6f03e21032f0f685ac64c096a300479faee3a534d1ea2ee"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed42/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed42/metadata.json",
     "frozen": "data/raw_metadata/43.json",
     "bytes": 1292,
-    "sha256": "c2086755f5e506296dbd57b5d523a77b67a69927f5baeb2c9b6fabfc5ee4af7d"
+    "sha256": "97fbb7354ea79bc1ffd3aac2f0f3dfa7ad77eddc52b0ce50b3e93ec2fb81093b"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed42/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed42/metadata.json",
     "frozen": "data/raw_metadata/44.json",
     "bytes": 1287,
-    "sha256": "852366ad4dcc4f413cb44c8ff5f928965e8c36cbca7df0fe2b2e36fb130d00ed"
+    "sha256": "d060ef52c395c74026bf906cd94f97c92ac579ad0e4fe26659bf571a000fa5da"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed999/summary.json",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell/random_seed999/summary.json",
     "frozen": "data/raw_metadata/45.json",
     "bytes": 897,
     "sha256": "5297b7a5d8090378d05a260c7677da6a2417a9209a04d5363b98b7cc8c61d936"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed999/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed999/metadata.json",
     "frozen": "data/raw_metadata/46.json",
     "bytes": 1292,
-    "sha256": "35d542215444f373e4a4c03387736ce5473d1b011d9f5a8f4afae938e349ebca"
+    "sha256": "794109e20e5c7a676d424d1c5f6b602f2d3bbfaa0a97236506b2d1455af76f49"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed999/metadata.json",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET24b/random_seed999/metadata.json",
     "frozen": "data/raw_metadata/47.json",
     "bytes": 1290,
-    "sha256": "93b48e2dc1f11fe57f2503be55637d703e7e334622e63399196d0be524cfec5b"
+    "sha256": "f56a0a120c2dc458d9a2c87491187c4df02498ed921e89a0dfc8d9aac42f3e26"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/cross_locus/plot_cross_locus_panels.py",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/cross_locus/plot_cross_locus_panels.py",
     "frozen": "reference_scripts/plot_cross_locus_panels.py",
     "bytes": 16721,
-    "sha256": "9930019e13370d329b5e06190ad4ff527547d5393213cf8734ddcdde8d1583d6"
+    "sha256": "31ef62484507e71750b25d125c641a8678840f98d64a9a5b17d79671dfdb0387"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/cross_locus/analyze_cross_locus.py",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/cross_locus/analyze_cross_locus.py",
     "frozen": "reference_scripts/analyze_cross_locus.py",
     "bytes": 20575,
-    "sha256": "48858c63c6835a7374593b8c31bd4dd1c3ba9a218b5ebdb54104a2946af0b3e9"
+    "sha256": "a759ee410b18cec50e995b1b6c5b1cf3c5a3ceb3d4a512df7bb30d302cc3acbe"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/cross_locus/cross_predict_scores.py",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/cross_locus/cross_predict_scores.py",
     "frozen": "reference_scripts/cross_predict_scores.py",
     "bytes": 11724,
-    "sha256": "dd7886bf121af8c0532c013c39c68b508a8b353d5e7794194538139451506502"
+    "sha256": "89632d34bddac89fce66ba517caecec0efd8dd8064946c6521277f75801df37c"
   },
   {
-    "source": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/scripts/cross_locus/run_cross_locus_ism.py",
+    "source": "<WORKTREES>/agenticCRE-seed-exploration/scripts/cross_locus/run_cross_locus_ism.py",
     "frozen": "reference_scripts/run_cross_locus_ism.py",
     "bytes": 7591,
     "sha256": "1925f1a12c3cda5bd9b9d3b8a7450837888f5bdad7045411510a5e336d323d1f"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_B_seqdiv_mhb.pdf",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_B_seqdiv_mhb.pdf",
     "frozen": "existing_panels/panel_B_seqdiv_mhb.pdf",
     "bytes": 34749,
     "sha256": "445bc1d91af999cd5c577f6b25a543732e23440982e685a56ca2f07cdf2e7833"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_B_seqdiv_mhb.png",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_B_seqdiv_mhb.png",
     "frozen": "existing_panels/panel_B_seqdiv_mhb.png",
     "bytes": 255450,
     "sha256": "9c8fba0cd39edbe9a9c3246d155f2afc45ba296393b09d75ead3cd32ed580065"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_D_score_vs_identity_mhb.pdf",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_D_score_vs_identity_mhb.pdf",
     "frozen": "existing_panels/panel_D_score_vs_identity_mhb.pdf",
     "bytes": 24394,
     "sha256": "36f011a037deba34dd0bae1a0df980742e56021078bbcf7b4aae369cee624def"
   },
   {
-    "source": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_D_score_vs_identity_mhb.png",
+    "source": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/figures/panel_D_score_vs_identity_mhb.png",
     "frozen": "existing_panels/panel_D_score_vs_identity_mhb.png",
     "bytes": 74474,
     "sha256": "6cc4fad91fc53ff4ac821a5e860f97c3f3ea9f1d16ff55bc3e27fc9ebf4066d8"

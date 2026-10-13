@@ -4,21 +4,21 @@ The current checkout supports a genuine-data discussion draft. It does not need 
 
 ## Scope and exact source locations
 
-Audited checkout: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17` (branch `si-brainstorm-2026-09-17`, inherited SI branch commit `6ceb266`). Source theme: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb`. The sibling implementation also survives at `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-pareto-mhb/scripts/pareto_master_mhb/` on `pareto-master-mhb` (`ca0e247`). Current-checkout scripts are used as the reference because some now have configurable input roots.
+Audited checkout: `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17` (branch `si-brainstorm-2026-09-17`, inherited SI branch commit `6ceb266`). Source theme: `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb`. The sibling implementation also survives at `<WORKTREES>/agenticCRE-pareto-mhb/scripts/pareto_master_mhb/` on `pareto-master-mhb` (`ca0e247`). Current-checkout scripts are used as the reference because some now have configurable input roots.
 
 The consumed files below are tracked and not ignored in the audited checkout:
 
-- `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv` — 146 deduplicated rows and source-file paths; drives panel A.
-- `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv` — 161 pre-deduplication rows; verifies sequence identities and source provenance.
-- `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv` — all three selected sequences and their metrics; drives panel B.
-- `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv` — all-candidate motif summaries; drives panel C.
-- `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_scan_all/motif_hits_per_sequence.csv` — saved individual motif hits; 248 selected rows are frozen locally for score verification.
+- `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/metrics.csv` — 146 deduplicated rows and source-file paths; drives panel A.
+- `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/manifest.csv` — 161 pre-deduplication rows; verifies sequence identities and source provenance.
+- `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/picked3/picked3_summary.csv` — all three selected sequences and their metrics; drives panel B.
+- `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_family/all_seqs_mhb_score.csv` — all-candidate motif summaries; drives panel C.
+- `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/pareto_master_mhb/motif_scan_all/motif_hits_per_sequence.csv` — saved individual motif hits; 248 selected rows are frozen locally for score verification.
 
 `data/source_provenance.json` records exact copied-file SHA-256 hashes. `data/source_asset_inventory.csv` records every file's absolute path, byte count, tracked state, and ignored state under this theme. There are 32 existing PDF/PNG panel files among 48 theme files. Existing master scatter, picked-three scatter, individual motif maps, combined motif maps, motif-family heatmap, and ranking plots remain usable as alternate layouts.
 
 ## Code and source survival
 
-All eight scripts in `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/pareto_master_mhb` (01_build_manifest.py through 08_master_scatter_picked3.py) are tracked and not ignored. Reference copies of 02_plot_scatter.py, 05_mhb_grammar_scan.py, and 07_picked3_export.py are preserved locally. They are provenance, not required dependencies of the new build.py.
+All eight scripts in `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/scripts/pareto_master_mhb` (01_build_manifest.py through 08_master_scatter_picked3.py) are tracked and not ignored. Reference copies of 02_plot_scatter.py, 05_mhb_grammar_scan.py, and 07_picked3_export.py are preserved locally. They are provenance, not required dependencies of the new build.py.
 
 All 146 `metrics.csv:source_path` references resolve to files as of this audit. These are row references, not necessarily distinct files. `data/upstream_availability.csv` provides the exact absolute file path, existence, nearest Git root, tracked flag, and ignored flag for each candidate. Of those references, 46 point to tracked files in agenticCRE-auto-design, 77 to ignored files in agenticCRE-seed-exploration, 7 to ignored files in the main agenticCRE worktree, and 16 to files outside any Git worktree. This corrects the earlier claim that upstream sources are gone, while retaining the preservation risk for files outside version control.
 
@@ -44,4 +44,4 @@ Legacy EBFP scaffold classification is inherited from the prior project audit ra
 
 ## Rebuild and deliverables
 
-From this directory run `/home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py` (or a Python environment with matplotlib, pandas, and NumPy). The script reads only frozen local CSVs, checks candidate counts, locus totals, log-gap arithmetic, and exact pick matches, and writes SI-05.pdf, SI-05.png, and SI-05.svg. PDF fonts and SVG text remain editable. Generated PNG was visually inspected; one top-panel annotation spacing issue was fixed. The PDF is a single page. caption.md and metadata.json accompany the figure.
+From this directory run `<HOME>/.conda/envs/gReLu/bin/python build.py` (or a Python environment with matplotlib, pandas, and NumPy). The script reads only frozen local CSVs, checks candidate counts, locus totals, log-gap arithmetic, and exact pick matches, and writes SI-05.pdf, SI-05.png, and SI-05.svg. PDF fonts and SVG text remain editable. Generated PNG was visually inspected; one top-panel annotation spacing issue was fixed. The PDF is a single page. caption.md and metadata.json accompany the figure.

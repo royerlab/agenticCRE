@@ -4,8 +4,8 @@
 
 ## Roots
 
-- Current SI worktree (W): `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17`
-- Original source worktree (S): `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-peaks-parts-list`
+- Current SI worktree (W): `<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17`
+- Original source worktree (S): `<WORKTREES>/agenticCRE-peaks-parts-list`
 - All new files are confined to `W/analysis/si-brainstorm-2026-09-17/SI-06/`.
 
 ## Recovered materials and tracked state
@@ -54,9 +54,9 @@ For `{tissue}`, use exactly `midbrain_hindbrain_boundary`, `epidermis`, `neural_
 From any directory, run:
 
 ```bash
-LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib \
-/home/yang-joon.kim/.conda/envs/gReLu/bin/python \
-/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/si-brainstorm-2026-09-17/SI-06/build.py
+LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib \
+<HOME>/.conda/envs/gReLu/bin/python \
+<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/analysis/si-brainstorm-2026-09-17/SI-06/build.py
 ```
 
 The folder is self-contained: alternatively use `python build.py` with numpy, pandas, scipy and matplotlib installed. Original worktree and model checkpoints are not needed to regenerate these panels.

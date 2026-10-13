@@ -4,8 +4,8 @@ Audit date: 2026-09-17. Status: **REAL_DATA**. All four panels are regenerated f
 
 ## Materials and provenance
 
-Canonical source root: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE`.
-Raw-output worktree: `/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-si3-replication`.
+Canonical source root: `<WORKTREES>/agenticCRE`.
+Raw-output worktree: `<WORKTREES>/agenticCRE-si3-replication`.
 All paths below are relative to the indicated root. Exact absolute paths, sizes, tracked state and SHA-256 digests for all 32 frozen files are in `data/provenance.json`.
 
 | Asset | Location / availability | Preservation in this draft |
@@ -65,7 +65,7 @@ python /path/to/SI-03/build.py
 Dependencies: Python, numpy, pandas, matplotlib. On this HPC environment:
 
 ```bash
-LD_LIBRARY_PATH=/home/yang-joon.kim/.conda/envs/gReLu/lib /home/yang-joon.kim/.conda/envs/gReLu/bin/python build.py
+LD_LIBRARY_PATH=<HOME>/.conda/envs/gReLu/lib <HOME>/.conda/envs/gReLu/bin/python build.py
 ```
 
 Outputs: `SI-03.pdf`, `SI-03.png`, `SI-03.svg`, computed statistics and validation JSON. Everything used by the figure is local to `SI-03/data/`; no scratch mount, external style helper, GPU, model inference or network access is required to redraw it.

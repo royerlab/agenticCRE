@@ -133,7 +133,7 @@ OUT_DIR = REPO_ROOT / "analysis/eval-plan-quality/figures/si7-plan-quality"
 # only when it is reachable; every assertion the FIGURE depends on is computed
 # from the committed CSV instead.
 RAW_RUN_DIR = Path(
-    "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/eval_run2_strict"
+    "<SCRATCH>/agenticCRE/results/eval_run2_strict"
 )
 
 DIFFICULTIES = ["easy", "medium", "hard"]

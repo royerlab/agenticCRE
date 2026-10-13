@@ -55,10 +55,10 @@ CELLTYPE_TARGETS = {
     "adaxial": "adaxial cell",
 }
 CHR4_LOG_GAP_DIRS = {
-    "MHB": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary",
-    "adaxial": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell",
+    "MHB": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-midbrain_hindbrain_boundary",
+    "adaxial": "<WORKTREES>/agenticCRE-seed-exploration/results/seed-exploration-log-gap-adaxial_cell",
 }
-RESULTS_DIR = "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus"
+RESULTS_DIR = "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus"
 
 
 def get_conditions(ct):

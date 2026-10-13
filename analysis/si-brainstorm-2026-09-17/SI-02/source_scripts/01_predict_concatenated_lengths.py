@@ -35,7 +35,7 @@ from agenticcre.tools.zebrafish_decima_tools import ZebrafishDecimaTools
 # =============================================================================
 
 CHECKPOINT_DIR = (
-    "/hpc/scratch/group.data.science/mathias.voges/zebrahub-decima/experiments/"
+    "<SCRATCH_COLLAB>/zebrahub-decima/experiments/"
     "decima_experiments_20250618_111138/pretrained_decima-human_rep0_lr3e-05_seed42/version_0"
 )
 
@@ -182,7 +182,7 @@ def main():
     )
     # Default: try worktree combined CSV first, fall back to main repo
     worktree_csv = Path(
-        "/hpc/projects/data.science/yangjoon.kim/github_repos/"
+        "<WORKTREES>/"
         "agenticCRE-seed-exploration/results/seed-exploration-mhb-combined/"
         "figures/seed_exploration_summary.csv"
     )

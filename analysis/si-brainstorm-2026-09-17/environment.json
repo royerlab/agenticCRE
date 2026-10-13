@@ -1,6 +1,6 @@
 {
   "python": "3.10.16 | packaged by conda-forge | (main, Dec  5 2024, 14:16:10) [GCC 13.3.0]",
-  "executable": "/home/yang-joon.kim/.conda/envs/gReLu/bin/python",
+  "executable": "<HOME>/.conda/envs/gReLu/bin/python",
   "packages": {
     "numpy": "1.26.4",
     "pandas": "2.2.2",

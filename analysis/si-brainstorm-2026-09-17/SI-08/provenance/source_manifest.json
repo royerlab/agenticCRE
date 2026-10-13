@@ -1,48 +1,48 @@
 [
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.sonnet.json",
+    "original": "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.sonnet.json",
     "frozen": "data/reproducibility_summary.sonnet.json",
     "sha256": "099afd7740f26d911e45c4c62aed37eae9c1ba9cfbef7e16d83b09b9d7819b9a",
     "source_state": "tracked in repro-promote at 253e9a51513c3d431c67b81c61f2d7972e3bc99d; byte-identical to scratch"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.opus.json",
+    "original": "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/reproducibility_summary.opus.json",
     "frozen": "data/reproducibility_summary.opus.json",
     "sha256": "d74b23ce3f88e136e7bdb2d0079c55b7d2ccb1ccaf86c2229ae7dd6095d42054",
     "source_state": "tracked in repro-promote at 253e9a51513c3d431c67b81c61f2d7972e3bc99d; byte-identical to scratch"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/human-review/all_decisions_summary.csv",
+    "original": "<WORKTREES>/agenticCRE/.worktrees/si-brainstorm-2026-09-17/docs/archive/evaluation/human-review/all_decisions_summary.csv",
     "frozen": "data/all_decisions_summary.csv",
     "sha256": "f0044add9221b0b516426ced687e29fd5ccaa9cf255e00675664f1b06a6f1183",
     "source_state": "tracked in SI worktree"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-repro-promote/analysis/reproducibility-cross-model/derive_reproducibility_table.py",
+    "original": "<WORKTREES>/agenticCRE-repro-promote/analysis/reproducibility-cross-model/derive_reproducibility_table.py",
     "frozen": "provenance/derive_reproducibility_table.source.py",
     "sha256": "c125343d351e88da64a0551a83ee31b672245e6af0ff2b404558b1acc5179350",
     "source_state": "tracked in repro-promote"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run/scripts/evaluation/run_plan_quality_eval.py",
+    "original": "<WORKTREES>/agenticCRE-eval-run/scripts/evaluation/run_plan_quality_eval.py",
     "frozen": "provenance/strict_prompt_runner.snapshot.py",
     "sha256": "12deb8c3dd4453309fa0dd6460765cf1a45d91095a7ea28ecf4b17ee5603f0b5",
     "source_state": "tracked file with uncommitted strict-mode changes in eval-run"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run/configs/eval_targets/01_mhb_16hpf.yaml",
+    "original": "<WORKTREES>/agenticCRE-eval-run/configs/eval_targets/01_mhb_16hpf.yaml",
     "frozen": "provenance/01_mhb_16hpf.yaml",
     "sha256": "b902ddd36c0a70cfde2a7d5b9ffd01e2e786acf591b3569ebcb8fea701687720",
     "source_state": "tracked in eval-run"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run/configs/eval_targets/06_neuron_24hpf.yaml",
+    "original": "<WORKTREES>/agenticCRE-eval-run/configs/eval_targets/06_neuron_24hpf.yaml",
     "frozen": "provenance/06_neuron_24hpf.yaml",
     "sha256": "71359d24206791b1d7634cc14b53889faaaa906b83b76a3f194c593163c23336",
     "source_state": "tracked in eval-run"
   },
   {
-    "original": "/hpc/projects/data.science/yangjoon.kim/github_repos/agenticCRE-eval-run/configs/eval_targets/10_vague_muscle.yaml",
+    "original": "<WORKTREES>/agenticCRE-eval-run/configs/eval_targets/10_vague_muscle.yaml",
     "frozen": "provenance/10_vague_muscle.yaml",
     "sha256": "e8b3c560af715590f01b7ea4fc2c531de142026fa8bb0e7241ea84cbf95a2327",
     "source_state": "tracked in eval-run"

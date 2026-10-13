@@ -81,6 +81,6 @@ Full run trees (ISM trajectories, per-seed result JSONs, reasoning logs, predict
 JSONs) live under:
 
 ```
-/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/{mhb,notochord}_16hpf/piglet14a_minP_mNG_job_346670{13,12}/
-/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/campaigns_scaffold/reports/   # reports + mhb_rescore.{py,sbatch} + mhb_interpretation_report.json
+<SCRATCH>/agenticCRE/results/{mhb,notochord}_16hpf/piglet14a_minP_mNG_job_346670{13,12}/
+<SCRATCH>/agenticCRE/campaigns_scaffold/reports/   # reports + mhb_rescore.{py,sbatch} + mhb_interpretation_report.json
 ```

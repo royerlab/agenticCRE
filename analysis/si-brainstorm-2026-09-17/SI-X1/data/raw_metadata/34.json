@@ -18,7 +18,7 @@
   "log_gap": 3.127520072958495,
   "log_gap_epsilon": 0.1,
   "elapsed_seconds": 4930.030430316925,
-  "output_csv": "/hpc/scratch/group.data.science/yang-joon.kim/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed0/random_seed0_pIGLET14a_16hpf_optimization.csv",
+  "output_csv": "<SCRATCH>/agenticCRE/results/ism-constructs-piglet/cross-locus/adaxial_cell/pIGLET14a/random_seed0/random_seed0_pIGLET14a_16hpf_optimization.csv",
   "timestamp": "2026-03-24T13:23:32.012872",
   "hostname": "gpu-h-8",
   "slurm_job_id": "28927908"
