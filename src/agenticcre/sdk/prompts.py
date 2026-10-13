@@ -1547,7 +1547,7 @@ Task axis columns: `identity.super` (cell type) and `stage.group` (stage).
   sparse: about half of the combinations have no head. Never assume a label
   exists in a given bin. Query for it with `list_celltypes` /
   `filter_celltypes`.
-- The {len(c['stages'])} stage bins, verbatim, leading spaces included:
+- There are {len(c['stages'])} stage bins, verbatim, leading spaces included:
   {stages}
 - These bins are hpf RANGES. A single hour is NOT expressible on this
   checkpoint: there is no single-hour stage label. The bin that contains
