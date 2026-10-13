@@ -10,15 +10,31 @@ P=Path(__file__).resolve().parent
 plt.rcParams.update({'font.family':'DejaVu Sans','font.size':10,'pdf.fonttype':42,'svg.fonttype':'none'})
 SOURCE_HASHES = {'pdf': '4d4fd65a6c7f290d34ac2f8605ca692a29b914dc5a4426d768c75e1841b28fe2', 'png': 'aa1f258755694a3d4521c0bbb3ef8d33d107616840c5ead5108720ae6e836c39'}
 
+SOURCE_DIR = P.parents[2]/'analysis/polygraph-validation'
+
 def source_panel(ext):
     name = f'ood_discrimination_validation.{ext}'
     local = P/'data'/name
-    path = local if local.is_file() else P.parents[2]/'analysis/polygraph-validation'/name
+    path = local if local.is_file() else SOURCE_DIR/name
     if not path.is_file():
-        raise FileNotFoundError(f'Required original panel is absent: {path}')
+        raise FileNotFoundError(
+            f'SI-X4 re-frames the polygraph OOD panel; it does not recompute it. '
+            f'Neither copy of {name} is present.\n'
+            f'  local copy:   {local}\n'
+            f'  source panel: {SOURCE_DIR/name}\n'
+            f'{SOURCE_DIR} holds the panel and the script that writes it '
+            f'(run_validation.py). Restore that folder, or copy {name} into {P/"data"}.')
     if hashlib.sha256(path.read_bytes()).hexdigest() != SOURCE_HASHES[ext]:
         raise ValueError(f'Original panel differs from the audited snapshot: {path}')
     return path
+
+def require_sources():
+    """Resolve both panels before any rendering, so a missing one fails up front.
+
+    Checked here because the PNG is read only at the end. Without this, a tree
+    that holds the PDF but not the PNG writes SI-X4.pdf and then dies.
+    """
+    for ext in SOURCE_HASHES: source_panel(ext)
 
 def frame():
     fig=plt.figure(figsize=(12,10.5),facecolor='white')
@@ -28,6 +44,7 @@ def frame():
     fig.text(.045,.039,'Strong discrimination of gross low complexity; weak separation of composition-matched negatives. Advisory QC only.',fontsize=9,color='#516675')
     fig.text(.045,.019,'146 designed sequences are an unlabelled query set, not an independent positive/negative validation cohort.',fontsize=9,color='#516675')
     return fig
+require_sources()
 fig=frame();buf=io.BytesIO();fig.savefig(buf,format='pdf');plt.close(fig);buf.seek(0)
 page=PdfReader(buf).pages[0]
 source=PdfReader(source_panel('pdf')).pages[0]

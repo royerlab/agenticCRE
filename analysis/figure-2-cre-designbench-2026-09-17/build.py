@@ -86,7 +86,41 @@ def check_number(actual, expected):
 def plain(s):
     return re.sub(r'\[\[\w+:([^\]]*)\]\]', r'\1', html.unescape(str(s)))
 
+SNAPSHOT_ONLY = {
+    'data/raw/marks_v2': '340 reviewer grading sheets',
+    'data/raw/panes_v2': '34 rendered trace panes',
+    'data/raw/retest_v2': '24 repeat-reading sheets',
+    'data/runs-run4.json': 'the run4 execution traces',
+}
+
+def require_snapshot():
+    """Stop with a readable message when the local-only inputs are absent.
+
+    These paths are gitignored, so a clone never holds them. Without this check
+    a missing directory yields an empty table, and the run dies later as an
+    AttributeError that names no file.
+    """
+    missing = [(rel, what) for rel, what in SNAPSHOT_ONLY.items() if not (ROOT / rel).exists()]
+    if not missing:
+        return
+    listed = '\n'.join(f'  {ROOT / rel}   ({what})' for rel, what in missing)
+    raise FileNotFoundError(
+        'build.py runs the full source-snapshot audit. It needs the local-only\n'
+        'inputs below, and they are absent:\n'
+        f'{listed}\n\n'
+        'These paths are gitignored on purpose (see .gitignore in this folder), so\n'
+        'a clone of the repository never contains them. They stay with the session\n'
+        'snapshot on the HPC filesystem.\n\n'
+        'To rebuild Figure 2 without the snapshot, run render.py instead:\n'
+        f'    python {ROOT / "render.py"}\n'
+        'render.py reads the committed tables in data/ and derived/, verifies their\n'
+        'hashes, and renders the same two layouts.\n\n'
+        'README.md describes both routes, under "Rebuild from the repository" and\n'
+        '"Full source-snapshot audit (original HPC worktree)".'
+    )
+
 def derive():
+    require_snapshot()
     source = read('source_stats.json')
     rubric, personas = read('rubric15.json'), read('personas.json')
     items = [r['code'] for r in rubric]
