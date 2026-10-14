@@ -1545,7 +1545,7 @@ Task axis columns: `identity.super` (cell type) and `stage.group` (stage).
   bin) pair, not a cell type. {c['n_labels_distinct']} distinct cell-type
   labels x {len(c['stages'])} stage bins would be {product}, so the panel is
   sparse: about half of the combinations have no head. Never assume a label
-  exists in a given bin. Query for it with `list_celltypes` /
+  exists in a given bin. Query for it with `list_celltypes` or
   `filter_celltypes`.
 - There are {len(c['stages'])} stage bins, verbatim, leading spaces included:
   {stages}
