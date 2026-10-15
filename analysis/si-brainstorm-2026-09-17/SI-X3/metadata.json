@@ -2,7 +2,7 @@
   "id": "SI-X3",
   "title": "Real-scaffold temporal predictions",
   "status": "REAL_DATA",
-  "claim": "Three historical notochord leads have stage-dependent predicted target activity and off-target burden on the real reporter.",
+  "claim": "Three historical notochord leads on the real reporter, designed at 16 hpf on Zebrahub, show stage-dependent predicted activity and off-target burden on the independent DanioCell checkpoint.",
   "sources": [
     "analysis/scaffold-campaigns/sequences/noto_temporal_daniocell.csv",
     "analysis/scaffold-campaigns/plot_temporal.py",
